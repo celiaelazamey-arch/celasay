@@ -13,6 +13,7 @@ import {
   ExternalLink,
   Plus,
   Download,
+  Archive,
   Check,
   GitCommit,
   FolderOpen,
@@ -20,6 +21,7 @@ import {
 import { Language, WorkspaceFile, WorkspaceTab } from '@/types/arena';
 import { UI_STRINGS } from '@/data/arenaData';
 import { bundlePreviewHtml } from '@/lib/previewBundle';
+import { buildZipArchive } from '@/lib/zipExport';
 
 interface GithubSyncInfo {
   synced?: boolean;
@@ -78,7 +80,7 @@ export default function WorkspaceStudio({
       .catch(() => null);
   }, [repoName]);
 
-  const bundledSrcDoc = useMemo(() => bundlePreviewHtml(files), [files]);
+  const bundledSrcDoc = useMemo(() => bundlePreviewHtml(files, { errorGuard: true }), [files]);
 
   const activeFile =
     files.find((f) => f.path === selectedFilePath) || files[0] || null;
@@ -97,6 +99,19 @@ export default function WorkspaceStudio({
     const a = document.createElement('a');
     a.href = url;
     a.download = 'celasay-workspace-app.html';
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleExportZip = () => {
+    const zipBytes = buildZipArchive(files);
+    const copy = new Uint8Array(zipBytes.length);
+    copy.set(zipBytes);
+    const blob = new Blob([copy], { type: 'application/zip' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'celasay-workspace.zip';
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -161,13 +176,22 @@ export default function WorkspaceStudio({
           </button>
         </div>
 
-        <button
-          onClick={handleDownloadBundle}
-          className="p-2 rounded-lg text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white hover:bg-zinc-200/60 dark:hover:bg-zinc-800 transition"
-          title="Download Standalone HTML App"
-        >
-          <Download className="w-4 h-4" />
-        </button>
+        <div className="flex items-center gap-1">
+          <button
+            onClick={handleExportZip}
+            className="p-2 rounded-lg text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white hover:bg-zinc-200/60 dark:hover:bg-zinc-800 transition"
+            title={lang === 'ar' ? 'تصدير المشروع كملف ZIP' : 'Export Workspace as ZIP'}
+          >
+            <Archive className="w-4 h-4" />
+          </button>
+          <button
+            onClick={handleDownloadBundle}
+            className="p-2 rounded-lg text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white hover:bg-zinc-200/60 dark:hover:bg-zinc-800 transition"
+            title="Download Standalone HTML App"
+          >
+            <Download className="w-4 h-4" />
+          </button>
+        </div>
       </div>
 
       {/* TAB 1: LIVE PREVIEW */}
