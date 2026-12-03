@@ -103,6 +103,8 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    let fallbackReason: string | undefined;
+
     if (mode !== 'battle') {
       try {
         const externalResult = await runExternalLLM(
@@ -115,14 +117,17 @@ export async function POST(req: NextRequest) {
         if (externalResult) {
           return NextResponse.json(externalResult);
         }
+        fallbackReason = 'no-api-key-configured';
       } catch (llmErr) {
         // Honest fallback: the built-in demo engine answers, flagged simulated.
+        const rawMsg = llmErr instanceof Error ? llmErr.message : String(llmErr);
+        fallbackReason = rawMsg.slice(0, 160);
         console.warn('External LLM call failed, using builtin demo engine:', llmErr);
       }
     }
 
     const result = runBuiltinAgent(prompt, lang, mode, modelId, enabledConnectors);
-    return NextResponse.json(result);
+    return NextResponse.json({ ...result, fallbackReason });
   } catch (error) {
     console.error('Agent route error:', error);
     return NextResponse.json(
