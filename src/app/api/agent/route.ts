@@ -127,7 +127,43 @@ export async function POST(req: NextRequest) {
     }
 
     const result = runBuiltinAgent(prompt, lang, mode, modelId, enabledConnectors);
-    return NextResponse.json({ ...result, fallbackReason });
+    const finalPayload = { ...result, fallbackReason };
+
+    if (body?.stream === true) {
+      const encoder = new TextEncoder();
+      const text = finalPayload.content || '';
+      const words = text.split(/(\s+)/);
+      const stream = new ReadableStream({
+        async start(controller) {
+          try {
+            let buffer = '';
+            for (let i = 0; i < words.length; i++) {
+              buffer += words[i];
+              if (buffer.length >= 18 || i === words.length - 1) {
+                controller.enqueue(
+                  encoder.encode(`event: chunk\ndata: ${JSON.stringify({ delta: buffer })}\n\n`)
+                );
+                buffer = '';
+              }
+            }
+            controller.enqueue(
+              encoder.encode(`event: done\ndata: ${JSON.stringify(finalPayload)}\n\n`)
+            );
+          } finally {
+            controller.close();
+          }
+        },
+      });
+      return new Response(stream, {
+        headers: {
+          'Content-Type': 'text/event-stream; charset=utf-8',
+          'Cache-Control': 'no-cache, no-transform',
+          Connection: 'keep-alive',
+        },
+      });
+    }
+
+    return NextResponse.json(finalPayload);
   } catch (error) {
     console.error('Agent route error:', error);
     return NextResponse.json(
