@@ -6,7 +6,8 @@ import {
 } from '@/types/arena';
 
 export const DEFAULT_REPO = 'celiaelazamey-arch/celasay';
-export const DEFAULT_BRANCH = 'arena/99ea9f8f-celasay';
+// Default branch shown for new sessions. The real active branch lives on each session.
+export const DEFAULT_BRANCH = 'main';
 
 export const SELECTABLE_MODELS: SelectableModel[] = [
   {
@@ -122,10 +123,10 @@ export const INITIAL_CONNECTORS: ConnectorApp[] = [
     name: 'Linear',
     nameAr: 'لينير (Linear)',
     category: 'dev',
-    description: 'Synced with team CEL · Project "Celasay Arena Agent" & Issue CEL-12.',
-    descriptionAr: 'متزامن مع فريق CEL · مشروع Celasay Arena Agent والمهمة CEL-12.',
+    description: 'Demo connector · Team "celia-s" resources: Project "Celasay Arena Agent" & Issue CEL-12.',
+    descriptionAr: 'وصلة توضيحية · موارد فريق "celia-s": مشروع Celasay Arena Agent والمهمة CEL-12.',
     enabled: true,
-    connected: true,
+    connected: false,
     badgeColor: '#5e6ad2',
     shortCode: 'LN',
     liveResourceUrl: 'https://linear.app/celia-s/issue/CEL-12/launch-celasay-arena-agent-production-and-full-ecosystem-sync',
@@ -140,10 +141,10 @@ export const INITIAL_CONNECTORS: ConnectorApp[] = [
     name: 'Google Drive',
     nameAr: 'جوجل درايف',
     category: 'cloud',
-    description: 'Synced cloud folder "Celasay Arena Workspace" containing Docs, Sheets & Slides.',
-    descriptionAr: 'مجلد سحابي متزامن "Celasay Arena Workspace" يضم مستندات وجداول وعروض المنصة.',
+    description: 'Demo connector · Sample cloud folder "Celasay Arena Workspace" layout.',
+    descriptionAr: 'وصلة توضيحية · نموذج مجلد سحابي "Celasay Arena Workspace".',
     enabled: true,
-    connected: true,
+    connected: false,
     badgeColor: '#34a853',
     shortCode: 'GD',
     liveResourceUrl: 'https://drive.google.com/drive/folders/1y8nFV2qckekaqpzeeM9PxpgLz1IuYhZK',
@@ -158,10 +159,10 @@ export const INITIAL_CONNECTORS: ConnectorApp[] = [
     name: 'Gmail',
     nameAr: 'جيميل (Gmail)',
     category: 'productivity',
-    description: 'Connected to celiaelazamey@gmail.com with saved launch links draft.',
-    descriptionAr: 'متصل ببريد celiaelazamey@gmail.com مع مسودة جاهزة بروابط الإطلاق.',
+    description: 'Demo connector · Gmail drafts-style digest UI (not linked to any mailbox).',
+    descriptionAr: 'وصلة توضيحية · واجهة ملخص بريد بنمط مسودات Gmail (غير متصلة بأي بريد).',
     enabled: true,
-    connected: true,
+    connected: false,
     badgeColor: '#ea4335',
     shortCode: 'GM',
     liveResourceUrl: 'https://mail.google.com/mail/u/0/#drafts',
@@ -176,10 +177,10 @@ export const INITIAL_CONNECTORS: ConnectorApp[] = [
     name: 'Google Calendar',
     nameAr: 'تقويم جوجل',
     category: 'productivity',
-    description: 'Synced with Africa/Cairo calendar including Celasay Production Launch event.',
-    descriptionAr: 'متزامن مع تقويم القاهرة (Africa/Cairo) مع حدث إطلاق منصة Celasay.',
+    description: 'Demo connector · Africa/Cairo calendar event shortcuts (read-only links).',
+    descriptionAr: 'وصلة توضيحية · اختصارات أحداث تقويم القاهرة (روابط للقراءة فقط).',
     enabled: true,
-    connected: true,
+    connected: false,
     badgeColor: '#4285f4',
     shortCode: 'GC',
     liveResourceUrl: 'https://www.google.com/calendar/event?eid=NXJhNGV1dWVwYmp0ZWZuam4wN2dibzl2dWsgY2VsaWFlbGF6YW1leUBt',
@@ -194,10 +195,10 @@ export const INITIAL_CONNECTORS: ConnectorApp[] = [
     name: 'Notion',
     nameAr: 'نوشن (Notion)',
     category: 'productivity',
-    description: 'Synced workspace page "Celasay · Arena Agent Hub" with architecture & links.',
-    descriptionAr: 'صفحة التوثيق المركزية "Celasay · Arena Agent Hub" متزامنة في Notion.',
+    description: 'Demo connector · Documentation hub page "Celasay · Arena Agent Hub" (link only).',
+    descriptionAr: 'وصلة توضيحية · صفحة التوثيق المركزية "Celasay · Arena Agent Hub" (رابط فقط).',
     enabled: true,
-    connected: true,
+    connected: false,
     badgeColor: '#e4e4e7',
     shortCode: 'NT',
     liveResourceUrl: 'https://app.notion.com/p/Celasay-Arena-Agent-Hub-42bf7e409712813b9ca8e09e2f16d25f',
@@ -212,10 +213,10 @@ export const INITIAL_CONNECTORS: ConnectorApp[] = [
     name: 'Dropbox',
     nameAr: 'دروب بوكس',
     category: 'cloud',
-    description: 'Synced backup folder /Celasay-Workspace with README.md & schema.sql.',
-    descriptionAr: 'مجلد النسخ الاحتياطي /Celasay-Workspace متزامن مع README.md و schema.sql.',
+    description: 'Demo connector · Backup folder /Celasay-Workspace (link only).',
+    descriptionAr: 'وصلة توضيحية · مجلد النسخ الاحتياطي /Celasay-Workspace (رابط فقط).',
     enabled: true,
-    connected: true,
+    connected: false,
     badgeColor: '#0061ff',
     shortCode: 'DB',
     liveResourceUrl: 'https://www.dropbox.com/home/Celasay-Workspace',
@@ -230,10 +231,10 @@ export const INITIAL_CONNECTORS: ConnectorApp[] = [
     name: 'Google Docs',
     nameAr: 'مستندات جوجل',
     category: 'productivity',
-    description: 'Synced document: "Celasay · Architecture & Cloud Integration Guide".',
-    descriptionAr: 'مستند رسمي متزامن: "Celasay · Architecture & Cloud Integration Guide".',
+    description: 'Demo connector · Document "Celasay · Architecture & Cloud Integration Guide" (link only).',
+    descriptionAr: 'وصلة توضيحية · مستند "Celasay · Architecture & Cloud Integration Guide" (رابط فقط).',
     enabled: true,
-    connected: true,
+    connected: false,
     badgeColor: '#4285f4',
     shortCode: 'DC',
     liveResourceUrl: 'https://docs.google.com/document/d/1y_kMIKpju3P1p1RxkJIqW0FOVZ1ri-TWLjXRSpFOaqc/edit',
@@ -245,10 +246,10 @@ export const INITIAL_CONNECTORS: ConnectorApp[] = [
     name: 'Google Sheets',
     nameAr: 'جداول جوجل',
     category: 'productivity',
-    description: 'Synced tracker: "Celasay · Arena Leaderboard & Cloud Tracker".',
-    descriptionAr: 'جدول بيانات حي: "Celasay · Arena Leaderboard & Cloud Tracker".',
+    description: 'Demo connector · Tracker sheet "Celasay · Arena Leaderboard & Cloud Tracker" (link only).',
+    descriptionAr: 'وصلة توضيحية · جدول "Celasay · Arena Leaderboard & Cloud Tracker" (رابط فقط).',
     enabled: true,
-    connected: true,
+    connected: false,
     badgeColor: '#0f9d58',
     shortCode: 'SH',
     liveResourceUrl: 'https://docs.google.com/spreadsheets/d/1QVaZbNczSGEXNJDUxxP5ZJ0FGoRWhHgofrxlYZQgs94/edit',
@@ -260,10 +261,10 @@ export const INITIAL_CONNECTORS: ConnectorApp[] = [
     name: 'Google Slides',
     nameAr: 'عروض جوجل التقديمية',
     category: 'productivity',
-    description: 'Synced presentation: "Celasay · Autonomous Agent Platform Deck".',
-    descriptionAr: 'عرض تقديمي متزامن: "Celasay · Autonomous Agent Platform Deck".',
+    description: 'Demo connector · Deck "Celasay · Autonomous Agent Platform Deck" (link only).',
+    descriptionAr: 'وصلة توضيحية · عرض "Celasay · Autonomous Agent Platform Deck" (رابط فقط).',
     enabled: true,
-    connected: true,
+    connected: false,
     badgeColor: '#f4b400',
     shortCode: 'SL',
     liveResourceUrl: 'https://docs.google.com/presentation/d/1tDKJL-j3JhBRRzfb7rE3WBBxR9orsVUQDbZplg9Ggk4/edit',
@@ -393,14 +394,14 @@ export function createInitialWorkspaceFiles(): WorkspaceFile[] {
 
       <div class="stats-grid">
         <div class="stat-card">
-          <span class="stat-label">التطبيقات المتصلة</span>
+          <span class="stat-label">التطبيقات</span>
           <strong class="stat-value" id="appsCount">12</strong>
-          <span class="stat-sub">GitHub · Vercel · Supabase · Google</span>
+          <span class="stat-sub">3 حية (GitHub · Vercel · Supabase) · 9 واجهات توضيحية</span>
         </div>
         <div class="stat-card">
           <span class="stat-label">حالة الفرع النشط</span>
           <strong class="stat-value">Active</strong>
-          <span class="stat-sub">arena/99ea9f8f-celasay</span>
+          <span class="stat-sub">${DEFAULT_BRANCH}</span>
         </div>
         <div class="stat-card">
           <span class="stat-label">نقرات الاختبار الحي</span>

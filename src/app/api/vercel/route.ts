@@ -1,38 +1,72 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { DEFAULT_REPO } from '@/data/arenaData';
+import { clientKey, rateLimit } from '@/lib/rateLimit';
+
+// GitHub numeric repository id of celiaelazamey-arch/celasay (used for the
+// Vercel deploy API gitSource). Update if the project is moved/renamed.
+const GITHUB_REPO_ID = 1482187308;
+
+const UPSTREAM_TIMEOUT_MS = 8000;
 
 export async function POST(req: NextRequest) {
+  const key = clientKey(req);
+  const limit = rateLimit(`vercel:${key}`, 10, 60_000);
+  if (!limit.ok) {
+    return NextResponse.json(
+      { error: 'rate-limited', retryAfterSec: limit.retryAfterSec },
+      { status: 429, headers: { 'Retry-After': String(limit.retryAfterSec) } }
+    );
+  }
+
+  let body: Record<string, unknown> = {};
   try {
-    const body = await req.json().catch(() => ({}));
-    const token = (body?.token || process.env.VERCEL_TOKEN || '').trim();
-    const action = body?.action || 'status';
+    body = (await req.json()) as Record<string, unknown>;
+  } catch {
+    body = {};
+  }
 
-    const importUrl = `https://vercel.com/new/import?s=${encodeURIComponent(
-      `https://github.com/${DEFAULT_REPO}`
-    )}&project-name=celasay&framework=nextjs`;
+  // A token may only come from the environment (server) or from the current
+  // user's own request body (transient, never stored/logged).
+  const token = String(body?.token || process.env.VERCEL_TOKEN || '').trim();
+  const action = body?.action === 'deploy' ? 'deploy' : 'status';
 
-    if (!token) {
-      return NextResponse.json({
-        connected: true,
-        mode: 'github-link',
-        account: 'celiaelazamey-7132',
-        repo: DEFAULT_REPO,
-        repoId: 1482187308,
-        branch: 'main',
-        importUrl,
-        projects: [],
-        deployments: [],
-        message:
-          'Ready for 1-click GitHub import on Vercel or add a Personal Vercel Token for direct API deployments.',
-      });
+  const importUrl = `https://vercel.com/new/import?s=${encodeURIComponent(
+    `https://github.com/${DEFAULT_REPO}`
+  )}&project-name=celasay&framework=nextjs`;
+
+  if (!token) {
+    // Honest state: the API is NOT connected without a token. We surface the
+    // one-click import link instead of pretending to be linked.
+    return NextResponse.json({
+      connected: false,
+      mode: 'github-link',
+      repo: DEFAULT_REPO,
+      repoId: GITHUB_REPO_ID,
+      branch: 'main',
+      importUrl,
+      projects: [],
+      deployments: [],
+      message:
+        'Not connected to the Vercel API. Use the one-click GitHub import link, or add a Vercel token (server env VERCEL_TOKEN or request body) for direct API deployments.',
+    });
+  }
+
+  const headers = {
+    Authorization: `Bearer ${token}`,
+    'Content-Type': 'application/json',
+  };
+
+  if (action === 'deploy') {
+    // Extra strict limit for state-changing production deploys.
+    const deployLimit = rateLimit(`vercel-deploy:${key}`, 3, 60 * 60_000);
+    if (!deployLimit.ok) {
+      return NextResponse.json(
+        { error: 'deploy-rate-limited', retryAfterSec: deployLimit.retryAfterSec },
+        { status: 429, headers: { 'Retry-After': String(deployLimit.retryAfterSec) } }
+      );
     }
 
-    const headers = {
-      Authorization: `Bearer ${token}`,
-      'Content-Type': 'application/json',
-    };
-
-    if (action === 'deploy') {
+    try {
       const deployRes = await fetch('https://api.vercel.com/v13/deployments', {
         method: 'POST',
         headers,
@@ -41,7 +75,7 @@ export async function POST(req: NextRequest) {
           target: 'production',
           gitSource: {
             type: 'github',
-            repoId: 1482187308,
+            repoId: GITHUB_REPO_ID,
             ref: 'main',
           },
           projectSettings: {
@@ -50,67 +84,98 @@ export async function POST(req: NextRequest) {
             installCommand: 'npm install',
           },
         }),
+        signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
       });
 
-      const deployData = await deployRes.json();
+      const deployData = await deployRes.json().catch(() => ({}));
       if (!deployRes.ok) {
         return NextResponse.json(
           {
             error:
-              deployData?.error?.message ||
-              `Vercel API returned ${deployRes.status}`,
+              deployData?.error?.message || `Vercel API returned ${deployRes.status}`,
             importUrl,
           },
-          { status: deployRes.status }
+          { status: deployRes.status >= 400 && deployRes.status < 600 ? deployRes.status : 502 }
         );
       }
 
       return NextResponse.json({
         deployed: true,
         id: deployData.id,
-        url: `https://${deployData.url}`,
+        url: deployData.url ? `https://${deployData.url}` : '',
         readyState: deployData.readyState || 'QUEUED',
         importUrl,
       });
+    } catch {
+      return NextResponse.json(
+        { error: 'vercel-unreachable', detail: 'Network error or timeout.' },
+        { status: 502 }
+      );
     }
+  }
 
+  try {
     const [userRes, projRes, depRes] = await Promise.all([
-      fetch('https://api.vercel.com/v2/user', { headers }),
-      fetch('https://api.vercel.com/v9/projects?limit=10', { headers }),
-      fetch('https://api.vercel.com/v6/deployments?limit=5', { headers }),
+      fetch('https://api.vercel.com/v2/user', {
+        headers,
+        signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+      }),
+      fetch('https://api.vercel.com/v9/projects?limit=10', {
+        headers,
+        signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+      }),
+      fetch('https://api.vercel.com/v6/deployments?limit=5', {
+        headers,
+        signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+      }),
     ]);
 
-    const userData = userRes.ok ? await userRes.json() : null;
-    const projData = projRes.ok ? await projRes.json() : { projects: [] };
-    const depData = depRes.ok ? await depRes.json() : { deployments: [] };
+    if (!userRes.ok) {
+      // Do not claim "connected" when the token was rejected.
+      const errData = await userRes.json().catch(() => ({}));
+      return NextResponse.json(
+        {
+          connected: false,
+          error: errData?.error?.message || `Vercel API returned ${userRes.status}`,
+          importUrl,
+        },
+        { status: userRes.status === 401 ? 401 : 502 }
+      );
+    }
+
+    const userData = await userRes.json();
+    const projData = projRes.ok ? await projRes.json().catch(() => ({ projects: [] })) : { projects: [] };
+    const depData = depRes.ok ? await depRes.json().catch(() => ({ deployments: [] })) : { deployments: [] };
 
     return NextResponse.json({
-      connected: userRes.ok,
+      connected: true,
       mode: 'live-api',
-      account: userData?.user?.username || 'celiaelazamey-7132',
-      email: userData?.user?.email || '',
+      account: userData?.user?.username || '',
       repo: DEFAULT_REPO,
-      repoId: 1482187308,
+      repoId: GITHUB_REPO_ID,
       branch: 'main',
       importUrl,
-      projects: (projData.projects || []).map((p: Record<string, unknown>) => ({
-        id: p.id,
-        name: p.name,
-        framework: p.framework,
-      })),
-      deployments: (depData.deployments || []).map((d: Record<string, unknown>) => ({
-        uid: d.uid,
-        name: d.name,
-        url: d.url ? `https://${d.url}` : '',
-        state: d.state,
-        created: d.created,
-      })),
+      projects: (projData.projects || [])
+        .filter((p: unknown) => typeof p === 'object' && p !== null)
+        .map((p: Record<string, unknown>) => ({
+          id: p.id,
+          name: p.name,
+          framework: p.framework,
+        })),
+      deployments: (depData.deployments || [])
+        .filter((d: unknown) => typeof d === 'object' && d !== null)
+        .map((d: Record<string, unknown>) => ({
+          uid: d.uid,
+          name: d.name,
+          url: d.url ? `https://${d.url}` : '',
+          state: d.state,
+          created: d.created,
+        })),
     });
-  } catch (err) {
-    console.error('Vercel API route error:', err);
+  } catch {
     return NextResponse.json(
-      { error: 'Failed to communicate with Vercel API' },
-      { status: 500 }
+      { error: 'vercel-unreachable', detail: 'Network error or timeout.' },
+      { status: 502 }
     );
   }
 }

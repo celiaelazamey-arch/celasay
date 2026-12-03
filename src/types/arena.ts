@@ -54,6 +54,8 @@ export interface ChatMessage {
   thinkingDurationMs?: number;
   toolCalls?: ToolCallStep[];
   modelLabel?: string;
+  /** true = produced by the built-in demo engine (simulated tool calls). */
+  simulated?: boolean;
   suggestions?: string[];
   battleCandidates?: [BattleCandidate, BattleCandidate];
   battleVote?: 'A' | 'B' | 'tie' | null;

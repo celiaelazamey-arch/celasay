@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   X,
   Blocks,
@@ -22,8 +22,27 @@ interface ConnectorsModalProps {
   lang: Language;
   connectors: ConnectorApp[];
   activeSession?: ChatSession;
+  ownerToken: string;
   onClose: () => void;
   onToggleConnector: (slug: string) => void;
+}
+
+interface GithubData {
+  synced?: boolean;
+  error?: string;
+  fullName?: string;
+  defaultBranch?: string;
+  htmlUrl?: string;
+  commits?: { sha: string; message: string }[];
+}
+
+interface SupabaseData {
+  connected?: boolean;
+  liveReachable?: boolean;
+  projectRef?: string;
+  error?: string;
+  hint?: string;
+  sessions?: { id: string; title: string }[];
 }
 
 export default function ConnectorsModal({
@@ -31,24 +50,28 @@ export default function ConnectorsModal({
   lang,
   connectors,
   activeSession,
+  ownerToken,
   onClose,
   onToggleConnector,
 }: ConnectorsModalProps) {
   const [selectedSlug, setSelectedSlug] = useState<string | null>('supabase');
-  const [ghData, setGhData] = useState<{
-    fullName?: string;
-    defaultBranch?: string;
-    htmlUrl?: string;
-    commits?: { sha: string; message: string }[];
-  } | null>(null);
-  const [sbData, setSbData] = useState<{
-    connected?: boolean;
-    liveReachable?: boolean;
-    projectRef?: string;
-    sessions?: { id: string; title: string }[];
-  } | null>(null);
+  const [ghData, setGhData] = useState<GithubData | null>(null);
+  const [sbData, setSbData] = useState<SupabaseData | null>(null);
   const [syncingDb, setSyncingDb] = useState(false);
   const [syncSuccess, setSyncSuccess] = useState(false);
+  const [syncError, setSyncError] = useState<string | null>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
+
+  // Accessibility: focus the dialog on open + Escape closes it.
+  useEffect(() => {
+    if (!open) return;
+    dialogRef.current?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open, onClose]);
 
   useEffect(() => {
     if (!open) return;
@@ -57,11 +80,13 @@ export default function ConnectorsModal({
       .then((d) => setGhData(d))
       .catch(() => null);
 
-    fetch('/api/supabase')
-      .then((r) => r.json())
-      .then((d) => setSbData(d))
-      .catch(() => null);
-  }, [open]);
+    if (ownerToken) {
+      fetch(`/api/supabase?owner=${encodeURIComponent(ownerToken)}`)
+        .then((r) => r.json())
+        .then((d) => setSbData(d))
+        .catch(() => null);
+    }
+  }, [open, ownerToken]);
 
   if (!open) return null;
 
@@ -71,27 +96,71 @@ export default function ConnectorsModal({
     if (!activeSession || syncingDb) return;
     setSyncingDb(true);
     setSyncSuccess(false);
+    setSyncError(null);
     try {
-      await fetch('/api/supabase', {
+      const res = await fetch('/api/supabase', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ session: activeSession }),
+        body: JSON.stringify({ session: activeSession, ownerToken }),
       });
-      const refreshed = await fetch('/api/supabase').then((r) => r.json());
-      setSbData(refreshed);
-      setSyncSuccess(true);
-      setTimeout(() => setSyncSuccess(false), 3000);
+      const data = await res.json().catch(() => null);
+      if (res.ok && data?.ok) {
+        setSyncSuccess(true);
+        const refreshed = await fetch(
+          `/api/supabase?owner=${encodeURIComponent(ownerToken)}`
+        )
+          .then((r) => r.json())
+          .catch(() => null);
+        if (refreshed) setSbData(refreshed);
+        setTimeout(() => setSyncSuccess(false), 3000);
+      } else {
+        setSyncError(
+          data?.error === 'supabase-not-configured'
+            ? lang === 'ar'
+              ? 'المزامنة غير مهيأة: أضف SUPABASE_SERVICE_ROLE_KEY في بيئة الخادم ونفّذ supabase/schema.sql'
+              : 'Sync not configured: add SUPABASE_SERVICE_ROLE_KEY to the server environment and run supabase/schema.sql'
+            : lang === 'ar'
+            ? `فشلت المزامنة: ${data?.error || `HTTP ${res.status}`}`
+            : `Sync failed: ${data?.error || `HTTP ${res.status}`}`
+        );
+      }
     } catch {
-      // ignore
+      setSyncError(
+        lang === 'ar' ? 'تعذّر الاتصال بخادم التطبيق' : 'Could not reach the app server'
+      );
     } finally {
       setSyncingDb(false);
     }
   };
 
+  const supabaseStatus = sbData?.liveReachable
+    ? {
+        color: 'text-emerald-400',
+        border: 'border-emerald-500/30',
+        bg: 'bg-emerald-500/[0.05]',
+        labelAr: 'قاعدة بيانات Supabase PostgreSQL — متصلة',
+        labelEn: 'Supabase PostgreSQL — Connected',
+      }
+    : {
+        color: 'text-amber-400',
+        border: 'border-amber-500/30',
+        bg: 'bg-amber-500/[0.05]',
+        labelAr: 'قاعدة بيانات Supabase — غير متصلة الآن',
+        labelEn: 'Supabase database — currently not connected',
+      };
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-sm p-4">
-      <div className="w-full max-w-4xl max-h-[90vh] flex flex-col rounded-3xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#12151e] text-zinc-900 dark:text-zinc-100 shadow-2xl overflow-hidden">
-        {/* Header */}
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label={
+          lang === 'ar' ? 'مركز التكامل السحابي' : 'Cloud Integration Center'
+        }
+        tabIndex={-1}
+        className="w-full max-w-4xl max-h-[90vh] flex flex-col rounded-3xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#12151e] text-zinc-900 dark:text-zinc-100 shadow-2xl overflow-hidden focus:outline-none"
+      >
         <div className="px-6 py-4 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             <div className="w-9 h-9 rounded-xl bg-emerald-500/15 text-emerald-500 flex items-center justify-center">
@@ -99,20 +168,19 @@ export default function ConnectorsModal({
             </div>
             <div>
               <h2 className="text-base font-bold">
-                {lang === 'ar'
-                  ? 'مركز التكامل السحابي الموحّد (12 تطبيقاً نشطاً)'
-                  : 'Unified Cloud Ecosystem & MCP Integrations (12 Active)'}
+                {lang === 'ar' ? 'مركز التكامل السحابي الموحّد' : 'Unified Cloud Integration Center'}
               </h2>
               <p className="text-xs text-zinc-500 dark:text-zinc-400">
                 {lang === 'ar'
-                  ? 'جميع تطبيقاتك مرتبطة فعلياً بمشروع Celasay مع روابط مباشرة لكل مورد سحابي'
-                  : 'All connected cloud workspaces synced live with celiaelazamey-arch/celasay'}
+                  ? 'الربط الحي الفعلي: GitHub API وSupabase وVercel — بقية التطبيقات واجهات توضيحية (Demo) وليست متصلة بحساباتك'
+                  : 'Live integrations: GitHub API, Supabase & Vercel — the remaining apps are illustrative demos, not connected to your accounts'}
               </p>
             </div>
           </div>
 
           <button
             onClick={onClose}
+            aria-label={lang === 'ar' ? 'إغلاق' : 'Close'}
             className="p-2 rounded-xl hover:bg-zinc-100 dark:hover:bg-zinc-800 transition"
           >
             <X className="w-4 h-4" />
@@ -137,17 +205,27 @@ export default function ConnectorsModal({
                 </span>
               </div>
               <div className="text-xs text-zinc-700 dark:text-zinc-200">
-                <span className="font-mono font-semibold">
-                  {ghData?.fullName || DEFAULT_REPO}
-                </span>{' '}
-                <span className="text-zinc-400">·</span>{' '}
-                <span className="font-mono text-indigo-400">
-                  branch: {ghData?.defaultBranch || 'main'}
-                </span>{' '}
-                <span className="text-zinc-400">·</span>{' '}
-                <span className="font-mono text-emerald-400">
-                  https://celasay.vercel.app
-                </span>
+                {ghData && ghData.synced === false ? (
+                  <span className="text-amber-500">
+                    {lang === 'ar'
+                      ? `GitHub API غير متاح حالياً (${ghData.error || 'network-error'})`
+                      : `GitHub API currently unreachable (${ghData.error || 'network-error'})`}
+                  </span>
+                ) : (
+                  <>
+                    <span className="font-mono font-semibold">
+                      {ghData?.fullName || DEFAULT_REPO}
+                    </span>{' '}
+                    <span className="text-zinc-400">·</span>{' '}
+                    <span className="font-mono text-indigo-400">
+                      branch: {ghData?.defaultBranch || 'main'}
+                    </span>{' '}
+                    <span className="text-zinc-400">·</span>{' '}
+                    <span className="font-mono text-emerald-400">
+                      https://celasay.vercel.app
+                    </span>
+                  </>
+                )}
               </div>
             </div>
 
@@ -175,22 +253,32 @@ export default function ConnectorsModal({
             </div>
           </div>
 
-          {/* 2. Live Supabase PostgreSQL Cloud Persistence Card */}
-          <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/[0.05] p-4 flex flex-wrap items-center justify-between gap-4">
+          {/* 2. Supabase PostgreSQL Cloud Persistence Card (honest status) */}
+          <div className={`rounded-2xl border ${supabaseStatus.border} ${supabaseStatus.bg} p-4 flex flex-wrap items-center justify-between gap-4`}>
             <div className="space-y-1">
-              <div className="flex items-center gap-2 text-xs font-bold text-emerald-400">
+              <div className={`flex items-center gap-2 text-xs font-bold ${supabaseStatus.color}`}>
                 <Database className="w-3.5 h-3.5" />
                 <span>
-                  {lang === 'ar'
-                    ? 'قاعدة بيانات Supabase PostgreSQL 17 متصلة ومفعّلة'
-                    : 'Supabase PostgreSQL 17 Connected & Migrated'}
+                  {lang === 'ar' ? supabaseStatus.labelAr : supabaseStatus.labelEn}
                 </span>
               </div>
               <div className="text-xs text-zinc-600 dark:text-zinc-300 font-mono">
                 ref: {sbData?.projectRef || 'yqzhgogmtscoqejuxplv'} · tables:
                 agent_sessions, agent_messages, workspace_files ·{' '}
-                {sbData?.sessions?.length ?? 1} cloud session(s)
+                {sbData?.liveReachable
+                  ? `${sbData?.sessions?.length ?? 0} cloud session(s)`
+                  : sbData?.error || 'not connected'}
               </div>
+              {!sbData?.liveReachable && sbData?.hint && (
+                <div className="text-[11px] text-amber-500/90 font-sans max-w-xl leading-relaxed">
+                  {sbData.hint}
+                </div>
+              )}
+              {syncError && (
+                <div role="alert" className="text-[11px] text-red-400 font-sans max-w-xl">
+                  ⚠ {syncError}
+                </div>
+              )}
             </div>
 
             <div className="flex items-center gap-2">
@@ -250,12 +338,39 @@ export default function ConnectorsModal({
                         {app.shortCode}
                       </span>
                       <div>
-                        <div className="text-xs font-bold">
-                          {lang === 'ar' ? app.nameAr : app.name}
+                        <div className="text-xs font-bold flex items-center gap-1.5">
+                          <span>{lang === 'ar' ? app.nameAr : app.name}</span>
+                          {app.enabled && !app.connected && (
+                            <span className="text-[9px] px-1.5 py-px rounded-full bg-amber-500/15 text-amber-500 font-semibold uppercase">
+                              Demo
+                            </span>
+                          )}
                         </div>
-                        <div className="text-[10px] text-emerald-500 flex items-center gap-1">
-                          <CheckCircle2 className="w-3 h-3" />
-                          <span>{app.enabled ? 'Enabled · Synced' : 'Paused'}</span>
+                        <div
+                          className={`text-[10px] flex items-center gap-1 ${
+                            app.enabled && app.connected
+                              ? 'text-emerald-500'
+                              : app.enabled
+                              ? 'text-amber-500'
+                              : 'text-zinc-400'
+                          }`}
+                        >
+                          {app.enabled && app.connected ? (
+                            <>
+                              <CheckCircle2 className="w-3 h-3" />
+                              <span>
+                                {lang === 'ar' ? 'متصل فعلياً (Live)' : 'Live · Connected'}
+                              </span>
+                            </>
+                          ) : app.enabled ? (
+                            <span>
+                              {lang === 'ar'
+                                ? 'مفعّل · واجهة توضيحية'
+                                : 'Enabled · Demo interface'}
+                            </span>
+                          ) : (
+                            <span>{lang === 'ar' ? 'موقوف' : 'Paused'}</span>
+                          )}
                         </div>
                       </div>
                     </div>
@@ -266,6 +381,12 @@ export default function ConnectorsModal({
                         e.stopPropagation();
                         onToggleConnector(app.slug);
                       }}
+                      aria-pressed={app.enabled}
+                      aria-label={
+                        lang === 'ar'
+                          ? `تبديل ${app.nameAr}`
+                          : `Toggle ${app.name}`
+                      }
                       className={`w-10 h-5 rounded-full relative transition ${
                         app.enabled ? 'bg-emerald-500' : 'bg-zinc-400 dark:bg-zinc-700'
                       }`}
@@ -305,7 +426,11 @@ export default function ConnectorsModal({
             <div className="rounded-2xl border border-indigo-500/30 bg-indigo-500/5 p-4 space-y-2">
               <div className="flex items-center gap-2 text-xs font-bold text-indigo-400">
                 <Wrench className="w-3.5 h-3.5" />
-                <span>Available MCP Tools for `{inspected.slug}`:</span>
+                <span>
+                  {lang === 'ar'
+                    ? `أدوات MCP مقترحة لـ \`${inspected.slug}\` (توضيحية — غير مفعّلة فعلياً):`
+                    : `Suggested MCP tools for \`${inspected.slug}\` (illustrative — not active):`}
+                </span>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2" dir="ltr">
                 {inspected.tools.map((tool) => (

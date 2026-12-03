@@ -1,7 +1,7 @@
 'use client';
 
-import React, { useState } from 'react';
-import { X, KeyRound, Check } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { X, KeyRound, Check, ShieldAlert } from 'lucide-react';
 import { ApiSettings, Language } from '@/types/arena';
 
 interface SettingsModalProps {
@@ -20,12 +20,35 @@ export default function SettingsModal({
   onClose,
 }: SettingsModalProps) {
   const [draft, setDraft] = useState<ApiSettings>(settings);
+  const dialogRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    setDraft(settings);
+    dialogRef.current?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open, settings, onClose]);
 
   if (!open) return null;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-sm p-4">
-      <div className="w-full max-w-lg rounded-3xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#12151e] text-zinc-900 dark:text-zinc-100 shadow-2xl overflow-hidden">
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label={
+          lang === 'ar'
+            ? 'إعدادات محرك الذكاء الاصطناعي'
+            : 'AI Provider Settings'
+        }
+        tabIndex={-1}
+        className="w-full max-w-lg rounded-3xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#12151e] text-zinc-900 dark:text-zinc-100 shadow-2xl overflow-hidden focus:outline-none"
+      >
         <div className="px-6 py-4 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             <KeyRound className="w-5 h-5 text-indigo-500" />
@@ -37,6 +60,7 @@ export default function SettingsModal({
           </div>
           <button
             onClick={onClose}
+            aria-label={lang === 'ar' ? 'إغلاق' : 'Close'}
             className="p-1.5 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800"
           >
             <X className="w-4 h-4" />
@@ -78,6 +102,15 @@ export default function SettingsModal({
 
           {draft.provider !== 'builtin' && (
             <>
+              <div className="flex items-start gap-2 px-3 py-2.5 rounded-xl bg-amber-500/10 border border-amber-500/25 text-amber-600 dark:text-amber-400 leading-relaxed">
+                <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" />
+                <span>
+                  {lang === 'ar'
+                    ? 'تنبيه: يُحفظ المفتاح في هذا المتصفح (localStorage) ويُرسل إلى خادم التطبيق أثناء التنفيذ فقط. لا تستخدم مفتاحاً حساساً على جهاز مشترك.'
+                    : 'Note: the key is stored in this browser (localStorage) and sent to the app server only during execution. Avoid using a sensitive key on a shared device.'}
+                </span>
+              </div>
+
               <div>
                 <label className="block font-semibold mb-1.5">API Key</label>
                 <input

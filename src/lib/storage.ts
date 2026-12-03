@@ -1,0 +1,269 @@
+import {
+  AgentMode,
+  ApiSettings,
+  ChatMessage,
+  ChatSession,
+  ConnectorApp,
+  Language,
+  WorkspaceFile,
+} from '@/types/arena';
+import { DEFAULT_BRANCH, DEFAULT_REPO } from '@/data/arenaData';
+import { newId } from '@/lib/workspace';
+
+/**
+ * Validated (de)serialization of the persisted app state.
+ * Anything malformed is dropped field-by-field instead of taking the whole
+ * app down or silently persisting junk — hydration failures used to be
+ * invisible to the user.
+ */
+
+export interface PersistedState {
+  lang: Language;
+  darkMode: boolean;
+  sessions: ChatSession[];
+  activeSessionId: string;
+  connectors: ConnectorApp[];
+  apiSettings: ApiSettings;
+  ownerToken: string;
+}
+
+export const STORAGE_KEY = 'celasay_arena_state_v1';
+export const OWNER_TOKEN_KEY = 'celasay_arena_owner_v1';
+
+const MAX_SESSIONS = 30;
+const MAX_MESSAGES_PER_SESSION = 200;
+const MAX_FILES_PER_SESSION = 100;
+
+const LANGS: Language[] = ['ar', 'en'];
+const MODES: AgentMode[] = ['agent', 'battle', 'direct'];
+const PROVIDERS: ApiSettings['provider'][] = ['builtin', 'openrouter', 'openai', 'gemini'];
+const FILE_LANGS: WorkspaceFile['language'][] = [
+  'html',
+  'css',
+  'javascript',
+  'typescript',
+  'json',
+  'markdown',
+  'sql',
+];
+
+function isObj(v: unknown): v is Record<string, unknown> {
+  return typeof v === 'object' && v !== null && !Array.isArray(v);
+}
+
+function str(v: unknown, max = 5000): string | null {
+  return typeof v === 'string' ? v.slice(0, max) : null;
+}
+
+export function sanitizeMessage(raw: unknown): ChatMessage | null {
+  if (!isObj(raw)) return null;
+  const id = str(raw.id, 100);
+  const content = str(raw.content, 200_000);
+  const timestamp = str(raw.timestamp, 40);
+  const role = raw.role;
+  if (!id || content === null || !timestamp) return null;
+  if (role !== 'user' && role !== 'assistant') return null;
+
+  const msg: ChatMessage = {
+    id,
+    role,
+    content,
+    timestamp,
+  };
+  if (typeof raw.simulated === 'boolean') msg.simulated = raw.simulated;
+  const thinking = str(raw.thinking, 20_000);
+  if (thinking) msg.thinking = thinking;
+  if (typeof raw.thinkingDurationMs === 'number') {
+    msg.thinkingDurationMs = raw.thinkingDurationMs;
+  }
+  if (Array.isArray(raw.toolCalls)) {
+    msg.toolCalls = (raw.toolCalls as unknown[])
+      .filter(isObj)
+      .slice(0, 50) as unknown as ChatMessage['toolCalls'];
+  }
+  const modelLabel = str(raw.modelLabel, 200);
+  if (modelLabel) msg.modelLabel = modelLabel;
+  if (Array.isArray(raw.suggestions)) {
+    msg.suggestions = (raw.suggestions as unknown[])
+      .map((s) => str(s, 300))
+      .filter((s): s is string => Boolean(s))
+      .slice(0, 10);
+  }
+  if (Array.isArray(raw.battleCandidates) && raw.battleCandidates.length === 2) {
+    msg.battleCandidates = raw.battleCandidates as ChatMessage['battleCandidates'];
+  }
+  if (raw.battleVote === 'A' || raw.battleVote === 'B' || raw.battleVote === 'tie') {
+    msg.battleVote = raw.battleVote;
+  }
+  return msg;
+}
+
+export function sanitizeFile(raw: unknown): WorkspaceFile | null {
+  if (!isObj(raw)) return null;
+  const path = str(raw.path, 200);
+  const content = str(raw.content, 300_000);
+  if (!path || content === null) return null;
+  const language = FILE_LANGS.includes(raw.language as WorkspaceFile['language'])
+    ? (raw.language as WorkspaceFile['language'])
+    : 'markdown';
+  return {
+    path,
+    content,
+    originalContent: str(raw.originalContent, 300_000) ?? '',
+    language,
+    updatedAt: str(raw.updatedAt, 40) ?? new Date().toISOString(),
+  };
+}
+
+export function sanitizeSession(raw: unknown): ChatSession | null {
+  if (!isObj(raw)) return null;
+  const id = str(raw.id, 100);
+  const title = str(raw.title, 200);
+  if (!id || !title) return null;
+
+  const messages = Array.isArray(raw.messages)
+    ? (raw.messages
+        .map(sanitizeMessage)
+        .filter((m): m is ChatMessage => m !== null)
+        .slice(-MAX_MESSAGES_PER_SESSION))
+    : [];
+  const files = Array.isArray(raw.files)
+    ? (raw.files
+        .map(sanitizeFile)
+        .filter((f): f is WorkspaceFile => f !== null)
+        .slice(0, MAX_FILES_PER_SESSION))
+    : [];
+  const terminalLogs = Array.isArray(raw.terminalLogs)
+    ? (raw.terminalLogs as unknown[])
+        .map((l) => str(l, 2000))
+        .filter((l): l is string => l !== null)
+        .slice(-500)
+    : [];
+
+  const now = new Date().toISOString();
+  return {
+    id,
+    title,
+    mode: MODES.includes(raw.mode as AgentMode) ? (raw.mode as AgentMode) : 'agent',
+    modelId: str(raw.modelId, 100) || 'auto',
+    repo: str(raw.repo, 200) || DEFAULT_REPO,
+    branch: str(raw.branch, 200) || DEFAULT_BRANCH,
+    createdAt: str(raw.createdAt, 40) || now,
+    updatedAt: str(raw.updatedAt, 40) || now,
+    messages,
+    files,
+    terminalLogs,
+  };
+}
+
+export function sanitizeApiSettings(raw: unknown): ApiSettings {
+  const fallback: ApiSettings = {
+    provider: 'builtin',
+    apiKey: '',
+    baseUrl: '',
+    customModel: '',
+  };
+  if (!isObj(raw)) return fallback;
+  return {
+    provider: PROVIDERS.includes(raw.provider as ApiSettings['provider'])
+      ? (raw.provider as ApiSettings['provider'])
+      : 'builtin',
+    apiKey: str(raw.apiKey, 500) || '',
+    baseUrl: str(raw.baseUrl, 300) || '',
+    customModel: str(raw.customModel, 200) || '',
+  };
+}
+
+/** Merge stored connector toggles onto the canonical catalog (slug-based). */
+export function mergeConnectors(
+  canonical: ConnectorApp[],
+  raw: unknown
+): ConnectorApp[] {
+  if (!Array.isArray(raw)) return canonical;
+  const enabledMap = new Map<string, boolean>();
+  for (const item of raw as unknown[]) {
+    if (isObj(item) && typeof item.slug === 'string') {
+      enabledMap.set(item.slug, Boolean(item.enabled));
+    }
+  }
+  return canonical.map((c) =>
+    enabledMap.has(c.slug) ? { ...c, enabled: enabledMap.get(c.slug)! } : c
+  );
+}
+
+export function loadPersistedState(canonicalConnectors: ConnectorApp[]): PersistedState | null {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return null;
+    const parsed: unknown = JSON.parse(raw);
+    if (!isObj(parsed)) return null;
+
+    const sessions = Array.isArray(parsed.sessions)
+      ? parsed.sessions
+          .map(sanitizeSession)
+          .filter((s): s is ChatSession => s !== null)
+          .slice(0, MAX_SESSIONS)
+      : [];
+
+    const lang: Language = LANGS.includes(parsed.lang as Language)
+      ? (parsed.lang as Language)
+      : 'ar';
+
+    return {
+      lang,
+      darkMode: typeof parsed.darkMode === 'boolean' ? parsed.darkMode : true,
+      sessions,
+      activeSessionId: str(parsed.activeSessionId, 100) || '',
+      connectors: mergeConnectors(canonicalConnectors, parsed.connectors),
+      apiSettings: sanitizeApiSettings(parsed.apiSettings),
+      ownerToken: str(parsed.ownerToken, 100) || '',
+    };
+  } catch {
+    return null;
+  }
+}
+
+export interface SaveResult {
+  ok: boolean;
+  error?: string;
+}
+
+export function savePersistedState(state: PersistedState): SaveResult {
+  try {
+    // Trim before writing so quota is never silently blown by growth.
+    const trimmed: PersistedState = {
+      ...state,
+      sessions: state.sessions
+        .slice(0, MAX_SESSIONS)
+        .map((s) => ({
+          ...s,
+          messages: s.messages.slice(-MAX_MESSAGES_PER_SESSION),
+          files: s.files.slice(0, MAX_FILES_PER_SESSION),
+          terminalLogs: s.terminalLogs.slice(-500),
+        })),
+    };
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(trimmed));
+    return { ok: true };
+  } catch (err) {
+    return {
+      ok: false,
+      error:
+        err instanceof Error && err.name === 'QuotaExceededError'
+          ? 'storage-quota'
+          : 'storage-write-failed',
+    };
+  }
+}
+
+/** Per-browser ownership token used to scope cloud sync rows (never a secret credential). */
+export function getOrCreateOwnerToken(): string {
+  try {
+    const existing = localStorage.getItem(OWNER_TOKEN_KEY);
+    if (existing && existing.length >= 16) return existing;
+    const token = newId('own');
+    localStorage.setItem(OWNER_TOKEN_KEY, token);
+    return token;
+  } catch {
+    return newId('own');
+  }
+}

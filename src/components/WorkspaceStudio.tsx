@@ -19,13 +19,15 @@ import {
 } from 'lucide-react';
 import { Language, WorkspaceFile, WorkspaceTab } from '@/types/arena';
 import { UI_STRINGS } from '@/data/arenaData';
+import { bundlePreviewHtml } from '@/lib/previewBundle';
 
 interface GithubSyncInfo {
+  synced?: boolean;
+  error?: string;
   fullName: string;
   htmlUrl: string;
-  defaultBranch: string;
-  activeBranch: string;
-  commits: { sha: string; message: string; author: string; date: string }[];
+  defaultBranch?: string;
+  commits?: { sha: string; message: string; author: string; date: string }[];
 }
 
 interface WorkspaceStudioProps {
@@ -41,37 +43,7 @@ interface WorkspaceStudioProps {
   terminalLogs: string[];
   onRunTerminalCommand: (cmd: string) => void;
   repoName: string;
-}
-
-export function bundlePreviewHtml(files: WorkspaceFile[]): string {
-  const htmlFile = files.find((f) => f.path.endsWith('.html')) || files[0];
-  const cssFile = files.find((f) => f.path.endsWith('.css'));
-  const jsFile = files.find((f) => f.path.endsWith('.js'));
-
-  if (!htmlFile) {
-    return '<html><body style="font-family:sans-serif;padding:24px">No HTML file in workspace.</body></html>';
-  }
-
-  let doc = htmlFile.content;
-  if (cssFile) {
-    doc = doc.replace(
-      /<link[^>]*href=["']styles\.css["'][^>]*>/i,
-      `<style>\n${cssFile.content}\n</style>`
-    );
-    if (!doc.includes(cssFile.content)) {
-      doc = doc.replace('</head>', `<style>\n${cssFile.content}\n</style>\n</head>`);
-    }
-  }
-  if (jsFile) {
-    doc = doc.replace(
-      /<script[^>]*src=["']app\.js["'][^>]*><\/script>/i,
-      `<script>\n${jsFile.content}\n</script>`
-    );
-    if (!doc.includes(jsFile.content)) {
-      doc = doc.replace('</body>', `<script>\n${jsFile.content}\n</script>\n</body>`);
-    }
-  }
-  return doc;
+  branchName: string;
 }
 
 export default function WorkspaceStudio({
@@ -87,6 +59,7 @@ export default function WorkspaceStudio({
   terminalLogs,
   onRunTerminalCommand,
   repoName,
+  branchName,
 }: WorkspaceStudioProps) {
   const t = UI_STRINGS[lang];
   const [viewport, setViewport] = useState<'desktop' | 'tablet' | 'mobile'>('desktop');
@@ -376,8 +349,12 @@ export default function WorkspaceStudio({
           <div className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-[#131620] p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <div className="text-xs text-emerald-500 font-semibold">
-                  ● GitHub + ▲ Vercel Cloud Pipeline
+                <div className={`text-xs font-semibold ${githubInfo && githubInfo.synced === false ? 'text-amber-500' : 'text-emerald-500'}`}>
+                  {githubInfo && githubInfo.synced === false
+                    ? lang === 'ar'
+                      ? '● GitHub API غير متاح حالياً'
+                      : '● GitHub API currently unreachable'
+                    : '● GitHub + ▲ Vercel Cloud Pipeline'}
                 </div>
                 <a
                   href={githubInfo?.htmlUrl || `https://github.com/${repoName}`}
@@ -404,6 +381,14 @@ export default function WorkspaceStudio({
                 </a>
               </div>
             </div>
+
+            {githubInfo && githubInfo.synced === false && (
+              <div className="text-[11px] text-amber-600 dark:text-amber-400 bg-amber-500/10 border border-amber-500/25 rounded-lg px-3 py-2">
+                {lang === 'ar'
+                  ? `تعذّر جلب commits من GitHub API (${githubInfo.error || 'network-error'}). سيُعاد المحاولة تلقائياً.`
+                  : `Could not fetch commits from the GitHub API (${githubInfo.error || 'network-error'}). Will retry automatically.`}
+              </div>
+            )}
 
             {githubInfo?.commits && githubInfo.commits.length > 0 && (
               <div className="space-y-1.5 pt-2 border-t border-zinc-200 dark:border-zinc-800">
@@ -499,10 +484,10 @@ export default function WorkspaceStudio({
         <div className="flex-1 flex flex-col bg-[#080a0f] text-zinc-200 font-mono text-xs p-4" dir="ltr">
           <div className="flex-1 overflow-y-auto space-y-1.5">
             <div className="text-emerald-400">
-              celasay@arena-sandbox:~/celasay (arena/99ea9f8f-celasay)$
+              celasay@arena-sandbox:~/celasay ({branchName})$
             </div>
             <div className="text-zinc-500">
-              Type &apos;help&apos;, &apos;ls&apos;, &apos;git status&apos;, &apos;git log&apos;, &apos;cat README.md&apos;, or &apos;clear&apos;.
+              Simulated terminal — Type &apos;help&apos;, &apos;ls&apos;, &apos;git status&apos;, &apos;git log&apos;, &apos;cat README.md&apos;, or &apos;clear&apos;.
             </div>
             {terminalLogs.map((line, i) => (
               <div
