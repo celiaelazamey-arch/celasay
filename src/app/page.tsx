@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Sidebar from '@/components/Sidebar';
 import AgentChatPanel from '@/components/AgentChatPanel';
 import WorkspaceStudio from '@/components/WorkspaceStudio';
@@ -15,7 +15,6 @@ import {
   ConnectorApp,
   Language,
   NavSection,
-  WorkspaceFile,
   WorkspaceTab,
 } from '@/types/arena';
 import {
@@ -24,13 +23,23 @@ import {
   DEFAULT_REPO,
   INITIAL_CONNECTORS,
 } from '@/data/arenaData';
-
-const STORAGE_KEY = 'celasay_arena_state_v1';
+import {
+  loadPersistedState,
+  savePersistedState,
+  getOrCreateOwnerToken,
+} from '@/lib/storage';
+import {
+  applyUpdatedFiles,
+  languageForPath,
+  mergeAttachments,
+  newId,
+  UpdatedFileInput,
+} from '@/lib/workspace';
 
 function createFreshSession(lang: Language = 'ar'): ChatSession {
   const now = new Date().toISOString();
   return {
-    id: `sess-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    id: newId('sess'),
     title: lang === 'ar' ? 'مساحة عمل جديدة' : 'New Agent Session',
     mode: 'agent',
     modelId: 'auto',
@@ -42,7 +51,8 @@ function createFreshSession(lang: Language = 'ar'): ChatSession {
     files: createInitialWorkspaceFiles(),
     terminalLogs: [
       `✓ Connected to repository ${DEFAULT_REPO} (${DEFAULT_BRANCH})`,
-      '✓ 12 MCP Connectors active (GitHub, Vercel, Supabase, Google, Linear, Notion, Dropbox)',
+      '✓ Live integrations: GitHub (public API) · Supabase & Vercel (when configured in env)',
+      '✓ Demo engine active — simulated tool calls are labeled in chat',
     ],
   };
 }
@@ -53,6 +63,7 @@ export default function ArenaAgentApp() {
   const [darkMode, setDarkMode] = useState(true);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [activeNav, setActiveNav] = useState<NavSection>('chat');
+  const [storageWarning, setStorageWarning] = useState<string | null>(null);
 
   const [sessions, setSessions] = useState<ChatSession[]>(() => [
     createFreshSession('ar'),
@@ -67,71 +78,69 @@ export default function ArenaAgentApp() {
     baseUrl: '',
     customModel: '',
   });
+  const [ownerToken, setOwnerToken] = useState<string>('');
 
   const [workspaceOpen, setWorkspaceOpen] = useState(true);
   const [workspaceTab, setWorkspaceTab] = useState<WorkspaceTab>('preview');
   const [selectedFilePath, setSelectedFilePath] = useState('index.html');
-  const [isRunning, setIsRunning] = useState(false);
+  // Per-session running state: one busy session no longer blocks the others.
+  const [runningSessionIds, setRunningSessionIds] = useState<string[]>([]);
 
-  // Hydrate from localStorage
+  const sessionsRef = useRef(sessions);
+  sessionsRef.current = sessions;
+
+  // Hydrate from localStorage (validated field-by-field; malformed data is
+  // dropped instead of silently breaking persistence).
   useEffect(() => {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (parsed.lang) setLang(parsed.lang);
-        if (typeof parsed.darkMode === 'boolean') setDarkMode(parsed.darkMode);
-        if (Array.isArray(parsed.sessions) && parsed.sessions.length > 0) {
-          setSessions(parsed.sessions);
-          setActiveSessionId(parsed.activeSessionId || parsed.sessions[0].id);
-        } else {
-          const initial = createFreshSession('ar');
-          setSessions([initial]);
-          setActiveSessionId(initial.id);
-        }
-        if (Array.isArray(parsed.connectors)) {
-          const enabledMap = new Map(
-            parsed.connectors.map((c: ConnectorApp) => [c.slug, c.enabled])
-          );
-          setConnectors(
-            INITIAL_CONNECTORS.map((c) => ({
-              ...c,
-              enabled: enabledMap.has(c.slug)
-                ? Boolean(enabledMap.get(c.slug))
-                : c.enabled,
-            }))
-          );
-        }
-        if (parsed.apiSettings) setApiSettings(parsed.apiSettings);
+    const token = getOrCreateOwnerToken();
+    setOwnerToken(token);
+
+    const stored = loadPersistedState(INITIAL_CONNECTORS);
+    if (stored) {
+      setLang(stored.lang);
+      setDarkMode(stored.darkMode);
+      setApiSettings(stored.apiSettings);
+      setConnectors(stored.connectors);
+      if (stored.sessions.length > 0) {
+        setSessions(stored.sessions);
+        const activeExists = stored.sessions.some(
+          (s) => s.id === stored.activeSessionId
+        );
+        setActiveSessionId(activeExists ? stored.activeSessionId : stored.sessions[0].id);
       } else {
-        setActiveSessionId((prev) => prev || sessions[0].id);
+        const initial = createFreshSession(stored.lang);
+        setSessions([initial]);
+        setActiveSessionId(initial.id);
       }
-    } catch {
-      setActiveSessionId((prev) => prev || sessions[0].id);
+    } else {
+      setActiveSessionId((prev) => prev || sessionsRef.current[0].id);
     }
     setHydrated(true);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Save to localStorage
+  // Persist to localStorage with honest failure reporting (quota errors are
+  // surfaced to the user instead of being silently swallowed).
   useEffect(() => {
-    if (!hydrated) return;
-    try {
-      localStorage.setItem(
-        STORAGE_KEY,
-        JSON.stringify({
-          lang,
-          darkMode,
-          sessions,
-          activeSessionId,
-          connectors,
-          apiSettings,
-        })
+    if (!hydrated || !ownerToken) return;
+    const result = savePersistedState({
+      lang,
+      darkMode,
+      sessions,
+      activeSessionId,
+      connectors,
+      apiSettings,
+      ownerToken,
+    });
+    if (!result.ok) {
+      setStorageWarning(
+        lang === 'ar'
+          ? 'تعذّر حفظ الجلسة محلياً (قد تكون مساحة التخزين ممتلئة). البيانات الأحدث قد لا تُستعاد بعد إعادة التحميل.'
+          : 'Could not persist the session locally (storage may be full). Newer changes may not survive a reload.'
       );
-    } catch {
-      // ignore storage quota errors
+    } else {
+      setStorageWarning(null);
     }
-  }, [hydrated, lang, darkMode, sessions, activeSessionId, connectors, apiSettings]);
+  }, [hydrated, ownerToken, lang, darkMode, sessions, activeSessionId, connectors, apiSettings]);
 
   // Sync HTML root class & dir
   useEffect(() => {
@@ -141,27 +150,32 @@ export default function ArenaAgentApp() {
     root.classList.toggle('dark', darkMode);
   }, [lang, darkMode]);
 
-  const activeSession =
-    sessions.find((s) => s.id === activeSessionId) || sessions[0];
+  const activeSession = sessions.find((s) => s.id === activeSessionId) || sessions[0];
+  const activeSessionRunning = !!activeSession && runningSessionIds.includes(activeSession.id);
 
-  // Debounced cloud persistence to Supabase PostgreSQL
+  // Debounced cloud persistence to Supabase (server gateway, owner-scoped)
   useEffect(() => {
-    if (!hydrated || !activeSession) return;
+    if (!hydrated || !activeSession || !ownerToken) return;
     if (activeSession.messages.length === 0) return;
+    const sessionId = activeSession.id;
     const timer = setTimeout(() => {
+      const current = sessionsRef.current.find((s) => s.id === sessionId);
+      if (!current) return;
       fetch('/api/supabase', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ session: activeSession }),
+        body: JSON.stringify({ session: current, ownerToken }),
       }).catch(() => null);
     }, 1500);
     return () => clearTimeout(timer);
-  }, [hydrated, activeSession]);
+  }, [hydrated, ownerToken, activeSession]);
 
-  const updateActiveSession = (updater: (sess: ChatSession) => ChatSession) => {
-    if (!activeSession) return;
+  const updateSessionById = (
+    sessionId: string,
+    updater: (sess: ChatSession) => ChatSession
+  ) => {
     setSessions((prev) =>
-      prev.map((s) => (s.id === activeSession.id ? updater(s) : s))
+      prev.map((s) => (s.id === sessionId ? updater(s) : s))
     );
   };
 
@@ -172,29 +186,28 @@ export default function ArenaAgentApp() {
     setSelectedFilePath('index.html');
   };
 
+  // No side effects inside state updaters (StrictMode-safe).
   const handleDeleteSession = (id: string) => {
-    setSessions((prev) => {
-      const remaining = prev.filter((s) => s.id !== id);
-      if (remaining.length === 0) {
-        const fresh = createFreshSession(lang);
-        setActiveSessionId(fresh.id);
-        return [fresh];
-      }
-      if (id === activeSessionId) {
-        setActiveSessionId(remaining[0].id);
-      }
-      return remaining;
-    });
+    const remaining = sessions.filter((s) => s.id !== id);
+    const next =
+      remaining.length > 0 ? remaining : [createFreshSession(lang)];
+    setSessions(next);
+    setRunningSessionIds((prev) => prev.filter((sid) => sid !== id));
+    if (id === activeSessionId || remaining.length === 0) {
+      setActiveSessionId(next[0].id);
+    }
   };
 
   const handleSendPrompt = async (
     prompt: string,
     attachedFiles?: { name: string; content: string }[]
   ) => {
-    if (!activeSession || isRunning) return;
+    if (!activeSession) return;
+    const sessionId = activeSession.id;
+    if (runningSessionIds.includes(sessionId)) return;
 
     const userMsg: ChatMessage = {
-      id: `msg-${Date.now()}`,
+      id: newId('msg'),
       role: 'user',
       content: prompt,
       timestamp: new Date().toISOString(),
@@ -204,57 +217,17 @@ export default function ArenaAgentApp() {
       })),
     };
 
-    // Merge attached files into workspace if provided
-    let workingFiles = [...activeSession.files];
-    if (attachedFiles && attachedFiles.length > 0) {
-      for (const att of attachedFiles) {
-        const ext = att.name.split('.').pop()?.toLowerCase();
-        const fileLang: WorkspaceFile['language'] =
-          ext === 'css'
-            ? 'css'
-            : ext === 'js'
-            ? 'javascript'
-            : ext === 'ts' || ext === 'tsx'
-            ? 'typescript'
-            : ext === 'json'
-            ? 'json'
-            : ext === 'sql'
-            ? 'sql'
-            : ext === 'html'
-            ? 'html'
-            : 'markdown';
-
-        const existingIdx = workingFiles.findIndex((f) => f.path === att.name);
-        if (existingIdx >= 0) {
-          workingFiles[existingIdx] = {
-            ...workingFiles[existingIdx],
-            content: att.content,
-            updatedAt: new Date().toISOString(),
-          };
-        } else {
-          workingFiles.push({
-            path: att.name,
-            content: att.content,
-            originalContent: '',
-            language: fileLang,
-            updatedAt: new Date().toISOString(),
-          });
-        }
-      }
-    }
-
-    const updatedTitle =
-      activeSession.messages.length === 0 ? prompt.slice(0, 42) : activeSession.title;
-
-    updateActiveSession((s) => ({
+    // All workspace/message mutations go through functional updaters so edits
+    // made while the agent runs are never overwritten by a stale snapshot.
+    updateSessionById(sessionId, (s) => ({
       ...s,
-      title: updatedTitle,
+      title: s.messages.length === 0 ? prompt.slice(0, 42) : s.title,
       updatedAt: new Date().toISOString(),
-      files: workingFiles,
+      files: mergeAttachments(s.files, attachedFiles),
       messages: [...s.messages, userMsg],
     }));
 
-    setIsRunning(true);
+    setRunningSessionIds((prev) => [...prev, sessionId]);
 
     try {
       const res = await fetch('/api/agent', {
@@ -265,40 +238,33 @@ export default function ArenaAgentApp() {
           lang,
           mode: activeSession.mode,
           modelId: activeSession.modelId,
-          enabledConnectors: connectors.filter((c) => c.enabled).map((c) => c.slug),
-          files: workingFiles,
+          enabledConnectors: connectors
+            .filter((c) => c.enabled)
+            .map((c) => c.slug),
+          files: mergeAttachments(activeSession.files, attachedFiles),
           apiSettings,
         }),
       });
 
-      const data = await res.json();
-
-      let nextFiles = [...workingFiles];
-      if (Array.isArray(data.updatedFiles) && data.updatedFiles.length > 0) {
-        for (const uf of data.updatedFiles) {
-          const idx = nextFiles.findIndex((f) => f.path === uf.path);
-          if (idx >= 0) {
-            nextFiles[idx] = {
-              ...nextFiles[idx],
-              content: uf.content,
-              updatedAt: new Date().toISOString(),
-            };
-          } else {
-            nextFiles.push({
-              path: uf.path,
-              content: uf.content,
-              originalContent: '',
-              language: uf.language || 'html',
-              updatedAt: new Date().toISOString(),
-            });
-          }
-        }
-        setWorkspaceOpen(true);
-        setWorkspaceTab('preview');
+      if (!res.ok) {
+        const errData = await res.json().catch(() => null);
+        const retryAfter = errData?.retryAfterSec;
+        throw new Error(
+          res.status === 429
+            ? lang === 'ar'
+              ? `عدد كبير من الطلبات — حاول مجدداً بعد ${retryAfter || 30} ثانية.`
+              : `Too many requests — retry in ${retryAfter || 30}s.`
+            : `HTTP ${res.status}`
+        );
       }
 
+      const data = await res.json();
+      const updatedFiles: UpdatedFileInput[] = Array.isArray(data.updatedFiles)
+        ? data.updatedFiles
+        : [];
+
       const assistantMsg: ChatMessage = {
-        id: `msg-${Date.now() + 1}`,
+        id: newId('msg'),
         role: 'assistant',
         content: data.content || 'Done.',
         timestamp: new Date().toISOString(),
@@ -306,42 +272,54 @@ export default function ArenaAgentApp() {
         thinkingDurationMs: data.thinkingDurationMs,
         toolCalls: data.toolCalls,
         modelLabel: data.modelLabel,
+        simulated: data.simulated !== false,
         suggestions: data.suggestions,
         battleCandidates: data.battleCandidates,
         battleVote: null,
       };
 
-      updateActiveSession((s) => ({
+      updateSessionById(sessionId, (s) => ({
         ...s,
         updatedAt: new Date().toISOString(),
-        files: nextFiles,
+        files: applyUpdatedFiles(s.files, updatedFiles),
         messages: [...s.messages, assistantMsg],
         terminalLogs: [
           ...s.terminalLogs,
           ...(Array.isArray(data.terminalOutput) ? data.terminalOutput : []),
         ],
       }));
-    } catch {
+
+      if (updatedFiles.length > 0) {
+        setWorkspaceOpen(true);
+        setWorkspaceTab('preview');
+      }
+    } catch (err) {
+      const message = err instanceof Error ? err.message : '';
+      const isRateLimit = /429|Too many|عدد كبير/.test(message);
       const errMsg: ChatMessage = {
-        id: `msg-${Date.now() + 1}`,
+        id: newId('msg'),
         role: 'assistant',
-        content:
-          lang === 'ar'
-            ? 'حدث خطأ أثناء تنفيذ الطلب. يرجى المحاولة مرة أخرى.'
-            : 'An error occurred while executing the agent turn.',
+        content: isRateLimit
+          ? message
+          : lang === 'ar'
+          ? 'حدث خطأ أثناء تنفيذ الطلب. يرجى المحاولة مرة أخرى.'
+          : 'An error occurred while executing the agent turn.',
         timestamp: new Date().toISOString(),
+        simulated: true,
       };
-      updateActiveSession((s) => ({
+      updateSessionById(sessionId, (s) => ({
         ...s,
         messages: [...s.messages, errMsg],
       }));
     } finally {
-      setIsRunning(false);
+      setRunningSessionIds((prev) => prev.filter((id) => id !== sessionId));
     }
   };
 
   const handleVoteBattle = (messageId: string, vote: 'A' | 'B' | 'tie') => {
-    updateActiveSession((s) => ({
+    if (!activeSession) return;
+    const sessionId = activeSession.id;
+    updateSessionById(sessionId, (s) => ({
       ...s,
       messages: s.messages.map((m) =>
         m.id === messageId ? { ...m, battleVote: vote } : m
@@ -349,18 +327,21 @@ export default function ArenaAgentApp() {
     }));
   };
 
+  // NOTE: The sandbox terminal is a demo: commands are mocked locally and
+  // never execute real processes. The help output says so explicitly.
   const handleRunTerminalCommand = (cmd: string) => {
     if (!activeSession) return;
+    const sessionId = activeSession.id;
     const trimmed = cmd.trim();
     if (trimmed === 'clear') {
-      updateActiveSession((s) => ({ ...s, terminalLogs: [] }));
+      updateSessionById(sessionId, (s) => ({ ...s, terminalLogs: [] }));
       return;
     }
 
     let output = '';
     if (trimmed === 'help') {
       output =
-        'Available commands: ls, cat <file>, git status, git log, npm run build, vercel --version, clear';
+        'Simulated terminal (commands are mocked, nothing executes).\nAvailable: ls, cat <file>, git status, git log, npm run build, vercel --version, clear';
     } else if (trimmed === 'ls') {
       output = activeSession.files.map((f) => f.path).join('   ');
     } else if (trimmed.startsWith('cat ')) {
@@ -379,16 +360,16 @@ export default function ArenaAgentApp() {
           : `On branch ${activeSession.branch}\nChanges not staged for commit:\n` +
             modified.map((m) => `  modified:   ${m.path}`).join('\n');
     } else if (trimmed === 'git log') {
-      output = `commit 03298d6 (origin/main)\nAuthor: celiaelazamey-arch\n    Initial commit — synced with Arena Agent`;
+      output = `commit 03298d6 (origin/main)\nAuthor: celiaelazamey-arch\n    Initial commit — simulated history`;
     } else if (trimmed === 'npm run build') {
       output = `✓ Creating an optimized production build...\n✓ Compiled successfully (0 errors)\n✓ Ready for Vercel deployment`;
     } else if (trimmed.startsWith('vercel')) {
-      output = `Vercel CLI 39.2.0 — Linked to ${DEFAULT_REPO}`;
+      output = `Vercel CLI 39.2.0 — Linked to ${DEFAULT_REPO} (simulated)`;
     } else {
-      output = `✓ Executed: ${trimmed}`;
+      output = `✓ Executed (simulated): ${trimmed}`;
     }
 
-    updateActiveSession((s) => ({
+    updateSessionById(sessionId, (s) => ({
       ...s,
       terminalLogs: [...s.terminalLogs, `$ ${trimmed}`, output],
     }));
@@ -430,19 +411,40 @@ export default function ArenaAgentApp() {
           }}
         />
       ) : (
-        <div className="flex-1 flex min-w-0 overflow-hidden">
+        <div className="flex-1 flex min-w-0 overflow-hidden relative">
+          {storageWarning && (
+            <div
+              role="alert"
+              className="absolute top-2 start-1/2 -translate-x-1/2 rtl:translate-x-1/2 z-40 max-w-lg px-4 py-2 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-600 dark:text-amber-300 text-xs font-medium shadow-lg"
+            >
+              ⚠ {storageWarning}
+              <button
+                type="button"
+                onClick={() => setStorageWarning(null)}
+                className="ms-2 font-bold"
+                aria-label="dismiss"
+              >
+                ×
+              </button>
+            </div>
+          )}
+
           <AgentChatPanel
             lang={lang}
             mode={activeSession?.mode || 'agent'}
-            onChangeMode={(mode: AgentMode) =>
-              updateActiveSession((s) => ({ ...s, mode }))
-            }
+            onChangeMode={(mode: AgentMode) => {
+              if (!activeSession) return;
+              const sessionId = activeSession.id;
+              updateSessionById(sessionId, (s) => ({ ...s, mode }));
+            }}
             selectedModelId={activeSession?.modelId || 'auto'}
-            onChangeModel={(modelId: string) =>
-              updateActiveSession((s) => ({ ...s, modelId }))
-            }
+            onChangeModel={(modelId: string) => {
+              if (!activeSession) return;
+              const sessionId = activeSession.id;
+              updateSessionById(sessionId, (s) => ({ ...s, modelId }));
+            }}
             messages={activeSession?.messages || []}
-            isRunning={isRunning}
+            isRunning={activeSessionRunning}
             onSendPrompt={handleSendPrompt}
             onVoteBattle={handleVoteBattle}
             connectors={connectors}
@@ -467,7 +469,8 @@ export default function ArenaAgentApp() {
               selectedFilePath={selectedFilePath}
               onSelectFile={setSelectedFilePath}
               onUpdateFileContent={(path, content) => {
-                updateActiveSession((s) => ({
+                const sessionId = activeSession.id;
+                updateSessionById(sessionId, (s) => ({
                   ...s,
                   files: s.files.map((f) =>
                     f.path === path
@@ -477,16 +480,8 @@ export default function ArenaAgentApp() {
                 }));
               }}
               onCreateFile={(path) => {
-                const ext = path.split('.').pop()?.toLowerCase();
-                const fileLang: WorkspaceFile['language'] =
-                  ext === 'css'
-                    ? 'css'
-                    : ext === 'js'
-                    ? 'javascript'
-                    : ext === 'html'
-                    ? 'html'
-                    : 'markdown';
-                updateActiveSession((s) => ({
+                const sessionId = activeSession.id;
+                updateSessionById(sessionId, (s) => ({
                   ...s,
                   files: [
                     ...s.files,
@@ -494,7 +489,7 @@ export default function ArenaAgentApp() {
                       path,
                       content: `/* ${path} */\n`,
                       originalContent: '',
-                      language: fileLang,
+                      language: languageForPath(path),
                       updatedAt: new Date().toISOString(),
                     },
                   ],
@@ -502,19 +497,21 @@ export default function ArenaAgentApp() {
                 setSelectedFilePath(path);
               }}
               onCommitSnapshot={(message) => {
-                updateActiveSession((s) => ({
+                const sessionId = activeSession.id;
+                updateSessionById(sessionId, (s) => ({
                   ...s,
                   files: s.files.map((f) => ({ ...f, originalContent: f.content })),
                   terminalLogs: [
                     ...s.terminalLogs,
                     `$ git commit -am "${message}"`,
-                    `✓ [${s.branch}] ${message}`,
+                    `✓ [${s.branch}] ${message} (simulated snapshot)`,
                   ],
                 }));
               }}
               terminalLogs={activeSession.terminalLogs}
               onRunTerminalCommand={handleRunTerminalCommand}
               repoName={activeSession.repo}
+              branchName={activeSession.branch}
             />
           )}
         </div>
@@ -526,6 +523,7 @@ export default function ArenaAgentApp() {
         lang={lang}
         connectors={connectors}
         activeSession={activeSession}
+        ownerToken={ownerToken}
         onClose={() => setConnectorsModalOpen(false)}
         onToggleConnector={(slug) =>
           setConnectors((prev) =>
@@ -544,3 +542,4 @@ export default function ArenaAgentApp() {
     </div>
   );
 }
+

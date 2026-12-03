@@ -330,6 +330,29 @@ export default function AgentChatPanel({
                       <span className="text-xs font-bold text-zinc-900 dark:text-zinc-100">
                         {msg.modelLabel || 'Arena Agent'}
                       </span>
+                      {msg.simulated === true ? (
+                        <span
+                          className="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400 font-semibold whitespace-nowrap"
+                          title={
+                            lang === 'ar'
+                              ? 'رد من المحرك التجريبي المدمج — استدعاءات الأدوات محاكاة ولم تُنفَّذ اتصالات فعلية'
+                              : 'Reply from the built-in demo engine — tool calls are simulated, no real calls were made'
+                          }
+                        >
+                          {lang === 'ar' ? 'محاكاة' : 'Demo'}
+                        </span>
+                      ) : msg.simulated === false ? (
+                        <span
+                          className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 font-semibold whitespace-nowrap"
+                          title={
+                            lang === 'ar'
+                              ? 'تم تنفيذ هذا الرد باستدعاء فعلي لنموذج خارجي'
+                              : 'This reply was produced by a real external LLM call'
+                          }
+                        >
+                          {lang === 'ar' ? 'LLM خارجي' : 'External LLM'}
+                        </span>
+                      ) : null}
                     </div>
 
                     {msg.thinking && (
@@ -382,6 +405,13 @@ export default function AgentChatPanel({
                   {/* Battle Side-by-Side Comparison */}
                   {msg.battleCandidates && (
                     <div className="space-y-3 pt-2">
+                      {msg.simulated !== false && (
+                        <div className="text-[11px] text-amber-600 dark:text-amber-400 bg-amber-500/10 border border-amber-500/25 rounded-xl px-3 py-2">
+                          {lang === 'ar'
+                            ? 'وضع تجريبي: المرشحان مولّدان من قوالب المحرك المدمج — ليسا استدعاءات فعلية لنماذج، والأسماء التي تظهر بعد التصويت رمزية.'
+                            : 'Demo mode: both candidates are generated from built-in templates — not live model calls, and revealed names are illustrative.'}
+                        </div>
+                      )}
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                         {msg.battleCandidates.map((cand) => (
                           <div

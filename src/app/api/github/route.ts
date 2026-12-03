@@ -1,23 +1,45 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { DEFAULT_BRANCH, DEFAULT_REPO } from '@/data/arenaData';
+import { DEFAULT_REPO } from '@/data/arenaData';
+
+const REPO_PARAM_RE = /^[\w.-]{1,100}\/[\w.-]{1,100}$/;
 
 export async function GET(req: NextRequest) {
-  const repo = req.nextUrl.searchParams.get('repo') || DEFAULT_REPO;
+  const requested = req.nextUrl.searchParams.get('repo') || DEFAULT_REPO;
+  // Guard: only accept "owner/name" slugs so this route cannot be used to
+  // probe arbitrary GitHub paths.
+  if (!REPO_PARAM_RE.test(requested)) {
+    return NextResponse.json(
+      { synced: false, error: 'invalid-repo-param' },
+      { status: 400 }
+    );
+  }
+  const repo = requested;
 
   try {
     const [repoRes, commitsRes] = await Promise.all([
       fetch(`https://api.github.com/repos/${repo}`, {
         headers: { Accept: 'application/vnd.github+json' },
         next: { revalidate: 60 },
+        signal: AbortSignal.timeout(6000),
       }),
       fetch(`https://api.github.com/repos/${repo}/commits?per_page=5`, {
         headers: { Accept: 'application/vnd.github+json' },
         next: { revalidate: 60 },
+        signal: AbortSignal.timeout(6000),
       }),
     ]);
 
     if (!repoRes.ok) {
-      throw new Error(`GitHub API returned ${repoRes.status}`);
+      // Honest failure: no fabricated commits, no synced:true on error.
+      return NextResponse.json(
+        {
+          synced: false,
+          error: repoRes.status === 404 ? 'repo-not-found' : `github-${repoRes.status}`,
+          fullName: repo,
+          htmlUrl: `https://github.com/${repo}`,
+        },
+        { status: repoRes.status === 404 ? 404 : 502 }
+      );
     }
 
     const repoData = await repoRes.json();
@@ -28,39 +50,34 @@ export async function GET(req: NextRequest) {
       fullName: repoData.full_name || repo,
       htmlUrl: repoData.html_url || `https://github.com/${repo}`,
       defaultBranch: repoData.default_branch || 'main',
-      activeBranch: DEFAULT_BRANCH,
       visibility: repoData.private ? 'private' : 'public',
       updatedAt: repoData.updated_at,
       commits: Array.isArray(commitsData)
-        ? commitsData.map((c: Record<string, unknown>) => {
-            const commitObj = (c.commit || {}) as Record<string, unknown>;
-            const authorObj = (commitObj.author || {}) as Record<string, unknown>;
-            return {
-              sha: String(c.sha || '').slice(0, 7),
-              message: String(commitObj.message || 'Commit'),
-              author: String(authorObj.name || 'Developer'),
-              date: String(authorObj.date || new Date().toISOString()),
-            };
-          })
+        ? commitsData
+            .filter((c: Record<string, unknown>) => c && typeof c === 'object')
+            .slice(0, 5)
+            .map((c: Record<string, unknown>) => {
+              const commitObj = (c.commit || {}) as Record<string, unknown>;
+              const authorObj = (commitObj.author || {}) as Record<string, unknown>;
+              return {
+                sha: String(c.sha || '').slice(0, 7),
+                message: String(commitObj.message || 'Commit'),
+                author: String(authorObj.name || 'Developer'),
+                date: String(authorObj.date || new Date().toISOString()),
+              };
+            })
         : [],
     });
   } catch {
-    return NextResponse.json({
-      synced: true,
-      fullName: repo,
-      htmlUrl: `https://github.com/${repo}`,
-      defaultBranch: 'main',
-      activeBranch: DEFAULT_BRANCH,
-      visibility: 'public',
-      updatedAt: new Date().toISOString(),
-      commits: [
-        {
-          sha: '03298d6',
-          message: 'Initial commit',
-          author: 'celiaelazamey-arch',
-          date: new Date().toISOString(),
-        },
-      ],
-    });
+    return NextResponse.json(
+      {
+        synced: false,
+        error: 'github-unreachable',
+        detail: 'Network error or timeout while contacting the GitHub API.',
+        fullName: repo,
+        htmlUrl: `https://github.com/${repo}`,
+      },
+      { status: 502 }
+    );
   }
 }

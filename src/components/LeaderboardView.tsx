@@ -47,6 +47,11 @@ export default function LeaderboardView({
             <div className="inline-flex items-center gap-2 text-xs font-semibold text-amber-500 mb-1">
               <Trophy className="w-4 h-4" />
               <span>ARENA FRONTIER LEADERBOARD</span>
+              <span className="px-2 py-0.5 rounded-full bg-zinc-200/70 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400 text-[10px] font-medium">
+                {lang === 'ar'
+                  ? 'لقطة بيانات تجريبية ثابتة'
+                  : 'Static demo snapshot'}
+              </span>
             </div>
             <h1 className="text-2xl md:text-3xl font-extrabold">
               {lang === 'ar'
