@@ -110,7 +110,7 @@ export default function WorkspaceStudio({
             onClick={() => onSelectTab('preview')}
             className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition ${
               activeTab === 'preview'
-                ? 'bg-indigo-600 text-white shadow-sm'
+                ? 'bg-indigo-600 text-white'
                 : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-200/70 dark:hover:bg-zinc-800'
             }`}
           >
@@ -122,7 +122,7 @@ export default function WorkspaceStudio({
             onClick={() => onSelectTab('code')}
             className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition ${
               activeTab === 'code'
-                ? 'bg-indigo-600 text-white shadow-sm'
+                ? 'bg-indigo-600 text-white'
                 : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-200/70 dark:hover:bg-zinc-800'
             }`}
           >
@@ -135,7 +135,7 @@ export default function WorkspaceStudio({
             onClick={() => onSelectTab('diff')}
             className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition ${
               activeTab === 'diff'
-                ? 'bg-indigo-600 text-white shadow-sm'
+                ? 'bg-indigo-600 text-white'
                 : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-200/70 dark:hover:bg-zinc-800'
             }`}
           >
@@ -152,7 +152,7 @@ export default function WorkspaceStudio({
             onClick={() => onSelectTab('terminal')}
             className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition ${
               activeTab === 'terminal'
-                ? 'bg-indigo-600 text-white shadow-sm'
+                ? 'bg-indigo-600 text-white'
                 : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-200/70 dark:hover:bg-zinc-800'
             }`}
           >
@@ -174,12 +174,7 @@ export default function WorkspaceStudio({
       {activeTab === 'preview' && (
         <div className="flex-1 flex flex-col min-h-0 bg-zinc-100 dark:bg-[#090b10]">
           {/* Browser Address & Viewport Bar */}
-          <div className="px-3 py-2 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between gap-2 bg-white dark:bg-[#12151e]">
-            <div className="flex items-center gap-2 bg-zinc-100 dark:bg-zinc-900 px-3 py-1 rounded-lg border border-zinc-200 dark:border-zinc-800 text-xs font-mono text-zinc-500 dark:text-zinc-400 truncate flex-1" dir="ltr">
-              <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0 animate-pulse" />
-              <span className="truncate">preview://0.0.0.0:3000/workspace</span>
-            </div>
-
+          <div className="px-3 py-1.5 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-end gap-2 bg-white dark:bg-[#12151e]">
             <div className="flex items-center gap-1 shrink-0">
               <button
                 onClick={() => setViewport('desktop')}

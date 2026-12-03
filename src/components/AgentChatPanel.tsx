@@ -14,7 +14,6 @@ import {
   Blocks,
   CheckCircle2,
   Loader2,
-  Sparkles,
   PanelRightOpen,
   PanelRightClose,
   GitBranch,
@@ -23,7 +22,6 @@ import {
 import {
   AgentMode,
   ChatMessage,
-  ConnectorApp,
   Language,
   ToolCallStep,
 } from '@/types/arena';
@@ -39,8 +37,6 @@ interface AgentChatPanelProps {
   isRunning: boolean;
   onSendPrompt: (prompt: string, attachedFiles?: { name: string; content: string }[]) => void;
   onVoteBattle: (messageId: string, vote: 'A' | 'B' | 'tie') => void;
-  connectors: ConnectorApp[];
-  onOpenConnectors: () => void;
   workspaceOpen: boolean;
   onToggleWorkspace: () => void;
   onFocusFileInStudio: (filePath: string) => void;
@@ -172,6 +168,51 @@ function ToolCallItem({
   );
 }
 
+function ToolCallGroup({
+  lang,
+  steps,
+  onFocusFile,
+}: {
+  lang: Language;
+  steps: ToolCallStep[];
+  onFocusFile: (path: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const totalMs = steps.reduce((sum, s) => sum + s.durationMs, 0);
+
+  return (
+    <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 overflow-hidden">
+      <button
+        type="button"
+        onClick={() => setOpen(!open)}
+        aria-expanded={open}
+        className="w-full px-3 py-1.5 flex items-center justify-between gap-2 text-[11px] text-zinc-500 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800/50 transition"
+      >
+        <span className="flex items-center gap-1.5">
+          {open ? (
+            <ChevronDown className="w-3 h-3" />
+          ) : (
+            <ChevronRight className="w-3 h-3" />
+          )}
+          <span>
+            {lang === 'ar'
+              ? `${steps.length} خطوة أدوات · ${totalMs}ms`
+              : `${steps.length} tool ${steps.length === 1 ? 'step' : 'steps'} · ${totalMs}ms`}
+          </span>
+        </span>
+        <CheckCircle2 className="w-3 h-3 text-emerald-500" />
+      </button>
+      {open && (
+        <div className="p-1.5 space-y-1.5 bg-zinc-50/70 dark:bg-[#10131b]">
+          {steps.map((step) => (
+            <ToolCallItem key={step.id} step={step} onFocusFile={onFocusFile} />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function AgentChatPanel({
   lang,
   mode,
@@ -182,8 +223,6 @@ export default function AgentChatPanel({
   isRunning,
   onSendPrompt,
   onVoteBattle,
-  connectors,
-  onOpenConnectors,
   workspaceOpen,
   onToggleWorkspace,
   onFocusFileInStudio,
@@ -196,8 +235,6 @@ export default function AgentChatPanel({
   const [openThinkingIds, setOpenThinkingIds] = useState<Record<string, boolean>>({});
   const fileInputRef = useRef<HTMLInputElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
-
-  const enabledConnectors = connectors.filter((c) => c.enabled);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -259,11 +296,6 @@ export default function AgentChatPanel({
       <div className="flex-1 overflow-y-auto px-4 md:px-8 py-6">
         {messages.length === 0 ? (
           <div className="max-w-2xl mx-auto min-h-[68vh] flex flex-col items-center justify-center text-center">
-            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-indigo-500/10 border border-indigo-500/20 text-indigo-600 dark:text-indigo-300 text-xs font-semibold mb-5">
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>Arena Autonomous Frontier · Celasay Edition</span>
-            </div>
-
             <h1 className="text-3xl md:text-4xl font-extrabold tracking-tight text-zinc-950 dark:text-white mb-3">
               {t.heroTitle}
             </h1>
@@ -386,17 +418,13 @@ export default function AgentChatPanel({
                     </div>
                   )}
 
-                  {/* Tool Calls */}
+                  {/* Tool Calls (collapsed summary — expands on demand) */}
                   {msg.toolCalls && msg.toolCalls.length > 0 && (
-                    <div className="space-y-1.5">
-                      {msg.toolCalls.map((step) => (
-                        <ToolCallItem
-                          key={step.id}
-                          step={step}
-                          onFocusFile={onFocusFileInStudio}
-                        />
-                      ))}
-                    </div>
+                    <ToolCallGroup
+                      lang={lang}
+                      steps={msg.toolCalls}
+                      onFocusFile={onFocusFileInStudio}
+                    />
                   )}
 
                   {/* Main Markdown Answer */}
@@ -622,15 +650,6 @@ export default function AgentChatPanel({
                 </select>
               )}
 
-              {/* Connectors Pill */}
-              <button
-                type="button"
-                onClick={onOpenConnectors}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-medium bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/20 transition"
-              >
-                <Blocks className="w-3.5 h-3.5" />
-                <span>{enabledConnectors.length} Apps</span>
-              </button>
             </div>
 
             <button

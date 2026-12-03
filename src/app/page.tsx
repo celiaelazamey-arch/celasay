@@ -398,7 +398,6 @@ export default function ArenaAgentApp() {
         enabledConnectorsCount={connectors.filter((c) => c.enabled).length}
         onOpenConnectors={() => setConnectorsModalOpen(true)}
         onOpenSettings={() => setSettingsModalOpen(true)}
-        repoName={DEFAULT_REPO}
       />
 
       {/* Main Content Area */}
@@ -447,8 +446,6 @@ export default function ArenaAgentApp() {
             isRunning={activeSessionRunning}
             onSendPrompt={handleSendPrompt}
             onVoteBattle={handleVoteBattle}
-            connectors={connectors}
-            onOpenConnectors={() => setConnectorsModalOpen(true)}
             workspaceOpen={workspaceOpen}
             onToggleWorkspace={() => setWorkspaceOpen((o) => !o)}
             onFocusFileInStudio={(filePath: string) => {
