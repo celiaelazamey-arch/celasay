@@ -374,10 +374,10 @@ export default function WorkspaceStudio({
         <div className="flex-1 overflow-y-auto p-4 space-y-4">
           {/* Live GitHub Repo Card */}
           <div className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-[#131620] p-4 space-y-3">
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <div className="text-xs text-emerald-500 font-semibold">
-                  ● GitHub Live Sync Connected
+                  ● GitHub + ▲ Vercel Cloud Pipeline
                 </div>
                 <a
                   href={githubInfo?.htmlUrl || `https://github.com/${repoName}`}
@@ -388,9 +388,21 @@ export default function WorkspaceStudio({
                   {githubInfo?.fullName || repoName} ↗
                 </a>
               </div>
-              <span className="text-xs font-mono px-2.5 py-1 rounded-lg bg-indigo-500/15 text-indigo-400">
-                {githubInfo?.activeBranch || 'arena/99ea9f8f-celasay'}
-              </span>
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-mono px-2.5 py-1 rounded-lg bg-indigo-500/15 text-indigo-400">
+                  {githubInfo?.defaultBranch || 'main'}
+                </span>
+                <a
+                  href={`https://vercel.com/new/import?s=${encodeURIComponent(
+                    `https://github.com/${repoName}`
+                  )}&project-name=celasay&framework=nextjs`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="px-3 py-1 rounded-lg bg-zinc-900 dark:bg-white text-white dark:text-zinc-950 text-xs font-semibold hover:opacity-90 transition"
+                >
+                  ▲ Deploy on Vercel
+                </a>
+              </div>
             </div>
 
             {githubInfo?.commits && githubInfo.commits.length > 0 && (

@@ -1,8 +1,17 @@
 'use client';
 
-import React, { useState } from 'react';
-import { X, Blocks, CheckCircle2, Wrench } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import {
+  X,
+  Blocks,
+  CheckCircle2,
+  Wrench,
+  ExternalLink,
+  GitBranch,
+  Rocket,
+} from 'lucide-react';
 import { ConnectorApp, Language } from '@/types/arena';
+import { DEFAULT_REPO } from '@/data/arenaData';
 
 interface ConnectorsModalProps {
   open: boolean;
@@ -19,15 +28,32 @@ export default function ConnectorsModal({
   onClose,
   onToggleConnector,
 }: ConnectorsModalProps) {
-  const [selectedSlug, setSelectedSlug] = useState<string | null>(null);
+  const [selectedSlug, setSelectedSlug] = useState<string | null>('vercel');
+  const [ghData, setGhData] = useState<{
+    fullName?: string;
+    defaultBranch?: string;
+    htmlUrl?: string;
+    commits?: { sha: string; message: string }[];
+  } | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    fetch(`/api/github?repo=${encodeURIComponent(DEFAULT_REPO)}`)
+      .then((r) => r.json())
+      .then((d) => setGhData(d))
+      .catch(() => null);
+  }, [open]);
 
   if (!open) return null;
 
   const inspected = connectors.find((c) => c.slug === selectedSlug) || null;
+  const vercelImportUrl = `https://vercel.com/new/import?s=${encodeURIComponent(
+    `https://github.com/${DEFAULT_REPO}`
+  )}&project-name=celasay&framework=nextjs`;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-sm p-4">
-      <div className="w-full max-w-4xl max-h-[86vh] flex flex-col rounded-3xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#12151e] text-zinc-900 dark:text-zinc-100 shadow-2xl overflow-hidden">
+      <div className="w-full max-w-4xl max-h-[88vh] flex flex-col rounded-3xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#12151e] text-zinc-900 dark:text-zinc-100 shadow-2xl overflow-hidden">
         {/* Header */}
         <div className="px-6 py-4 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
@@ -56,8 +82,69 @@ export default function ConnectorsModal({
           </button>
         </div>
 
-        {/* Grid */}
+        {/* Scrollable Content */}
         <div className="flex-1 overflow-y-auto p-6 space-y-5">
+          {/* Live GitHub <-> Vercel Integration Banner */}
+          <div className="rounded-2xl border border-indigo-500/35 bg-gradient-to-r from-indigo-500/10 via-zinc-900/5 to-emerald-500/10 p-4 flex flex-wrap items-center justify-between gap-4">
+            <div className="space-y-1">
+              <div className="flex items-center gap-2 text-xs font-bold text-emerald-500">
+                <GitBranch className="w-3.5 h-3.5" />
+                <span>
+                  {lang === 'ar'
+                    ? 'جسر التكامل النشط: GitHub ↔ Vercel'
+                    : 'Active Pipeline: GitHub ↔ Vercel'}
+                </span>
+              </div>
+              <div className="text-xs text-zinc-700 dark:text-zinc-200">
+                <span className="font-mono font-semibold">
+                  {ghData?.fullName || DEFAULT_REPO}
+                </span>{' '}
+                <span className="text-zinc-400">·</span>{' '}
+                <span className="font-mono text-indigo-400">
+                  branch: {ghData?.defaultBranch || 'main'}
+                </span>{' '}
+                <span className="text-zinc-400">·</span>{' '}
+                <span className="font-mono text-emerald-400">
+                  Vercel: celiaelazamey-7132
+                </span>
+              </div>
+              {ghData?.commits?.[0] && (
+                <div className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                  Latest merged commit:{' '}
+                  <code className="text-indigo-400">{ghData.commits[0].sha}</code> —{' '}
+                  {ghData.commits[0].message.split('\n')[0]}
+                </div>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <a
+                href={ghData?.htmlUrl || `https://github.com/${DEFAULT_REPO}`}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-zinc-900 dark:bg-zinc-800 hover:bg-zinc-700 text-white text-xs font-semibold transition"
+              >
+                <span>GitHub Repo</span>
+                <ExternalLink className="w-3.5 h-3.5" />
+              </a>
+
+              <a
+                href={vercelImportUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold transition shadow-sm"
+              >
+                <Rocket className="w-3.5 h-3.5" />
+                <span>
+                  {lang === 'ar'
+                    ? '▲ استيراد ونشر مباشر على Vercel'
+                    : '▲ Deploy Repo on Vercel'}
+                </span>
+              </a>
+            </div>
+          </div>
+
+          {/* Apps Grid */}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
             {connectors.map((app) => (
               <div
@@ -66,7 +153,9 @@ export default function ConnectorsModal({
                   setSelectedSlug(selectedSlug === app.slug ? null : app.slug)
                 }
                 className={`rounded-2xl border p-4 cursor-pointer transition ${
-                  app.enabled
+                  selectedSlug === app.slug
+                    ? 'border-indigo-500 ring-1 ring-indigo-500/40 bg-indigo-500/[0.04] dark:bg-[#181d2b]'
+                    : app.enabled
                     ? 'border-emerald-500/40 bg-emerald-500/[0.03] dark:bg-[#161b26]'
                     : 'border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-[#0f1219] opacity-70'
                 }`}
