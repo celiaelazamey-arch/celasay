@@ -1,0 +1,128 @@
+export type Language = 'ar' | 'en';
+
+export type AgentMode = 'agent' | 'battle' | 'direct';
+
+export type NavSection = 'chat' | 'leaderboard' | 'history' | 'connectors';
+
+export type WorkspaceTab = 'preview' | 'code' | 'diff' | 'terminal';
+
+export interface WorkspaceFile {
+  path: string;
+  content: string;
+  originalContent: string;
+  language: 'html' | 'css' | 'javascript' | 'typescript' | 'json' | 'markdown' | 'sql';
+  updatedAt: string;
+}
+
+export interface ToolCallStep {
+  id: string;
+  tool:
+    | 'read_file'
+    | 'write_file'
+    | 'edit_file'
+    | 'bash'
+    | 'web_search'
+    | 'list_connector_tools'
+    | 'call_connector_tool'
+    | 'start_process';
+  title: string;
+  status: 'running' | 'completed' | 'error';
+  durationMs: number;
+  input: string;
+  output: string;
+  fileTarget?: string;
+  connectorSlug?: string;
+}
+
+export interface BattleCandidate {
+  slot: 'A' | 'B';
+  modelId: string;
+  modelName: string;
+  provider: string;
+  thinking: string;
+  toolCalls: ToolCallStep[];
+  content: string;
+}
+
+export interface ChatMessage {
+  id: string;
+  role: 'user' | 'assistant';
+  content: string;
+  timestamp: string;
+  attachments?: { name: string; size: number }[];
+  thinking?: string;
+  thinkingDurationMs?: number;
+  toolCalls?: ToolCallStep[];
+  modelLabel?: string;
+  suggestions?: string[];
+  battleCandidates?: [BattleCandidate, BattleCandidate];
+  battleVote?: 'A' | 'B' | 'tie' | null;
+}
+
+export interface ChatSession {
+  id: string;
+  title: string;
+  mode: AgentMode;
+  modelId: string;
+  repo: string;
+  branch: string;
+  createdAt: string;
+  updatedAt: string;
+  pinned?: boolean;
+  messages: ChatMessage[];
+  files: WorkspaceFile[];
+  terminalLogs: string[];
+}
+
+export interface ConnectorToolDef {
+  name: string;
+  description: string;
+}
+
+export interface ConnectorApp {
+  slug: string;
+  name: string;
+  nameAr: string;
+  category: 'dev' | 'cloud' | 'productivity';
+  description: string;
+  descriptionAr: string;
+  enabled: boolean;
+  connected: boolean;
+  badgeColor: string;
+  shortCode: string;
+  tools: ConnectorToolDef[];
+}
+
+export interface SelectableModel {
+  id: string;
+  name: string;
+  provider: string;
+  badge: string;
+  elo: number;
+  speed: 'Fast' | 'Balanced' | 'Deep';
+}
+
+export interface LeaderboardEntry {
+  rank: number;
+  name: string;
+  provider: string;
+  elo: number;
+  ci: string;
+  votes: number;
+  license: 'Proprietary' | 'MIT' | 'Apache 2.0';
+  isOpenWeight: boolean;
+  scores: {
+    overall: number;
+    agent: number;
+    coding: number;
+    vision: number;
+    arabic: number;
+  };
+}
+
+export interface ApiSettings {
+  provider: 'builtin' | 'openrouter' | 'openai' | 'gemini';
+  apiKey: string;
+  baseUrl: string;
+  customModel: string;
+}
