@@ -90,6 +90,8 @@ export interface ConnectorApp {
   connected: boolean;
   badgeColor: string;
   shortCode: string;
+  liveResourceUrl?: string;
+  liveResourceLabel?: string;
   tools: ConnectorToolDef[];
 }
 

@@ -89,7 +89,19 @@ export default function ArenaAgentApp() {
           setSessions([initial]);
           setActiveSessionId(initial.id);
         }
-        if (Array.isArray(parsed.connectors)) setConnectors(parsed.connectors);
+        if (Array.isArray(parsed.connectors)) {
+          const enabledMap = new Map(
+            parsed.connectors.map((c: ConnectorApp) => [c.slug, c.enabled])
+          );
+          setConnectors(
+            INITIAL_CONNECTORS.map((c) => ({
+              ...c,
+              enabled: enabledMap.has(c.slug)
+                ? Boolean(enabledMap.get(c.slug))
+                : c.enabled,
+            }))
+          );
+        }
         if (parsed.apiSettings) setApiSettings(parsed.apiSettings);
       } else {
         setActiveSessionId((prev) => prev || sessions[0].id);
@@ -131,6 +143,20 @@ export default function ArenaAgentApp() {
 
   const activeSession =
     sessions.find((s) => s.id === activeSessionId) || sessions[0];
+
+  // Debounced cloud persistence to Supabase PostgreSQL
+  useEffect(() => {
+    if (!hydrated || !activeSession) return;
+    if (activeSession.messages.length === 0) return;
+    const timer = setTimeout(() => {
+      fetch('/api/supabase', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ session: activeSession }),
+      }).catch(() => null);
+    }, 1500);
+    return () => clearTimeout(timer);
+  }, [hydrated, activeSession]);
 
   const updateActiveSession = (updater: (sess: ChatSession) => ChatSession) => {
     if (!activeSession) return;
@@ -499,6 +525,7 @@ export default function ArenaAgentApp() {
         open={connectorsModalOpen}
         lang={lang}
         connectors={connectors}
+        activeSession={activeSession}
         onClose={() => setConnectorsModalOpen(false)}
         onToggleConnector={(slug) =>
           setConnectors((prev) =>
