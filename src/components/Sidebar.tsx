@@ -11,7 +11,6 @@ import {
   PanelLeftOpen,
   MessageSquare,
   Trash2,
-  GitBranch,
   Globe,
   Sun,
   Moon,
@@ -37,7 +36,6 @@ interface SidebarProps {
   enabledConnectorsCount: number;
   onOpenConnectors: () => void;
   onOpenSettings: () => void;
-  repoName: string;
 }
 
 export default function Sidebar({
@@ -57,7 +55,6 @@ export default function Sidebar({
   enabledConnectorsCount,
   onOpenConnectors,
   onOpenSettings,
-  repoName,
 }: SidebarProps) {
   const t = UI_STRINGS[lang];
   const [searchQuery, setSearchQuery] = useState('');
@@ -76,20 +73,10 @@ export default function Sidebar({
       <div className="h-14 px-3 flex items-center justify-between border-b border-zinc-200 dark:border-zinc-800/80">
         {!collapsed && (
           <div className="flex items-center gap-2.5 overflow-hidden">
-            <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-indigo-500 via-violet-500 to-cyan-500 flex items-center justify-center text-white shadow-sm shrink-0">
+            <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-indigo-500 via-violet-500 to-cyan-500 flex items-center justify-center text-white shrink-0">
               <Sparkles className="w-4 h-4" />
             </div>
-            <div className="truncate">
-              <div className="font-bold text-sm tracking-tight flex items-center gap-1.5">
-                <span>Arena</span>
-                <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-indigo-500/15 text-indigo-500 dark:text-indigo-400 font-semibold">
-                  AGENT
-                </span>
-              </div>
-              <div className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
-                {t.brandSubtitle}
-              </div>
-            </div>
+            <span className="font-bold text-sm tracking-tight truncate">Arena</span>
           </div>
         )}
         <button
@@ -205,23 +192,8 @@ export default function Sidebar({
           })}
       </div>
 
-      {/* Footer Sync & Controls */}
-      <div className="p-2.5 border-t border-zinc-200 dark:border-zinc-800/80 space-y-1.5">
-        {!collapsed && (
-          <a
-            href={`https://github.com/${repoName}`}
-            target="_blank"
-            rel="noreferrer"
-            className="flex items-center justify-between px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-900/90 border border-zinc-200 dark:border-zinc-800 hover:border-indigo-500/50 transition text-xs"
-          >
-            <div className="flex items-center gap-2 truncate">
-              <GitBranch className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-              <span className="truncate font-mono text-[11px]">{repoName}</span>
-            </div>
-            <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
-          </a>
-        )}
-
+      {/* Footer Controls */}
+      <div className="p-2.5 border-t border-zinc-200 dark:border-zinc-800/80">
         <div className={`flex items-center ${collapsed ? 'flex-col gap-1.5' : 'justify-between gap-1'}`}>
           <button
             onClick={onToggleLang}
