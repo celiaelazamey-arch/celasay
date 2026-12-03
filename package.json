@@ -10,6 +10,7 @@
     "lint": "next lint"
   },
   "dependencies": {
+    "@vercel/speed-insights": "^2.1.1",
     "lucide-react": "^0.468.0",
     "next": "^15.5.29",
     "react": "^18.3.1",
