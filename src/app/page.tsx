@@ -230,6 +230,7 @@ export default function ArenaAgentApp() {
     setRunningSessionIds((prev) => [...prev, sessionId]);
 
     try {
+      const shouldStream = activeSession.mode !== 'battle';
       const res = await fetch('/api/agent', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -243,6 +244,7 @@ export default function ArenaAgentApp() {
             .map((c) => c.slug),
           files: mergeAttachments(activeSession.files, attachedFiles),
           apiSettings,
+          stream: shouldStream,
         }),
       });
 
@@ -258,23 +260,104 @@ export default function ArenaAgentApp() {
         );
       }
 
-      const data = await res.json();
+      let data: Record<string, unknown> = {};
+      const contentType = res.headers.get('content-type') || '';
+
+      if (contentType.includes('text/event-stream') && res.body) {
+        const streamMsgId = newId('msg');
+        updateSessionById(sessionId, (s) => ({
+          ...s,
+          messages: [
+            ...s.messages,
+            {
+              id: streamMsgId,
+              role: 'assistant',
+              content: '',
+              timestamp: new Date().toISOString(),
+              simulated: true,
+            },
+          ],
+        }));
+
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let sseBuffer = '';
+        let streamedText = '';
+
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          sseBuffer += decoder.decode(value, { stream: true });
+          const frames = sseBuffer.split('\n\n');
+          sseBuffer = frames.pop() || '';
+
+          for (const frame of frames) {
+            const eventLine = frame.split('\n').find((l) => l.startsWith('event: '));
+            const dataLine = frame.split('\n').find((l) => l.startsWith('data: '));
+            if (!dataLine) continue;
+            const payload = JSON.parse(dataLine.slice(6));
+            if (eventLine === 'event: chunk' && typeof payload.delta === 'string') {
+              streamedText += payload.delta;
+              updateSessionById(sessionId, (s) => ({
+                ...s,
+                messages: s.messages.map((m) =>
+                  m.id === streamMsgId ? { ...m, content: streamedText } : m
+                ),
+              }));
+            } else if (eventLine === 'event: done') {
+              data = payload;
+            }
+          }
+        }
+
+        const updatedFiles: UpdatedFileInput[] = Array.isArray(data.updatedFiles)
+          ? (data.updatedFiles as UpdatedFileInput[])
+          : [];
+
+        updateSessionById(sessionId, (s) => ({
+          ...s,
+          updatedAt: new Date().toISOString(),
+          files: applyUpdatedFiles(s.files, updatedFiles),
+          messages: s.messages.map((m) =>
+            m.id === streamMsgId
+              ? {
+                  ...m,
+                  content: (data.content as string) || streamedText || 'Done.',
+                  thinking: data.thinking as string | undefined,
+                  thinkingDurationMs: data.thinkingDurationMs as number | undefined,
+                  toolCalls: data.toolCalls as ChatMessage['toolCalls'],
+                  modelLabel: data.modelLabel as string | undefined,
+                  simulated: data.simulated !== false,
+                  suggestions: data.suggestions as string[] | undefined,
+                }
+              : m
+          ),
+        }));
+
+        if (updatedFiles.length > 0) {
+          setWorkspaceOpen(true);
+          setWorkspaceTab('preview');
+        }
+        return;
+      }
+
+      data = await res.json();
       const updatedFiles: UpdatedFileInput[] = Array.isArray(data.updatedFiles)
-        ? data.updatedFiles
+        ? (data.updatedFiles as UpdatedFileInput[])
         : [];
 
       const assistantMsg: ChatMessage = {
         id: newId('msg'),
         role: 'assistant',
-        content: data.content || 'Done.',
+        content: (data.content as string) || 'Done.',
         timestamp: new Date().toISOString(),
-        thinking: data.thinking,
-        thinkingDurationMs: data.thinkingDurationMs,
-        toolCalls: data.toolCalls,
-        modelLabel: data.modelLabel,
+        thinking: data.thinking as string | undefined,
+        thinkingDurationMs: data.thinkingDurationMs as number | undefined,
+        toolCalls: data.toolCalls as ChatMessage['toolCalls'],
+        modelLabel: data.modelLabel as string | undefined,
         simulated: data.simulated !== false,
-        suggestions: data.suggestions,
-        battleCandidates: data.battleCandidates,
+        suggestions: data.suggestions as string[] | undefined,
+        battleCandidates: data.battleCandidates as ChatMessage['battleCandidates'],
         battleVote: null,
       };
 
