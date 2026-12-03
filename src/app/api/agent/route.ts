@@ -105,7 +105,49 @@ export async function POST(req: NextRequest) {
 
     let fallbackReason: string | undefined;
 
-    if (mode !== 'battle') {
+    if (mode === 'battle') {
+      try {
+        const [resA, resB] = await Promise.allSettled([
+          runExternalLLM(prompt, lang, 'direct', apiSettings, currentFiles),
+          runExternalLLM(prompt, lang, 'direct', apiSettings, currentFiles),
+        ]);
+
+        const outA = resA.status === 'fulfilled' ? resA.value : null;
+        const outB = resB.status === 'fulfilled' ? resB.value : null;
+
+        if (outA && outB) {
+          return NextResponse.json({
+            content:
+              lang === 'ar'
+                ? 'اكتملت مواجهة النماذج الحقيقية — صوّت للأفضل أدناه.'
+                : 'Real model battle complete — vote for the better response below.',
+            thinking: `${outA.thinking || ''}\n---\n${outB.thinking || ''}`.trim(),
+            thinkingDurationMs: Math.max(outA.thinkingDurationMs || 0, outB.thinkingDurationMs || 0),
+            toolCalls: [],
+            updatedFiles: outA.updatedFiles?.length ? outA.updatedFiles : outB.updatedFiles || [],
+            modelLabel: 'Battle (External LLMs)',
+            simulated: false,
+            battleCandidates: [
+              {
+                id: 'A' as const,
+                modelName: outA.modelLabel || 'Candidate A',
+                content: outA.content,
+              },
+              {
+                id: 'B' as const,
+                modelName: outB.modelLabel || 'Candidate B',
+                content: outB.content,
+              },
+            ],
+          });
+        }
+        fallbackReason = 'battle-external-unavailable';
+      } catch (battleErr) {
+        const rawMsg = battleErr instanceof Error ? battleErr.message : String(battleErr);
+        fallbackReason = rawMsg.slice(0, 160);
+        console.warn('External Battle call failed, using builtin demo engine:', battleErr);
+      }
+    } else {
       try {
         const externalResult = await runExternalLLM(
           prompt,
