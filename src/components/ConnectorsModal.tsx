@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { ChatSession, ConnectorApp, Language } from '@/types/arena';
 import { DEFAULT_REPO } from '@/data/arenaData';
+import { resolveVercelStatus, type VercelStatusResponse } from '@/lib/vercelStatus';
 
 interface ConnectorsModalProps {
   open: boolean;
@@ -56,6 +57,7 @@ export default function ConnectorsModal({
 }: ConnectorsModalProps) {
   const [selectedSlug, setSelectedSlug] = useState<string | null>('supabase');
   const [ghData, setGhData] = useState<GithubData | null>(null);
+  const [vercelData, setVercelData] = useState<VercelStatusResponse | null>(null);
   const [sbData, setSbData] = useState<SupabaseData | null>(null);
   const [syncingDb, setSyncingDb] = useState(false);
   const [syncSuccess, setSyncSuccess] = useState(false);
@@ -79,6 +81,15 @@ export default function ConnectorsModal({
       .then((r) => r.json())
       .then((d) => setGhData(d))
       .catch(() => null);
+
+    fetch('/api/vercel', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'status' }),
+    })
+      .then((r) => r.json())
+      .then((d) => setVercelData(d))
+      .catch(() => setVercelData({ configured: false, error: 'network-error' }));
 
     if (ownerToken) {
       fetch(`/api/supabase?owner=${encodeURIComponent(ownerToken)}`)
@@ -192,18 +203,25 @@ export default function ConnectorsModal({
           {/* 1. Live Vercel + Speed Insights + Domain Banner */}
           <div className="rounded-2xl border border-indigo-500/35 bg-gradient-to-r from-indigo-500/10 via-zinc-900/5 to-emerald-500/10 p-4 flex flex-wrap items-center justify-between gap-4">
             <div className="space-y-1">
-              <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-emerald-500">
-                <GitBranch className="w-3.5 h-3.5" />
-                <span>
-                  {lang === 'ar'
-                    ? 'الإنتاج الحي نشط: celasay.vercel.app'
-                    : 'Production Live: celasay.vercel.app'}
-                </span>
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-indigo-500/15 text-indigo-400 text-[10px]">
-                  <Gauge className="w-3 h-3" />
-                  Speed Insights Enabled
-                </span>
-              </div>
+              {(() => {
+                const vercelStatus = resolveVercelStatus(vercelData, lang);
+                return (
+                  <div
+                    className={`flex flex-wrap items-center gap-2 text-xs font-bold ${
+                      vercelStatus.isLive ? 'text-emerald-500' : 'text-amber-500'
+                    }`}
+                  >
+                    <GitBranch className="w-3.5 h-3.5" />
+                    <span>{vercelStatus.label}</span>
+                    {vercelStatus.isLive && (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-indigo-500/15 text-indigo-400 text-[10px]">
+                        <Gauge className="w-3 h-3" />
+                        Speed Insights Enabled
+                      </span>
+                    )}
+                  </div>
+                );
+              })()}
               <div className="text-xs text-zinc-700 dark:text-zinc-200">
                 {ghData && ghData.synced === false ? (
                   <span className="text-amber-500">
@@ -219,10 +237,6 @@ export default function ConnectorsModal({
                     <span className="text-zinc-400">·</span>{' '}
                     <span className="font-mono text-indigo-400">
                       branch: {ghData?.defaultBranch || 'main'}
-                    </span>{' '}
-                    <span className="text-zinc-400">·</span>{' '}
-                    <span className="font-mono text-emerald-400">
-                      https://celasay.vercel.app
                     </span>
                   </>
                 )}
@@ -230,16 +244,22 @@ export default function ConnectorsModal({
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <a
-                href="https://celasay.vercel.app"
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition shadow-sm"
-              >
-                <Rocket className="w-3.5 h-3.5" />
-                <span>{lang === 'ar' ? 'فتح الموقع الحي' : 'Open Live App'}</span>
-                <ExternalLink className="w-3 h-3" />
-              </a>
+              {(() => {
+                const vercelStatus = resolveVercelStatus(vercelData, lang);
+                if (!vercelStatus.isLive || !vercelStatus.url) return null;
+                return (
+                  <a
+                    href={vercelStatus.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition shadow-sm"
+                  >
+                    <Rocket className="w-3.5 h-3.5" />
+                    <span>{lang === 'ar' ? 'فتح الموقع الحي' : 'Open Live App'}</span>
+                    <ExternalLink className="w-3 h-3" />
+                  </a>
+                );
+              })()}
 
               <a
                 href="https://vercel.com/httpsgithubcomceliaelazamey-archcelapro2/celasay/settings/domains"
