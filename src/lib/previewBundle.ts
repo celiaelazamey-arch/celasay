@@ -37,7 +37,10 @@ function injectBefore(doc: string, anchor: string, block: string): string {
  * - Falls back to injecting before </head> / </body> when no tag matched,
  *   and never injects the same file twice.
  */
-export function bundlePreviewHtml(files: WorkspaceFile[]): string {
+export function bundlePreviewHtml(
+  files: WorkspaceFile[],
+  options?: { errorGuard?: boolean }
+): string {
   const htmlFile =
     files.find((f) => /\.html?$/i.test(f.path)) || files[0] || null;
 
@@ -94,6 +97,43 @@ export function bundlePreviewHtml(files: WorkspaceFile[]): string {
       .map((content) => `<script>\n${escapeClosingTag(content, 'script')}\n</script>`)
       .join('\n');
     doc = injectBefore(doc, '</body>', scriptBlock);
+  }
+
+const PREVIEW_ERROR_GUARD = `<script>
+(function(){
+  if (window.__celasayErrorGuard) return;
+  window.__celasayErrorGuard = true;
+  function showErr(msg) {
+    var id = '__celasay_preview_err';
+    var el = document.getElementById(id);
+    if (!el) {
+      el = document.createElement('div');
+      el.id = id;
+      el.style.cssText = 'position:fixed;bottom:12px;left:12px;right:12px;z-index:2147483647;background:#7f1d1d;color:#fecaca;border:1px solid #ef4444;border-radius:10px;padding:10px 14px;font:12px/1.5 ui-monospace,monospace;box-shadow:0 8px 24px rgba(0,0,0,0.4);display:flex;justify-content:space-between;align-items:flex-start;gap:10px;';
+      var text = document.createElement('span');
+      text.id = id + '_txt';
+      var btn = document.createElement('button');
+      btn.textContent = '✕';
+      btn.style.cssText = 'background:none;border:none;color:#fecaca;cursor:pointer;font-size:14px;padding:0 4px;';
+      btn.onclick = function(){ el.remove(); };
+      el.appendChild(text);
+      el.appendChild(btn);
+      (document.body || document.documentElement).appendChild(el);
+    }
+    var t = document.getElementById(id + '_txt');
+    if (t) t.textContent = 'Preview Error: ' + msg;
+  }
+  window.addEventListener('error', function(e) {
+    showErr(e.message || String(e.error || 'Unknown error'));
+  });
+  window.addEventListener('unhandledrejection', function(e) {
+    showErr(e.reason && e.reason.message ? e.reason.message : String(e.reason || 'Unhandled promise rejection'));
+  });
+})();
+</script>`;
+
+  if (options?.errorGuard) {
+    doc = injectBefore(doc, '</head>', PREVIEW_ERROR_GUARD);
   }
 
   return doc;

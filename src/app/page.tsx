@@ -302,8 +302,8 @@ export default function ArenaAgentApp() {
         content: isRateLimit
           ? message
           : lang === 'ar'
-          ? 'حدث خطأ أثناء تنفيذ الطلب. يرجى المحاولة مرة أخرى.'
-          : 'An error occurred while executing the agent turn.',
+          ? `حدث خطأ أثناء تنفيذ الطلب${message ? `: ${message}` : '. يرجى المحاولة مرة أخرى.'}`
+          : message || 'An error occurred while executing the agent turn.',
         timestamp: new Date().toISOString(),
         simulated: true,
       };
