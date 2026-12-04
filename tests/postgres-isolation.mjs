@@ -1,0 +1,138 @@
+// Explicit opt-in integration test. Always starts a new local-only, disposable
+// cluster; no external URL, credentials, or production database is accepted.
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import pg from 'pg';
+
+const bin = process.env.POSTGRES_BIN;
+if (!bin) throw new Error('Set POSTGRES_BIN to a local PostgreSQL bin directory; no remote databases are supported.');
+const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
+const tmp = mkdtempSync(join(tmpdir(), 'celasay-security-01-'));
+const data = join(tmp, 'data');
+const port = 20000 + Math.floor(Math.random() * 30000);
+const pgctl = join(bin, 'pg_ctl');
+let started = false;
+const clients = [];
+const run = (executable, args) => execFileSync(executable, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+const connect = async () => {
+  const c = new pg.Client({ host: tmp, port, user: 'postgres', database: 'postgres', connectionTimeoutMillis: 5000 });
+  await c.connect();
+  clients.push(c);
+  await c.query("set statement_timeout = '8s'");
+  return c;
+};
+const ownerA = 'owner-token-A-123456';
+const ownerB = 'owner-token-B-123456';
+const userA = '00000000-0000-4000-8000-000000000001';
+const userB = '00000000-0000-4000-8000-000000000002';
+const session = id => ({ id, title: 'original', mode: 'agent', model_id: 'm', repo: 'r', branch: 'b' });
+const sql = 'select public.sync_owned_session($1, $2::uuid, $3, $4::jsonb, $5::jsonb, $6::jsonb, $7) as result';
+const invoke = (c, { id, owner = ownerA, user = null, action = 'sync', files = [], messages = [], title = 'original' }) =>
+  c.query(sql, [action, user, owner, JSON.stringify({ ...session(id), title }), JSON.stringify(files), JSON.stringify(messages), false]).then(r => r.rows[0].result);
+const delay = ms => new Promise(r => setTimeout(r, ms));
+const waitForLock = async (observer, pid) => {
+  for (let i = 0; i < 100; i++) {
+    const r = await observer.query('select wait_event_type from pg_stat_activity where pid = $1', [pid]);
+    if (r.rows[0]?.wait_event_type === 'Lock') return;
+    await delay(25);
+  }
+  throw new Error(`Backend ${pid} did not block on a PostgreSQL lock`);
+};
+
+try {
+  run(join(bin, 'initdb'), ['-D', data, '-U', 'postgres', '--auth-local=trust', '--auth-host=reject', '--no-instructions']);
+  run(pgctl, ['-D', data, '-l', join(tmp, 'server.log'), '-o', `-c listen_addresses='' -c unix_socket_directories=${tmp} -p ${port}`, '-w', 'start']);
+  started = true;
+  const admin = await connect();
+  await admin.query(`create role anon; create role authenticated; create role service_role bypassrls;
+    create schema auth; create table auth.users (id uuid primary key);`);
+  for (const file of ['20261203000000_init_schema.sql', '20261203000001_add_user_id_auth.sql', '20261204000000_atomic_session_sync.sql']) {
+    await admin.query(readFileSync(join(root, 'supabase/migrations', file), 'utf8'));
+  }
+  // Match the privileges normally provided to the Supabase service role.
+  await admin.query(`grant usage on schema public to anon, authenticated, service_role;
+    grant all on all tables in schema public to service_role;
+    grant usage, select on all sequences in schema public to service_role;
+    insert into auth.users values ('${userA}'), ('${userB}');`);
+  const [a, b] = await Promise.all([connect(), connect()]);
+  await Promise.all([a.query('set role service_role'), b.query('set role service_role')]);
+  assert.notEqual(a.processID, b.processID);
+  console.log(`PostgreSQL ${((await admin.query('show server_version')).rows[0]).server_version}: distinct backend connections confirmed`);
+
+  // New-session creation race: B must wait on A's uncommitted INSERT, then
+  // recheck ownership against the committed row rather than overwrite it.
+  await a.query('begin');
+  assert.equal((await invoke(a, { id: 'creation-race' })).ok, true);
+  const blockedCreate = invoke(b, { id: 'creation-race', owner: ownerB, title: 'hostile' });
+  await waitForLock(admin, b.processID);
+  await a.query('commit');
+  assert.equal((await blockedCreate).error, 'forbidden');
+  assert.deepEqual((await admin.query("select owner_token, title from public.agent_sessions where id='creation-race'")).rows[0], { owner_token: ownerA, title: 'original' });
+  console.log('PASS: uncommitted session creation race: lock observed, losing writer rejected');
+
+  // Claim holds a row lock. An in-flight anonymous write must re-evaluate
+  // ownership after the claim commits and must not update the claimed session.
+  assert.equal((await invoke(a, { id: 'claim-race' })).ok, true);
+  await a.query('begin');
+  assert.equal((await invoke(a, { id: 'claim-race', action: 'claim', user: userA })).ok, true);
+  const blockedSync = invoke(b, { id: 'claim-race', title: 'late overwrite' });
+  await waitForLock(admin, b.processID);
+  await a.query('commit');
+  assert.equal((await blockedSync).error, 'forbidden');
+  const claim = (await admin.query("select user_id::text, title from public.agent_sessions where id='claim-race'")).rows[0];
+  assert.deepEqual(claim, { user_id: userA, title: 'original' });
+  console.log('PASS: claim/write TOCTOU race: lock observed and stale owner rejected');
+
+  // Signed-in users cannot overwrite each other's session even if given its ID.
+  assert.equal((await invoke(a, { id: 'private', user: userA })).ok, true);
+  assert.equal((await invoke(b, { id: 'private', user: userB, owner: ownerB, title: 'attack' })).error, 'forbidden');
+  assert.deepEqual((await admin.query('select id from public.agent_sessions where id=$1 and user_id=$2', ['private', userB])).rows, []);
+  assert.equal((await invoke(b, { id: 'missing', user: userB, owner: ownerB, action: 'claim' })).error, 'not-found');
+  console.log('PASS: cross-user write, scoped read, and missing claim');
+
+  // Global message-ID collision causes the entire RPC to roll back, including
+  // a parent session and file already inserted earlier in the same call.
+  const message = { id: 'global-message', role: 'user', content: 'original', tool_calls: [] };
+  await invoke(a, { id: 'message-owner', messages: [message] });
+  await assert.rejects(invoke(b, { id: 'attacker', owner: ownerB, files: [{ path: 'x', language: 'text', content: 'x' }], messages: [{ ...message, content: 'attack' }] }), /message conflict/);
+  assert.equal((await admin.query("select count(*)::int as n from public.agent_sessions where id='attacker'")).rows[0].n, 0);
+  assert.equal((await admin.query("select count(*)::int as n from public.workspace_files where session_id='attacker'")).rows[0].n, 0);
+  assert.deepEqual((await admin.query("select session_id, content from public.agent_messages where id='global-message'")).rows[0], { session_id: 'message-owner', content: 'original' });
+  console.log('PASS: cross-session message collision rolls back session and file writes');
+
+  // Concurrent collision: B must wait for A's uncommitted message, then roll
+  // back its own parent/session writes rather than steal the message ID.
+  await a.query('begin');
+  await invoke(a, { id: 'message-race-owner', messages: [{ ...message, id: 'message-race' }] });
+  const blockedMessage = invoke(b, { id: 'message-race-attacker', owner: ownerB, messages: [{ ...message, id: 'message-race', content: 'attack' }] });
+  // Attach rejection handling immediately to avoid an unhandled rejection.
+  const blockedOutcome = blockedMessage.then(value => ({ value }), error => ({ error }));
+  await waitForLock(admin, b.processID);
+  await a.query('commit');
+  const outcome = await blockedOutcome;
+  assert.match(String(outcome.error), /message conflict/);
+  assert.equal((await admin.query("select count(*)::int as n from public.agent_sessions where id='message-race-attacker'")).rows[0].n, 0);
+  assert.deepEqual((await admin.query("select session_id, content from public.agent_messages where id='message-race'")).rows[0], { session_id: 'message-race-owner', content: 'original' });
+  console.log('PASS: concurrent cross-session message collision blocks and rolls back');
+
+  for (const role of ['anon', 'authenticated']) {
+    const roleClient = await connect();
+    await roleClient.query(`set role ${role}`);
+    await assert.rejects(roleClient.query('select * from public.agent_sessions'), /permission denied/);
+    await assert.rejects(invoke(roleClient, { id: 'forbidden-rpc' }), /permission denied/);
+  }
+  const rls = await admin.query("select relname, relrowsecurity from pg_class where oid in ('public.agent_sessions'::regclass, 'public.agent_messages'::regclass, 'public.workspace_files'::regclass)");
+  assert.equal(rls.rows.length, 3);
+  assert.ok(rls.rows.every(row => row.relrowsecurity));
+  assert.equal((await admin.query("select count(*)::int as n from pg_policies where schemaname='public' and tablename in ('agent_sessions','agent_messages','workspace_files')")).rows[0].n, 0);
+  console.log('PASS: fresh-schema RLS, table privileges and RPC permissions');
+  console.log('All local PostgreSQL integration checks passed.');
+} finally {
+  await Promise.allSettled(clients.map(c => c.end()));
+  if (started) run(pgctl, ['-D', data, '-m', 'immediate', '-w', 'stop']);
+  rmSync(tmp, { recursive: true, force: true });
+}
