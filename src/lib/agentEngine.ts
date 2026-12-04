@@ -7,8 +7,9 @@ import {
   WorkspaceFile,
 } from '@/types/arena';
 import { DEFAULT_BRANCH, DEFAULT_REPO, SELECTABLE_MODELS } from '@/data/arenaData';
-import { languageForPath } from '@/lib/workspace';
-import { isPrivateOrLocalHost } from '@/lib/rateLimit';
+import { languageForPath, sanitizeWorkspacePath } from '@/lib/workspace';
+import { resolveModelForRequest, type ResolvedRequestTarget } from '@/lib/models';
+import { assertPublicHttpsBaseUrl } from '@/lib/ssrfGuard';
 import { buildRepoHealthTemplates } from '@/lib/templates/repoHealth';
 import { buildCloudOrganizerTemplates } from '@/lib/templates/cloudOrganizer';
 import { buildKanbanTemplates } from '@/lib/templates/kanbanBoard';
@@ -101,150 +102,225 @@ export function detectIntent(prompt: string): AgentIntent {
   return 'custom';
 }
 
-const DEFAULT_PROVIDERS: Record<string, { baseUrl: string; model: string }> = {
-  openrouter: {
-    baseUrl: 'https://openrouter.ai/api/v1',
-    model: 'openai/gpt-4o-mini',
-  },
-  gemini: {
-    baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
-    model: 'gemini-2.0-flash',
-  },
-  openai: {
-    baseUrl: 'https://api.openai.com/v1',
-    model: 'gpt-4o-mini',
-  },
-};
+export interface HistoryTurn {
+  role: 'user' | 'assistant';
+  content: string;
+}
 
-export async function runExternalLLM(
+export interface ExternalLLMOptions {
+  modelId?: string;
+  history?: HistoryTurn[];
+  signal?: AbortSignal;
+}
+
+interface ChatMessagePayload {
+  role: 'system' | 'user' | 'assistant';
+  content: string;
+}
+
+const LLM_TIMEOUT_MS = 60_000;
+const MAX_HISTORY_TURNS = 16;
+const MAX_HISTORY_TURN_CHARS = 4_000;
+const MAX_CONTEXT_FILES = 12;
+const MAX_FILE_CONTEXT_CHARS = 12_000;
+const MAX_TOTAL_FILE_CONTEXT_CHARS = 60_000;
+
+/** Combines a hard timeout with the caller's AbortSignal and cleans up both. */
+function createLinkedSignal(timeoutMs: number, external?: AbortSignal) {
+  const controller = new AbortController();
+  const onAbort = () => controller.abort(external?.reason);
+  if (external) {
+    if (external.aborted) controller.abort(external.reason);
+    else external.addEventListener('abort', onAbort, { once: true });
+  }
+  const timer = setTimeout(() => controller.abort(new Error('llm-timeout')), timeoutMs);
+  if (typeof timer.unref === 'function') timer.unref();
+  return {
+    signal: controller.signal,
+    cleanup() {
+      clearTimeout(timer);
+      external?.removeEventListener('abort', onAbort);
+    },
+  };
+}
+
+async function resolveTarget(
+  modelId: string,
+  apiSettings: ApiSettings
+): Promise<ResolvedRequestTarget | null> {
+  const target = resolveModelForRequest(modelId, apiSettings);
+  if (!target) return null;
+  if (target.isCustomBaseUrl) {
+    // DNS-aware SSRF check before attaching the user's key.
+    await assertPublicHttpsBaseUrl(target.baseUrl);
+  }
+  return target;
+}
+
+function buildWorkspaceContext(currentFiles: WorkspaceFile[]): string {
+  if (!currentFiles.length) return '(workspace is empty)';
+  let total = 0;
+  const blocks: string[] = [];
+  for (const f of currentFiles.slice(0, MAX_CONTEXT_FILES)) {
+    const cleanPath = sanitizeWorkspacePath(f.path);
+    if (!cleanPath) continue;
+    const remaining = MAX_TOTAL_FILE_CONTEXT_CHARS - total;
+    if (remaining <= 0) break;
+    const slice = f.content.slice(0, Math.min(MAX_FILE_CONTEXT_CHARS, remaining));
+    total += slice.length;
+    const truncated = slice.length < f.content.length;
+    blocks.push(
+      `--- ${cleanPath} (${f.language}${truncated ? `, truncated from ${f.content.length} chars` : ''}) ---\n${slice}`
+    );
+  }
+  return blocks.join('\n\n') || '(no valid workspace files)';
+}
+
+function sanitizeHistory(history: HistoryTurn[] | undefined): ChatMessagePayload[] {
+  if (!Array.isArray(history)) return [];
+  return history
+    .filter(
+      (t): t is HistoryTurn =>
+        Boolean(t) &&
+        (t.role === 'user' || t.role === 'assistant') &&
+        typeof t.content === 'string' &&
+        t.content.trim().length > 0
+    )
+    .slice(-MAX_HISTORY_TURNS)
+    .map((t) => ({ role: t.role, content: t.content.slice(0, MAX_HISTORY_TURN_CHARS) }));
+}
+
+function buildMessages(
   prompt: string,
   lang: Language,
   mode: AgentMode,
-  apiSettings: ApiSettings,
-  currentFiles: WorkspaceFile[]
-): Promise<AgentTurnResult | null> {
-  if (apiSettings.provider === 'builtin') {
-    return null;
-  }
+  currentFiles: WorkspaceFile[],
+  history: HistoryTurn[] | undefined,
+  jsonOutput: boolean
+): ChatMessagePayload[] {
+  const answerLang = lang === 'ar' ? 'Arabic' : 'English';
+  const workspace = buildWorkspaceContext(currentFiles);
+  const prior = sanitizeHistory(history);
+  const modeNote =
+    mode === 'direct'
+      ? 'Direct chat mode: answer questions concisely. Only emit file changes if the user explicitly asks you to create or modify workspace files.'
+      : 'Agent workspace mode: when asked to build or modify an app, return complete working index.html / styles.css / app.js files (no external CDN scripts or network calls — the sandboxed preview blocks all network access by design).';
 
-  // Security: server-side env keys may ONLY be used against the known
-  // provider endpoints. A user-supplied baseUrl requires the user's own key,
-  // and must resolve to a public HTTPS host (SSRF guard).
-  const customBaseUrl = apiSettings.baseUrl?.trim() || '';
-  let apiKey = apiSettings.apiKey?.trim() || '';
-  let baseUrl = customBaseUrl;
-
-  if (!baseUrl) {
-    const useOpenRouter = apiSettings.provider === 'openrouter';
-    const defaults = DEFAULT_PROVIDERS[apiSettings.provider] || DEFAULT_PROVIDERS.openai;
-    baseUrl = defaults.baseUrl;
-    if (!apiKey) {
-      apiKey = useOpenRouter
-        ? process.env.OPENROUTER_API_KEY || ''
-        : process.env.OPENAI_API_KEY || '';
-    }
-  } else {
-    let parsedUrl: URL;
-    try {
-      parsedUrl = new URL(baseUrl);
-    } catch {
-      throw new Error('Invalid custom baseUrl');
-    }
-    if (parsedUrl.protocol !== 'https:' || isPrivateOrLocalHost(parsedUrl.hostname)) {
-      throw new Error('Custom baseUrl must be a public HTTPS endpoint');
-    }
-  }
-
-  if (!apiKey) {
-    return null;
-  }
-
-  const providerDefaults = DEFAULT_PROVIDERS[apiSettings.provider];
-  const model =
-    apiSettings.customModel?.trim() ||
-    (providerDefaults ? providerDefaults.model : 'gpt-4o-mini');
-
-  const fileSummary = currentFiles
-    .map((f) => `- ${f.path} (${f.language})`)
-    .join('\n');
-
-  const systemInstruction = `You are an autonomous AI coding & productivity agent inside Celasay Arena Mode (synced with repo ${DEFAULT_REPO}).
+  const systemInstruction = jsonOutput
+    ? `You are an autonomous AI coding & productivity agent inside Celasay Arena (repo ${DEFAULT_REPO}).
+You have full conversation context and the current workspace files below. Do not repeat earlier answers; build on prior turns.
+${modeNote}
 Respond in JSON ONLY matching this exact schema:
 {
-  "thinking": "short reasoning summary in ${lang === 'ar' ? 'Arabic' : 'English'}",
-  "content": "clear markdown answer in ${lang === 'ar' ? 'Arabic' : 'English'}",
+  "thinking": "1-3 sentence reasoning summary in ${answerLang}",
+  "content": "clear markdown answer in ${answerLang}",
   "files": [
-    { "path": "index.html", "language": "html", "content": "complete HTML if building/updating UI" },
-    { "path": "styles.css", "language": "css", "content": "complete CSS if building/updating UI" },
-    { "path": "app.js", "language": "javascript", "content": "complete JS if building/updating UI" }
+    { "path": "index.html", "content": "complete file content (relative path only, no leading / or ..)" }
   ],
-  "suggestions": ["follow up 1", "follow up 2"]
+  "suggestions": ["short follow-up 1", "short follow-up 2"]
 }
-If the user only asks a general question in direct mode (${mode}), "files" can be an empty array []. Otherwise, generate interactive working files so the Live Preview renders immediately. Current workspace files:\n${fileSummary}`;
+If no files should change, set "files" to [].
+Current workspace files:
+${workspace}`
+    : `You are a helpful AI assistant inside Celasay Arena (repo ${DEFAULT_REPO}).
+Reply directly in clean Markdown in ${answerLang} (NO JSON wrapper — your text is streamed live to the user).
+Use the conversation history and workspace files below as context when relevant.
+Current workspace files:
+${workspace}`;
 
-  const started = Date.now();
-  const res = await fetch(`${baseUrl.replace(/\/$/, '')}/chat/completions`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${apiKey}`,
-    },
-    body: JSON.stringify({
-      model,
-      temperature: 0.4,
-      response_format: { type: 'json_object' },
-      messages: [
-        { role: 'system', content: systemInstruction },
-        { role: 'user', content: prompt },
-      ],
-    }),
-    signal: AbortSignal.timeout(45_000),
-  });
+  return [
+    { role: 'system', content: systemInstruction },
+    ...prior,
+    { role: 'user', content: prompt },
+  ];
+}
 
-  if (!res.ok) {
-    throw new Error(`LLM API returned ${res.status}`);
+/** Never throws on malformed model JSON; falls back to raw text as content. */
+export function safeParseModelOutput(raw: string): {
+  thinking: string;
+  content: string;
+  files: { path: string; content: string }[];
+  suggestions: string[];
+} {
+  const stripped = raw
+    .trim()
+    .replace(/^```(?:json)?\s*/i, '')
+    .replace(/\s*```$/, '');
+  let parsed: Record<string, unknown> | null = null;
+  try {
+    const obj = JSON.parse(stripped) as unknown;
+    if (obj && typeof obj === 'object' && !Array.isArray(obj)) {
+      parsed = obj as Record<string, unknown>;
+    }
+  } catch {
+    const start = stripped.indexOf('{');
+    const end = stripped.lastIndexOf('}');
+    if (start >= 0 && end > start) {
+      try {
+        const obj = JSON.parse(stripped.slice(start, end + 1)) as unknown;
+        if (obj && typeof obj === 'object' && !Array.isArray(obj)) {
+          parsed = obj as Record<string, unknown>;
+        }
+      } catch {
+        parsed = null;
+      }
+    }
   }
 
-  const data = await res.json();
-  const raw = data?.choices?.[0]?.message?.content || '{}';
-  const parsed = JSON.parse(raw);
-  const elapsed = Date.now() - started;
+  if (!parsed) {
+    return { thinking: '', content: raw.slice(0, 200_000), files: [], suggestions: [] };
+  }
 
-  // Sanitize untrusted model output: validate shapes, cap sizes, and derive
-  // the language from the file extension (never trust the model's label).
-  const rawModelFiles: unknown[] = Array.isArray(parsed.files)
-    ? (parsed.files as unknown[])
+  const rawFiles: unknown[] = Array.isArray(parsed.files) ? parsed.files : [];
+  const files: { path: string; content: string }[] = [];
+  for (const item of rawFiles.slice(0, 30)) {
+    if (!item || typeof item !== 'object') continue;
+    const rec = item as Record<string, unknown>;
+    if (typeof rec.path !== 'string' || typeof rec.content !== 'string') continue;
+    const cleanPath = sanitizeWorkspacePath(rec.path);
+    if (!cleanPath) continue; // reject ../, /abs, backslash, NUL
+    files.push({ path: cleanPath, content: rec.content.slice(0, 300_000) });
+  }
+
+  const suggestions = Array.isArray(parsed.suggestions)
+    ? parsed.suggestions
+        .filter((s): s is string => typeof s === 'string')
+        .map((s) => s.slice(0, 300))
+        .filter(Boolean)
+        .slice(0, 6)
     : [];
-  const updatedFiles: {
-    path: string;
-    content: string;
-    language: WorkspaceFile['language'];
-  }[] = rawModelFiles
-    .filter(
-      (f: unknown): f is { path: string; content: string } =>
-        typeof f === 'object' &&
-        f !== null &&
-        typeof (f as { path?: unknown }).path === 'string' &&
-        typeof (f as { content?: unknown }).content === 'string' &&
-        (f as { path: string }).path.trim().length > 0
-    )
-    .slice(0, 30)
-    .map((f) => ({
-      path: f.path.trim().slice(0, 200),
-      content: f.content.slice(0, 300_000),
-      language: languageForPath(f.path),
-    }));
+
+  return {
+    thinking: typeof parsed.thinking === 'string' ? parsed.thinking.slice(0, 10_000) : '',
+    content:
+      typeof parsed.content === 'string' && parsed.content.trim()
+        ? parsed.content.slice(0, 200_000)
+        : raw.slice(0, 200_000),
+    files,
+    suggestions,
+  };
+}
+
+function buildTurnResult(
+  raw: string,
+  elapsed: number,
+  modelLabel: string,
+  lang: Language
+): AgentTurnResult {
+  const parsed = safeParseModelOutput(raw);
+  const updatedFiles = parsed.files.map((f) => ({
+    path: f.path,
+    content: f.content,
+    language: languageForPath(f.path),
+  }));
 
   const toolCalls: ToolCallStep[] = updatedFiles.map((f) => ({
     id: uid('tool'),
     tool: 'write_file',
     title: `write_file · ${f.path}`,
     status: 'completed',
-    durationMs: Math.max(
-      95,
-      Math.round(elapsed / Math.max(1, updatedFiles.length + 1))
-    ),
-    input: JSON.stringify({ path: f.path, bytes: f.content?.length || 0 }),
+    durationMs: Math.max(95, Math.round(elapsed / Math.max(1, updatedFiles.length + 1))),
+    input: JSON.stringify({ path: f.path, bytes: f.content.length }),
     output: `Updated ${f.path} successfully`,
     fileTarget: f.path,
   }));
@@ -257,11 +333,8 @@ If the user only asks a general question in direct mode (${mode}), "files" can b
         : 'Analyzed user requirements and updated live workspace artifacts.'),
     thinkingDurationMs: elapsed,
     toolCalls,
-    content:
-      typeof parsed.content === 'string' && parsed.content
-        ? parsed.content.slice(0, 200_000)
-        : raw.slice(0, 200_000),
-    modelLabel: model,
+    content: parsed.content,
+    modelLabel,
     simulated: false,
     updatedFiles,
     terminalOutput:
@@ -272,15 +345,177 @@ If the user only asks a general question in direct mode (${mode}), "files" can b
           ]
         : [],
     suggestions:
-      Array.isArray(parsed.suggestions) && parsed.suggestions.length > 0
+      parsed.suggestions.length > 0
         ? parsed.suggestions
-            .map((s: unknown) => (typeof s === 'string' ? s.slice(0, 300) : ''))
-            .filter(Boolean)
-            .slice(0, 6)
         : lang === 'ar'
         ? ['أضف رسوماً بيانية تفاعلية', 'انشر التعديلات إلى Vercel']
         : ['Add interactive charts', 'Deploy preview to Vercel'],
   };
+}
+
+export async function runExternalLLM(
+  prompt: string,
+  lang: Language,
+  mode: AgentMode,
+  apiSettings: ApiSettings,
+  currentFiles: WorkspaceFile[],
+  options: ExternalLLMOptions = {}
+): Promise<AgentTurnResult | null> {
+  const target = await resolveTarget(options.modelId || 'auto', apiSettings);
+  if (!target) return null;
+
+  const messages = buildMessages(
+    prompt,
+    lang,
+    mode,
+    currentFiles,
+    options.history,
+    true
+  );
+
+  const started = Date.now();
+  const linked = createLinkedSignal(LLM_TIMEOUT_MS, options.signal);
+  try {
+    const res = await fetch(`${target.baseUrl.replace(/\/+$/, '')}/chat/completions`, {
+      method: 'POST',
+      redirect: 'error',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${target.apiKey}`,
+      },
+      body: JSON.stringify({
+        model: target.upstreamModel,
+        temperature: 0.4,
+        response_format: { type: 'json_object' },
+        messages,
+      }),
+      signal: linked.signal,
+    });
+
+    if (!res.ok) {
+      throw new Error(`LLM API (${target.provider}/${target.upstreamModel}) returned HTTP ${res.status}`);
+    }
+
+    const data = (await res.json()) as {
+      choices?: { message?: { content?: unknown } }[];
+    };
+    const rawContent = data?.choices?.[0]?.message?.content;
+    const raw = typeof rawContent === 'string' ? rawContent : '';
+    if (!raw) throw new Error('LLM API returned an empty completion');
+    return buildTurnResult(raw, Date.now() - started, target.displayName, lang);
+  } finally {
+    linked.cleanup();
+  }
+}
+
+/**
+ * Real token-by-token SSE streaming from an OpenAI-compatible upstream.
+ * Streams Markdown directly (no JSON envelope) and emits deltas as they arrive;
+ * aborting `options.signal` cancels both the upstream HTTP stream and parsing.
+ */
+export async function streamExternalLLM(
+  prompt: string,
+  lang: Language,
+  apiSettings: ApiSettings,
+  currentFiles: WorkspaceFile[],
+  onDelta: (delta: string) => void,
+  options: ExternalLLMOptions = {}
+): Promise<AgentTurnResult | null> {
+  const target = await resolveTarget(options.modelId || 'auto', apiSettings);
+  if (!target) return null;
+
+  const messages = buildMessages(
+    prompt,
+    lang,
+    'direct',
+    currentFiles,
+    options.history,
+    false
+  );
+
+  const started = Date.now();
+  const linked = createLinkedSignal(LLM_TIMEOUT_MS, options.signal);
+  try {
+    const res = await fetch(`${target.baseUrl.replace(/\/+$/, '')}/chat/completions`, {
+      method: 'POST',
+      redirect: 'error',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${target.apiKey}`,
+      },
+      body: JSON.stringify({
+        model: target.upstreamModel,
+        temperature: 0.5,
+        stream: true,
+        messages,
+      }),
+      signal: linked.signal,
+    });
+
+    if (!res.ok || !res.body) {
+      throw new Error(`LLM stream (${target.provider}/${target.upstreamModel}) returned HTTP ${res.status}`);
+    }
+
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+    let full = '';
+
+    const consumeLine = (line: string) => {
+      const trimmed = line.trim();
+      if (!trimmed.startsWith('data:')) return false;
+      const payload = trimmed.slice(5).trim();
+      if (payload === '[DONE]') return true;
+      try {
+        const json = JSON.parse(payload) as {
+          choices?: { delta?: { content?: unknown } }[];
+          error?: { message?: string };
+        };
+        if (json.error) throw new Error('Upstream stream error');
+        const delta = json.choices?.[0]?.delta?.content;
+        if (typeof delta === 'string' && delta) {
+          full += delta;
+          onDelta(delta);
+        }
+      } catch (err) {
+        if (err instanceof Error && err.message === 'Upstream stream error') throw err;
+        // Ignore keep-alive / non-JSON ping frames.
+      }
+      return false;
+    };
+
+    let finished = false;
+    while (!finished) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split('\n');
+      buffer = lines.pop() || '';
+      for (const line of lines) {
+        if (consumeLine(line)) {
+          finished = true;
+          break;
+        }
+      }
+    }
+    if (!finished && buffer.trim()) consumeLine(buffer);
+
+    if (!full) throw new Error('LLM stream completed with no content');
+    const elapsed = Date.now() - started;
+    return {
+      thinking: '',
+      thinkingDurationMs: elapsed,
+      toolCalls: [],
+      content: full.slice(0, 200_000),
+      modelLabel: target.displayName,
+      simulated: false,
+      updatedFiles: [],
+      terminalOutput: [],
+      suggestions: [],
+    };
+  } finally {
+    linked.cleanup();
+  }
 }
 
 export function runBuiltinAgent(
@@ -556,12 +791,12 @@ function buildBattleResponse(
   enabledConnectors: string[]
 ): AgentTurnResult {
   // Also run the main workspace update so the preview updates too.
-  const base = runBuiltinAgent(prompt, lang, 'agent', 'claude-sonnet-4', enabledConnectors);
+  const base = runBuiltinAgent(prompt, lang, 'agent', 'claude-sonnet-4-6', enabledConnectors);
 
   const candidateA: BattleCandidate = {
     slot: 'A',
-    modelId: 'claude-sonnet-4',
-    modelName: 'Claude Sonnet 4',
+    modelId: 'claude-sonnet-4-6',
+    modelName: 'Claude Sonnet 4.6',
     provider: 'Anthropic',
     thinking:
       lang === 'ar'
@@ -576,8 +811,8 @@ function buildBattleResponse(
 
   const candidateB: BattleCandidate = {
     slot: 'B',
-    modelId: 'gemini-2.5-pro',
-    modelName: 'Gemini 2.5 Pro',
+    modelId: 'gemini-3.6-flash',
+    modelName: 'Gemini 3.6 Flash',
     provider: 'Google',
     thinking:
       lang === 'ar'

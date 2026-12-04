@@ -1,5 +1,5 @@
 -- Initial schema for Celasay · Arena Agent Mode (formerly supabase/schema.sql)
--- Project Ref: fjvwinhmqrgpegcpkwwb
+-- Project Ref: yqzhgogmtscoqejuxplv
 --
 -- SECURITY MODEL (post-audit):
 --   The database is reachable ONLY from the server-side gateway route

@@ -157,6 +157,7 @@ export async function fetchEnabledOAuthProviders(): Promise<OAuthProvider[] | nu
   try {
     const res = await fetch(`${url}/auth/v1/settings`, {
       headers: { apikey: anonKey },
+      redirect: 'error',
       signal: AbortSignal.timeout(AUTH_REQUEST_TIMEOUT_MS),
     });
     if (!res.ok) return null;
@@ -246,6 +247,7 @@ export async function fetchAuthUser(accessToken: string): Promise<BrowserAuthUse
   try {
     const res = await fetch(`${url}/auth/v1/user`, {
       headers: { apikey: anonKey, Authorization: `Bearer ${accessToken}` },
+      redirect: 'error',
       signal: AbortSignal.timeout(AUTH_REQUEST_TIMEOUT_MS),
     });
     if (!res.ok) return null;
@@ -312,7 +314,8 @@ export function refreshBrowserSession(session: BrowserAuthSession): Promise<Refr
         method: 'POST',
         headers: { apikey: anonKey, 'Content-Type': 'application/json' },
         body: JSON.stringify({ refresh_token: session.refresh_token }),
-        signal: AbortSignal.timeout(AUTH_REQUEST_TIMEOUT_MS),
+      redirect: 'error',
+      signal: AbortSignal.timeout(AUTH_REQUEST_TIMEOUT_MS),
       });
       if (res.status === 400 || res.status === 401 || res.status === 403) {
         return { status: 'invalid' };

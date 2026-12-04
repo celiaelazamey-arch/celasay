@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { X, LogIn, LogOut, Mail, Lock, Loader2, ShieldCheck, Globe } from 'lucide-react';
 import type { Language } from '@/types/arena';
 import {
@@ -14,6 +14,7 @@ import {
   signOutBrowserSession,
   signUpWithEmail,
 } from '@/lib/supabaseBrowserAuth';
+import { trapDialogFocus } from '@/lib/focusTrap';
 
 interface AuthModalProps {
   open: boolean;
@@ -50,6 +51,24 @@ export default function AuthModal({
   // OAuth buttons to offer. Empty until the project's Auth settings answer,
   // so a provider that is switched off in Supabase is never clickable.
   const [oauthProviders, setOauthProviders] = useState<readonly OAuthProvider[]>([]);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const isPage = variant === 'page';
+
+  useEffect(() => {
+    if (!open) return;
+    const prevFocus = document.activeElement as HTMLElement | null;
+    dialogRef.current?.focus();
+    if (isPage) return; // mandatory sign-in gate: no Escape dismissal
+    const onKey = (e: KeyboardEvent) =>
+      trapDialogFocus(dialogRef.current, e, () => {
+        if (session) onClose();
+      });
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      prevFocus?.focus?.();
+    };
+  }, [open, isPage, session, onClose]);
 
   const signedIn = Boolean(session);
   useEffect(() => {
@@ -66,7 +85,6 @@ export default function AuthModal({
 
   if (!open) return null;
 
-  const isPage = variant === 'page';
   const { configured } = getPublicSupabaseConfig();
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -119,7 +137,14 @@ export default function AuthModal({
         isPage ? 'bg-zinc-50 dark:bg-[#0c0e13]' : 'bg-black/60 backdrop-blur-sm'
       }`}
     >
-      <div className="w-full max-w-md rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#141720] shadow-2xl overflow-hidden">
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label={isPage ? (lang === 'ar' ? 'تسجيل الدخول مطلوب' : 'Sign in required') : lang === 'ar' ? 'الحساب' : 'Account'}
+        tabIndex={-1}
+        className="w-full max-w-md max-h-[90dvh] overflow-y-auto rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#141720] shadow-2xl focus:outline-none"
+      >
         <div className="flex items-center justify-between px-5 py-4 border-b border-zinc-200 dark:border-zinc-800">
           <div className="flex items-center gap-2 font-semibold text-sm text-zinc-900 dark:text-zinc-100">
             <ShieldCheck className="w-4 h-4 text-indigo-500" />

@@ -44,6 +44,7 @@ export async function checkSupabaseAccessToken(
         Authorization: `Bearer ${token}`,
       },
       cache: 'no-store',
+      redirect: 'error',
       signal: AbortSignal.timeout(VERIFY_TIMEOUT_MS),
     });
     if (res.status >= 500) return { status: 'unavailable' };

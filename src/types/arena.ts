@@ -125,7 +125,7 @@ export interface LeaderboardEntry {
 }
 
 export interface ApiSettings {
-  provider: 'builtin' | 'openrouter' | 'openai' | 'gemini';
+  provider: 'auto' | 'builtin' | 'openrouter' | 'openai' | 'gemini';
   apiKey: string;
   baseUrl: string;
   customModel: string;

@@ -123,7 +123,7 @@ export async function GET(req: NextRequest) {
     try {
       const sessRes = await fetch(
         `${cfg.url}/rest/v1/agent_sessions?select=id,title,mode,model_id,repo,branch,created_at,updated_at&${filter}&limit=1`,
-        { headers, cache: 'no-store', signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS) }
+        { headers, cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS) }
       );
       if (!sessRes.ok) return upstreamErrorResponse(cfg.projectRef, sessRes.status, 'postgrest-error');
       const rows = (await sessRes.json()) as Record<string, unknown>[];
@@ -135,11 +135,11 @@ export async function GET(req: NextRequest) {
       const [msgRes, fileRes] = await Promise.all([
         fetch(
           `${cfg.url}/rest/v1/agent_messages?select=id,role,content,thinking,thinking_duration_ms,tool_calls,battle_candidates,battle_vote,created_at&${sessionFilter}&order=created_at.asc&limit=${MAX_MESSAGES_KEEP}`,
-          { headers, cache: 'no-store', signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS) }
+          { headers, cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS) }
         ),
         fetch(
           `${cfg.url}/rest/v1/workspace_files?select=path,language,content,updated_at&${sessionFilter}&order=path.asc&limit=${MAX_FILES_PER_SYNC}`,
-          { headers, cache: 'no-store', signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS) }
+          { headers, cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS) }
         ),
       ]);
       if (!msgRes.ok || !fileRes.ok) {
@@ -208,6 +208,7 @@ export async function GET(req: NextRequest) {
       {
         headers,
         cache: 'no-store',
+        redirect: 'error',
         signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
       }
     );
@@ -314,6 +315,7 @@ export async function POST(req: NextRequest) {
   try {
     const res = await fetch(`${cfg.url}/rest/v1/rpc/sync_owned_session`, {
       method: 'POST',
+      redirect: 'error',
       headers: buildHeaders(cfg.serviceKey),
       body: JSON.stringify({
         p_action: action,

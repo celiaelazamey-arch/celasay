@@ -257,7 +257,7 @@ export function isPrivateOrLocalIp(rawIp: string): boolean {
       inRange(0xfe80n << 112n, 10n) || // fe80::/10 link-local
       inRange(0xff00n << 112n, 8n) || // ff00::/8 multicast
       inRange(0x20010db8n << 96n, 32n) || // 2001:db8::/32 documentation
-      inRange(0x64ff9bn << 96n, 96n) // 64:ff9b::/96 NAT64 → re-check embedded IPv4 below
+      inRange(0x0064ff9bn << 96n, 32n) // 64:ff9b::/96 NAT64 prefix (conservatively blocked)
     );
   }
   // Non-IPv4 dotted/integer/hex forms (e.g. 2130706433, 0x7f000001) are never allowed.

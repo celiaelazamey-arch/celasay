@@ -1,64 +1,16 @@
 import {
   ConnectorApp,
   LeaderboardEntry,
-  SelectableModel,
   WorkspaceFile,
 } from '@/types/arena';
+import { DEFAULT_SUPABASE_PROJECT_REF, DEFAULT_SUPABASE_URL } from '@/lib/supabaseConfig';
+
+export { SELECTABLE_MODELS } from '@/lib/models';
 
 export const DEFAULT_REPO = 'celiaelazamey-arch/celasay';
 // Default branch shown for new sessions. The real active branch lives on each session.
 export const DEFAULT_BRANCH = 'main';
 
-export const SELECTABLE_MODELS: SelectableModel[] = [
-  {
-    id: 'auto',
-    name: 'Auto (Frontier Router)',
-    provider: 'Arena Router',
-    badge: 'Recommended',
-    elo: 1412,
-    speed: 'Balanced',
-  },
-  {
-    id: 'claude-sonnet-4',
-    name: 'Claude Sonnet 4',
-    provider: 'Anthropic',
-    badge: 'Top Agent',
-    elo: 1405,
-    speed: 'Balanced',
-  },
-  {
-    id: 'gpt-4.1',
-    name: 'GPT-4.1',
-    provider: 'OpenAI',
-    badge: 'Coding',
-    elo: 1396,
-    speed: 'Fast',
-  },
-  {
-    id: 'gemini-2.5-pro',
-    name: 'Gemini 2.5 Pro',
-    provider: 'Google',
-    badge: '1M Context',
-    elo: 1401,
-    speed: 'Fast',
-  },
-  {
-    id: 'deepseek-r1',
-    name: 'DeepSeek R1',
-    provider: 'DeepSeek',
-    badge: 'Open Weight',
-    elo: 1378,
-    speed: 'Deep',
-  },
-  {
-    id: 'qwen-3-coder',
-    name: 'Qwen 3 Coder 480B',
-    provider: 'Alibaba',
-    badge: 'Open Weight',
-    elo: 1371,
-    speed: 'Fast',
-  },
-];
 
 export const INITIAL_CONNECTORS: ConnectorApp[] = [
   {
@@ -66,8 +18,8 @@ export const INITIAL_CONNECTORS: ConnectorApp[] = [
     name: 'GitHub',
     nameAr: 'جيت هب (GitHub)',
     category: 'dev',
-    description: 'Sync branches, inspect commits, open & merge pull requests in celiaelazamey-arch/celasay.',
-    descriptionAr: 'مزامنة الفروع وفحص التعديلات وإنشاء طلبات السحب (PR) مع مستودع celiaelazamey-arch/celasay.',
+    description: 'Live read-only GitHub REST API (public repo metadata & recent commits). PR/branch writes run via authenticated GitHub tooling, not from browser keys.',
+    descriptionAr: 'قراءة حية من GitHub REST API العام (بيانات المستودع وآخر الالتزامات). عمليات الكتابة والـ PR تتطلب صلاحيات خادم موثقة.',
     enabled: true,
     connected: true,
     badgeColor: '#f4f4f5',
@@ -102,17 +54,17 @@ export const INITIAL_CONNECTORS: ConnectorApp[] = [
     name: 'Supabase',
     nameAr: 'سوبابيس (Supabase)',
     category: 'dev',
-    description: 'Supabase PostgreSQL database (fjvwinhmqrgpegcpkwwb) for agent_sessions, agent_messages & workspace_files.',
-    descriptionAr: 'قاعدة بيانات Supabase PostgreSQL (fjvwinhmqrgpegcpkwwb) لجداول الجلسات والرسائل والملفات.',
+    description: 'Supabase PostgreSQL database (yqzhgogmtscoqejuxplv) for agent_sessions, agent_messages & workspace_files.',
+    descriptionAr: 'قاعدة بيانات Supabase PostgreSQL (yqzhgogmtscoqejuxplv) لجداول الجلسات والرسائل والملفات.',
     enabled: true,
-    connected: true,
+    connected: false,
     badgeColor: '#3ecf8e',
     shortCode: 'SB',
-    liveResourceUrl: 'https://supabase.com/dashboard/project/fjvwinhmqrgpegcpkwwb',
-    liveResourceLabel: 'DB: fjvwinhmqrgpegcpkwwb',
+    liveResourceUrl: 'https://supabase.com/dashboard/project/yqzhgogmtscoqejuxplv',
+    liveResourceLabel: 'DB: yqzhgogmtscoqejuxplv',
     tools: [
       { name: 'list_projects', description: 'List Supabase database projects' },
-      { name: 'execute_query', description: 'Execute SQL query on fjvwinhmqrgpegcpkwwb' },
+      { name: 'execute_query', description: 'Execute SQL query on yqzhgogmtscoqejuxplv' },
       { name: 'create_migration', description: 'Apply versioned DDL migration to Postgres' },
     ],
   },

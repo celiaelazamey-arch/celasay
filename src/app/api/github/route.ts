@@ -1,12 +1,20 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { DEFAULT_REPO } from '@/data/arenaData';
 import { requireUser } from '@/lib/requireAuth';
+import { enforceRateLimit } from '@/lib/rateLimit';
 
 const REPO_PARAM_RE = /^[\w.-]{1,100}\/[\w.-]{1,100}$/;
 
 export async function GET(req: NextRequest) {
   const auth = await requireUser(req);
   if (!auth.ok) return auth.response;
+  const limit = await enforceRateLimit(`github:${auth.user.id}`, 60, 60_000);
+  if (!limit.ok) {
+    return NextResponse.json(
+      { synced: false, error: 'rate-limited', retryAfterSec: limit.retryAfterSec },
+      { status: 429, headers: { 'Retry-After': String(limit.retryAfterSec) } }
+    );
+  }
 
   const requested = req.nextUrl.searchParams.get('repo') || DEFAULT_REPO;
   // Guard: only accept "owner/name" slugs so this route cannot be used to
@@ -25,11 +33,13 @@ export async function GET(req: NextRequest) {
         headers: { Accept: 'application/vnd.github+json' },
         next: { revalidate: 60 },
         signal: AbortSignal.timeout(6000),
+        redirect: 'error',
       }),
       fetch(`https://api.github.com/repos/${repo}/commits?per_page=5`, {
         headers: { Accept: 'application/vnd.github+json' },
         next: { revalidate: 60 },
         signal: AbortSignal.timeout(6000),
+        redirect: 'error',
       }),
     ]);
 

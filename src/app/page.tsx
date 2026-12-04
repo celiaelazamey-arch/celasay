@@ -8,7 +8,7 @@ import LeaderboardView from '@/components/LeaderboardView';
 import ConnectorsModal from '@/components/ConnectorsModal';
 import SettingsModal from '@/components/SettingsModal';
 import AuthModal from '@/components/AuthModal';
-import { Loader2 } from 'lucide-react';
+import { Loader2, MessageSquare, Eye } from 'lucide-react';
 import {
   completeAuthFromCallback,
   loadBrowserAuthSession,
@@ -47,6 +47,7 @@ import {
   newId,
   UpdatedFileInput,
 } from '@/lib/workspace';
+import { normalizeModelId } from '@/lib/models';
 
 function createFreshSession(lang: Language = 'ar'): ChatSession {
   const now = new Date().toISOString();
@@ -91,7 +92,7 @@ export default function ArenaAgentApp() {
   const [authChecked, setAuthChecked] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
   const [apiSettings, setApiSettings] = useState<ApiSettings>({
-    provider: 'builtin',
+    provider: 'auto',
     apiKey: '',
     baseUrl: '',
     customModel: '',
@@ -103,6 +104,15 @@ export default function ArenaAgentApp() {
   const [selectedFilePath, setSelectedFilePath] = useState('index.html');
   // Per-session running state: one busy session no longer blocks the others.
   const [runningSessionIds, setRunningSessionIds] = useState<string[]>([]);
+  const [cloudSyncedIds, setCloudSyncedIds] = useState<Set<string>>(new Set());
+  const [cloudRestoreNotice, setCloudRestoreNotice] = useState<string | null>(null);
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const [mobileView, setMobileView] = useState<'chat' | 'studio'>('chat');
+
+  const abortControllersRef = useRef<Map<string, AbortController>>(new Map());
+  const streamMsgIdsRef = useRef<Map<string, string>>(new Map());
+  const restoredUserRef = useRef<string | null>(null);
+  const latestPersistRef = useRef<Parameters<typeof savePersistedState>[0] | null>(null);
 
   const sessionsRef = useRef(sessions);
   sessionsRef.current = sessions;
@@ -211,11 +221,11 @@ export default function ArenaAgentApp() {
     setHydrated(true);
   }, []);
 
-  // Persist to localStorage with honest failure reporting (quota errors are
-  // surfaced to the user instead of being silently swallowed).
+  // Debounced localStorage persistence (400ms) so streaming tokens do not
+  // serialize & write megabytes on every animation frame. Flushes on pagehide.
   useEffect(() => {
     if (!hydrated || !ownerToken) return;
-    const result = savePersistedState({
+    latestPersistRef.current = {
       lang,
       darkMode,
       sessions,
@@ -223,16 +233,26 @@ export default function ArenaAgentApp() {
       connectors,
       apiSettings,
       ownerToken,
-    });
-    if (!result.ok) {
-      setStorageWarning(
-        lang === 'ar'
-          ? 'تعذّر حفظ الجلسة محلياً (قد تكون مساحة التخزين ممتلئة). البيانات الأحدث قد لا تُستعاد بعد إعادة التحميل.'
-          : 'Could not persist the session locally (storage may be full). Newer changes may not survive a reload.'
-      );
-    } else {
-      setStorageWarning(null);
-    }
+    };
+    const flush = () => {
+      if (!latestPersistRef.current) return;
+      const result = savePersistedState(latestPersistRef.current);
+      if (!result.ok) {
+        setStorageWarning(
+          lang === 'ar'
+            ? 'تعذّر حفظ الجلسة محلياً (قد تكون مساحة التخزين ممتلئة). البيانات الأحدث قد لا تُستعاد بعد إعادة التحميل.'
+            : 'Could not persist the session locally (storage may be full). Newer changes may not survive a reload.'
+        );
+      } else {
+        setStorageWarning(null);
+      }
+    };
+    const timer = setTimeout(flush, 400);
+    window.addEventListener('pagehide', flush);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener('pagehide', flush);
+    };
   }, [hydrated, ownerToken, lang, darkMode, sessions, activeSessionId, connectors, apiSettings]);
 
   // Sync HTML root class & dir
@@ -260,15 +280,120 @@ export default function ArenaAgentApp() {
         if (!current) return;
         const auth = await getFreshAuthSession();
         if (!auth || auth === 'unavailable') return;
-        await syncSessionToCloud({
+        const res = await syncSessionToCloud({
           session: { ...current },
           ownerToken,
           accessToken: auth.access_token,
         }).catch(() => null);
+        if (res?.ok) {
+          setCloudSyncedIds((prev) => {
+            if (prev.has(sessionId)) return prev;
+            const next = new Set(prev);
+            next.add(sessionId);
+            return next;
+          });
+        }
       })();
     }, 1500);
     return () => clearTimeout(timer);
   }, [hydrated, ownerToken, activeSession, authUserId, getFreshAuthSession]);
+
+  // Cloud restore on sign-in: pull sessions saved on other devices that are
+  // not yet present in this browser's localStorage (newest-wins on conflict).
+  useEffect(() => {
+    if (!hydrated || !authUserId) return;
+    if (restoredUserRef.current === authUserId) return;
+    restoredUserRef.current = authUserId;
+    let cancelled = false;
+
+    void (async () => {
+      try {
+        const auth = await getFreshAuthSession();
+        if (!auth || auth === 'unavailable' || cancelled) return;
+        const headers = { Authorization: `Bearer ${auth.access_token}` };
+        const listRes = await fetch('/api/supabase', { headers, cache: 'no-store' });
+        if (!listRes.ok) return;
+        const listData = (await listRes.json()) as {
+          liveReachable?: boolean;
+          sessions?: { id: string; updated_at?: string }[];
+        };
+        if (cancelled || !Array.isArray(listData.sessions)) return;
+
+        setCloudSyncedIds((prev) => {
+          const next = new Set(prev);
+          for (const row of listData.sessions || []) if (row?.id) next.add(row.id);
+          return next;
+        });
+
+        const localById = new Map(sessionsRef.current.map((s) => [s.id, s]));
+        const missing = listData.sessions
+          .filter((row) => {
+            if (!row?.id) return false;
+            const local = localById.get(row.id);
+            if (!local) return true;
+            return (
+              row.updated_at &&
+              new Date(row.updated_at).getTime() > new Date(local.updatedAt).getTime() + 2000
+            );
+          })
+          .slice(0, 15);
+
+        if (missing.length === 0) return;
+        const restored: ChatSession[] = [];
+        for (const row of missing) {
+          const fullRes = await fetch(
+            `/api/supabase?sessionId=${encodeURIComponent(row.id)}`,
+            { headers, cache: 'no-store' }
+          ).catch(() => null);
+          if (!fullRes?.ok || cancelled) continue;
+          const fullData = (await fullRes.json().catch(() => null)) as {
+            session?: ChatSession;
+          } | null;
+          const cs = fullData?.session;
+          if (
+            cs &&
+            typeof cs.id === 'string' &&
+            Array.isArray(cs.messages) &&
+            Array.isArray(cs.files)
+          ) {
+            restored.push({
+              ...cs,
+              modelId: normalizeModelId(cs.modelId),
+              terminalLogs: Array.isArray(cs.terminalLogs) ? cs.terminalLogs : [],
+            });
+          }
+        }
+        if (cancelled || restored.length === 0) return;
+        setSessions((prev) => {
+          const merged = new Map(prev.map((s) => [s.id, s]));
+          for (const r of restored) {
+            const existing = merged.get(r.id);
+            if (
+              !existing ||
+              new Date(r.updatedAt).getTime() > new Date(existing.updatedAt).getTime()
+            ) {
+              merged.set(r.id, r);
+            }
+          }
+          return Array.from(merged.values()).sort(
+            (a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()
+          );
+        });
+        setCloudRestoreNotice(
+          lang === 'ar'
+            ? `✓ تم استعادة ${restored.length} جلسة من Supabase السحابية`
+            : `✓ Restored ${restored.length} session(s) from Supabase cloud`
+        );
+        setTimeout(() => setCloudRestoreNotice(null), 5000);
+      } catch {
+        // Offline / unconfigured Supabase: local workspace continues normally.
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [hydrated, authUserId, getFreshAuthSession, lang]);
 
   const updateSessionById = (
     sessionId: string,
@@ -288,6 +413,8 @@ export default function ArenaAgentApp() {
 
   // No side effects inside state updaters (StrictMode-safe).
   const handleDeleteSession = (id: string) => {
+    abortControllersRef.current.get(id)?.abort();
+    abortControllersRef.current.delete(id);
     const remaining = sessions.filter((s) => s.id !== id);
     const next =
       remaining.length > 0 ? remaining : [createFreshSession(lang)];
@@ -296,6 +423,24 @@ export default function ArenaAgentApp() {
     if (id === activeSessionId || remaining.length === 0) {
       setActiveSessionId(next[0].id);
     }
+  };
+
+  const handleStopSession = (sessionId: string) => {
+    abortControllersRef.current.get(sessionId)?.abort();
+  };
+
+  const withFallbackNotice = (
+    content: string,
+    fallbackReason: unknown,
+    language: Language
+  ): string => {
+    if (typeof fallbackReason !== 'string' || !fallbackReason) return content;
+    if (fallbackReason === 'no-api-key-configured') return content;
+    const banner =
+      language === 'ar'
+        ? `> ⚠️ **لم يكتمل اتصال النموذج الحقيقي** (\`${fallbackReason}\`) — الرد أدناه من المحرك التجريبي (محاكاة).\n\n`
+        : `> ⚠️ **Live model call did not complete** (\`${fallbackReason}\`) — the reply below is from the built-in demo engine.\n\n`;
+    return content.startsWith('> ⚠️') ? content : banner + content;
   };
 
   const handleSendPrompt = async (
@@ -328,6 +473,12 @@ export default function ArenaAgentApp() {
     }));
 
     setRunningSessionIds((prev) => [...prev, sessionId]);
+    const controller = new AbortController();
+    abortControllersRef.current.set(sessionId, controller);
+    const priorHistory = activeSession.messages.slice(-16).map((m) => ({
+      role: m.role,
+      content: m.content,
+    }));
 
     try {
       const shouldStream = activeSession.mode !== 'battle';
@@ -350,6 +501,7 @@ export default function ArenaAgentApp() {
           lang,
           mode: activeSession.mode,
           modelId: activeSession.modelId,
+          history: priorHistory,
           enabledConnectors: connectors
             .filter((c) => c.enabled)
             .map((c) => c.slug),
@@ -357,6 +509,7 @@ export default function ArenaAgentApp() {
           apiSettings,
           stream: shouldStream,
         }),
+        signal: controller.signal,
       });
 
       if (res.status === 401) {
@@ -386,6 +539,7 @@ export default function ArenaAgentApp() {
 
       if (contentType.includes('text/event-stream') && res.body) {
         const streamMsgId = newId('msg');
+        streamMsgIdsRef.current.set(sessionId, streamMsgId);
         updateSessionById(sessionId, (s) => ({
           ...s,
           messages: [
@@ -427,6 +581,8 @@ export default function ArenaAgentApp() {
               }));
             } else if (eventLine === 'event: done') {
               data = payload;
+            } else if (eventLine === 'event: error') {
+              throw new Error('stream-error');
             }
           }
         }
@@ -443,7 +599,12 @@ export default function ArenaAgentApp() {
             m.id === streamMsgId
               ? {
                   ...m,
-                  content: (data.content as string) || streamedText || 'Done.',
+                  content:
+                    withFallbackNotice(
+                      ((data.content as string) || streamedText || 'Done.') as string,
+                      data.fallbackReason,
+                      lang
+                    ),
                   thinking: data.thinking as string | undefined,
                   thinkingDurationMs: data.thinkingDurationMs as number | undefined,
                   toolCalls: data.toolCalls as ChatMessage['toolCalls'],
@@ -455,9 +616,11 @@ export default function ArenaAgentApp() {
           ),
         }));
 
+        streamMsgIdsRef.current.delete(sessionId);
         if (updatedFiles.length > 0) {
           setWorkspaceOpen(true);
           setWorkspaceTab('preview');
+          if (window.innerWidth < 1024) setMobileView('studio');
         }
         return;
       }
@@ -470,7 +633,7 @@ export default function ArenaAgentApp() {
       const assistantMsg: ChatMessage = {
         id: newId('msg'),
         role: 'assistant',
-        content: (data.content as string) || 'Done.',
+        content: withFallbackNotice((data.content as string) || 'Done.', data.fallbackReason, lang),
         timestamp: new Date().toISOString(),
         thinking: data.thinking as string | undefined,
         thinkingDurationMs: data.thinkingDurationMs as number | undefined,
@@ -496,8 +659,39 @@ export default function ArenaAgentApp() {
       if (updatedFiles.length > 0) {
         setWorkspaceOpen(true);
         setWorkspaceTab('preview');
+        if (window.innerWidth < 1024) setMobileView('studio');
       }
     } catch (err) {
+      if (controller.signal.aborted) {
+        const stoppedNote = lang === 'ar' ? '\n\n_⏹ أُوقف التوليد بواسطة المستخدم._' : '\n\n_⏹ Stopped by user._';
+        const activeStreamId = streamMsgIdsRef.current.get(sessionId);
+        updateSessionById(sessionId, (s) => ({
+          ...s,
+          messages: activeStreamId
+            ? s.messages.map((m) =>
+                m.id === activeStreamId
+                  ? {
+                      ...m,
+                      content:
+                        (m.content ||
+                          (lang === 'ar' ? 'تم إيقاف الطلب قبل وصول أول رد.' : 'Stopped before the first token arrived.')) +
+                        stoppedNote,
+                    }
+                  : m
+              )
+            : [
+                ...s.messages,
+                {
+                  id: newId('msg'),
+                  role: 'assistant',
+                  content: lang === 'ar' ? '⏹ تم إيقاف الطلب.' : '⏹ Request stopped.',
+                  timestamp: new Date().toISOString(),
+                  simulated: true,
+                },
+              ],
+        }));
+        return;
+      }
       const message = err instanceof Error ? err.message : '';
       const isRateLimit = /429|Too many|عدد كبير/.test(message);
       const errMsg: ChatMessage = {
@@ -516,6 +710,10 @@ export default function ArenaAgentApp() {
         messages: [...s.messages, errMsg],
       }));
     } finally {
+      streamMsgIdsRef.current.delete(sessionId);
+      if (abortControllersRef.current.get(sessionId) === controller) {
+        abortControllersRef.current.delete(sessionId);
+      }
       setRunningSessionIds((prev) => prev.filter((id) => id !== sessionId));
     }
   };
@@ -587,7 +785,7 @@ export default function ArenaAgentApp() {
       <div
         role="status"
         aria-busy="true"
-        className="h-screen w-screen flex items-center justify-center bg-zinc-50 dark:bg-[#0c0e13]"
+        className="h-dvh w-screen flex items-center justify-center bg-zinc-50 dark:bg-[#0c0e13]"
       >
         <Loader2 className="w-6 h-6 animate-spin text-indigo-500" />
       </div>
@@ -598,7 +796,7 @@ export default function ArenaAgentApp() {
     return (
       <div
         dir={lang === 'ar' ? 'rtl' : 'ltr'}
-        className="h-screen w-screen bg-zinc-50 dark:bg-[#0c0e13]"
+        className="h-dvh w-screen bg-zinc-50 dark:bg-[#0c0e13]"
       >
         <AuthModal
           open
@@ -621,7 +819,7 @@ export default function ArenaAgentApp() {
   return (
     <div
       dir={lang === 'ar' ? 'rtl' : 'ltr'}
-      className="h-screen w-screen flex overflow-hidden bg-zinc-50 dark:bg-[#0c0e13]"
+      className="h-dvh w-screen flex overflow-hidden bg-zinc-50 dark:bg-[#0c0e13]"
     >
       {/* Left Navigation Sidebar */}
       <Sidebar
@@ -645,6 +843,9 @@ export default function ArenaAgentApp() {
           authSession ? authSession.user.email || authSession.user.id : null
         }
         onOpenAuth={() => setAuthModalOpen(true)}
+        mobileOpen={mobileSidebarOpen}
+        onCloseMobile={() => setMobileSidebarOpen(false)}
+        cloudSyncedIds={cloudSyncedIds}
       />
 
       {/* Main Content Area */}
@@ -657,7 +858,35 @@ export default function ArenaAgentApp() {
           }}
         />
       ) : (
-        <div className="flex-1 flex min-w-0 overflow-hidden relative">
+        <div className="flex-1 flex flex-col min-w-0 overflow-hidden relative">
+          {cloudRestoreNotice && (
+            <div role="status" className="absolute top-2 inset-x-4 lg:inset-x-auto lg:end-4 z-40 px-3 py-2 rounded-xl bg-emerald-500/15 border border-emerald-500/40 text-emerald-600 dark:text-emerald-300 text-xs font-semibold shadow-lg">
+              {cloudRestoreNotice}
+            </div>
+          )}
+          {workspaceOpen && (
+            <div className="lg:hidden shrink-0 h-11 px-3 border-b border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#101217] flex items-center justify-between gap-2">
+              <div className="inline-flex rounded-xl bg-zinc-100 dark:bg-zinc-800/90 p-0.5 text-xs w-full">
+                <button
+                  type="button"
+                  onClick={() => setMobileView('chat')}
+                  className={`flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg font-semibold transition ${mobileView === 'chat' ? 'bg-white dark:bg-zinc-950 text-indigo-600 dark:text-indigo-400 shadow-sm' : 'text-zinc-500'}`}
+                >
+                  <MessageSquare className="w-3.5 h-3.5" />
+                  <span>{lang === 'ar' ? 'المحادثة' : 'Chat'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMobileView('studio')}
+                  className={`flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg font-semibold transition ${mobileView === 'studio' ? 'bg-white dark:bg-zinc-950 text-indigo-600 dark:text-indigo-400 shadow-sm' : 'text-zinc-500'}`}
+                >
+                  <Eye className="w-3.5 h-3.5" />
+                  <span>{lang === 'ar' ? 'المعاينة والملفات' : 'Studio'}</span>
+                </button>
+              </div>
+            </div>
+          )}
+          <div className="flex-1 flex min-h-0 min-w-0 overflow-hidden relative">
           {storageWarning && (
             <div
               role="alert"
@@ -675,6 +904,7 @@ export default function ArenaAgentApp() {
             </div>
           )}
 
+          <div className={`${workspaceOpen && mobileView === 'studio' ? 'hidden lg:flex' : 'flex'} flex-1 min-w-0 min-h-0 flex-col`}>
           <AgentChatPanel
             lang={lang}
             mode={activeSession?.mode || 'agent'}
@@ -691,6 +921,8 @@ export default function ArenaAgentApp() {
             }}
             messages={activeSession?.messages || []}
             isRunning={activeSessionRunning}
+            onStop={() => activeSession && handleStopSession(activeSession.id)}
+            onOpenMobileMenu={() => setMobileSidebarOpen(true)}
             onSendPrompt={handleSendPrompt}
             onVoteBattle={handleVoteBattle}
             workspaceOpen={workspaceOpen}
@@ -699,12 +931,15 @@ export default function ArenaAgentApp() {
               setSelectedFilePath(filePath);
               setWorkspaceOpen(true);
               setWorkspaceTab('code');
+              if (window.innerWidth < 1024) setMobileView('studio');
             }}
             repoName={activeSession?.repo || DEFAULT_REPO}
             branchName={activeSession?.branch || DEFAULT_BRANCH}
           />
+          </div>
 
           {workspaceOpen && activeSession && (
+            <div className={`${mobileView === 'chat' ? 'hidden lg:flex' : 'flex'} w-full lg:w-[48%] xl:w-[50%] min-h-0 min-w-0 flex-col`}>
             <WorkspaceStudio
               lang={lang}
               getAccessToken={getAccessToken}
@@ -758,7 +993,9 @@ export default function ArenaAgentApp() {
               repoName={activeSession.repo}
               branchName={activeSession.branch}
             />
+            </div>
           )}
+          </div>
         </div>
       )}
 

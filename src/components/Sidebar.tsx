@@ -17,6 +17,8 @@ import {
   Sparkles,
   LogIn,
   CircleUser,
+  X,
+  Cloud,
 } from 'lucide-react';
 import { ChatSession, Language, NavSection } from '@/types/arena';
 import { UI_STRINGS } from '@/data/arenaData';
@@ -41,6 +43,10 @@ interface SidebarProps {
   /** Email (or id) of the signed-in user; null when signed out. */
   accountLabel: string | null;
   onOpenAuth: () => void;
+  /** Mobile drawer state (<lg screens). */
+  mobileOpen?: boolean;
+  onCloseMobile?: () => void;
+  cloudSyncedIds?: Set<string>;
 }
 
 export default function Sidebar({
@@ -62,6 +68,9 @@ export default function Sidebar({
   onOpenSettings,
   accountLabel,
   onOpenAuth,
+  mobileOpen = false,
+  onCloseMobile,
+  cloudSyncedIds,
 }: SidebarProps) {
   const t = UI_STRINGS[lang];
   const [searchQuery, setSearchQuery] = useState('');
@@ -71,14 +80,25 @@ export default function Sidebar({
   );
 
   return (
+    <>
+    {mobileOpen && (
+      <button
+        type="button"
+        aria-label={lang === 'ar' ? 'إغلاق القائمة' : 'Close navigation'}
+        onClick={onCloseMobile}
+        className="fixed inset-0 z-40 bg-black/50 backdrop-blur-[2px] lg:hidden"
+      />
+    )}
     <aside
-      className={`flex flex-col border-e transition-all duration-200 select-none shrink-0 ${
-        collapsed ? 'w-16' : 'w-72'
-      } bg-white dark:bg-[#101217] border-zinc-200 dark:border-zinc-800/80 text-zinc-900 dark:text-zinc-100`}
+      className={`flex flex-col border-e transition-transform lg:transition-[width] duration-200 select-none shrink-0
+        fixed inset-y-0 start-0 z-50 w-72 lg:static lg:z-auto lg:translate-x-0 rtl:lg:translate-x-0
+        ${mobileOpen ? 'translate-x-0 rtl:translate-x-0' : '-translate-x-full rtl:translate-x-full'}
+        ${collapsed ? 'lg:w-16' : 'lg:w-72'}
+        bg-white dark:bg-[#101217] border-zinc-200 dark:border-zinc-800/80 text-zinc-900 dark:text-zinc-100`}
     >
       {/* Header */}
       <div className="h-14 px-3 flex items-center justify-between border-b border-zinc-200 dark:border-zinc-800/80">
-        {!collapsed && (
+        {(!collapsed || mobileOpen) && (
           <div className="flex items-center gap-2.5 overflow-hidden">
             <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-indigo-500 via-violet-500 to-cyan-500 flex items-center justify-center text-white shrink-0">
               <Sparkles className="w-4 h-4" />
@@ -87,15 +107,21 @@ export default function Sidebar({
           </div>
         )}
         <button
-          onClick={onToggleCollapse}
+          onClick={() => {
+            if (typeof window !== 'undefined' && window.innerWidth < 1024) onCloseMobile?.();
+            else onToggleCollapse();
+          }}
           title="Toggle Sidebar"
           className="p-2 rounded-lg text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-zinc-800/70 transition mx-auto"
         >
-          {collapsed ? (
-            <PanelLeftOpen className="w-4 h-4" />
-          ) : (
-            <PanelLeftClose className="w-4 h-4" />
-          )}
+          <span className="hidden lg:inline-flex">
+            {collapsed ? (
+              <PanelLeftOpen className="w-4 h-4" />
+            ) : (
+              <PanelLeftClose className="w-4 h-4" />
+            )}
+          </span>
+          <X className="w-4 h-4 lg:hidden" />
         </button>
       </div>
 
@@ -105,13 +131,14 @@ export default function Sidebar({
           onClick={() => {
             onNewSession();
             onSelectNav('chat');
+            onCloseMobile?.();
           }}
           className={`w-full flex items-center justify-center gap-2 rounded-xl font-medium text-sm transition shadow-sm ${
             collapsed ? 'p-2.5' : 'px-3.5 py-2.5'
           } bg-zinc-900 hover:bg-zinc-800 text-white dark:bg-zinc-100 dark:hover:bg-white dark:text-zinc-950`}
         >
           <Plus className="w-4 h-4 shrink-0" />
-          {!collapsed && <span>{t.newChat}</span>}
+          {(!collapsed || mobileOpen) && <span>{t.newChat}</span>}
         </button>
       </div>
 
@@ -126,7 +153,7 @@ export default function Sidebar({
           }`}
         >
           <Trophy className="w-4 h-4 shrink-0" />
-          {!collapsed && <span>{t.leaderboard}</span>}
+          {(!collapsed || mobileOpen) && <span>{t.leaderboard}</span>}
         </button>
 
         <button
@@ -135,9 +162,9 @@ export default function Sidebar({
         >
           <span className="flex items-center gap-3">
             <Blocks className="w-4 h-4 shrink-0" />
-            {!collapsed && <span>{t.connectedApps}</span>}
+            {(!collapsed || mobileOpen) && <span>{t.connectedApps}</span>}
           </span>
-          {!collapsed && (
+          {(!collapsed || mobileOpen) && (
             <span className="text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 font-semibold">
               {enabledConnectorsCount}
             </span>
@@ -146,7 +173,7 @@ export default function Sidebar({
       </nav>
 
       {/* Search & Session History */}
-      {!collapsed && (
+      {(!collapsed || mobileOpen) && (
         <div className="px-3 mt-4 mb-2">
           <div className="relative">
             <Search className="w-3.5 h-3.5 text-zinc-400 absolute top-2.5 start-3 pointer-events-none" />
@@ -162,7 +189,7 @@ export default function Sidebar({
       )}
 
       <div className="flex-1 overflow-y-auto px-2.5 py-1 space-y-1">
-        {!collapsed &&
+        {(!collapsed || mobileOpen) &&
           filteredSessions.map((session) => {
             const isActive = session.id === activeSessionId && activeNav === 'chat';
             return (
@@ -171,6 +198,7 @@ export default function Sidebar({
                 onClick={() => {
                   onSelectSession(session.id);
                   onSelectNav('chat');
+                  onCloseMobile?.();
                 }}
                 className={`group flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs cursor-pointer transition ${
                   isActive
@@ -181,6 +209,12 @@ export default function Sidebar({
                 <div className="flex items-center gap-2.5 truncate">
                   <MessageSquare className="w-3.5 h-3.5 shrink-0 opacity-75" />
                   <span className="truncate">{session.title}</span>
+                  {cloudSyncedIds?.has(session.id) && (
+                    <Cloud
+                      className="w-3 h-3 text-emerald-500 shrink-0"
+                      aria-label={lang === 'ar' ? 'مزامنة سحابياً' : 'Cloud synced'}
+                    />
+                  )}
                 </div>
                 {sessions.length > 1 && (
                   <button
@@ -188,7 +222,7 @@ export default function Sidebar({
                       e.stopPropagation();
                       onDeleteSession(session.id);
                     }}
-                    className="opacity-0 group-hover:opacity-100 p-1 rounded hover:bg-red-500/15 hover:text-red-500 transition"
+                    className="opacity-100 lg:opacity-0 lg:group-hover:opacity-100 focus-visible:opacity-100 p-1 rounded hover:bg-red-500/15 hover:text-red-500 transition"
                     title="Delete session"
                   >
                     <Trash2 className="w-3 h-3" />
@@ -218,7 +252,7 @@ export default function Sidebar({
           ) : (
             <LogIn className="w-3.5 h-3.5 shrink-0" />
           )}
-          {!collapsed && (
+          {(!collapsed || mobileOpen) && (
             <span className="truncate" dir={accountLabel ? 'ltr' : undefined}>
               {accountLabel || t.signIn}
             </span>
@@ -231,7 +265,7 @@ export default function Sidebar({
             title="Switch Language"
           >
             <Globe className="w-3.5 h-3.5 text-indigo-500" />
-            {!collapsed && <span>{lang === 'ar' ? 'English' : 'العربية'}</span>}
+            {(!collapsed || mobileOpen) && <span>{lang === 'ar' ? 'English' : 'العربية'}</span>}
           </button>
 
           <button
@@ -252,5 +286,6 @@ export default function Sidebar({
         </div>
       </div>
     </aside>
+    </>
   );
 }

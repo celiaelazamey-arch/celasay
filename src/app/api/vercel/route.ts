@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { DEFAULT_REPO } from '@/data/arenaData';
-import { clientKey, rateLimit } from '@/lib/rateLimit';
+import { enforceRateLimit } from '@/lib/rateLimit';
 import { requireUser } from '@/lib/requireAuth';
 
 // GitHub numeric repository id of celiaelazamey-arch/celasay (used for the
@@ -10,17 +10,16 @@ const GITHUB_REPO_ID = 1482187308;
 const UPSTREAM_TIMEOUT_MS = 8000;
 
 export async function POST(req: NextRequest) {
-  const key = clientKey(req);
-  const limit = rateLimit(`vercel:${key}`, 10, 60_000);
+  const auth = await requireUser(req);
+  if (!auth.ok) return auth.response;
+  const key = auth.user.id;
+  const limit = await enforceRateLimit(`vercel:${key}`, 10, 60_000);
   if (!limit.ok) {
     return NextResponse.json(
       { error: 'rate-limited', retryAfterSec: limit.retryAfterSec },
       { status: 429, headers: { 'Retry-After': String(limit.retryAfterSec) } }
     );
   }
-
-  const auth = await requireUser(req);
-  if (!auth.ok) return auth.response;
 
   let body: Record<string, unknown> = {};
   try {
@@ -62,7 +61,7 @@ export async function POST(req: NextRequest) {
 
   if (action === 'deploy') {
     // Extra strict limit for state-changing production deploys.
-    const deployLimit = rateLimit(`vercel-deploy:${key}`, 3, 60 * 60_000);
+    const deployLimit = await enforceRateLimit(`vercel-deploy:${key}`, 3, 60 * 60_000);
     if (!deployLimit.ok) {
       return NextResponse.json(
         { error: 'deploy-rate-limited', retryAfterSec: deployLimit.retryAfterSec },
@@ -89,6 +88,7 @@ export async function POST(req: NextRequest) {
           },
         }),
         signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+        redirect: 'error',
       });
 
       const deployData = await deployRes.json().catch(() => ({}));
@@ -123,14 +123,17 @@ export async function POST(req: NextRequest) {
       fetch('https://api.vercel.com/v2/user', {
         headers,
         signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+        redirect: 'error',
       }),
       fetch('https://api.vercel.com/v9/projects?limit=10', {
         headers,
         signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+        redirect: 'error',
       }),
       fetch('https://api.vercel.com/v6/deployments?limit=5', {
         headers,
         signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+        redirect: 'error',
       }),
     ]);
 
