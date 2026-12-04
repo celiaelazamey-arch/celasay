@@ -16,7 +16,7 @@ const invoke = async (action: string, token: string, id: string, messages: unkno
 beforeAll(async () => {
   db = new PGlite();
   await db.exec('create role anon; create role authenticated; create role service_role; create schema auth; create table auth.users (id uuid primary key);');
-  for (const file of ['20261203000000_init_schema.sql', '20261203000001_add_user_id_auth.sql', '20261204000000_atomic_session_sync.sql']) {
+  for (const file of ['20261203000000_init_schema.sql', '20261203000001_add_user_id_auth.sql', '20261204000000_atomic_session_sync.sql', '20261205000000_message_ordering.sql']) {
     await db.exec(readFileSync(`supabase/migrations/${file}`, 'utf8'));
   }
 });
@@ -71,5 +71,21 @@ describe('atomic database isolation', () => {
       has_function_privilege('authenticated', 'public.sync_owned_session(text,uuid,text,jsonb,jsonb,jsonb,boolean)', 'execute') as authenticated,
       has_function_privilege('service_role', 'public.sync_owned_session(text,uuid,text,jsonb,jsonb,jsonb,boolean)', 'execute') as service`);
     expect(r.rows[0]).toEqual({ anon: false, authenticated: false, service: true });
+  });
+  it('preserves deterministic message order across batch syncs with identical created_at', async () => {
+    const batch = [
+      { id: 'msg-z-first', role: 'user', content: 'first', tool_calls: [] },
+      { id: 'msg-a-second', role: 'assistant', content: 'second', tool_calls: [] },
+      { id: 'msg-m-third', role: 'user', content: 'third', tool_calls: [] },
+    ];
+    expect((await invoke('sync', ownerA, 'ordered-sess', batch)).ok).toBe(true);
+    const rows = await db.query<{ id: string; position: number }>(
+      "select id, position from public.agent_messages where session_id='ordered-sess' order by position asc, created_at asc"
+    );
+    expect(rows.rows).toEqual([
+      { id: 'msg-z-first', position: 0 },
+      { id: 'msg-a-second', position: 1 },
+      { id: 'msg-m-third', position: 2 },
+    ]);
   });
 });

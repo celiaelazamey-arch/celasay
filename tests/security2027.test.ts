@@ -6,6 +6,7 @@ import { isPrivateOrLocalHost, isPrivateOrLocalIp } from '@/lib/rateLimit';
 import { assertPublicHttpsBaseUrl } from '@/lib/ssrfGuard';
 import {
   normalizeModelId,
+  resolveBattlePair,
   resolveModelForRequest,
   serverKeyForProvider,
 } from '@/lib/models';
@@ -230,8 +231,59 @@ describe('External LLM transport security & robustness', () => {
     expect(init.redirect).toBe('error');
     const sent = JSON.parse(String(init.body));
     expect(sent.model).toBe('gpt-6-luna');
+    expect(sent.max_tokens).toBeGreaterThan(0);
+    expect(sent.response_format).toEqual({ type: 'json_object' });
     expect(sent.messages.some((m: { content: string }) => m.content === 'build a page')).toBe(true);
     expect(sent.messages[0].content).toContain('<h1>old</h1>');
+  });
+
+  it('omits response_format for Anthropic/OpenRouter and retries without it on HTTP 400', async () => {
+    vi.stubEnv('OPENROUTER_API_KEY', 'srv-or');
+    vi.stubEnv('OPENAI_API_KEY', 'srv-openai');
+
+    const orFetch = vi.fn().mockResolvedValue(
+      Response.json({
+        choices: [{ message: { content: JSON.stringify({ content: 'claude ok', files: [] }) } }],
+      })
+    );
+    vi.stubGlobal('fetch', orFetch);
+
+    const claudeRes = await runExternalLLM(
+      'hi',
+      'en',
+      'agent',
+      { provider: 'openrouter', apiKey: '', baseUrl: '', customModel: '' },
+      [],
+      { modelId: 'claude-sonnet-4-6' }
+    );
+    expect(claudeRes?.content).toBe('claude ok');
+    const claudeBody = JSON.parse(String((orFetch.mock.calls[0][1] as RequestInit).body));
+    expect(claudeBody.response_format).toBeUndefined();
+
+    const retryFetch = vi
+      .fn()
+      .mockResolvedValueOnce(new Response('unsupported response_format', { status: 400 }))
+      .mockResolvedValueOnce(
+        Response.json({
+          choices: [{ message: { content: JSON.stringify({ content: 'retried ok', files: [] }) } }],
+        })
+      );
+    vi.stubGlobal('fetch', retryFetch);
+
+    const openaiRes = await runExternalLLM(
+      'hi',
+      'en',
+      'agent',
+      { provider: 'openai', apiKey: '', baseUrl: '', customModel: '' },
+      [],
+      { modelId: 'gpt-6-luna' }
+    );
+    expect(openaiRes?.content).toBe('retried ok');
+    expect(retryFetch).toHaveBeenCalledTimes(2);
+    const firstBody = JSON.parse(String((retryFetch.mock.calls[0][1] as RequestInit).body));
+    const secondBody = JSON.parse(String((retryFetch.mock.calls[1][1] as RequestInit).body));
+    expect(firstBody.response_format).toEqual({ type: 'json_object' });
+    expect(secondBody.response_format).toBeUndefined();
   });
 
   it('streams real upstream SSE deltas and stops when aborted', async () => {
@@ -387,5 +439,55 @@ describe('/api/agent real Battle & rate-limit ordering', () => {
     expect(seenModels).toContain('gemini-3.6-flash');
     expect(data.battleCandidates.map((c: { slot: string }) => c.slot)).toEqual(['A', 'B']);
     expect(data.battleCandidates[0].modelId).not.toBe(data.battleCandidates[1].modelId);
+  });
+
+  it('refuses a 2-model battle when customModel overrides the endpoint to a single model', async () => {
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY', 'sb_publishable_test');
+    vi.stubEnv('OPENAI_API_KEY', 'srv-openai');
+    vi.stubEnv('GEMINI_API_KEY', 'srv-gemini');
+    stubSupabaseAuth('valid');
+
+    expect(
+      resolveBattlePair({
+        provider: 'openai',
+        apiKey: '',
+        baseUrl: '',
+        customModel: 'gpt-6-luna',
+      })
+    ).toEqual([]);
+    expect(
+      resolveBattlePair({
+        provider: 'openrouter',
+        apiKey: 'sk-or',
+        baseUrl: '',
+        customModel: 'anthropic/claude-sonnet-5-5',
+      })
+    ).toEqual([]);
+
+    const req = new NextRequest('http://localhost/api/agent', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        authorization: `Bearer ${TEST_ACCESS_TOKEN}`,
+        'x-forwarded-for': '10.9.0.3',
+      },
+      body: JSON.stringify({
+        prompt: 'hello',
+        mode: 'battle',
+        lang: 'en',
+        battleModels: ['gpt-6-luna', 'gemini-3.6-flash'],
+        apiSettings: {
+          provider: 'openai',
+          apiKey: '',
+          baseUrl: '',
+          customModel: 'gpt-6-luna',
+        },
+      }),
+    });
+    const res = await agentPost(req);
+    expect(res.status).toBe(200);
+    const data = await res.json();
+    expect(data.simulated).toBe(true);
+    expect(data.fallbackReason).toContain('two distinct configured model providers');
   });
 });

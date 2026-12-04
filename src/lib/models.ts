@@ -301,10 +301,12 @@ export function resolveModelForRequest(
 /** Two distinct 2027 frontier models for real Battle mode. */
 export function resolveBattlePair(settings: ApiSettings): string[] {
   if (hasCustomEndpointOverride(settings) && settings.provider !== 'builtin') {
-    // Same endpoint/key — run two distinct catalog models if the endpoint is
-    // OpenRouter, otherwise report the single custom model honestly in route.
-    if (settings.provider === 'openrouter') return ['gpt-6-luna', 'claude-sonnet-4-6'];
-    return [settings.customModel.trim() || 'auto', 'auto'];
+    // OpenRouter with no single customModel override can route two distinct
+    // catalog models; a single customModel/endpoint cannot form a 2-model battle.
+    if (settings.provider === 'openrouter' && !settings.customModel.trim()) {
+      return ['gpt-6-luna', 'claude-sonnet-4-6'];
+    }
+    return [];
   }
   const pair: string[] = [];
   for (const id of ['gpt-6-luna', 'claude-sonnet-4-6', 'gemini-3.6-flash']) {

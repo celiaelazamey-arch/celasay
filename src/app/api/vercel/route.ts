@@ -9,6 +9,16 @@ const GITHUB_REPO_ID = 1482187308;
 
 const UPSTREAM_TIMEOUT_MS = 8000;
 
+function isAdminUser(userId: string): boolean {
+  const raw = (process.env.ADMIN_USER_IDS || '').trim();
+  if (!raw) return false;
+  return raw
+    .split(',')
+    .map((id) => id.trim())
+    .filter(Boolean)
+    .includes(userId);
+}
+
 export async function POST(req: NextRequest) {
   const auth = await requireUser(req);
   if (!auth.ok) return auth.response;
@@ -28,20 +38,38 @@ export async function POST(req: NextRequest) {
     body = {};
   }
 
-  // A token may only come from the environment (server) or from the current
-  // user's own request body (transient, never stored/logged).
-  const token = String(body?.token || process.env.VERCEL_TOKEN || '').trim();
+  // A token may come from the user's own request body (transient, never
+  // stored/logged) or from the server env VERCEL_TOKEN (admin users only).
+  const userToken = typeof body?.token === 'string' ? body.token.trim() : '';
+  const serverToken = (process.env.VERCEL_TOKEN || '').trim();
   const action = body?.action === 'deploy' ? 'deploy' : 'status';
 
   const importUrl = `https://vercel.com/new/import?s=${encodeURIComponent(
     `https://github.com/${DEFAULT_REPO}`
   )}&project-name=celasay&framework=nextjs`;
 
+  if (!userToken && serverToken && !isAdminUser(auth.user.id)) {
+    return NextResponse.json(
+      {
+        ok: false,
+        connected: false,
+        configured: false,
+        error: 'forbidden',
+        detail: 'Admin privileges (ADMIN_USER_IDS) are required to use the server VERCEL_TOKEN.',
+        importUrl,
+      },
+      { status: 403 }
+    );
+  }
+
+  const token = userToken || serverToken;
+
   if (!token) {
     // Honest state: the API is NOT connected without a token. We surface the
     // one-click import link instead of pretending to be linked.
     return NextResponse.json({
       connected: false,
+      configured: false,
       mode: 'github-link',
       repo: DEFAULT_REPO,
       repoId: GITHUB_REPO_ID,
@@ -50,7 +78,7 @@ export async function POST(req: NextRequest) {
       projects: [],
       deployments: [],
       message:
-        'Not connected to the Vercel API. Use the one-click GitHub import link, or add a Vercel token (server env VERCEL_TOKEN or request body) for direct API deployments.',
+        'Not connected to the Vercel API. Use the one-click GitHub import link, or add a Vercel token (server env VERCEL_TOKEN for admins, or request body) for direct API deployments.',
     });
   }
 
@@ -143,6 +171,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(
         {
           connected: false,
+          configured: false,
           error: errData?.error?.message || `Vercel API returned ${userRes.status}`,
           importUrl,
         },
@@ -153,9 +182,22 @@ export async function POST(req: NextRequest) {
     const userData = await userRes.json();
     const projData = projRes.ok ? await projRes.json().catch(() => ({ projects: [] })) : { projects: [] };
     const depData = depRes.ok ? await depRes.json().catch(() => ({ deployments: [] })) : { deployments: [] };
+    const deployments = (depData.deployments || [])
+      .filter((d: unknown): d is Record<string, unknown> => typeof d === 'object' && d !== null)
+      .map((d: Record<string, unknown>) => ({
+        uid: d.uid,
+        name: d.name,
+        url: d.url ? `https://${d.url}` : '',
+        state: typeof d.state === 'string' ? d.state : '',
+        created: d.created,
+      }));
+    const latest = deployments[0];
 
     return NextResponse.json({
       connected: true,
+      configured: true,
+      state: latest?.state || '',
+      url: latest?.url || '',
       mode: 'live-api',
       account: userData?.user?.username || '',
       repo: DEFAULT_REPO,
@@ -169,15 +211,7 @@ export async function POST(req: NextRequest) {
           name: p.name,
           framework: p.framework,
         })),
-      deployments: (depData.deployments || [])
-        .filter((d: unknown) => typeof d === 'object' && d !== null)
-        .map((d: Record<string, unknown>) => ({
-          uid: d.uid,
-          name: d.name,
-          url: d.url ? `https://${d.url}` : '',
-          state: d.state,
-          created: d.created,
-        })),
+      deployments,
     });
   } catch {
     return NextResponse.json(

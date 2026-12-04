@@ -148,18 +148,20 @@ async function runRealBattle(
 
   let pair = resolveBattlePair(apiSettings);
   if (
+    !apiSettings.customModel.trim() &&
     Array.isArray(requestedPair) &&
     requestedPair.length === 2 &&
     requestedPair[0] !== requestedPair[1]
   ) {
     const a = normalizeModelId(requestedPair[0]);
     const b = normalizeModelId(requestedPair[1]);
+    const targetA = a !== 'auto' ? resolveModelForRequest(a, apiSettings) : null;
+    const targetB = b !== 'auto' ? resolveModelForRequest(b, apiSettings) : null;
     if (
       a !== b &&
-      a !== 'auto' &&
-      b !== 'auto' &&
-      resolveModelForRequest(a, apiSettings) &&
-      resolveModelForRequest(b, apiSettings)
+      targetA &&
+      targetB &&
+      (targetA.provider !== targetB.provider || targetA.upstreamModel !== targetB.upstreamModel)
     ) {
       pair = [a, b];
     }
@@ -245,8 +247,18 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  let body: Record<string, unknown>;
   try {
-    const body = await req.json();
+    const parsed: unknown = await req.json();
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return NextResponse.json({ error: 'invalid-json' }, { status: 400 });
+    }
+    body = parsed as Record<string, unknown>;
+  } catch {
+    return NextResponse.json({ error: 'invalid-json' }, { status: 400 });
+  }
+
+  try {
     const prompt: string = String(body?.prompt || '').trim();
     const lang: Language = body?.lang === 'en' ? 'en' : 'ar';
     const mode: AgentMode =
@@ -306,13 +318,18 @@ export async function POST(req: NextRequest) {
         if (apiSettings.provider !== 'builtin') {
           // Direct mode: true token-by-token upstream SSE (no file edits).
           if (mode === 'direct') {
+            let emittedDelta = false;
             try {
+              emit('status', { phase: 'streaming', simulated: false, modelId });
               const streamed = await streamExternalLLM(
                 prompt,
                 lang,
                 apiSettings,
                 currentFiles,
-                (delta) => emit('chunk', { delta }),
+                (delta) => {
+                  emittedDelta = true;
+                  emit('chunk', { delta });
+                },
                 { modelId, history, signal }
               );
               if (streamed) {
@@ -321,6 +338,7 @@ export async function POST(req: NextRequest) {
               }
             } catch (err) {
               if (signal.aborted) return;
+              if (emittedDelta) emit('status', { phase: 'reset' });
               console.warn('External SSE unavailable, trying buffered external turn:', err);
             }
           }
@@ -328,7 +346,7 @@ export async function POST(req: NextRequest) {
           // Agent mode (or SSE fallback): tool-capable JSON call so file edits
           // are validated atomically, then reveal the answer progressively.
           try {
-            emit('status', { phase: 'generating', modelId });
+            emit('status', { phase: 'generating', simulated: false, modelId });
             const external = await runExternalLLM(
               prompt,
               lang,

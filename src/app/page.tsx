@@ -564,6 +564,7 @@ export default function ArenaAgentApp() {
         const decoder = new TextDecoder();
         let sseBuffer = '';
         let streamedText = '';
+        let streamSimulated: boolean | undefined;
 
         while (true) {
           const { done, value } = await reader.read();
@@ -577,7 +578,20 @@ export default function ArenaAgentApp() {
             const dataLine = frame.split('\n').find((l) => l.startsWith('data: '));
             if (!dataLine) continue;
             const payload = JSON.parse(dataLine.slice(6));
-            if (eventLine === 'event: chunk' && typeof payload.delta === 'string') {
+            if (eventLine === 'event: status') {
+              if (typeof payload.simulated === 'boolean') {
+                streamSimulated = payload.simulated;
+              }
+              if (payload.phase === 'reset') {
+                streamedText = '';
+                updateSessionById(sessionId, (s) => ({
+                  ...s,
+                  messages: s.messages.map((m) =>
+                    m.id === streamMsgId ? { ...m, content: '' } : m
+                  ),
+                }));
+              }
+            } else if (eventLine === 'event: chunk' && typeof payload.delta === 'string') {
               streamedText += payload.delta;
               updateSessionById(sessionId, (s) => ({
                 ...s,
@@ -596,11 +610,19 @@ export default function ArenaAgentApp() {
         const updatedFiles: UpdatedFileInput[] = Array.isArray(data.updatedFiles)
           ? (data.updatedFiles as UpdatedFileInput[])
           : [];
+        const resolvedSimulated =
+          typeof data.simulated === 'boolean'
+            ? data.simulated
+            : (streamSimulated ?? true);
 
         updateSessionById(sessionId, (s) => ({
           ...s,
           updatedAt: new Date().toISOString(),
           files: applyUpdatedFiles(s.files, updatedFiles),
+          terminalLogs: [
+            ...s.terminalLogs,
+            ...(Array.isArray(data.terminalOutput) ? data.terminalOutput : []),
+          ],
           messages: s.messages.map((m) =>
             m.id === streamMsgId
               ? {
@@ -615,7 +637,7 @@ export default function ArenaAgentApp() {
                   thinkingDurationMs: data.thinkingDurationMs as number | undefined,
                   toolCalls: data.toolCalls as ChatMessage['toolCalls'],
                   modelLabel: data.modelLabel as string | undefined,
-                  simulated: data.simulated !== false,
+                  simulated: resolvedSimulated,
                   suggestions: data.suggestions as string[] | undefined,
                 }
               : m
@@ -967,19 +989,22 @@ export default function ArenaAgentApp() {
               }}
               onCreateFile={(path) => {
                 const sessionId = activeSession.id;
-                updateSessionById(sessionId, (s) => ({
-                  ...s,
-                  files: [
-                    ...s.files,
-                    {
-                      path,
-                      content: `/* ${path} */\n`,
-                      originalContent: '',
-                      language: languageForPath(path),
-                      updatedAt: new Date().toISOString(),
-                    },
-                  ],
-                }));
+                updateSessionById(sessionId, (s) => {
+                  if (s.files.some((f) => f.path === path)) return s;
+                  return {
+                    ...s,
+                    files: [
+                      ...s.files,
+                      {
+                        path,
+                        content: `/* ${path} */\n`,
+                        originalContent: '',
+                        language: languageForPath(path),
+                        updatedAt: new Date().toISOString(),
+                      },
+                    ],
+                  };
+                });
                 setSelectedFilePath(path);
               }}
               onCommitSnapshot={(message) => {

@@ -145,7 +145,7 @@ export async function GET(req: NextRequest) {
       const sessionFilter = `session_id=eq.${encodeURIComponent(sessionId)}`;
       const [msgRes, fileRes] = await Promise.all([
         fetch(
-          `${cfg.url}/rest/v1/agent_messages?select=id,role,content,thinking,thinking_duration_ms,tool_calls,battle_candidates,battle_vote,created_at&${sessionFilter}&order=created_at.asc&limit=${MAX_MESSAGES_KEEP}`,
+          `${cfg.url}/rest/v1/agent_messages?select=id,role,content,thinking,thinking_duration_ms,tool_calls,battle_candidates,battle_vote,position,created_at&${sessionFilter}&order=position.asc,created_at.asc&limit=${MAX_MESSAGES_KEEP}`,
           { headers, cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS) }
         ),
         fetch(
@@ -303,7 +303,7 @@ export async function POST(req: NextRequest) {
         (m.role === 'user' || m.role === 'assistant') &&
         typeof m.content === 'string'
     );
-  const recent = messages.slice(-MAX_MESSAGES_KEEP).map((m) => ({
+  const recent = messages.slice(-MAX_MESSAGES_KEEP).map((m, idx) => ({
     id: String(m.id).slice(0, 100),
     role: m.role,
     content: String(m.content).slice(0, MAX_MESSAGE_CONTENT),
@@ -321,6 +321,7 @@ export async function POST(req: NextRequest) {
       m.battleVote === 'A' || m.battleVote === 'B' || m.battleVote === 'tie'
         ? m.battleVote
         : null,
+    position: idx,
   }));
 
   try {
@@ -348,7 +349,7 @@ export async function POST(req: NextRequest) {
     });
     if (!res.ok) {
       return NextResponse.json(
-        { ok: false, error: 'supabase-sync-failed', hint: 'Ensure supabase/migrations/20261204000000_atomic_session_sync.sql is applied.' },
+        { ok: false, error: 'supabase-sync-failed', hint: 'Ensure all SQL files in supabase/migrations (through 20261205000000_message_ordering.sql) are applied.' },
         { status: 502 }
       );
     }

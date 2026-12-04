@@ -5,6 +5,19 @@ import { enforceRateLimit } from '@/lib/rateLimit';
 
 const REPO_PARAM_RE = /^[\w.-]{1,100}\/[\w.-]{1,100}$/;
 
+function isValidRepoSlug(slug: string): boolean {
+  if (!REPO_PARAM_RE.test(slug)) return false;
+  const [owner, name] = slug.split('/');
+  return (
+    Boolean(owner) &&
+    Boolean(name) &&
+    owner !== '.' &&
+    owner !== '..' &&
+    name !== '.' &&
+    name !== '..'
+  );
+}
+
 export async function GET(req: NextRequest) {
   const auth = await requireUser(req);
   if (!auth.ok) return auth.response;
@@ -17,9 +30,9 @@ export async function GET(req: NextRequest) {
   }
 
   const requested = req.nextUrl.searchParams.get('repo') || DEFAULT_REPO;
-  // Guard: only accept "owner/name" slugs so this route cannot be used to
-  // probe arbitrary GitHub paths.
-  if (!REPO_PARAM_RE.test(requested)) {
+  // Guard: only accept "owner/name" slugs (and reject "." / ".." segments) so
+  // this route cannot be used to probe arbitrary GitHub paths.
+  if (!isValidRepoSlug(requested)) {
     return NextResponse.json(
       { synced: false, error: 'invalid-repo-param' },
       { status: 400 }
