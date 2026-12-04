@@ -8,7 +8,8 @@ import {
   WorkspaceFile,
 } from '@/types/arena';
 import { DEFAULT_BRANCH, DEFAULT_REPO } from '@/data/arenaData';
-import { newId } from '@/lib/workspace';
+import { newId, languageForPath, sanitizeWorkspacePath } from '@/lib/workspace';
+import { normalizeModelId } from '@/lib/models';
 
 /**
  * Validated (de)serialization of the persisted app state.
@@ -36,7 +37,7 @@ const MAX_FILES_PER_SESSION = 100;
 
 const LANGS: Language[] = ['ar', 'en'];
 const MODES: AgentMode[] = ['agent', 'battle', 'direct'];
-const PROVIDERS: ApiSettings['provider'][] = ['builtin', 'openrouter', 'openai', 'gemini'];
+const PROVIDERS: ApiSettings['provider'][] = ['auto', 'builtin', 'openrouter', 'openai', 'gemini'];
 const FILE_LANGS: WorkspaceFile['language'][] = [
   'html',
   'css',
@@ -100,12 +101,12 @@ export function sanitizeMessage(raw: unknown): ChatMessage | null {
 
 export function sanitizeFile(raw: unknown): WorkspaceFile | null {
   if (!isObj(raw)) return null;
-  const path = str(raw.path, 200);
+  const path = sanitizeWorkspacePath(String(raw.path ?? ''));
   const content = str(raw.content, 300_000);
   if (!path || content === null) return null;
   const language = FILE_LANGS.includes(raw.language as WorkspaceFile['language'])
     ? (raw.language as WorkspaceFile['language'])
-    : 'markdown';
+    : languageForPath(path);
   return {
     path,
     content,
@@ -145,7 +146,7 @@ export function sanitizeSession(raw: unknown): ChatSession | null {
     id,
     title,
     mode: MODES.includes(raw.mode as AgentMode) ? (raw.mode as AgentMode) : 'agent',
-    modelId: str(raw.modelId, 100) || 'auto',
+    modelId: normalizeModelId(str(raw.modelId, 100)),
     repo: str(raw.repo, 200) || DEFAULT_REPO,
     branch: str(raw.branch, 200) || DEFAULT_BRANCH,
     createdAt: str(raw.createdAt, 40) || now,
@@ -158,7 +159,7 @@ export function sanitizeSession(raw: unknown): ChatSession | null {
 
 export function sanitizeApiSettings(raw: unknown): ApiSettings {
   const fallback: ApiSettings = {
-    provider: 'builtin',
+    provider: 'auto',
     apiKey: '',
     baseUrl: '',
     customModel: '',
@@ -167,7 +168,7 @@ export function sanitizeApiSettings(raw: unknown): ApiSettings {
   return {
     provider: PROVIDERS.includes(raw.provider as ApiSettings['provider'])
       ? (raw.provider as ApiSettings['provider'])
-      : 'builtin',
+      : 'auto',
     apiKey: str(raw.apiKey, 500) || '',
     baseUrl: str(raw.baseUrl, 300) || '',
     customModel: str(raw.customModel, 200) || '',

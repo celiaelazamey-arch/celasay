@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { X, KeyRound, Check, ShieldAlert } from 'lucide-react';
 import { ApiSettings, Language } from '@/types/arena';
+import { trapDialogFocus } from '@/lib/focusTrap';
 
 interface SettingsModalProps {
   open: boolean;
@@ -12,8 +13,14 @@ interface SettingsModalProps {
   onClose: () => void;
 }
 
-export default function SettingsModal({
-  open,
+export default function SettingsModal(props: SettingsModalProps) {
+  if (!props.open) return null;
+  // Remounting on open initializes `draft` from latest `settings` without
+  // calling setState inside an effect (React 19 state-reset idiom).
+  return <SettingsDialog {...props} />;
+}
+
+function SettingsDialog({
   lang,
   settings,
   onSave,
@@ -21,44 +28,45 @@ export default function SettingsModal({
 }: SettingsModalProps) {
   const [draft, setDraft] = useState<ApiSettings>(settings);
   const dialogRef = useRef<HTMLDivElement>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
-    if (!open) return;
-    setDraft(settings);
+    previousFocusRef.current = document.activeElement as HTMLElement | null;
     dialogRef.current?.focus();
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
+    const onKey = (e: KeyboardEvent) => trapDialogFocus(dialogRef.current, e, onClose);
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open, settings, onClose]);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      previousFocusRef.current?.focus?.();
+    };
+  }, [onClose]);
 
-  if (!open) return null;
+  const needsKeyInput = draft.provider !== 'builtin' && draft.provider !== 'auto';
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-sm p-4">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-sm p-4"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
       <div
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
-        aria-label={
-          lang === 'ar'
-            ? 'إعدادات محرك الذكاء الاصطناعي'
-            : 'AI Provider Settings'
-        }
+        aria-label={lang === 'ar' ? 'إعدادات محرك الذكاء الاصطناعي' : 'AI Provider Settings'}
         tabIndex={-1}
-        className="w-full max-w-lg rounded-3xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#12151e] text-zinc-900 dark:text-zinc-100 shadow-2xl overflow-hidden focus:outline-none"
+        className="w-full max-w-lg max-h-[90dvh] overflow-y-auto rounded-3xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#12151e] text-zinc-900 dark:text-zinc-100 shadow-2xl focus:outline-none"
       >
         <div className="px-6 py-4 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             <KeyRound className="w-5 h-5 text-indigo-500" />
             <h2 className="text-base font-bold">
-              {lang === 'ar'
-                ? 'إعدادات محرك الذكاء الاصطناعي ومفاتيح API'
-                : 'AI Provider & API Key Settings'}
+              {lang === 'ar' ? 'إعدادات محرك الذكاء الاصطناعي ومفاتيح API' : 'AI Provider & API Key Settings'}
             </h2>
           </div>
           <button
+            type="button"
             onClick={onClose}
             aria-label={lang === 'ar' ? 'إغلاق' : 'Close'}
             className="p-1.5 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800"
@@ -70,33 +78,41 @@ export default function SettingsModal({
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            onSave(draft);
+            onSave({
+              ...draft,
+              baseUrl: draft.baseUrl.trim(),
+              customModel: draft.customModel.trim(),
+              apiKey: draft.apiKey.trim(),
+            });
             onClose();
           }}
           className="p-6 space-y-4 text-xs"
         >
           <div>
-            <label className="block font-semibold mb-1.5">
+            <label htmlFor="settings-provider" className="block font-semibold mb-1.5">
               {lang === 'ar' ? 'مزود الذكاء الاصطناعي' : 'Execution Provider'}
             </label>
             <select
+              id="settings-provider"
               value={draft.provider}
               onChange={(e) =>
-                setDraft({
-                  ...draft,
-                  provider: e.target.value as ApiSettings['provider'],
-                })
+                setDraft({ ...draft, provider: e.target.value as ApiSettings['provider'] })
               }
-              className="w-full px-3 py-2.5 rounded-xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 focus:outline-none"
+              className="w-full px-3 py-2.5 rounded-xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 focus:outline-none focus:border-indigo-500"
             >
+              <option value="auto">
+                {lang === 'ar'
+                  ? 'تلقائي 2027 (موصى به — يستخدم مفاتيح الخادم المهيأة، أو المفتاح أدناه)'
+                  : 'Auto 2027 (Recommended — uses configured server keys, or your key below)'}
+              </option>
+              <option value="gemini">Google Gemini API (gemini-3.6-flash · GEMINI_API_KEY)</option>
+              <option value="openai">OpenAI API (gpt-6-luna · OPENAI_API_KEY)</option>
+              <option value="openrouter">OpenRouter API (Claude 4.6 / 5.5 · GPT-6 · Gemini 3.6)</option>
               <option value="builtin">
                 {lang === 'ar'
-                  ? 'المحرك المستقل المدمج (يعمل فوراً بدون مفتاح API)'
-                  : 'Built-in Autonomous Sandbox Engine (Zero-Config)'}
+                  ? 'المحرك التجريبي المدمج (محاكاة قوالب فقط — بدون اتصال حقيقي)'
+                  : 'Built-in Demo Engine (Simulated templates only — no live AI)'}
               </option>
-              <option value="openrouter">OpenRouter API (Claude / GPT / DeepSeek / Qwen)</option>
-              <option value="openai">OpenAI API</option>
-              <option value="gemini">Google Gemini API (OpenAI-compatible)</option>
             </select>
           </div>
 
@@ -106,58 +122,92 @@ export default function SettingsModal({
                 <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" />
                 <span>
                   {lang === 'ar'
-                    ? 'تنبيه: يُحفظ المفتاح في هذا المتصفح (localStorage) ويُرسل إلى خادم التطبيق أثناء التنفيذ فقط. لا تستخدم مفتاحاً حساساً على جهاز مشترك.'
-                    : 'Note: the key is stored in this browser (localStorage) and sent to the app server only during execution. Avoid using a sensitive key on a shared device.'}
+                    ? 'اترك حقول المفتاح فارغة لاستخدام مفاتيح الخادم (Vercel env). المفتاح المخصص يُحفظ في متصفحك فقط (localStorage) ويُرسل للخادم لحظة التنفيذ. عنوان baseUrl مخصص يتطلب مفتاحك الخاص وHTTPS عاماً.'
+                    : 'Leave the key blank to use server env keys (Vercel). A custom key is stored in this browser (localStorage) and sent only at execution time. A custom baseUrl requires your own key and public HTTPS.'}
                 </span>
               </div>
 
               <div>
-                <label className="block font-semibold mb-1.5">API Key</label>
+                <label htmlFor="settings-apikey" className="block font-semibold mb-1.5">
+                  {lang === 'ar'
+                    ? needsKeyInput
+                      ? 'API Key (اتركه فارغاً لاستخدام مفتاح الخادم)'
+                      : 'API Key شخصي (اختياري)'
+                    : needsKeyInput
+                    ? 'API Key (leave blank to use server env key)'
+                    : 'Personal API Key (optional)'}
+                </label>
                 <input
+                  id="settings-apikey"
                   type="password"
                   dir="ltr"
+                  autoComplete="off"
                   value={draft.apiKey}
                   onChange={(e) => setDraft({ ...draft, apiKey: e.target.value })}
                   placeholder="sk-..."
-                  className="w-full px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 font-mono"
+                  className="w-full px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 font-mono focus:outline-none focus:border-indigo-500"
                 />
               </div>
 
+              {needsKeyInput && (
+                <div>
+                  <label htmlFor="settings-baseurl" className="block font-semibold mb-1.5">
+                    {lang === 'ar' ? 'Base URL مخصص (اختياري · متوافق مع OpenAI)' : 'Custom Base URL (optional · OpenAI-compatible)'}
+                  </label>
+                  <input
+                    id="settings-baseurl"
+                    type="url"
+                    dir="ltr"
+                    value={draft.baseUrl}
+                    onChange={(e) => setDraft({ ...draft, baseUrl: e.target.value })}
+                    placeholder="https://openrouter.ai/api/v1"
+                    className="w-full px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 font-mono focus:outline-none focus:border-indigo-500"
+                  />
+                </div>
+              )}
+
               <div>
-                <label className="block font-semibold mb-1.5">
-                  {lang === 'ar' ? 'اسم النموذج (اختياري)' : 'Model ID (Optional)'}
+                <label htmlFor="settings-model" className="block font-semibold mb-1.5">
+                  {lang === 'ar' ? 'معرّف نموذج مخصص (تجاوز متقدم)' : 'Custom Model ID (advanced override)'}
                 </label>
                 <input
+                  id="settings-model"
                   type="text"
                   dir="ltr"
                   value={draft.customModel}
-                  onChange={(e) =>
-                    setDraft({ ...draft, customModel: e.target.value })
-                  }
-                  placeholder="anthropic/claude-3.7-sonnet or gpt-4o"
-                  className="w-full px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 font-mono"
+                  onChange={(e) => setDraft({ ...draft, customModel: e.target.value })}
+                  placeholder="gpt-6-luna / gemini-3.6-flash / anthropic/claude-sonnet-4-6"
+                  className="w-full px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 font-mono focus:outline-none focus:border-indigo-500"
                 />
               </div>
             </>
           )}
-
-          <div className="pt-2 flex justify-end gap-2">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-4 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-800 font-semibold"
-            >
-              {lang === 'ar' ? 'إلغاء' : 'Cancel'}
-            </button>
-            <button
-              type="submit"
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold"
-            >
-              <Check className="w-4 h-4" />
-              <span>{lang === 'ar' ? 'حفظ الإعدادات' : 'Save Settings'}</span>
-            </button>
-          </div>
         </form>
+        <div className="px-6 pb-5 pt-1 flex justify-end gap-2">
+          <button
+            type="button"
+            onClick={onClose}
+            className="px-4 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-800 text-xs font-semibold"
+          >
+            {lang === 'ar' ? 'إلغاء' : 'Cancel'}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              onSave({
+                ...draft,
+                baseUrl: draft.baseUrl.trim(),
+                customModel: draft.customModel.trim(),
+                apiKey: draft.apiKey.trim(),
+              });
+              onClose();
+            }}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold"
+          >
+            <Check className="w-4 h-4" />
+            <span>{lang === 'ar' ? 'حفظ الإعدادات' : 'Save Settings'}</span>
+          </button>
+        </div>
       </div>
     </div>
   );

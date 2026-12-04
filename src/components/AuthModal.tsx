@@ -1,16 +1,20 @@
 'use client';
 
-import React, { useState } from 'react';
-import { X, LogIn, LogOut, Mail, Lock, Loader2, ShieldCheck } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { X, LogIn, LogOut, Mail, Lock, Loader2, ShieldCheck, Globe } from 'lucide-react';
 import type { Language } from '@/types/arena';
 import {
   BrowserAuthSession,
+  OAUTH_PROVIDERS,
+  fetchEnabledOAuthProviders,
   getOAuthSignInUrl,
+  type OAuthProvider,
   getPublicSupabaseConfig,
   signInWithEmail,
   signOutBrowserSession,
   signUpWithEmail,
 } from '@/lib/supabaseBrowserAuth';
+import { trapDialogFocus } from '@/lib/focusTrap';
 
 interface AuthModalProps {
   open: boolean;
@@ -18,6 +22,12 @@ interface AuthModalProps {
   session: BrowserAuthSession | null;
   /** Error raised outside the form, e.g. a failed OAuth redirect. */
   externalError?: string | null;
+  /**
+   * 'modal' (default): dismissible dialog over the app.
+   * 'page': the mandatory sign-in screen; opaque, cannot be closed.
+   */
+  variant?: 'modal' | 'page';
+  onToggleLang?: () => void;
   onClose: () => void;
   onAuthChange: (session: BrowserAuthSession | null) => void;
 }
@@ -27,6 +37,8 @@ export default function AuthModal({
   lang,
   session,
   externalError,
+  variant = 'modal',
+  onToggleLang,
   onClose,
   onAuthChange,
 }: AuthModalProps) {
@@ -36,6 +48,40 @@ export default function AuthModal({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  // OAuth buttons to offer. Empty until the project's Auth settings answer,
+  // so a provider that is switched off in Supabase is never clickable.
+  const [oauthProviders, setOauthProviders] = useState<readonly OAuthProvider[]>([]);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const isPage = variant === 'page';
+
+  useEffect(() => {
+    if (!open) return;
+    const prevFocus = document.activeElement as HTMLElement | null;
+    dialogRef.current?.focus();
+    if (isPage) return; // mandatory sign-in gate: no Escape dismissal
+    const onKey = (e: KeyboardEvent) =>
+      trapDialogFocus(dialogRef.current, e, () => {
+        if (session) onClose();
+      });
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      prevFocus?.focus?.();
+    };
+  }, [open, isPage, session, onClose]);
+
+  const signedIn = Boolean(session);
+  useEffect(() => {
+    if (!open || signedIn) return;
+    let cancelled = false;
+    void fetchEnabledOAuthProviders().then((enabled) => {
+      // Unknown (null): keep every button rather than hide a working one.
+      if (!cancelled) setOauthProviders(enabled ?? OAUTH_PROVIDERS);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [open, signedIn]);
 
   if (!open) return null;
 
@@ -79,30 +125,67 @@ export default function AuthModal({
     onClose();
   };
 
-  const handleOAuth = (provider: 'github' | 'google') => {
+  const handleOAuth = (provider: OAuthProvider) => {
     if (typeof window === 'undefined') return;
     const redirectTo = window.location.origin;
-    window.location.href = getOAuthSignInUrl(provider, redirectTo);
+    window.location.assign(getOAuthSignInUrl(provider, redirectTo));
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-      <div className="w-full max-w-md rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#141720] shadow-2xl overflow-hidden">
+    <div
+      className={`fixed inset-0 z-50 flex items-center justify-center p-4 ${
+        isPage ? 'bg-zinc-50 dark:bg-[#0c0e13]' : 'bg-black/60 backdrop-blur-sm'
+      }`}
+    >
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label={isPage ? (lang === 'ar' ? 'تسجيل الدخول مطلوب' : 'Sign in required') : lang === 'ar' ? 'الحساب' : 'Account'}
+        tabIndex={-1}
+        className="w-full max-w-md max-h-[90dvh] overflow-y-auto rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#141720] shadow-2xl focus:outline-none"
+      >
         <div className="flex items-center justify-between px-5 py-4 border-b border-zinc-200 dark:border-zinc-800">
           <div className="flex items-center gap-2 font-semibold text-sm text-zinc-900 dark:text-zinc-100">
             <ShieldCheck className="w-4 h-4 text-indigo-500" />
-            <span>{lang === 'ar' ? 'حساب Supabase' : 'Supabase Account'}</span>
+            <span>
+              {isPage
+                ? 'Celasay · Arena'
+                : lang === 'ar'
+                ? 'حساب Supabase'
+                : 'Supabase Account'}
+            </span>
           </div>
-          <button
-            onClick={onClose}
-            aria-label={lang === 'ar' ? 'إغلاق' : 'Close'}
-            className="p-1.5 rounded-lg text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800"
-          >
-            <X className="w-4 h-4" />
-          </button>
+          {isPage ? (
+            onToggleLang && (
+              <button
+                type="button"
+                onClick={onToggleLang}
+                className="flex items-center gap-1.5 px-2 py-1.5 rounded-lg text-xs font-medium text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+              >
+                <Globe className="w-3.5 h-3.5 text-indigo-500" />
+                <span>{lang === 'ar' ? 'English' : 'العربية'}</span>
+              </button>
+            )
+          ) : (
+            <button
+              onClick={onClose}
+              aria-label={lang === 'ar' ? 'إغلاق' : 'Close'}
+              className="p-1.5 rounded-lg text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          )}
         </div>
 
         <div className="p-5 space-y-4">
+          {isPage && (
+            <p className="text-xs text-zinc-600 dark:text-zinc-400">
+              {lang === 'ar'
+                ? 'هذا التطبيق خاص. سجّل الدخول للمتابعة.'
+                : 'This app is private. Sign in to continue.'}
+            </p>
+          )}
           {!configured && (
             <div className="rounded-xl bg-amber-500/10 border border-amber-500/30 p-3 text-xs text-amber-600 dark:text-amber-400">
               {lang === 'ar'
@@ -204,22 +287,24 @@ export default function AuthModal({
                 </button>
               </form>
 
-              <div className="grid grid-cols-2 gap-2 pt-1">
-                <button
-                  type="button"
-                  onClick={() => handleOAuth('github')}
-                  className="px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-xs font-medium text-zinc-700 dark:text-zinc-200 transition"
+              {oauthProviders.length > 0 && (
+                <div
+                  className={`grid gap-2 pt-1 ${
+                    oauthProviders.length > 1 ? 'grid-cols-2' : 'grid-cols-1'
+                  }`}
                 >
-                  GitHub OAuth
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleOAuth('google')}
-                  className="px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-xs font-medium text-zinc-700 dark:text-zinc-200 transition"
-                >
-                  Google OAuth
-                </button>
-              </div>
+                  {oauthProviders.map((provider) => (
+                    <button
+                      key={provider}
+                      type="button"
+                      onClick={() => handleOAuth(provider)}
+                      className="px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-xs font-medium text-zinc-700 dark:text-zinc-200 transition"
+                    >
+                      {provider === 'github' ? 'GitHub OAuth' : 'Google OAuth'}
+                    </button>
+                  ))}
+                </div>
+              )}
 
               <div className="text-center pt-1">
                 <button

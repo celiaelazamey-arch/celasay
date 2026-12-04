@@ -62,10 +62,34 @@ export interface UpdatedFileInput {
 
 const MAX_CONTENT_LENGTH = 300_000; // ~300 KB per file guard
 
+/**
+ * Validates and normalizes a relative workspace file path.
+ * Rejects absolute paths, Windows drive/UNC prefixes, backslashes, control
+ * characters and any `.` / `..` traversal segment so untrusted LLM or upload
+ * input can never escape the workspace (in previews, cloud rows, or ZIPs).
+ */
+export function sanitizeWorkspacePath(raw: string): string | null {
+  if (typeof raw !== 'string') return null;
+  const path = raw.trim();
+  if (!path || path.length > 200) return null;
+  // Control chars (incl. NUL), backslashes, absolute/UNC/drive-letter prefixes.
+  if (/[\x00-\x1f\x7f\\]/.test(path)) return null;
+  if (path.startsWith('/') || /^[a-zA-Z]:/.test(path)) return null;
+  const segments = path.split('/');
+  if (
+    segments.some(
+      (seg) => seg.length === 0 || seg === '.' || seg === '..' || seg.endsWith(' ')
+    )
+  ) {
+    return null;
+  }
+  return segments.join('/');
+}
+
 function sanitizeFileInput(f: UpdatedFileInput): { path: string; content: string } | null {
   if (!f || typeof f.path !== 'string' || typeof f.content !== 'string') return null;
-  const path = f.path.trim().slice(0, 200);
-  if (!path || path.includes('\0') || path.startsWith('/')) return null;
+  const path = sanitizeWorkspacePath(f.path);
+  if (!path) return null;
   return { path, content: f.content.slice(0, MAX_CONTENT_LENGTH) };
 }
 

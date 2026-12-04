@@ -9,21 +9,31 @@ export interface SessionOwnershipRecord {
   owner_token?: string | null;
 }
 
+export type AccessTokenCheck =
+  | { status: 'ok'; user: VerifiedAuthUser }
+  /** No token, malformed token, or Supabase rejected it. */
+  | { status: 'invalid' }
+  /** Supabase Auth could not be reached, so the token is neither confirmed nor rejected. */
+  | { status: 'unavailable' };
+
+const VERIFY_TIMEOUT_MS = 4500;
+
 /**
- * Verifies a Supabase Auth access token server-side via `/auth/v1/user`.
+ * Verifies a Supabase Auth access token server-side via `/auth/v1/user` and
+ * tells a rejected token apart from an unreachable auth server.
  * Never trusts client-supplied `user_id`.
  */
-export async function verifySupabaseAccessToken(
+export async function checkSupabaseAccessToken(
   authHeader: string | null,
   supabaseUrl: string,
   apiKey: string
-): Promise<VerifiedAuthUser | null> {
+): Promise<AccessTokenCheck> {
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
-    return null;
+    return { status: 'invalid' };
   }
   const token = authHeader.slice(7).trim();
   if (!token || token.length < 10) {
-    return null;
+    return { status: 'invalid' };
   }
 
   try {
@@ -33,14 +43,28 @@ export async function verifySupabaseAccessToken(
         apikey: apiKey,
         Authorization: `Bearer ${token}`,
       },
+      cache: 'no-store',
+      redirect: 'error',
+      signal: AbortSignal.timeout(VERIFY_TIMEOUT_MS),
     });
-    if (!res.ok) return null;
+    if (res.status >= 500) return { status: 'unavailable' };
+    if (!res.ok) return { status: 'invalid' };
     const data = (await res.json()) as { id?: string; email?: string };
-    if (!data?.id || typeof data.id !== 'string') return null;
-    return { id: data.id, email: data.email };
+    if (!data?.id || typeof data.id !== 'string') return { status: 'invalid' };
+    return { status: 'ok', user: { id: data.id, email: data.email } };
   } catch {
-    return null;
+    return { status: 'unavailable' };
   }
+}
+
+/** Convenience wrapper: the verified user, or null for any other outcome. */
+export async function verifySupabaseAccessToken(
+  authHeader: string | null,
+  supabaseUrl: string,
+  apiKey: string
+): Promise<VerifiedAuthUser | null> {
+  const result = await checkSupabaseAccessToken(authHeader, supabaseUrl, apiKey);
+  return result.status === 'ok' ? result.user : null;
 }
 
 /**

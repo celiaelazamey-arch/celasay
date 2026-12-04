@@ -20,8 +20,14 @@ import {
 } from 'lucide-react';
 import { Language, WorkspaceFile, WorkspaceTab } from '@/types/arena';
 import { UI_STRINGS } from '@/data/arenaData';
-import { bundlePreviewHtml } from '@/lib/previewBundle';
+import {
+  bundlePreviewHtml,
+  PREVIEW_HANDOFF_CHANNEL,
+  PREVIEW_HANDOFF_KEY,
+  PREVIEW_SANDBOX,
+} from '@/lib/previewBundle';
 import { buildZipArchive } from '@/lib/zipExport';
+import { sanitizeWorkspacePath } from '@/lib/workspace';
 
 interface GithubSyncInfo {
   synced?: boolean;
@@ -46,6 +52,8 @@ interface WorkspaceStudioProps {
   onRunTerminalCommand: (cmd: string) => void;
   repoName: string;
   branchName: string;
+  /** Access token of the signed-in user (API routes require it). */
+  getAccessToken: () => Promise<string | null>;
 }
 
 export default function WorkspaceStudio({
@@ -62,11 +70,13 @@ export default function WorkspaceStudio({
   onRunTerminalCommand,
   repoName,
   branchName,
+  getAccessToken,
 }: WorkspaceStudioProps) {
   const t = UI_STRINGS[lang];
   const [viewport, setViewport] = useState<'desktop' | 'tablet' | 'mobile'>('desktop');
   const [previewKey, setPreviewKey] = useState(0);
   const [newFileName, setNewFileName] = useState('');
+  const [fileError, setFileError] = useState<string | null>(null);
   const [addingFile, setAddingFile] = useState(false);
   const [commitMsg, setCommitMsg] = useState('');
   const [committedToast, setCommittedToast] = useState(false);
@@ -74,11 +84,23 @@ export default function WorkspaceStudio({
   const [githubInfo, setGithubInfo] = useState<GithubSyncInfo | null>(null);
 
   useEffect(() => {
-    fetch(`/api/github?repo=${encodeURIComponent(repoName)}`)
-      .then((r) => r.json())
-      .then((data) => setGithubInfo(data))
-      .catch(() => null);
-  }, [repoName]);
+    let cancelled = false;
+    void (async () => {
+      try {
+        const token = await getAccessToken();
+        const res = await fetch(`/api/github?repo=${encodeURIComponent(repoName)}`, {
+          headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+        });
+        const data = await res.json();
+        if (!cancelled) setGithubInfo(data);
+      } catch {
+        // GitHub info is optional; the studio works without it.
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [repoName, getAccessToken]);
 
   const bundledSrcDoc = useMemo(() => bundlePreviewHtml(files, { errorGuard: true }), [files]);
 
@@ -88,13 +110,30 @@ export default function WorkspaceStudio({
   const modifiedFiles = files.filter((f) => f.content !== f.originalContent);
 
   const handleOpenExternalPreview = () => {
-    const blob = new Blob([bundledSrcDoc], { type: 'text/html;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    window.open(url, '_blank', 'noopener,noreferrer');
+    // NEVER open a same-origin Blob/data URL: untrusted LLM JS would inherit
+    // the Celasay origin and could read localStorage tokens or call /api/*.
+    // Hand off to /preview-tab, which renders inside an opaque-origin iframe.
+    try {
+      window.sessionStorage.setItem(PREVIEW_HANDOFF_KEY, bundledSrcDoc);
+    } catch {
+      // Ignore quota errors; BroadcastChannel below also delivers the payload.
+    }
+    if (typeof BroadcastChannel !== 'undefined') {
+      const bc = new BroadcastChannel(PREVIEW_HANDOFF_CHANNEL);
+      bc.onmessage = (ev) => {
+        if (ev.data?.type === 'preview-ready') {
+          bc.postMessage({ type: 'preview-doc', doc: bundledSrcDoc });
+          bc.close();
+        }
+      };
+      setTimeout(() => bc.close(), 10_000);
+    }
+    window.open('/preview-tab', '_blank', 'noopener,noreferrer');
   };
 
   const handleDownloadBundle = () => {
-    const blob = new Blob([bundledSrcDoc], { type: 'text/html;charset=utf-8' });
+    const standalone = bundlePreviewHtml(files, { standaloneDownload: true });
+    const blob = new Blob([standalone], { type: 'text/html;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
@@ -117,7 +156,7 @@ export default function WorkspaceStudio({
   };
 
   return (
-    <aside className="w-full lg:w-[48%] xl:w-[50%] flex flex-col border-s border-zinc-200 dark:border-zinc-800/90 bg-white dark:bg-[#0e1016] text-zinc-900 dark:text-zinc-100 shrink-0">
+    <aside className="w-full h-full flex-1 min-h-0 flex flex-col border-s border-zinc-200 dark:border-zinc-800/90 bg-white dark:bg-[#0e1016] text-zinc-900 dark:text-zinc-100">
       {/* Studio Top Tabs */}
       <div className="h-14 px-3 border-b border-zinc-200 dark:border-zinc-800/80 flex items-center justify-between gap-2 bg-zinc-50/80 dark:bg-[#11141c]">
         <div className="flex items-center gap-1 overflow-x-auto">
@@ -265,8 +304,9 @@ export default function WorkspaceStudio({
                 key={previewKey}
                 title="Workspace Live Preview"
                 srcDoc={bundledSrcDoc}
-                sandbox="allow-scripts allow-forms allow-modals"
-                className="w-full h-full border-0"
+                sandbox={PREVIEW_SANDBOX}
+                referrerPolicy="no-referrer"
+                className="w-full h-full border-0 bg-white"
               />
             </div>
           </div>
@@ -296,20 +336,35 @@ export default function WorkspaceStudio({
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
-                  if (!newFileName.trim()) return;
-                  onCreateFile(newFileName.trim());
+                  const clean = sanitizeWorkspacePath(newFileName);
+                  if (!clean) {
+                    setFileError(
+                      lang === 'ar'
+                        ? 'مسار غير صالح: يُمنع استخدام / في البداية أو .. أو \\'
+                        : 'Invalid path: leading /, .., and backslashes are not allowed'
+                    );
+                    return;
+                  }
+                  setFileError(null);
+                  onCreateFile(clean);
                   setNewFileName('');
                   setAddingFile(false);
                 }}
-                className="p-2 border-b border-zinc-200 dark:border-zinc-800"
+                className="p-2 border-b border-zinc-200 dark:border-zinc-800 space-y-1.5"
               >
                 <input
                   autoFocus
                   value={newFileName}
                   onChange={(e) => setNewFileName(e.target.value)}
                   placeholder="notes.md"
+                  aria-invalid={Boolean(fileError)}
                   className="w-full px-2 py-1 text-xs rounded bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 focus:outline-none"
                 />
+                {fileError && (
+                  <p role="alert" className="text-[10px] text-red-500 leading-snug">
+                    {fileError}
+                  </p>
+                )}
               </form>
             )}
 

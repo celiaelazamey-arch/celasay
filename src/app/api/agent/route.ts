@@ -1,18 +1,30 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { runBuiltinAgent, runExternalLLM } from '@/lib/agentEngine';
-import { clientKey, rateLimit } from '@/lib/rateLimit';
-import { AgentMode, ApiSettings, Language, WorkspaceFile } from '@/types/arena';
-import { languageForPath } from '@/lib/workspace';
+import {
+  runBuiltinAgent,
+  runExternalLLM,
+  streamExternalLLM,
+  type AgentTurnResult,
+  type HistoryTurn,
+} from '@/lib/agentEngine';
+import { clientKey, enforceRateLimit } from '@/lib/rateLimit';
+import { AgentMode, ApiSettings, BattleCandidate, Language, WorkspaceFile } from '@/types/arena';
+import { languageForPath, sanitizeWorkspacePath } from '@/lib/workspace';
+import { requireUser } from '@/lib/requireAuth';
+import { normalizeModelId, resolveBattlePair, resolveModelForRequest } from '@/lib/models';
 
 const MAX_PROMPT_LENGTH = 20_000;
 const MAX_FILES = 50;
 const MAX_FILE_CONTENT_LENGTH = 300_000;
-const AGENT_RATE_LIMIT = 15; // requests
+const MAX_HISTORY = 16;
+const MAX_HISTORY_CONTENT = 8_000;
+const AGENT_RATE_LIMIT = 15; // requests / minute / verified user
 const AGENT_RATE_WINDOW_MS = 60_000;
+
+type AgentPayload = AgentTurnResult & { fallbackReason?: string };
 
 function sanitizeApiSettings(raw: unknown): ApiSettings {
   const fallback: ApiSettings = {
-    provider: 'builtin',
+    provider: 'auto',
     apiKey: '',
     baseUrl: '',
     customModel: '',
@@ -20,6 +32,7 @@ function sanitizeApiSettings(raw: unknown): ApiSettings {
   if (typeof raw !== 'object' || raw === null) return fallback;
   const obj = raw as Record<string, unknown>;
   const providers: ApiSettings['provider'][] = [
+    'auto',
     'builtin',
     'openrouter',
     'openai',
@@ -27,52 +40,208 @@ function sanitizeApiSettings(raw: unknown): ApiSettings {
   ];
   const provider = providers.includes(obj.provider as ApiSettings['provider'])
     ? (obj.provider as ApiSettings['provider'])
-    : 'builtin';
+    : 'auto';
   return {
     provider,
     apiKey: typeof obj.apiKey === 'string' ? obj.apiKey.slice(0, 500) : '',
     baseUrl: typeof obj.baseUrl === 'string' ? obj.baseUrl.slice(0, 300) : '',
-    customModel:
-      typeof obj.customModel === 'string' ? obj.customModel.slice(0, 200) : '',
+    customModel: typeof obj.customModel === 'string' ? obj.customModel.slice(0, 200) : '',
   };
 }
 
 function sanitizeFiles(raw: unknown): WorkspaceFile[] {
   if (!Array.isArray(raw)) return [];
+  const out: WorkspaceFile[] = [];
+  for (const item of raw.slice(0, MAX_FILES)) {
+    if (typeof item !== 'object' || item === null) continue;
+    const f = item as Record<string, unknown>;
+    const path = sanitizeWorkspacePath(String(f.path ?? ''));
+    if (!path) continue; // reject ../, leading /, backslashes
+    const content =
+      typeof f.content === 'string' ? f.content.slice(0, MAX_FILE_CONTENT_LENGTH) : '';
+    out.push({
+      path,
+      content,
+      originalContent:
+        typeof f.originalContent === 'string'
+          ? f.originalContent.slice(0, MAX_FILE_CONTENT_LENGTH)
+          : '',
+      language: languageForPath(path),
+      updatedAt: typeof f.updatedAt === 'string' ? f.updatedAt : new Date().toISOString(),
+    });
+  }
+  return out;
+}
+
+function sanitizeHistory(raw: unknown): HistoryTurn[] {
+  if (!Array.isArray(raw)) return [];
   return raw
     .filter(
-      (f): f is Record<string, unknown> =>
-        typeof f === 'object' && f !== null && typeof f.path === 'string'
+      (t): t is Record<string, unknown> => typeof t === 'object' && t !== null
     )
-    .slice(0, MAX_FILES)
-    .map((f) => {
-      // The filter above guarantees a string path; String() satisfies the
-      // Record<string, unknown> index signature typing.
-      const path = String(f.path).slice(0, 200);
-      const content =
-        typeof f.content === 'string' ? f.content.slice(0, MAX_FILE_CONTENT_LENGTH) : '';
-      return {
-        path,
-        content,
-        originalContent:
-          typeof f.originalContent === 'string'
-            ? f.originalContent.slice(0, MAX_FILE_CONTENT_LENGTH)
-            : '',
-        language: languageForPath(path),
-        updatedAt: typeof f.updatedAt === 'string' ? f.updatedAt : new Date().toISOString(),
+    .filter((t) => (t.role === 'user' || t.role === 'assistant') && typeof t.content === 'string')
+    .slice(-MAX_HISTORY)
+    .map((t) => ({
+      role: t.role as 'user' | 'assistant',
+      content: String(t.content).slice(0, MAX_HISTORY_CONTENT),
+    }));
+}
+
+function sseResponse(
+  producer: (
+    emit: (event: 'chunk' | 'status' | 'done' | 'error', data: unknown) => void,
+    signal: AbortSignal
+  ) => Promise<void>,
+  signal: AbortSignal
+): Response {
+  const encoder = new TextEncoder();
+  const stream = new ReadableStream({
+    async start(controller) {
+      let closed = false;
+      const onAbort = () => {
+        if (!closed) {
+          closed = true;
+          try {
+            controller.close();
+          } catch {
+            // already closed
+          }
+        }
       };
-    });
+      signal.addEventListener('abort', onAbort, { once: true });
+      const emit = (event: 'chunk' | 'status' | 'done' | 'error', data: unknown) => {
+        if (closed || signal.aborted) return;
+        controller.enqueue(
+          encoder.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`)
+        );
+      };
+      try {
+        await producer(emit, signal);
+      } catch {
+        if (!signal.aborted) emit('error', { error: 'agent-stream-failed' });
+      } finally {
+        signal.removeEventListener('abort', onAbort);
+        onAbort();
+      }
+    },
+  });
+  return new Response(stream, {
+    headers: {
+      'Content-Type': 'text/event-stream; charset=utf-8',
+      'Cache-Control': 'no-cache, no-transform',
+      Connection: 'keep-alive',
+      'X-Accel-Buffering': 'no',
+    },
+  });
+}
+
+async function runRealBattle(
+  prompt: string,
+  lang: Language,
+  apiSettings: ApiSettings,
+  currentFiles: WorkspaceFile[],
+  history: HistoryTurn[],
+  requestedPair: string[] | undefined,
+  signal: AbortSignal
+): Promise<AgentPayload | 'needs-second-model' | null> {
+  if (apiSettings.provider === 'builtin') return null;
+
+  let pair = resolveBattlePair(apiSettings);
+  if (
+    Array.isArray(requestedPair) &&
+    requestedPair.length === 2 &&
+    requestedPair[0] !== requestedPair[1]
+  ) {
+    const a = normalizeModelId(requestedPair[0]);
+    const b = normalizeModelId(requestedPair[1]);
+    if (
+      a !== b &&
+      a !== 'auto' &&
+      b !== 'auto' &&
+      resolveModelForRequest(a, apiSettings) &&
+      resolveModelForRequest(b, apiSettings)
+    ) {
+      pair = [a, b];
+    }
+  }
+
+  if (pair.length < 2 || pair[0] === pair[1]) return 'needs-second-model';
+
+  const [resA, resB] = await Promise.allSettled([
+    runExternalLLM(prompt, lang, 'direct', apiSettings, currentFiles, {
+      modelId: pair[0],
+      history,
+      signal,
+    }),
+    runExternalLLM(prompt, lang, 'direct', apiSettings, currentFiles, {
+      modelId: pair[1],
+      history,
+      signal,
+    }),
+  ]);
+
+  if (signal.aborted) return null;
+
+  const outA = resA.status === 'fulfilled' ? resA.value : null;
+  const outB = resB.status === 'fulfilled' ? resB.value : null;
+  if (!outA || !outB) {
+    const statusA = resA.status === 'rejected' ? resA.reason : 'empty';
+    const statusB = resB.status === 'rejected' ? resB.reason : 'empty';
+    console.warn('Battle external call incomplete:', { statusA, statusB });
+    return null;
+  }
+
+  const toCandidate = (
+    slot: 'A' | 'B',
+    modelId: string,
+    turn: AgentTurnResult
+  ): BattleCandidate => ({
+    slot,
+    modelId,
+    modelName: turn.modelLabel,
+    provider: turn.modelLabel,
+    thinking: turn.thinking,
+    toolCalls: turn.toolCalls,
+    content: turn.content,
+  });
+
+  return {
+    content:
+      lang === 'ar'
+        ? 'اكتملت المواجهة الحية بين نموذجين مختلفين — صوّت للأفضل أدناه لكشف الهويتين.'
+        : 'Live battle between two distinct models complete — vote below to reveal their identities.',
+    thinking: `${outA.thinking}\n---\n${outB.thinking}`.trim(),
+    thinkingDurationMs: Math.max(outA.thinkingDurationMs, outB.thinkingDurationMs),
+    toolCalls: [],
+    updatedFiles: outA.updatedFiles?.length ? outA.updatedFiles : outB.updatedFiles || [],
+    terminalOutput: [],
+    suggestions: [],
+    modelLabel: 'Live Battle (2 distinct models)',
+    simulated: false,
+    battleCandidates: [
+      toCandidate('A', pair[0], outA),
+      toCandidate('B', pair[1], outB),
+    ],
+  };
 }
 
 export async function POST(req: NextRequest) {
-  const limit = rateLimit(`agent:${clientKey(req)}`, AGENT_RATE_LIMIT, AGENT_RATE_WINDOW_MS);
+  // 1. Mandatory authentication first — unauthenticated callers never hit
+  //    rate-limit stores, DNS resolution, or upstream LLM APIs.
+  const auth = await requireUser(req);
+  if (!auth.ok) return auth.response;
+
+  // 2. Distributed per-user rate limit (Upstash Redis when configured), plus a
+  //    per-IP burst guard so shared-account abuse from one IP is also bounded.
+  const [userLimit, ipLimit] = await Promise.all([
+    enforceRateLimit(`agent:user:${auth.user.id}`, AGENT_RATE_LIMIT, AGENT_RATE_WINDOW_MS),
+    enforceRateLimit(`agent:ip:${clientKey(req)}`, AGENT_RATE_LIMIT * 2, AGENT_RATE_WINDOW_MS),
+  ]);
+  const limit = !userLimit.ok ? userLimit : ipLimit;
   if (!limit.ok) {
     return NextResponse.json(
       { error: 'rate-limited', retryAfterSec: limit.retryAfterSec },
-      {
-        status: 429,
-        headers: { 'Retry-After': String(limit.retryAfterSec) },
-      }
+      { status: 429, headers: { 'Retry-After': String(limit.retryAfterSec) } }
     );
   }
 
@@ -82,16 +251,22 @@ export async function POST(req: NextRequest) {
     const lang: Language = body?.lang === 'en' ? 'en' : 'ar';
     const mode: AgentMode =
       body?.mode === 'battle' || body?.mode === 'direct' ? body.mode : 'agent';
-    const modelId: string =
-      typeof body?.modelId === 'string' ? body.modelId.slice(0, 100) : 'auto';
+    const modelId = normalizeModelId(
+      typeof body?.modelId === 'string' ? body.modelId.slice(0, 100) : 'auto'
+    );
     const enabledConnectors: string[] = Array.isArray(body?.enabledConnectors)
       ? body.enabledConnectors
           .filter((c: unknown): c is string => typeof c === 'string')
           .map((c: string) => c.slice(0, 60))
           .slice(0, 20)
       : [];
-    const currentFiles: WorkspaceFile[] = sanitizeFiles(body?.files);
-    const apiSettings: ApiSettings = sanitizeApiSettings(body?.apiSettings);
+    const currentFiles = sanitizeFiles(body?.files);
+    const history = sanitizeHistory(body?.history);
+    const apiSettings = sanitizeApiSettings(body?.apiSettings);
+    const wantsStream = body?.stream === true && mode !== 'battle';
+    const requestedPair: string[] | undefined = Array.isArray(body?.battleModels)
+      ? body.battleModels.filter((m: unknown): m is string => typeof m === 'string').slice(0, 2)
+      : undefined;
 
     if (!prompt) {
       return NextResponse.json({ error: 'Prompt is required' }, { status: 400 });
@@ -103,109 +278,128 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    let fallbackReason: string | undefined;
-
     if (mode === 'battle') {
-      try {
-        const [resA, resB] = await Promise.allSettled([
-          runExternalLLM(prompt, lang, 'direct', apiSettings, currentFiles),
-          runExternalLLM(prompt, lang, 'direct', apiSettings, currentFiles),
-        ]);
-
-        const outA = resA.status === 'fulfilled' ? resA.value : null;
-        const outB = resB.status === 'fulfilled' ? resB.value : null;
-
-        if (outA && outB) {
-          return NextResponse.json({
-            content:
-              lang === 'ar'
-                ? 'اكتملت مواجهة النماذج الحقيقية — صوّت للأفضل أدناه.'
-                : 'Real model battle complete — vote for the better response below.',
-            thinking: `${outA.thinking || ''}\n---\n${outB.thinking || ''}`.trim(),
-            thinkingDurationMs: Math.max(outA.thinkingDurationMs || 0, outB.thinkingDurationMs || 0),
-            toolCalls: [],
-            updatedFiles: outA.updatedFiles?.length ? outA.updatedFiles : outB.updatedFiles || [],
-            modelLabel: 'Battle (External LLMs)',
-            simulated: false,
-            battleCandidates: [
-              {
-                id: 'A' as const,
-                modelName: outA.modelLabel || 'Candidate A',
-                content: outA.content,
-              },
-              {
-                id: 'B' as const,
-                modelName: outB.modelLabel || 'Candidate B',
-                content: outB.content,
-              },
-            ],
-          });
-        }
-        fallbackReason = 'battle-external-unavailable';
-      } catch (battleErr) {
-        const rawMsg = battleErr instanceof Error ? battleErr.message : String(battleErr);
-        fallbackReason = rawMsg.slice(0, 160);
-        console.warn('External Battle call failed, using builtin demo engine:', battleErr);
+      const battle = await runRealBattle(
+        prompt,
+        lang,
+        apiSettings,
+        currentFiles,
+        history,
+        requestedPair,
+        req.signal
+      );
+      if (battle && battle !== 'needs-second-model') {
+        return NextResponse.json(battle);
       }
-    } else {
+      const builtin = runBuiltinAgent(prompt, lang, mode, modelId, enabledConnectors);
+      const fallbackReason =
+        battle === 'needs-second-model'
+          ? lang === 'ar'
+            ? 'وضع المواجهة الحقيقية يحتاج مزوّدَي نماذج مختلفين مفعّلين (مثلاً Gemini + OpenRouter/OpenAI). المعروض الآن محاكاة تجريبية.'
+            : 'A real battle requires two distinct configured model providers (e.g. Gemini + OpenRouter/OpenAI). Showing a simulated demo battle.'
+          : 'battle-external-unavailable';
+      return NextResponse.json({ ...builtin, fallbackReason });
+    }
+
+    if (wantsStream) {
+      return sseResponse(async (emit, signal) => {
+        if (apiSettings.provider !== 'builtin') {
+          // Direct mode: true token-by-token upstream SSE (no file edits).
+          if (mode === 'direct') {
+            try {
+              const streamed = await streamExternalLLM(
+                prompt,
+                lang,
+                apiSettings,
+                currentFiles,
+                (delta) => emit('chunk', { delta }),
+                { modelId, history, signal }
+              );
+              if (streamed) {
+                emit('done', streamed);
+                return;
+              }
+            } catch (err) {
+              if (signal.aborted) return;
+              console.warn('External SSE unavailable, trying buffered external turn:', err);
+            }
+          }
+
+          // Agent mode (or SSE fallback): tool-capable JSON call so file edits
+          // are validated atomically, then reveal the answer progressively.
+          try {
+            emit('status', { phase: 'generating', modelId });
+            const external = await runExternalLLM(
+              prompt,
+              lang,
+              mode,
+              apiSettings,
+              currentFiles,
+              { modelId, history, signal }
+            );
+            if (external) {
+              const words = external.content.split(/(\s+)/);
+              let buf = '';
+              for (let i = 0; i < words.length; i++) {
+                if (signal.aborted) return;
+                buf += words[i];
+                if (buf.length >= 24 || i === words.length - 1) {
+                  emit('chunk', { delta: buf });
+                  buf = '';
+                }
+              }
+              emit('done', external);
+              return;
+            }
+          } catch (err) {
+            if (signal.aborted) return;
+            const reason = err instanceof Error ? err.message : 'external-llm-error';
+            const builtin = runBuiltinAgent(prompt, lang, mode, modelId, enabledConnectors);
+            emit('done', { ...builtin, fallbackReason: reason.slice(0, 140) });
+            return;
+          }
+        }
+
+        const builtin = runBuiltinAgent(prompt, lang, mode, modelId, enabledConnectors);
+        const words = builtin.content.split(/(\s+)/);
+        let buf = '';
+        for (let i = 0; i < words.length; i++) {
+          if (signal.aborted) return;
+          buf += words[i];
+          if (buf.length >= 18 || i === words.length - 1) {
+            emit('chunk', { delta: buf });
+            buf = '';
+          }
+          await new Promise((r) => setTimeout(r, 8));
+        }
+        emit('done', builtin);
+      }, req.signal);
+    }
+
+    let fallbackReason: string | undefined;
+    if (apiSettings.provider !== 'builtin') {
       try {
         const externalResult = await runExternalLLM(
           prompt,
           lang,
           mode,
           apiSettings,
-          currentFiles
+          currentFiles,
+          { modelId, history, signal: req.signal }
         );
-        if (externalResult) {
-          return NextResponse.json(externalResult);
-        }
+        if (externalResult) return NextResponse.json(externalResult);
         fallbackReason = 'no-api-key-configured';
       } catch (llmErr) {
-        // Honest fallback: the built-in demo engine answers, flagged simulated.
-        const rawMsg = llmErr instanceof Error ? llmErr.message : String(llmErr);
-        fallbackReason = rawMsg.slice(0, 160);
-        console.warn('External LLM call failed, using builtin demo engine:', llmErr);
+        if (req.signal.aborted) {
+          return NextResponse.json({ error: 'aborted' }, { status: 499 });
+        }
+        fallbackReason = (llmErr instanceof Error ? llmErr.message : 'external-llm-error').slice(0, 140);
+        console.warn('External LLM call failed, using builtin demo engine:', fallbackReason);
       }
     }
 
     const result = runBuiltinAgent(prompt, lang, mode, modelId, enabledConnectors);
-    const finalPayload = { ...result, fallbackReason };
-
-    if (body?.stream === true) {
-      const encoder = new TextEncoder();
-      const text = finalPayload.content || '';
-      const words = text.split(/(\s+)/);
-      const stream = new ReadableStream({
-        async start(controller) {
-          try {
-            let buffer = '';
-            for (let i = 0; i < words.length; i++) {
-              buffer += words[i];
-              if (buffer.length >= 18 || i === words.length - 1) {
-                controller.enqueue(
-                  encoder.encode(`event: chunk\ndata: ${JSON.stringify({ delta: buffer })}\n\n`)
-                );
-                buffer = '';
-              }
-            }
-            controller.enqueue(
-              encoder.encode(`event: done\ndata: ${JSON.stringify(finalPayload)}\n\n`)
-            );
-          } finally {
-            controller.close();
-          }
-        },
-      });
-      return new Response(stream, {
-        headers: {
-          'Content-Type': 'text/event-stream; charset=utf-8',
-          'Cache-Control': 'no-cache, no-transform',
-          Connection: 'keep-alive',
-        },
-      });
-    }
-
-    return NextResponse.json(finalPayload);
+    return NextResponse.json({ ...result, fallbackReason });
   } catch (error) {
     console.error('Agent route error:', error);
     return NextResponse.json(

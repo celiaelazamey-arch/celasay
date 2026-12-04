@@ -1,4 +1,16 @@
 import type { WorkspaceFile } from '@/types/arena';
+import { sanitizeWorkspacePath } from '@/lib/workspace';
+
+/**
+ * Zip Slip guard: a leading `/` is normalized to a relative path for legacy
+ * callers, then every path must pass strict segment validation (no `..`, no
+ * backslashes, no drive letters, no control characters).
+ */
+export function safeZipEntryName(rawPath: string): string | null {
+  if (typeof rawPath !== 'string') return null;
+  const stripped = rawPath.trim().replace(/^\/+/, '');
+  return sanitizeWorkspacePath(stripped);
+}
 
 // Precomputed CRC-32 lookup table (IEEE 802.3)
 const CRC_TABLE = (() => {
@@ -43,9 +55,11 @@ export function buildZipArchive(files: WorkspaceFile[]): Uint8Array {
   const centralChunks: Uint8Array[] = [];
   let offset = 0;
 
+  const seenNames = new Set<string>();
   for (const file of files) {
-    const cleanName = file.path.replace(/^\/+/, '');
-    if (!cleanName) continue;
+    const cleanName = safeZipEntryName(file.path);
+    if (!cleanName || seenNames.has(cleanName)) continue;
+    seenNames.add(cleanName);
 
     const nameBytes = encoder.encode(cleanName);
     const dataBytes = encoder.encode(file.content);

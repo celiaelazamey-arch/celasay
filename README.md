@@ -1,8 +1,10 @@
 # Celasay · Arena Agent Mode (`celiaelazamey-arch/celasay`)
 
-منصة **Arena Agent Mode** مبنية بـ Next.js 15 + TypeScript (strict): محادثة وكيل، معاينة حية معزولة (sandboxed iframe)، استوديو ملفات وكود، طرفية تجريبية، ووضع مقارنة (Battle).
+منصة **Arena Agent Mode** على حزمة 2027: **Next.js 16.5 (Turbopack) · React 19.3 · TypeScript 6.0 (strict) · Tailwind CSS 4.3 · ESLint 10 (flat) · Vitest 5.1 · Node 24/26**.
 
 > **مبدأ الصدق في هذا المستودع:** ما هو حقيقي موسوم "حقيقي"، وما هو عرض توضيحي موسوم "Demo/محاكاة" — داخل الكود وداخل الواجهة.
+
+تقرير الجاهزية التفصيلي قبل الإصلاحات (54/100) وخطة المعالجة: [`docs/AUDIT_2027.md`](docs/AUDIT_2027.md).
 
 ---
 
@@ -10,76 +12,94 @@
 
 | الميزة | الحالة | التفاصيل |
 |---|---|---|
-| تكامل **GitHub** | ✅ حقيقي | `/api/github` يجلب بيانات المستودع وآخر الـ commits من GitHub API العام، ويفشل بصدق عند التعطل (لا commits وهمية) |
-| **المحرك الخارجي LLM** | ✅ حقيقي | OpenAI / OpenRouter / Gemini + `baseUrl` مخصص (مع حراسة SSRF ومنع المفاتيح الخادمية) — الردود موسومة «LLM خارجي» |
-| **حفظ Supabase** | ✅ حقيقي (يتطلب تهيئة) | عبر بوابة `/api/supabase` بمفتاح الخدمة من متغيرات البيئة، مع ملكية جلسات برمز المتصفح `ownerToken` |
+| تكامل **GitHub** | ✅ حقيقي (قراءة عامة) | `/api/github` يجلب بيانات المستودع وآخر الـ commits من GitHub REST API العام، ويفشل بصدق عند التعطل |
+| **المحرك الخارجي LLM** | ✅ حقيقي | نماذج 2027: `gpt-6-luna` (OpenAI)، `gemini-3.6-flash` (Gemini)، `claude-sonnet-4-6` / `claude-sonnet-5-5` (عبر OpenRouter). اختيار النموذج في الواجهة يُرسل فعلياً للمزوّد مع سجل المحادثة ومحتويات الملفات (بحدود حجم) |
+| **البث المباشر SSE + الإيقاف** | ✅ حقيقي | وضع `Direct` يبث توكنات المزوّد فورياً (SSE)؛ زر **إيقاف** يُلغي الطلب فعلياً عبر `AbortController` حتى المزوّد. وضع `Agent` يستخدم JSON للتحقق الذري من ملفات المشروع ثم يعرض الرد تدريجياً |
+| وضع **Battle** | ✅ حقيقي (بمزوّدَين) / ⚠️ Demo | عند توفر **مزوّدين مختلفين** (مثلاً `GEMINI_API_KEY` + `OPENAI_API_KEY` أو `OPENROUTER_API_KEY`) تُستدعى نماذج مختلفة فعلاً (A ≠ B). إن توفر مزوّد واحد أو لا شيء، يُعرض بصدق أن العرض **محاكاة** ولا يُدّعى تشغيل نفس النموذج مرتين |
+| **حفظ واستعادة Supabase** | ✅ حقيقي | عبر `/api/supabase` والدالة الذرية `sync_owned_session` (`service_role` فقط). استعادة الجلسات والرسائل والملفات تلقائياً عند الدخول من جهاز جديد |
 | **Vercel** | ✅ حقيقي (برابط/توكن) | رابط استيراد بنقرة واحدة دائماً؛ استدعاءات API المباشرة تتطلب `VERCEL_TOKEN` — وبدونه يعرض «غير متصل» بصدق |
-| **المعاينة الحية** | ✅ حقيقي | تغليف ملفات مساحة العمل وحقنها في iframe بـ `sandbox` بدون `allow-same-origin` |
-| محرك الوكيل **المدمج** | ⚠️ توضيحي (Demo) | ردود بقوالب مضمّنة واستدعاءات أدوات محاكاة — **موسومة بشارة «محاكاة» في المحادثة** |
-| وضع **Battle** | ⚠️ توضيحي (Demo) | المرشحان من قوالب المحرك المدمج — موسوم داخل الواجهة |
+| **المعاينة الحية** | ✅ حقيقي (HTML/CSS/JS) | تغليف الملفات في iframe بـ `sandbox="allow-scripts"` (بدون `allow-same-origin`) وCSP صارمة تمنع كل الشبكات (`connect-src 'none'`). ملفات `.tsx/.ts` بدون `index.html` تعرض إشعاراً صادقاً بأنها تحتاج Bundler |
+| محرك الوكيل **المدمج (`builtin`)** | ⚠️ توضيحي (Demo) | ردود بقوالب مضمّنة واستدعاءات أدوات محاكاة — **موسومة «محاكاة»**، وأي فشل في الاتصال بالمزوّد الحقيقي يظهر مع سببه أعلى الرد |
 | **لوحة الصدارة** | ⚠️ لقطة ثابتة | بيانات تجريبية موسومة «Static demo snapshot» |
-| **الطرفية** | ⚠️ محاكاة | الأوامر mocked محلياً — `help` يقول ذلك صراحة |
-| 9 تكاملات سحابية (Gmail, Notion, Linear, …) | ⚠️ واجهات توضيحية | أزرار تبديل + روابط لموارد خارجية؛ **ليست متصلة بحساباتك** (موسومة Demo في المركز) |
+| **الطرفية** | ⚠️ محاكاة | الأوامر mocked محلياً — `help` يوضح ذلك صراحة |
+| 9 تكاملات سحابية (Gmail, Notion, Linear, …) | ⚠️ واجهات توضيحية | أزرار تبديل + روابط خارجية؛ **ليست متصلة بحساباتك** (شارة `connected` تُشتق من الفحص الحي لـ Supabase/Vercel/GitHub فقط) |
 
 ---
 
-## نموذج الأمان (بعد المراجعة)
+## نموذج الأمان (مسار أ — 2027)
 
-1. **قاعدة البيانات**: سياسات RLS مرفوضة افتراضياً (deny-by-default) — لا توجد سياسات anon، والمفاتيح غير مكتوبة في الكود. الوصول الوحيد هو `/api/supabase` بمفتاح الخدمة (server-side).
-2. **ملكية الجلسات**: لكل متصفح `ownerToken` عشوائي؛ البوابة تتحقق من الملكية قبل أي كتابة (403 عند عدم التطابق) وتقصّ الرسائل الأقدم من آخر 50 لتبقى السحابة محدودة الحجم.
-3. **CORS**: أُلغي `Access-Control-Allow-Origin: *` من كل المسارات؛ ترويسات أمان إضافية (nosniff, Referrer-Policy, Permissions-Policy).
-4. **حدود المعدل**: `/api/agent` ‏15 طلب/دقيقة و`/api/vercel` ‏10/دقيقة (والنشر 3/ساعة) لكل IP — في الذاكرة best-effort لكل نسخة خادم.
-5. **حراسة SSRF**: `baseUrl` مخصص يجب أن يكون HTTPS عاماً؛ عناوين الشبكة الخاصة وروابط cloud-metadata تُرفض، ومفاتيح البيئة لا تُرسل إلا لنقاط الموفّرين المعروفة.
-6. **تنقية المدخلات**: كل حمولة API (prompt/files/apiSettings/messages) تُفحص وتُقصّ؛ مخرجات LLM تُعقم ويُشتق لغة الملفات من الامتداد لا من نص النموذج.
-7. **مفاتيح المستخدم**: تُحفظ في localStorage (بإخلاء مسؤولية موسوم في الإعدادات) — لا تشارك مفاتيح حساسة على جهاز مشترك.
+0. **تسجيل الدخول إجباري (Fail-Closed)**: كل مسارات `/api/agent`، `/api/vercel`، `/api/supabase`، `/api/github` تستدعي `requireUser` أولاً (401 بدون توكن صالح، 503 إن لم تُهيأ مفاتيح Supabase أو تعذّر التحقق). **ملاحظة:** التسجيل الذاتي مفتوح افتراضياً في Supabase؛ لجعل التطبيق خاصاً عطّل «Allow new users to sign up» في إعدادات Supabase Auth.
+1. **قاعدة البيانات الذرية**: RLS مرفوض افتراضياً (لا سياسات anon/authenticated). كل الكتابات تمر بمعاملة واحدة `public.sync_owned_session` (صلاحية `EXECUTE` محصورة في `service_role`)، مع قفل الصف عند `claim` ومنع إعادة ربط رسائل جلسة أخرى (rollback كامل عند تعارض UUID).
+2. **عزل المعاينة وفتح تبويب جديد**: أُلغي فتح `blob:` على نفس الأصل نهائياً. زر التبويب الجديد يفتح `/preview-tab` الذي يستلم الحمولة لمرة واحدة ويعرضها داخل iframe بأصل معتم (opaque origin) وCSP بلا شبكة — فلا يمكن لكود غير موثوق قراءة `localStorage` أو رموز الجلسة أو استدعاء `/api/*`.
+3. **حدود المعدل الموزّعة (Upstash Redis)**: نافذة منزلقة مشتركة عبر كل نسخ Serverless مربوطة بـ `user.id` الموثّق + حارس IP (`/api/agent` ‏15/دقيقة، `/api/vercel` ‏10/دقيقة والنشر 3/ساعة، `/api/supabase` ‏60 كتابة/دقيقة، التحقق من التوكن 120/دقيقة/IP). يقرأ `UPSTASH_REDIS_REST_*` أو `KV_REST_API_*` (حقن Vercel Marketplace تلقائياً)، ويرفض روابط `rediss://` غير المتوافقة مع REST، وبمهلة قصوى 2.5 ثانية يعود إلى الحارس المحلي المُلزِم (دون fail-open). عند عدم التهيئة يُبلغ `/api/health` بأن `distributedRateLimit: false`.
+4. **حراسة SSRF**: كل طلبات `fetch` الصادرة للخوادم الخارجية تستخدم `redirect: 'error'`. عناوين `baseUrl` المخصصة تتطلب HTTPS على المنفذ 443 بلا بيانات اعتماد، وفحص DNS لكل عناوين A/AAAA مع رفض IPv4/IPv6 الخاصة وCGNAT (`100.64/10`) وlink-local وmetadata و`::ffff:` المضمّن والصيغ الرقمية/السداسية. مفاتيح الخادم لا تُرسل أبداً لعنوان مخصص.
+5. **فصل المفاتيح**: `GEMINI_API_KEY` مستقل تماماً؛ لا يُرسل `OPENAI_API_KEY` إلى Google تحت أي ظرف.
+6. **منع Zip Slip / Path Traversal**: رفض `..`، البادئة `/`، الشرطات العكسية `\`، أحرف التحكم، وبادئات الأقراص في مسارات مساحة العمل، مخرجات LLM، المزامنة السحابية، والمرفقات (تصدير ZIP يطبّع `/` القديم ثم يرفض أي `..`).
+7. **ترويسات أمان**: CSP على مستوى التطبيق (`object-src 'none'`، `frame-ancestors 'self'`)، HSTS في الإنتاج، `X-Frame-Options: SAMEORIGIN`، `nosniff`، `Permissions-Policy`، `Cross-Origin-Opener-Policy: same-origin-allow-popups`، وبدون `Access-Control-Allow-Origin: *`.
+
+### حدود متبقية معروفة (بصراحة)
+- رموز تحديث Supabase (`refresh_token`) ومفاتيح BYOK تُحفظ في `localStorage` (تدفق Implicit الحالي)؛ الانتقال إلى `@supabase/ssr` بكوكيز `HttpOnly` + PKCE هو التحسين التالي لتقليل أثر أي XSS مستقبلي في أصل التطبيق نفسه.
+- CSP الخاصة بـ Next.js تتضمن `'unsafe-inline'` في `script-src` لأن صفحات App Router الثابتة تحقن سكربتات إقلاع مضمّنة؛ التخلص منها يتطلب `proxy.ts` لتوليد nonce لكل طلب.
+- فحص DNS لـ `baseUrl` المخصص يحدث قبل `fetch`؛ نافذة DNS-rebinding الزمنية (TOCTOU) لا تُغلق نظرياً إلا عبر dispatcher مخصص يثبّت عنوان IP أثناء الاتصال، لذا لا تُرسل مفاتيح الخادم أبداً لعناوين مخصصة ولا تُتبع التحويلات (`redirect: 'error'`).
 
 ---
 
 ## التشغيل المحلي
 
+يتطلب **Node 24 أو 26** (`engines.node` في `package.json`):
+
 ```bash
-npm install
-npm run dev        # http://localhost:3000
+npm ci
+cp .env.example .env.local   # املأ المفاتيح المطلوبة
+npm run dev                  # http://localhost:3000
 ```
 
-### متغيرات البيئة (انسخ `.env.example` إلى `.env.local`)
+### متغيرات البيئة
+
+> **تنبيه مهم:** أسرار GitHub Actions **لا تتزامن تلقائياً مع Vercel**. يجب إضافة المفاتيح يدوياً في **Vercel → Project → Settings → Environment Variables** (للبيئات Production وPreview).
 
 | المتغير | إلزامي؟ | الوظيفة |
 |---|---|---|
-| `SUPABASE_SERVICE_ROLE_KEY` | للمزامنة السحابية | مفتاح الخدمة (خادم فقط) — بدونه يعرض التطبيق «غير متصل» بصدق |
-| `NEXT_PUBLIC_SUPABASE_URL` | اختياري | افتراضيه يبني من project ref |
-| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | لتسجيل الدخول | المفتاح العام للمتصفح (`sb_publishable_...`)؛ يُقبل أيضًا الاسم القديم `NEXT_PUBLIC_SUPABASE_ANON_KEY` |
-| `OPENROUTER_API_KEY` / `OPENAI_API_KEY` | اختياري | تشغيل المحرك الخارجي لمستخدمي «builtin» |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | **إلزامي للدخول** | من **Settings → API Keys**: مفتاح المتصفح العام (`sb_publishable_...` أو `NEXT_PUBLIC_SUPABASE_ANON_KEY`) — بدونه تُغلق كل المسارات بـ 503 |
+| `SUPABASE_SERVICE_ROLE_KEY` | للمزامنة السحابية | من **Supabase → Settings → API Keys**: يُفضّل المفتاح السري الجديد `sb_secret_...` (يُرسل في `apikey` فقط) أو `service_role` JWT القديم |
+| `NEXT_PUBLIC_SUPABASE_URL` | اختياري | الافتراضي `https://yqzhgogmtscoqejuxplv.supabase.co` |
+| `GEMINI_API_KEY` | اختياري | تشغيل `gemini-3.6-flash` الحقيقي (مستقل عن OpenAI) |
+| `OPENAI_API_KEY` | اختياري | تشغيل `gpt-6-luna` الحقيقي |
+| `OPENROUTER_API_KEY` | اختياري | تشغيل Claude Sonnet 4.6 / 5.5 وبقية النماذج عبر OpenRouter |
+| `UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN` | موصى به للإنتاج | رابط **REST** (`https://...upstash.io`) وتوكنه للحدود الموزّعة (أو `KV_REST_API_*` تلقائياً من Vercel Marketplace) |
 | `VERCEL_TOKEN` | اختياري | استدعاءات Vercel API المباشرة |
+| `NEXT_PUBLIC_SITE_URL` | اختياري | `metadataBase` للروابط القانونية (الافتراضي `https://celasay.vercel.app`) |
 
-### تهيئة Supabase (مرة واحدة)
+### تهيئة Supabase
 
-طبّق ملفات `supabase/migrations/` بالترتيب على مشروعك. الملف الأول (`20261203000000_init_schema.sql`) idempotent: ينشئ الجداول، يضيف عمود `owner_token`، يسقط السياسات المفتوحة القديمة، ويشدّ الصلاحيات. الملف الثاني يضيف عمود `user_id` لتسجيل الدخول.
+الترحيلات الثلاثة في `supabase/migrations/` **مطبقة بالفعل** على المشروع الحي `yqzhgogmtscoqejuxplv` (بما فيها `20261204000000_atomic_session_sync.sql`). لمشروع جديد طبّقها بالترتيب عبر `npx supabase db push` أو SQL Editor.
 
-```
-# عبر Supabase CLI (مثبّت كاعتماد تطوير)
-npx supabase login
-npx supabase link --project-ref <project-ref>
-npx supabase db push --remote
+### تهيئة Upstash Redis
 
-# أو يدويًا
-Supabase Dashboard → SQL Editor → New query → لصق كل ملف بالترتيب → Run
-```
+لا يحتاج التطبيق أي Schema داخل Redis — مكتبة `@upstash/ratelimit` تنشئ مفاتيحها تلقائياً تحت البادئة `celasay:rl:*`:
+
+1. **عبر Vercel Marketplace (الأسهل):** من مشروع Vercel → **Storage / Marketplace → Upstash (Redis)** → أنشئ قاعدة Free واربطها بالمشروع لبيئتي Production وPreview. يدعم التطبيق متغيرات `KV_REST_API_*` و`UPSTASH_REDIS_REST_*` التي يحقنها Vercel تلقائياً.
+2. **يدوياً من Upstash Console:** أنشئ قاعدة Redis (اختر أقرب Region لمنطقة Vercel، مثل `us-east-1`) → من قسم **REST API** انسخ `UPSTASH_REDIS_REST_URL` (يبدأ بـ `https://`، **وليس** `rediss://`) و`UPSTASH_REDIS_REST_TOKEN` إلى Vercel Environment Variables.
+3. **التحقق:** بعد النشر افتح `/api/health` وتأكد من `"distributedRateLimit": true`.
 
 ---
 
-## السكربتات
+## السكربتات والتحقق
 
 ```bash
-npm run dev        # خادم تطوير
-npm run build      # بناء إنتاجي
-npm run start      # تشغيل البناء
-npm run lint       # ESLint (next/core-web-vitals)
-npm run typecheck  # tsc --noEmit
-npm test           # Vitest (31 اختبار: bundler، محرك، حد معدل، دوال مساحة العمل)
+npm run dev          # خادم تطوير (0.0.0.0:3000)
+npm run build        # بناء إنتاجي (Next 16 Turbopack)
+npm run start        # تشغيل البناء الإنتاجي
+npm run lint         # ESLint 10 flat config + قواعد React 19
+npm run typecheck    # tsc --noEmit (TypeScript 6.0)
+npm test             # Vitest 5.1 — 130 اختباراً في 14 ملفاً (تشمل PGlite لترحيلات Postgres والـ RPC الذرية)
+npm run test:e2e     # Playwright (Chromium سطح مكتب + جوال): ترويسات الأمان، بوابة الدخول، احتواء XSS في المعاينة
+npm run test:postgres # اختياري: عزل Postgres حقيقي محلي (يتطلب POSTGRES_BIN)
 ```
 
-يوجد CI (`.github/workflows/ci.yml`) يشغّل lint + typecheck + tests + build على كل push وPR.
+**CI** (`.github/workflows/ci.yml`):
+- مهمة `verify` على مصفوفة **Node 24 و26**: `npm ci` → `npm audit --audit-level=high` (حالياً **0 ثغرات**) → lint → typecheck → 130 اختباراً → بناء إنتاجي بدون تمرير مفاتيح LLM لعملية البناء.
+- مهمة `e2e` على Node 24: تثبيت Chromium وتشغيل اختبارات Playwright.
 
 ---
 
@@ -88,37 +108,38 @@ npm test           # Vitest (31 اختبار: bundler، محرك، حد معدل
 ```
 src/
 ├── app/
-│   ├── page.tsx              # التطبيق الرئيسي (جلسات، إرسال، طرفية محاكاة)
+│   ├── layout.tsx            # SSR lang="ar" dir="rtl"، metadataBase، viewportFit
+│   ├── page.tsx              # الجلسات، SSE + AbortController، استعادة سحابية، تخطيط h-dvh للجوال
+│   ├── preview-tab/page.tsx  # مضيف تبويب المعاينة المعزول (opaque-origin iframe)
 │   └── api/
-│       ├── agent/route.ts    # حد معدل + تنقية + محرك خارجي ثم مدمج (simulated)
-│       ├── github/route.ts   # GitHub API حقيقي بفشل صادق
-│       ├── supabase/route.ts # بوابة ملكية + service key من env فقط
-│       └── vercel/route.ts   # رابط استيراد / API بتوكن + حدود معدل
+│       ├── agent/route.ts    # requireUser → Upstash limit → SSE/Battle/Agent JSON
+│       ├── github/route.ts   # GitHub API حقيقي (redirect:error + حد مستخدم)
+│       ├── health/route.ts   # فحص جاهزية بقيم منطقية فقط (بلا أسرار)
+│       ├── supabase/route.ts # قراءة/استعادة مقيدة بـ user_id + RPC sync_owned_session
+│       └── vercel/route.ts   # رابط استيراد / API بتوكن + حدود نشر
 ├── lib/
-│   ├── agentEngine.ts        # المحرك (خارجي/مدمج) + detectIntent + وسم المحاكاة
-│   ├── templates/            # قوالب المعاينة الخمسة (ملفات منفصلة)
-│   ├── previewBundle.ts      # تغليف الملفات للمعاينة (مُصلَح ومُختبَر)
-│   ├── workspace.ts          # دوال مشتركة: لغة الملفات، دمج آمن، معرّفات UUID
-│   ├── storage.ts            # ترطيب/حفظ localStorage بتحقق حقل-بحقل
-│   └── rateLimit.ts          # حد معدل in-memory + حراسة SSRF
-├── components/               # Sidebar, AgentChatPanel, WorkspaceStudio, …
-├── data/arenaData.ts         # بيانات ثابتة (نماذج،موصلات، لوحة صدارة)
-└── types/arena.ts            # أنواع TypeScript
-supabase/migrations/          # مخطط قاعدة البيانات + نموذج الأمان (ملفات ترحيل)
-supabase/config.jsonc         # إعدادات Supabase CLI
+│   ├── models.ts             # كتالوج نماذج 2027 + ترحيل المعرفات المتقاعدة + فصل المفاتيح
+│   ├── agentEngine.ts        # سياق السجل والملفات، SSE حقيقي، JSON آمن، تنقية المسارات
+│   ├── ssrfGuard.ts          # تحقق DNS لكل عناوين A/AAAA + HTTPS/443
+│   ├── rateLimit.ts          # Upstash Ratelimit + تصنيف IPv4/IPv6/CGNAT
+│   ├── previewBundle.ts      # تغليف المعاينة + PREVIEW_CSP بلا شبكة + إشعار TSX
+│   ├── requireAuth.ts        # بوابة التوكن الإلزامية + حد IP للتحقق
+│   ├── workspace.ts          # sanitizeWorkspacePath ودمج الملفات
+│   ├── focusTrap.ts          # مصيدة تركيز لوحة المفاتيح للنوافذ
+│   └── storage.ts            # ترطيب localStorage بتحقق حقل-بحقل وترحيل النماذج
+├── components/               # Sidebar (درج جوال)، AgentChatPanel (إيقاف/مرفقات)، WorkspaceStudio، Modals
+└── types/arena.ts            # أنواع TypeScript المشتركة
 ```
 
 ---
 
 ## External Resources (روابط — ليست تكاملات برمجية)
 
-روابط لموارد خارجية أنشأها صاحب المشروع (Notion, Google Drive/Docs/Sheets/Slides, Linear, Dropbox). التطبيق **لا يتصل** بها برمجياً؛ تظهر كواجهات توضيحية مع روابط مباشرة.
-
-| المورد | الرابط |
+| المورد | الرابط / المعرّف |
 |---|---|
 | GitHub Repository | `https://github.com/celiaelazamey-arch/celasay` |
 | Vercel Production | `https://celasay.vercel.app` |
-| Supabase Project | `fjvwinhmqrgpegcpkwwb` |
+| Supabase Project (Live) | `yqzhgogmtscoqejuxplv` |
 | Notion Hub | `https://app.notion.com/p/Celasay-Arena-Agent-Hub-42bf7e409712813b9ca8e09e2f16d25f` |
 | Google Drive Folder | `https://drive.google.com/drive/folders/1y8nFV2qckekaqpzeeM9PxpgLz1IuYhZK` |
 | Linear CEL-12 | `https://linear.app/celia-s/issue/CEL-12` |
@@ -128,4 +149,4 @@ supabase/config.jsonc         # إعدادات Supabase CLI
 
 ## English summary
 
-An Arena-style autonomous agent workspace (Next.js 15, TS strict, Tailwind). **Real:** GitHub public-API integration, external LLM execution (OpenAI/OpenRouter/Gemini with SSRF guards), owner-scoped Supabase persistence via a server gateway, Vercel one-click import, sandboxed live preview. **Clearly-labeled demo:** built-in scripted agent engine, battle mode, leaderboard snapshot, sandbox terminal, and the nine non-live cloud connectors. Security: deny-by-default RLS, no hardcoded keys, rate limiting, no wildcard CORS, input/output sanitization. Verified by ESLint, `tsc --noEmit`, 31 Vitest tests, and CI.
+An Arena-style agent workspace upgraded for **2027**: Next.js 16.5 (Turbopack), React 19.3, Tailwind 4.3, ESLint 10 flat, Vitest 5.1, TypeScript 6.0, Node 24/26. **Real:** mandatory Supabase sign-in on every API route; 2027 models (`gpt-6-luna`, `gemini-3.6-flash`, `claude-sonnet-4-6`/`5-5`) wired end-to-end with conversation history and bounded workspace context; real upstream SSE streaming and `AbortController` stop; true 2-distinct-model Battle when ≥2 providers are configured; atomic `sync_owned_session` Supabase RPC + cross-device cloud restore; opaque-origin zero-network preview (including `/preview-tab` instead of same-origin `blob:`); Upstash Redis distributed rate limiting; DNS-aware SSRF protection with `redirect: 'error'`; strict path/ZIP traversal rejection; zero `npm audit` vulnerabilities. **Clearly labeled Demo:** built-in scripted engine (with visible fallback reasons), static leaderboard snapshot, simulated terminal, and link-only cloud connectors.

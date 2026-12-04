@@ -1,5 +1,6 @@
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
 import {
+  fetchEnabledOAuthProviders,
   parseAuthCallbackHash,
   refreshBrowserSession,
   sessionNeedsRefresh,
@@ -152,5 +153,64 @@ describe('refreshBrowserSession', () => {
     expect(a).toEqual(b);
     // The user is kept when the response does not include one.
     if (a.status === 'ok') expect(a.session.user).toEqual(base.user);
+  });
+});
+
+describe('fetchEnabledOAuthProviders', () => {
+  beforeEach(() => {
+    process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://example.supabase.co';
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_test';
+    delete process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    delete process.env.NEXT_PUBLIC_SUPABASE_URL;
+    delete process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+  });
+
+  const settings = (external: Record<string, unknown>) =>
+    vi.fn(async () => new Response(JSON.stringify({ external, disable_signup: false }), { status: 200 }));
+
+  it('returns no provider when the project only has email sign-in', async () => {
+    const fetchMock = settings({ email: true, github: false, google: false, apple: false });
+    vi.stubGlobal('fetch', fetchMock);
+
+    expect(await fetchEnabledOAuthProviders()).toEqual([]);
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe('https://example.supabase.co/auth/v1/settings');
+    expect(new Headers(init.headers).get('apikey')).toBe('sb_publishable_test');
+  });
+
+  it('returns only the providers that are switched on', async () => {
+    vi.stubGlobal('fetch', settings({ email: true, github: true, google: false }));
+    expect(await fetchEnabledOAuthProviders()).toEqual(['github']);
+
+    vi.stubGlobal('fetch', settings({ github: true, google: true }));
+    expect(await fetchEnabledOAuthProviders()).toEqual(['github', 'google']);
+  });
+
+  it('does not treat a missing or non-boolean flag as enabled', async () => {
+    vi.stubGlobal('fetch', settings({ github: 'true', email: true }));
+    expect(await fetchEnabledOAuthProviders()).toEqual([]);
+  });
+
+  it('returns null (unknown) on a network error, an error status, or an unexpected body', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('fetch failed'); }));
+    expect(await fetchEnabledOAuthProviders()).toBeNull();
+
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('{"message":"Invalid API key"}', { status: 401 })));
+    expect(await fetchEnabledOAuthProviders()).toBeNull();
+
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('{"ok":true}', { status: 200 })));
+    expect(await fetchEnabledOAuthProviders()).toBeNull();
+  });
+
+  it('returns null without calling the network when the public key is missing', async () => {
+    delete process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    expect(await fetchEnabledOAuthProviders()).toBeNull();
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });

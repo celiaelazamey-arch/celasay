@@ -18,6 +18,8 @@ import {
   PanelRightClose,
   GitBranch,
   Cpu,
+  Square,
+  Menu,
 } from 'lucide-react';
 import {
   AgentMode,
@@ -26,6 +28,7 @@ import {
   ToolCallStep,
 } from '@/types/arena';
 import { SELECTABLE_MODELS, UI_STRINGS } from '@/data/arenaData';
+import { sanitizeWorkspacePath } from '@/lib/workspace';
 
 interface AgentChatPanelProps {
   lang: Language;
@@ -35,6 +38,8 @@ interface AgentChatPanelProps {
   onChangeModel: (id: string) => void;
   messages: ChatMessage[];
   isRunning: boolean;
+  onStop: () => void;
+  onOpenMobileMenu?: () => void;
   onSendPrompt: (prompt: string, attachedFiles?: { name: string; content: string }[]) => void;
   onVoteBattle: (messageId: string, vote: 'A' | 'B' | 'tie') => void;
   workspaceOpen: boolean;
@@ -221,6 +226,8 @@ export default function AgentChatPanel({
   onChangeModel,
   messages,
   isRunning,
+  onStop,
+  onOpenMobileMenu,
   onSendPrompt,
   onVoteBattle,
   workspaceOpen,
@@ -233,30 +240,58 @@ export default function AgentChatPanel({
   const [input, setInput] = useState('');
   const [pendingFiles, setPendingFiles] = useState<{ name: string; content: string }[]>([]);
   const [openThinkingIds, setOpenThinkingIds] = useState<Record<string, boolean>>({});
+  const [attachError, setAttachError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const stickToBottomRef = useRef(true);
 
+  // Only follow new output when the user is already near the bottom; reading
+  // earlier messages must never be hijacked by streaming chunks.
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+    if (stickToBottomRef.current) {
+      bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+    }
   }, [messages, isRunning]);
 
   const handleSubmit = (e?: React.FormEvent) => {
     e?.preventDefault();
     if (!input.trim() || isRunning) return;
+    stickToBottomRef.current = true;
     onSendPrompt(input.trim(), pendingFiles.length > 0 ? pendingFiles : undefined);
     setInput('');
     setPendingFiles([]);
+    setAttachError(null);
   };
+
+  const MAX_ATTACH_BYTES = 100_000;
+  const MAX_ATTACH_COUNT = 5;
 
   const handleFileAttach = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
     if (!files || files.length === 0) return;
+    setAttachError(null);
     const loaded: { name: string; content: string }[] = [];
-    for (const file of Array.from(files)) {
+    let rejected = 0;
+    const existingNames = new Set(pendingFiles.map((f) => f.name));
+    for (const file of Array.from(files).slice(0, MAX_ATTACH_COUNT)) {
+      const clean = sanitizeWorkspacePath(file.name);
+      if (!clean || existingNames.has(clean) || file.size > MAX_ATTACH_BYTES) {
+        rejected++;
+        continue;
+      }
       const content = await file.text().catch(() => '');
-      loaded.push({ name: file.name, content });
+      loaded.push({ name: clean, content: content.slice(0, MAX_ATTACH_BYTES) });
+      existingNames.add(clean);
     }
-    setPendingFiles((prev) => [...prev, ...loaded]);
+    if (rejected > 0) {
+      setAttachError(
+        lang === 'ar'
+          ? `تم تجاهل ${rejected} ملف: الحد الأقصى 5 ملفات نصية، 100KB لكل ملف، وبدون مسارات / أو ..`
+          : `Skipped ${rejected} file(s): max 5 text files, 100KB each, relative names only.`
+      );
+    }
+    setPendingFiles((prev) => [...prev, ...loaded].slice(0, MAX_ATTACH_COUNT));
     e.target.value = '';
   };
 
@@ -264,7 +299,17 @@ export default function AgentChatPanel({
     <section className="flex-1 flex flex-col min-w-0 bg-zinc-50 dark:bg-[#0c0e13] text-zinc-900 dark:text-zinc-100">
       {/* Top Toolbar */}
       <header className="h-14 px-4 border-b border-zinc-200 dark:border-zinc-800/80 flex items-center justify-between gap-3 bg-white/80 dark:bg-[#101217]/80 backdrop-blur shrink-0">
-        <div className="flex items-center gap-2.5 overflow-hidden">
+        <div className="flex items-center gap-2 overflow-hidden min-w-0">
+          {onOpenMobileMenu && (
+            <button
+              type="button"
+              onClick={onOpenMobileMenu}
+              aria-label={lang === 'ar' ? 'فتح القائمة والجلسات' : 'Open sessions menu'}
+              className="p-2 rounded-lg text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 lg:hidden shrink-0"
+            >
+              <Menu className="w-4 h-4" />
+            </button>
+          )}
           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-zinc-100 dark:bg-zinc-800/90 text-xs font-medium">
             <GitBranch className="w-3.5 h-3.5 text-emerald-500" />
             <span className="truncate font-mono">{repoName}</span>
@@ -293,7 +338,15 @@ export default function AgentChatPanel({
       </header>
 
       {/* Main Scrollable Stream */}
-      <div className="flex-1 overflow-y-auto px-4 md:px-8 py-6">
+      <div
+        ref={scrollRef}
+        onScroll={() => {
+          const el = scrollRef.current;
+          if (!el) return;
+          stickToBottomRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 120;
+        }}
+        className="flex-1 overflow-y-auto px-4 md:px-8 py-6 overscroll-contain"
+      >
         {messages.length === 0 ? (
           <div className="max-w-2xl mx-auto min-h-[68vh] flex flex-col items-center justify-center text-center">
             <h1 className="text-3xl md:text-4xl font-extrabold tracking-tight text-zinc-950 dark:text-white mb-3">
@@ -539,6 +592,11 @@ export default function AgentChatPanel({
           onSubmit={handleSubmit}
           className="max-w-3xl mx-auto rounded-2xl border border-zinc-300 dark:border-zinc-700/90 bg-zinc-50 dark:bg-[#161922] focus-within:border-indigo-500 transition shadow-sm"
         >
+          {attachError && (
+            <p role="alert" className="px-3 pt-2 text-[11px] text-amber-600 dark:text-amber-400">
+              {attachError}
+            </p>
+          )}
           {pendingFiles.length > 0 && (
             <div className="px-3 pt-2.5 flex flex-wrap gap-1.5">
               {pendingFiles.map((f, idx) => (
@@ -635,8 +693,12 @@ export default function AgentChatPanel({
                 </button>
               </div>
 
-              {/* Model Selector */}
-              {mode !== 'battle' && (
+              {/* Model Selector (in Battle mode, two distinct configured models compete) */}
+              {mode === 'battle' ? (
+                <span className="px-2.5 py-1.5 rounded-xl text-[11px] font-medium bg-zinc-200/70 dark:bg-zinc-800/90 text-zinc-600 dark:text-zinc-300">
+                  {lang === 'ar' ? 'نموذجان مختلفان (A vs B)' : '2 distinct models (A vs B)'}
+                </span>
+              ) : (
                 <select
                   value={selectedModelId}
                   onChange={(e) => onChangeModel(e.target.value)}
@@ -652,18 +714,26 @@ export default function AgentChatPanel({
 
             </div>
 
-            <button
-              type="submit"
-              disabled={!input.trim() || isRunning}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 text-white text-xs font-semibold transition shadow-sm"
-            >
-              {isRunning ? (
-                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-              ) : (
+            {isRunning ? (
+              <button
+                type="button"
+                onClick={onStop}
+                aria-label={lang === 'ar' ? 'إيقاف التوليد' : 'Stop generation'}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-white text-xs font-semibold transition shadow-sm"
+              >
+                <Square className="w-3.5 h-3.5 fill-current" />
+                <span>{lang === 'ar' ? 'إيقاف' : 'Stop'}</span>
+              </button>
+            ) : (
+              <button
+                type="submit"
+                disabled={!input.trim()}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 text-white text-xs font-semibold transition shadow-sm"
+              >
                 <Send className="w-3.5 h-3.5" />
-              )}
-              <span>{t.send}</span>
-            </button>
+                <span>{t.send}</span>
+              </button>
+            )}
           </div>
         </form>
       </div>

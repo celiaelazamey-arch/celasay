@@ -17,6 +17,7 @@ import {
 import { ChatSession, ConnectorApp, Language } from '@/types/arena';
 import { DEFAULT_REPO } from '@/data/arenaData';
 import { resolveVercelStatus, type VercelStatusResponse } from '@/lib/vercelStatus';
+import { trapDialogFocus } from '@/lib/focusTrap';
 import { syncSessionToCloud } from '@/lib/cloudSync';
 
 interface ConnectorsModalProps {
@@ -51,8 +52,7 @@ interface SupabaseData {
   sessions?: { id: string; title: string }[];
 }
 
-// Lists the cloud sessions of the signed-in account, or of this browser's
-// anonymous owner token when signed out.
+// Lists the cloud sessions of the signed-in account.
 async function fetchSupabaseStatus(
   ownerToken: string,
   getAccessToken: () => Promise<string | null>
@@ -91,39 +91,56 @@ export default function ConnectorsModal({
   // Accessibility: focus the dialog on open + Escape closes it.
   useEffect(() => {
     if (!open) return;
+    const prevFocus = document.activeElement as HTMLElement | null;
     dialogRef.current?.focus();
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
+    const onKey = (e: KeyboardEvent) => trapDialogFocus(dialogRef.current, e, onClose);
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      prevFocus?.focus?.();
+    };
   }, [open, onClose]);
 
   useEffect(() => {
     if (!open) return;
-    fetch(`/api/github?repo=${encodeURIComponent(DEFAULT_REPO)}`)
-      .then((r) => r.json())
-      .then((d) => setGhData(d))
-      .catch(() => null);
+    let cancelled = false;
 
-    fetch('/api/vercel', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'status' }),
-    })
-      .then((r) => r.json())
-      .then((d) => setVercelData(d))
-      .catch(() => setVercelData({ configured: false, error: 'network-error' }));
+    // Every API route requires the signed-in user's access token.
+    void (async () => {
+      const token = await getAccessToken();
+      const authHeader: Record<string, string> = token
+        ? { Authorization: `Bearer ${token}` }
+        : {};
+
+      fetch(`/api/github?repo=${encodeURIComponent(DEFAULT_REPO)}`, { headers: authHeader })
+        .then((r) => r.json())
+        .then((d) => {
+          if (!cancelled) setGhData(d);
+        })
+        .catch(() => null);
+
+      fetch('/api/vercel', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...authHeader },
+        body: JSON.stringify({ action: 'status' }),
+      })
+        .then((r) => r.json())
+        .then((d) => {
+          if (!cancelled) setVercelData(d);
+        })
+        .catch(() => {
+          if (!cancelled) setVercelData({ configured: false, error: 'network-error' });
+        });
+    })();
 
     if (ownerToken) {
-      let cancelled = false;
       fetchSupabaseStatus(ownerToken, getAccessToken).then((d) => {
         if (d && !cancelled) setSbData(d);
       });
-      return () => {
-        cancelled = true;
-      };
     }
+    return () => {
+      cancelled = true;
+    };
   }, [open, ownerToken, authUserId, getAccessToken]);
 
   if (!open) return null;
@@ -307,7 +324,7 @@ export default function ConnectorsModal({
                 </span>
               </div>
               <div className="text-xs text-zinc-600 dark:text-zinc-300 font-mono">
-                ref: {sbData?.projectRef || 'fjvwinhmqrgpegcpkwwb'} · tables:
+                ref: {sbData?.projectRef || 'yqzhgogmtscoqejuxplv'} · tables:
                 agent_sessions, agent_messages, workspace_files ·{' '}
                 {sbData?.liveReachable
                   ? `${sbData?.sessions?.length ?? 0} cloud session(s)`
@@ -345,7 +362,7 @@ export default function ConnectorsModal({
               </button>
 
               <a
-                href="https://supabase.com/dashboard/project/fjvwinhmqrgpegcpkwwb/editor"
+                href="https://supabase.com/dashboard/project/yqzhgogmtscoqejuxplv/editor"
                 target="_blank"
                 rel="noreferrer"
                 className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-zinc-900 dark:bg-zinc-800 hover:bg-zinc-700 text-white text-xs font-semibold transition"
@@ -358,7 +375,16 @@ export default function ConnectorsModal({
 
           {/* 3. Connected Cloud Apps Grid */}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
-            {connectors.map((app) => (
+            {connectors.map((app) => {
+              const liveConnected =
+                app.slug === 'supabase'
+                  ? Boolean(sbData?.liveReachable)
+                  : app.slug === 'vercel'
+                  ? resolveVercelStatus(vercelData, lang).isLive
+                  : app.slug === 'github'
+                  ? app.connected
+                  : false;
+              return (
               <div
                 key={app.slug}
                 onClick={() =>
@@ -384,7 +410,7 @@ export default function ConnectorsModal({
                       <div>
                         <div className="text-xs font-bold flex items-center gap-1.5">
                           <span>{lang === 'ar' ? app.nameAr : app.name}</span>
-                          {app.enabled && !app.connected && (
+                          {app.enabled && !liveConnected && (
                             <span className="text-[9px] px-1.5 py-px rounded-full bg-amber-500/15 text-amber-500 font-semibold uppercase">
                               Demo
                             </span>
@@ -392,14 +418,14 @@ export default function ConnectorsModal({
                         </div>
                         <div
                           className={`text-[10px] flex items-center gap-1 ${
-                            app.enabled && app.connected
+                            app.enabled && liveConnected
                               ? 'text-emerald-500'
                               : app.enabled
                               ? 'text-amber-500'
                               : 'text-zinc-400'
                           }`}
                         >
-                          {app.enabled && app.connected ? (
+                          {app.enabled && liveConnected ? (
                             <>
                               <CheckCircle2 className="w-3 h-3" />
                               <span>
@@ -463,7 +489,7 @@ export default function ConnectorsModal({
                   </a>
                 )}
               </div>
-            ))}
+            );})}
           </div>
 
           {inspected && (

@@ -1,3 +1,5 @@
+import { DEFAULT_SUPABASE_URL } from '@/lib/supabaseConfig';
+
 export interface BrowserAuthUser {
   id: string;
   email?: string;
@@ -11,7 +13,7 @@ export interface BrowserAuthSession {
 }
 
 const AUTH_STORAGE_KEY = 'celasay_auth_session_v1';
-const DEFAULT_SUPABASE_URL = 'https://fjvwinhmqrgpegcpkwwb.supabase.co';
+const AUTH_REQUEST_TIMEOUT_MS = 8000;
 
 export function getPublicSupabaseConfig() {
   const url =
@@ -138,7 +140,37 @@ export async function signUpWithEmail(
   return { session: null, confirmationRequired: true };
 }
 
-export function getOAuthSignInUrl(provider: 'github' | 'google', redirectTo: string): string {
+export type OAuthProvider = 'github' | 'google';
+export const OAUTH_PROVIDERS: readonly OAuthProvider[] = ['github', 'google'];
+
+/**
+ * Asks the Supabase project which OAuth providers are switched on, so the
+ * sign-in form only offers buttons that work. A disabled provider otherwise
+ * sends the visitor to a raw "provider is not enabled" JSON page.
+ *
+ * Returns `null` when the answer is unknown (no key, network error, unexpected
+ * response); callers then keep every button rather than hide a working one.
+ */
+export async function fetchEnabledOAuthProviders(): Promise<OAuthProvider[] | null> {
+  const { url, anonKey } = getPublicSupabaseConfig();
+  if (!anonKey) return null;
+  try {
+    const res = await fetch(`${url}/auth/v1/settings`, {
+      headers: { apikey: anonKey },
+      redirect: 'error',
+      signal: AbortSignal.timeout(AUTH_REQUEST_TIMEOUT_MS),
+    });
+    if (!res.ok) return null;
+    const data = (await res.json()) as { external?: Record<string, unknown> };
+    if (!data || typeof data.external !== 'object' || data.external === null) return null;
+    const external = data.external;
+    return OAUTH_PROVIDERS.filter((p) => external[p] === true);
+  } catch {
+    return null;
+  }
+}
+
+export function getOAuthSignInUrl(provider: OAuthProvider, redirectTo: string): string {
   const { url } = getPublicSupabaseConfig();
   return `${url}/auth/v1/authorize?provider=${encodeURIComponent(
     provider
@@ -215,6 +247,8 @@ export async function fetchAuthUser(accessToken: string): Promise<BrowserAuthUse
   try {
     const res = await fetch(`${url}/auth/v1/user`, {
       headers: { apikey: anonKey, Authorization: `Bearer ${accessToken}` },
+      redirect: 'error',
+      signal: AbortSignal.timeout(AUTH_REQUEST_TIMEOUT_MS),
     });
     if (!res.ok) return null;
     const data = (await res.json()) as { id?: string; email?: string };
@@ -280,6 +314,8 @@ export function refreshBrowserSession(session: BrowserAuthSession): Promise<Refr
         method: 'POST',
         headers: { apikey: anonKey, 'Content-Type': 'application/json' },
         body: JSON.stringify({ refresh_token: session.refresh_token }),
+      redirect: 'error',
+      signal: AbortSignal.timeout(AUTH_REQUEST_TIMEOUT_MS),
       });
       if (res.status === 400 || res.status === 401 || res.status === 403) {
         return { status: 'invalid' };
