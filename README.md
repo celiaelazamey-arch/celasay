@@ -60,8 +60,8 @@ npm run dev                  # http://localhost:3000
 
 | المتغير | إلزامي؟ | الوظيفة |
 |---|---|---|
-| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | **إلزامي للدخول** | مفتاح المتصفح العام (`sb_publishable_...` أو `NEXT_PUBLIC_SUPABASE_ANON_KEY`) — بدونه تُغلق كل المسارات بـ 503 |
-| `SUPABASE_SERVICE_ROLE_KEY` | للمزامنة السحابية | مفتاح الخدمة (خادم فقط) لبوابة `/api/supabase` وRPC الذرية |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | **إلزامي للدخول** | من **Settings → API Keys**: مفتاح المتصفح العام (`sb_publishable_...` أو `NEXT_PUBLIC_SUPABASE_ANON_KEY`) — بدونه تُغلق كل المسارات بـ 503 |
+| `SUPABASE_SERVICE_ROLE_KEY` | للمزامنة السحابية | من **Supabase → Settings → API Keys**: يُفضّل المفتاح السري الجديد `sb_secret_...` (يُرسل في `apikey` فقط) أو `service_role` JWT القديم |
 | `NEXT_PUBLIC_SUPABASE_URL` | اختياري | الافتراضي `https://yqzhgogmtscoqejuxplv.supabase.co` |
 | `GEMINI_API_KEY` | اختياري | تشغيل `gemini-3.6-flash` الحقيقي (مستقل عن OpenAI) |
 | `OPENAI_API_KEY` | اختياري | تشغيل `gpt-6-luna` الحقيقي |
@@ -84,13 +84,13 @@ npm run build        # بناء إنتاجي (Next 16 Turbopack)
 npm run start        # تشغيل البناء الإنتاجي
 npm run lint         # ESLint 10 flat config + قواعد React 19
 npm run typecheck    # tsc --noEmit (TypeScript 6.0)
-npm test             # Vitest 5.1 — 118 اختباراً في 14 ملفاً (تشمل PGlite لترحيلات Postgres والـ RPC الذرية)
+npm test             # Vitest 5.1 — 120 اختباراً في 14 ملفاً (تشمل PGlite لترحيلات Postgres والـ RPC الذرية)
 npm run test:e2e     # Playwright (Chromium سطح مكتب + جوال): ترويسات الأمان، بوابة الدخول، احتواء XSS في المعاينة
 npm run test:postgres # اختياري: عزل Postgres حقيقي محلي (يتطلب POSTGRES_BIN)
 ```
 
 **CI** (`.github/workflows/ci.yml`):
-- مهمة `verify` على مصفوفة **Node 24 و26**: `npm ci` → `npm audit --audit-level=high` (حالياً **0 ثغرات**) → lint → typecheck → 118 اختباراً → بناء إنتاجي بدون تمرير مفاتيح LLM لعملية البناء.
+- مهمة `verify` على مصفوفة **Node 24 و26**: `npm ci` → `npm audit --audit-level=high` (حالياً **0 ثغرات**) → lint → typecheck → 120 اختباراً → بناء إنتاجي بدون تمرير مفاتيح LLM لعملية البناء.
 - مهمة `e2e` على Node 24: تثبيت Chromium وتشغيل اختبارات Playwright.
 
 ---

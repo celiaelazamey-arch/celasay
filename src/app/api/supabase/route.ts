@@ -40,12 +40,23 @@ function getConfig() {
   };
 }
 
-function buildHeaders(serviceKey: string): Record<string, string> {
-  return {
+/**
+ * Supabase 2027 API-key compatibility:
+ * - New opaque secret keys (`sb_secret_...`) are NOT JWTs. Supabase requires
+ *   them in the `apikey` header ONLY; the API gateway synthesizes the internal
+ *   `service_role` Authorization JWT upstream. Sending `Bearer sb_secret_...`
+ *   risks `Invalid JWT` on any hop that parses Authorization as a JWT.
+ * - Legacy `service_role` keys (`eyJ...` JWTs) keep the classic dual-header form.
+ */
+export function buildHeaders(serviceKey: string): Record<string, string> {
+  const headers: Record<string, string> = {
     apikey: serviceKey,
-    Authorization: `Bearer ${serviceKey}`,
     'Content-Type': 'application/json',
   };
+  if (!serviceKey.startsWith('sb_')) {
+    headers.Authorization = `Bearer ${serviceKey}`;
+  }
+  return headers;
 }
 
 function notConfiguredResponse(projectRef: string) {

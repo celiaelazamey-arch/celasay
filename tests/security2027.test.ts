@@ -21,6 +21,7 @@ import {
   detectUnsupportedOnlyWorkspace,
 } from '@/lib/previewBundle';
 import { POST as agentPost } from '@/app/api/agent/route';
+import { buildHeaders } from '@/app/api/supabase/route';
 import { stubSupabaseAuth, TEST_ACCESS_TOKEN } from './helpers/authStub';
 
 afterEach(() => {
@@ -260,6 +261,21 @@ describe('External LLM transport security & robustness', () => {
     expect(out?.content).toBe('مرحبا بك');
     expect(out?.simulated).toBe(false);
     expect((fetchMock.mock.calls[0][1] as RequestInit).redirect).toBe('error');
+  });
+});
+
+describe('Supabase 2027 secret key header compatibility', () => {
+  it('sends sb_secret_ keys in apikey ONLY (never as a Bearer JWT)', () => {
+    const h = buildHeaders('sb_secret_example_2027');
+    expect(h.apikey).toBe('sb_secret_example_2027');
+    expect(h.Authorization).toBeUndefined();
+  });
+
+  it('keeps dual apikey + Bearer headers for legacy service_role JWTs', () => {
+    const legacy = 'eyJhbGciOiJIUzI1NiJ9.eyJyb2xlIjoic2VydmljZV9yb2xlIn0.sig';
+    const h = buildHeaders(legacy);
+    expect(h.apikey).toBe(legacy);
+    expect(h.Authorization).toBe(`Bearer ${legacy}`);
   });
 });
 
