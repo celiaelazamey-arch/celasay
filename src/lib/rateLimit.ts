@@ -1,5 +1,9 @@
 import { Ratelimit } from '@upstash/ratelimit';
-import { Redis } from '@upstash/redis';
+import type { Redis } from '@upstash/redis';
+import { getRedis, isRedisConfigured, resolveUpstashCredentials } from '@/lib/redis';
+
+export { isValidUpstashRestUrl, resolveUpstashCredentials } from '@/lib/redis';
+export type { UpstashCredentials } from '@/lib/redis';
 
 /**
  * Rate limiting + client/IP classification.
@@ -30,47 +34,10 @@ export interface RateLimitResult {
   backend?: 'upstash' | 'memory' | 'memory-fallback';
 }
 
-export interface UpstashCredentials {
-  url: string;
-  token: string;
-}
-
-/**
- * Resolves Upstash REST credentials. Supports BOTH manual `UPSTASH_REDIS_REST_*`
- * (preferred) and `KV_REST_API_*` auto-injected by Vercel Marketplace / Vercel KV.
- */
-export function resolveUpstashCredentials(
-  env: Record<string, string | undefined> = process.env
-): UpstashCredentials | null {
-  const url = (env.UPSTASH_REDIS_REST_URL || env.KV_REST_API_URL || '').trim();
-  const token = (env.UPSTASH_REDIS_REST_TOKEN || env.KV_REST_API_TOKEN || '').trim();
-  if (!url || !token) return null;
-  return { url, token };
-}
-
-/**
- * `@upstash/redis` speaks HTTP REST only. A `rediss://` / `redis://` TLS connection
- * string from the Upstash console will fail on every call; plain HTTP is allowed
- * only for local dev (`serverless-redis-http` / Docker).
- */
-export function isValidUpstashRestUrl(rawUrl: string): boolean {
-  try {
-    const u = new URL(rawUrl.trim());
-    if (u.protocol === 'https:') return true;
-    if (u.protocol === 'http:') {
-      return ['localhost', '127.0.0.1', '::1', '[::1]'].includes(u.hostname);
-    }
-    return false;
-  } catch {
-    return false;
-  }
-}
-
 export function isDistributedRateLimitConfigured(
   env: Record<string, string | undefined> = process.env
 ): boolean {
-  const creds = resolveUpstashCredentials(env);
-  return Boolean(creds && isValidUpstashRestUrl(creds.url));
+  return isRedisConfigured(env);
 }
 
 export function rateLimit(
@@ -114,41 +81,14 @@ export function rateLimit(
   return { ok: true, remaining: limit - bucket.count, retryAfterSec: 0, backend: 'memory' };
 }
 
-let cachedCreds: UpstashCredentials | null = null;
-let cachedRedis: Redis | null = null;
+let limiterRedis: Redis | null = null;
 let limiterCache = new Map<string, Ratelimit>();
-let warnedInvalidUrl = false;
 const UPSTASH_TIMEOUT_MS = 2500;
 
-function getUpstashLimiter(
-  creds: UpstashCredentials,
-  limit: number,
-  windowMs: number
-): Ratelimit | null {
-  if (!isValidUpstashRestUrl(creds.url)) {
-    if (!warnedInvalidUrl) {
-      warnedInvalidUrl = true;
-      console.warn(
-        '[rateLimit] Invalid Upstash REST URL scheme. Copy the REST API https:// URL from Upstash Console (not rediss://). Falling back to per-instance memory.'
-      );
-    }
-    return null;
-  }
-
-  // Rebuild client + limiters whenever credentials rotate (dev reload, tests, key rotation).
-  if (
-    !cachedRedis ||
-    !cachedCreds ||
-    cachedCreds.url !== creds.url ||
-    cachedCreds.token !== creds.token
-  ) {
-    cachedCreds = creds;
-    cachedRedis = new Redis({
-      url: creds.url,
-      token: creds.token,
-      // Keep retries inside our 2.5s upstream budget rather than retrying after fallback.
-      retry: { retries: 2, backoff: (n) => Math.min(200, 50 * 2 ** n) },
-    });
+function getUpstashLimiter(redis: Redis, limit: number, windowMs: number): Ratelimit {
+  // Rebuild limiters whenever the shared Redis client rotates credentials.
+  if (limiterRedis !== redis) {
+    limiterRedis = redis;
     limiterCache = new Map();
   }
 
@@ -156,7 +96,7 @@ function getUpstashLimiter(
   let limiter = limiterCache.get(cacheKey);
   if (!limiter) {
     limiter = new Ratelimit({
-      redis: cachedRedis,
+      redis,
       limiter: Ratelimit.slidingWindow(limit, `${Math.max(1, Math.ceil(windowMs / 1000))} s`),
       prefix: `celasay:rl:${limit}:${windowMs}`,
       analytics: false,
@@ -175,13 +115,15 @@ export async function enforceRateLimit(
   limit: number,
   windowMs: number
 ): Promise<RateLimitResult> {
-  const creds = resolveUpstashCredentials();
-  if (!creds) return rateLimit(key, limit, windowMs);
-
-  const limiter = getUpstashLimiter(creds, limit, windowMs);
-  if (!limiter) {
-    return { ...rateLimit(key, limit, windowMs), backend: 'memory-fallback' };
+  const redis = getRedis();
+  if (!redis) {
+    const local = rateLimit(key, limit, windowMs);
+    // Credentials were supplied but rejected (e.g. rediss://) -> degraded fallback;
+    // completely absent credentials -> normal local mode.
+    return resolveUpstashCredentials() ? { ...local, backend: 'memory-fallback' } : local;
   }
+
+  const limiter = getUpstashLimiter(redis, limit, windowMs);
 
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {

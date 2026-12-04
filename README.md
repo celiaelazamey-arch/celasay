@@ -78,8 +78,8 @@ npm run dev                  # http://localhost:3000
 
 لا يحتاج التطبيق أي Schema داخل Redis — مكتبة `@upstash/ratelimit` تنشئ مفاتيحها تلقائياً تحت البادئة `celasay:rl:*`:
 
-1. **عبر Vercel Marketplace (الأسهل):** من مشروع Vercel → **Storage / Marketplace → Upstash (Redis)** → أنشئ قاعدة Free واربطها بالمشروع لبيئتي Production وPreview. يدعم التطبيق متغيرات `KV_REST_API_*` و`UPSTASH_REDIS_REST_*` التي يحقنها Vercel تلقائياً.
-2. **يدوياً من Upstash Console:** أنشئ قاعدة Redis (اختر أقرب Region لمنطقة Vercel، مثل `us-east-1`) → من قسم **REST API** انسخ `UPSTASH_REDIS_REST_URL` (يبدأ بـ `https://`، **وليس** `rediss://`) و`UPSTASH_REDIS_REST_TOKEN` إلى Vercel Environment Variables.
+1. **عبر Vercel Marketplace (الأسهل):** من مشروع Vercel → **Storage / Marketplace → Upstash (Redis)** → أنشئ قاعدة **Free** بالاسم الموصى به **`celasay-ratelimit`** في **`us-east-1`** واربطها بالمشروع لبيئتي Production وPreview. يدعم التطبيق متغيرات `KV_REST_API_*` و`UPSTASH_REDIS_REST_*` التي يحقنها Vercel تلقائياً.
+2. **يدوياً من Upstash Console:** أنشئ قاعدة Redis: الاسم **`celasay-ratelimit`**، الإقليم الأساسي **`us-east-1` (AWS — نفس إقليم Supabase `yqzhgogmtscoqejuxplv` وVercel `iad1`)**، **بدون Read Regions** (النافذة المنزلقة أحادية الإقليم تكفي ولا تحتاج نسخ قراءة) → من قسم **REST API** انسخ `UPSTASH_REDIS_REST_URL` (يبدأ بـ `https://`، **وليس** `rediss://`) و`UPSTASH_REDIS_REST_TOKEN` إلى Vercel Environment Variables.
 3. **التحقق:** بعد النشر افتح `/api/health` وتأكد من `"distributedRateLimit": true`.
 
 ---
@@ -92,13 +92,13 @@ npm run build        # بناء إنتاجي (Next 16 Turbopack)
 npm run start        # تشغيل البناء الإنتاجي
 npm run lint         # ESLint 10 flat config + قواعد React 19
 npm run typecheck    # tsc --noEmit (TypeScript 6.0)
-npm test             # Vitest 5.1 — 130 اختباراً في 14 ملفاً (تشمل PGlite لترحيلات Postgres والـ RPC الذرية)
+npm test             # Vitest 5.1 — 136 اختباراً في 15 ملفاً (تشمل PGlite لترحيلات Postgres والـ RPC الذرية)
 npm run test:e2e     # Playwright (Chromium سطح مكتب + جوال): ترويسات الأمان، بوابة الدخول، احتواء XSS في المعاينة
 npm run test:postgres # اختياري: عزل Postgres حقيقي محلي (يتطلب POSTGRES_BIN)
 ```
 
 **CI** (`.github/workflows/ci.yml`):
-- مهمة `verify` على مصفوفة **Node 24 و26**: `npm ci` → `npm audit --audit-level=high` (حالياً **0 ثغرات**) → lint → typecheck → 130 اختباراً → بناء إنتاجي بدون تمرير مفاتيح LLM لعملية البناء.
+- مهمة `verify` على مصفوفة **Node 24 و26**: `npm ci` → `npm audit --audit-level=high` (حالياً **0 ثغرات**) → lint → typecheck → 136 اختباراً → بناء إنتاجي بدون تمرير مفاتيح LLM لعملية البناء.
 - مهمة `e2e` على Node 24: تثبيت Chromium وتشغيل اختبارات Playwright.
 
 ---
@@ -121,6 +121,7 @@ src/
 │   ├── models.ts             # كتالوج نماذج 2027 + ترحيل المعرفات المتقاعدة + فصل المفاتيح
 │   ├── agentEngine.ts        # سياق السجل والملفات، SSE حقيقي، JSON آمن، تنقية المسارات
 │   ├── ssrfGuard.ts          # تحقق DNS لكل عناوين A/AAAA + HTTPS/443
+│   ├── redis.ts              # عميل Upstash Redis الموحّد (REST + KV fallback + مهلة AbortSignal)
 │   ├── rateLimit.ts          # Upstash Ratelimit + تصنيف IPv4/IPv6/CGNAT
 │   ├── previewBundle.ts      # تغليف المعاينة + PREVIEW_CSP بلا شبكة + إشعار TSX
 │   ├── requireAuth.ts        # بوابة التوكن الإلزامية + حد IP للتحقق
