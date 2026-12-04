@@ -16,6 +16,8 @@ interface AuthModalProps {
   open: boolean;
   lang: Language;
   session: BrowserAuthSession | null;
+  /** Error raised outside the form, e.g. a failed OAuth redirect. */
+  externalError?: string | null;
   onClose: () => void;
   onAuthChange: (session: BrowserAuthSession | null) => void;
 }
@@ -24,6 +26,7 @@ export default function AuthModal({
   open,
   lang,
   session,
+  externalError,
   onClose,
   onAuthChange,
 }: AuthModalProps) {
@@ -92,6 +95,7 @@ export default function AuthModal({
           </div>
           <button
             onClick={onClose}
+            aria-label={lang === 'ar' ? 'إغلاق' : 'Close'}
             className="p-1.5 rounded-lg text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800"
           >
             <X className="w-4 h-4" />
@@ -164,9 +168,12 @@ export default function AuthModal({
                   </div>
                 </div>
 
-                {error && (
-                  <div className="rounded-xl bg-red-500/10 border border-red-500/30 p-2.5 text-xs text-red-500">
-                    {error}
+                {(error || externalError) && (
+                  <div
+                    role="alert"
+                    className="rounded-xl bg-red-500/10 border border-red-500/30 p-2.5 text-xs text-red-500"
+                  >
+                    {error || externalError}
                   </div>
                 )}
                 {notice && (
