@@ -61,6 +61,8 @@ try {
   const [a, b] = await Promise.all([connect(), connect()]);
   await Promise.all([a.query('set role service_role'), b.query('set role service_role')]);
   assert.notEqual(a.processID, b.processID);
+  assert.equal((await a.query('show transaction_isolation')).rows[0].transaction_isolation, 'read committed');
+  assert.equal((await b.query('show transaction_isolation')).rows[0].transaction_isolation, 'read committed');
   console.log(`PostgreSQL ${((await admin.query('show server_version')).rows[0]).server_version}: distinct backend connections confirmed`);
 
   // New-session creation race: B must wait on A's uncommitted INSERT, then
@@ -122,15 +124,36 @@ try {
   for (const role of ['anon', 'authenticated']) {
     const roleClient = await connect();
     await roleClient.query(`set role ${role}`);
-    await assert.rejects(roleClient.query('select * from public.agent_sessions'), /permission denied/);
+    for (const table of ['agent_sessions', 'agent_messages', 'workspace_files']) {
+      await assert.rejects(roleClient.query(`select * from public.${table}`), /permission denied/);
+      for (const privilege of ['SELECT', 'INSERT', 'UPDATE', 'DELETE']) {
+        const privilegeResult = await admin.query('select has_table_privilege($1, $2, $3) as allowed', [role, `public.${table}`, privilege]);
+        assert.equal(privilegeResult.rows[0].allowed, false);
+      }
+    }
     await assert.rejects(invoke(roleClient, { id: 'forbidden-rpc' }), /permission denied/);
   }
   const rls = await admin.query("select relname, relrowsecurity from pg_class where oid in ('public.agent_sessions'::regclass, 'public.agent_messages'::regclass, 'public.workspace_files'::regclass)");
   assert.equal(rls.rows.length, 3);
   assert.ok(rls.rows.every(row => row.relrowsecurity));
   assert.equal((await admin.query("select count(*)::int as n from pg_policies where schemaname='public' and tablename in ('agent_sessions','agent_messages','workspace_files')")).rows[0].n, 0);
-  console.log('PASS: fresh-schema RLS, table privileges and RPC permissions');
-  console.log('All local PostgreSQL integration checks passed.');
+  const functionMetadata = await admin.query(`select p.prosecdef, p.proconfig,
+    has_function_privilege('anon', p.oid, 'EXECUTE') as anon,
+    has_function_privilege('authenticated', p.oid, 'EXECUTE') as authenticated,
+    has_function_privilege('service_role', p.oid, 'EXECUTE') as service,
+    exists (select 1 from aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a
+      where a.grantee = 0 and a.privilege_type = 'EXECUTE') as public_execute
+    from pg_proc p where p.oid = 'public.sync_owned_session(text,uuid,text,jsonb,jsonb,jsonb,boolean)'::regprocedure`);
+  assert.deepEqual(functionMetadata.rows[0], { prosecdef: false, proconfig: ['search_path=pg_catalog, public'], anon: false, authenticated: false, service: true, public_execute: false });
+  console.log('PASS: fresh-schema RLS, table privileges, RPC permissions and function settings');
+
+  // Model the database outcome of a lost response, without simulating network
+  // loss: a claim committed successfully, but its replay is not idempotent.
+  await invoke(a, { id: 'claim-retry-gap' });
+  assert.equal((await invoke(a, { id: 'claim-retry-gap', action: 'claim', user: userA })).ok, true);
+  assert.equal((await invoke(a, { id: 'claim-retry-gap', action: 'claim', user: userA })).error, 'forbidden');
+  console.log('GAP: repeating a committed claim returns forbidden; no idempotency key exists');
+  console.log('Local isolation assertions passed; retry safety remains unimplemented.');
 } finally {
   await Promise.allSettled(clients.map(c => c.end()));
   if (started) run(pgctl, ['-D', data, '-m', 'immediate', '-w', 'stop']);

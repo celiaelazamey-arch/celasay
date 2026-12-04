@@ -52,3 +52,6 @@ Anonymous access remains a bearer-token model: anyone who obtains an owner
 token can access its anonymous sessions. Transport, storage, XSS and account
 security remain essential. This change does not implement durable distributed
 rate limiting, agent authorization, full memory restore, or a penetration test.
+
+For the reproducible evidence map, exact role checks, and retry gap, see
+[`security-01-reproducible-report.md`](./security-01-reproducible-report.md).
