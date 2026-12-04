@@ -103,7 +103,10 @@ test.describe('Isolated /preview-tab XSS & network containment (P0 regression)',
     });
     await tab.goto('/preview-tab');
 
-    const frame = tab.frames().find((f) => f !== tab.mainFrame());
+    // The host mounts the <iframe> asynchronously after the BroadcastChannel
+    // handoff resolves — wait for the element before grabbing its Frame.
+    const frameHandle = await tab.waitForSelector('iframe[title="Isolated Workspace Preview"]');
+    const frame = await frameHandle.contentFrame();
     expect(frame).toBeTruthy();
     await expect(frame!.locator('h1')).toHaveText('demo');
     await tab.waitForTimeout(500);
