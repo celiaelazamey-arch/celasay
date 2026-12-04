@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { checkSupabaseAccessToken, type VerifiedAuthUser } from '@/lib/supabaseAuth';
 import { getPublicSupabaseConfig } from '@/lib/supabaseBrowserAuth';
+import { clientKey, enforceRateLimit } from '@/lib/rateLimit';
 
 /**
  * Sign-in is mandatory: every API route calls this first.
@@ -32,6 +33,22 @@ export async function requireUser(req: NextRequest): Promise<RequireUserResult> 
         { status: 503 }
       ),
     };
+  }
+
+  // Bound token-verification traffic per client IP before hitting Supabase Auth
+  // (requests without any Authorization header still short-circuit below with
+  // zero network calls).
+  if (req.headers.has('authorization')) {
+    const gate = await enforceRateLimit(`auth-verify:${clientKey(req)}`, 120, 60_000);
+    if (!gate.ok) {
+      return {
+        ok: false,
+        response: NextResponse.json(
+          { ok: false, error: 'rate-limited', retryAfterSec: gate.retryAfterSec },
+          { status: 429, headers: { 'Retry-After': String(gate.retryAfterSec) } }
+        ),
+      };
+    }
   }
 
   const result = await checkSupabaseAccessToken(req.headers.get('authorization'), url, apiKey);

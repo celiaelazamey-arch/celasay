@@ -1,57 +1,62 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { canAccessSession, canClaimAnonymousSession } from '@/lib/supabaseAuth';
 import { requireUser } from '@/lib/requireAuth';
+import { enforceRateLimit } from '@/lib/rateLimit';
+import { languageForPath, sanitizeWorkspacePath } from '@/lib/workspace';
+import {
+  DEFAULT_SUPABASE_URL,
+  SUPABASE_TABLES,
+  getSupabaseProjectRef,
+} from '@/lib/supabaseConfig';
 
 /**
- * Server-side gateway to Supabase.
+ * Server-side gateway to Supabase (PR #15 mandatory auth + PR #16 atomic RPC).
  *
- * Security model (post-audit):
- * - The database is reachable ONLY from this route, using SUPABASE_SERVICE_ROLE_KEY
- *   from the environment. No key is hardcoded in the repository anymore.
- * - RLS policies for anon/authenticated are removed in supabase/migrations
- *   (deny-by-default defense in depth).
- * - Sign-in is mandatory: every request must carry a valid Supabase Auth
- *   access token, and rows are scoped to that user's id.
- * - Sessions saved anonymously before sign-in became mandatory still carry
- *   the browser's opaque `ownerToken`; the owner can claim them once (see the
- *   `claim` action), after which they belong to the account.
+ * - Sign-in is mandatory: `requireUser` verifies the Supabase access token on
+ *   every request before any database call (401/503 fail-closed).
+ * - Reads and writes are scoped strictly to the verified `user_id`.
+ * - All writes run inside `public.sync_owned_session` (single Postgres
+ *   transaction, service-role-only EXECUTE, ownership predicate on conflict,
+ *   message-ID cross-session collision rejection). If the migration is not
+ *   applied yet, writes fail closed with 502 — never fall back to ad-hoc SQL.
+ * - Anonymous sessions created by this browser before sign-in became
+ *   mandatory can still be claimed once via `action: 'claim'` + `ownerToken`.
  */
-
-const SUPABASE_PROJECT_REF = 'fjvwinhmqrgpegcpkwwb';
-const SUPABASE_TABLES = ['agent_sessions', 'agent_messages', 'workspace_files'];
 
 const MAX_FILES_PER_SYNC = 100;
 const MAX_FILE_CONTENT = 300_000;
 const MAX_MESSAGES_KEEP = 50;
 const MAX_MESSAGE_CONTENT = 200_000;
 const UPSTREAM_TIMEOUT_MS = 4500;
+const SYNC_RATE_LIMIT = 60; // requests / minute / verified user
 
 function getConfig() {
-  const url =
-    process.env.NEXT_PUBLIC_SUPABASE_URL ||
-    `https://${SUPABASE_PROJECT_REF}.supabase.co`;
+  const url = (process.env.NEXT_PUBLIC_SUPABASE_URL || DEFAULT_SUPABASE_URL).replace(/\/+$/, '');
   const serviceKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
-  return { url, serviceKey, configured: Boolean(serviceKey) };
+  return {
+    url,
+    serviceKey,
+    projectRef: getSupabaseProjectRef(url),
+    configured: Boolean(serviceKey),
+  };
 }
 
 function buildHeaders(serviceKey: string): Record<string, string> {
-  const headers: Record<string, string> = {
+  return {
     apikey: serviceKey,
     Authorization: `Bearer ${serviceKey}`,
     'Content-Type': 'application/json',
   };
-  return headers;
 }
 
-function notConfiguredResponse() {
+function notConfiguredResponse(projectRef: string) {
   return NextResponse.json(
     {
       connected: false,
       liveReachable: false,
       ok: false,
       error: 'supabase-not-configured',
-      hint: 'Set SUPABASE_SERVICE_ROLE_KEY in the server environment (Vercel → Project → Settings → Environment Variables), then apply the SQL files in supabase/migrations.',
-      projectRef: SUPABASE_PROJECT_REF,
+      hint: 'Set SUPABASE_SERVICE_ROLE_KEY in the server environment (Vercel → Project → Settings → Environment Variables), then apply all SQL files in supabase/migrations in order.',
+      projectRef,
       tables: SUPABASE_TABLES,
       sessions: [],
     },
@@ -59,11 +64,7 @@ function notConfiguredResponse() {
   );
 }
 
-function upstreamErrorResponse(
-  status: number,
-  detail: string,
-  label: string
-): NextResponse {
+function upstreamErrorResponse(projectRef: string, status: number, label: string): NextResponse {
   return NextResponse.json(
     {
       connected: true,
@@ -71,65 +72,13 @@ function upstreamErrorResponse(
       ok: false,
       error: label,
       upstreamStatus: status,
-      detail: detail.slice(0, 300),
-      projectRef: SUPABASE_PROJECT_REF,
+      detail: 'Supabase request failed.',
+      projectRef,
       tables: SUPABASE_TABLES,
       sessions: [],
     },
     { status: 502 }
   );
-}
-
-export async function GET(req: NextRequest) {
-  const auth = await requireUser(req);
-  if (!auth.ok) return auth.response;
-  const authUser = auth.user;
-
-  const cfg = getConfig();
-  if (!cfg.configured) return notConfiguredResponse();
-
-  const filterClause = `user_id=eq.${encodeURIComponent(authUser.id)}`;
-
-  try {
-    const res = await fetch(
-      `${cfg.url}/rest/v1/agent_sessions?select=id,title,mode,model_id,repo,branch,updated_at&${filterClause}&order=updated_at.desc&limit=20`,
-      {
-        headers: buildHeaders(cfg.serviceKey),
-        cache: 'no-store',
-        signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
-      }
-    );
-
-    if (!res.ok) {
-      const errText = await res.text();
-      return upstreamErrorResponse(res.status, errText, 'postgrest-error');
-    }
-
-    const sessions = await res.json();
-    return NextResponse.json({
-      connected: true,
-      liveReachable: true,
-      ok: true,
-      projectRef: SUPABASE_PROJECT_REF,
-      url: cfg.url,
-      tables: SUPABASE_TABLES,
-      sessions,
-    });
-  } catch {
-    return NextResponse.json(
-      {
-        connected: true,
-        liveReachable: false,
-        ok: false,
-        error: 'supabase-unreachable',
-        detail: 'Network error or timeout while contacting PostgREST.',
-        projectRef: SUPABASE_PROJECT_REF,
-        tables: SUPABASE_TABLES,
-        sessions: [],
-      },
-      { status: 502 }
-    );
-  }
 }
 
 interface IncomingFile {
@@ -149,198 +98,192 @@ interface IncomingMessage {
   battleVote?: unknown;
 }
 
-export async function POST(req: NextRequest) {
+export async function GET(req: NextRequest) {
   const auth = await requireUser(req);
   if (!auth.ok) return auth.response;
-  const authUser = auth.user;
+  const userId = auth.user.id;
+
+  const limit = await enforceRateLimit(`supabase-read:${userId}`, 120, 60_000);
+  if (!limit.ok) {
+    return NextResponse.json(
+      { ok: false, error: 'rate-limited', retryAfterSec: limit.retryAfterSec },
+      { status: 429, headers: { 'Retry-After': String(limit.retryAfterSec) } }
+    );
+  }
 
   const cfg = getConfig();
-  if (!cfg.configured) return notConfiguredResponse();
-
-  let body: Record<string, unknown> | null = null;
-  try {
-    body = await req.json();
-  } catch {
-    body = null;
-  }
-
-  const session = body?.session;
-  const ownerToken = typeof body?.ownerToken === 'string' ? body.ownerToken.trim() : '';
-
-  if (
-    typeof session !== 'object' ||
-    session === null ||
-    typeof (session as { id?: unknown }).id !== 'string' ||
-    !(session as { id: string }).id
-  ) {
-    return NextResponse.json(
-      { ok: false, error: 'Missing session payload' },
-      { status: 400 }
-    );
-  }
-  if (!ownerToken || ownerToken.length > 128) {
-    return NextResponse.json(
-      { ok: false, error: 'missing-owner-token' },
-      { status: 400 }
-    );
-  }
-
-  const sessionId = String((session as { id: string }).id).slice(0, 100);
+  if (!cfg.configured) return notConfiguredResponse(cfg.projectRef);
   const headers = buildHeaders(cfg.serviceKey);
+  const sessionIdParam = (req.nextUrl.searchParams.get('sessionId') || '').trim();
 
-  try {
-    // Atomic claim of an anonymous session into the authenticated user's account
-    if (body?.action === 'claim') {
-      const checkClaimRes = await fetch(
-        `${cfg.url}/rest/v1/agent_sessions?id=eq.${encodeURIComponent(
-          sessionId
-        )}&select=id,user_id,owner_token`,
+  // Full session restore (only for a session owned by the verified user).
+  if (sessionIdParam) {
+    const sessionId = sessionIdParam.slice(0, 100);
+    const filter = `id=eq.${encodeURIComponent(sessionId)}&user_id=eq.${encodeURIComponent(userId)}`;
+    try {
+      const sessRes = await fetch(
+        `${cfg.url}/rest/v1/agent_sessions?select=id,title,mode,model_id,repo,branch,created_at,updated_at&${filter}&limit=1`,
         { headers, cache: 'no-store', signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS) }
       );
-      if (!checkClaimRes.ok) {
-        return NextResponse.json({ ok: false, error: 'claim-check-failed' }, { status: 502 });
-      }
-      const existingRows = (await checkClaimRes.json()) as {
-        id: string;
-        user_id?: string | null;
-        owner_token?: string | null;
-      }[];
-      if (!Array.isArray(existingRows) || existingRows.length === 0) {
+      if (!sessRes.ok) return upstreamErrorResponse(cfg.projectRef, sessRes.status, 'postgrest-error');
+      const rows = (await sessRes.json()) as Record<string, unknown>[];
+      if (!Array.isArray(rows) || rows.length === 0) {
         return NextResponse.json({ ok: false, error: 'session-not-found' }, { status: 404 });
       }
-      if (!canClaimAnonymousSession(existingRows[0], authUser, ownerToken)) {
-        return NextResponse.json({ ok: false, error: 'forbidden' }, { status: 403 });
-      }
 
-      const patchRes = await fetch(
-        `${cfg.url}/rest/v1/agent_sessions?id=eq.${encodeURIComponent(
-          sessionId
-        )}&user_id=is.null&owner_token=eq.${encodeURIComponent(ownerToken)}`,
-        {
-          method: 'PATCH',
-          headers: { ...headers, Prefer: 'return=representation' },
-          body: JSON.stringify({ user_id: authUser.id, updated_at: new Date().toISOString() }),
-          signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
-        }
-      );
-      if (!patchRes.ok) {
-        return NextResponse.json({ ok: false, error: 'claim-failed' }, { status: 502 });
+      const sessionFilter = `session_id=eq.${encodeURIComponent(sessionId)}`;
+      const [msgRes, fileRes] = await Promise.all([
+        fetch(
+          `${cfg.url}/rest/v1/agent_messages?select=id,role,content,thinking,thinking_duration_ms,tool_calls,battle_candidates,battle_vote,created_at&${sessionFilter}&order=created_at.asc&limit=${MAX_MESSAGES_KEEP}`,
+          { headers, cache: 'no-store', signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS) }
+        ),
+        fetch(
+          `${cfg.url}/rest/v1/workspace_files?select=path,language,content,updated_at&${sessionFilter}&order=path.asc&limit=${MAX_FILES_PER_SYNC}`,
+          { headers, cache: 'no-store', signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS) }
+        ),
+      ]);
+      if (!msgRes.ok || !fileRes.ok) {
+        return upstreamErrorResponse(cfg.projectRef, !msgRes.ok ? msgRes.status : fileRes.status, 'postgrest-error');
       }
-      const updated = (await patchRes.json()) as unknown[];
-      if (!Array.isArray(updated) || updated.length === 0) {
-        return NextResponse.json({ ok: false, error: 'claim-conflict' }, { status: 409 });
-      }
-      return NextResponse.json({ ok: true, claimed: true, sessionId });
+      const rawMessages = (await msgRes.json()) as Record<string, unknown>[];
+      const rawFiles = (await fileRes.json()) as Record<string, unknown>[];
+
+      const messages = (Array.isArray(rawMessages) ? rawMessages : []).map((m) => ({
+        id: String(m.id || ''),
+        role: m.role === 'user' ? 'user' : 'assistant',
+        content: String(m.content || ''),
+        timestamp: String(m.created_at || new Date().toISOString()),
+        thinking: typeof m.thinking === 'string' ? m.thinking : undefined,
+        thinkingDurationMs:
+          typeof m.thinking_duration_ms === 'number' ? m.thinking_duration_ms : undefined,
+        toolCalls: Array.isArray(m.tool_calls) ? m.tool_calls : undefined,
+        battleCandidates: m.battle_candidates ?? undefined,
+        battleVote:
+          m.battle_vote === 'A' || m.battle_vote === 'B' || m.battle_vote === 'tie'
+            ? m.battle_vote
+            : undefined,
+      }));
+      const files = (Array.isArray(rawFiles) ? rawFiles : [])
+        .map((f) => {
+          const path = sanitizeWorkspacePath(String(f.path || ''));
+          if (!path) return null;
+          const content = String(f.content || '');
+          return {
+            path,
+            content,
+            originalContent: content,
+            language: languageForPath(path),
+            updatedAt: String(f.updated_at || new Date().toISOString()),
+          };
+        })
+        .filter((f): f is NonNullable<typeof f> => f !== null);
+
+      const s = rows[0];
+      return NextResponse.json({
+        ok: true,
+        projectRef: cfg.projectRef,
+        session: {
+          id: String(s.id),
+          title: String(s.title || 'Agent Session'),
+          mode: s.mode === 'battle' || s.mode === 'direct' ? s.mode : 'agent',
+          modelId: String(s.model_id || 'auto'),
+          repo: String(s.repo || 'celiaelazamey-arch/celasay'),
+          branch: String(s.branch || 'main'),
+          createdAt: String(s.created_at || new Date().toISOString()),
+          updatedAt: String(s.updated_at || new Date().toISOString()),
+          terminalLogs: ['✓ Restored from Supabase cloud backup'],
+          messages,
+          files,
+        },
+      });
+    } catch {
+      return upstreamErrorResponse(cfg.projectRef, 0, 'supabase-unreachable');
     }
+  }
 
-    // 0. Ownership check — refuse to touch a session id owned by another user/token.
-    const checkRes = await fetch(
-      `${cfg.url}/rest/v1/agent_sessions?id=eq.${encodeURIComponent(
-        sessionId
-      )}&select=id,user_id,owner_token`,
+  const filterClause = `user_id=eq.${encodeURIComponent(userId)}`;
+  try {
+    const res = await fetch(
+      `${cfg.url}/rest/v1/agent_sessions?select=id,title,mode,model_id,repo,branch,updated_at&${filterClause}&order=updated_at.desc&limit=30`,
       {
         headers,
         cache: 'no-store',
         signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
       }
     );
-    if (checkRes.ok) {
-      const rows = (await checkRes.json()) as {
-        id: string;
-        user_id?: string | null;
-        owner_token?: string | null;
-      }[];
-      if (
-        Array.isArray(rows) &&
-        rows.length > 0 &&
-        !canAccessSession(rows[0], authUser, ownerToken)
-      ) {
-        return NextResponse.json(
-          { ok: false, error: 'owner-mismatch' },
-          { status: 403 }
-        );
-      }
-    }
+    if (!res.ok) return upstreamErrorResponse(cfg.projectRef, res.status, 'postgrest-error');
+    const sessions = await res.json();
+    return NextResponse.json({
+      connected: true,
+      liveReachable: true,
+      ok: true,
+      projectRef: cfg.projectRef,
+      url: cfg.url,
+      tables: SUPABASE_TABLES,
+      sessions: Array.isArray(sessions) ? sessions : [],
+    });
+  } catch {
+    return upstreamErrorResponse(cfg.projectRef, 0, 'supabase-unreachable');
+  }
+}
 
-    // 1. Upsert agent_sessions (scoped to the signed-in user).
-    const sessionRes = await fetch(
-      `${cfg.url}/rest/v1/agent_sessions?on_conflict=id`,
-      {
-        method: 'POST',
-        headers: { ...headers, Prefer: 'resolution=merge-duplicates,return=minimal' },
-        body: JSON.stringify({
-          id: sessionId,
-          title: String(
-            (session as { title?: unknown }).title || 'Agent Session'
-          ).slice(0, 200),
-          mode: String((session as { mode?: unknown }).mode || 'agent').slice(0, 20),
-          model_id: String((session as { modelId?: unknown }).modelId || 'auto').slice(0, 100),
-          repo: String(
-            (session as { repo?: unknown }).repo || 'celiaelazamey-arch/celasay'
-          ).slice(0, 200),
-          branch: String((session as { branch?: unknown }).branch || 'main').slice(0, 200),
-          owner_token: '',
-          user_id: authUser.id,
-          updated_at: new Date().toISOString(),
-        }),
-        signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
-      }
+export async function POST(req: NextRequest) {
+  const auth = await requireUser(req);
+  if (!auth.ok) return auth.response;
+  const userId = auth.user.id;
+
+  const limit = await enforceRateLimit(`supabase-write:${userId}`, SYNC_RATE_LIMIT, 60_000);
+  if (!limit.ok) {
+    return NextResponse.json(
+      { ok: false, error: 'rate-limited', retryAfterSec: limit.retryAfterSec },
+      { status: 429, headers: { 'Retry-After': String(limit.retryAfterSec) } }
     );
+  }
 
-    if (!sessionRes.ok) {
-      const errText = await sessionRes.text();
-      return upstreamErrorResponse(sessionRes.status, errText, 'session-upsert-failed');
-    }
+  const cfg = getConfig();
+  if (!cfg.configured) return notConfiguredResponse(cfg.projectRef);
 
-    // 2. Upsert workspace_files (validated + capped).
-    let syncedFiles = 0;
-    const files = Array.isArray((session as { files?: unknown }).files)
-      ? ((session as { files: IncomingFile[] }).files || [])
-      : [];
-    if (files.length > 0) {
-      const fileRows = files
-        .filter(
-          (f) =>
-            f &&
-            typeof f.path === 'string' &&
-            f.path.trim() &&
-            typeof f.content === 'string'
-        )
-        .slice(0, MAX_FILES_PER_SYNC)
-        .map((f) => ({
-          session_id: sessionId,
-          path: String(f.path).slice(0, 200),
-          language: String(f.language || 'html').slice(0, 30),
-          content: String(f.content).slice(0, MAX_FILE_CONTENT),
-          updated_at: new Date().toISOString(),
-        }));
+  let body: Record<string, unknown>;
+  try {
+    body = (await req.json()) as Record<string, unknown>;
+  } catch {
+    return NextResponse.json({ ok: false, error: 'invalid-json' }, { status: 400 });
+  }
 
-      if (fileRows.length > 0) {
-        const filesRes = await fetch(
-          `${cfg.url}/rest/v1/workspace_files?on_conflict=session_id,path`,
-          {
-            method: 'POST',
-            headers: { ...headers, Prefer: 'resolution=merge-duplicates,return=minimal' },
-            body: JSON.stringify(fileRows),
-            signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
-          }
-        );
-        if (!filesRes.ok) {
-          const errText = await filesRes.text();
-          return upstreamErrorResponse(filesRes.status, errText, 'files-upsert-failed');
-        }
-        syncedFiles = fileRows.length;
-      }
-    }
+  const session = body?.session;
+  const ownerToken = typeof body?.ownerToken === 'string' ? body.ownerToken.trim() : '';
+  if (
+    !session ||
+    typeof session !== 'object' ||
+    typeof (session as { id?: unknown }).id !== 'string' ||
+    !(session as { id: string }).id.trim()
+  ) {
+    return NextResponse.json({ ok: false, error: 'Missing session payload' }, { status: 400 });
+  }
+  if (ownerToken.length < 16 || ownerToken.length > 128) {
+    return NextResponse.json({ ok: false, error: 'invalid-owner-token' }, { status: 400 });
+  }
 
-    // 3. Upsert the most recent messages and prune anything older so cloud
-    //    storage stays bounded per session (the browser keeps full history).
-    let syncedMessages = 0;
-    let prunedMessages = 0;
-    const allMessages = Array.isArray((session as { messages?: unknown }).messages)
-      ? ((session as { messages: IncomingMessage[] }).messages || [])
-      : [];
-    const validMessages = allMessages.filter(
+  const action = body?.action === 'claim' ? 'claim' : 'sync';
+  const input = session as Record<string, unknown>;
+  const sessionId = String(input.id).trim().slice(0, 100);
+
+  const files = (Array.isArray(input.files) ? (input.files as IncomingFile[]) : [])
+    .filter((f) => f && typeof f.path === 'string' && typeof f.content === 'string')
+    .map((f) => {
+      const path = sanitizeWorkspacePath(String(f.path));
+      if (!path) return null;
+      return {
+        path,
+        language: languageForPath(path),
+        content: String(f.content).slice(0, MAX_FILE_CONTENT),
+      };
+    })
+    .filter((f): f is NonNullable<typeof f> => f !== null)
+    .slice(0, MAX_FILES_PER_SYNC);
+
+  const messages = (Array.isArray(input.messages) ? (input.messages as IncomingMessage[]) : [])
+    .filter(
       (m) =>
         m &&
         typeof m.id === 'string' &&
@@ -348,83 +291,71 @@ export async function POST(req: NextRequest) {
         (m.role === 'user' || m.role === 'assistant') &&
         typeof m.content === 'string'
     );
-    const recent = validMessages.slice(-MAX_MESSAGES_KEEP);
+  const recent = messages.slice(-MAX_MESSAGES_KEEP).map((m) => ({
+    id: String(m.id).slice(0, 100),
+    role: m.role,
+    content: String(m.content).slice(0, MAX_MESSAGE_CONTENT),
+    thinking: typeof m.thinking === 'string' ? m.thinking.slice(0, 20_000) : null,
+    thinking_duration_ms:
+      typeof m.thinkingDurationMs === 'number' &&
+      Number.isInteger(m.thinkingDurationMs) &&
+      m.thinkingDurationMs >= 0 &&
+      m.thinkingDurationMs <= 2147483647
+        ? m.thinkingDurationMs
+        : null,
+    tool_calls: Array.isArray(m.toolCalls) ? m.toolCalls.slice(0, 50) : [],
+    battle_candidates: m.battleCandidates ?? null,
+    battle_vote:
+      m.battleVote === 'A' || m.battleVote === 'B' || m.battleVote === 'tie'
+        ? m.battleVote
+        : null,
+  }));
 
-    if (recent.length > 0) {
-      const messageRows = recent.map((m) => ({
-        id: String(m.id).slice(0, 100),
-        session_id: sessionId,
-        role: m.role,
-        content: String(m.content).slice(0, MAX_MESSAGE_CONTENT),
-        thinking: typeof m.thinking === 'string' ? String(m.thinking).slice(0, 20_000) : null,
-        thinking_duration_ms:
-          typeof m.thinkingDurationMs === 'number' ? m.thinkingDurationMs : null,
-        tool_calls: Array.isArray(m.toolCalls) ? m.toolCalls.slice(0, 50) : [],
-        battle_candidates: m.battleCandidates ?? null,
-        battle_vote:
-          m.battleVote === 'A' || m.battleVote === 'B' || m.battleVote === 'tie'
-            ? m.battleVote
-            : null,
-      }));
-
-      const messagesRes = await fetch(`${cfg.url}/rest/v1/agent_messages?on_conflict=id`, {
-        method: 'POST',
-        headers: { ...headers, Prefer: 'resolution=merge-duplicates,return=minimal' },
-        body: JSON.stringify(messageRows),
-        signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
-      });
-      if (!messagesRes.ok) {
-        const errText = await messagesRes.text();
-        return upstreamErrorResponse(messagesRes.status, errText, 'messages-upsert-failed');
-      }
-      syncedMessages = messageRows.length;
-    }
-
-    // Prune: keep only the ids we just upserted.
-    if (validMessages.length > MAX_MESSAGES_KEEP && recent.length > 0) {
-      const keepIds = recent
-        .map((m) => `"${String(m.id).slice(0, 100).replace(/"/g, '')}"`)
-        .join(',');
-      const pruneRes = await fetch(
-        `${cfg.url}/rest/v1/agent_messages?session_id=eq.${encodeURIComponent(
-          sessionId
-        )}&id=not.in.(${keepIds})`,
-        {
-          method: 'DELETE',
-          headers: { ...headers, Prefer: 'return=representation' },
-          signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
-        }
+  try {
+    const res = await fetch(`${cfg.url}/rest/v1/rpc/sync_owned_session`, {
+      method: 'POST',
+      headers: buildHeaders(cfg.serviceKey),
+      body: JSON.stringify({
+        p_action: action,
+        p_user_id: userId,
+        p_owner_token: ownerToken,
+        p_session: {
+          id: sessionId,
+          title: String(input.title || 'Agent Session').slice(0, 200),
+          mode: input.mode === 'battle' || input.mode === 'direct' ? input.mode : 'agent',
+          model_id: String(input.modelId || 'auto').slice(0, 100),
+          repo: String(input.repo || 'celiaelazamey-arch/celasay').slice(0, 200),
+          branch: String(input.branch || 'main').slice(0, 200),
+        },
+        p_files: files,
+        p_messages: recent,
+        p_prune: messages.length > MAX_MESSAGES_KEEP,
+      }),
+      signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+    });
+    if (!res.ok) {
+      return NextResponse.json(
+        { ok: false, error: 'supabase-sync-failed', hint: 'Ensure supabase/migrations/20261204000000_atomic_session_sync.sql is applied.' },
+        { status: 502 }
       );
-      if (pruneRes.ok) {
-        try {
-          const deleted = await pruneRes.json();
-          prunedMessages = Array.isArray(deleted) ? deleted.length : 0;
-        } catch {
-          prunedMessages = 0;
-        }
-      }
     }
-
+    const result = (await res.json()) as { ok?: boolean; error?: string; claimed?: boolean };
+    if (result?.error === 'forbidden') {
+      return NextResponse.json({ ok: false, error: 'owner-mismatch' }, { status: 403 });
+    }
+    if (result?.error === 'not-found') {
+      return NextResponse.json({ ok: false, error: 'session-not-found' }, { status: 404 });
+    }
+    if (result?.ok !== true) {
+      return NextResponse.json({ ok: false, error: 'supabase-invalid-response' }, { status: 502 });
+    }
     return NextResponse.json({
-      ok: true,
+      ...result,
+      sessionId,
       syncedAt: new Date().toISOString(),
-      counts: {
-        files: syncedFiles,
-        messages: syncedMessages,
-        prunedOlderMessages: prunedMessages,
-      },
-      projectRef: SUPABASE_PROJECT_REF,
+      projectRef: cfg.projectRef,
     });
   } catch {
-    return NextResponse.json(
-      {
-        ok: false,
-        error: 'supabase-unreachable',
-        detail: 'Network error or timeout while contacting PostgREST.',
-        syncedAt: new Date().toISOString(),
-        projectRef: SUPABASE_PROJECT_REF,
-      },
-      { status: 502 }
-    );
+    return NextResponse.json({ ok: false, error: 'supabase-unreachable' }, { status: 502 });
   }
 }

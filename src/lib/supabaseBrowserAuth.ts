@@ -1,3 +1,5 @@
+import { DEFAULT_SUPABASE_URL } from '@/lib/supabaseConfig';
+
 export interface BrowserAuthUser {
   id: string;
   email?: string;
@@ -12,7 +14,6 @@ export interface BrowserAuthSession {
 
 const AUTH_STORAGE_KEY = 'celasay_auth_session_v1';
 const AUTH_REQUEST_TIMEOUT_MS = 8000;
-const DEFAULT_SUPABASE_URL = 'https://fjvwinhmqrgpegcpkwwb.supabase.co';
 
 export function getPublicSupabaseConfig() {
   const url =
