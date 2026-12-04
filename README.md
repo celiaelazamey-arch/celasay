@@ -77,7 +77,7 @@ npm run build      # بناء إنتاجي
 npm run start      # تشغيل البناء
 npm run lint       # ESLint (next/core-web-vitals)
 npm run typecheck  # tsc --noEmit
-npm test           # Vitest (82 اختباراً: bundler، محرك، حد معدل، دوال مساحة العمل، المصادقة وإلزام الدخول)
+npm test           # Vitest (87 اختباراً: bundler، محرك، حد معدل، دوال مساحة العمل، المصادقة وإلزام الدخول)
 ```
 
 يوجد CI (`.github/workflows/ci.yml`) يشغّل lint + typecheck + tests + build على كل push وPR.
@@ -129,4 +129,4 @@ supabase/config.jsonc         # إعدادات Supabase CLI
 
 ## English summary
 
-An Arena-style autonomous agent workspace (Next.js 15, TS strict, Tailwind). **Sign-in is mandatory:** signed-out visitors only get the sign-in screen and every `/api/*` route rejects requests without a valid Supabase access token. **Real:** GitHub public-API integration, external LLM execution (OpenAI/OpenRouter/Gemini with SSRF guards), owner-scoped Supabase persistence via a server gateway, Vercel one-click import, sandboxed live preview. **Clearly-labeled demo:** built-in scripted agent engine, battle mode, leaderboard snapshot, sandbox terminal, and the nine non-live cloud connectors. Security: deny-by-default RLS, no hardcoded keys, rate limiting, no wildcard CORS, input/output sanitization. Verified by ESLint, `tsc --noEmit`, 82 Vitest tests, and CI.
+An Arena-style autonomous agent workspace (Next.js 15, TS strict, Tailwind). **Sign-in is mandatory:** signed-out visitors only get the sign-in screen and every `/api/*` route rejects requests without a valid Supabase access token. **Real:** GitHub public-API integration, external LLM execution (OpenAI/OpenRouter/Gemini with SSRF guards), owner-scoped Supabase persistence via a server gateway, Vercel one-click import, sandboxed live preview. **Clearly-labeled demo:** built-in scripted agent engine, battle mode, leaderboard snapshot, sandbox terminal, and the nine non-live cloud connectors. Security: deny-by-default RLS, no hardcoded keys, rate limiting, no wildcard CORS, input/output sanitization. Verified by ESLint, `tsc --noEmit`, 87 Vitest tests, and CI.

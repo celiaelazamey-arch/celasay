@@ -139,7 +139,36 @@ export async function signUpWithEmail(
   return { session: null, confirmationRequired: true };
 }
 
-export function getOAuthSignInUrl(provider: 'github' | 'google', redirectTo: string): string {
+export type OAuthProvider = 'github' | 'google';
+export const OAUTH_PROVIDERS: readonly OAuthProvider[] = ['github', 'google'];
+
+/**
+ * Asks the Supabase project which OAuth providers are switched on, so the
+ * sign-in form only offers buttons that work. A disabled provider otherwise
+ * sends the visitor to a raw "provider is not enabled" JSON page.
+ *
+ * Returns `null` when the answer is unknown (no key, network error, unexpected
+ * response); callers then keep every button rather than hide a working one.
+ */
+export async function fetchEnabledOAuthProviders(): Promise<OAuthProvider[] | null> {
+  const { url, anonKey } = getPublicSupabaseConfig();
+  if (!anonKey) return null;
+  try {
+    const res = await fetch(`${url}/auth/v1/settings`, {
+      headers: { apikey: anonKey },
+      signal: AbortSignal.timeout(AUTH_REQUEST_TIMEOUT_MS),
+    });
+    if (!res.ok) return null;
+    const data = (await res.json()) as { external?: Record<string, unknown> };
+    if (!data || typeof data.external !== 'object' || data.external === null) return null;
+    const external = data.external;
+    return OAUTH_PROVIDERS.filter((p) => external[p] === true);
+  } catch {
+    return null;
+  }
+}
+
+export function getOAuthSignInUrl(provider: OAuthProvider, redirectTo: string): string {
   const { url } = getPublicSupabaseConfig();
   return `${url}/auth/v1/authorize?provider=${encodeURIComponent(
     provider

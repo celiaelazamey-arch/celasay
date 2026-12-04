@@ -1,11 +1,14 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { X, LogIn, LogOut, Mail, Lock, Loader2, ShieldCheck, Globe } from 'lucide-react';
 import type { Language } from '@/types/arena';
 import {
   BrowserAuthSession,
+  OAUTH_PROVIDERS,
+  fetchEnabledOAuthProviders,
   getOAuthSignInUrl,
+  type OAuthProvider,
   getPublicSupabaseConfig,
   signInWithEmail,
   signOutBrowserSession,
@@ -44,6 +47,22 @@ export default function AuthModal({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  // OAuth buttons to offer. Empty until the project's Auth settings answer,
+  // so a provider that is switched off in Supabase is never clickable.
+  const [oauthProviders, setOauthProviders] = useState<readonly OAuthProvider[]>([]);
+
+  const signedIn = Boolean(session);
+  useEffect(() => {
+    if (!open || signedIn) return;
+    let cancelled = false;
+    void fetchEnabledOAuthProviders().then((enabled) => {
+      // Unknown (null): keep every button rather than hide a working one.
+      if (!cancelled) setOauthProviders(enabled ?? OAUTH_PROVIDERS);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [open, signedIn]);
 
   if (!open) return null;
 
@@ -88,7 +107,7 @@ export default function AuthModal({
     onClose();
   };
 
-  const handleOAuth = (provider: 'github' | 'google') => {
+  const handleOAuth = (provider: OAuthProvider) => {
     if (typeof window === 'undefined') return;
     const redirectTo = window.location.origin;
     window.location.href = getOAuthSignInUrl(provider, redirectTo);
@@ -243,22 +262,24 @@ export default function AuthModal({
                 </button>
               </form>
 
-              <div className="grid grid-cols-2 gap-2 pt-1">
-                <button
-                  type="button"
-                  onClick={() => handleOAuth('github')}
-                  className="px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-xs font-medium text-zinc-700 dark:text-zinc-200 transition"
+              {oauthProviders.length > 0 && (
+                <div
+                  className={`grid gap-2 pt-1 ${
+                    oauthProviders.length > 1 ? 'grid-cols-2' : 'grid-cols-1'
+                  }`}
                 >
-                  GitHub OAuth
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleOAuth('google')}
-                  className="px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-xs font-medium text-zinc-700 dark:text-zinc-200 transition"
-                >
-                  Google OAuth
-                </button>
-              </div>
+                  {oauthProviders.map((provider) => (
+                    <button
+                      key={provider}
+                      type="button"
+                      onClick={() => handleOAuth(provider)}
+                      className="px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-xs font-medium text-zinc-700 dark:text-zinc-200 transition"
+                    >
+                      {provider === 'github' ? 'GitHub OAuth' : 'Google OAuth'}
+                    </button>
+                  ))}
+                </div>
+              )}
 
               <div className="text-center pt-1">
                 <button
