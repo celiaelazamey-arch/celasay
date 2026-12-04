@@ -50,7 +50,7 @@ try {
   const admin = await connect();
   await admin.query(`create role anon; create role authenticated; create role service_role bypassrls;
     create schema auth; create table auth.users (id uuid primary key);`);
-  for (const file of ['20261203000000_init_schema.sql', '20261203000001_add_user_id_auth.sql', '20261204000000_atomic_session_sync.sql']) {
+  for (const file of ['20261203000000_init_schema.sql', '20261203000001_add_user_id_auth.sql', '20261204000000_atomic_session_sync.sql', '20261205000000_message_ordering.sql']) {
     await admin.query(readFileSync(join(root, 'supabase/migrations', file), 'utf8'));
   }
   // Match the privileges normally provided to the Supabase service role.

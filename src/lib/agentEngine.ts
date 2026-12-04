@@ -119,6 +119,7 @@ interface ChatMessagePayload {
 }
 
 const LLM_TIMEOUT_MS = 60_000;
+const MAX_OUTPUT_TOKENS = 8_192;
 const MAX_HISTORY_TURNS = 16;
 const MAX_HISTORY_TURN_CHARS = 4_000;
 const MAX_CONTEXT_FILES = 12;
@@ -376,21 +377,34 @@ export async function runExternalLLM(
   const started = Date.now();
   const linked = createLinkedSignal(LLM_TIMEOUT_MS, options.signal);
   try {
-    const res = await fetch(`${target.baseUrl.replace(/\/+$/, '')}/chat/completions`, {
-      method: 'POST',
-      redirect: 'error',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${target.apiKey}`,
-      },
-      body: JSON.stringify({
-        model: target.upstreamModel,
-        temperature: 0.4,
-        response_format: { type: 'json_object' },
-        messages,
-      }),
-      signal: linked.signal,
-    });
+    const endpoint = `${target.baseUrl.replace(/\/+$/, '')}/chat/completions`;
+    const sendCompletion = (useJsonMode: boolean) =>
+      fetch(endpoint, {
+        method: 'POST',
+        redirect: 'error',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${target.apiKey}`,
+        },
+        body: JSON.stringify({
+          model: target.upstreamModel,
+          temperature: 0.4,
+          max_tokens: MAX_OUTPUT_TOKENS,
+          ...(useJsonMode ? { response_format: { type: 'json_object' } } : {}),
+          messages,
+        }),
+        signal: linked.signal,
+      });
+
+    // Anthropic models via OpenRouter and arbitrary custom baseUrls often
+    // reject response_format: json_object with HTTP 400; only request it when
+    // natively supported, and retry once without it on HTTP 400.
+    const preferJsonMode =
+      !target.isCustomBaseUrl && target.vendor !== 'anthropic';
+    let res = await sendCompletion(preferJsonMode);
+    if (res.status === 400 && preferJsonMode) {
+      res = await sendCompletion(false);
+    }
 
     if (!res.ok) {
       throw new Error(`LLM API (${target.provider}/${target.upstreamModel}) returned HTTP ${res.status}`);
@@ -446,6 +460,7 @@ export async function streamExternalLLM(
       body: JSON.stringify({
         model: target.upstreamModel,
         temperature: 0.5,
+        max_tokens: MAX_OUTPUT_TOKENS,
         stream: true,
         messages,
       }),

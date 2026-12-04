@@ -158,6 +158,7 @@ describe('Supabase gateway isolation (mandatory auth + atomic RPC)', () => {
     );
     expect(res.status).toBe(200);
     expect(fetchMock.mock.calls[1][0]).toContain(`user_id=eq.${TEST_USER.id}`);
+    expect(fetchMock.mock.calls[2][0]).toContain('order=position.asc,created_at.asc');
     const data = await res.json();
     expect(data.session.messages).toHaveLength(1);
     expect(data.session.files.map((f: { path: string }) => f.path)).toEqual(['index.html']);
