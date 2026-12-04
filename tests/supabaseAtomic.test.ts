@@ -16,7 +16,7 @@ const invoke = async (action: string, token: string, id: string, messages: unkno
 beforeAll(async () => {
   db = new PGlite();
   await db.exec('create role anon; create role authenticated; create role service_role; create schema auth; create table auth.users (id uuid primary key);');
-  for (const file of ['20261203000000_init_schema.sql', '20261203000001_add_user_id_auth.sql', '20261204000000_atomic_session_sync.sql', '20261205000000_message_ordering.sql']) {
+  for (const file of ['20261203000000_init_schema.sql', '20261203000001_add_user_id_auth.sql', '20261204000000_atomic_session_sync.sql', '20261205000000_message_ordering.sql', '20261206000000_user_connectors.sql']) {
     await db.exec(readFileSync(`supabase/migrations/${file}`, 'utf8'));
   }
 });
@@ -87,5 +87,13 @@ describe('atomic database isolation', () => {
       { id: 'msg-a-second', position: 1 },
       { id: 'msg-m-third', position: 2 },
     ]);
+  });
+  it('locks down user_connectors with RLS and zero anon/authenticated privileges', async () => {
+    const r = await db.query<{ rls: boolean; anon: boolean; auth: boolean; svc: boolean }>(`select
+      (select relrowsecurity from pg_class where oid = 'public.user_connectors'::regclass) as rls,
+      has_table_privilege('anon', 'public.user_connectors', 'select,insert,update,delete') as anon,
+      has_table_privilege('authenticated', 'public.user_connectors', 'select,insert,update,delete') as auth,
+      has_table_privilege('service_role', 'public.user_connectors', 'select,insert,update,delete') as svc`);
+    expect(r.rows[0]).toEqual({ rls: true, anon: false, auth: false, svc: true });
   });
 });

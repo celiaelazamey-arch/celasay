@@ -1,0 +1,515 @@
+import { createHash, randomBytes } from 'node:crypto';
+import { buildHeaders } from '@/app/api/supabase/route';
+import { DEFAULT_SUPABASE_URL } from '@/lib/supabaseConfig';
+import {
+  decryptSecret,
+  encryptSecret,
+  isTokenEncryptionConfigured,
+} from '@/lib/tokenEncryption';
+import { sanitizeWorkspacePath } from '@/lib/workspace';
+
+export const GOOGLE_DRIVE_PROVIDER = 'google_drive';
+/** Incremental Consent: app-created & user-selected files only (non-restricted). */
+export const GOOGLE_DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
+export const GOOGLE_DRIVE_OAUTH_SCOPES = `${GOOGLE_DRIVE_SCOPE} https://www.googleapis.com/auth/userinfo.email`;
+export const GOOGLE_DRIVE_WORKSPACE_FOLDER = 'Celasay Arena Workspace';
+
+const GOOGLE_AUTH_URL = 'https://accounts.google.com/o/oauth2/v2/auth';
+const GOOGLE_TOKEN_URL = 'https://oauth2.googleapis.com/token';
+const GOOGLE_USERINFO_URL = 'https://www.googleapis.com/oauth2/v2/userinfo';
+const GOOGLE_REVOKE_URL = 'https://oauth2.googleapis.com/revoke';
+const GOOGLE_DRIVE_API = 'https://www.googleapis.com/drive/v3';
+const GOOGLE_UPLOAD_API = 'https://www.googleapis.com/upload/drive/v3';
+const UPSTREAM_TIMEOUT_MS = 8000;
+
+export interface GoogleDriveConfig {
+  clientId: string;
+  clientSecret: string;
+  supabaseUrl: string;
+  serviceKey: string;
+  configured: boolean;
+}
+
+export function getGoogleDriveConfig(): GoogleDriveConfig {
+  const clientId = (process.env.GOOGLE_CLIENT_ID || '').trim();
+  const clientSecret = (process.env.GOOGLE_CLIENT_SECRET || '').trim();
+  const supabaseUrl = (process.env.NEXT_PUBLIC_SUPABASE_URL || DEFAULT_SUPABASE_URL).replace(/\/+$/, '');
+  const serviceKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+  return {
+    clientId,
+    clientSecret,
+    supabaseUrl,
+    serviceKey,
+    configured: Boolean(
+      clientId && clientSecret && serviceKey && isTokenEncryptionConfigured()
+    ),
+  };
+}
+
+export function isGoogleDriveConfigured(): boolean {
+  return getGoogleDriveConfig().configured;
+}
+
+export function createPkceAndState(): {
+  state: string;
+  codeVerifier: string;
+  codeChallenge: string;
+} {
+  const state = randomBytes(24).toString('base64url');
+  const codeVerifier = randomBytes(32).toString('base64url');
+  const codeChallenge = createHash('sha256').update(codeVerifier, 'ascii').digest('base64url');
+  return { state, codeVerifier, codeChallenge };
+}
+
+export function buildGoogleDriveAuthUrl(params: {
+  clientId: string;
+  redirectUri: string;
+  state: string;
+  codeChallenge: string;
+  loginHint?: string;
+}): string {
+  const url = new URL(GOOGLE_AUTH_URL);
+  url.searchParams.set('client_id', params.clientId);
+  url.searchParams.set('redirect_uri', params.redirectUri);
+  url.searchParams.set('response_type', 'code');
+  url.searchParams.set('scope', GOOGLE_DRIVE_OAUTH_SCOPES);
+  url.searchParams.set('access_type', 'offline');
+  url.searchParams.set('prompt', 'consent');
+  url.searchParams.set('include_granted_scopes', 'true');
+  url.searchParams.set('code_challenge', params.codeChallenge);
+  url.searchParams.set('code_challenge_method', 'S256');
+  url.searchParams.set('state', params.state);
+  if (params.loginHint) {
+    url.searchParams.set('login_hint', params.loginHint);
+  }
+  return url.toString();
+}
+
+export interface GoogleTokenPayload {
+  access_token: string;
+  refresh_token?: string;
+  expires_in?: number;
+  scope?: string;
+}
+
+export async function exchangeGoogleDriveCode(params: {
+  code: string;
+  codeVerifier: string;
+  redirectUri: string;
+}): Promise<GoogleTokenPayload> {
+  const cfg = getGoogleDriveConfig();
+  const body = new URLSearchParams({
+    client_id: cfg.clientId,
+    client_secret: cfg.clientSecret,
+    code: params.code,
+    code_verifier: params.codeVerifier,
+    redirect_uri: params.redirectUri,
+    grant_type: 'authorization_code',
+  });
+  const res = await fetch(GOOGLE_TOKEN_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: body.toString(),
+    signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+    redirect: 'error',
+  });
+  const data = (await res.json().catch(() => null)) as
+    | (GoogleTokenPayload & { error?: string; error_description?: string })
+    | null;
+  if (!res.ok || !data?.access_token) {
+    throw new Error(data?.error_description || data?.error || `token-exchange-${res.status}`);
+  }
+  return data;
+}
+
+export async function refreshGoogleDriveToken(refreshToken: string): Promise<GoogleTokenPayload> {
+  const cfg = getGoogleDriveConfig();
+  const body = new URLSearchParams({
+    client_id: cfg.clientId,
+    client_secret: cfg.clientSecret,
+    refresh_token: refreshToken,
+    grant_type: 'refresh_token',
+  });
+  const res = await fetch(GOOGLE_TOKEN_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: body.toString(),
+    signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+    redirect: 'error',
+  });
+  const data = (await res.json().catch(() => null)) as
+    | (GoogleTokenPayload & { error?: string; error_description?: string })
+    | null;
+  if (!res.ok || !data?.access_token) {
+    throw new Error(data?.error_description || data?.error || `token-refresh-${res.status}`);
+  }
+  return data;
+}
+
+export async function fetchGoogleUserEmail(accessToken: string): Promise<string | null> {
+  try {
+    const res = await fetch(GOOGLE_USERINFO_URL, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+      signal: AbortSignal.timeout(4000),
+      redirect: 'error',
+    });
+    if (!res.ok) return null;
+    const data = (await res.json()) as { email?: string };
+    return typeof data?.email === 'string' ? data.email : null;
+  } catch {
+    return null;
+  }
+}
+
+export interface StoredConnectorRecord {
+  user_id: string;
+  provider: string;
+  account_email: string | null;
+  scope: string;
+  encrypted_refresh_token: string;
+  encrypted_access_token: string | null;
+  access_token_expires_at: string | null;
+  drive_folder_id: string | null;
+  updated_at: string;
+}
+
+export async function getDriveConnectorRecord(
+  userId: string
+): Promise<StoredConnectorRecord | null> {
+  const cfg = getGoogleDriveConfig();
+  if (!cfg.serviceKey) return null;
+  const res = await fetch(
+    `${cfg.supabaseUrl}/rest/v1/user_connectors?select=user_id,provider,account_email,scope,encrypted_refresh_token,encrypted_access_token,access_token_expires_at,drive_folder_id,updated_at&user_id=eq.${encodeURIComponent(
+      userId
+    )}&provider=eq.${GOOGLE_DRIVE_PROVIDER}&limit=1`,
+    {
+      headers: buildHeaders(cfg.serviceKey),
+      cache: 'no-store',
+      redirect: 'error',
+      signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+    }
+  );
+  if (!res.ok) {
+    throw new Error(`supabase-read-${res.status}`);
+  }
+  const rows = (await res.json()) as StoredConnectorRecord[];
+  return Array.isArray(rows) && rows.length > 0 ? rows[0] : null;
+}
+
+export async function upsertDriveConnectorRecord(params: {
+  userId: string;
+  accountEmail?: string | null;
+  scope: string;
+  refreshToken: string;
+  accessToken: string;
+  expiresInSec?: number;
+  driveFolderId?: string | null;
+}): Promise<void> {
+  const cfg = getGoogleDriveConfig();
+  if (!cfg.serviceKey) throw new Error('supabase-not-configured');
+
+  const expiresAt = new Date(
+    Date.now() + Math.max(60, (params.expiresInSec || 3600) - 60) * 1000
+  ).toISOString();
+
+  const row = {
+    user_id: params.userId,
+    provider: GOOGLE_DRIVE_PROVIDER,
+    account_email: params.accountEmail ?? null,
+    scope: params.scope,
+    encrypted_refresh_token: encryptSecret(params.refreshToken),
+    encrypted_access_token: encryptSecret(params.accessToken),
+    access_token_expires_at: expiresAt,
+    ...(params.driveFolderId !== undefined ? { drive_folder_id: params.driveFolderId } : {}),
+    updated_at: new Date().toISOString(),
+  };
+
+  const res = await fetch(
+    `${cfg.supabaseUrl}/rest/v1/user_connectors?on_conflict=user_id,provider`,
+    {
+      method: 'POST',
+      headers: {
+        ...buildHeaders(cfg.serviceKey),
+        Prefer: 'resolution=merge-duplicates,return=minimal',
+      },
+      body: JSON.stringify(row),
+      redirect: 'error',
+      signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+    }
+  );
+  if (!res.ok) {
+    throw new Error(`supabase-write-${res.status}`);
+  }
+}
+
+export async function updateDriveFolderCache(
+  userId: string,
+  folderId: string
+): Promise<void> {
+  const cfg = getGoogleDriveConfig();
+  if (!cfg.serviceKey) return;
+  await fetch(
+    `${cfg.supabaseUrl}/rest/v1/user_connectors?user_id=eq.${encodeURIComponent(
+      userId
+    )}&provider=eq.${GOOGLE_DRIVE_PROVIDER}`,
+    {
+      method: 'PATCH',
+      headers: buildHeaders(cfg.serviceKey),
+      body: JSON.stringify({
+        drive_folder_id: folderId,
+        updated_at: new Date().toISOString(),
+      }),
+      redirect: 'error',
+      signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+    }
+  ).catch(() => {});
+}
+
+export async function deleteDriveConnectorRecord(userId: string): Promise<void> {
+  const cfg = getGoogleDriveConfig();
+  if (!cfg.serviceKey) return;
+
+  try {
+    const existing = await getDriveConnectorRecord(userId);
+    if (existing?.encrypted_refresh_token && isTokenEncryptionConfigured()) {
+      const refresh = decryptSecret(existing.encrypted_refresh_token);
+      await fetch(
+        `${GOOGLE_REVOKE_URL}?token=${encodeURIComponent(refresh)}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          signal: AbortSignal.timeout(4000),
+          redirect: 'error',
+        }
+      ).catch(() => {});
+    }
+  } catch {
+    // Best-effort token revocation; always remove local row.
+  }
+
+  const res = await fetch(
+    `${cfg.supabaseUrl}/rest/v1/user_connectors?user_id=eq.${encodeURIComponent(
+      userId
+    )}&provider=eq.${GOOGLE_DRIVE_PROVIDER}`,
+    {
+      method: 'DELETE',
+      headers: buildHeaders(cfg.serviceKey),
+      redirect: 'error',
+      signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+    }
+  );
+  if (!res.ok) {
+    throw new Error(`supabase-delete-${res.status}`);
+  }
+}
+
+export async function resolveValidDriveAccessToken(
+  userId: string
+): Promise<{ accessToken: string; record: StoredConnectorRecord } | null> {
+  const record = await getDriveConnectorRecord(userId);
+  if (!record) return null;
+
+  if (
+    record.encrypted_access_token &&
+    record.access_token_expires_at &&
+    new Date(record.access_token_expires_at).getTime() > Date.now() + 60_000
+  ) {
+    try {
+      return { accessToken: decryptSecret(record.encrypted_access_token), record };
+    } catch {
+      // Fall through to refresh token exchange.
+    }
+  }
+
+  const refreshToken = decryptSecret(record.encrypted_refresh_token);
+  const refreshed = await refreshGoogleDriveToken(refreshToken);
+  const nextRefresh = refreshed.refresh_token || refreshToken;
+  await upsertDriveConnectorRecord({
+    userId,
+    accountEmail: record.account_email,
+    scope: refreshed.scope || record.scope,
+    refreshToken: nextRefresh,
+    accessToken: refreshed.access_token,
+    expiresInSec: refreshed.expires_in,
+    driveFolderId: record.drive_folder_id,
+  });
+
+  return { accessToken: refreshed.access_token, record };
+}
+
+export interface DriveFileSummary {
+  id: string;
+  name: string;
+  mimeType: string;
+  modifiedTime?: string;
+  webViewLink?: string;
+}
+
+export async function ensureWorkspaceFolder(
+  accessToken: string,
+  cachedFolderId?: string | null
+): Promise<{ id: string; webViewLink: string }> {
+  if (cachedFolderId) {
+    const check = await fetch(
+      `${GOOGLE_DRIVE_API}/files/${encodeURIComponent(
+        cachedFolderId
+      )}?fields=id,trashed,webViewLink`,
+      {
+        headers: { Authorization: `Bearer ${accessToken}` },
+        signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+        redirect: 'error',
+      }
+    ).catch(() => null);
+    if (check?.ok) {
+      const f = (await check.json()) as { id?: string; trashed?: boolean; webViewLink?: string };
+      if (f.id && !f.trashed) {
+        return {
+          id: f.id,
+          webViewLink:
+            f.webViewLink || `https://drive.google.com/drive/folders/${encodeURIComponent(f.id)}`,
+        };
+      }
+    }
+  }
+
+  const q = `name = '${GOOGLE_DRIVE_WORKSPACE_FOLDER}' and mimeType = 'application/vnd.google-apps.folder' and trashed = false`;
+  const searchRes = await fetch(
+    `${GOOGLE_DRIVE_API}/files?q=${encodeURIComponent(q)}&fields=files(id,webViewLink)&pageSize=1`,
+    {
+      headers: { Authorization: `Bearer ${accessToken}` },
+      signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+      redirect: 'error',
+    }
+  );
+  if (searchRes.ok) {
+    const data = (await searchRes.json()) as {
+      files?: { id: string; webViewLink?: string }[];
+    };
+    const found = data.files?.[0];
+    if (found?.id) {
+      return {
+        id: found.id,
+        webViewLink:
+          found.webViewLink ||
+          `https://drive.google.com/drive/folders/${encodeURIComponent(found.id)}`,
+      };
+    }
+  }
+
+  const createRes = await fetch(`${GOOGLE_DRIVE_API}/files?fields=id,webViewLink`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      name: GOOGLE_DRIVE_WORKSPACE_FOLDER,
+      mimeType: 'application/vnd.google-apps.folder',
+    }),
+    signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+    redirect: 'error',
+  });
+  if (!createRes.ok) {
+    throw new Error(`drive-folder-create-${createRes.status}`);
+  }
+  const created = (await createRes.json()) as { id: string; webViewLink?: string };
+  return {
+    id: created.id,
+    webViewLink:
+      created.webViewLink ||
+      `https://drive.google.com/drive/folders/${encodeURIComponent(created.id)}`,
+  };
+}
+
+export async function listDriveWorkspaceFiles(
+  accessToken: string,
+  folderId: string
+): Promise<DriveFileSummary[]> {
+  const safeFolder = folderId.replace(/[^a-zA-Z0-9_-]/g, '');
+  if (!safeFolder) return [];
+  const q = `'${safeFolder}' in parents and trashed = false`;
+  const res = await fetch(
+    `${GOOGLE_DRIVE_API}/files?q=${encodeURIComponent(
+      q
+    )}&fields=files(id,name,mimeType,modifiedTime,webViewLink)&orderBy=modifiedTime desc&pageSize=30`,
+    {
+      headers: { Authorization: `Bearer ${accessToken}` },
+      signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+      redirect: 'error',
+    }
+  );
+  if (!res.ok) {
+    throw new Error(`drive-list-${res.status}`);
+  }
+  const data = (await res.json()) as { files?: DriveFileSummary[] };
+  return Array.isArray(data.files) ? data.files : [];
+}
+
+function contentTypeForPath(path: string): string {
+  if (/\.html?$/i.test(path)) return 'text/html; charset=utf-8';
+  if (/\.css$/i.test(path)) return 'text/css; charset=utf-8';
+  if (/\.(?:js|mjs|cjs|ts|tsx|jsx)$/i.test(path)) return 'text/javascript; charset=utf-8';
+  if (/\.json$/i.test(path)) return 'application/json; charset=utf-8';
+  if (/\.md$/i.test(path)) return 'text/markdown; charset=utf-8';
+  return 'text/plain; charset=utf-8';
+}
+
+export async function syncWorkspaceFilesToDrive(
+  accessToken: string,
+  folderId: string,
+  files: { path: string; content: string }[]
+): Promise<DriveFileSummary[]> {
+  const sanitized = files
+    .map((f) => {
+      const cleanPath = sanitizeWorkspacePath(f.path);
+      if (!cleanPath) return null;
+      return { path: cleanPath, content: f.content.slice(0, 300_000) };
+    })
+    .filter((f): f is { path: string; content: string } => f !== null)
+    .slice(0, 50);
+
+  const existing = await listDriveWorkspaceFiles(accessToken, folderId);
+  const existingByName = new Map(existing.map((f) => [f.name, f.id]));
+  const synced: DriveFileSummary[] = [];
+
+  for (const file of sanitized) {
+    const existingId = existingByName.get(file.path);
+    const boundary = `celasay_${randomBytes(12).toString('hex')}`;
+    const metadata = existingId
+      ? { name: file.path }
+      : { name: file.path, parents: [folderId] };
+    const multipartBody = [
+      `--${boundary}`,
+      'Content-Type: application/json; charset=UTF-8',
+      '',
+      JSON.stringify(metadata),
+      `--${boundary}`,
+      `Content-Type: ${contentTypeForPath(file.path)}`,
+      '',
+      file.content,
+      `--${boundary}--`,
+    ].join('\r\n');
+
+    const endpoint = existingId
+      ? `${GOOGLE_UPLOAD_API}/files/${encodeURIComponent(existingId)}?uploadType=multipart&fields=id,name,mimeType,modifiedTime,webViewLink`
+      : `${GOOGLE_UPLOAD_API}/files?uploadType=multipart&fields=id,name,mimeType,modifiedTime,webViewLink`;
+
+    const res = await fetch(endpoint, {
+      method: existingId ? 'PATCH' : 'POST',
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        'Content-Type': `multipart/related; boundary=${boundary}`,
+      },
+      body: multipartBody,
+      signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+      redirect: 'error',
+    });
+    if (!res.ok) {
+      throw new Error(`drive-upload-${res.status}`);
+    }
+    const uploaded = (await res.json()) as DriveFileSummary;
+    synced.push(uploaded);
+  }
+
+  return synced;
+}

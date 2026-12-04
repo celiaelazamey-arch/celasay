@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { isDistributedRateLimitConfigured } from '@/lib/rateLimit';
+import { isGoogleDriveConfigured } from '@/lib/googleDriveConnector';
 
 export const dynamic = 'force-dynamic';
 
@@ -28,6 +29,7 @@ export async function GET() {
         supabaseSyncConfigured: Boolean((process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim()),
         distributedRateLimit: isDistributedRateLimitConfigured(),
         vercelApiConfigured: Boolean((process.env.VERCEL_TOKEN || '').trim()),
+        googleDriveConnectorConfigured: isGoogleDriveConfigured(),
         liveLlmProviders: providers,
       },
     },
