@@ -35,7 +35,7 @@ export function buildRepoHealthTemplates(): PreviewTemplates {
       </div>
       <div class="card">
         <h3>2. تكامل قاعدة البيانات (Supabase)</h3>
-        <p>مخطط الجداول <code>supabase/schema.sql</code> جاهز لحفظ الجلسات والملفات والتصويتات.</p>
+        <p>مخطط الجداول <code>supabase/migrations</code> جاهز لحفظ الجلسات والملفات والتصويتات.</p>
         <span class="ok">✓ جاهز للتنفيذ</span>
       </div>
       <div class="card">

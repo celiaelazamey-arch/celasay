@@ -54,10 +54,16 @@ npm run dev        # http://localhost:3000
 
 ### تهيئة Supabase (مرة واحدة)
 
-نفّذ `supabase/schema.sql` في SQL Editor لمشروعك — الملف idempotent: يضيف عمود `owner_token`، ويسقط السياسات المفتوحة القديمة، ويشدّ الصلاحيات.
+طبّق ملفات `supabase/migrations/` بالترتيب على مشروعك. الملف الأول (`20261203000000_init_schema.sql`) idempotent: ينشئ الجداول، يضيف عمود `owner_token`، يسقط السياسات المفتوحة القديمة، ويشدّ الصلاحيات. الملف الثاني يضيف عمود `user_id` لتسجيل الدخول.
 
 ```
-Supabase Dashboard → SQL Editor → New query → لصق supabase/schema.sql → Run
+# عبر Supabase CLI (مثبّت كاعتماد تطوير)
+npx supabase login
+npx supabase link --project-ref <project-ref>
+npx supabase db push --remote
+
+# أو يدويًا
+Supabase Dashboard → SQL Editor → New query → لصق كل ملف بالترتيب → Run
 ```
 
 ---
@@ -98,7 +104,8 @@ src/
 ├── components/               # Sidebar, AgentChatPanel, WorkspaceStudio, …
 ├── data/arenaData.ts         # بيانات ثابتة (نماذج،موصلات، لوحة صدارة)
 └── types/arena.ts            # أنواع TypeScript
-supabase/schema.sql           # مخطط قاعدة البيانات + نموذج الأمان
+supabase/migrations/          # مخطط قاعدة البيانات + نموذج الأمان (ملفات ترحيل)
+supabase/config.jsonc         # إعدادات Supabase CLI
 ```
 
 ---

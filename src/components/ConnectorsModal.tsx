@@ -152,8 +152,8 @@ export default function ConnectorsModal({
         setSyncError(
           data?.error === 'supabase-not-configured'
             ? lang === 'ar'
-              ? 'المزامنة غير مهيأة: أضف SUPABASE_SERVICE_ROLE_KEY في بيئة الخادم ونفّذ supabase/schema.sql'
-              : 'Sync not configured: add SUPABASE_SERVICE_ROLE_KEY to the server environment and run supabase/schema.sql'
+              ? 'المزامنة غير مهيأة: أضف SUPABASE_SERVICE_ROLE_KEY في بيئة الخادم وطبّق ملفات supabase/migrations'
+              : 'Sync not configured: add SUPABASE_SERVICE_ROLE_KEY to the server environment and apply the SQL files in supabase/migrations'
             : lang === 'ar'
             ? `فشلت المزامنة: ${data?.error || `HTTP ${res.status}`}`
             : `Sync failed: ${data?.error || `HTTP ${res.status}`}`

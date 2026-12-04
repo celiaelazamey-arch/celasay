@@ -11,7 +11,7 @@ import {
  * Security model (post-audit):
  * - The database is reachable ONLY from this route, using SUPABASE_SERVICE_ROLE_KEY
  *   from the environment. No key is hardcoded in the repository anymore.
- * - RLS policies for anon/authenticated are removed in supabase/schema.sql
+ * - RLS policies for anon/authenticated are removed in supabase/migrations
  *   (deny-by-default defense in depth).
  * - Every browser gets an opaque `ownerToken`; rows are scoped to it and
  *   ownership is verified before any write, so one client can never read or
@@ -51,7 +51,7 @@ function notConfiguredResponse() {
       liveReachable: false,
       ok: false,
       error: 'supabase-not-configured',
-      hint: 'Set SUPABASE_SERVICE_ROLE_KEY in the server environment (Vercel → Project → Settings → Environment Variables), then run supabase/schema.sql.',
+      hint: 'Set SUPABASE_SERVICE_ROLE_KEY in the server environment (Vercel → Project → Settings → Environment Variables), then apply the SQL files in supabase/migrations.',
       projectRef: SUPABASE_PROJECT_REF,
       tables: SUPABASE_TABLES,
       sessions: [],
