@@ -1,5 +1,5 @@
 -- Supabase Schema for Celasay · Arena Agent Mode
--- Project Ref: yqzhgogmtscoqejuxplv (supabase-aero-cable)
+-- Project Ref: fjvwinhmqrgpegcpkwwb
 --
 -- SECURITY MODEL (post-audit):
 --   The database is reachable ONLY from the server-side gateway route

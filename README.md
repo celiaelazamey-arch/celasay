@@ -48,6 +48,7 @@ npm run dev        # http://localhost:3000
 |---|---|---|
 | `SUPABASE_SERVICE_ROLE_KEY` | للمزامنة السحابية | مفتاح الخدمة (خادم فقط) — بدونه يعرض التطبيق «غير متصل» بصدق |
 | `NEXT_PUBLIC_SUPABASE_URL` | اختياري | افتراضيه يبني من project ref |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | لتسجيل الدخول | المفتاح العام للمتصفح (`sb_publishable_...`)؛ يُقبل أيضًا الاسم القديم `NEXT_PUBLIC_SUPABASE_ANON_KEY` |
 | `OPENROUTER_API_KEY` / `OPENAI_API_KEY` | اختياري | تشغيل المحرك الخارجي لمستخدمي «builtin» |
 | `VERCEL_TOKEN` | اختياري | استدعاءات Vercel API المباشرة |
 
@@ -110,7 +111,7 @@ supabase/schema.sql           # مخطط قاعدة البيانات + نموذ�
 |---|---|
 | GitHub Repository | `https://github.com/celiaelazamey-arch/celasay` |
 | Vercel Production | `https://celasay.vercel.app` |
-| Supabase Project | `yqzhgogmtscoqejuxplv` |
+| Supabase Project | `fjvwinhmqrgpegcpkwwb` |
 | Notion Hub | `https://app.notion.com/p/Celasay-Arena-Agent-Hub-42bf7e409712813b9ca8e09e2f16d25f` |
 | Google Drive Folder | `https://drive.google.com/drive/folders/1y8nFV2qckekaqpzeeM9PxpgLz1IuYhZK` |
 | Linear CEL-12 | `https://linear.app/celia-s/issue/CEL-12` |
