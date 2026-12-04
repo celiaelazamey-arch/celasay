@@ -7,6 +7,11 @@ import WorkspaceStudio from '@/components/WorkspaceStudio';
 import LeaderboardView from '@/components/LeaderboardView';
 import ConnectorsModal from '@/components/ConnectorsModal';
 import SettingsModal from '@/components/SettingsModal';
+import AuthModal from '@/components/AuthModal';
+import {
+  loadBrowserAuthSession,
+  type BrowserAuthSession,
+} from '@/lib/supabaseBrowserAuth';
 import {
   AgentMode,
   ApiSettings,
@@ -72,6 +77,8 @@ export default function ArenaAgentApp() {
   const [connectors, setConnectors] = useState<ConnectorApp[]>(INITIAL_CONNECTORS);
   const [connectorsModalOpen, setConnectorsModalOpen] = useState(false);
   const [settingsModalOpen, setSettingsModalOpen] = useState(false);
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [authSession, setAuthSession] = useState<BrowserAuthSession | null>(null);
   const [apiSettings, setApiSettings] = useState<ApiSettings>({
     provider: 'builtin',
     apiKey: '',
@@ -161,9 +168,16 @@ export default function ArenaAgentApp() {
     const timer = setTimeout(() => {
       const current = sessionsRef.current.find((s) => s.id === sessionId);
       if (!current) return;
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json',
+        'x-owner-token': ownerToken,
+      };
+      if (authSession?.access_token) {
+        headers['Authorization'] = `Bearer ${authSession.access_token}`;
+      }
       fetch('/api/supabase', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({ session: current, ownerToken }),
       }).catch(() => null);
     }, 1500);
