@@ -11,14 +11,19 @@ export interface BrowserAuthSession {
 }
 
 const AUTH_STORAGE_KEY = 'celasay_auth_session_v1';
-const DEFAULT_SUPABASE_URL = 'https://yqzhgogmtscoqejuxplv.supabase.co';
+const DEFAULT_SUPABASE_URL = 'https://fjvwinhmqrgpegcpkwwb.supabase.co';
 
 export function getPublicSupabaseConfig() {
   const url =
     (typeof process !== 'undefined' && process.env.NEXT_PUBLIC_SUPABASE_URL) ||
     DEFAULT_SUPABASE_URL;
+  // Accept both names: the legacy "anon" key and the newer "publishable" key
+  // (sb_publishable_...). Both are public, browser-safe client keys.
   const anonKey =
-    (typeof process !== 'undefined' && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) || '';
+    (typeof process !== 'undefined' &&
+      (process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
+        process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY)) ||
+    '';
   return { url, anonKey, configured: Boolean(anonKey) };
 }
 
@@ -62,7 +67,7 @@ export async function signInWithEmail(
 ): Promise<BrowserAuthSession> {
   const { url, anonKey } = getPublicSupabaseConfig();
   if (!anonKey) {
-    throw new Error('NEXT_PUBLIC_SUPABASE_ANON_KEY is not configured');
+    throw new Error('NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY (or NEXT_PUBLIC_SUPABASE_ANON_KEY) is not configured');
   }
   const res = await fetch(`${url}/auth/v1/token?grant_type=password`, {
     method: 'POST',
@@ -99,7 +104,7 @@ export async function signUpWithEmail(
 ): Promise<{ session: BrowserAuthSession | null; confirmationRequired: boolean }> {
   const { url, anonKey } = getPublicSupabaseConfig();
   if (!anonKey) {
-    throw new Error('NEXT_PUBLIC_SUPABASE_ANON_KEY is not configured');
+    throw new Error('NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY (or NEXT_PUBLIC_SUPABASE_ANON_KEY) is not configured');
   }
   const res = await fetch(`${url}/auth/v1/signup`, {
     method: 'POST',

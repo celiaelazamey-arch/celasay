@@ -102,8 +102,8 @@ export default function AuthModal({
           {!configured && (
             <div className="rounded-xl bg-amber-500/10 border border-amber-500/30 p-3 text-xs text-amber-600 dark:text-amber-400">
               {lang === 'ar'
-                ? 'مفتاح العميل العام NEXT_PUBLIC_SUPABASE_ANON_KEY غير مضبوط في البيئة.'
-                : 'NEXT_PUBLIC_SUPABASE_ANON_KEY is not configured in this environment.'}
+                ? 'مفتاح العميل العام NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY (أو NEXT_PUBLIC_SUPABASE_ANON_KEY) غير مضبوط في البيئة.'
+                : 'NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY (or NEXT_PUBLIC_SUPABASE_ANON_KEY) is not configured in this environment.'}
             </div>
           )}
 

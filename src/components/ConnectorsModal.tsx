@@ -283,7 +283,7 @@ export default function ConnectorsModal({
                 </span>
               </div>
               <div className="text-xs text-zinc-600 dark:text-zinc-300 font-mono">
-                ref: {sbData?.projectRef || 'yqzhgogmtscoqejuxplv'} · tables:
+                ref: {sbData?.projectRef || 'fjvwinhmqrgpegcpkwwb'} · tables:
                 agent_sessions, agent_messages, workspace_files ·{' '}
                 {sbData?.liveReachable
                   ? `${sbData?.sessions?.length ?? 0} cloud session(s)`
@@ -321,7 +321,7 @@ export default function ConnectorsModal({
               </button>
 
               <a
-                href="https://supabase.com/dashboard/project/yqzhgogmtscoqejuxplv/editor"
+                href="https://supabase.com/dashboard/project/fjvwinhmqrgpegcpkwwb/editor"
                 target="_blank"
                 rel="noreferrer"
                 className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-zinc-900 dark:bg-zinc-800 hover:bg-zinc-700 text-white text-xs font-semibold transition"

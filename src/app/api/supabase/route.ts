@@ -18,7 +18,7 @@ import {
  *   overwrite another client's session.
  */
 
-const SUPABASE_PROJECT_REF = 'yqzhgogmtscoqejuxplv';
+const SUPABASE_PROJECT_REF = 'fjvwinhmqrgpegcpkwwb';
 const SUPABASE_TABLES = ['agent_sessions', 'agent_messages', 'workspace_files'];
 
 const MAX_FILES_PER_SYNC = 100;
