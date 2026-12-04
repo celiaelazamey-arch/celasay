@@ -83,6 +83,10 @@ export default function ArenaAgentApp() {
   const [settingsModalOpen, setSettingsModalOpen] = useState(false);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [authUser, setAuthUser] = useState<BrowserAuthUser | null>(null);
+  const [connectorNotice, setConnectorNotice] = useState<{
+    kind: 'success' | 'error';
+    message: string;
+  } | null>(null);
   // False until the stored / callback session has been looked at, so neither
   // the app nor the sign-in screen flashes before we know who the visitor is.
   const [authChecked, setAuthChecked] = useState(false);
@@ -137,6 +141,32 @@ export default function ArenaAgentApp() {
         );
         setAuthError(authErrorParam.slice(0, 300));
         setAuthModalOpen(true);
+      }
+
+      const connectorConnected = params.get('connector_connected');
+      const connectorError = params.get('connector_error');
+      if (connectorConnected || connectorError) {
+        params.delete('connector_connected');
+        params.delete('connector_error');
+        const nextQs = params.toString();
+        window.history.replaceState(
+          null,
+          '',
+          window.location.pathname + (nextQs ? `?${nextQs}` : '') + window.location.hash
+        );
+        if (connectorConnected === 'google_drive') {
+          setConnectorNotice({
+            kind: 'success',
+            message: 'Google Drive connected (drive.file scope).',
+          });
+          setConnectorsModalOpen(true);
+        } else if (connectorError) {
+          setConnectorNotice({
+            kind: 'error',
+            message: connectorError.slice(0, 200),
+          });
+          setConnectorsModalOpen(true);
+        }
       }
 
       if (window.location.hash && /access_token=|error=/.test(window.location.hash)) {
@@ -985,6 +1015,8 @@ export default function ArenaAgentApp() {
         activeSession={activeSession}
         ownerToken={ownerToken}
         authUserId={authUserId}
+        connectorNotice={connectorNotice}
+        onClearNotice={() => setConnectorNotice(null)}
         onClose={() => setConnectorsModalOpen(false)}
         onToggleConnector={(slug) =>
           setConnectors((prev) =>

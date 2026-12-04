@@ -1,0 +1,269 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { NextRequest } from 'next/server';
+import {
+  decryptSecret,
+  encryptSecret,
+  isTokenEncryptionConfigured,
+} from '@/lib/tokenEncryption';
+import {
+  GOOGLE_DRIVE_SCOPE,
+  buildGoogleDriveAuthUrl,
+} from '@/lib/googleDriveConnector';
+import { GET as driveGet, POST as drivePost } from '@/app/api/connectors/google-drive/route';
+import {
+  GDRIVE_OAUTH_COOKIE,
+  GET as driveConnectGet,
+} from '@/app/api/connectors/google-drive/connect/route';
+import { GET as driveCallbackGet } from '@/app/api/connectors/google-drive/callback/route';
+import { TEST_ACCESS_TOKEN, TEST_USER } from './helpers/authStub';
+
+const TEST_KEY_HEX = '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
+
+describe('tokenEncryption (AES-256-GCM)', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('encrypts and decrypts secrets with unique IVs and detects tampering', () => {
+    vi.stubEnv('TOKEN_ENCRYPTION_KEY', TEST_KEY_HEX);
+    expect(isTokenEncryptionConfigured()).toBe(true);
+
+    const c1 = encryptSecret('1//refresh-secret-token');
+    const c2 = encryptSecret('1//refresh-secret-token');
+    expect(c1).not.toBe(c2);
+    expect(c1.startsWith('v1:')).toBe(true);
+    expect(c1).not.toContain('refresh-secret-token');
+    expect(decryptSecret(c1)).toBe('1//refresh-secret-token');
+
+    const parts = c1.split(':');
+    const tampered = `${parts[0]}:${parts[1]}:${parts[2]}:AAAA`;
+    expect(() => decryptSecret(tampered)).toThrow();
+  });
+
+  it('rejects missing or short encryption keys', () => {
+    vi.stubEnv('TOKEN_ENCRYPTION_KEY', 'too-short');
+    expect(isTokenEncryptionConfigured()).toBe(false);
+    expect(() => encryptSecret('abc')).toThrow();
+  });
+});
+
+describe('Google Drive incremental consent connector', () => {
+  beforeEach(() => {
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://yqzhgogmtscoqejuxplv.supabase.co');
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY', 'sb_publishable_test');
+    vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'sb_secret_test');
+    vi.stubEnv('GOOGLE_CLIENT_ID', 'google-client-id.apps.googleusercontent.com');
+    vi.stubEnv('GOOGLE_CLIENT_SECRET', 'google-client-secret');
+    vi.stubEnv('TOKEN_ENCRYPTION_KEY', TEST_KEY_HEX);
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+
+  it('builds OAuth URL requesting only drive.file incremental scope + PKCE S256', () => {
+    const authUrl = new URL(
+      buildGoogleDriveAuthUrl({
+        clientId: 'cid',
+        redirectUri: 'https://celasay.vercel.app/api/connectors/google-drive/callback',
+        state: 'state-123',
+        codeChallenge: 'challenge-xyz',
+      })
+    );
+    const scope = authUrl.searchParams.get('scope') || '';
+    expect(scope).toContain(GOOGLE_DRIVE_SCOPE);
+    expect(scope.split(' ')).not.toContain('https://www.googleapis.com/auth/drive');
+    expect(authUrl.searchParams.get('access_type')).toBe('offline');
+    expect(authUrl.searchParams.get('include_granted_scopes')).toBe('true');
+    expect(authUrl.searchParams.get('code_challenge_method')).toBe('S256');
+  });
+
+  it('fails closed 401 across all Google Drive connector routes when unauthenticated', async () => {
+    const routes = [
+      () => driveGet(new NextRequest('http://localhost/api/connectors/google-drive')),
+      () =>
+        drivePost(
+          new NextRequest('http://localhost/api/connectors/google-drive', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'sync', files: [] }),
+          })
+        ),
+      () =>
+        driveConnectGet(
+          new NextRequest('http://localhost/api/connectors/google-drive/connect')
+        ),
+      () =>
+        driveCallbackGet(
+          new NextRequest('http://localhost/api/connectors/google-drive/callback?code=c&state=s')
+        ),
+    ];
+
+    for (const call of routes) {
+      const res = await call();
+      expect(res.status).toBe(401);
+    }
+  });
+
+  it('connect -> callback exchanges PKCE code, stores AES-GCM encrypted refresh token, and syncs files', async () => {
+    const storedRows: Record<string, unknown>[] = [];
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        if (url.endsWith('/auth/v1/user')) {
+          return Response.json(TEST_USER);
+        }
+        if (url === 'https://oauth2.googleapis.com/token') {
+          return Response.json({
+            access_token: 'goog-access-token',
+            refresh_token: 'goog-refresh-token',
+            expires_in: 3600,
+            scope: GOOGLE_DRIVE_SCOPE,
+          });
+        }
+        if (url === 'https://www.googleapis.com/oauth2/v2/userinfo') {
+          return Response.json({ email: 'drive-owner@example.com' });
+        }
+        if (url.includes('/rest/v1/user_connectors') && init?.method === 'POST') {
+          const parsed = JSON.parse(String(init.body)) as Record<string, unknown>;
+          storedRows.push(parsed);
+          return new Response('', { status: 201 });
+        }
+        if (url.includes('/rest/v1/user_connectors') && (!init?.method || init.method === 'GET')) {
+          return Response.json(storedRows);
+        }
+        if (url.includes('/rest/v1/user_connectors') && init?.method === 'PATCH') {
+          return new Response(null, { status: 204 });
+        }
+        if (url.includes('/rest/v1/user_connectors') && init?.method === 'DELETE') {
+          storedRows.length = 0;
+          return new Response(null, { status: 204 });
+        }
+        if (url.startsWith('https://www.googleapis.com/drive/v3/files') && init?.method === 'POST') {
+          return Response.json({
+            id: 'folder-123',
+            webViewLink: 'https://drive.google.com/drive/folders/folder-123',
+          });
+        }
+        if (url.startsWith('https://www.googleapis.com/drive/v3/files')) {
+          return Response.json({ files: [] });
+        }
+        if (url.startsWith('https://www.googleapis.com/upload/drive/v3/files')) {
+          return Response.json({
+            id: 'file-1',
+            name: 'index.html',
+            mimeType: 'text/html',
+            webViewLink: 'https://drive.google.com/file/d/file-1/view',
+          });
+        }
+        if (url.startsWith('https://oauth2.googleapis.com/revoke')) {
+          return new Response('', { status: 200 });
+        }
+        throw new Error(`Unexpected fetch: ${url}`);
+      })
+    );
+
+    // 1. Start OAuth connect
+    const connectRes = await driveConnectGet(
+      new NextRequest('https://celasay.vercel.app/api/connectors/google-drive/connect', {
+        headers: {
+          Authorization: `Bearer ${TEST_ACCESS_TOKEN}`,
+          'x-forwarded-proto': 'https',
+          'x-forwarded-for': '10.2.0.1',
+        },
+      })
+    );
+    expect(connectRes.status).toBe(307);
+    const redirectLocation = new URL(connectRes.headers.get('location') || '');
+    expect(redirectLocation.hostname).toBe('accounts.google.com');
+    const state = redirectLocation.searchParams.get('state') || '';
+    const oauthCookie = connectRes.cookies.get(GDRIVE_OAUTH_COOKIE)?.value || '';
+    expect(oauthCookie).toBeTruthy();
+
+    // 2. Reject mismatched state (CSRF protection)
+    const badCallback = await driveCallbackGet(
+      new NextRequest(
+        `https://celasay.vercel.app/api/connectors/google-drive/callback?code=abc&state=wrong-state`,
+        {
+          headers: {
+            Authorization: `Bearer ${TEST_ACCESS_TOKEN}`,
+            cookie: `${GDRIVE_OAUTH_COOKIE}=${oauthCookie}`,
+          },
+        }
+      )
+    );
+    expect(badCallback.headers.get('location')).toContain('connector_error=invalid_oauth_state');
+
+    // 3. Valid callback encrypts tokens into user_connectors
+    const goodCallback = await driveCallbackGet(
+      new NextRequest(
+        `https://celasay.vercel.app/api/connectors/google-drive/callback?code=auth-code-1&state=${encodeURIComponent(
+          state
+        )}`,
+        {
+          headers: {
+            Authorization: `Bearer ${TEST_ACCESS_TOKEN}`,
+            cookie: `${GDRIVE_OAUTH_COOKIE}=${oauthCookie}`,
+          },
+        }
+      )
+    );
+    expect(goodCallback.status).toBe(307);
+    expect(goodCallback.headers.get('location')).toContain('connector_connected=google_drive');
+    expect(storedRows).toHaveLength(1);
+    expect(storedRows[0].account_email).toBe('drive-owner@example.com');
+    expect(String(storedRows[0].encrypted_refresh_token)).not.toContain('goog-refresh-token');
+    expect(decryptSecret(String(storedRows[0].encrypted_refresh_token))).toBe('goog-refresh-token');
+
+    // 4. Status route never exposes tokens
+    const statusRes = await driveGet(
+      new NextRequest('https://celasay.vercel.app/api/connectors/google-drive?listFiles=1', {
+        headers: { Authorization: `Bearer ${TEST_ACCESS_TOKEN}`, 'x-forwarded-for': '10.2.0.2' },
+      })
+    );
+    expect(statusRes.status).toBe(200);
+    const statusJson = await statusRes.json();
+    expect(statusJson.connected).toBe(true);
+    expect(statusJson.accountEmail).toBe('drive-owner@example.com');
+    expect(JSON.stringify(statusJson)).not.toContain('goog-refresh-token');
+    expect(JSON.stringify(statusJson)).not.toContain('goog-access-token');
+
+    // 5. Sync workspace files to Google Drive
+    const syncRes = await drivePost(
+      new NextRequest('https://celasay.vercel.app/api/connectors/google-drive', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${TEST_ACCESS_TOKEN}`,
+          'Content-Type': 'application/json',
+          'x-forwarded-for': '10.2.0.3',
+        },
+        body: JSON.stringify({
+          action: 'sync',
+          files: [{ path: 'index.html', content: '<h1>Hello</h1>' }],
+        }),
+      })
+    );
+    expect(syncRes.status).toBe(200);
+    const syncJson = await syncRes.json();
+    expect(syncJson.ok).toBe(true);
+    expect(syncJson.syncedCount).toBe(1);
+
+    // 6. Disconnect revokes & deletes connector row
+    const discRes = await drivePost(
+      new NextRequest('https://celasay.vercel.app/api/connectors/google-drive', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${TEST_ACCESS_TOKEN}`,
+          'Content-Type': 'application/json',
+          'x-forwarded-for': '10.2.0.4',
+        },
+        body: JSON.stringify({ action: 'disconnect' }),
+      })
+    );
+    expect(discRes.status).toBe(200);
+    expect(storedRows).toHaveLength(0);
+  });
+});

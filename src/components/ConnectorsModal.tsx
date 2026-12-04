@@ -13,6 +13,9 @@ import {
   RefreshCw,
   Globe,
   Gauge,
+  HardDrive,
+  UploadCloud,
+  Unlink,
 } from 'lucide-react';
 import { ChatSession, ConnectorApp, Language } from '@/types/arena';
 import { DEFAULT_REPO } from '@/data/arenaData';
@@ -28,6 +31,8 @@ interface ConnectorsModalProps {
   ownerToken: string;
   /** Changes when the user signs in/out, so the cloud status is re-read. */
   authUserId: string | null;
+  connectorNotice?: { kind: 'success' | 'error'; message: string } | null;
+  onClearNotice?: () => void;
   onClose: () => void;
   onToggleConnector: (slug: string) => void;
 }
@@ -48,6 +53,25 @@ interface SupabaseData {
   error?: string;
   hint?: string;
   sessions?: { id: string; title: string }[];
+}
+
+interface GoogleDriveFile {
+  id: string;
+  name: string;
+  mimeType: string;
+  modifiedTime?: string;
+  webViewLink?: string;
+}
+
+interface GoogleDriveData {
+  ok?: boolean;
+  configured?: boolean;
+  connected?: boolean;
+  accountEmail?: string;
+  scope?: string;
+  folderUrl?: string;
+  error?: string;
+  files?: GoogleDriveFile[];
 }
 
 // Lists the cloud sessions of the signed-in account via HttpOnly session cookies.
@@ -72,6 +96,8 @@ export default function ConnectorsModal({
   activeSession,
   ownerToken,
   authUserId,
+  connectorNotice,
+  onClearNotice,
   onClose,
   onToggleConnector,
 }: ConnectorsModalProps) {
@@ -79,9 +105,13 @@ export default function ConnectorsModal({
   const [ghData, setGhData] = useState<GithubData | null>(null);
   const [vercelData, setVercelData] = useState<VercelStatusResponse | null>(null);
   const [sbData, setSbData] = useState<SupabaseData | null>(null);
+  const [driveData, setDriveData] = useState<GoogleDriveData | null>(null);
   const [syncingDb, setSyncingDb] = useState(false);
   const [syncSuccess, setSyncSuccess] = useState(false);
   const [syncError, setSyncError] = useState<string | null>(null);
+  const [syncingDrive, setSyncingDrive] = useState(false);
+  const [driveSuccess, setDriveSuccess] = useState<string | null>(null);
+  const [driveError, setDriveError] = useState<string | null>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
 
   // Accessibility: focus the dialog on open + Escape closes it.
@@ -126,6 +156,14 @@ export default function ConnectorsModal({
         if (d && !cancelled) setSbData(d);
       });
     }
+
+    fetch('/api/connectors/google-drive?listFiles=1', { cache: 'no-store' })
+      .then((r) => r.json())
+      .then((d: GoogleDriveData) => {
+        if (!cancelled) setDriveData(d);
+      })
+      .catch(() => null);
+
     return () => {
       cancelled = true;
     };
@@ -170,6 +208,70 @@ export default function ConnectorsModal({
       );
     } finally {
       setSyncingDb(false);
+    }
+  };
+
+  const handleSyncToDrive = async () => {
+    if (!activeSession || syncingDrive) return;
+    setSyncingDrive(true);
+    setDriveSuccess(null);
+    setDriveError(null);
+    try {
+      const res = await fetch('/api/connectors/google-drive', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'sync',
+          files: activeSession.files.map((f) => ({ path: f.path, content: f.content })),
+        }),
+      });
+      const data = (await res.json().catch(() => null)) as
+        | (GoogleDriveData & { syncedCount?: number })
+        | null;
+      if (res.ok && data?.ok) {
+        setDriveSuccess(
+          lang === 'ar'
+            ? `✓ تمت مزامنة ${data.syncedCount ?? 0} ملف إلى Google Drive`
+            : `✓ Synced ${data.syncedCount ?? 0} file(s) to Google Drive`
+        );
+        setDriveData((prev) => ({
+          ...prev,
+          connected: true,
+          folderUrl: data.folderUrl || prev?.folderUrl,
+          files: data.files || prev?.files,
+        }));
+      } else {
+        setDriveError(data?.error || `HTTP ${res.status}`);
+      }
+    } catch {
+      setDriveError(
+        lang === 'ar' ? 'تعذّر الاتصال بخادم التطبيق' : 'Could not reach the app server'
+      );
+    } finally {
+      setSyncingDrive(false);
+    }
+  };
+
+  const handleDisconnectDrive = async () => {
+    setSyncingDrive(true);
+    setDriveError(null);
+    setDriveSuccess(null);
+    try {
+      const res = await fetch('/api/connectors/google-drive', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'disconnect' }),
+      });
+      if (res.ok) {
+        setDriveData((prev) => ({
+          ...prev,
+          connected: false,
+          accountEmail: undefined,
+          files: [],
+        }));
+      }
+    } finally {
+      setSyncingDrive(false);
     }
   };
 
@@ -361,6 +463,157 @@ export default function ConnectorsModal({
             </div>
           </div>
 
+          {connectorNotice && (
+            <div
+              role="status"
+              className={`rounded-2xl border px-4 py-3 text-xs flex items-center justify-between gap-3 ${
+                connectorNotice.kind === 'success'
+                  ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-400'
+                  : 'border-red-500/40 bg-red-500/10 text-red-400'
+              }`}
+            >
+              <span>{connectorNotice.message}</span>
+              {onClearNotice && (
+                <button
+                  type="button"
+                  onClick={onClearNotice}
+                  className="text-xs font-bold hover:opacity-80"
+                >
+                  ✕
+                </button>
+              )}
+            </div>
+          )}
+
+          {/* 2b. Google Drive Incremental Consent Card (drive.file scope only) */}
+          <div
+            className={`rounded-2xl border p-4 space-y-3 ${
+              driveData?.connected
+                ? 'border-emerald-500/35 bg-emerald-500/[0.05]'
+                : 'border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-[#0f1219]'
+            }`}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div className="space-y-1">
+                <div
+                  className={`flex items-center gap-2 text-xs font-bold ${
+                    driveData?.connected ? 'text-emerald-400' : 'text-zinc-700 dark:text-zinc-200'
+                  }`}
+                >
+                  <HardDrive className="w-3.5 h-3.5" />
+                  <span>
+                    {driveData?.connected
+                      ? lang === 'ar'
+                        ? 'Google Drive — متصل (صلاحية drive.file فقط)'
+                        : 'Google Drive — Connected (drive.file scope only)'
+                      : lang === 'ar'
+                      ? 'Google Drive — تكامل بموافقة تدريجية (drive.file)'
+                      : 'Google Drive — Incremental Consent (drive.file)'}
+                  </span>
+                </div>
+                <div className="text-xs text-zinc-600 dark:text-zinc-400 font-mono">
+                  {driveData?.connected
+                    ? `${driveData.accountEmail || 'Google account'} · ${driveData.files?.length ?? 0} file(s) in Celasay Arena Workspace`
+                    : driveData?.configured === false
+                    ? lang === 'ar'
+                      ? 'غير مهيأ على الخادم: أضف GOOGLE_CLIENT_ID وGOOGLE_CLIENT_SECRET وTOKEN_ENCRYPTION_KEY في Vercel'
+                      : 'Not configured on server: set GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET & TOKEN_ENCRYPTION_KEY'
+                    : lang === 'ar'
+                    ? 'يطلب صلاحية drive.file فقط للملفات التي ينشئها التطبيق (بدون قراءة بقية ملفات Drive)'
+                    : 'Requests drive.file only for app-created files (never reads unrelated Drive files)'}
+                </div>
+                {driveError && (
+                  <div role="alert" className="text-[11px] text-red-400">
+                    ⚠ {driveError}
+                  </div>
+                )}
+                {driveSuccess && (
+                  <div className="text-[11px] text-emerald-400">{driveSuccess}</div>
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {driveData?.connected ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={handleSyncToDrive}
+                      disabled={syncingDrive || !activeSession}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-white text-xs font-semibold transition"
+                    >
+                      <UploadCloud className={`w-3.5 h-3.5 ${syncingDrive ? 'animate-pulse' : ''}`} />
+                      <span>
+                        {lang === 'ar' ? 'مزامنة مساحة العمل إلى Drive' : 'Sync Workspace to Drive'}
+                      </span>
+                    </button>
+                    {driveData.folderUrl && (
+                      <a
+                        href={driveData.folderUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-zinc-900 dark:bg-zinc-800 hover:bg-zinc-700 text-white text-xs font-semibold transition"
+                      >
+                        <span>Drive Folder</span>
+                        <ExternalLink className="w-3 h-3" />
+                      </a>
+                    )}
+                    <button
+                      type="button"
+                      onClick={handleDisconnectDrive}
+                      disabled={syncingDrive}
+                      className="inline-flex items-center gap-1 px-3 py-2 rounded-xl border border-red-500/40 text-red-400 hover:bg-red-500/10 text-xs font-semibold transition"
+                    >
+                      <Unlink className="w-3.5 h-3.5" />
+                      <span>{lang === 'ar' ? 'فصل' : 'Disconnect'}</span>
+                    </button>
+                  </>
+                ) : driveData?.configured === false ? (
+                  <button
+                    type="button"
+                    disabled
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 disabled:opacity-50 text-white text-xs font-semibold"
+                  >
+                    <HardDrive className="w-3.5 h-3.5" />
+                    <span>
+                      {lang === 'ar'
+                        ? 'ربط Google Drive (drive.file)'
+                        : 'Connect Google Drive (drive.file)'}
+                    </span>
+                  </button>
+                ) : (
+                  <a
+                    href="/api/connectors/google-drive/connect"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition"
+                  >
+                    <HardDrive className="w-3.5 h-3.5" />
+                    <span>
+                      {lang === 'ar'
+                        ? 'ربط Google Drive (drive.file)'
+                        : 'Connect Google Drive (drive.file)'}
+                    </span>
+                  </a>
+                )}
+              </div>
+            </div>
+
+            {driveData?.connected && driveData.files && driveData.files.length > 0 && (
+              <div className="flex flex-wrap gap-2 pt-1">
+                {driveData.files.slice(0, 6).map((file) => (
+                  <a
+                    key={file.id}
+                    href={file.webViewLink || `https://drive.google.com/file/d/${encodeURIComponent(file.id)}/view`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white dark:bg-[#141824] border border-zinc-200 dark:border-zinc-800 text-[11px] font-mono text-zinc-700 dark:text-zinc-300 hover:border-emerald-500/50 transition"
+                  >
+                    <span className="truncate max-w-[160px]">{file.name}</span>
+                    <ExternalLink className="w-2.5 h-2.5 shrink-0 text-emerald-400" />
+                  </a>
+                ))}
+              </div>
+            )}
+          </div>
+
           {/* 3. Connected Cloud Apps Grid */}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
             {connectors.map((app) => {
@@ -369,6 +622,8 @@ export default function ConnectorsModal({
                   ? Boolean(sbData?.liveReachable)
                   : app.slug === 'vercel'
                   ? resolveVercelStatus(vercelData, lang).isLive
+                  : app.slug === 'google_drive'
+                  ? Boolean(driveData?.connected)
                   : app.slug === 'github'
                   ? app.connected
                   : false;
