@@ -46,6 +46,8 @@ interface WorkspaceStudioProps {
   onRunTerminalCommand: (cmd: string) => void;
   repoName: string;
   branchName: string;
+  /** Access token of the signed-in user (API routes require it). */
+  getAccessToken: () => Promise<string | null>;
 }
 
 export default function WorkspaceStudio({
@@ -62,6 +64,7 @@ export default function WorkspaceStudio({
   onRunTerminalCommand,
   repoName,
   branchName,
+  getAccessToken,
 }: WorkspaceStudioProps) {
   const t = UI_STRINGS[lang];
   const [viewport, setViewport] = useState<'desktop' | 'tablet' | 'mobile'>('desktop');
@@ -74,11 +77,23 @@ export default function WorkspaceStudio({
   const [githubInfo, setGithubInfo] = useState<GithubSyncInfo | null>(null);
 
   useEffect(() => {
-    fetch(`/api/github?repo=${encodeURIComponent(repoName)}`)
-      .then((r) => r.json())
-      .then((data) => setGithubInfo(data))
-      .catch(() => null);
-  }, [repoName]);
+    let cancelled = false;
+    void (async () => {
+      try {
+        const token = await getAccessToken();
+        const res = await fetch(`/api/github?repo=${encodeURIComponent(repoName)}`, {
+          headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+        });
+        const data = await res.json();
+        if (!cancelled) setGithubInfo(data);
+      } catch {
+        // GitHub info is optional; the studio works without it.
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [repoName, getAccessToken]);
 
   const bundledSrcDoc = useMemo(() => bundlePreviewHtml(files, { errorGuard: true }), [files]);
 

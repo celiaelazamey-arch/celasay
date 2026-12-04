@@ -12,7 +12,7 @@
 |---|---|---|
 | تكامل **GitHub** | ✅ حقيقي | `/api/github` يجلب بيانات المستودع وآخر الـ commits من GitHub API العام، ويفشل بصدق عند التعطل (لا commits وهمية) |
 | **المحرك الخارجي LLM** | ✅ حقيقي | OpenAI / OpenRouter / Gemini + `baseUrl` مخصص (مع حراسة SSRF ومنع المفاتيح الخادمية) — الردود موسومة «LLM خارجي» |
-| **حفظ Supabase** | ✅ حقيقي (يتطلب تهيئة) | عبر بوابة `/api/supabase` بمفتاح الخدمة من متغيرات البيئة، مع ملكية جلسات برمز المتصفح `ownerToken` |
+| **حفظ Supabase** | ✅ حقيقي (يتطلب تهيئة) | عبر بوابة `/api/supabase` بمفتاح الخدمة من متغيرات البيئة؛ الجلسات مملوكة لحساب المستخدم المسجّل (`user_id`) |
 | **Vercel** | ✅ حقيقي (برابط/توكن) | رابط استيراد بنقرة واحدة دائماً؛ استدعاءات API المباشرة تتطلب `VERCEL_TOKEN` — وبدونه يعرض «غير متصل» بصدق |
 | **المعاينة الحية** | ✅ حقيقي | تغليف ملفات مساحة العمل وحقنها في iframe بـ `sandbox` بدون `allow-same-origin` |
 | محرك الوكيل **المدمج** | ⚠️ توضيحي (Demo) | ردود بقوالب مضمّنة واستدعاءات أدوات محاكاة — **موسومة بشارة «محاكاة» في المحادثة** |
@@ -25,8 +25,9 @@
 
 ## نموذج الأمان (بعد المراجعة)
 
+0. **تسجيل الدخول إجباري**: الزائر غير المسجّل يرى شاشة تسجيل الدخول فقط. والأهم أن كل مسارات `/api/*` ترفض أي طلب لا يحمل رمز دخول Supabase صالحاً (401) عبر `src/lib/requireAuth.ts`، فلا تُستخدم مفاتيح الـ LLM ولا بوابة قاعدة البيانات من خارج حساب مسجّل. يتطلب `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (بدونه لا يستطيع أحد الدخول). **ملاحظة:** هذا لا يمنع إنشاء حسابات جديدة؛ لجعل التطبيق خاصاً عطّل «Allow new users to sign up» في إعدادات Supabase Auth.
 1. **قاعدة البيانات**: سياسات RLS مرفوضة افتراضياً (deny-by-default) — لا توجد سياسات anon، والمفاتيح غير مكتوبة في الكود. الوصول الوحيد هو `/api/supabase` بمفتاح الخدمة (server-side).
-2. **ملكية الجلسات**: لكل متصفح `ownerToken` عشوائي؛ البوابة تتحقق من الملكية قبل أي كتابة (403 عند عدم التطابق) وتقصّ الرسائل الأقدم من آخر 50 لتبقى السحابة محدودة الحجم.
+2. **ملكية الجلسات**: كل جلسة مرتبطة بـ `user_id` للحساب المسجّل (الجلسات المجهولة القديمة تُنقل للحساب عند أول مزامنة من نفس المتصفح عبر `ownerToken`)؛ البوابة تتحقق من الملكية قبل أي كتابة (403 عند عدم التطابق) وتقصّ الرسائل الأقدم من آخر 50 لتبقى السحابة محدودة الحجم.
 3. **CORS**: أُلغي `Access-Control-Allow-Origin: *` من كل المسارات؛ ترويسات أمان إضافية (nosniff, Referrer-Policy, Permissions-Policy).
 4. **حدود المعدل**: `/api/agent` ‏15 طلب/دقيقة و`/api/vercel` ‏10/دقيقة (والنشر 3/ساعة) لكل IP — في الذاكرة best-effort لكل نسخة خادم.
 5. **حراسة SSRF**: `baseUrl` مخصص يجب أن يكون HTTPS عاماً؛ عناوين الشبكة الخاصة وروابط cloud-metadata تُرفض، ومفاتيح البيئة لا تُرسل إلا لنقاط الموفّرين المعروفة.
@@ -76,7 +77,7 @@ npm run build      # بناء إنتاجي
 npm run start      # تشغيل البناء
 npm run lint       # ESLint (next/core-web-vitals)
 npm run typecheck  # tsc --noEmit
-npm test           # Vitest (31 اختبار: bundler، محرك، حد معدل، دوال مساحة العمل)
+npm test           # Vitest (87 اختباراً: bundler، محرك، حد معدل، دوال مساحة العمل، المصادقة وإلزام الدخول)
 ```
 
 يوجد CI (`.github/workflows/ci.yml`) يشغّل lint + typecheck + tests + build على كل push وPR.
@@ -128,4 +129,4 @@ supabase/config.jsonc         # إعدادات Supabase CLI
 
 ## English summary
 
-An Arena-style autonomous agent workspace (Next.js 15, TS strict, Tailwind). **Real:** GitHub public-API integration, external LLM execution (OpenAI/OpenRouter/Gemini with SSRF guards), owner-scoped Supabase persistence via a server gateway, Vercel one-click import, sandboxed live preview. **Clearly-labeled demo:** built-in scripted agent engine, battle mode, leaderboard snapshot, sandbox terminal, and the nine non-live cloud connectors. Security: deny-by-default RLS, no hardcoded keys, rate limiting, no wildcard CORS, input/output sanitization. Verified by ESLint, `tsc --noEmit`, 31 Vitest tests, and CI.
+An Arena-style autonomous agent workspace (Next.js 15, TS strict, Tailwind). **Sign-in is mandatory:** signed-out visitors only get the sign-in screen and every `/api/*` route rejects requests without a valid Supabase access token. **Real:** GitHub public-API integration, external LLM execution (OpenAI/OpenRouter/Gemini with SSRF guards), owner-scoped Supabase persistence via a server gateway, Vercel one-click import, sandboxed live preview. **Clearly-labeled demo:** built-in scripted agent engine, battle mode, leaderboard snapshot, sandbox terminal, and the nine non-live cloud connectors. Security: deny-by-default RLS, no hardcoded keys, rate limiting, no wildcard CORS, input/output sanitization. Verified by ESLint, `tsc --noEmit`, 87 Vitest tests, and CI.

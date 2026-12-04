@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { DEFAULT_REPO } from '@/data/arenaData';
 import { clientKey, rateLimit } from '@/lib/rateLimit';
+import { requireUser } from '@/lib/requireAuth';
 
 // GitHub numeric repository id of celiaelazamey-arch/celasay (used for the
 // Vercel deploy API gitSource). Update if the project is moved/renamed.
@@ -17,6 +18,9 @@ export async function POST(req: NextRequest) {
       { status: 429, headers: { 'Retry-After': String(limit.retryAfterSec) } }
     );
   }
+
+  const auth = await requireUser(req);
+  if (!auth.ok) return auth.response;
 
   let body: Record<string, unknown> = {};
   try {

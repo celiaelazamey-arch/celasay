@@ -51,8 +51,7 @@ interface SupabaseData {
   sessions?: { id: string; title: string }[];
 }
 
-// Lists the cloud sessions of the signed-in account, or of this browser's
-// anonymous owner token when signed out.
+// Lists the cloud sessions of the signed-in account.
 async function fetchSupabaseStatus(
   ownerToken: string,
   getAccessToken: () => Promise<string | null>
@@ -101,29 +100,44 @@ export default function ConnectorsModal({
 
   useEffect(() => {
     if (!open) return;
-    fetch(`/api/github?repo=${encodeURIComponent(DEFAULT_REPO)}`)
-      .then((r) => r.json())
-      .then((d) => setGhData(d))
-      .catch(() => null);
+    let cancelled = false;
 
-    fetch('/api/vercel', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'status' }),
-    })
-      .then((r) => r.json())
-      .then((d) => setVercelData(d))
-      .catch(() => setVercelData({ configured: false, error: 'network-error' }));
+    // Every API route requires the signed-in user's access token.
+    void (async () => {
+      const token = await getAccessToken();
+      const authHeader: Record<string, string> = token
+        ? { Authorization: `Bearer ${token}` }
+        : {};
+
+      fetch(`/api/github?repo=${encodeURIComponent(DEFAULT_REPO)}`, { headers: authHeader })
+        .then((r) => r.json())
+        .then((d) => {
+          if (!cancelled) setGhData(d);
+        })
+        .catch(() => null);
+
+      fetch('/api/vercel', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...authHeader },
+        body: JSON.stringify({ action: 'status' }),
+      })
+        .then((r) => r.json())
+        .then((d) => {
+          if (!cancelled) setVercelData(d);
+        })
+        .catch(() => {
+          if (!cancelled) setVercelData({ configured: false, error: 'network-error' });
+        });
+    })();
 
     if (ownerToken) {
-      let cancelled = false;
       fetchSupabaseStatus(ownerToken, getAccessToken).then((d) => {
         if (d && !cancelled) setSbData(d);
       });
-      return () => {
-        cancelled = true;
-      };
     }
+    return () => {
+      cancelled = true;
+    };
   }, [open, ownerToken, authUserId, getAccessToken]);
 
   if (!open) return null;

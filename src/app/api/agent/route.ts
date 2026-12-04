@@ -3,6 +3,7 @@ import { runBuiltinAgent, runExternalLLM } from '@/lib/agentEngine';
 import { clientKey, rateLimit } from '@/lib/rateLimit';
 import { AgentMode, ApiSettings, Language, WorkspaceFile } from '@/types/arena';
 import { languageForPath } from '@/lib/workspace';
+import { requireUser } from '@/lib/requireAuth';
 
 const MAX_PROMPT_LENGTH = 20_000;
 const MAX_FILES = 50;
@@ -75,6 +76,9 @@ export async function POST(req: NextRequest) {
       }
     );
   }
+
+  const auth = await requireUser(req);
+  if (!auth.ok) return auth.response;
 
   try {
     const body = await req.json();

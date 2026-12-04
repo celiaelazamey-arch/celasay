@@ -1,9 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import {
-  canAccessSession,
-  canClaimAnonymousSession,
-  verifySupabaseAccessToken,
-} from '@/lib/supabaseAuth';
+import { canAccessSession, canClaimAnonymousSession } from '@/lib/supabaseAuth';
+import { requireUser } from '@/lib/requireAuth';
 
 /**
  * Server-side gateway to Supabase.
@@ -13,9 +10,11 @@ import {
  *   from the environment. No key is hardcoded in the repository anymore.
  * - RLS policies for anon/authenticated are removed in supabase/migrations
  *   (deny-by-default defense in depth).
- * - Every browser gets an opaque `ownerToken`; rows are scoped to it and
- *   ownership is verified before any write, so one client can never read or
- *   overwrite another client's session.
+ * - Sign-in is mandatory: every request must carry a valid Supabase Auth
+ *   access token, and rows are scoped to that user's id.
+ * - Sessions saved anonymously before sign-in became mandatory still carry
+ *   the browser's opaque `ownerToken`; the owner can claim them once (see the
+ *   `claim` action), after which they belong to the account.
  */
 
 const SUPABASE_PROJECT_REF = 'fjvwinhmqrgpegcpkwwb';
@@ -82,38 +81,14 @@ function upstreamErrorResponse(
 }
 
 export async function GET(req: NextRequest) {
+  const auth = await requireUser(req);
+  if (!auth.ok) return auth.response;
+  const authUser = auth.user;
+
   const cfg = getConfig();
   if (!cfg.configured) return notConfiguredResponse();
 
-  const authUser = await verifySupabaseAccessToken(
-    req.headers.get('authorization'),
-    cfg.url,
-    cfg.serviceKey
-  );
-  const owner = (
-    req.headers.get('x-owner-token') ||
-    req.nextUrl.searchParams.get('owner') ||
-    ''
-  ).trim();
-
-  if (!authUser && (!owner || owner.length > 128)) {
-    return NextResponse.json(
-      {
-        connected: true,
-        liveReachable: false,
-        ok: false,
-        error: 'unauthorized',
-        projectRef: SUPABASE_PROJECT_REF,
-        tables: SUPABASE_TABLES,
-        sessions: [],
-      },
-      { status: 401 }
-    );
-  }
-
-  const filterClause = authUser
-    ? `user_id=eq.${encodeURIComponent(authUser.id)}`
-    : `owner_token=eq.${encodeURIComponent(owner)}&user_id=is.null`;
+  const filterClause = `user_id=eq.${encodeURIComponent(authUser.id)}`;
 
   try {
     const res = await fetch(
@@ -175,6 +150,10 @@ interface IncomingMessage {
 }
 
 export async function POST(req: NextRequest) {
+  const auth = await requireUser(req);
+  if (!auth.ok) return auth.response;
+  const authUser = auth.user;
+
   const cfg = getConfig();
   if (!cfg.configured) return notConfiguredResponse();
 
@@ -210,20 +189,8 @@ export async function POST(req: NextRequest) {
   const headers = buildHeaders(cfg.serviceKey);
 
   try {
-    const authUser = await verifySupabaseAccessToken(
-      req.headers.get('authorization'),
-      cfg.url,
-      cfg.serviceKey
-    );
-
-    // A claim needs a verified user. Without this guard an unauthenticated
-    // "claim" would fall through and be treated as a normal sync.
-    if (body?.action === 'claim' && !authUser) {
-      return NextResponse.json({ ok: false, error: 'unauthorized' }, { status: 401 });
-    }
-
     // Atomic claim of an anonymous session into the authenticated user's account
-    if (body?.action === 'claim' && authUser) {
+    if (body?.action === 'claim') {
       const checkClaimRes = await fetch(
         `${cfg.url}/rest/v1/agent_sessions?id=eq.${encodeURIComponent(
           sessionId
@@ -295,7 +262,7 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // 1. Upsert agent_sessions (scoped with the owner token).
+    // 1. Upsert agent_sessions (scoped to the signed-in user).
     const sessionRes = await fetch(
       `${cfg.url}/rest/v1/agent_sessions?on_conflict=id`,
       {
@@ -312,8 +279,8 @@ export async function POST(req: NextRequest) {
             (session as { repo?: unknown }).repo || 'celiaelazamey-arch/celasay'
           ).slice(0, 200),
           branch: String((session as { branch?: unknown }).branch || 'main').slice(0, 200),
-          owner_token: authUser ? '' : ownerToken,
-          user_id: authUser ? authUser.id : null,
+          owner_token: '',
+          user_id: authUser.id,
           updated_at: new Date().toISOString(),
         }),
         signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),

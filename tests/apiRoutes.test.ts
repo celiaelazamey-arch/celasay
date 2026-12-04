@@ -1,7 +1,8 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 import { POST as agentPost } from '../src/app/api/agent/route';
 import { POST as vercelPost } from '../src/app/api/vercel/route';
+import { stubSupabaseAuth, TEST_ACCESS_TOKEN } from './helpers/authStub';
 
 function makeJsonRequest(url: string, body: unknown, ip = '10.0.0.1'): NextRequest {
   return new NextRequest(url, {
@@ -9,14 +10,25 @@ function makeJsonRequest(url: string, body: unknown, ip = '10.0.0.1'): NextReque
     headers: {
       'Content-Type': 'application/json',
       'x-forwarded-for': ip,
+      Authorization: `Bearer ${TEST_ACCESS_TOKEN}`,
     },
     body: JSON.stringify(body),
   });
 }
 
-describe('API Routes Integration', () => {
+describe('API Routes Integration (signed-in user)', () => {
   beforeEach(() => {
-    delete process.env.VERCEL_TOKEN;
+    vi.stubEnv('VERCEL_TOKEN', '');
+    vi.stubEnv('OPENAI_API_KEY', '');
+    vi.stubEnv('OPENROUTER_API_KEY', '');
+    vi.stubEnv('GEMINI_API_KEY', '');
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY', 'sb_publishable_test');
+    stubSupabaseAuth('valid');
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
   });
 
   describe('/api/agent', () => {
@@ -51,7 +63,7 @@ describe('API Routes Integration', () => {
       const res = await vercelPost(req);
       expect(res.status).toBe(200);
       const data = await res.json();
-      expect(data).toBeDefined();
+      expect(data.connected).toBe(false);
     });
   });
 });
