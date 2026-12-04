@@ -3,7 +3,6 @@ import {
   LeaderboardEntry,
   WorkspaceFile,
 } from '@/types/arena';
-import { DEFAULT_SUPABASE_PROJECT_REF, DEFAULT_SUPABASE_URL } from '@/lib/supabaseConfig';
 
 export { SELECTABLE_MODELS } from '@/lib/models';
 

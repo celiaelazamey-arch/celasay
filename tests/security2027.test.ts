@@ -139,7 +139,10 @@ describe('2027 model catalog & key isolation', () => {
   });
 
   it('never falls back to OPENAI_API_KEY for Gemini', () => {
-    const env = { OPENAI_API_KEY: 'sk-openai-secret', GEMINI_API_KEY: '' } as NodeJS.ProcessEnv;
+    const env: Record<string, string | undefined> = {
+      OPENAI_API_KEY: 'sk-openai-secret',
+      GEMINI_API_KEY: '',
+    };
     expect(serverKeyForProvider('gemini', env)).toBe('');
     expect(serverKeyForProvider('gemini', { ...env, GEMINI_API_KEY: 'gm-key' })).toBe('gm-key');
   });

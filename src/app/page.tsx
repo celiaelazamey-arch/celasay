@@ -115,9 +115,13 @@ export default function ArenaAgentApp() {
   const latestPersistRef = useRef<Parameters<typeof savePersistedState>[0] | null>(null);
 
   const sessionsRef = useRef(sessions);
-  sessionsRef.current = sessions;
   const authSessionRef = useRef(authSession);
-  authSessionRef.current = authSession;
+  useEffect(() => {
+    sessionsRef.current = sessions;
+  }, [sessions]);
+  useEffect(() => {
+    authSessionRef.current = authSession;
+  }, [authSession]);
 
   // Single place that changes who is signed in (state + localStorage).
   const applyAuthSession = useCallback((next: BrowserAuthSession | null) => {
@@ -196,6 +200,8 @@ export default function ArenaAgentApp() {
   // dropped instead of silently breaking persistence).
   useEffect(() => {
     const token = getOrCreateOwnerToken();
+    // One-time SSR → browser localStorage hydration on mount (external store read).
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setOwnerToken(token);
 
     const stored = loadPersistedState(INITIAL_CONNECTORS);

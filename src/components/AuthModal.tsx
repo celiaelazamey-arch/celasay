@@ -128,7 +128,7 @@ export default function AuthModal({
   const handleOAuth = (provider: OAuthProvider) => {
     if (typeof window === 'undefined') return;
     const redirectTo = window.location.origin;
-    window.location.href = getOAuthSignInUrl(provider, redirectTo);
+    window.location.assign(getOAuthSignInUrl(provider, redirectTo));
   };
 
   return (

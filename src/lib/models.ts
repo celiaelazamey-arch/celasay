@@ -136,7 +136,7 @@ export const PROVIDER_ENDPOINTS = {
 
 export function serverKeyForProvider(
   provider: 'openai' | 'gemini' | 'openrouter',
-  env: NodeJS.ProcessEnv = process.env
+  env: Record<string, string | undefined> = process.env
 ): string {
   // Strict separation: Gemini ONLY reads GEMINI_API_KEY — never OPENAI_API_KEY.
   if (provider === 'gemini') return (env.GEMINI_API_KEY || '').trim();

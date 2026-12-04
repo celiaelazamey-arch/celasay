@@ -13,8 +13,14 @@ interface SettingsModalProps {
   onClose: () => void;
 }
 
-export default function SettingsModal({
-  open,
+export default function SettingsModal(props: SettingsModalProps) {
+  if (!props.open) return null;
+  // Remounting on open initializes `draft` from latest `settings` without
+  // calling setState inside an effect (React 19 state-reset idiom).
+  return <SettingsDialog {...props} />;
+}
+
+function SettingsDialog({
   lang,
   settings,
   onSave,
@@ -25,9 +31,7 @@ export default function SettingsModal({
   const previousFocusRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
-    if (!open) return;
     previousFocusRef.current = document.activeElement as HTMLElement | null;
-    setDraft(settings);
     dialogRef.current?.focus();
     const onKey = (e: KeyboardEvent) => trapDialogFocus(dialogRef.current, e, onClose);
     window.addEventListener('keydown', onKey);
@@ -35,9 +39,7 @@ export default function SettingsModal({
       window.removeEventListener('keydown', onKey);
       previousFocusRef.current?.focus?.();
     };
-  }, [open, settings, onClose]);
-
-  if (!open) return null;
+  }, [onClose]);
 
   const needsKeyInput = draft.provider !== 'builtin' && draft.provider !== 'auto';
 
