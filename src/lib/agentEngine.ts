@@ -135,14 +135,13 @@ export async function runExternalLLM(
   let baseUrl = customBaseUrl;
 
   if (!baseUrl) {
-    const defaults =
-      DEFAULT_PROVIDERS[apiSettings.provider] || DEFAULT_PROVIDERS.openai;
+    const useOpenRouter = apiSettings.provider === 'openrouter';
+    const defaults = DEFAULT_PROVIDERS[apiSettings.provider] || DEFAULT_PROVIDERS.openai;
     baseUrl = defaults.baseUrl;
     if (!apiKey) {
-      apiKey =
-        apiSettings.provider === 'openrouter'
-          ? process.env.OPENROUTER_API_KEY || process.env.OPENAI_API_KEY || ''
-          : process.env.OPENAI_API_KEY || process.env.OPENROUTER_API_KEY || '';
+      apiKey = useOpenRouter
+        ? process.env.OPENROUTER_API_KEY || ''
+        : process.env.OPENAI_API_KEY || '';
     }
   } else {
     let parsedUrl: URL;
