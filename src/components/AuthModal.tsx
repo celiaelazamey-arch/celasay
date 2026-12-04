@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { X, LogIn, LogOut, Mail, Lock, Loader2, ShieldCheck } from 'lucide-react';
+import { X, LogIn, LogOut, Mail, Lock, Loader2, ShieldCheck, Globe } from 'lucide-react';
 import type { Language } from '@/types/arena';
 import {
   BrowserAuthSession,
@@ -18,6 +18,12 @@ interface AuthModalProps {
   session: BrowserAuthSession | null;
   /** Error raised outside the form, e.g. a failed OAuth redirect. */
   externalError?: string | null;
+  /**
+   * 'modal' (default): dismissible dialog over the app.
+   * 'page': the mandatory sign-in screen; opaque, cannot be closed.
+   */
+  variant?: 'modal' | 'page';
+  onToggleLang?: () => void;
   onClose: () => void;
   onAuthChange: (session: BrowserAuthSession | null) => void;
 }
@@ -27,6 +33,8 @@ export default function AuthModal({
   lang,
   session,
   externalError,
+  variant = 'modal',
+  onToggleLang,
   onClose,
   onAuthChange,
 }: AuthModalProps) {
@@ -39,6 +47,7 @@ export default function AuthModal({
 
   if (!open) return null;
 
+  const isPage = variant === 'page';
   const { configured } = getPublicSupabaseConfig();
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -86,23 +95,53 @@ export default function AuthModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+    <div
+      className={`fixed inset-0 z-50 flex items-center justify-center p-4 ${
+        isPage ? 'bg-zinc-50 dark:bg-[#0c0e13]' : 'bg-black/60 backdrop-blur-sm'
+      }`}
+    >
       <div className="w-full max-w-md rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#141720] shadow-2xl overflow-hidden">
         <div className="flex items-center justify-between px-5 py-4 border-b border-zinc-200 dark:border-zinc-800">
           <div className="flex items-center gap-2 font-semibold text-sm text-zinc-900 dark:text-zinc-100">
             <ShieldCheck className="w-4 h-4 text-indigo-500" />
-            <span>{lang === 'ar' ? 'حساب Supabase' : 'Supabase Account'}</span>
+            <span>
+              {isPage
+                ? 'Celasay · Arena'
+                : lang === 'ar'
+                ? 'حساب Supabase'
+                : 'Supabase Account'}
+            </span>
           </div>
-          <button
-            onClick={onClose}
-            aria-label={lang === 'ar' ? 'إغلاق' : 'Close'}
-            className="p-1.5 rounded-lg text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800"
-          >
-            <X className="w-4 h-4" />
-          </button>
+          {isPage ? (
+            onToggleLang && (
+              <button
+                type="button"
+                onClick={onToggleLang}
+                className="flex items-center gap-1.5 px-2 py-1.5 rounded-lg text-xs font-medium text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+              >
+                <Globe className="w-3.5 h-3.5 text-indigo-500" />
+                <span>{lang === 'ar' ? 'English' : 'العربية'}</span>
+              </button>
+            )
+          ) : (
+            <button
+              onClick={onClose}
+              aria-label={lang === 'ar' ? 'إغلاق' : 'Close'}
+              className="p-1.5 rounded-lg text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          )}
         </div>
 
         <div className="p-5 space-y-4">
+          {isPage && (
+            <p className="text-xs text-zinc-600 dark:text-zinc-400">
+              {lang === 'ar'
+                ? 'هذا التطبيق خاص. سجّل الدخول للمتابعة.'
+                : 'This app is private. Sign in to continue.'}
+            </p>
+          )}
           {!configured && (
             <div className="rounded-xl bg-amber-500/10 border border-amber-500/30 p-3 text-xs text-amber-600 dark:text-amber-400">
               {lang === 'ar'

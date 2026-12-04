@@ -8,6 +8,7 @@ import LeaderboardView from '@/components/LeaderboardView';
 import ConnectorsModal from '@/components/ConnectorsModal';
 import SettingsModal from '@/components/SettingsModal';
 import AuthModal from '@/components/AuthModal';
+import { Loader2 } from 'lucide-react';
 import {
   completeAuthFromCallback,
   loadBrowserAuthSession,
@@ -85,6 +86,9 @@ export default function ArenaAgentApp() {
   const [settingsModalOpen, setSettingsModalOpen] = useState(false);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [authSession, setAuthSession] = useState<BrowserAuthSession | null>(null);
+  // False until the stored / callback session has been looked at, so neither
+  // the app nor the sign-in screen flashes before we know who the visitor is.
+  const [authChecked, setAuthChecked] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
   const [apiSettings, setApiSettings] = useState<ApiSettings>({
     provider: 'builtin',
@@ -145,7 +149,7 @@ export default function ArenaAgentApp() {
   // Restore the signed-in user: first from an OAuth / email-confirmation
   // callback in the URL fragment, otherwise from localStorage.
   useEffect(() => {
-    void (async () => {
+    const restore = async () => {
       const callback = parseAuthCallbackHash(window.location.hash);
       if (callback) {
         // Drop the tokens from the address bar and history right away.
@@ -172,7 +176,10 @@ export default function ArenaAgentApp() {
       authSessionRef.current = stored;
       setAuthSession(stored);
       if (sessionNeedsRefresh(stored)) await getFreshAuthSession();
-    })();
+    };
+    void restore()
+      .catch(() => null)
+      .finally(() => setAuthChecked(true));
   }, [applyAuthSession, getFreshAuthSession]);
 
   // Hydrate from localStorage (validated field-by-field; malformed data is
@@ -239,12 +246,12 @@ export default function ArenaAgentApp() {
   const activeSession = sessions.find((s) => s.id === activeSessionId) || sessions[0];
   const activeSessionRunning = !!activeSession && runningSessionIds.includes(activeSession.id);
 
-  // Debounced cloud persistence to Supabase (server gateway). Rows are scoped
-  // to the signed-in account when there is one, otherwise to this browser's
-  // anonymous owner token. Re-runs after sign-in so the session gets claimed.
+  // Debounced cloud persistence to Supabase (server gateway). Rows belong to
+  // the signed-in account; a session saved anonymously by this browser before
+  // sign-in became mandatory is claimed on its first sync.
   const authUserId = authSession?.user.id ?? null;
   useEffect(() => {
-    if (!hydrated || !activeSession || !ownerToken) return;
+    if (!hydrated || !activeSession || !ownerToken || !authUserId) return;
     if (activeSession.messages.length === 0) return;
     const sessionId = activeSession.id;
     const timer = setTimeout(() => {
@@ -252,11 +259,11 @@ export default function ArenaAgentApp() {
         const current = sessionsRef.current.find((s) => s.id === sessionId);
         if (!current) return;
         const auth = await getFreshAuthSession();
-        if (auth === 'unavailable') return;
+        if (!auth || auth === 'unavailable') return;
         await syncSessionToCloud({
           session: { ...current },
           ownerToken,
-          accessToken: auth?.access_token,
+          accessToken: auth.access_token,
         }).catch(() => null);
       })();
     }, 1500);
@@ -324,9 +331,20 @@ export default function ArenaAgentApp() {
 
     try {
       const shouldStream = activeSession.mode !== 'battle';
+      const accessToken = await getAccessToken();
+      if (!accessToken) {
+        throw new Error(
+          lang === 'ar'
+            ? 'تعذّر التحقق من جلسة الدخول. تحقق من الاتصال ثم أعد المحاولة.'
+            : 'Could not verify your sign-in session. Check your connection and try again.'
+        );
+      }
       const res = await fetch('/api/agent', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${accessToken}`,
+        },
         body: JSON.stringify({
           prompt,
           lang,
@@ -340,6 +358,16 @@ export default function ArenaAgentApp() {
           stream: shouldStream,
         }),
       });
+
+      if (res.status === 401) {
+        // The server rejected the token: back to the sign-in screen.
+        applyAuthSession(null);
+        throw new Error(
+          lang === 'ar'
+            ? 'انتهت جلسة الدخول. سجّل الدخول من جديد.'
+            : 'Your session has expired. Please sign in again.'
+        );
+      }
 
       if (!res.ok) {
         const errData = await res.json().catch(() => null);
@@ -551,6 +579,45 @@ export default function ArenaAgentApp() {
     }));
   };
 
+  // ---- Mandatory sign-in gate -------------------------------------------
+  // Nothing of the app is rendered for a visitor who is not signed in. The
+  // API routes enforce the same rule on the server (src/lib/requireAuth.ts).
+  if (!hydrated || !authChecked) {
+    return (
+      <div
+        role="status"
+        aria-busy="true"
+        className="h-screen w-screen flex items-center justify-center bg-zinc-50 dark:bg-[#0c0e13]"
+      >
+        <Loader2 className="w-6 h-6 animate-spin text-indigo-500" />
+      </div>
+    );
+  }
+
+  if (!authSession) {
+    return (
+      <div
+        dir={lang === 'ar' ? 'rtl' : 'ltr'}
+        className="h-screen w-screen bg-zinc-50 dark:bg-[#0c0e13]"
+      >
+        <AuthModal
+          open
+          variant="page"
+          lang={lang}
+          session={null}
+          externalError={authError}
+          onToggleLang={() => setLang((l) => (l === 'ar' ? 'en' : 'ar'))}
+          onClose={() => setAuthError(null)}
+          onAuthChange={(next) => {
+            setAuthError(null);
+            setAuthModalOpen(false);
+            applyAuthSession(next);
+          }}
+        />
+      </div>
+    );
+  }
+
   return (
     <div
       dir={lang === 'ar' ? 'rtl' : 'ltr'}
@@ -640,6 +707,7 @@ export default function ArenaAgentApp() {
           {workspaceOpen && activeSession && (
             <WorkspaceStudio
               lang={lang}
+              getAccessToken={getAccessToken}
               activeTab={workspaceTab}
               onSelectTab={setWorkspaceTab}
               files={activeSession.files}

@@ -11,6 +11,7 @@ export interface BrowserAuthSession {
 }
 
 const AUTH_STORAGE_KEY = 'celasay_auth_session_v1';
+const AUTH_REQUEST_TIMEOUT_MS = 8000;
 const DEFAULT_SUPABASE_URL = 'https://fjvwinhmqrgpegcpkwwb.supabase.co';
 
 export function getPublicSupabaseConfig() {
@@ -215,6 +216,7 @@ export async function fetchAuthUser(accessToken: string): Promise<BrowserAuthUse
   try {
     const res = await fetch(`${url}/auth/v1/user`, {
       headers: { apikey: anonKey, Authorization: `Bearer ${accessToken}` },
+      signal: AbortSignal.timeout(AUTH_REQUEST_TIMEOUT_MS),
     });
     if (!res.ok) return null;
     const data = (await res.json()) as { id?: string; email?: string };
@@ -280,6 +282,7 @@ export function refreshBrowserSession(session: BrowserAuthSession): Promise<Refr
         method: 'POST',
         headers: { apikey: anonKey, 'Content-Type': 'application/json' },
         body: JSON.stringify({ refresh_token: session.refresh_token }),
+        signal: AbortSignal.timeout(AUTH_REQUEST_TIMEOUT_MS),
       });
       if (res.status === 400 || res.status === 401 || res.status === 403) {
         return { status: 'invalid' };

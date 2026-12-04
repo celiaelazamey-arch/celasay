@@ -1,9 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { DEFAULT_REPO } from '@/data/arenaData';
+import { requireUser } from '@/lib/requireAuth';
 
 const REPO_PARAM_RE = /^[\w.-]{1,100}\/[\w.-]{1,100}$/;
 
 export async function GET(req: NextRequest) {
+  const auth = await requireUser(req);
+  if (!auth.ok) return auth.response;
+
   const requested = req.nextUrl.searchParams.get('repo') || DEFAULT_REPO;
   // Guard: only accept "owner/name" slugs so this route cannot be used to
   // probe arbitrary GitHub paths.
