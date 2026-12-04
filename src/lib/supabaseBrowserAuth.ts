@@ -30,37 +30,98 @@ export function getPublicSupabaseConfig() {
 }
 
 export function loadBrowserAuthSession(): BrowserAuthSession | null {
-  if (typeof window === 'undefined') return null;
+  return null;
+}
+
+export function saveBrowserAuthSession(_session?: BrowserAuthSession | null) {
+  void _session;
+  scrubLegacyAuthStorage();
+}
+
+export function scrubLegacyAuthStorage() {
+  if (typeof window === 'undefined') return;
   try {
-    const raw = window.localStorage.getItem(AUTH_STORAGE_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as Partial<BrowserAuthSession>;
-    if (
-      typeof parsed.access_token === 'string' &&
-      typeof parsed.refresh_token === 'string' &&
-      typeof parsed.expires_at === 'number' &&
-      parsed.user &&
-      typeof parsed.user.id === 'string'
-    ) {
-      return parsed as BrowserAuthSession;
-    }
-    return null;
+    window.localStorage.removeItem(AUTH_STORAGE_KEY);
   } catch {
-    return null;
+    // ignore storage errors
   }
 }
 
-export function saveBrowserAuthSession(session: BrowserAuthSession | null) {
-  if (typeof window === 'undefined') return;
-  try {
-    if (!session) {
-      window.localStorage.removeItem(AUTH_STORAGE_KEY);
-    } else {
-      window.localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(session));
-    }
-  } catch {
-    // ignore storage quota errors
+export async function fetchCookieAuthSession(): Promise<{
+  user: BrowserAuthUser | null;
+  unavailable?: boolean;
+}> {
+  const res = await fetch('/api/auth/session', {
+    method: 'GET',
+    cache: 'no-store',
+  });
+  const data = (await res.json().catch(() => null)) as {
+    ok?: boolean;
+    user?: BrowserAuthUser | null;
+    error?: string;
+  } | null;
+  if (res.status === 503) {
+    return { user: null, unavailable: true };
   }
+  if (!res.ok || !data?.user?.id) {
+    return { user: null };
+  }
+  return { user: { id: data.user.id, email: data.user.email } };
+}
+
+export async function signInWithEmailCookie(
+  email: string,
+  password: string
+): Promise<BrowserAuthUser> {
+  const res = await fetch('/api/auth/signin', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, password }),
+  });
+  const data = (await res.json().catch(() => null)) as {
+    ok?: boolean;
+    user?: BrowserAuthUser;
+    error?: string;
+  } | null;
+  if (!res.ok || !data?.ok || !data.user?.id) {
+    throw new Error(data?.error || 'Invalid email or password');
+  }
+  scrubLegacyAuthStorage();
+  return { id: data.user.id, email: data.user.email };
+}
+
+export async function signUpWithEmailCookie(
+  email: string,
+  password: string
+): Promise<{ user: BrowserAuthUser | null; confirmationRequired: boolean }> {
+  const res = await fetch('/api/auth/signup', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, password }),
+  });
+  const data = (await res.json().catch(() => null)) as {
+    ok?: boolean;
+    user?: BrowserAuthUser | null;
+    confirmationRequired?: boolean;
+    error?: string;
+  } | null;
+  if (!res.ok || !data?.ok) {
+    throw new Error(data?.error || 'Sign up failed');
+  }
+  scrubLegacyAuthStorage();
+  return {
+    user: data.user?.id ? { id: data.user.id, email: data.user.email } : null,
+    confirmationRequired: Boolean(data.confirmationRequired),
+  };
+}
+
+export async function signOutCookieSession(): Promise<void> {
+  await fetch('/api/auth/signout', { method: 'POST' }).catch(() => {});
+  scrubLegacyAuthStorage();
+}
+
+export function getOAuthCookieUrl(provider: OAuthProvider): string {
+  return `/api/auth/oauth?provider=${encodeURIComponent(provider)}`;
 }
 
 export async function signInWithEmail(

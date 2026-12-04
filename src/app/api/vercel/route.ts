@@ -193,26 +193,28 @@ export async function POST(req: NextRequest) {
       }));
     const latest = deployments[0];
 
-    return NextResponse.json({
-      connected: true,
-      configured: true,
-      state: latest?.state || '',
-      url: latest?.url || '',
-      mode: 'live-api',
-      account: userData?.user?.username || '',
-      repo: DEFAULT_REPO,
-      repoId: GITHUB_REPO_ID,
-      branch: 'main',
-      importUrl,
-      projects: (projData.projects || [])
-        .filter((p: unknown) => typeof p === 'object' && p !== null)
-        .map((p: Record<string, unknown>) => ({
-          id: p.id,
-          name: p.name,
-          framework: p.framework,
-        })),
-      deployments,
-    });
+    return (auth.applyCookies ?? ((r) => r))(
+      NextResponse.json({
+        connected: true,
+        configured: true,
+        state: latest?.state || '',
+        url: latest?.url || '',
+        mode: 'live-api',
+        account: userData?.user?.username || '',
+        repo: DEFAULT_REPO,
+        repoId: GITHUB_REPO_ID,
+        branch: 'main',
+        importUrl,
+        projects: (projData.projects || [])
+          .filter((p: unknown) => typeof p === 'object' && p !== null)
+          .map((p: Record<string, unknown>) => ({
+            id: p.id,
+            name: p.name,
+            framework: p.framework,
+          })),
+        deployments,
+      })
+    );
   } catch {
     return NextResponse.json(
       { error: 'vercel-unreachable', detail: 'Network error or timeout.' },

@@ -28,8 +28,6 @@ interface ConnectorsModalProps {
   ownerToken: string;
   /** Changes when the user signs in/out, so the cloud status is re-read. */
   authUserId: string | null;
-  /** Access token of the signed-in user, or null when anonymous. */
-  getAccessToken: () => Promise<string | null>;
   onClose: () => void;
   onToggleConnector: (slug: string) => void;
 }
@@ -52,16 +50,15 @@ interface SupabaseData {
   sessions?: { id: string; title: string }[];
 }
 
-// Lists the cloud sessions of the signed-in account.
+// Lists the cloud sessions of the signed-in account via HttpOnly session cookies.
 async function fetchSupabaseStatus(
-  ownerToken: string,
-  getAccessToken: () => Promise<string | null>
+  ownerToken: string
 ): Promise<SupabaseData | null> {
   try {
-    const accessToken = await getAccessToken();
-    const headers: Record<string, string> = { 'x-owner-token': ownerToken };
-    if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
-    const res = await fetch('/api/supabase', { headers, cache: 'no-store' });
+    const res = await fetch('/api/supabase', {
+      headers: { 'x-owner-token': ownerToken },
+      cache: 'no-store',
+    });
     return (await res.json()) as SupabaseData;
   } catch {
     return null;
@@ -75,7 +72,6 @@ export default function ConnectorsModal({
   activeSession,
   ownerToken,
   authUserId,
-  getAccessToken,
   onClose,
   onToggleConnector,
 }: ConnectorsModalProps) {
@@ -105,43 +101,35 @@ export default function ConnectorsModal({
     if (!open) return;
     let cancelled = false;
 
-    // Every API route requires the signed-in user's access token.
-    void (async () => {
-      const token = await getAccessToken();
-      const authHeader: Record<string, string> = token
-        ? { Authorization: `Bearer ${token}` }
-        : {};
-
-      fetch(`/api/github?repo=${encodeURIComponent(DEFAULT_REPO)}`, { headers: authHeader })
-        .then((r) => r.json())
-        .then((d) => {
-          if (!cancelled) setGhData(d);
-        })
-        .catch(() => null);
-
-      fetch('/api/vercel', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...authHeader },
-        body: JSON.stringify({ action: 'status' }),
+    fetch(`/api/github?repo=${encodeURIComponent(DEFAULT_REPO)}`)
+      .then((r) => r.json())
+      .then((d) => {
+        if (!cancelled) setGhData(d);
       })
-        .then((r) => r.json())
-        .then((d) => {
-          if (!cancelled) setVercelData(d);
-        })
-        .catch(() => {
-          if (!cancelled) setVercelData({ configured: false, error: 'network-error' });
-        });
-    })();
+      .catch(() => null);
+
+    fetch('/api/vercel', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'status' }),
+    })
+      .then((r) => r.json())
+      .then((d) => {
+        if (!cancelled) setVercelData(d);
+      })
+      .catch(() => {
+        if (!cancelled) setVercelData({ configured: false, error: 'network-error' });
+      });
 
     if (ownerToken) {
-      fetchSupabaseStatus(ownerToken, getAccessToken).then((d) => {
+      fetchSupabaseStatus(ownerToken).then((d) => {
         if (d && !cancelled) setSbData(d);
       });
     }
     return () => {
       cancelled = true;
     };
-  }, [open, ownerToken, authUserId, getAccessToken]);
+  }, [open, ownerToken, authUserId]);
 
   if (!open) return null;
 
@@ -156,13 +144,13 @@ export default function ConnectorsModal({
       const result = await syncSessionToCloud({
         session: { ...activeSession },
         ownerToken,
-        accessToken: await getAccessToken(),
+        signedIn: Boolean(authUserId),
       });
       const res = { status: result.status };
       const data = result.data as { error?: string } | null;
       if (result.ok) {
         setSyncSuccess(true);
-        const refreshed = await fetchSupabaseStatus(ownerToken, getAccessToken);
+        const refreshed = await fetchSupabaseStatus(ownerToken);
         if (refreshed) setSbData(refreshed);
         setTimeout(() => setSyncSuccess(false), 3000);
       } else {

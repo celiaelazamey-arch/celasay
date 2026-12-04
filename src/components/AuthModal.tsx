@@ -4,22 +4,22 @@ import React, { useEffect, useRef, useState } from 'react';
 import { X, LogIn, LogOut, Mail, Lock, Loader2, ShieldCheck, Globe } from 'lucide-react';
 import type { Language } from '@/types/arena';
 import {
-  BrowserAuthSession,
+  type BrowserAuthUser,
   OAUTH_PROVIDERS,
   fetchEnabledOAuthProviders,
-  getOAuthSignInUrl,
+  getOAuthCookieUrl,
   type OAuthProvider,
   getPublicSupabaseConfig,
-  signInWithEmail,
-  signOutBrowserSession,
-  signUpWithEmail,
+  signInWithEmailCookie,
+  signOutCookieSession,
+  signUpWithEmailCookie,
 } from '@/lib/supabaseBrowserAuth';
 import { trapDialogFocus } from '@/lib/focusTrap';
 
 interface AuthModalProps {
   open: boolean;
   lang: Language;
-  session: BrowserAuthSession | null;
+  user: BrowserAuthUser | null;
   /** Error raised outside the form, e.g. a failed OAuth redirect. */
   externalError?: string | null;
   /**
@@ -29,13 +29,13 @@ interface AuthModalProps {
   variant?: 'modal' | 'page';
   onToggleLang?: () => void;
   onClose: () => void;
-  onAuthChange: (session: BrowserAuthSession | null) => void;
+  onAuthChange: (user: BrowserAuthUser | null) => void;
 }
 
 export default function AuthModal({
   open,
   lang,
-  session,
+  user,
   externalError,
   variant = 'modal',
   onToggleLang,
@@ -61,16 +61,16 @@ export default function AuthModal({
     if (isPage) return; // mandatory sign-in gate: no Escape dismissal
     const onKey = (e: KeyboardEvent) =>
       trapDialogFocus(dialogRef.current, e, () => {
-        if (session) onClose();
+        if (user) onClose();
       });
     window.addEventListener('keydown', onKey);
     return () => {
       window.removeEventListener('keydown', onKey);
       prevFocus?.focus?.();
     };
-  }, [open, isPage, session, onClose]);
+  }, [open, isPage, user, onClose]);
 
-  const signedIn = Boolean(session);
+  const signedIn = Boolean(user);
   useEffect(() => {
     if (!open || signedIn) return;
     let cancelled = false;
@@ -94,13 +94,13 @@ export default function AuthModal({
     setLoading(true);
     try {
       if (mode === 'signin') {
-        const nextSession = await signInWithEmail(email.trim(), password);
-        onAuthChange(nextSession);
+        const nextUser = await signInWithEmailCookie(email.trim(), password);
+        onAuthChange(nextUser);
         onClose();
       } else {
-        const res = await signUpWithEmail(email.trim(), password);
-        if (res.session) {
-          onAuthChange(res.session);
+        const res = await signUpWithEmailCookie(email.trim(), password);
+        if (res.user) {
+          onAuthChange(res.user);
           onClose();
         } else if (res.confirmationRequired) {
           setNotice(
@@ -119,7 +119,7 @@ export default function AuthModal({
 
   const handleSignOut = async () => {
     setLoading(true);
-    await signOutBrowserSession(session?.access_token);
+    await signOutCookieSession();
     onAuthChange(null);
     setLoading(false);
     onClose();
@@ -127,8 +127,7 @@ export default function AuthModal({
 
   const handleOAuth = (provider: OAuthProvider) => {
     if (typeof window === 'undefined') return;
-    const redirectTo = window.location.origin;
-    window.location.assign(getOAuthSignInUrl(provider, redirectTo));
+    window.location.assign(getOAuthCookieUrl(provider));
   };
 
   return (
@@ -194,14 +193,14 @@ export default function AuthModal({
             </div>
           )}
 
-          {session ? (
+          {user ? (
             <div className="space-y-4">
               <div className="rounded-xl bg-emerald-500/10 border border-emerald-500/20 p-3.5 text-xs space-y-1">
                 <div className="font-semibold text-emerald-600 dark:text-emerald-400">
                   {lang === 'ar' ? 'مسجّل الدخول' : 'Signed in'}
                 </div>
                 <div className="font-mono text-zinc-700 dark:text-zinc-300">
-                  {session.user.email || session.user.id}
+                  {user.email || user.id}
                 </div>
               </div>
               <button

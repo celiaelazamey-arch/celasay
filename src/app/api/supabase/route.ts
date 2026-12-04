@@ -190,23 +190,25 @@ export async function GET(req: NextRequest) {
         .filter((f): f is NonNullable<typeof f> => f !== null);
 
       const s = rows[0];
-      return NextResponse.json({
-        ok: true,
-        projectRef: cfg.projectRef,
-        session: {
-          id: String(s.id),
-          title: String(s.title || 'Agent Session'),
-          mode: s.mode === 'battle' || s.mode === 'direct' ? s.mode : 'agent',
-          modelId: String(s.model_id || 'auto'),
-          repo: String(s.repo || 'celiaelazamey-arch/celasay'),
-          branch: String(s.branch || 'main'),
-          createdAt: String(s.created_at || new Date().toISOString()),
-          updatedAt: String(s.updated_at || new Date().toISOString()),
-          terminalLogs: ['✓ Restored from Supabase cloud backup'],
-          messages,
-          files,
-        },
-      });
+      return (auth.applyCookies ?? ((r) => r))(
+        NextResponse.json({
+          ok: true,
+          projectRef: cfg.projectRef,
+          session: {
+            id: String(s.id),
+            title: String(s.title || 'Agent Session'),
+            mode: s.mode === 'battle' || s.mode === 'direct' ? s.mode : 'agent',
+            modelId: String(s.model_id || 'auto'),
+            repo: String(s.repo || 'celiaelazamey-arch/celasay'),
+            branch: String(s.branch || 'main'),
+            createdAt: String(s.created_at || new Date().toISOString()),
+            updatedAt: String(s.updated_at || new Date().toISOString()),
+            terminalLogs: ['✓ Restored from Supabase cloud backup'],
+            messages,
+            files,
+          },
+        })
+      );
     } catch {
       return upstreamErrorResponse(cfg.projectRef, 0, 'supabase-unreachable');
     }
@@ -225,15 +227,17 @@ export async function GET(req: NextRequest) {
     );
     if (!res.ok) return upstreamErrorResponse(cfg.projectRef, res.status, 'postgrest-error');
     const sessions = await res.json();
-    return NextResponse.json({
-      connected: true,
-      liveReachable: true,
-      ok: true,
-      projectRef: cfg.projectRef,
-      url: cfg.url,
-      tables: SUPABASE_TABLES,
-      sessions: Array.isArray(sessions) ? sessions : [],
-    });
+    return (auth.applyCookies ?? ((r) => r))(
+      NextResponse.json({
+        connected: true,
+        liveReachable: true,
+        ok: true,
+        projectRef: cfg.projectRef,
+        url: cfg.url,
+        tables: SUPABASE_TABLES,
+        sessions: Array.isArray(sessions) ? sessions : [],
+      })
+    );
   } catch {
     return upstreamErrorResponse(cfg.projectRef, 0, 'supabase-unreachable');
   }
@@ -363,12 +367,14 @@ export async function POST(req: NextRequest) {
     if (result?.ok !== true) {
       return NextResponse.json({ ok: false, error: 'supabase-invalid-response' }, { status: 502 });
     }
-    return NextResponse.json({
-      ...result,
-      sessionId,
-      syncedAt: new Date().toISOString(),
-      projectRef: cfg.projectRef,
-    });
+    return (auth.applyCookies ?? ((r) => r))(
+      NextResponse.json({
+        ...result,
+        sessionId,
+        syncedAt: new Date().toISOString(),
+        projectRef: cfg.projectRef,
+      })
+    );
   } catch {
     return NextResponse.json({ ok: false, error: 'supabase-unreachable' }, { status: 502 });
   }

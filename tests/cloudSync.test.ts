@@ -62,6 +62,24 @@ describe('syncSessionToCloud', () => {
     }
   });
 
+  it('claims an anonymous session when signedIn is true (HttpOnly cookie mode) without a JS bearer token', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse(403, { ok: false, error: 'owner-mismatch' }))
+      .mockResolvedValueOnce(jsonResponse(200, { ok: true, claimed: true }))
+      .mockResolvedValueOnce(jsonResponse(200, { ok: true }));
+
+    const result = await syncSessionToCloud({
+      session,
+      ownerToken: 'owner-12345678',
+      signedIn: true,
+      fetchImpl: fetchMock as unknown as typeof fetch,
+    });
+
+    expect(result).toMatchObject({ ok: true, status: 200, claimed: true });
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
   it('does not retry when the claim is refused (session belongs to someone else)', async () => {
     const fetchMock = vi
       .fn()

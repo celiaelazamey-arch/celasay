@@ -1,29 +1,11 @@
 const isDev = process.env.NODE_ENV === 'development';
 
 /**
- * Application-wide Content Security Policy.
- * Next.js App Router injects inline bootstrap chunks, so 'unsafe-inline' is
- * required on script-src unless a per-request nonce proxy is introduced.
- * Untrusted workspace HTML never runs under this policy: it is confined to an
- * opaque-origin sandboxed iframe with its own zero-network PREVIEW_CSP.
+ * Baseline security headers applied to all responses.
+ * Page-level Content-Security-Policy with a per-request cryptographic nonce is
+ * emitted dynamically by `src/proxy.ts`. API routes receive a strict `none` CSP.
  */
-const appCsp = [
-  "default-src 'self'",
-  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ''}`,
-  "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob:",
-  "font-src 'self' data:",
-  "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://vitals.vercel-insights.com",
-  "frame-src 'self'",
-  "object-src 'none'",
-  "base-uri 'self'",
-  "form-action 'self' https://*.supabase.co",
-  "frame-ancestors 'self'",
-  ...(isDev ? [] : ['upgrade-insecure-requests']),
-].join('; ');
-
 const securityHeaders = [
-  { key: 'Content-Security-Policy', value: appCsp },
   { key: 'X-Content-Type-Options', value: 'nosniff' },
   { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
   { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
@@ -52,6 +34,12 @@ const nextConfig = {
         // Same-origin app & API only — never emit Access-Control-Allow-Origin: *.
         source: '/:path*',
         headers: securityHeaders,
+      },
+      {
+        source: '/api/:path*',
+        headers: [
+          { key: 'Content-Security-Policy', value: "default-src 'none'; frame-ancestors 'none'" },
+        ],
       },
     ];
   },
