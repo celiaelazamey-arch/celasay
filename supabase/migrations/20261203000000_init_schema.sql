@@ -1,4 +1,4 @@
--- Supabase Schema for Celasay · Arena Agent Mode
+-- Initial schema for Celasay · Arena Agent Mode (formerly supabase/schema.sql)
 -- Project Ref: fjvwinhmqrgpegcpkwwb
 --
 -- SECURITY MODEL (post-audit):
@@ -12,7 +12,9 @@
 --   even a leaked publishable/anon key grants zero direct access. The old
 --   fully-open policies ("Allow public workspace * access") are dropped here.
 --
---   This file is idempotent: safe to re-run on an existing project.
+--   This file is idempotent: safe to re-run on an existing project. On a
+--   project where it was applied by hand in the SQL Editor, mark it as
+--   applied with `supabase migration repair` instead of pushing it again.
 
 create table if not exists public.agent_sessions (
   id text primary key,
