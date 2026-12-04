@@ -158,3 +158,157 @@ export async function signOutBrowserSession(accessToken?: string): Promise<void>
   }
   saveBrowserAuthSession(null);
 }
+
+// ---------------------------------------------------------------------------
+// OAuth / email-confirmation callback
+// ---------------------------------------------------------------------------
+
+export interface AuthCallbackTokens {
+  access_token: string;
+  refresh_token: string;
+  expires_in: number;
+}
+
+export type AuthCallbackResult =
+  | { kind: 'tokens'; tokens: AuthCallbackTokens }
+  | { kind: 'error'; message: string }
+  | null;
+
+/**
+ * Supabase Auth returns to the site with the result in the URL fragment
+ * (`#access_token=…&refresh_token=…` or `#error=…&error_description=…`).
+ * Returns null when the fragment is not an auth callback.
+ */
+export function parseAuthCallbackHash(hash: string): AuthCallbackResult {
+  const raw = (hash || '').replace(/^#/, '');
+  if (!raw) return null;
+  const params = new URLSearchParams(raw);
+
+  const errorCode = params.get('error') || params.get('error_code');
+  const errorDescription = params.get('error_description');
+  if (errorCode || errorDescription) {
+    return {
+      kind: 'error',
+      message: (errorDescription || errorCode || 'Authentication failed').slice(0, 300),
+    };
+  }
+
+  const accessToken = params.get('access_token');
+  const refreshToken = params.get('refresh_token');
+  if (!accessToken || !refreshToken) return null;
+
+  const expiresIn = Number.parseInt(params.get('expires_in') || '', 10);
+  return {
+    kind: 'tokens',
+    tokens: {
+      access_token: accessToken,
+      refresh_token: refreshToken,
+      expires_in: Number.isFinite(expiresIn) && expiresIn > 0 ? expiresIn : 3600,
+    },
+  };
+}
+
+/** Resolves the user behind an access token (also proves the token is valid). */
+export async function fetchAuthUser(accessToken: string): Promise<BrowserAuthUser | null> {
+  const { url, anonKey } = getPublicSupabaseConfig();
+  if (!anonKey || !accessToken) return null;
+  try {
+    const res = await fetch(`${url}/auth/v1/user`, {
+      headers: { apikey: anonKey, Authorization: `Bearer ${accessToken}` },
+    });
+    if (!res.ok) return null;
+    const data = (await res.json()) as { id?: string; email?: string };
+    if (!data?.id || typeof data.id !== 'string') return null;
+    return { id: data.id, email: data.email };
+  } catch {
+    return null;
+  }
+}
+
+/** Turns callback tokens into a stored session, or null if they are not valid. */
+export async function completeAuthFromCallback(
+  tokens: AuthCallbackTokens
+): Promise<BrowserAuthSession | null> {
+  const user = await fetchAuthUser(tokens.access_token);
+  if (!user) return null;
+  const session: BrowserAuthSession = {
+    access_token: tokens.access_token,
+    refresh_token: tokens.refresh_token,
+    expires_at: Math.floor(Date.now() / 1000) + tokens.expires_in,
+    user,
+  };
+  saveBrowserAuthSession(session);
+  return session;
+}
+
+// ---------------------------------------------------------------------------
+// Token refresh
+// ---------------------------------------------------------------------------
+
+/** True when the access token is expired or expires within `skewSec`. */
+export function sessionNeedsRefresh(
+  session: Pick<BrowserAuthSession, 'expires_at'>,
+  nowSec: number = Math.floor(Date.now() / 1000),
+  skewSec = 60
+): boolean {
+  return session.expires_at - nowSec <= skewSec;
+}
+
+export type RefreshResult =
+  | { status: 'ok'; session: BrowserAuthSession }
+  /** The refresh token was rejected: the user has to sign in again. */
+  | { status: 'invalid' }
+  /** Network/5xx problem: keep the session and try again later. */
+  | { status: 'unavailable' };
+
+// Refresh tokens are single-use, so concurrent callers must share one request.
+const refreshInFlight = new Map<string, Promise<RefreshResult>>();
+
+/**
+ * Exchanges the refresh token for a new session. Does not touch storage;
+ * the caller decides whether to persist the result.
+ */
+export function refreshBrowserSession(session: BrowserAuthSession): Promise<RefreshResult> {
+  const existing = refreshInFlight.get(session.refresh_token);
+  if (existing) return existing;
+
+  const run = (async (): Promise<RefreshResult> => {
+    const { url, anonKey } = getPublicSupabaseConfig();
+    if (!anonKey) return { status: 'unavailable' };
+    try {
+      const res = await fetch(`${url}/auth/v1/token?grant_type=refresh_token`, {
+        method: 'POST',
+        headers: { apikey: anonKey, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ refresh_token: session.refresh_token }),
+      });
+      if (res.status === 400 || res.status === 401 || res.status === 403) {
+        return { status: 'invalid' };
+      }
+      if (!res.ok) return { status: 'unavailable' };
+      const data = (await res.json()) as {
+        access_token?: string;
+        refresh_token?: string;
+        expires_in?: number;
+        user?: BrowserAuthUser;
+      };
+      if (!data.access_token || !data.refresh_token) return { status: 'unavailable' };
+      return {
+        status: 'ok',
+        session: {
+          access_token: data.access_token,
+          refresh_token: data.refresh_token,
+          expires_at: Math.floor(Date.now() / 1000) + (data.expires_in || 3600),
+          user: data.user?.id
+            ? { id: data.user.id, email: data.user.email }
+            : session.user,
+        },
+      };
+    } catch {
+      return { status: 'unavailable' };
+    }
+  })();
+
+  refreshInFlight.set(session.refresh_token, run);
+  void run.finally(() => refreshInFlight.delete(session.refresh_token));
+  return run;
+}

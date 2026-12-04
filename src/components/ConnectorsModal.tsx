@@ -17,6 +17,7 @@ import {
 import { ChatSession, ConnectorApp, Language } from '@/types/arena';
 import { DEFAULT_REPO } from '@/data/arenaData';
 import { resolveVercelStatus, type VercelStatusResponse } from '@/lib/vercelStatus';
+import { syncSessionToCloud } from '@/lib/cloudSync';
 
 interface ConnectorsModalProps {
   open: boolean;
@@ -24,6 +25,10 @@ interface ConnectorsModalProps {
   connectors: ConnectorApp[];
   activeSession?: ChatSession;
   ownerToken: string;
+  /** Changes when the user signs in/out, so the cloud status is re-read. */
+  authUserId: string | null;
+  /** Access token of the signed-in user, or null when anonymous. */
+  getAccessToken: () => Promise<string | null>;
   onClose: () => void;
   onToggleConnector: (slug: string) => void;
 }
@@ -46,12 +51,31 @@ interface SupabaseData {
   sessions?: { id: string; title: string }[];
 }
 
+// Lists the cloud sessions of the signed-in account, or of this browser's
+// anonymous owner token when signed out.
+async function fetchSupabaseStatus(
+  ownerToken: string,
+  getAccessToken: () => Promise<string | null>
+): Promise<SupabaseData | null> {
+  try {
+    const accessToken = await getAccessToken();
+    const headers: Record<string, string> = { 'x-owner-token': ownerToken };
+    if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
+    const res = await fetch('/api/supabase', { headers, cache: 'no-store' });
+    return (await res.json()) as SupabaseData;
+  } catch {
+    return null;
+  }
+}
+
 export default function ConnectorsModal({
   open,
   lang,
   connectors,
   activeSession,
   ownerToken,
+  authUserId,
+  getAccessToken,
   onClose,
   onToggleConnector,
 }: ConnectorsModalProps) {
@@ -92,12 +116,15 @@ export default function ConnectorsModal({
       .catch(() => setVercelData({ configured: false, error: 'network-error' }));
 
     if (ownerToken) {
-      fetch(`/api/supabase?owner=${encodeURIComponent(ownerToken)}`)
-        .then((r) => r.json())
-        .then((d) => setSbData(d))
-        .catch(() => null);
+      let cancelled = false;
+      fetchSupabaseStatus(ownerToken, getAccessToken).then((d) => {
+        if (d && !cancelled) setSbData(d);
+      });
+      return () => {
+        cancelled = true;
+      };
     }
-  }, [open, ownerToken]);
+  }, [open, ownerToken, authUserId, getAccessToken]);
 
   if (!open) return null;
 
@@ -109,19 +136,16 @@ export default function ConnectorsModal({
     setSyncSuccess(false);
     setSyncError(null);
     try {
-      const res = await fetch('/api/supabase', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ session: activeSession, ownerToken }),
+      const result = await syncSessionToCloud({
+        session: { ...activeSession },
+        ownerToken,
+        accessToken: await getAccessToken(),
       });
-      const data = await res.json().catch(() => null);
-      if (res.ok && data?.ok) {
+      const res = { status: result.status };
+      const data = result.data as { error?: string } | null;
+      if (result.ok) {
         setSyncSuccess(true);
-        const refreshed = await fetch(
-          `/api/supabase?owner=${encodeURIComponent(ownerToken)}`
-        )
-          .then((r) => r.json())
-          .catch(() => null);
+        const refreshed = await fetchSupabaseStatus(ownerToken, getAccessToken);
         if (refreshed) setSbData(refreshed);
         setTimeout(() => setSyncSuccess(false), 3000);
       } else {

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Sidebar from '@/components/Sidebar';
 import AgentChatPanel from '@/components/AgentChatPanel';
 import WorkspaceStudio from '@/components/WorkspaceStudio';
@@ -9,9 +9,15 @@ import ConnectorsModal from '@/components/ConnectorsModal';
 import SettingsModal from '@/components/SettingsModal';
 import AuthModal from '@/components/AuthModal';
 import {
+  completeAuthFromCallback,
   loadBrowserAuthSession,
+  parseAuthCallbackHash,
+  refreshBrowserSession,
+  saveBrowserAuthSession,
+  sessionNeedsRefresh,
   type BrowserAuthSession,
 } from '@/lib/supabaseBrowserAuth';
+import { syncSessionToCloud } from '@/lib/cloudSync';
 import {
   AgentMode,
   ApiSettings,
@@ -79,6 +85,7 @@ export default function ArenaAgentApp() {
   const [settingsModalOpen, setSettingsModalOpen] = useState(false);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [authSession, setAuthSession] = useState<BrowserAuthSession | null>(null);
+  const [authError, setAuthError] = useState<string | null>(null);
   const [apiSettings, setApiSettings] = useState<ApiSettings>({
     provider: 'builtin',
     apiKey: '',
@@ -95,6 +102,78 @@ export default function ArenaAgentApp() {
 
   const sessionsRef = useRef(sessions);
   sessionsRef.current = sessions;
+  const authSessionRef = useRef(authSession);
+  authSessionRef.current = authSession;
+
+  // Single place that changes who is signed in (state + localStorage).
+  const applyAuthSession = useCallback((next: BrowserAuthSession | null) => {
+    saveBrowserAuthSession(next);
+    authSessionRef.current = next;
+    setAuthSession(next);
+  }, []);
+
+  // Returns a session whose access token is still valid, refreshing it when
+  // needed. `null` = anonymous; 'unavailable' = signed in but the token could
+  // not be refreshed right now (callers should skip, not fall back to anonymous).
+  const getFreshAuthSession = useCallback(async (): Promise<
+    BrowserAuthSession | null | 'unavailable'
+  > => {
+    const current = authSessionRef.current;
+    if (!current) return null;
+    if (!sessionNeedsRefresh(current)) return current;
+    const result = await refreshBrowserSession(current);
+    // The user signed out or switched account while the refresh was running.
+    if (authSessionRef.current?.user.id !== current.user.id) {
+      return authSessionRef.current;
+    }
+    if (result.status === 'ok') {
+      applyAuthSession(result.session);
+      return result.session;
+    }
+    if (result.status === 'invalid') {
+      applyAuthSession(null);
+      return null;
+    }
+    return 'unavailable';
+  }, [applyAuthSession]);
+
+  const getAccessToken = useCallback(async (): Promise<string | null> => {
+    const fresh = await getFreshAuthSession();
+    return fresh && fresh !== 'unavailable' ? fresh.access_token : null;
+  }, [getFreshAuthSession]);
+
+  // Restore the signed-in user: first from an OAuth / email-confirmation
+  // callback in the URL fragment, otherwise from localStorage.
+  useEffect(() => {
+    void (async () => {
+      const callback = parseAuthCallbackHash(window.location.hash);
+      if (callback) {
+        // Drop the tokens from the address bar and history right away.
+        window.history.replaceState(
+          null,
+          '',
+          window.location.pathname + window.location.search
+        );
+        if (callback.kind === 'tokens') {
+          const fromCallback = await completeAuthFromCallback(callback.tokens);
+          if (fromCallback) {
+            applyAuthSession(fromCallback);
+            return;
+          }
+          setAuthError('Sign-in could not be completed. Please try again.');
+        } else {
+          setAuthError(callback.message);
+        }
+        setAuthModalOpen(true);
+      }
+
+      const stored = loadBrowserAuthSession();
+      if (!stored) return;
+      authSessionRef.current = stored;
+      setAuthSession(stored);
+      if (sessionNeedsRefresh(stored)) await getFreshAuthSession();
+    })();
+  }, [applyAuthSession, getFreshAuthSession]);
 
   // Hydrate from localStorage (validated field-by-field; malformed data is
   // dropped instead of silently breaking persistence).
@@ -160,29 +239,29 @@ export default function ArenaAgentApp() {
   const activeSession = sessions.find((s) => s.id === activeSessionId) || sessions[0];
   const activeSessionRunning = !!activeSession && runningSessionIds.includes(activeSession.id);
 
-  // Debounced cloud persistence to Supabase (server gateway, owner-scoped)
+  // Debounced cloud persistence to Supabase (server gateway). Rows are scoped
+  // to the signed-in account when there is one, otherwise to this browser's
+  // anonymous owner token. Re-runs after sign-in so the session gets claimed.
+  const authUserId = authSession?.user.id ?? null;
   useEffect(() => {
     if (!hydrated || !activeSession || !ownerToken) return;
     if (activeSession.messages.length === 0) return;
     const sessionId = activeSession.id;
     const timer = setTimeout(() => {
-      const current = sessionsRef.current.find((s) => s.id === sessionId);
-      if (!current) return;
-      const headers: Record<string, string> = {
-        'Content-Type': 'application/json',
-        'x-owner-token': ownerToken,
-      };
-      if (authSession?.access_token) {
-        headers['Authorization'] = `Bearer ${authSession.access_token}`;
-      }
-      fetch('/api/supabase', {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({ session: current, ownerToken }),
-      }).catch(() => null);
+      void (async () => {
+        const current = sessionsRef.current.find((s) => s.id === sessionId);
+        if (!current) return;
+        const auth = await getFreshAuthSession();
+        if (auth === 'unavailable') return;
+        await syncSessionToCloud({
+          session: { ...current },
+          ownerToken,
+          accessToken: auth?.access_token,
+        }).catch(() => null);
+      })();
     }, 1500);
     return () => clearTimeout(timer);
-  }, [hydrated, ownerToken, activeSession]);
+  }, [hydrated, ownerToken, activeSession, authUserId, getFreshAuthSession]);
 
   const updateSessionById = (
     sessionId: string,
@@ -495,6 +574,10 @@ export default function ArenaAgentApp() {
         enabledConnectorsCount={connectors.filter((c) => c.enabled).length}
         onOpenConnectors={() => setConnectorsModalOpen(true)}
         onOpenSettings={() => setSettingsModalOpen(true)}
+        accountLabel={
+          authSession ? authSession.user.email || authSession.user.id : null
+        }
+        onOpenAuth={() => setAuthModalOpen(true)}
       />
 
       {/* Main Content Area */}
@@ -618,6 +701,8 @@ export default function ArenaAgentApp() {
         connectors={connectors}
         activeSession={activeSession}
         ownerToken={ownerToken}
+        authUserId={authUserId}
+        getAccessToken={getAccessToken}
         onClose={() => setConnectorsModalOpen(false)}
         onToggleConnector={(slug) =>
           setConnectors((prev) =>
@@ -632,6 +717,21 @@ export default function ArenaAgentApp() {
         settings={apiSettings}
         onSave={setApiSettings}
         onClose={() => setSettingsModalOpen(false)}
+      />
+
+      <AuthModal
+        open={authModalOpen}
+        lang={lang}
+        session={authSession}
+        externalError={authError}
+        onClose={() => {
+          setAuthModalOpen(false);
+          setAuthError(null);
+        }}
+        onAuthChange={(next) => {
+          setAuthError(null);
+          applyAuthSession(next);
+        }}
       />
     </div>
   );

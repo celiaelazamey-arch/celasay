@@ -652,6 +652,8 @@ export const UI_STRINGS = {
     searchHistory: 'البحث والسجل',
     connectedApps: 'التطبيقات المتصلة',
     settings: 'إعدادات النماذج و API',
+    signIn: 'تسجيل الدخول',
+    account: 'الحساب',
     heroTitle: 'اختبر آفاق الذكاء الاصطناعي المستقل',
     heroSubtitle:
       'نسختك الكاملة من Arena Agent متزامنة مع مستودع celiaelazamey-arch/celasay — خطط، اكتب الكود، اربط تطبيقاتك، وعاين النتائج مباشرة.',
@@ -706,6 +708,8 @@ export const UI_STRINGS = {
     searchHistory: 'Search & History',
     connectedApps: 'Connected Apps',
     settings: 'Models & API Settings',
+    signIn: 'Sign in',
+    account: 'Account',
     heroTitle: 'Experience the frontier',
     heroSubtitle:
       'Your complete Arena Agent workspace synced with celiaelazamey-arch/celasay — plan, code, connect your tools, and preview live.',

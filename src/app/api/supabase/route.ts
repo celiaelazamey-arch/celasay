@@ -216,6 +216,12 @@ export async function POST(req: NextRequest) {
       cfg.serviceKey
     );
 
+    // A claim needs a verified user. Without this guard an unauthenticated
+    // "claim" would fall through and be treated as a normal sync.
+    if (body?.action === 'claim' && !authUser) {
+      return NextResponse.json({ ok: false, error: 'unauthorized' }, { status: 401 });
+    }
+
     // Atomic claim of an anonymous session into the authenticated user's account
     if (body?.action === 'claim' && authUser) {
       const checkClaimRes = await fetch(

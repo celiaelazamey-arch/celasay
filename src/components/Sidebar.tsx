@@ -15,6 +15,8 @@ import {
   Sun,
   Moon,
   Sparkles,
+  LogIn,
+  CircleUser,
 } from 'lucide-react';
 import { ChatSession, Language, NavSection } from '@/types/arena';
 import { UI_STRINGS } from '@/data/arenaData';
@@ -36,6 +38,9 @@ interface SidebarProps {
   enabledConnectorsCount: number;
   onOpenConnectors: () => void;
   onOpenSettings: () => void;
+  /** Email (or id) of the signed-in user; null when signed out. */
+  accountLabel: string | null;
+  onOpenAuth: () => void;
 }
 
 export default function Sidebar({
@@ -55,6 +60,8 @@ export default function Sidebar({
   enabledConnectorsCount,
   onOpenConnectors,
   onOpenSettings,
+  accountLabel,
+  onOpenAuth,
 }: SidebarProps) {
   const t = UI_STRINGS[lang];
   const [searchQuery, setSearchQuery] = useState('');
@@ -194,6 +201,29 @@ export default function Sidebar({
 
       {/* Footer Controls */}
       <div className="p-2.5 border-t border-zinc-200 dark:border-zinc-800/80">
+        <button
+          onClick={onOpenAuth}
+          title={accountLabel ? `${t.account}: ${accountLabel}` : t.signIn}
+          aria-label={accountLabel ? `${t.account}: ${accountLabel}` : t.signIn}
+          className={`w-full mb-2 flex items-center gap-2 rounded-lg text-xs font-medium transition ${
+            collapsed ? 'justify-center p-2' : 'px-2.5 py-2'
+          } ${
+            accountLabel
+              ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500/20'
+              : 'bg-indigo-600 hover:bg-indigo-500 text-white'
+          }`}
+        >
+          {accountLabel ? (
+            <CircleUser className="w-3.5 h-3.5 shrink-0" />
+          ) : (
+            <LogIn className="w-3.5 h-3.5 shrink-0" />
+          )}
+          {!collapsed && (
+            <span className="truncate" dir={accountLabel ? 'ltr' : undefined}>
+              {accountLabel || t.signIn}
+            </span>
+          )}
+        </button>
         <div className={`flex items-center ${collapsed ? 'flex-col gap-1.5' : 'justify-between gap-1'}`}>
           <button
             onClick={onToggleLang}
