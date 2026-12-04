@@ -1,0 +1,242 @@
+'use client';
+
+import React, { useState } from 'react';
+import { X, LogIn, LogOut, Mail, Lock, Loader2, ShieldCheck } from 'lucide-react';
+import type { Language } from '@/types/arena';
+import {
+  BrowserAuthSession,
+  getOAuthSignInUrl,
+  getPublicSupabaseConfig,
+  signInWithEmail,
+  signOutBrowserSession,
+  signUpWithEmail,
+} from '@/lib/supabaseBrowserAuth';
+
+interface AuthModalProps {
+  open: boolean;
+  lang: Language;
+  session: BrowserAuthSession | null;
+  onClose: () => void;
+  onAuthChange: (session: BrowserAuthSession | null) => void;
+}
+
+export default function AuthModal({
+  open,
+  lang,
+  session,
+  onClose,
+  onAuthChange,
+}: AuthModalProps) {
+  const [mode, setMode] = useState<'signin' | 'signup'>('signin');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  if (!open) return null;
+
+  const { configured } = getPublicSupabaseConfig();
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setNotice(null);
+    setLoading(true);
+    try {
+      if (mode === 'signin') {
+        const nextSession = await signInWithEmail(email.trim(), password);
+        onAuthChange(nextSession);
+        onClose();
+      } else {
+        const res = await signUpWithEmail(email.trim(), password);
+        if (res.session) {
+          onAuthChange(res.session);
+          onClose();
+        } else if (res.confirmationRequired) {
+          setNotice(
+            lang === 'ar'
+              ? 'تم إرسال رابط التأكيد إلى بريدك الإلكتروني.'
+              : 'Confirmation link sent to your email.'
+          );
+        }
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Authentication failed');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleSignOut = async () => {
+    setLoading(true);
+    await signOutBrowserSession(session?.access_token);
+    onAuthChange(null);
+    setLoading(false);
+    onClose();
+  };
+
+  const handleOAuth = (provider: 'github' | 'google') => {
+    if (typeof window === 'undefined') return;
+    const redirectTo = window.location.origin;
+    window.location.href = getOAuthSignInUrl(provider, redirectTo);
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+      <div className="w-full max-w-md rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#141720] shadow-2xl overflow-hidden">
+        <div className="flex items-center justify-between px-5 py-4 border-b border-zinc-200 dark:border-zinc-800">
+          <div className="flex items-center gap-2 font-semibold text-sm text-zinc-900 dark:text-zinc-100">
+            <ShieldCheck className="w-4 h-4 text-indigo-500" />
+            <span>{lang === 'ar' ? 'حساب Supabase' : 'Supabase Account'}</span>
+          </div>
+          <button
+            onClick={onClose}
+            className="p-1.5 rounded-lg text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <div className="p-5 space-y-4">
+          {!configured && (
+            <div className="rounded-xl bg-amber-500/10 border border-amber-500/30 p-3 text-xs text-amber-600 dark:text-amber-400">
+              {lang === 'ar'
+                ? 'مفتاح العميل العام NEXT_PUBLIC_SUPABASE_ANON_KEY غير مضبوط في البيئة.'
+                : 'NEXT_PUBLIC_SUPABASE_ANON_KEY is not configured in this environment.'}
+            </div>
+          )}
+
+          {session ? (
+            <div className="space-y-4">
+              <div className="rounded-xl bg-emerald-500/10 border border-emerald-500/20 p-3.5 text-xs space-y-1">
+                <div className="font-semibold text-emerald-600 dark:text-emerald-400">
+                  {lang === 'ar' ? 'مسجّل الدخول' : 'Signed in'}
+                </div>
+                <div className="font-mono text-zinc-700 dark:text-zinc-300">
+                  {session.user.email || session.user.id}
+                </div>
+              </div>
+              <button
+                onClick={handleSignOut}
+                disabled={loading}
+                className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 text-white text-xs font-semibold transition disabled:opacity-50"
+              >
+                {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <LogOut className="w-4 h-4" />}
+                <span>{lang === 'ar' ? 'تسجيل الخروج' : 'Sign Out'}</span>
+              </button>
+            </div>
+          ) : (
+            <>
+              <form onSubmit={handleSubmit} className="space-y-3">
+                <div>
+                  <label className="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1">
+                    {lang === 'ar' ? 'البريد الإلكتروني' : 'Email'}
+                  </label>
+                  <div className="relative">
+                    <Mail className="w-4 h-4 text-zinc-400 absolute start-3 top-2.5" />
+                    <input
+                      type="email"
+                      required
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      className="w-full ps-9 pe-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 text-xs text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                      placeholder="you@example.com"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1">
+                    {lang === 'ar' ? 'كلمة المرور' : 'Password'}
+                  </label>
+                  <div className="relative">
+                    <Lock className="w-4 h-4 text-zinc-400 absolute start-3 top-2.5" />
+                    <input
+                      type="password"
+                      required
+                      minLength={6}
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      className="w-full ps-9 pe-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 text-xs text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                      placeholder="••••••••"
+                    />
+                  </div>
+                </div>
+
+                {error && (
+                  <div className="rounded-xl bg-red-500/10 border border-red-500/30 p-2.5 text-xs text-red-500">
+                    {error}
+                  </div>
+                )}
+                {notice && (
+                  <div className="rounded-xl bg-emerald-500/10 border border-emerald-500/30 p-2.5 text-xs text-emerald-500">
+                    {notice}
+                  </div>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={loading || !configured}
+                  className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold transition disabled:opacity-50"
+                >
+                  {loading ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <LogIn className="w-4 h-4" />
+                  )}
+                  <span>
+                    {mode === 'signin'
+                      ? lang === 'ar'
+                        ? 'تسجيل الدخول'
+                        : 'Sign In'
+                      : lang === 'ar'
+                      ? 'إنشاء حساب'
+                      : 'Sign Up'}
+                  </span>
+                </button>
+              </form>
+
+              <div className="grid grid-cols-2 gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => handleOAuth('github')}
+                  className="px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-xs font-medium text-zinc-700 dark:text-zinc-200 transition"
+                >
+                  GitHub OAuth
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleOAuth('google')}
+                  className="px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-xs font-medium text-zinc-700 dark:text-zinc-200 transition"
+                >
+                  Google OAuth
+                </button>
+              </div>
+
+              <div className="text-center pt-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMode(mode === 'signin' ? 'signup' : 'signin');
+                    setError(null);
+                    setNotice(null);
+                  }}
+                  className="text-xs text-indigo-500 hover:underline"
+                >
+                  {mode === 'signin'
+                    ? lang === 'ar'
+                      ? 'ليس لديك حساب؟ أنشئ حساباً'
+                      : 'Need an account? Sign up'
+                    : lang === 'ar'
+                    ? 'لديك حساب بالفعل؟ سجّل الدخول'
+                    : 'Already have an account? Sign in'}
+                </button>
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

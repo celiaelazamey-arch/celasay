@@ -1,4 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
+import {
+  canAccessSession,
+  canClaimAnonymousSession,
+  verifySupabaseAccessToken,
+} from '@/lib/supabaseAuth';
 
 /**
  * Server-side gateway to Supabase.
@@ -80,28 +85,39 @@ export async function GET(req: NextRequest) {
   const cfg = getConfig();
   if (!cfg.configured) return notConfiguredResponse();
 
-  const owner = (req.nextUrl.searchParams.get('owner') || '').trim();
-  if (!owner || owner.length > 128) {
+  const authUser = await verifySupabaseAccessToken(
+    req.headers.get('authorization'),
+    cfg.url,
+    cfg.serviceKey
+  );
+  const owner = (
+    req.headers.get('x-owner-token') ||
+    req.nextUrl.searchParams.get('owner') ||
+    ''
+  ).trim();
+
+  if (!authUser && (!owner || owner.length > 128)) {
     return NextResponse.json(
       {
         connected: true,
         liveReachable: false,
         ok: false,
-        error: 'missing-owner-token',
-        hint: 'Pass ?owner=<browser owner token>',
+        error: 'unauthorized',
         projectRef: SUPABASE_PROJECT_REF,
         tables: SUPABASE_TABLES,
         sessions: [],
       },
-      { status: 400 }
+      { status: 401 }
     );
   }
 
+  const filterClause = authUser
+    ? `user_id=eq.${encodeURIComponent(authUser.id)}`
+    : `owner_token=eq.${encodeURIComponent(owner)}&user_id=is.null`;
+
   try {
     const res = await fetch(
-      `${cfg.url}/rest/v1/agent_sessions?select=id,title,mode,model_id,repo,branch,updated_at&owner_token=eq.${encodeURIComponent(
-        owner
-      )}&order=updated_at.desc&limit=20`,
+      `${cfg.url}/rest/v1/agent_sessions?select=id,title,mode,model_id,repo,branch,updated_at&${filterClause}&order=updated_at.desc&limit=20`,
       {
         headers: buildHeaders(cfg.serviceKey),
         cache: 'no-store',
@@ -194,11 +210,61 @@ export async function POST(req: NextRequest) {
   const headers = buildHeaders(cfg.serviceKey);
 
   try {
-    // 0. Ownership check — refuse to touch a session id owned by another token.
+    const authUser = await verifySupabaseAccessToken(
+      req.headers.get('authorization'),
+      cfg.url,
+      cfg.serviceKey
+    );
+
+    // Atomic claim of an anonymous session into the authenticated user's account
+    if (body?.action === 'claim' && authUser) {
+      const checkClaimRes = await fetch(
+        `${cfg.url}/rest/v1/agent_sessions?id=eq.${encodeURIComponent(
+          sessionId
+        )}&select=id,user_id,owner_token`,
+        { headers, cache: 'no-store', signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS) }
+      );
+      if (!checkClaimRes.ok) {
+        return NextResponse.json({ ok: false, error: 'claim-check-failed' }, { status: 502 });
+      }
+      const existingRows = (await checkClaimRes.json()) as {
+        id: string;
+        user_id?: string | null;
+        owner_token?: string | null;
+      }[];
+      if (!Array.isArray(existingRows) || existingRows.length === 0) {
+        return NextResponse.json({ ok: false, error: 'session-not-found' }, { status: 404 });
+      }
+      if (!canClaimAnonymousSession(existingRows[0], authUser, ownerToken)) {
+        return NextResponse.json({ ok: false, error: 'forbidden' }, { status: 403 });
+      }
+
+      const patchRes = await fetch(
+        `${cfg.url}/rest/v1/agent_sessions?id=eq.${encodeURIComponent(
+          sessionId
+        )}&user_id=is.null&owner_token=eq.${encodeURIComponent(ownerToken)}`,
+        {
+          method: 'PATCH',
+          headers: { ...headers, Prefer: 'return=representation' },
+          body: JSON.stringify({ user_id: authUser.id, updated_at: new Date().toISOString() }),
+          signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+        }
+      );
+      if (!patchRes.ok) {
+        return NextResponse.json({ ok: false, error: 'claim-failed' }, { status: 502 });
+      }
+      const updated = (await patchRes.json()) as unknown[];
+      if (!Array.isArray(updated) || updated.length === 0) {
+        return NextResponse.json({ ok: false, error: 'claim-conflict' }, { status: 409 });
+      }
+      return NextResponse.json({ ok: true, claimed: true, sessionId });
+    }
+
+    // 0. Ownership check — refuse to touch a session id owned by another user/token.
     const checkRes = await fetch(
       `${cfg.url}/rest/v1/agent_sessions?id=eq.${encodeURIComponent(
         sessionId
-      )}&select=owner_token`,
+      )}&select=id,user_id,owner_token`,
       {
         headers,
         cache: 'no-store',
@@ -206,8 +272,16 @@ export async function POST(req: NextRequest) {
       }
     );
     if (checkRes.ok) {
-      const rows = (await checkRes.json()) as { owner_token?: string }[];
-      if (Array.isArray(rows) && rows.length > 0 && rows[0].owner_token !== ownerToken) {
+      const rows = (await checkRes.json()) as {
+        id: string;
+        user_id?: string | null;
+        owner_token?: string | null;
+      }[];
+      if (
+        Array.isArray(rows) &&
+        rows.length > 0 &&
+        !canAccessSession(rows[0], authUser, ownerToken)
+      ) {
         return NextResponse.json(
           { ok: false, error: 'owner-mismatch' },
           { status: 403 }
@@ -232,7 +306,8 @@ export async function POST(req: NextRequest) {
             (session as { repo?: unknown }).repo || 'celiaelazamey-arch/celasay'
           ).slice(0, 200),
           branch: String((session as { branch?: unknown }).branch || 'main').slice(0, 200),
-          owner_token: ownerToken,
+          owner_token: authUser ? '' : ownerToken,
+          user_id: authUser ? authUser.id : null,
           updated_at: new Date().toISOString(),
         }),
         signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
