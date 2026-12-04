@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Eye,
   Code2,
@@ -24,7 +24,6 @@ import {
   bundlePreviewHtml,
   PREVIEW_HANDOFF_CHANNEL,
   PREVIEW_HANDOFF_KEY,
-  PREVIEW_SANDBOX,
 } from '@/lib/previewBundle';
 import { buildZipArchive } from '@/lib/zipExport';
 import { sanitizeWorkspacePath } from '@/lib/workspace';
@@ -52,8 +51,6 @@ interface WorkspaceStudioProps {
   onRunTerminalCommand: (cmd: string) => void;
   repoName: string;
   branchName: string;
-  /** Access token of the signed-in user (API routes require it). */
-  getAccessToken: () => Promise<string | null>;
 }
 
 export default function WorkspaceStudio({
@@ -70,7 +67,6 @@ export default function WorkspaceStudio({
   onRunTerminalCommand,
   repoName,
   branchName,
-  getAccessToken,
 }: WorkspaceStudioProps) {
   const t = UI_STRINGS[lang];
   const [viewport, setViewport] = useState<'desktop' | 'tablet' | 'mobile'>('desktop');
@@ -82,15 +78,13 @@ export default function WorkspaceStudio({
   const [committedToast, setCommittedToast] = useState(false);
   const [termInput, setTermInput] = useState('');
   const [githubInfo, setGithubInfo] = useState<GithubSyncInfo | null>(null);
+  const previewIframeRef = useRef<HTMLIFrameElement | null>(null);
 
   useEffect(() => {
     let cancelled = false;
     void (async () => {
       try {
-        const token = await getAccessToken();
-        const res = await fetch(`/api/github?repo=${encodeURIComponent(repoName)}`, {
-          headers: token ? { Authorization: `Bearer ${token}` } : undefined,
-        });
+        const res = await fetch(`/api/github?repo=${encodeURIComponent(repoName)}`);
         const data = await res.json();
         if (!cancelled) setGithubInfo(data);
       } catch {
@@ -100,9 +94,33 @@ export default function WorkspaceStudio({
     return () => {
       cancelled = true;
     };
-  }, [repoName, getAccessToken]);
+  }, [repoName]);
 
   const bundledSrcDoc = useMemo(() => bundlePreviewHtml(files, { errorGuard: true }), [files]);
+
+  const sendPreviewToEmbed = useCallback(() => {
+    const win = previewIframeRef.current?.contentWindow;
+    if (!win || typeof window === 'undefined') return;
+    win.postMessage({ type: 'preview-doc', doc: bundledSrcDoc }, window.location.origin);
+  }, [bundledSrcDoc]);
+
+  useEffect(() => {
+    sendPreviewToEmbed();
+  }, [sendPreviewToEmbed]);
+
+  useEffect(() => {
+    const onMessage = (ev: MessageEvent) => {
+      if (
+        ev.origin === window.location.origin &&
+        ev.source === previewIframeRef.current?.contentWindow &&
+        ev.data?.type === 'preview-embed-ready'
+      ) {
+        sendPreviewToEmbed();
+      }
+    };
+    window.addEventListener('message', onMessage);
+    return () => window.removeEventListener('message', onMessage);
+  }, [sendPreviewToEmbed]);
 
   const activeFile =
     files.find((f) => f.path === selectedFilePath) || files[0] || null;
@@ -301,11 +319,12 @@ export default function WorkspaceStudio({
               }`}
             >
               <iframe
+                ref={previewIframeRef}
                 key={previewKey}
                 title="Workspace Live Preview"
-                srcDoc={bundledSrcDoc}
-                sandbox={PREVIEW_SANDBOX}
+                src="/preview-tab?embed=1"
                 referrerPolicy="no-referrer"
+                onLoad={sendPreviewToEmbed}
                 className="w-full h-full border-0 bg-white"
               />
             </div>

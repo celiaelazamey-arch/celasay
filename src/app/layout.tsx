@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from 'next';
+import { connection } from 'next/server';
 import { SpeedInsights } from '@vercel/speed-insights/next';
 import './globals.css';
 
@@ -27,11 +28,14 @@ export const viewport: Viewport = {
   ],
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  // Dynamic rendering per request so Next.js attaches the proxy-generated CSP
+  // nonce to framework/hydration scripts on every HTML response.
+  await connection();
   return (
     <html lang="ar" dir="rtl" className="dark" suppressHydrationWarning>
       <body className="antialiased overflow-hidden">

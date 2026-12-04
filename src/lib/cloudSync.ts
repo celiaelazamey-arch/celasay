@@ -12,8 +12,10 @@ export interface CloudSyncInput {
   /** Must contain at least `id`; the gateway validates the rest. */
   session: { id: string } & Record<string, unknown>;
   ownerToken: string;
-  /** Supabase Auth access token of the signed-in user, if any. */
+  /** Supabase Auth access token of the signed-in user, if sent explicitly. */
   accessToken?: string | null;
+  /** True when authenticated via HttpOnly session cookie without a JS bearer token. */
+  signedIn?: boolean;
   fetchImpl?: typeof fetch;
 }
 
@@ -29,6 +31,7 @@ export async function syncSessionToCloud({
   session,
   ownerToken,
   accessToken,
+  signedIn = false,
   fetchImpl = fetch,
 }: CloudSyncInput): Promise<CloudSyncResult> {
   const headers: Record<string, string> = {
@@ -50,7 +53,7 @@ export async function syncSessionToCloud({
   let { res, data } = await post({ session, ownerToken });
   let claimed = false;
 
-  if (res.status === 403 && accessToken) {
+  if (res.status === 403 && (accessToken || signedIn)) {
     const claim = await post({ action: 'claim', session: { id: session.id }, ownerToken });
     if (claim.res.ok && claim.data?.ok === true) {
       claimed = true;

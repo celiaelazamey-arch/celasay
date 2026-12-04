@@ -72,29 +72,31 @@ export async function GET(req: NextRequest) {
     const repoData = await repoRes.json();
     const commitsData = commitsRes.ok ? await commitsRes.json() : [];
 
-    return NextResponse.json({
-      synced: true,
-      fullName: repoData.full_name || repo,
-      htmlUrl: repoData.html_url || `https://github.com/${repo}`,
-      defaultBranch: repoData.default_branch || 'main',
-      visibility: repoData.private ? 'private' : 'public',
-      updatedAt: repoData.updated_at,
-      commits: Array.isArray(commitsData)
-        ? commitsData
-            .filter((c: Record<string, unknown>) => c && typeof c === 'object')
-            .slice(0, 5)
-            .map((c: Record<string, unknown>) => {
-              const commitObj = (c.commit || {}) as Record<string, unknown>;
-              const authorObj = (commitObj.author || {}) as Record<string, unknown>;
-              return {
-                sha: String(c.sha || '').slice(0, 7),
-                message: String(commitObj.message || 'Commit'),
-                author: String(authorObj.name || 'Developer'),
-                date: String(authorObj.date || new Date().toISOString()),
-              };
-            })
-        : [],
-    });
+    return (auth.applyCookies ?? ((r) => r))(
+      NextResponse.json({
+        synced: true,
+        fullName: repoData.full_name || repo,
+        htmlUrl: repoData.html_url || `https://github.com/${repo}`,
+        defaultBranch: repoData.default_branch || 'main',
+        visibility: repoData.private ? 'private' : 'public',
+        updatedAt: repoData.updated_at,
+        commits: Array.isArray(commitsData)
+          ? commitsData
+              .filter((c: Record<string, unknown>) => c && typeof c === 'object')
+              .slice(0, 5)
+              .map((c: Record<string, unknown>) => {
+                const commitObj = (c.commit || {}) as Record<string, unknown>;
+                const authorObj = (commitObj.author || {}) as Record<string, unknown>;
+                return {
+                  sha: String(c.sha || '').slice(0, 7),
+                  message: String(commitObj.message || 'Commit'),
+                  author: String(authorObj.name || 'Developer'),
+                  date: String(authorObj.date || new Date().toISOString()),
+                };
+              })
+          : [],
+      })
+    );
   } catch {
     return NextResponse.json(
       {

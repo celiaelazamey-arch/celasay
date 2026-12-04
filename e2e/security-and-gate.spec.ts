@@ -11,6 +11,13 @@ test.describe('Security headers & public health probe', () => {
     expect(h['x-frame-options']).toBe('SAMEORIGIN');
     expect(h['content-security-policy']).toContain("object-src 'none'");
     expect(h['content-security-policy']).toContain("frame-ancestors 'self'");
+    expect(h['content-security-policy']).toContain("'strict-dynamic'");
+    expect(h['content-security-policy']).toContain("'nonce-");
+    const scriptDirective =
+      h['content-security-policy']
+        ?.split(';')
+        .find((d) => d.trim().startsWith('script-src')) || '';
+    expect(scriptDirective).not.toContain("'unsafe-inline'");
     expect(h['referrer-policy']).toBe('strict-origin-when-cross-origin');
     expect(h['x-powered-by']).toBeUndefined();
   });

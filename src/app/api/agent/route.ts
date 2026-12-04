@@ -301,7 +301,7 @@ export async function POST(req: NextRequest) {
         req.signal
       );
       if (battle && battle !== 'needs-second-model') {
-        return NextResponse.json(battle);
+        return (auth.applyCookies ?? ((r) => r))(NextResponse.json(battle));
       }
       const builtin = runBuiltinAgent(prompt, lang, mode, modelId, enabledConnectors);
       const fallbackReason =
@@ -310,11 +310,12 @@ export async function POST(req: NextRequest) {
             ? 'وضع المواجهة الحقيقية يحتاج مزوّدَي نماذج مختلفين مفعّلين (مثلاً Gemini + OpenRouter/OpenAI). المعروض الآن محاكاة تجريبية.'
             : 'A real battle requires two distinct configured model providers (e.g. Gemini + OpenRouter/OpenAI). Showing a simulated demo battle.'
           : 'battle-external-unavailable';
-      return NextResponse.json({ ...builtin, fallbackReason });
+      return (auth.applyCookies ?? ((r) => r))(NextResponse.json({ ...builtin, fallbackReason }));
     }
 
     if (wantsStream) {
-      return sseResponse(async (emit, signal) => {
+      return (auth.applyCookies ?? ((r) => r))(
+        sseResponse(async (emit, signal) => {
         if (apiSettings.provider !== 'builtin') {
           // Direct mode: true token-by-token upstream SSE (no file edits).
           if (mode === 'direct') {
@@ -391,7 +392,8 @@ export async function POST(req: NextRequest) {
           await new Promise((r) => setTimeout(r, 8));
         }
         emit('done', builtin);
-      }, req.signal);
+      }, req.signal)
+      );
     }
 
     let fallbackReason: string | undefined;
@@ -405,7 +407,9 @@ export async function POST(req: NextRequest) {
           currentFiles,
           { modelId, history, signal: req.signal }
         );
-        if (externalResult) return NextResponse.json(externalResult);
+        if (externalResult) {
+          return (auth.applyCookies ?? ((r) => r))(NextResponse.json(externalResult));
+        }
         fallbackReason = 'no-api-key-configured';
       } catch (llmErr) {
         if (req.signal.aborted) {
@@ -417,7 +421,7 @@ export async function POST(req: NextRequest) {
     }
 
     const result = runBuiltinAgent(prompt, lang, mode, modelId, enabledConnectors);
-    return NextResponse.json({ ...result, fallbackReason });
+    return (auth.applyCookies ?? ((r) => r))(NextResponse.json({ ...result, fallbackReason }));
   } catch (error) {
     console.error('Agent route error:', error);
     return NextResponse.json(

@@ -9,23 +9,44 @@ import {
 } from '@/lib/previewBundle';
 
 /**
- * Isolated full-tab host for "Open in New Tab".
+ * Isolated host for Live Preview (both embedded in WorkspaceStudio via
+ * `?embed=1` and "Open in New Tab").
  *
- * Replaces the previous `window.open(URL.createObjectURL(new Blob(...)))`,
- * which executed untrusted LLM HTML on the SAME origin as Celasay and could
- * read `localStorage` (API keys, Supabase refresh tokens) and call same-origin
- * `/api/*` routes.
- *
- * Here the host page receives a one-shot payload (sessionStorage clone or
- * BroadcastChannel) and renders it inside a sandboxed opaque-origin iframe
- * (`sandbox="allow-scripts"`, NO `allow-same-origin`) whose embedded CSP blocks
- * all network access. No `window.opener` reference is ever used.
+ * Separating this host route from `/` lets `/` enforce strict nonce-based CSP
+ * (`script-src 'nonce-...' 'strict-dynamic'`) without breaking user-authored
+ * HTML/JS inside the opaque-origin sandboxed `<iframe srcDoc>` (`sandbox="allow-scripts"`,
+ * NO `allow-same-origin`) whose embedded PREVIEW_CSP blocks all network access.
  */
 export default function PreviewTabPage() {
   const [doc, setDoc] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    const isEmbed =
+      typeof window !== 'undefined' &&
+      new URLSearchParams(window.location.search).get('embed') === '1';
+
+    if (isEmbed) {
+      const onMessage = (ev: MessageEvent) => {
+        if (
+          ev.origin === window.location.origin &&
+          ev.source === window.parent &&
+          ev.data?.type === 'preview-doc' &&
+          typeof ev.data.doc === 'string'
+        ) {
+          if (ev.data.doc.length > PREVIEW_HANDOFF_MAX_CHARS) {
+            setError('Preview payload is too large.');
+            return;
+          }
+          setError(null);
+          setDoc(ev.data.doc);
+        }
+      };
+      window.addEventListener('message', onMessage);
+      window.parent.postMessage({ type: 'preview-embed-ready' }, window.location.origin);
+      return () => window.removeEventListener('message', onMessage);
+    }
+
     let settled = false;
     let bc: BroadcastChannel | null = null;
 
