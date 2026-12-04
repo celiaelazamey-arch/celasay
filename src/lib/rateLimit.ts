@@ -30,11 +30,47 @@ export interface RateLimitResult {
   backend?: 'upstash' | 'memory' | 'memory-fallback';
 }
 
-export function isDistributedRateLimitConfigured(): boolean {
-  return Boolean(
-    (process.env.UPSTASH_REDIS_REST_URL || '').trim() &&
-      (process.env.UPSTASH_REDIS_REST_TOKEN || '').trim()
-  );
+export interface UpstashCredentials {
+  url: string;
+  token: string;
+}
+
+/**
+ * Resolves Upstash REST credentials. Supports BOTH manual `UPSTASH_REDIS_REST_*`
+ * (preferred) and `KV_REST_API_*` auto-injected by Vercel Marketplace / Vercel KV.
+ */
+export function resolveUpstashCredentials(
+  env: Record<string, string | undefined> = process.env
+): UpstashCredentials | null {
+  const url = (env.UPSTASH_REDIS_REST_URL || env.KV_REST_API_URL || '').trim();
+  const token = (env.UPSTASH_REDIS_REST_TOKEN || env.KV_REST_API_TOKEN || '').trim();
+  if (!url || !token) return null;
+  return { url, token };
+}
+
+/**
+ * `@upstash/redis` speaks HTTP REST only. A `rediss://` / `redis://` TLS connection
+ * string from the Upstash console will fail on every call; plain HTTP is allowed
+ * only for local dev (`serverless-redis-http` / Docker).
+ */
+export function isValidUpstashRestUrl(rawUrl: string): boolean {
+  try {
+    const u = new URL(rawUrl.trim());
+    if (u.protocol === 'https:') return true;
+    if (u.protocol === 'http:') {
+      return ['localhost', '127.0.0.1', '::1', '[::1]'].includes(u.hostname);
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
+
+export function isDistributedRateLimitConfigured(
+  env: Record<string, string | undefined> = process.env
+): boolean {
+  const creds = resolveUpstashCredentials(env);
+  return Boolean(creds && isValidUpstashRestUrl(creds.url));
 }
 
 export function rateLimit(
@@ -78,17 +114,44 @@ export function rateLimit(
   return { ok: true, remaining: limit - bucket.count, retryAfterSec: 0, backend: 'memory' };
 }
 
+let cachedCreds: UpstashCredentials | null = null;
 let cachedRedis: Redis | null = null;
-const limiterCache = new Map<string, Ratelimit>();
+let limiterCache = new Map<string, Ratelimit>();
+let warnedInvalidUrl = false;
 const UPSTASH_TIMEOUT_MS = 2500;
 
-function getUpstashLimiter(limit: number, windowMs: number): Ratelimit | null {
-  const url = (process.env.UPSTASH_REDIS_REST_URL || '').trim();
-  const token = (process.env.UPSTASH_REDIS_REST_TOKEN || '').trim();
-  if (!url || !token) return null;
-  if (!cachedRedis) {
-    cachedRedis = new Redis({ url, token });
+function getUpstashLimiter(
+  creds: UpstashCredentials,
+  limit: number,
+  windowMs: number
+): Ratelimit | null {
+  if (!isValidUpstashRestUrl(creds.url)) {
+    if (!warnedInvalidUrl) {
+      warnedInvalidUrl = true;
+      console.warn(
+        '[rateLimit] Invalid Upstash REST URL scheme. Copy the REST API https:// URL from Upstash Console (not rediss://). Falling back to per-instance memory.'
+      );
+    }
+    return null;
   }
+
+  // Rebuild client + limiters whenever credentials rotate (dev reload, tests, key rotation).
+  if (
+    !cachedRedis ||
+    !cachedCreds ||
+    cachedCreds.url !== creds.url ||
+    cachedCreds.token !== creds.token
+  ) {
+    cachedCreds = creds;
+    cachedRedis = new Redis({
+      url: creds.url,
+      token: creds.token,
+      // Keep retries inside our 2.5s upstream budget rather than retrying after fallback.
+      retry: { retries: 2, backoff: (n) => Math.min(200, 50 * 2 ** n) },
+    });
+    limiterCache = new Map();
+  }
+
   const cacheKey = `${limit}:${windowMs}`;
   let limiter = limiterCache.get(cacheKey);
   if (!limiter) {
@@ -97,6 +160,9 @@ function getUpstashLimiter(limit: number, windowMs: number): Ratelimit | null {
       limiter: Ratelimit.slidingWindow(limit, `${Math.max(1, Math.ceil(windowMs / 1000))} s`),
       prefix: `celasay:rl:${limit}:${windowMs}`,
       analytics: false,
+      // Disable the SDK's built-in 5s fail-open timer: our outer race owns the
+      // timeout and falls back to the ENFORCING local guard instead of allowing traffic.
+      timeout: 0,
     });
     limiterCache.set(cacheKey, limiter);
   }
@@ -109,15 +175,21 @@ export async function enforceRateLimit(
   limit: number,
   windowMs: number
 ): Promise<RateLimitResult> {
-  const limiter = getUpstashLimiter(limit, windowMs);
-  if (!limiter) return rateLimit(key, limit, windowMs);
+  const creds = resolveUpstashCredentials();
+  if (!creds) return rateLimit(key, limit, windowMs);
 
+  const limiter = getUpstashLimiter(creds, limit, windowMs);
+  if (!limiter) {
+    return { ...rateLimit(key, limit, windowMs), backend: 'memory-fallback' };
+  }
+
+  let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     const result = await Promise.race([
       limiter.limit(key),
       new Promise<never>((_, reject) => {
-        const t = setTimeout(() => reject(new Error('upstash-timeout')), UPSTASH_TIMEOUT_MS);
-        if (typeof t.unref === 'function') t.unref();
+        timer = setTimeout(() => reject(new Error('upstash-timeout')), UPSTASH_TIMEOUT_MS);
+        if (typeof timer.unref === 'function') timer.unref();
       }),
     ]);
     const retryAfterSec = result.success
@@ -134,6 +206,8 @@ export async function enforceRateLimit(
     // a Redis outage either block all users or remove all limits.
     const local = rateLimit(key, limit, windowMs);
     return { ...local, backend: 'memory-fallback' };
+  } finally {
+    if (timer) clearTimeout(timer);
   }
 }
 

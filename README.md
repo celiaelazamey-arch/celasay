@@ -31,7 +31,7 @@
 0. **تسجيل الدخول إجباري (Fail-Closed)**: كل مسارات `/api/agent`، `/api/vercel`، `/api/supabase`، `/api/github` تستدعي `requireUser` أولاً (401 بدون توكن صالح، 503 إن لم تُهيأ مفاتيح Supabase أو تعذّر التحقق). **ملاحظة:** التسجيل الذاتي مفتوح افتراضياً في Supabase؛ لجعل التطبيق خاصاً عطّل «Allow new users to sign up» في إعدادات Supabase Auth.
 1. **قاعدة البيانات الذرية**: RLS مرفوض افتراضياً (لا سياسات anon/authenticated). كل الكتابات تمر بمعاملة واحدة `public.sync_owned_session` (صلاحية `EXECUTE` محصورة في `service_role`)، مع قفل الصف عند `claim` ومنع إعادة ربط رسائل جلسة أخرى (rollback كامل عند تعارض UUID).
 2. **عزل المعاينة وفتح تبويب جديد**: أُلغي فتح `blob:` على نفس الأصل نهائياً. زر التبويب الجديد يفتح `/preview-tab` الذي يستلم الحمولة لمرة واحدة ويعرضها داخل iframe بأصل معتم (opaque origin) وCSP بلا شبكة — فلا يمكن لكود غير موثوق قراءة `localStorage` أو رموز الجلسة أو استدعاء `/api/*`.
-3. **حدود المعدل الموزّعة (Upstash Redis)**: نافذة منزلقة مشتركة عبر كل نسخ Serverless مربوطة بـ `user.id` الموثّق + حارس IP (`/api/agent` ‏15/دقيقة، `/api/vercel` ‏10/دقيقة والنشر 3/ساعة، `/api/supabase` ‏60 كتابة/دقيقة، التحقق من التوكن 120/دقيقة/IP). عند غياب متغيري Upstash يعمل حارس محلي لكل نسخة ويُبلغ `/api/health` بأن `distributedRateLimit: false`.
+3. **حدود المعدل الموزّعة (Upstash Redis)**: نافذة منزلقة مشتركة عبر كل نسخ Serverless مربوطة بـ `user.id` الموثّق + حارس IP (`/api/agent` ‏15/دقيقة، `/api/vercel` ‏10/دقيقة والنشر 3/ساعة، `/api/supabase` ‏60 كتابة/دقيقة، التحقق من التوكن 120/دقيقة/IP). يقرأ `UPSTASH_REDIS_REST_*` أو `KV_REST_API_*` (حقن Vercel Marketplace تلقائياً)، ويرفض روابط `rediss://` غير المتوافقة مع REST، وبمهلة قصوى 2.5 ثانية يعود إلى الحارس المحلي المُلزِم (دون fail-open). عند عدم التهيئة يُبلغ `/api/health` بأن `distributedRateLimit: false`.
 4. **حراسة SSRF**: كل طلبات `fetch` الصادرة للخوادم الخارجية تستخدم `redirect: 'error'`. عناوين `baseUrl` المخصصة تتطلب HTTPS على المنفذ 443 بلا بيانات اعتماد، وفحص DNS لكل عناوين A/AAAA مع رفض IPv4/IPv6 الخاصة وCGNAT (`100.64/10`) وlink-local وmetadata و`::ffff:` المضمّن والصيغ الرقمية/السداسية. مفاتيح الخادم لا تُرسل أبداً لعنوان مخصص.
 5. **فصل المفاتيح**: `GEMINI_API_KEY` مستقل تماماً؛ لا يُرسل `OPENAI_API_KEY` إلى Google تحت أي ظرف.
 6. **منع Zip Slip / Path Traversal**: رفض `..`، البادئة `/`، الشرطات العكسية `\`، أحرف التحكم، وبادئات الأقراص في مسارات مساحة العمل، مخرجات LLM، المزامنة السحابية، والمرفقات (تصدير ZIP يطبّع `/` القديم ثم يرفض أي `..`).
@@ -66,13 +66,21 @@ npm run dev                  # http://localhost:3000
 | `GEMINI_API_KEY` | اختياري | تشغيل `gemini-3.6-flash` الحقيقي (مستقل عن OpenAI) |
 | `OPENAI_API_KEY` | اختياري | تشغيل `gpt-6-luna` الحقيقي |
 | `OPENROUTER_API_KEY` | اختياري | تشغيل Claude Sonnet 4.6 / 5.5 وبقية النماذج عبر OpenRouter |
-| `UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN` | موصى به للإنتاج | تفعيل حدود المعدل الموزّعة عبر كل نسخ Vercel |
+| `UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN` | موصى به للإنتاج | رابط **REST** (`https://...upstash.io`) وتوكنه للحدود الموزّعة (أو `KV_REST_API_*` تلقائياً من Vercel Marketplace) |
 | `VERCEL_TOKEN` | اختياري | استدعاءات Vercel API المباشرة |
 | `NEXT_PUBLIC_SITE_URL` | اختياري | `metadataBase` للروابط القانونية (الافتراضي `https://celasay.vercel.app`) |
 
 ### تهيئة Supabase
 
 الترحيلات الثلاثة في `supabase/migrations/` **مطبقة بالفعل** على المشروع الحي `yqzhgogmtscoqejuxplv` (بما فيها `20261204000000_atomic_session_sync.sql`). لمشروع جديد طبّقها بالترتيب عبر `npx supabase db push` أو SQL Editor.
+
+### تهيئة Upstash Redis
+
+لا يحتاج التطبيق أي Schema داخل Redis — مكتبة `@upstash/ratelimit` تنشئ مفاتيحها تلقائياً تحت البادئة `celasay:rl:*`:
+
+1. **عبر Vercel Marketplace (الأسهل):** من مشروع Vercel → **Storage / Marketplace → Upstash (Redis)** → أنشئ قاعدة Free واربطها بالمشروع لبيئتي Production وPreview. يدعم التطبيق متغيرات `KV_REST_API_*` و`UPSTASH_REDIS_REST_*` التي يحقنها Vercel تلقائياً.
+2. **يدوياً من Upstash Console:** أنشئ قاعدة Redis (اختر أقرب Region لمنطقة Vercel، مثل `us-east-1`) → من قسم **REST API** انسخ `UPSTASH_REDIS_REST_URL` (يبدأ بـ `https://`، **وليس** `rediss://`) و`UPSTASH_REDIS_REST_TOKEN` إلى Vercel Environment Variables.
+3. **التحقق:** بعد النشر افتح `/api/health` وتأكد من `"distributedRateLimit": true`.
 
 ---
 
@@ -84,13 +92,13 @@ npm run build        # بناء إنتاجي (Next 16 Turbopack)
 npm run start        # تشغيل البناء الإنتاجي
 npm run lint         # ESLint 10 flat config + قواعد React 19
 npm run typecheck    # tsc --noEmit (TypeScript 6.0)
-npm test             # Vitest 5.1 — 120 اختباراً في 14 ملفاً (تشمل PGlite لترحيلات Postgres والـ RPC الذرية)
+npm test             # Vitest 5.1 — 130 اختباراً في 14 ملفاً (تشمل PGlite لترحيلات Postgres والـ RPC الذرية)
 npm run test:e2e     # Playwright (Chromium سطح مكتب + جوال): ترويسات الأمان، بوابة الدخول، احتواء XSS في المعاينة
 npm run test:postgres # اختياري: عزل Postgres حقيقي محلي (يتطلب POSTGRES_BIN)
 ```
 
 **CI** (`.github/workflows/ci.yml`):
-- مهمة `verify` على مصفوفة **Node 24 و26**: `npm ci` → `npm audit --audit-level=high` (حالياً **0 ثغرات**) → lint → typecheck → 120 اختباراً → بناء إنتاجي بدون تمرير مفاتيح LLM لعملية البناء.
+- مهمة `verify` على مصفوفة **Node 24 و26**: `npm ci` → `npm audit --audit-level=high` (حالياً **0 ثغرات**) → lint → typecheck → 130 اختباراً → بناء إنتاجي بدون تمرير مفاتيح LLM لعملية البناء.
 - مهمة `e2e` على Node 24: تثبيت Chromium وتشغيل اختبارات Playwright.
 
 ---
