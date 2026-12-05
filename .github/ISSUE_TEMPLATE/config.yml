@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 🔒 بلاغ ثغرة أمنية (خاص)
+    url: https://github.com/celiaelazamey-arch/celasay/security/advisories/new
+    about: لا تفتح Issue عامًا لثغرة. استخدم Security Advisories كما في SECURITY.md.
+  - name: 📖 حوكمة المساهمة
+    url: https://github.com/celiaelazamey-arch/celasay/blob/main/CONTRIBUTING.md
+    about: اقرأ فرز Blocker/Structural/Polish والبوابات الإلزامية قبل أول PR.
+  - name: ✅ حالة الإنتاج الحيّة
+    url: https://celasay.vercel.app/api/health
+    about: ما هو مهيَّأ فعلًا على الإنتاج (بوليانات فقط، بلا أسرار).

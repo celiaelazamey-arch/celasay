@@ -1,0 +1,49 @@
+name: Welcome (first interaction)
+
+# ترحيب تلقائي بأول مساهمة خارجية + توجيه لخطوات البوابات.
+# لا يمنح أي صلاحية كتابة عدا التعليق على الـ Issue/PR الجديد.
+on:
+  issues:
+    types: [opened]
+  pull_request_target:
+    types: [opened]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: welcome-${{ github.event.issue.number || github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  greeting:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+    steps:
+      - name: Greet first-time contributors
+        uses: actions/first-interaction@1c4688942c71f71d4f5502a26ea67c331730fa4d # v3.1.0
+        with:
+          repo-token: ${{ secrets.GITHUB_TOKEN }}
+          issue-message: |
+            مرحبًا، وشكرًا على أول Issue لك هنا 👋
+
+            قبل أن نمضي:
+            - إن كان هذا **بلاغًا أمنيًا**، أغلق هذا الـ Issue واستخدم
+              [`SECURITY.md`](https://github.com/celiaelazamey-arch/celasay/blob/main/SECURITY.md)
+              (Security → Report a vulnerability). لا تنشر تفاصيل ثغرة علنًا.
+            - راجع [`CONTRIBUTING.md`](https://github.com/celiaelazamey-arch/celasay/blob/main/CONTRIBUTING.md)
+              لفرز Blocker / Structural / Polish.
+
+            سنرد هنا. تأكد أنك أزلت أي أسرار من نصك.
+          pr-message: |
+            مرحبًا، وشكرًا على أول Pull Request لك هنا 👋
+
+            البوابات الإلزامية قبل المراجعة:
+            `npm run lint` · `npm run typecheck` · `npm test` (بلا انحدار) · `npm run build` · `npm audit --audit-level=high`
+
+            وأكمل قسم **Security impact** في القالب بصدق — أي قدرة تنفيذ أو مسار شبكة
+            أو سر جديد يجب ذكره صريحًا. اقرأ [`CONTRIBUTING.md`](https://github.com/celiaelazamey-arch/celasay/blob/main/CONTRIBUTING.md).

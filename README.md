@@ -1,8 +1,24 @@
-# celasay.pro · Arena Agent Mode (`celiaelazamey-arch/celasay`)
+# celasay · Arena Agent Mode
 
-منصة **Arena Agent Mode** على حزمة 2027: **Next.js 16.5 (Turbopack) · React 19.3 · TypeScript 6.0 (strict) · Tailwind CSS 4.3 · ESLint 10 (flat) · Vitest 5.1 · Node 24/26**.
+**Self-hosted agent workspace: chat with 2027 LLMs, edit files in a live sandboxed preview, and keep every session across devices.**
 
-> **مبدأ الصدق في هذا المستودع:** ما هو حقيقي موسوم "حقيقي"، وما هو عرض توضيحي موسوم "Demo/محاكاة" — داخل الكود وداخل الواجهة.
+[![CI](https://github.com/celiaelazamey-arch/celasay/actions/workflows/ci.yml/badge.svg)](https://github.com/celiaelazamey-arch/celasay/actions/workflows/ci.yml)
+[![CodeQL](https://github.com/celiaelazamey-arch/celasay/actions/workflows/codeql.yml/badge.svg)](https://github.com/celiaelazamey-arch/celasay/actions/workflows/codeql.yml)
+
+**Live:** https://celasay.vercel.app — sign-in is mandatory (private workspace).
+
+```bash
+git clone https://github.com/celiaelazamey-arch/celasay && cd celasay && npm ci && npm run dev
+```
+
+Stack: **Next.js 16.5 (Turbopack) · React 19.3 · TypeScript 6.0 (strict) · Tailwind 4.3 · ESLint 10 (flat) · Vitest 5.1 · Node 24/26**
+
+> **Honesty principle:** anything called "real" in this repo is proven live; anything simulated is
+> labelled **Demo** in code *and* in the UI. See the claim table below.
+>
+> ⚠️ **License:** this repository currently has **no license file** — it is *not* open source for
+> reuse yet (default copyright applies). Self-hosting is fine; redistribution is not granted.
+> See [`docs/GITHUB-REACH-ASSESSMENT.md`](docs/GITHUB-REACH-ASSESSMENT.md) §2.
 
 تقرير الجاهزية التفصيلي قبل الإصلاحات (54/100) وخطة المعالجة: [`docs/AUDIT_2027.md`](docs/AUDIT_2027.md).
 تقرير التحقق الحقيقي 100% (5 ديسمبر 2026 — إكمال شروط الإغلاق): [`docs/real-verification-2026-12-05.md`](docs/real-verification-2026-12-05.md)، وأداة التحقق الذاتية [`tools/verify_real.py`](tools/verify_real.py).
@@ -111,14 +127,14 @@ npm run build        # بناء إنتاجي (Next 16 Turbopack)
 npm run start        # تشغيل البناء الإنتاجي
 npm run lint         # ESLint 10 flat config + قواعد React 19
 npm run typecheck    # tsc --noEmit (TypeScript 6.0)
-npm test             # Vitest 5.1 — 297 اختباراً في 31 ملفاً (تشمل PGlite لترحيلات Postgres والـ RPC الذرية)
+npm test             # Vitest 5.1 — 303 اختباراً في 31 ملفاً (تشمل PGlite لترحيلات Postgres والـ RPC الذرية)
 npm run test:e2e     # Playwright (Chromium سطح مكتب + جوال): ترويسات الأمان، بوابة الدخول، احتواء XSS في المعاينة
 npm run test:postgres # اختياري: عزل Postgres حقيقي محلي (يتطلب POSTGRES_BIN)
 python3 tools/verify_real.py  # سحر بايثون: تحقق «الحقيقي 100%» — يشغّل كل الفحوصات فعلياً ويبني بطاقة + قراراً
 ```
 
 **CI** (`.github/workflows/ci.yml`):
-- مهمة `verify` على مصفوفة **Node 24 و26**: `npm ci` → `npm audit --audit-level=high` (حالياً **0 ثغرات**) → lint → typecheck → 297 اختباراً → بناء إنتاجي بدون تمرير مفاتيح LLM لعملية البناء.
+- مهمة `verify` على مصفوفة **Node 24 و26**: `npm ci` → `npm audit --audit-level=high` (حالياً **0 ثغرات**) → lint → typecheck → 303 اختباراً → بناء إنتاجي بدون تمرير مفاتيح LLM لعملية البناء.
 - مهمة `e2e` على Node 24: تثبيت Chromium وتشغيل اختبارات Playwright.
 
 ---

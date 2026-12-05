@@ -21,6 +21,7 @@ describe('CI supply-chain pinning', () => {
     '.github/workflows/post-deploy-verify.yml',
     '.github/workflows/codeql.yml',
     '.github/workflows/sentinel.yml',
+    '.github/workflows/welcome.yml',
   ];
 
   for (const file of workflows) {
@@ -40,6 +41,39 @@ describe('CI supply-chain pinning', () => {
       }
     });
   }
+});
+
+describe('Community & security surfaces', () => {
+  it('publishes a security policy that routes reports privately', () => {
+    const src = read('SECURITY.md');
+    expect(src).toContain('Security Advisories');
+    expect(src).toContain('لا تفتح Issue عامًا');
+  });
+
+  it('publishes contribution gates that match the real suite', () => {
+    const src = read('CONTRIBUTING.md');
+    for (const gate of ['npm run lint', 'npm run typecheck', 'npm test', 'npm run build', 'npm audit']) {
+      expect(src).toContain(gate);
+    }
+    expect(src).toContain('Blocker');
+  });
+
+  it('issue templates exist and block blank issues', () => {
+    expect(read('.github/ISSUE_TEMPLATE/bug_report.yml')).toContain('لا تُدرج أي أسرار');
+    expect(read('.github/ISSUE_TEMPLATE/config.yml')).toContain('blank_issues_enabled: false');
+  });
+
+  it('welcome bot steers security reports away from public issues', () => {
+    const src = read('.github/workflows/welcome.yml');
+    expect(src).toContain('SECURITY.md');
+    expect(src).toContain('actions/first-interaction@1c4688942c71f71d4f5502a26ea67c331730fa4d');
+  });
+
+  it('README states the license status honestly instead of implying open source', () => {
+    const readme = read('README.md');
+    expect(readme).toContain('no license file');
+    expect(readme).toContain('npm ci && npm run dev');
+  });
 });
 
 describe('Sentinel workflow policy', () => {
@@ -148,7 +182,7 @@ describe('.env.example completeness', () => {
 describe('documentation matches the real suite', () => {
   it('README states the current test count and file count', () => {
     const readme = read('README.md');
-    expect(readme).toContain('297 اختباراً في 31 ملفاً');
+    expect(readme).toContain('303 اختباراً في 31 ملفاً');
     expect(readme).not.toContain('159 اختباراً');
   });
 
@@ -162,7 +196,7 @@ describe('documentation matches the real suite', () => {
   });
 
   it('PR template does not pin a stale test floor', () => {
-    expect(read('.github/PULL_REQUEST_TEMPLATE.md')).toContain('297');
+    expect(read('.github/PULL_REQUEST_TEMPLATE.md')).toContain('303');
   });
 });
 
