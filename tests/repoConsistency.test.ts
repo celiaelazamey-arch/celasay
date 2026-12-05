@@ -202,6 +202,8 @@ describe('documentation matches the real suite', () => {
     expect(page).not.toContain('275');
     // Honesty: the RPC-only idempotency limit must stay stated.
     expect(page).toContain('طبقة الـ RPC فقط');
+    // The one-pager must stay one page, not become a brochure.
+    expect(page.split('\n').length).toBeLessThan(90);
   });
 
   it('PR template does not pin a stale test floor', () => {
