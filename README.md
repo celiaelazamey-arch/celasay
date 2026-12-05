@@ -116,7 +116,7 @@ src/
 │   └── api/
 │       ├── agent/route.ts    # requireUser → Upstash limit → SSE/Battle/Agent JSON
 │       ├── github/route.ts   # GitHub API حقيقي (redirect:error + حد مستخدم)
-│       ├── health/route.ts   # فحص جاهزية بقيم منطقية فقط (بلا أسرار)
+│       ├── health/route.ts   # فحص جاهزية بقيم منطقية فقط (بلا أسرار) + ?deep=true إداري (بوابة ADMIN_USER_IDS: حالة Supabase/Redis وزمن الاستجابة)
 │       ├── supabase/route.ts # قراءة/استعادة مقيدة بـ user_id + RPC sync_owned_session
 │       └── vercel/route.ts   # رابط استيراد / API بتوكن + حدود نشر
 ├── lib/
