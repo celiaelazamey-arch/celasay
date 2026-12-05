@@ -17,6 +17,7 @@ import {
   UploadCloud,
   Unlink,
   FileText,
+  Layers,
 } from 'lucide-react';
 import { ChatSession, ConnectorApp, Language } from '@/types/arena';
 import { DEFAULT_REPO } from '@/data/arenaData';
@@ -129,6 +130,14 @@ export default function ConnectorsModal({
     updatedAt?: string | null;
   } | null>(null);
   const [ghOauthBusy, setGhOauthBusy] = useState(false);
+  const [linearData, setLinearData] = useState<{
+    ok?: boolean;
+    configured?: boolean;
+    connected?: boolean;
+    accountEmail?: string | null;
+    updatedAt?: string | null;
+  } | null>(null);
+  const [linearBusy, setLinearBusy] = useState(false);
   const dialogRef = useRef<HTMLDivElement>(null);
 
   // Accessibility: focus the dialog on open + Escape closes it.
@@ -192,6 +201,13 @@ export default function ConnectorsModal({
       .then((r) => r.json())
       .then((d) => {
         if (!cancelled) setGhOauthData(d);
+      })
+      .catch(() => null);
+
+    fetch('/api/connectors/linear/status', { cache: 'no-store' })
+      .then((r) => r.json())
+      .then((d) => {
+        if (!cancelled) setLinearData(d);
       })
       .catch(() => null);
 
@@ -330,6 +346,18 @@ export default function ConnectorsModal({
     }
   };
 
+  const handleDisconnectLinear = async () => {
+    setLinearBusy(true);
+    try {
+      const res = await fetch('/api/connectors/linear/disconnect', { method: 'POST' });
+      if (res.ok) {
+        setLinearData((prev) => ({ ...prev, connected: false, accountEmail: null }));
+      }
+    } finally {
+      setLinearBusy(false);
+    }
+  };
+
   const supabaseStatus = sbData?.liveReachable
     ? {
         color: 'text-emerald-400',
@@ -369,8 +397,8 @@ export default function ConnectorsModal({
               </h2>
               <p className="text-xs text-zinc-500 dark:text-zinc-400">
                 {lang === 'ar'
-                  ? 'الربط الحي الفعلي: GitHub API وOAuth وSupabase وVercel وGoogle Drive وNotion — بقية التطبيقات واجهات توضيحية (Demo) وليست متصلة بحساباتك'
-                  : 'Live integrations: GitHub API & OAuth, Supabase, Vercel, Google Drive & Notion — the remaining apps are illustrative demos, not connected to your accounts'}
+                  ? 'الربط الحي الفعلي: GitHub API وOAuth وLinear وSupabase وVercel وGoogle Drive وNotion — بقية التطبيقات واجهات توضيحية (Demo) وليست متصلة بحساباتك'
+                  : 'Live integrations: GitHub API & OAuth, Linear, Supabase, Vercel, Google Drive & Notion — the remaining apps are illustrative demos, not connected to your accounts'}
               </p>
             </div>
           </div>
@@ -807,6 +835,78 @@ export default function ConnectorsModal({
                   >
                     <GitBranch className="w-3.5 h-3.5" />
                     <span>{lang === 'ar' ? 'ربط حساب GitHub' : 'Connect GitHub account'}</span>
+                  </a>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* 2e. Linear Card (unified contract + PKCE + rotating refresh pair) */}
+          <div
+            className={`rounded-2xl border p-4 space-y-3 ${
+              linearData?.connected
+                ? 'border-emerald-500/35 bg-emerald-500/[0.05]'
+                : 'border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-[#0f1219]'
+            }`}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div className="space-y-1">
+                <div
+                  className={`flex items-center gap-2 text-xs font-bold ${
+                    linearData?.connected ? 'text-emerald-400' : 'text-zinc-700 dark:text-zinc-200'
+                  }`}
+                >
+                  <Layers className="w-3.5 h-3.5" />
+                  <span>
+                    {linearData?.connected
+                      ? lang === 'ar'
+                        ? 'Linear — متصل'
+                        : 'Linear — Connected'
+                      : lang === 'ar'
+                      ? 'Linear — غير متصل'
+                      : 'Linear — Not connected'}
+                  </span>
+                </div>
+                <div className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                  {linearData?.connected
+                    ? linearData.accountEmail || 'Linear account'
+                    : linearData?.configured === false
+                    ? lang === 'ar'
+                      ? 'غير مهيأ: أضف LINEAR_CLIENT_ID وLINEAR_CLIENT_SECRET إلى متغيرات Production'
+                      : 'Not configured: add LINEAR_CLIENT_ID and LINEAR_CLIENT_SECRET to the Production environment'
+                    : lang === 'ar'
+                    ? 'اربط مساحة عملك (قراءة فقط: read) مع PKCE وتدوير رمز وصول 24 ساعة'
+                    : 'Connect your workspace (read-only scope) with PKCE and 24-hour token rotation'}
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {linearData?.connected ? (
+                  <button
+                    type="button"
+                    onClick={handleDisconnectLinear}
+                    disabled={linearBusy}
+                    className="inline-flex items-center gap-1 px-3 py-2 rounded-xl border border-red-500/40 text-red-400 hover:bg-red-500/10 text-xs font-semibold transition"
+                  >
+                    <Unlink className="w-3.5 h-3.5" />
+                    <span>{lang === 'ar' ? 'فصل' : 'Disconnect'}</span>
+                  </button>
+                ) : linearData?.configured === false ? (
+                  <button
+                    type="button"
+                    disabled
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-zinc-900 dark:bg-zinc-800 disabled:opacity-50 text-white text-xs font-semibold"
+                  >
+                    <Layers className="w-3.5 h-3.5" />
+                    <span>{lang === 'ar' ? 'ربط Linear' : 'Connect Linear'}</span>
+                  </button>
+                ) : (
+                  <a
+                    href="/api/connectors/linear/connect"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-zinc-900 dark:bg-zinc-800 hover:bg-zinc-700 text-white text-xs font-semibold transition"
+                  >
+                    <Layers className="w-3.5 h-3.5" />
+                    <span>{lang === 'ar' ? 'ربط Linear' : 'Connect Linear'}</span>
                   </a>
                 )}
               </div>

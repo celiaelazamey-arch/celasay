@@ -3,6 +3,7 @@ import { enforceRateLimit, isDistributedRateLimitConfigured } from '@/lib/rateLi
 import { getGoogleDriveConfig, isGoogleDriveConfigured } from '@/lib/googleDriveConnector';
 import { getNotionConfig } from '@/lib/notionConnector';
 import { isGitHubConfigured } from '@/lib/connectors/github';
+import { isLinearConfigured } from '@/lib/connectors/linear';
 import { requireUser } from '@/lib/requireAuth';
 import { getRedis, isRedisConfigured } from '@/lib/redis';
 import { isTokenEncryptionConfigured } from '@/lib/tokenEncryption';
@@ -113,6 +114,7 @@ export async function GET(req: NextRequest) {
             notionClientId: Boolean(notionCfg.clientId),
             notionClientSecret: Boolean(notionCfg.clientSecret),
             githubConfigured: isGitHubConfigured(),
+            linearConfigured: isLinearConfigured(),
           },
         },
       },
@@ -142,6 +144,7 @@ export async function GET(req: NextRequest) {
         googleDriveConnectorConfigured: isGoogleDriveConfigured(),
         githubConnectorConfigured: isGitHubConfigured(),
         notionConnectorConfigured: getNotionConfig().configured,
+        linearConnectorConfigured: isLinearConfigured(),
         liveLlmProviders: providers,
       },
     },

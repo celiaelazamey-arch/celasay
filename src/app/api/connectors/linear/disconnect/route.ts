@@ -1,0 +1,42 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { requireUser } from '@/lib/requireAuth';
+import { enforceRateLimit } from '@/lib/rateLimit';
+import {
+  deleteLinearConnectorRecord,
+  getLinearConfig,
+} from '@/lib/connectors/linear';
+
+/**
+ * Revokes the current token pair at Linear (best-effort, documented
+ * /oauth/revoke) and clears the stored row with a true outcome.
+ */
+export async function POST(req: NextRequest) {
+  const auth = await requireUser(req);
+  if (!auth.ok) return auth.response;
+
+  const limit = await enforceRateLimit(`linear-oauth-disconnect:${auth.user.id}`, 15, 60_000);
+  if (!limit.ok) {
+    return NextResponse.json(
+      { ok: false, error: 'rate-limited', retryAfterSec: limit.retryAfterSec },
+      { status: 429, headers: { 'Retry-After': String(limit.retryAfterSec) } }
+    );
+  }
+
+  const cfg = getLinearConfig();
+  if (!cfg.configured) {
+    return NextResponse.json({ ok: true, configured: false, connected: false });
+  }
+
+  const cleared = await deleteLinearConnectorRecord(auth.user.id);
+  if (!cleared) {
+    return NextResponse.json(
+      { ok: false, error: 'disconnect-failed', connected: true },
+      { status: 502, headers: { 'Cache-Control': 'private, no-store' } }
+    );
+  }
+  const res = NextResponse.json(
+    { ok: true, configured: true, connected: false },
+    { headers: { 'Cache-Control': 'private, no-store' } }
+  );
+  return auth.applyCookies ? auth.applyCookies(res) : res;
+}
