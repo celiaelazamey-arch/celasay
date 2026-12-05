@@ -207,7 +207,7 @@ describe('.env.example completeness', () => {
 describe('documentation matches the real suite', () => {
   it('README states the current test count and file count', () => {
     const readme = read('README.md');
-    expect(readme).toContain('338 اختباراً في 33 ملفاً');
+    expect(readme).toContain('339 اختباراً في 33 ملفاً');
     expect(readme).not.toContain('159 اختباراً');
   });
 
@@ -222,7 +222,7 @@ describe('documentation matches the real suite', () => {
 
   it('one-pager quotes the measured numbers, not stale ones', () => {
     const page = read('docs/ONE-PAGER.md');
-    expect(page).toContain('338 / 338');
+    expect(page).toContain('339 / 339');
     expect(page).toContain('8');
     expect(page).not.toContain('275');
     // Honesty: the unproven end-to-end retry path must stay stated.
@@ -231,6 +231,22 @@ describe('documentation matches the real suite', () => {
     expect(page).toContain('sync` يبقى خارج نطاق idempotency');
     // The one-pager must stay one page, not become a brochure.
     expect(page.split('\n').length).toBeLessThan(90);
+  });
+
+  it('owner settings doc names real checks and never claims they are enabled', () => {
+    const doc = read('docs/OWNER-SETTINGS.md');
+    // The status_checks contexts must be real job names from this repo's CI,
+    // not invented ones (a wrong context silently makes a ruleset useless).
+    expect(doc).toContain('"context": "verify (24)"');
+    expect(doc).toContain('"context": "verify (26)"');
+    expect(doc).toContain('"context": "e2e"');
+    expect(doc).toContain('"context": "analyze (javascript-typescript)"');
+    // The measured state was "not enabled": the doc must not pretend otherwise.
+    expect(doc).toContain('enabled = false');
+    expect(doc).toContain('403');
+    // Discussions stay off on purpose, and NOASSERTION is explained, not hidden.
+    expect(doc).toContain('has_discussions');
+    expect(doc).toContain('NOASSERTION');
   });
 
   it('the shareable retry artefact is generated, scoped, and gated', () => {
@@ -270,7 +286,7 @@ describe('documentation matches the real suite', () => {
   });
 
   it('PR template does not pin a stale test floor', () => {
-    expect(read('.github/PULL_REQUEST_TEMPLATE.md')).toContain('338');
+    expect(read('.github/PULL_REQUEST_TEMPLATE.md')).toContain('339');
   });
 });
 
