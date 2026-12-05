@@ -62,7 +62,8 @@ process is killed abruptly. Its manual execution is opt-in, not a CI gate.
 | Fail-closed gateway | `tests/supabaseIsolation.test.ts` | HTTP and auth responses are mocked. Failed bearer verification causes 401 without RPC; failed RPC yields 502 with no legacy fallback. A network error cannot prove no commit. |
 | SQL exceptions | PostgreSQL message collision test | Server-side SQL exception rolls back the entire RPC transaction. |
 | RLS and permissions | PostgreSQL `fresh-schema RLS...` check passes | Only the newly created local schema and fixture roles are checked; existing deployments may have additional grants, policies, or triggers. |
-| Replay gap | PostgreSQL output still says `GAP: repeating a committed claim returns forbidden` for calls without a key | The integration script calls the RPC without a key, so it models two DB calls, **not** an actual lost HTTP response. An actor-scoped key now exists at the RPC layer only (next row). |
+| Replay gap | `npx vitest run tests/claimRetryThroughRoute.test.ts` — commit, lost response, retry with the same key | Route + RPC are real; **the network hop is simulated**. Without a key the legacy gap remains (see next row). |
+| Legacy replay gap (no key) | PostgreSQL output still says `GAP: repeating a committed claim returns forbidden` for calls without a key | The integration script calls the RPC without a key, so it models two DB calls, **not** an actual lost HTTP response. An actor-scoped key now exists at the RPC layer only (next row). |
 | RPC idempotency | `npx vitest run tests/claimIdempotency.test.ts` — 11 checks on PGlite | Covers replay returning the stored result once, actor isolation, payload-fingerprint mismatch raising an error, concurrent duplicate, key length bound, RLS/grants, and the exact PostgREST body the route sends (`p_idempotency_key` named arguments). PGlite is **not** a live Supabase/PostgREST path. |
 
 The integration script opens separate Node `pg.Client` connections and checks
@@ -110,9 +111,19 @@ client (`src/lib/cloudSync.ts`) generates one `crypto.randomUUID()` per claim
 attempt and reuses it only when that attempt is retried; the browser no longer
 silently reports "claimed" when the follow-up sync fails (`claimedButNotSaved`).
 
-**What is still missing:** no end-to-end proof on a live deployment of "commit
-succeeds, HTTP response is dropped, retry with the same key saves nothing
-twice". The `sync` path is unchanged. There is no retention/expiry policy, no
+**F9c (retry through the real route):** `tests/claimRetryThroughRoute.test.ts`
+executes the unchanged route against an adapter that calls the real
+`sync_owned_session` on real PostgreSQL (PGlite) with the full migration chain.
+The adapter can commit and *then* throw, modelling a response lost after a
+successful write. The test then retries the same request (same key) and checks:
+`updated_at` did not advance, ownership is unchanged, exactly one key row
+exists, and the retry returns the recorded success. A mutation check (removing
+the key forwarding) makes that retry return 403 instead of 200, so the test
+does fail when the behaviour regresses.
+
+**What is still missing:** the network hop in F9c is simulated — no live
+Supabase/PostgREST, no TLS, no proxy in between, so a real deployment is still
+unproven. The `sync` path is unchanged. There is no retention/expiry policy, no
 coverage of ownership changes after a key is stored, and failures are not
 replayed deliberately. The behavior is verified on PGlite plus route/client
 tests, not on a live Supabase/PostgREST deployment.
@@ -128,7 +139,7 @@ That end-to-end check is a requirement and has **not** been done.
   verified identities, without using production credentials or production data.
 - Inspect actual RLS policies, grants, role membership, RPC ownership/settings,
   and triggers in the intended environment; review any extra existing policies.
-- Verify the commit/lost-response/retry path end to end against a live
-  deployment; review fail-closed cases and key retention.
+- Repeat the F9c scenario against a live deployment (real network, TLS, proxy);
+  review fail-closed cases and key retention/expiry.
 - Security review / penetration testing and evidence review; no migration on
   production, no merge, and no modification to `main` until explicitly approved.

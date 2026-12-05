@@ -24,8 +24,9 @@
 
 | الإشارة | القيمة | الأمر / الدليل |
 |---|---|---|
-| اختبارات ناجحة | **333 / 333** في 33 ملفًا | `npm test` |
+| اختبارات ناجحة | **337 / 337** في 33 ملفًا | `npm test` |
 | ترحيلات Postgres مختبرة على PGlite | **8** (تشمل idempotency للـ `claim`) | `tests/supabaseAtomic.test.ts` · `tests/claimIdempotency.test.ts` |
+| إعادة محاولة عبر الـ route الحقيقي بلا كتابة مكررة | مثبَتة (النقل محاكى) | `tests/claimRetryThroughRoute.test.ts` |
 | مسارات API محمية بالمصادقة | **27 / 27** (+6 مسارات مصادقة مستثناة صراحةً) | `tools/readinessScore.mjs` |
 | موصّلات بعقد `status` موحّد | **5 / 5** (GitHub · Google Drive · Notion · Linear · Dropbox) | `src/app/api/connectors/*/status/route.ts` |
 | بوابات CI | **6 / 6** على Node 24 و26 + CodeQL + e2e | `.github/workflows/ci.yml` |
@@ -47,7 +48,7 @@
 **جاهز ومُثبَت:** كل ما في الجدول أعلاه + إغلاق عقد `google-drive/status` (#51)، إثبات الجاهزية (#52)، و idempotency من العميل إلى الـ RPC لمسار `claim` (#53 ثم F9b: تحقق `8–128`، تمرير `p_idempotency_key`، وإبلاغ صريح `claimedButNotSaved`).
 
 **جاري — بترتيب صريح:**
-- **إثبات نهاية الطرفين:** لم يُختبر بعد «كتابة تنجح + استجابة HTTP تُفقد + إعادة محاولة» على نشر حي؛ المثبَت هو العقد على PGlite + اختبارات الـ route والعميل. `sync` يبقى خارج نطاق idempotency (upsert متقارب).
+- **إثبات نهاية الطرفين:** سيناريو «كتابة تنجح + استجابة تُفقد + إعادة محاولة بنفس المفتاح» يعمل عبر الـ route الحقيقي وقاعدة Postgres حقيقية (PGlite) — **النقل الشبكي محاكى**، ولم يُعَد على نشر حي. `sync` يبقى خارج نطاق idempotency (upsert متقارب).
 - `examples/` و`Quickstart` بعد استقرار العقود.
 
 **مؤجَّل بقرار:** قوالب/حزم مستقلة (`npm`/Marketplace) حتى استقرار النواة وحسم `LICENSE`؛ Discussions حتى يوجد مجتمع حقيقي؛ GitHub Pages/Container Registry (لا مستهلك).

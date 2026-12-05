@@ -193,7 +193,7 @@ describe('.env.example completeness', () => {
 describe('documentation matches the real suite', () => {
   it('README states the current test count and file count', () => {
     const readme = read('README.md');
-    expect(readme).toContain('333 اختباراً في 33 ملفاً');
+    expect(readme).toContain('337 اختباراً في 33 ملفاً');
     expect(readme).not.toContain('159 اختباراً');
   });
 
@@ -208,18 +208,29 @@ describe('documentation matches the real suite', () => {
 
   it('one-pager quotes the measured numbers, not stale ones', () => {
     const page = read('docs/ONE-PAGER.md');
-    expect(page).toContain('333 / 333');
+    expect(page).toContain('337 / 337');
     expect(page).toContain('8');
     expect(page).not.toContain('275');
     // Honesty: the unproven end-to-end retry path must stay stated.
-    expect(page).toContain('استجابة HTTP تُفقد');
+    expect(page).toContain('استجابة تُفقد');
+    expect(page).toContain('النقل الشبكي محاكى');
     expect(page).toContain('sync` يبقى خارج نطاق idempotency');
     // The one-pager must stay one page, not become a brochure.
     expect(page.split('\n').length).toBeLessThan(90);
   });
 
+  it('the retry-path test exists and keeps its simulated-network limit stated', () => {
+    // F9c is the only evidence for "commit then lost response"; deleting it or
+    // letting its limit drift would turn a proven claim into a slogan.
+    const src = read('tests/claimRetryThroughRoute.test.ts');
+    expect(src).toContain('the network hop is simulated');
+    expect(src).toContain('loseNextRpcResponse');
+    const report = read('docs/security-01-reproducible-report.md');
+    expect(report).toContain('tests/claimRetryThroughRoute.test.ts');
+  });
+
   it('PR template does not pin a stale test floor', () => {
-    expect(read('.github/PULL_REQUEST_TEMPLATE.md')).toContain('333');
+    expect(read('.github/PULL_REQUEST_TEMPLATE.md')).toContain('337');
   });
 });
 
