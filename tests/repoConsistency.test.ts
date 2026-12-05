@@ -310,6 +310,10 @@ describe('documentation matches the real suite', () => {
     // Discussions stay off on purpose, and NOASSERTION is explained, not hidden.
     expect(doc).toContain('has_discussions');
     expect(doc).toContain('NOASSERTION');
+    // The owner must have a one-command check, and it must be a real script.
+    expect(doc).toContain('npm run verify:owner-settings');
+    const pkg = JSON.parse(read('package.json')) as { scripts: Record<string, string> };
+    expect(Object.keys(pkg.scripts)).toContain('verify:owner-settings');
   });
 
   it('the shareable retry artefact is generated, scoped, and gated', () => {
