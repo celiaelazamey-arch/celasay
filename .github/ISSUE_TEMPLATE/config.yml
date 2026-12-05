@@ -3,6 +3,9 @@ contact_links:
   - name: 🔒 بلاغ ثغرة أمنية (خاص)
     url: https://github.com/celiaelazamey-arch/celasay/security/advisories/new
     about: لا تفتح Issue عامًا لثغرة. استخدم Security Advisories كما في SECURITY.md.
+  - name: 💼 استفسار ترخيص تجاري
+    url: https://github.com/celiaelazamey-arch/celasay/issues/new?template=licensing.yml
+    about: طلب ترخيص/شراكة/تخصيص. لا تُدرج أي بيانات مالية — تُدار خارج المستودع.
   - name: 📖 حوكمة المساهمة
     url: https://github.com/celiaelazamey-arch/celasay/blob/main/CONTRIBUTING.md
     about: اقرأ فرز Blocker/Structural/Polish والبوابات الإلزامية قبل أول PR.

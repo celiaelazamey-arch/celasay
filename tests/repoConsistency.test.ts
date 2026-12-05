@@ -209,7 +209,7 @@ describe('.env.example completeness', () => {
 describe('documentation matches the real suite', () => {
   it('README states the current test count and file count', () => {
     const readme = read('README.md');
-    expect(readme).toContain('340 اختباراً في 33 ملفاً');
+    expect(readme).toContain('341 اختباراً في 33 ملفاً');
     expect(readme).not.toContain('159 اختباراً');
   });
 
@@ -224,7 +224,7 @@ describe('documentation matches the real suite', () => {
 
   it('one-pager quotes the measured numbers, not stale ones', () => {
     const page = read('docs/ONE-PAGER.md');
-    expect(page).toContain('340 / 340');
+    expect(page).toContain('341 / 341');
     expect(page).toContain('8');
     expect(page).not.toContain('275');
     // Honesty: the unproven end-to-end retry path must stay stated.
@@ -233,6 +233,32 @@ describe('documentation matches the real suite', () => {
     expect(page).toContain('sync` يبقى خارج نطاق idempotency');
     // The one-pager must stay one page, not become a brochure.
     expect(page.split('\n').length).toBeLessThan(90);
+  });
+
+  it('no personal contact or payment data is anywhere in the repository', () => {
+    // The repo is public and its history is not erasable. A phone/wallet number
+    // pasted into a file would be permanent and is never needed for licensing.
+    const yaml = read('.github/ISSUE_TEMPLATE/licensing.yml');
+    expect(yaml).toContain('لا تكتب هنا');
+    expect(yaml).toContain('بيانات مالية');
+    expect(read('.github/ISSUE_TEMPLATE/config.yml')).toContain('licensing.yml');
+    expect(read('LICENSE.md')).toContain('wallet or phone numbers');
+
+    // Scan the tracked text files we own for Egyptian mobile / card-like digits.
+    const files = execFileSync('git', ['ls-files', 'docs', 'LICENSE.md', 'README.md', '.github'], {
+      encoding: 'utf8',
+    })
+      .trim()
+      .split('\n')
+      .filter((f) => /\.(md|yml|yaml|json)$/.test(f));
+    const offenders: string[] = [];
+    for (const f of files) {
+      const body = read(f);
+      // 11-digit local mobile (01[0125]xxxxxxxx) or 16-digit card runs.
+      if (/\b01[0125]\d{8}\b/.test(body)) offenders.push(`${f}: phone-like`);
+      if (/\b\d{16}\b/.test(body)) offenders.push(`${f}: card-like`);
+    }
+    expect(offenders).toEqual([]);
   });
 
   it('every evidence row in the buyer package points at a file that exists', () => {
@@ -315,7 +341,7 @@ describe('documentation matches the real suite', () => {
   });
 
   it('PR template does not pin a stale test floor', () => {
-    expect(read('.github/PULL_REQUEST_TEMPLATE.md')).toContain('340');
+    expect(read('.github/PULL_REQUEST_TEMPLATE.md')).toContain('341');
   });
 });
 
