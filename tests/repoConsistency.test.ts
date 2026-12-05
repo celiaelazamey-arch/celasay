@@ -86,6 +86,17 @@ describe('Sentinel workflow policy', () => {
     expect(src).not.toContain('distributedRateLimit:');
   });
 
+  it('keeps the github-script call v9-safe (no removed @actions/github imports)', () => {
+    const src = read('.github/workflows/sentinel.yml');
+    // v9 is ESM-only: `require('@actions/github')` throws at runtime, and a
+    // script can no longer redeclare the injected `getOctokit`. This workflow
+    // never runs in PR CI, so a green matrix does not prove it — guard it here.
+    expect(src).not.toMatch(/require\(\s*['"]@actions\/github['"]\s*\)/);
+    expect(src).not.toMatch(/(const|let)\s+getOctokit\s*=/);
+    // The injected client is what the script may use.
+    expect(src).toContain('github.rest.issues');
+  });
+
   it('grants write permission only to the job that needs it', () => {
     const src = read('.github/workflows/sentinel.yml');
     const top = src.slice(0, src.indexOf('jobs:'));
