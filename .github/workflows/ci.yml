@@ -50,6 +50,14 @@ jobs:
       - name: Unit + PGlite atomic RPC tests
         run: npm test
 
+      - name: Readiness block is reproducible (no drift)
+        run: |
+          node tools/readinessScore.mjs --write README.md
+          git diff --exit-code README.md
+
+      - name: Readiness logic tests (node:test, no network)
+        run: node --test tests/readinessScore.test.mjs
+
       - name: Production build (Next 16 Turbopack)
         run: npm run build
         env:

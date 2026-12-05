@@ -1,0 +1,107 @@
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  countDeclaredTests,
+  parseActionRefs,
+  isShaPinned,
+  computeReadiness,
+  renderMarkdown,
+  MARKER_BEGIN,
+  MARKER_END,
+} from '../tools/readinessScore.mjs';
+
+/**
+ * «إثبات الجاهزية» يجب أن يكون صادقًا في الاتجاهين:
+ *  - يقيس ما يقول إنه يقيسه.
+ *  - ولا يُصدر إشارة حمراء كاذبة (سطح المصادقة مستثنى صراحةً وليس مخفيًا).
+ * هذه اختبارات منطق نقي: لا شبكة، لا قراءة خارج الشجرة.
+ */
+describe('countDeclaredTests', () => {
+  it('counts plain it() and test() declarations', () => {
+    const src = `
+      it('a', () => {});
+      test('b', () => {});
+      it.only('c', () => {});
+      it.skip('d', () => {});
+    `;
+    assert.equal(countDeclaredTests(src), 4);
+  });
+
+  it('does not count dynamic loops (a suite with .each is not N tests)', () => {
+    const src = `
+      for (const x of list) {
+        it('x ' + x, () => {});
+      }
+    `;
+    assert.equal(countDeclaredTests(src), 1);
+  });
+
+  it('ignores commented or string mentions', () => {
+    assert.equal(countDeclaredTests("// it('not real')\nconst s = \"it('no')\";"), 0);
+  });
+});
+
+describe('action ref parsing', () => {
+  it('reads refs from uses: lines with and without leading dash', () => {
+    const src = `
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        uses: actions/setup-node@v7
+    `;
+    assert.deepEqual(parseActionRefs(src), [
+      'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1',
+      'actions/setup-node@v7',
+    ]);
+  });
+
+  it('accepts only a full 40-char SHA as pinned', () => {
+    assert.equal(isShaPinned('actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1'), true);
+    assert.equal(isShaPinned('actions/checkout@v7'), false);
+    assert.equal(isShaPinned('actions/checkout@3d3c42e'), false);
+    assert.equal(isShaPinned('actions/checkout'), false);
+  });
+});
+
+describe('computeReadiness on the real tree', () => {
+  const report = computeReadiness();
+
+  it('returns one item per documented dimension and nothing more', () => {
+    assert.equal(report.max, 8);
+    assert.equal(report.items.length, 8);
+    for (const item of report.items) {
+      assert.ok(item.evidence.length > 0, `${item.id} must cite evidence`);
+      assert.equal(typeof item.pass, 'boolean');
+    }
+  });
+
+  it('never reports a protected-route ratio below 100 by hiding the auth surface', () => {
+    const auth = report.items.find((i) => i.id === 'routeAuth');
+    assert.equal(auth.value, 100);
+    assert.match(auth.evidence, /سطح مصادقة مستثنى صراحةً/);
+  });
+
+  it('verifies supply-chain pinning against the real workflows', () => {
+    const pin = report.items.find((i) => i.id === 'supplyChain');
+    assert.equal(pin.value, 100);
+    assert.match(pin.evidence, /^\d+\/\d+ مرجع/);
+  });
+
+  it('claims a documented status contract only because five routes exist', () => {
+    const contract = report.items.find((i) => i.id === 'statusContract');
+    assert.ok(contract.value >= 5);
+  });
+});
+
+describe('renderMarkdown block', () => {
+  it('is delimited so README can be updated in place', () => {
+    const block = renderMarkdown(computeReadiness());
+    assert.ok(block.startsWith(MARKER_BEGIN));
+    assert.ok(block.trimEnd().endsWith(MARKER_END));
+    assert.ok(block.includes('| | Signal | Measured | Evidence |'));
+  });
+
+  it('labels each row pass/fail honestly', () => {
+    const block = renderMarkdown(computeReadiness());
+    const rows = block.split('\n').filter((l) => l.startsWith('| ✅') || l.startsWith('| ❌'));
+    assert.equal(rows.length, 8);
+  });
+});
