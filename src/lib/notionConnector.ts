@@ -1,4 +1,4 @@
-import { randomBytes, timingSafeEqual } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import { buildHeaders } from '@/app/api/supabase/route';
 import { DEFAULT_SUPABASE_URL } from '@/lib/supabaseConfig';
 import {
@@ -60,13 +60,6 @@ export function isNotionConfigured(): boolean {
  */
 export function createNotionState(): string {
   return randomBytes(24).toString('base64url');
-}
-
-export function safeEquals(a: string, b: string): boolean {
-  const bufA = Buffer.from(a, 'utf8');
-  const bufB = Buffer.from(b, 'utf8');
-  if (bufA.length !== bufB.length) return false;
-  return timingSafeEqual(bufA, bufB);
 }
 
 export function buildNotionAuthUrl(params: {

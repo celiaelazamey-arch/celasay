@@ -6,7 +6,7 @@ import {
   createNotionState,
   getNotionConfig,
 } from '@/lib/notionConnector';
-import { encryptSecret } from '@/lib/tokenEncryption';
+import { sealOAuthState } from '@/lib/connectorAuth';
 import { isHttpsRequest } from '@/lib/supabaseServerAuth';
 
 export const NOTION_OAUTH_COOKIE = 'celasay_notion_oauth';
@@ -38,13 +38,11 @@ export async function GET(req: NextRequest) {
     state,
   });
 
-  const sealedState = encryptSecret(
-    JSON.stringify({
-      state,
-      userId: auth.user.id,
-      exp: Date.now() + 10 * 60_000,
-    })
-  );
+  const sealedState = sealOAuthState({
+    state,
+    userId: auth.user.id,
+    exp: Date.now() + 10 * 60_000,
+  });
 
   const res = NextResponse.redirect(authUrl);
   res.cookies.set(NOTION_OAUTH_COOKIE, sealedState, {

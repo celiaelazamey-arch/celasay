@@ -6,7 +6,7 @@ import {
   createPkceAndState,
   getGoogleDriveConfig,
 } from '@/lib/googleDriveConnector';
-import { encryptSecret } from '@/lib/tokenEncryption';
+import { sealOAuthState } from '@/lib/connectorAuth';
 import { isHttpsRequest } from '@/lib/supabaseServerAuth';
 
 export const GDRIVE_OAUTH_COOKIE = 'celasay_gdrive_oauth';
@@ -40,14 +40,12 @@ export async function GET(req: NextRequest) {
     loginHint: auth.user.email,
   });
 
-  const sealedState = encryptSecret(
-    JSON.stringify({
-      state,
-      codeVerifier,
-      userId: auth.user.id,
-      exp: Date.now() + 10 * 60_000,
-    })
-  );
+  const sealedState = sealOAuthState({
+    state,
+    codeVerifier,
+    userId: auth.user.id,
+    exp: Date.now() + 10 * 60_000,
+  });
 
   const res = NextResponse.redirect(authUrl);
   res.cookies.set(GDRIVE_OAUTH_COOKIE, sealedState, {

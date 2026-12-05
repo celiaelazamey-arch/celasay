@@ -6,9 +6,9 @@ import {
   fetchNotionAccountEmail,
   getNotionConfig,
   getNotionConnectorRecord,
-  safeEquals,
   upsertNotionConnectorRecord,
 } from '@/lib/notionConnector';
+import { openSealedOAuthState } from '@/lib/connectorAuth';
 import { decryptSecret } from '@/lib/tokenEncryption';
 import { isHttpsRequest } from '@/lib/supabaseServerAuth';
 import { NOTION_OAUTH_COOKIE } from '@/app/api/connectors/notion/connect/route';
@@ -50,21 +50,8 @@ export async function GET(req: NextRequest) {
     return redirectWithClearedCookie(req, '/?connector_error=invalid_oauth_state');
   }
 
-  let cookiePayload: { state?: string; userId?: string; exp?: number };
-  try {
-    cookiePayload = JSON.parse(decryptSecret(sealed)) as typeof cookiePayload;
-  } catch {
-    return redirectWithClearedCookie(req, '/?connector_error=invalid_oauth_state');
-  }
-
-  if (
-    !cookiePayload.state ||
-    !cookiePayload.userId ||
-    typeof cookiePayload.exp !== 'number' ||
-    cookiePayload.exp < Date.now() ||
-    cookiePayload.userId !== auth.user.id ||
-    !safeEquals(cookiePayload.state, state)
-  ) {
+  const cookiePayload = openSealedOAuthState(sealed, { state, userId: auth.user.id });
+  if (!cookiePayload) {
     return redirectWithClearedCookie(req, '/?connector_error=invalid_oauth_state');
   }
 
