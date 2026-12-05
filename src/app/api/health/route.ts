@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { enforceRateLimit, isDistributedRateLimitConfigured } from '@/lib/rateLimit';
 import { getGoogleDriveConfig, isGoogleDriveConfigured } from '@/lib/googleDriveConnector';
 import { getNotionConfig } from '@/lib/notionConnector';
+import { isGitHubConfigured } from '@/lib/connectors/github';
 import { requireUser } from '@/lib/requireAuth';
 import { getRedis, isRedisConfigured } from '@/lib/redis';
 import { isTokenEncryptionConfigured } from '@/lib/tokenEncryption';
@@ -111,6 +112,7 @@ export async function GET(req: NextRequest) {
             driveConfigured: driveCfg.configured,
             notionClientId: Boolean(notionCfg.clientId),
             notionClientSecret: Boolean(notionCfg.clientSecret),
+            githubConfigured: isGitHubConfigured(),
           },
         },
       },
@@ -138,6 +140,8 @@ export async function GET(req: NextRequest) {
         distributedRateLimit: isDistributedRateLimitConfigured(),
         vercelApiConfigured: Boolean((process.env.VERCEL_TOKEN || '').trim()),
         googleDriveConnectorConfigured: isGoogleDriveConfigured(),
+        githubConnectorConfigured: isGitHubConfigured(),
+        notionConnectorConfigured: getNotionConfig().configured,
         liveLlmProviders: providers,
       },
     },

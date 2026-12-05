@@ -8,6 +8,7 @@ import {
 } from '../src/lib/connectors/github';
 import { encryptSecret } from '../src/lib/tokenEncryption';
 import { GET as statusGet } from '../src/app/api/connectors/github/status/route';
+import { GET as healthGet } from '../src/app/api/health/route';
 import { GET as connectGet, GITHUB_OAUTH_COOKIE } from '../src/app/api/connectors/github/connect/route';
 import { GET as callbackGet } from '../src/app/api/connectors/github/callback/route';
 import { POST as disconnectPost } from '../src/app/api/connectors/github/disconnect/route';
@@ -128,6 +129,21 @@ describe('GitHub connector — library', () => {
 
   it('creates high-entropy state values', () => {
     expect(createGitHubState()).not.toBe(createGitHubState());
+  });
+
+  it('health exposes honest GitHub/Notion presence bits (booleans only)', async () => {
+    stubGitHubFetch();
+    const configured = await healthGet(req('http://localhost/api/health', '10.0.2.1'));
+    const body = await configured.json();
+    expect(body.checks.githubConnectorConfigured).toBe(true);
+    expect(body.checks.notionConnectorConfigured).toBe(false); // NOTION_* absent in test env
+    expect(JSON.stringify(body.checks)).not.toContain('test-gh');
+
+    vi.stubEnv('GITHUB_CLIENT_SECRET', '');
+    const unconfigured = await healthGet(req('http://localhost/api/health', '10.0.2.2'));
+    const body2 = await unconfigured.json();
+    expect(body2.checks.githubConnectorConfigured).toBe(false);
+    expect(body2.checks.notionConnectorConfigured).toBe(false);
   });
 });
 
