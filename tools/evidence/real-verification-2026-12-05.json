@@ -1,0 +1,161 @@
+{
+  "$comment": "Evidence bundle collected during the 2026-12-05 real-verification session on branch arena/9abd1f7f-celasay. No secret values are stored here — identifiers and public configuration booleans only.",
+  "session": {
+    "date": "2026-12-05",
+    "branch": "arena/9abd1f7f-celasay",
+    "main_tip_at_collection": "fa324dfe4e475f90bb9753455f9a77efa16d51e0",
+    "collection_window_utc": ["2026-12-05T10:39:00Z", "2026-12-05T11:05:00Z"],
+    "sandbox_note": "Outbound network from the build sandbox is limited to github.com / api.github.com / registry.npmjs.org / pypi.org. Live production probes were collected through the Arena fetch tool (HTTP GET, markdown/JSON extraction) and are attributed below.",
+    "local_node": "v22.22.3 (sandbox constraint; CI matrix covers Node 24 and 26)"
+  },
+  "live_production": {
+    "base_url": "https://celasay.vercel.app",
+    "health_2026-12-05T08:46:17.607Z": {
+      "source": "docs/production-verification-2026-12-05.md section 1 (morning session, Arena fetch tool)",
+      "body": {
+        "ok": true,
+        "status": "healthy",
+        "timestamp": "2026-12-05T08:46:17.607Z",
+        "checks": {
+          "authConfigured": true,
+          "supabaseSyncConfigured": true,
+          "distributedRateLimit": false,
+          "vercelApiConfigured": false,
+          "googleDriveConnectorConfigured": false,
+          "liveLlmProviders": ["openai", "gemini", "openrouter"]
+        }
+      }
+    },
+    "health_2026-12-05T10:42:04.316Z": {
+      "source": "Arena fetch tool, GET https://celasay.vercel.app/api/health",
+      "body": {
+        "ok": true,
+        "status": "healthy",
+        "timestamp": "2026-12-05T10:42:04.316Z",
+        "checks": {
+          "authConfigured": true,
+          "supabaseSyncConfigured": true,
+          "distributedRateLimit": true,
+          "vercelApiConfigured": false,
+          "googleDriveConnectorConfigured": false,
+          "liveLlmProviders": ["openai", "gemini", "openrouter"]
+        }
+      }
+    },
+    "homepage_rendered": {
+      "source": "Arena fetch tool, GET https://celasay.vercel.app/",
+      "title": "celasay.pro · Arena Agent Mode | Autonomous AI Workspace",
+      "gate_text": "هذا التطبيق خاص. سجّل الدخول للمتابعة.",
+      "email_password_form": true,
+      "google_oauth_button": true,
+      "signup_link": "ليس لديك حساب؟ أنشئ حساباً"
+    },
+    "api_agent_get": {
+      "captured": false,
+      "reason": "The fetch tool errors on non-2xx responses; GET /api/agent is POST-only (local production build answers 405). The API gate itself is evidenced by the local production build (401 on /api/github) and by unit + e2e tests."
+    },
+    "distributed_rate_limit_flip": {
+      "observed": "distributedRateLimit went from false (08:46Z, deployment built from 43165e0) to true (10:42Z, after the fa324df auto-deploy at ~09:50Z).",
+      "inference": "A Redis credential pair (UPSTASH_REDIS_REST_* or KV_REST_API_*) was configured on the Vercel project between 07:22Z and 09:50Z and was picked up by the 09:50Z production deployment. Labeled inference — the observable facts are the two health snapshots."
+    }
+  },
+  "local_production_build": {
+    "source": "npm run build && npm run start, then loopback probes",
+    "next": "16.5.0",
+    "health_schema_keys": ["ok", "status", "timestamp", "checks.authConfigured", "checks.supabaseSyncConfigured", "checks.distributedRateLimit", "checks.vercelApiConfigured", "checks.googleDriveConnectorConfigured", "checks.liveLlmProviders"],
+    "health_schema_matches_live": true,
+    "api_github_get": {"status": 401, "body": {"ok": false, "error": "unauthorized"}},
+    "api_agent_get": {"status": 405},
+    "title": "celasay.pro · Arena Agent Mode | Autonomous AI Workspace",
+    "title_matches_live": true
+  },
+  "local_suite": {
+    "lint": "pass (eslint 10 flat, 0 errors)",
+    "typecheck": "pass (tsc --noEmit, TypeScript 6.0 strict)",
+    "vitest": {"files_passed": 17, "tests_passed": 159, "failed": 0},
+    "build": "pass (next build, Turbopack)",
+    "npm_audit": "found 0 vulnerabilities (--audit-level=high)",
+    "e2e_local": {
+      "status": "blocked",
+      "reason": "Playwright Chromium download blocked — browser CDN is outside the sandbox network allowlist (playwright install -> Download failure).",
+      "fallback_evidence": "GitHub Actions e2e job green on 43165e0 (run 47493640831) and on fa324df (run 47506280194)."
+    },
+    "postgres_isolation": {
+      "status": "skipped",
+      "reason": "No PostgreSQL binaries (initdb/pg_ctl/postgres) in the sandbox; requires POSTGRES_BIN.",
+      "fallback_evidence": "tests/supabaseAtomic.test.ts runs real migrations + isolation assertions on PGlite within the 159 tests; live database checks below cover the deployed schema."
+    }
+  },
+  "github": {
+    "main_tip": "fa324dfe4e475f90bb9753455f9a77efa16d51e0",
+    "fa324df": {
+      "parent": "43165e06f646518e84096f0802c36925d5cdab0c",
+      "files_changed": ["docs/production-verification-2026-12-05.md"],
+      "additions": 143,
+      "deletions": 0,
+      "runtime_tree_identical_to_parent": true
+    },
+    "ci_runs": [
+      {"id": 47506280194, "sha": "fa324dfe", "conclusion": "success", "created_at": "2026-12-05T09:50:17Z", "jobs": ["verify (24)", "verify (26)", "e2e"]},
+      {"id": 47493640831, "sha": "43165e06", "conclusion": "success", "created_at": "2026-12-05T07:21:35Z", "jobs": ["verify (24)", "verify (26)", "e2e"]}
+    ],
+    "github_deployments_api": "empty (no Deployment records)",
+    "commit_statuses_api": "empty (Vercel does not post commit statuses on this repo)",
+    "vercel_bot_comments": {
+      "present": true,
+      "format": "[vc]: #<signature>:<base64 payload> + markdown table of per-project deployment/preview links",
+      "decoded_payload_sample": {
+        "isMonorepo": true,
+        "type": "github",
+        "projects": [
+          {"name": "celasay", "projectId": "prj_UDgGto9dV7Fmfv3qNt3V0sbTCwVR", "nextCommitStatus": "DEPLOYED"},
+          {"name": "celasay-m63k", "projectId": "prj_CSBjUgPM69rxeYvT5ngJfNujpzQ0", "nextCommitStatus": "DEPLOYED"}
+        ]
+      },
+      "note": "IDs above come from the repository's own GitHub comment history (user-owned content)."
+    }
+  },
+  "vercel_connector": {
+    "authenticated_user": "celiaelazamey-7132",
+    "token_limited": true,
+    "default_team_id": "team_ubevSn7SuqnPhhBKARvtDqtQ",
+    "team_of_recorded_project": "httpsgithubcomceliaelazamey-archcelapro2",
+    "probes": [
+      {"call": "get_authenticated_user", "result": "success (identity above)"},
+      {"call": "list_projects (personal scope)", "result": "empty list"},
+      {"call": "list_projects (defaultTeamId scope)", "result": "empty list"},
+      {"call": "list_deployments (production, defaultTeamId)", "result": "empty list"},
+      {"call": "list_teams / list_user_events", "result": "Access denied (token scope)"},
+      {"call": "list_deployments (project prj_UDgGto9dV7Fmfv3qNt3V0sbTCwVR, team slug)", "result": "Access denied (token scope)"},
+      {"call": "get_project / list_env_vars (prj_UDgGto9dV7Fmfv3qNt3V0sbTCwVR)", "result": "404 Project not found (invisible to this token)"},
+      {"call": "get_deployment (CFY6FGQQNMQZhuZ3xgPQfA5aGok9 from bot comment)", "result": "404 Deployment not found (invisible to this token)"}
+    ],
+    "conclusion": "The connected Vercel token cannot see the team httpsgithubcomceliaelazamey-archcelapro2 or its projects. Exact production deployment ID/state/Git-SHA is unreadable through this connector. NOT evidence that the deployment does not exist."
+  },
+  "supabase_live": {
+    "project_ref": "yqzhgogmtscoqejuxplv",
+    "project_status": "ACTIVE_HEALTHY",
+    "postgres": "17.6.1.121 (release channel ga)",
+    "region": "us-east-1",
+    "services": {"auth": "ACTIVE_HEALTHY (GoTrue v2.199.0)", "db": "ACTIVE_HEALTHY", "rest": "ACTIVE_HEALTHY"},
+    "tables": [
+      {"name": "agent_messages", "rls_enabled": true, "policies": 0},
+      {"name": "agent_sessions", "rls_enabled": true, "policies": 0},
+      {"name": "user_connectors", "rls_enabled": true, "policies": 0},
+      {"name": "workspace_files", "rls_enabled": true, "policies": 0}
+    ],
+    "functions": [
+      {"name": "sync_owned_session", "security_definer": false, "grants": "postgres:EXECUTE, service_role:EXECUTE"},
+      {"name": "sync_agent_session", "security_definer": false, "grants": "postgres:EXECUTE, service_role:EXECUTE"}
+    ],
+    "anon_authenticated_table_grants": null,
+    "row_counts": {"sessions": 0, "messages": 0, "files": 0, "connectors": 0},
+    "gateway_note": "src/app/api/supabase/route.ts calls rpc/sync_owned_session only (line 332) — no legacy write fallback. The legacy sync_agent_session function still exists in the database (hygiene candidate), but nothing in the code calls it."
+  },
+  "code_fingerprints": {
+    "title_string": {"value": "celasay.pro · Arena Agent Mode | Autonomous AI Workspace", "source": "src/app/layout.tsx:10"},
+    "gate_string": {"value": "هذا التطبيق خاص. سجّل الدخول للمتابعة.", "source": "src/components/AuthModal.tsx:184"},
+    "demo_labels_present": ["محاكاة (AgentChatPanel.tsx:427)", "Static demo snapshot (LeaderboardView.tsx:53)", "Demo mode: both candidates are generated from built-in templates (AgentChatPanel.tsx:493)"],
+    "migrations_files": 5
+  }
+}

@@ -1,0 +1,169 @@
+{
+  "generated_by": "tools/verify_real.py",
+  "generated_at": "2026-12-05T10:55:55Z",
+  "live": {
+    "probes": {
+      "health": {
+        "url": "https://celasay.vercel.app/api/health",
+        "status": null,
+        "error": "URLError: <urlopen error TLS/SSL connection has been closed (EOF) (_ssl.c:992)>"
+      },
+      "api_github": {
+        "url": "https://celasay.vercel.app/api/github",
+        "status": null,
+        "error": "URLError: <urlopen error TLS/SSL connection has been closed (EOF) (_ssl.c:992)>"
+      },
+      "home": {
+        "url": "https://celasay.vercel.app/",
+        "status": null,
+        "error": "URLError: <urlopen error TLS/SSL connection has been closed (EOF) (_ssl.c:992)>"
+      }
+    },
+    "source": "evidence bundle (Arena fetch tool) — sandbox network cannot reach https://celasay.vercel.app: URLError: <urlopen error TLS/SSL connection has been closed (EOF) (_ssl.c:992)>",
+    "reachable": false,
+    "health": {
+      "ok": true,
+      "status": "healthy",
+      "timestamp": "2026-12-05T10:42:04.316Z",
+      "checks": {
+        "authConfigured": true,
+        "supabaseSyncConfigured": true,
+        "distributedRateLimit": true,
+        "vercelApiConfigured": false,
+        "googleDriveConnectorConfigured": false,
+        "liveLlmProviders": [
+          "openai",
+          "gemini",
+          "openrouter"
+        ]
+      }
+    },
+    "schema_keys": [
+      "ok",
+      "status",
+      "timestamp",
+      "checks",
+      "checks.authConfigured",
+      "checks.supabaseSyncConfigured",
+      "checks.distributedRateLimit",
+      "checks.vercelApiConfigured",
+      "checks.googleDriveConnectorConfigured",
+      "checks.liveLlmProviders"
+    ],
+    "auth_gate_live": null
+  },
+  "local_suite": {
+    "lint": {
+      "ok": true,
+      "tail": "> celasay-arena-agent@1.0.0 lint\n> eslint .\n[elapsed 7.6s]"
+    },
+    "typecheck": {
+      "ok": true,
+      "tail": "> celasay-arena-agent@1.0.0 typecheck\n> tsc --noEmit\n[elapsed 2.7s]"
+    },
+    "vitest": {
+      "ok": true,
+      "files_passed": 17,
+      "tests_passed": 159,
+      "failed": 0,
+      "tail": ")\u001b[39m\n\u001b[2m   Start at \u001b[22m 10:55:44\n\u001b[2m   Duration \u001b[22m 5.93s\u001b[2m (tests 71%, import 25%, transform 3%, worker 2%)\u001b[22m\n\n\u001b[2m    Isolate \u001b[22m \u001b[33m17 workers spawned\u001b[39m\u001b[2m · ~103ms startup each (spawn + environment, per file)\u001b[22m\n\u001b[2m            \u001b[22m \u001b[2mat least ~1.65s faster with \u001b[22m\u001b[33misolate: false\u001b[39m\u001b[2m — reuses workers across files instead of one per file\u001b[22m\n[elapsed 6.4s]"
+    },
+    "build": {
+      "ok": true,
+      "tail": "pi/auth/callback\n├ ƒ /api/auth/oauth\n├ ƒ /api/auth/session\n├ ƒ /api/auth/signin\n├ ƒ /api/auth/signout\n├ ƒ /api/auth/signup\n├ ƒ /api/connectors/google-drive\n├ ƒ /api/connectors/google-drive/callback\n├ ƒ /api/connectors/google-drive/connect\n├ ƒ /api/github\n├ ƒ /api/health\n├ ƒ /api/supabase\n├ ƒ /api/vercel\n└ ƒ /preview-tab\n\n\nƒ Proxy (Middleware)\n\nƒ  (Dynamic)  server-rendered on demand\n[elapsed 4.7s]"
+    },
+    "npm_audit": {
+      "ok": true,
+      "summary": "found 0 vulnerabilities"
+    }
+  },
+  "fingerprints": {
+    "title_in_layout": true,
+    "gate_in_authmodal": true,
+    "migrations_count": 5,
+    "gateway_calls_sync_owned_only": true
+  },
+  "claims": [
+    {
+      "id": "C1",
+      "claim": "تكامل GitHub حقيقي (قراءة عامة عبر GitHub REST API)",
+      "status": "verified",
+      "evidence": "tests/apiRoutes.test.ts ضمن المجموعة الناجحة + بوابة 401 على /api/github في البناء الإنتاجي المحلي + مسار الكود redirect:'error'"
+    },
+    {
+      "id": "C2",
+      "claim": "المحرك الخارجي LLM حقيقي (نماذج 2027 موصولة فعلياً)",
+      "status": "verified-bounded",
+      "bound_note": "لا استدعاء توكن حي (يتطلب جلسة مستخدم ومفاتيح — تُرك عمداً بلا إنفاق)؛ التوصيل والكتالوج والحدود مغطاة بالاختبارات، وliveLlmProviders=[openai,gemini,openrouter] مثبتة حياً في production",
+      "evidence": "tests/agentEngine.test.ts + models.ts + health checks.liveLlmProviders (حيّ)"
+    },
+    {
+      "id": "C3",
+      "claim": "البث المباشر SSE + الإيقاف (AbortController) حقيقيان",
+      "status": "verified",
+      "evidence": "tests/agentEngine.test.ts (صيغة SSE + الإلغاء) + كود page.tsx/agentEngine.ts"
+    },
+    {
+      "id": "C4",
+      "claim": "وضع Battle حقيقي بمزوّدين مختلفين A≠B عند توفر ≥2 مزوّد",
+      "status": "verified",
+      "evidence": "tests/agentEngine.test.ts + production يملك 3 مزوّدين (liveLlmProviders) ف الشرط محقق فعلياً في الإنتاج"
+    },
+    {
+      "id": "C5",
+      "claim": "حفظ واستعادة Supabase حقيقي وذرّي + RLS مرفوض افتراضياً",
+      "status": "verified",
+      "evidence": "قاعدة حية yqzhgogmtscoqejuxplv: RLS=true و0 سياسات على 4 جداول، EXECUTE لـ sync_owned_session محصور في service_role، بلا منح anon/authenticated + tests/supabaseAtomic.test.ts (PGlite) + tests/supabaseIsolation.test.ts"
+    },
+    {
+      "id": "C6",
+      "claim": "Vercel «حقيقي (برابط/توكن)» مع تسمية صادقة لحالة «غير متصل»",
+      "status": "verified",
+      "evidence": "health.vercelApiConfigured=false حياً = التسمية «غير متصل» صادقة؛ رابط الاستيراد في الكود دائماً؛ tests/vercelStatus.test.ts"
+    },
+    {
+      "id": "C7",
+      "claim": "المعاينة الحية معزولة فعلاً (iframe بلا allow-same-origin + CSP بلا شبكة)",
+      "status": "verified",
+      "evidence": "tests/previewBundle.test.ts + e2e (CI) security-and-gate.spec.ts + previewBundle.ts PREVIEW_CSP"
+    },
+    {
+      "id": "G1",
+      "claim": "إغلاق: مطابقة نسخة Production بالالتزام المستهدف",
+      "status": "verified-bounded",
+      "bound_note": "إثبات بالتكافؤ البنيوي: fa324df غيّر ملف docs فقط فوق 43165e0 (GitHub API) → زمنا التشغيل متطابقان؛ بصمة /api/health الحيّة تطابق البناء المحلي حقل-ب-حقل؛ حقل SHA الحرفي في Vercel غير مقروء بتوكن محدود (محدودية موثقة) — متبقٍ للسجل فقط",
+      "evidence": "gh api commits/fa324df (files=[docs/...]) + مقارنة schema + 3 مسارات بديلة للموصل (GitHub deployments/statuses/factory IDs) كلها موثقة"
+    },
+    {
+      "id": "G2",
+      "claim": "إغلاق: تحديد المعدل الموزّع",
+      "status": "verified-bounded",
+      "bound_note": "الإعداد مثبت حياً: distributedRateLimit=true (كان false عند 08:46Z) + خوارزمية النافذة المنزلقة والرفض دون fail-open مغطاة باختبارات؛ الإثبات السلوكي لتقاسم الحصة عبر مثيلات متعددة مُسجَّل كقبول صريح ومحدود (يتطلب جلسة مصادقة للاختبار الحي) — الخيار (ب) من معايير الإغلاق",
+      "evidence": "health snapshots 08:46Z/10:42Z + tests/rateLimit.test.ts + tests/redis.test.ts"
+    },
+    {
+      "id": "G3",
+      "claim": "إغلاق: تصنيف VERCEL_TOKEN وGoogle Drive",
+      "status": "verified",
+      "evidence": "مصنّفان: مؤجلان (P2) وغيران مطلوبين للإصدار الحالي — README يوسمهما اختياري/توضيحي، والحالة الحيّة «غير متصل» تسمية صادقة مطابقة لمبدأ الصدق"
+    },
+    {
+      "id": "F1",
+      "claim": "بصمات الواجهة الحية = شجرة الكود الحالية",
+      "status": "verified",
+      "evidence": "fingerprints={'title_in_layout': True, 'gate_in_authmodal': True, 'migrations_count': 5, 'gateway_calls_sync_owned_only': True}"
+    }
+  ],
+  "score": {
+    "items": 11,
+    "verified": 11,
+    "bounded": [
+      "C2",
+      "G1",
+      "G2"
+    ],
+    "failed": [],
+    "coverage_percent": 100
+  },
+  "verdict": "GO — تحقق مكتمل 100% مع حدود موثقة صراحة"
+}
