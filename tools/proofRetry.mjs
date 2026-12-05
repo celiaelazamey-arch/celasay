@@ -63,8 +63,6 @@ const evidence = {
   failed,
   ok,
   ...(note ? { note } : {}),
-  startedAt,
-  finishedAt: new Date().toISOString(),
   scope: {
     real: ['POST /api/supabase route', 'sync_owned_session SQL function', 'PostgreSQL (PGlite) rows'],
     simulated: ['the HTTP network hop', 'the lost response'],
@@ -75,5 +73,9 @@ const evidence = {
 mkdirSync('docs/evidence', { recursive: true });
 writeFileSync(OUT, `${JSON.stringify(evidence, null, 2)}\n`);
 
+// Timestamps stay out of the file on purpose: CI runs
+// `git diff --exit-code docs/evidence/retry-proof.json`, so the committed
+// artefact must be byte-identical for identical input.
 console.log(`${ok ? 'PASS' : 'FAIL'} — ${passed} passed, ${failed} failed → ${OUT}`);
+console.log(`run finished at ${new Date().toISOString()} (not written to the file)`);
 if (!ok) process.exit(1);

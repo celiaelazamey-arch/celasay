@@ -235,6 +235,10 @@ describe('documentation matches the real suite', () => {
     // The scope must keep naming what is simulated and what is unproven.
     expect(proof.scope.simulated.join(' ')).toMatch(/network hop/);
     expect(proof.scope.notProven.join(' ')).toMatch(/live Supabase/);
+    // Determinism: CI diffs this file, so timestamps must never enter it
+    // (this exact bug failed a CI run: startedAt/finishedAt made every run dirty).
+    const raw = read('docs/evidence/retry-proof.json');
+    expect(raw).not.toMatch(/"(startedAt|finishedAt)"/);
     // CI must run it and fail on drift.
     const ci = read('.github/workflows/ci.yml');
     expect(ci).toContain('npm run proof:retry');

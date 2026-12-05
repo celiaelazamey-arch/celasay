@@ -6,8 +6,6 @@
   "passed": 2,
   "failed": 0,
   "ok": true,
-  "startedAt": "2026-12-05T21:39:43.046Z",
-  "finishedAt": "2026-12-05T21:39:46.427Z",
   "scope": {
     "real": [
       "POST /api/supabase route",
