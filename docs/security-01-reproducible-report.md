@@ -63,7 +63,7 @@ process is killed abruptly. Its manual execution is opt-in, not a CI gate.
 | SQL exceptions | PostgreSQL message collision test | Server-side SQL exception rolls back the entire RPC transaction. |
 | RLS and permissions | PostgreSQL `fresh-schema RLS...` check passes | Only the newly created local schema and fixture roles are checked; existing deployments may have additional grants, policies, or triggers. |
 | Replay gap | PostgreSQL output still says `GAP: repeating a committed claim returns forbidden` for calls without a key | The integration script calls the RPC without a key, so it models two DB calls, **not** an actual lost HTTP response. An actor-scoped key now exists at the RPC layer only (next row). |
-| RPC idempotency | `npx vitest run tests/claimIdempotency.test.ts` — 9 checks on PGlite | Covers replay returning the stored result once, actor isolation, payload-fingerprint mismatch raising an error, concurrent duplicate, key length bound, and RLS/grants. PGlite is **not** a live Supabase/PostgREST path. |
+| RPC idempotency | `npx vitest run tests/claimIdempotency.test.ts` — 11 checks on PGlite | Covers replay returning the stored result once, actor isolation, payload-fingerprint mismatch raising an error, concurrent duplicate, key length bound, RLS/grants, and the exact PostgREST body the route sends (`p_idempotency_key` named arguments). PGlite is **not** a live Supabase/PostgREST path. |
 
 The integration script opens separate Node `pg.Client` connections and checks
 different PostgreSQL backend PIDs. It asserts `read committed` for both test
@@ -103,12 +103,19 @@ verbatim, and the same key with a different payload raises an error. Omitting
 the key keeps the previous behavior unchanged. The table has RLS enabled, no
 policies, and no privileges for `anon`/`authenticated`.
 
-**What is still missing:** the HTTP layer (`POST /api/supabase`, `action:
-'claim'`) does not send a key, so an actual browser retry after a dropped
-response is still unprotected. The `sync` path is unchanged. There is no
-retention/expiry policy, no coverage of ownership changes after a key is
-stored, and failures are not replayed deliberately. The behavior is verified on
-PGlite, not on a live Supabase/PostgREST deployment.
+**F9b (HTTP contract):** `POST /api/supabase` now accepts `idempotencyKey` on
+`action: 'claim'` only — validated as `^[A-Za-z0-9_-]{8,128}$` (400 before any
+upstream call), forwarded as `p_idempotency_key`, never sent on `sync`. The
+client (`src/lib/cloudSync.ts`) generates one `crypto.randomUUID()` per claim
+attempt and reuses it only when that attempt is retried; the browser no longer
+silently reports "claimed" when the follow-up sync fails (`claimedButNotSaved`).
+
+**What is still missing:** no end-to-end proof on a live deployment of "commit
+succeeds, HTTP response is dropped, retry with the same key saves nothing
+twice". The `sync` path is unchanged. There is no retention/expiry policy, no
+coverage of ownership changes after a key is stored, and failures are not
+replayed deliberately. The behavior is verified on PGlite plus route/client
+tests, not on a live Supabase/PostgREST deployment.
 
 Before changing PR status, wire the key through the HTTP contract and test a
 real commit followed by a deliberately dropped HTTP response and retry with the
@@ -121,7 +128,7 @@ That end-to-end check is a requirement and has **not** been done.
   verified identities, without using production credentials or production data.
 - Inspect actual RLS policies, grants, role membership, RPC ownership/settings,
   and triggers in the intended environment; review any extra existing policies.
-- Wire the RPC idempotency key through the HTTP contract and verify the
-  commit/lost-response/retry path end to end; review fail-closed cases.
+- Verify the commit/lost-response/retry path end to end against a live
+  deployment; review fail-closed cases and key retention.
 - Security review / penetration testing and evidence review; no migration on
   production, no merge, and no modification to `main` until explicitly approved.

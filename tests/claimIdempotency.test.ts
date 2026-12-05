@@ -205,3 +205,58 @@ describe('idempotency table hardening', () => {
     await expect(invoke('claim', OWNER, 'short-key', USER_1, 'abc')).rejects.toThrow();
   });
 });
+
+describe('route ↔ RPC contract (F9b)', () => {
+  // Mirrors the exact JSON body `src/app/api/supabase/route.ts` sends to
+  // PostgREST (`{"p_action": ..., "p_idempotency_key": ...}`), so the contract
+  // is proven against the real function rather than a hand-written call.
+  async function callAsRoute(params: Record<string, unknown>) {
+    const cols = Object.keys(params);
+    const args = cols.map((c, i) => `${c} => $${i + 1}${c === 'p_user_id' ? '::uuid' : c.startsWith('p_') && ['p_session', 'p_files', 'p_messages'].includes(c) ? '::jsonb' : ''}`);
+    const values = cols.map((c) => params[c] as never);
+    const r = await db.query<{ result: Result }>(
+      `select public.sync_owned_session(${args.join(', ')}) as result`,
+      values
+    );
+    return r.rows[0].result;
+  }
+
+  const routeBody = (extra: Record<string, unknown> = {}) => ({
+    p_action: 'claim',
+    p_user_id: USER_1,
+    p_owner_token: OWNER,
+    p_session: session('route-shape'),
+    p_files: [],
+    p_messages: [],
+    p_prune: false,
+    ...extra,
+  });
+
+  it('replays the recorded outcome for the same key and mutates nothing on the second call', async () => {
+    await seedUnclaimed('route-shape');
+    const first = await callAsRoute(routeBody({ p_idempotency_key: 'route-key-000001' }));
+    expect(first).toMatchObject({ ok: true, claimed: true });
+
+    const after = await db.query<{ updated_at: Date }>(
+      'select updated_at from public.agent_sessions where id = $1',
+      ['route-shape']
+    );
+
+    const replay = await callAsRoute(routeBody({ p_idempotency_key: 'route-key-000001' }));
+    expect(replay).toEqual(first);
+
+    const later = await db.query<{ updated_at: Date }>(
+      'select updated_at from public.agent_sessions where id = $1',
+      ['route-shape']
+    );
+    expect(later.rows[0].updated_at).toEqual(after.rows[0].updated_at);
+  });
+
+  it('still works without the key (7-argument callers are untouched)', async () => {
+    await seedUnclaimed('route-shape-7');
+    const body = routeBody();
+    delete (body as Record<string, unknown>).p_idempotency_key;
+    const r = await callAsRoute({ ...body, p_session: session('route-shape-7') });
+    expect(r).toMatchObject({ ok: true, claimed: true });
+  });
+});

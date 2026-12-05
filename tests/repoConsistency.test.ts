@@ -182,7 +182,7 @@ describe('.env.example completeness', () => {
 describe('documentation matches the real suite', () => {
   it('README states the current test count and file count', () => {
     const readme = read('README.md');
-    expect(readme).toContain('323 اختباراً في 33 ملفاً');
+    expect(readme).toContain('333 اختباراً في 33 ملفاً');
     expect(readme).not.toContain('159 اختباراً');
   });
 
@@ -197,17 +197,18 @@ describe('documentation matches the real suite', () => {
 
   it('one-pager quotes the measured numbers, not stale ones', () => {
     const page = read('docs/ONE-PAGER.md');
-    expect(page).toContain('323 / 323');
+    expect(page).toContain('333 / 333');
     expect(page).toContain('8');
     expect(page).not.toContain('275');
-    // Honesty: the RPC-only idempotency limit must stay stated.
-    expect(page).toContain('طبقة الـ RPC فقط');
+    // Honesty: the unproven end-to-end retry path must stay stated.
+    expect(page).toContain('استجابة HTTP تُفقد');
+    expect(page).toContain('sync` يبقى خارج نطاق idempotency');
     // The one-pager must stay one page, not become a brochure.
     expect(page.split('\n').length).toBeLessThan(90);
   });
 
   it('PR template does not pin a stale test floor', () => {
-    expect(read('.github/PULL_REQUEST_TEMPLATE.md')).toContain('323');
+    expect(read('.github/PULL_REQUEST_TEMPLATE.md')).toContain('333');
   });
 });
 

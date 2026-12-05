@@ -28,6 +28,8 @@ const MAX_MESSAGES_KEEP = 50;
 const MAX_MESSAGE_CONTENT = 200_000;
 const UPSTREAM_TIMEOUT_MS = 4500;
 const SYNC_RATE_LIMIT = 60; // requests / minute / verified user
+// 8–128 chars, URL-safe: mirrors the DB check constraint on session_op_idempotency.
+const IDEMPOTENCY_KEY_PATTERN = /^[A-Za-z0-9_-]{8,128}$/;
 
 function getConfig() {
   const url = (process.env.NEXT_PUBLIC_SUPABASE_URL || DEFAULT_SUPABASE_URL).replace(/\/+$/, '');
@@ -282,6 +284,19 @@ export async function POST(req: NextRequest) {
 
   const action = body?.action === 'claim' ? 'claim' : 'sync';
   const input = session as Record<string, unknown>;
+
+  // F9b — the idempotency key is part of the `claim` contract only. A replayed
+  // key makes the RPC return the recorded outcome instead of re-running the
+  // mutation, so a client that lost the response can retry safely. `sync` keeps
+  // its upsert semantics and never receives (or silently ignores) a key.
+  let idempotencyKey: string | null = null;
+  if (action === 'claim' && body?.idempotencyKey !== undefined && body?.idempotencyKey !== null) {
+    const rawKey = body.idempotencyKey;
+    if (typeof rawKey !== 'string' || !IDEMPOTENCY_KEY_PATTERN.test(rawKey)) {
+      return NextResponse.json({ ok: false, error: 'invalid-idempotency-key' }, { status: 400 });
+    }
+    idempotencyKey = rawKey;
+  }
   const sessionId = String(input.id).trim().slice(0, 100);
 
   const files = (Array.isArray(input.files) ? (input.files as IncomingFile[]) : [])
@@ -348,12 +363,13 @@ export async function POST(req: NextRequest) {
         p_files: files,
         p_messages: recent,
         p_prune: messages.length > MAX_MESSAGES_KEEP,
+        ...(idempotencyKey ? { p_idempotency_key: idempotencyKey } : {}),
       }),
       signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
     });
     if (!res.ok) {
       return NextResponse.json(
-        { ok: false, error: 'supabase-sync-failed', hint: 'Ensure all SQL files in supabase/migrations (through 20261205000000_message_ordering.sql) are applied.' },
+        { ok: false, error: 'supabase-sync-failed', hint: 'Ensure all SQL files in supabase/migrations (through 20261207000000_claim_idempotency.sql) are applied.' },
         { status: 502 }
       );
     }
