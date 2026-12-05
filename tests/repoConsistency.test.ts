@@ -193,7 +193,7 @@ describe('.env.example completeness', () => {
 describe('documentation matches the real suite', () => {
   it('README states the current test count and file count', () => {
     const readme = read('README.md');
-    expect(readme).toContain('337 اختباراً في 33 ملفاً');
+    expect(readme).toContain('338 اختباراً في 33 ملفاً');
     expect(readme).not.toContain('159 اختباراً');
   });
 
@@ -208,7 +208,7 @@ describe('documentation matches the real suite', () => {
 
   it('one-pager quotes the measured numbers, not stale ones', () => {
     const page = read('docs/ONE-PAGER.md');
-    expect(page).toContain('337 / 337');
+    expect(page).toContain('338 / 338');
     expect(page).toContain('8');
     expect(page).not.toContain('275');
     // Honesty: the unproven end-to-end retry path must stay stated.
@@ -217,6 +217,32 @@ describe('documentation matches the real suite', () => {
     expect(page).toContain('sync` يبقى خارج نطاق idempotency');
     // The one-pager must stay one page, not become a brochure.
     expect(page.split('\n').length).toBeLessThan(90);
+  });
+
+  it('the shareable retry artefact is generated, scoped, and gated', () => {
+    const proof = JSON.parse(read('docs/evidence/retry-proof.json')) as {
+      ok: boolean;
+      passed: number;
+      failed: number;
+      scope: { simulated: string[]; notProven: string[] };
+      test: string;
+    };
+    // A stale "ok" would be worse than no artefact at all.
+    expect(proof.ok).toBe(true);
+    expect(proof.failed).toBe(0);
+    expect(proof.passed).toBeGreaterThan(0);
+    expect(proof.test).toBe('tests/claimRetryThroughRoute.test.ts');
+    // The scope must keep naming what is simulated and what is unproven.
+    expect(proof.scope.simulated.join(' ')).toMatch(/network hop/);
+    expect(proof.scope.notProven.join(' ')).toMatch(/live Supabase/);
+    // Determinism: CI diffs this file, so timestamps must never enter it
+    // (this exact bug failed a CI run: startedAt/finishedAt made every run dirty).
+    const raw = read('docs/evidence/retry-proof.json');
+    expect(raw).not.toMatch(/"(startedAt|finishedAt)"/);
+    // CI must run it and fail on drift.
+    const ci = read('.github/workflows/ci.yml');
+    expect(ci).toContain('npm run proof:retry');
+    expect(ci).toContain('git diff --exit-code docs/evidence/retry-proof.json');
   });
 
   it('the retry-path test exists and keeps its simulated-network limit stated', () => {
@@ -230,7 +256,7 @@ describe('documentation matches the real suite', () => {
   });
 
   it('PR template does not pin a stale test floor', () => {
-    expect(read('.github/PULL_REQUEST_TEMPLATE.md')).toContain('337');
+    expect(read('.github/PULL_REQUEST_TEMPLATE.md')).toContain('338');
   });
 });
 

@@ -58,6 +58,14 @@ jobs:
       - name: Readiness logic tests (node:test, no network)
         run: node --test tests/readinessScore.test.mjs
 
+      # One pasteable artefact for the retry claim: fails the job if the run is
+      # not green, and regenerates it so drift is visible in the commit.
+      - name: Retry proof artefact is real (fails on regression)
+        run: npm run proof:retry
+
+      - name: Retry proof artefact is current (no stale pass)
+        run: git diff --exit-code docs/evidence/retry-proof.json
+
       - name: Production build (Next 16 Turbopack)
         run: npm run build
         env:
