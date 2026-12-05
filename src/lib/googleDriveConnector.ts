@@ -273,15 +273,13 @@ export async function deleteDriveConnectorRecord(userId: string): Promise<void> 
     const existing = await getDriveConnectorRecord(userId);
     if (existing?.encrypted_refresh_token && isTokenEncryptionConfigured()) {
       const refresh = decryptSecret(existing.encrypted_refresh_token);
-      await fetch(
-        `${GOOGLE_REVOKE_URL}?token=${encodeURIComponent(refresh)}`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-          signal: AbortSignal.timeout(4000),
-          redirect: 'error',
-        }
-      ).catch(() => {});
+      await fetch(GOOGLE_REVOKE_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({ token: refresh }).toString(),
+        signal: AbortSignal.timeout(4000),
+        redirect: 'error',
+      }).catch(() => {});
     }
   } catch {
     // Best-effort token revocation; always remove local row.
