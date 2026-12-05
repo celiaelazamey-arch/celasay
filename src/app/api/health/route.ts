@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { enforceRateLimit, isDistributedRateLimitConfigured } from '@/lib/rateLimit';
-import { isGoogleDriveConfigured } from '@/lib/googleDriveConnector';
+import { getGoogleDriveConfig, isGoogleDriveConfigured } from '@/lib/googleDriveConnector';
 import { requireUser } from '@/lib/requireAuth';
 import { getRedis, isRedisConfigured } from '@/lib/redis';
+import { isTokenEncryptionConfigured } from '@/lib/tokenEncryption';
 
 export const dynamic = 'force-dynamic';
 
@@ -90,12 +91,24 @@ export async function GET(req: NextRequest) {
       );
     }
     const [supabase, redis] = await Promise.all([probeSupabase(), probeRedis()]);
+    const driveCfg = getGoogleDriveConfig();
     return NextResponse.json(
       {
         ok: true,
         deep: true,
         latencyMs: Date.now() - started,
-        checks: { supabase, redis },
+        checks: {
+          supabase,
+          redis,
+          // Presence-only diagnostics: booleans, NEVER values, lengths, or hosts.
+          config: {
+            googleClientId: Boolean(driveCfg.clientId),
+            googleClientSecret: Boolean(driveCfg.clientSecret),
+            supabaseServiceKey: Boolean(driveCfg.serviceKey),
+            tokenEncryption: isTokenEncryptionConfigured(),
+            driveConfigured: driveCfg.configured,
+          },
+        },
       },
       { headers: { 'Cache-Control': 'no-store' } }
     );
