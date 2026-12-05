@@ -200,18 +200,20 @@ export async function deleteGitHubConnectorRecord(userId: string): Promise<boole
     const existing = await getGitHubConnectorRecord(userId);
     if (existing?.encrypted_access_token && isTokenEncryptionConfigured()) {
       const accessToken = decryptSecret(existing.encrypted_access_token);
-      const basic = Buffer.from(`${cfg.clientId}:${cfg.clientSecret}`).toString('base64');
-      await fetch(`${GITHUB_API_BASE}/applications/${encodeURIComponent(cfg.clientId)}/token`, {
-        method: 'DELETE',
-        headers: {
-          Authorization: `Basic ${basic}`,
-          Accept: 'application/vnd.github+json',
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ access_token: accessToken }),
-        redirect: 'error',
-        signal: AbortSignal.timeout(4000),
-      }).catch(() => {});
+      if (accessToken) {
+        const basic = Buffer.from(`${cfg.clientId}:${cfg.clientSecret}`).toString('base64');
+        await fetch(`${GITHUB_API_BASE}/applications/${encodeURIComponent(cfg.clientId)}/token`, {
+          method: 'DELETE',
+          headers: {
+            Authorization: `Basic ${basic}`,
+            Accept: 'application/vnd.github+json',
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ access_token: accessToken }),
+          redirect: 'error',
+          signal: AbortSignal.timeout(4000),
+        }).catch(() => {});
+      }
     }
   } catch {
     // Best-effort revocation; local row removal is authoritative for us.

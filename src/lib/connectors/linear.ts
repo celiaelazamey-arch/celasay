@@ -244,11 +244,15 @@ export async function deleteLinearConnectorRecord(userId: string): Promise<boole
   try {
     const record = await getLinearConnectorRecord(userId);
     if (record && isTokenEncryptionConfigured()) {
-      if (record.encrypted_refresh_token && record.encrypted_refresh_token !== 'v1:EMPTY') {
-        await revokeLinearToken(decryptSecret(record.encrypted_refresh_token), 'refresh_token');
+      // Revoke only tokens that exist in plaintext (a sealed empty slot means
+      // "none" — never assume a sentinel string the store does not produce).
+      if (record.encrypted_refresh_token) {
+        const refreshToken = decryptSecret(record.encrypted_refresh_token);
+        if (refreshToken) await revokeLinearToken(refreshToken, 'refresh_token');
       }
       if (record.encrypted_access_token) {
-        await revokeLinearToken(decryptSecret(record.encrypted_access_token), 'access_token');
+        const accessToken = decryptSecret(record.encrypted_access_token);
+        if (accessToken) await revokeLinearToken(accessToken, 'access_token');
       }
     }
   } catch {

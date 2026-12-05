@@ -343,4 +343,37 @@ describe('Linear connector — routes', () => {
     );
     expect(del).toBeDefined();
   });
+
+  it('skips revocation for sealed empty slots (no sentinel assumptions) and still deletes', async () => {
+    const capture: FetchCall[] = [];
+    stubLinearFetch({
+      capture,
+      userRows: [
+        {
+          user_id: TEST_USER.id,
+          provider: 'linear',
+          account_email: 'lead@example.com',
+          scope: 'read',
+          // The store seals even empty strings — a sealed empty slot means "none".
+          encrypted_refresh_token: encryptSecret(''),
+          encrypted_access_token: encryptSecret(''),
+          access_token_expires_at: null,
+          updated_at: '2026-12-05T00:00:00Z',
+        },
+      ],
+    });
+    const res = await disconnectPost(
+      new NextRequest('http://localhost/api/connectors/linear/disconnect', {
+        method: 'POST',
+        headers: { 'x-forwarded-for': '10.1.1.12', Authorization: `Bearer ${TEST_ACCESS_TOKEN}` },
+      })
+    );
+    expect(res.status).toBe(200);
+    const revokes = capture.filter((c) => c.url.includes('/oauth/revoke'));
+    expect(revokes.length).toBe(0);
+    const del = capture.find(
+      (c) => c.url.includes('/rest/v1/user_connectors') && c.init?.method === 'DELETE'
+    );
+    expect(del).toBeDefined();
+  });
 });
