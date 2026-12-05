@@ -19,6 +19,8 @@ import type { Language } from '@/types/arena';
 
 export type AuthErrorKey =
   | 'unavailable'
+  | 'not-configured'
+  | 'access-denied'
   | 'invalid-credentials'
   | 'email-not-confirmed'
   | 'signup-disabled'
@@ -28,6 +30,14 @@ export type AuthErrorKey =
   | 'unknown';
 
 const RULES: ReadonlyArray<{ key: AuthErrorKey; needles: readonly string[] }> = [
+  {
+    key: 'not-configured',
+    needles: ['auth-not-configured'],
+  },
+  {
+    key: 'access-denied',
+    needles: ['access_denied', 'access denied', 'user cancelled', 'user canceled'],
+  },
   {
     key: 'unavailable',
     needles: ['auth-unavailable', 'auth-not-configured', 'not configured', 'service unavailable'],
@@ -70,6 +80,8 @@ export function classifyAuthError(raw: string | null | undefined): AuthErrorKey 
 const MESSAGES: Record<Language, Record<AuthErrorKey, string>> = {
   ar: {
     unavailable: 'الدخول غير متاح مؤقتًا. الخدمة لا تستجيب الآن — أعد المحاولة بعد قليل.',
+    'access-denied': 'أُلغي الدخول أو رُفض الوصول. أعد المحاولة إن أردت.',
+    'not-configured': 'الدخول غير مهيّأ على هذا الموقع بعد. الإعداد ناقص من جهة المشغّل، ولا يُحلّ بإعادة المحاولة.',
     'invalid-credentials': 'البريد أو كلمة المرور غير صحيحة.',
     'email-not-confirmed': 'بريدك لم يُؤكَّد بعد. افتح رابط التأكيد في بريدك ثم أعد المحاولة.',
     'signup-disabled': 'إنشاء الحسابات مغلق على هذا الموقع. الدخول متاح للحسابات القائمة فقط.',
@@ -80,6 +92,8 @@ const MESSAGES: Record<Language, Record<AuthErrorKey, string>> = {
   },
   en: {
     unavailable: 'Sign-in is temporarily unavailable. The service is not responding — try again shortly.',
+    'access-denied': 'Sign-in was cancelled or access was denied. Try again if you want to.',
+    'not-configured': 'Sign-in is not configured on this site yet. That is a setup gap on the operator side, and retrying will not fix it.',
     'invalid-credentials': 'Incorrect email or password.',
     'email-not-confirmed': 'Your email is not confirmed yet. Open the confirmation link, then try again.',
     'signup-disabled': 'Sign-ups are closed on this site. Only existing accounts can sign in.',
@@ -107,4 +121,44 @@ export function authErrorMessage(
     return `${known} (${truncateAuthMessage(raw.trim(), 160)})`;
   }
   return known;
+}
+
+const ALLOWED_CODES: ReadonlySet<string> = new Set<AuthErrorKey>([
+  'unavailable',
+  'access-denied',
+  'invalid-credentials',
+  'email-not-confirmed',
+  'signup-disabled',
+  'provider-disabled',
+  'rate-limited',
+  'network',
+  'not-configured',
+  'unknown',
+]);
+
+/**
+ * Normalises a value that arrived from a URL (`?auth_error=`) into an
+ * allowlisted code.
+ *
+ * This is a security boundary, not formatting. Anything in a URL is written by
+ * whoever sent the link, so free text must never reach the dialog: a forged
+ * `?auth_error=` would otherwise let a stranger put their own sentence — a
+ * phone number, a fake support notice — inside the sign-in box. React escapes
+ * HTML, so this was never code execution, but misleading text is enough.
+ *
+ * Known provider codes pass through; anything else collapses to `unknown`, and
+ * `unknown` from a URL renders fixed generic copy with no raw text.
+ */
+export function parseUrlAuthError(raw: string | null | undefined): AuthErrorKey {
+  if (!raw) return 'unknown';
+  const value = raw.trim().toLowerCase();
+  if (ALLOWED_CODES.has(value)) return value as AuthErrorKey;
+  // Aliases Supabase/Google actually emit.
+  const mapped = classifyAuthError(value);
+  return mapped === 'unknown' ? 'unknown' : mapped;
+}
+
+/** True when the value is a code we generated ourselves (safe to render). */
+export function isTrustedAuthErrorCode(raw: string | null | undefined): boolean {
+  return Boolean(raw) && ALLOWED_CODES.has(String(raw).trim().toLowerCase());
 }

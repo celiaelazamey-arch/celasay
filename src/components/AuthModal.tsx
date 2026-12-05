@@ -15,7 +15,7 @@ import {
   signUpWithEmailCookie,
 } from '@/lib/supabaseBrowserAuth';
 import { trapDialogFocus } from '@/lib/focusTrap';
-import { authErrorMessage, classifyAuthError } from '@/lib/authMessages';
+import { authErrorMessage, classifyAuthError, isTrustedAuthErrorCode } from '@/lib/authMessages';
 
 interface AuthModalProps {
   open: boolean;
@@ -25,6 +25,8 @@ interface AuthModalProps {
   externalError?: string | null;
   /** True when /api/auth/session answered 503: sign-in itself is down. */
   unavailable?: boolean;
+  /** True when the 503 says the server has no auth configuration at all. */
+  notConfigured?: boolean;
   /**
    * 'modal' (default): dismissible dialog over the app.
    * 'page': the mandatory sign-in screen; opaque, cannot be closed.
@@ -41,6 +43,7 @@ export default function AuthModal({
   user,
   externalError,
   unavailable = false,
+  notConfigured = false,
   variant = 'modal',
   onToggleLang,
   onClose,
@@ -94,11 +97,20 @@ export default function AuthModal({
   const { configured } = getPublicSupabaseConfig();
 
   // A 503 means the service itself is down, which outranks any form-level error.
+  // `error` comes from a caught exception in this component; `externalError`
+  // comes from a URL. Only the local one may be echoed back: the URL value is
+  // reduced to an allowlisted code upstream, and anything unrecognised here is
+  // shown as fixed generic copy.
   const visibleError = unavailable
-    ? authErrorMessage('unavailable', lang)
-    : error || externalError
-      ? authErrorMessage(classifyAuthError(error || externalError), lang, error || externalError)
-      : null;
+    ? authErrorMessage(notConfigured ? 'not-configured' : 'unavailable', lang)
+    : error
+      ? authErrorMessage(classifyAuthError(error), lang, error)
+      : externalError
+        ? authErrorMessage(
+            isTrustedAuthErrorCode(externalError) ? classifyAuthError(externalError) : 'unknown',
+            lang
+          )
+        : null;
 
   const retrySignInAvailability = () => {
     if (typeof window === 'undefined') return;
@@ -276,7 +288,7 @@ export default function AuthModal({
                     className="rounded-xl bg-red-500/10 border border-red-500/30 p-2.5 text-xs text-red-500"
                   >
                     <p>{visibleError}</p>
-                    {unavailable && (
+                    {unavailable && !notConfigured && (
                       <button
                         type="button"
                         onClick={retrySignInAvailability}

@@ -50,6 +50,8 @@ export function scrubLegacyAuthStorage() {
 export async function fetchCookieAuthSession(): Promise<{
   user: BrowserAuthUser | null;
   unavailable?: boolean;
+  /** True only when the server says it has no auth configuration at all. */
+  notConfigured?: boolean;
 }> {
   const res = await fetch('/api/auth/session', {
     method: 'GET',
@@ -61,6 +63,13 @@ export async function fetchCookieAuthSession(): Promise<{
     error?: string;
   } | null;
   if (res.status === 503) {
+    // A 503 without our JSON body is the platform's own outage page, not an
+    // answer from our route; 'retry later' is then the honest wording.
+    // 'auth-not-configured' is a permanent setup gap, so the copy must say that
+    // instead of promising a retry that will never work.
+    if (data?.error === 'auth-not-configured') {
+      return { user: null, unavailable: true, notConfigured: true };
+    }
     return { user: null, unavailable: true };
   }
   if (!res.ok || !data?.user?.id) {

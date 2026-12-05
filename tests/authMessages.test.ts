@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   authErrorMessage,
   classifyAuthError,
+  isTrustedAuthErrorCode,
+  parseUrlAuthError,
   truncateAuthMessage,
 } from '@/lib/authMessages';
 
@@ -62,5 +64,52 @@ describe('authErrorMessage', () => {
     const long = 'x'.repeat(500);
     expect(truncateAuthMessage(long, 300)).toHaveLength(301);
     expect(truncateAuthMessage('short', 300)).toBe('short');
+  });
+});
+
+describe('parseUrlAuthError (security boundary)', () => {
+  it('collapses a forged sentence from ?auth_error= to a fixed code', () => {
+    const forged = 'اتصل بالدعم على 01000000000 لتأكيد حسابك';
+    expect(parseUrlAuthError(forged)).toBe('unknown');
+    // ...and the rendered copy must not contain any of it.
+    const shown = authErrorMessage(parseUrlAuthError(forged), 'ar');
+    expect(shown).not.toContain('اتصل بالدعم');
+    expect(shown).not.toContain('01000000000');
+  });
+
+  it('passes through codes this app generates', () => {
+    expect(parseUrlAuthError('access-denied')).toBe('access-denied');
+    expect(parseUrlAuthError('signup-disabled')).toBe('signup-disabled');
+    expect(parseUrlAuthError('  UNAVAILABLE  ')).toBe('unavailable');
+  });
+
+  it('maps provider-style aliases that a redirect may carry', () => {
+    expect(parseUrlAuthError('access_denied')).toBe('access-denied');
+    expect(parseUrlAuthError('Invalid login credentials')).toBe('invalid-credentials');
+  });
+
+  it('treats empty or missing input as unknown, never as trusted', () => {
+    expect(parseUrlAuthError(null)).toBe('unknown');
+    expect(parseUrlAuthError('')).toBe('unknown');
+    expect(isTrustedAuthErrorCode(null)).toBe(false);
+    expect(isTrustedAuthErrorCode('anything else')).toBe(false);
+    expect(isTrustedAuthErrorCode('network')).toBe(true);
+  });
+
+  it('never returns a code outside the allowlist', () => {
+    const allowed = new Set([
+      'unavailable',
+      'access-denied',
+      'invalid-credentials',
+      'email-not-confirmed',
+      'signup-disabled',
+      'provider-disabled',
+      'rate-limited',
+      'network',
+      'unknown',
+    ]);
+    for (const raw of ['<script>', '../../etc', '%00', 'a'.repeat(500), 'x y z']) {
+      expect(allowed.has(parseUrlAuthError(raw))).toBe(true);
+    }
   });
 });
