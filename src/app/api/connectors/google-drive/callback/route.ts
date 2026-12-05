@@ -1,5 +1,5 @@
-import { timingSafeEqual } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
+import { openSealedOAuthState } from '@/lib/connectorAuth';
 import { requireUser } from '@/lib/requireAuth';
 import {
   GOOGLE_DRIVE_SCOPE,
@@ -12,13 +12,6 @@ import {
 import { decryptSecret } from '@/lib/tokenEncryption';
 import { isHttpsRequest } from '@/lib/supabaseServerAuth';
 import { GDRIVE_OAUTH_COOKIE } from '@/app/api/connectors/google-drive/connect/route';
-
-function safeEquals(a: string, b: string): boolean {
-  const bufA = Buffer.from(a, 'utf8');
-  const bufB = Buffer.from(b, 'utf8');
-  if (bufA.length !== bufB.length) return false;
-  return timingSafeEqual(bufA, bufB);
-}
 
 function redirectWithClearedCookie(req: NextRequest, target: string): NextResponse {
   const res = NextResponse.redirect(new URL(target, req.url));
@@ -57,22 +50,12 @@ export async function GET(req: NextRequest) {
     return redirectWithClearedCookie(req, '/?connector_error=invalid_oauth_state');
   }
 
-  let cookiePayload: { state?: string; codeVerifier?: string; userId?: string; exp?: number };
-  try {
-    cookiePayload = JSON.parse(decryptSecret(sealed)) as typeof cookiePayload;
-  } catch {
-    return redirectWithClearedCookie(req, '/?connector_error=invalid_oauth_state');
-  }
-
-  if (
-    !cookiePayload.state ||
-    !cookiePayload.codeVerifier ||
-    !cookiePayload.userId ||
-    typeof cookiePayload.exp !== 'number' ||
-    cookiePayload.exp < Date.now() ||
-    cookiePayload.userId !== auth.user.id ||
-    !safeEquals(cookiePayload.state, state)
-  ) {
+  const cookiePayload = openSealedOAuthState(sealed, {
+    state,
+    userId: auth.user.id,
+    requireCodeVerifier: true,
+  });
+  if (!cookiePayload?.codeVerifier) {
     return redirectWithClearedCookie(req, '/?connector_error=invalid_oauth_state');
   }
 
