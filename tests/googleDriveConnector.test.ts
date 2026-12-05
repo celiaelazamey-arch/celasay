@@ -159,7 +159,9 @@ describe('Google Drive incremental consent connector', () => {
             webViewLink: 'https://drive.google.com/file/d/file-1/view',
           });
         }
-        if (url.startsWith('https://oauth2.googleapis.com/revoke')) {
+        if (url === 'https://oauth2.googleapis.com/revoke') {
+          expect(url).not.toContain('?');
+          expect(String(init?.body || '')).toBe('token=goog-refresh-token');
           return new Response('', { status: 200 });
         }
         throw new Error(`Unexpected fetch: ${url}`);
