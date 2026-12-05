@@ -21,7 +21,6 @@ import { join } from 'node:path';
 const TEST_FILE = 'tests/claimRetryThroughRoute.test.ts';
 const OUT = 'docs/evidence/retry-proof.json';
 
-const startedAt = new Date().toISOString();
 // Parse the machine-readable report, not the coloured text: scraping a
 // pretty reporter once produced "0 passed, 0 failed" for a green run, which is
 // exactly the kind of quiet lie this tool exists to prevent.

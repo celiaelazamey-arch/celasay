@@ -69,10 +69,24 @@ describe('Community & security surfaces', () => {
     expect(src).toContain('actions/first-interaction@1c4688942c71f71d4f5502a26ea67c331730fa4d');
   });
 
-  it('README states the license status honestly instead of implying open source', () => {
+  it('README and LICENSE.md state the license honestly, and they match', () => {
     const readme = read('README.md');
-    expect(readme).toContain('no license file');
     expect(readme).toContain('npm ci && npm run dev');
+    // No longer "unlicensed": there is a real notice, and it is not open source.
+    expect(readme).toContain('LICENSE.md');
+    expect(readme).toContain('all rights reserved');
+    expect(readme).not.toContain('no license file');
+
+    const license = read('LICENSE.md');
+    expect(license).toContain('All rights reserved');
+    expect(license).toContain('NOT PERMITTED WITHOUT A WRITTEN LICENSE');
+    expect(license).toContain('NO WARRANTY');
+    // The notice must not silently become an OSI license.
+    for (const osi of ['MIT License', 'Apache License', 'GNU GENERAL PUBLIC']) {
+      expect(license).not.toContain(osi);
+    }
+    // package.json points at it rather than claiming a code it does not have.
+    expect(read('package.json')).toContain('SEE LICENSE IN LICENSE.md');
   });
 });
 
