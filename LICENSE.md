@@ -25,11 +25,20 @@ evaluation, and self-hosting under the terms below only.
       notice, in the source.
 
 3. COMMERCIAL AND PARTNER LICENSING
-   Commercial use, redistribution, integration into a product or platform, and
-   hosting for third parties require a separate written license from the
-   copyright holder. Licensing inquiries should be opened as a GitHub issue
-   that contains no confidential information, or raised through the private
-   security channel described in SECURITY.md when confidentiality is required.
+
+   a. Commercial use, redistribution, integration into a product or platform,
+      and hosting for third parties require a separate written license from
+      the copyright holder.
+   b. Licensing and partnership enquiries: open an issue via
+      `.github/ISSUE_TEMPLATE/licensing.yml`, which asks for no confidential
+      information. Financial terms, invoices, and payments are handled
+      off-repository and only after a written agreement.
+   c. When confidentiality is required, use the private channel described in
+      SECURITY.md.
+   d. Never send payment details, card numbers, wallet or phone numbers, or
+      credentials in an issue, a pull request, or a commit. This repository is
+      public and its history is not erasable. Any such data received this way
+      will be deleted without being acted on.
 
 4. NO TRADEMARK OR PATENT RIGHTS
    No trademark, service mark, or patent rights are granted by this notice.

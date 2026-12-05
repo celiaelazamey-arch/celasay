@@ -1,0 +1,62 @@
+name: استفسار ترخيص تجاري
+description: طلب ترخيص تجاري أو شراكة أو تخصيص (بلا بيانات مالية)
+title: '[licensing]: '
+labels: ['licensing']
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **هذا المستودع عام، وسجلّه لا يُمحى.** لا تكتب هنا — ولا في أي Issue أو PR — بيانات دفع،
+        ولا أرقام بطاقات، ولا أرقام محافظ أو هواتف، ولا بيانات اعتماد. أي بيانات من هذا النوع
+        تُحذف بلا تنفيذ. الشروط المالية والفوترة تُدار خارج المستودع وبعد اتفاق مكتوب فقط
+        (`LICENSE.md` §3).
+
+        قبل الإرسال اقرأ [`docs/compliance/README.md`](../../blob/main/docs/compliance/README.md):
+        فيه ما يثبته النظام فعلًا وما لا يثبته.
+
+  - type: dropdown
+    id: intent
+    attributes:
+      label: نوع الطلب
+      options:
+        - ترخيص تجاري للاستخدام الداخلي
+        - دمج داخل منتج أو منصة
+        - استضافة للغير (SaaS / مُدار)
+        - تخصيص وتنفيذ موصّلات أو تدفقات
+        - إشراف معماري وتقوية (تدقيق جاهزية)
+    validations:
+      required: true
+
+  - type: textarea
+    id: context
+    attributes:
+      label: السياق العام (بلا أسرار)
+      description: نوع المنظمة، نطاق الاستخدام المزمَع، وحجم الفريق — بلا أسماء عملاء أو بيانات شخصية.
+    validations:
+      required: true
+
+  - type: input
+    id: scope
+    attributes:
+      label: النطاق المطلوب
+      placeholder: نسخة داخلية واحدة · 5 مطوّرين · بيئة إنتاج واحدة
+    validations:
+      required: true
+
+  - type: textarea
+    id: questions
+    attributes:
+      label: أسئلة فنية تريد إجابتها قبل التعاقد
+      placeholder: هل يعمل مع Postgres قائم؟ ما حدود إعادة المحاولة على ميزات غير claim؟
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: تأكيدات إلزامية
+      options:
+        - label: قرأت `LICENSE.md` وأفهم أن الاستخدام التجاري يتطلب ترخيصًا مكتوبًا
+          required: true
+        - label: لم أُدرج أي بيانات مالية أو شخصية (محفظة، هاتف، بطاقة، مفاتيح)
+          required: true
+        - label: أفهم أن الأسعار والفوترة تُناقش خارج المستودع العام
+          required: true
