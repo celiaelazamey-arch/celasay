@@ -80,7 +80,7 @@ Node 24 و26 — وكل النتائج خضراء على المصفوفة الث
 
 | المسار البديل | النتيجة |
 |---|---|
-| GitHub Deployments API + Commit Statuses | فارغتان (تطبيق Vercel يعلّق تعليقات `[vc]:` فقط) |
+| GitHub Deployments API + Commit Statuses | فارغتان على التزامات الدمج (تطبيق Vercel يعلّق تعليقات `[vc]:` فقط هناك) — لكنه ينشئ Check Runs باسم `Vercel – celasay` على رؤوس فروع PR (تكامل Git حي ومفعّل، بصريات معاينة فقط) |
 | تفكيك تعليقات `vercel[bot]` (`[vc]: #…` → base64) | ✅ استُخرج `prj_UDgGto9dV7Fmfv3qNt3V0sbTCwVR` و`httpsgithubcomceliaelazamey-archcelapro2` — لكن… |
 | موصل Vercel بالمعرفات المستخرجة (`get_project`/`list_env_vars`/`get_deployment`) | ⛔ 404/Access denied — التوكن `limited:true` لا يرى الفريق إطلاقاً (هوية التوكن: `celiaelazamey-7132`) |
 
