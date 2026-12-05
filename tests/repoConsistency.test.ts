@@ -182,7 +182,7 @@ describe('.env.example completeness', () => {
 describe('documentation matches the real suite', () => {
   it('README states the current test count and file count', () => {
     const readme = read('README.md');
-    expect(readme).toContain('312 اختباراً في 32 ملفاً');
+    expect(readme).toContain('322 اختباراً في 33 ملفاً');
     expect(readme).not.toContain('159 اختباراً');
   });
 
@@ -191,12 +191,12 @@ describe('documentation matches the real suite', () => {
     const migrations = execFileSync('sh', ['-c', 'ls supabase/migrations/*.sql | wc -l'], {
       encoding: 'utf8',
     }).trim();
-    expect(readme).toContain('سبعة ملفات ترحيل');
-    expect(Number(migrations)).toBe(7);
+    expect(readme).toContain('ثمانية ملفات ترحيل');
+    expect(Number(migrations)).toBe(8);
   });
 
   it('PR template does not pin a stale test floor', () => {
-    expect(read('.github/PULL_REQUEST_TEMPLATE.md')).toContain('312');
+    expect(read('.github/PULL_REQUEST_TEMPLATE.md')).toContain('322');
   });
 });
 

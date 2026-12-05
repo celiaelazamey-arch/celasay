@@ -5,8 +5,9 @@
 This report covers the code in PR #16, not a deployed system. The test evidence
 below was obtained on a fresh local PostgreSQL 17.12 cluster. It is **not** a
 live Supabase, PostgREST, Supabase Auth, production-policy, or penetration-test
-result. Keep the PR in Draft. Safe retry after an ambiguous 502 is **not
-implemented or proven**, and the production security gates remain open.
+result. Keep the PR in Draft. Safe retry after an ambiguous 502 is implemented
+only at the RPC layer and is **not proven end to end**; the production security
+gates remain open.
 
 The baseline before this report is commit `9630a51`; use the PR's current head
 for the expanded checks described here. This report makes no claim that a
@@ -61,7 +62,8 @@ process is killed abruptly. Its manual execution is opt-in, not a CI gate.
 | Fail-closed gateway | `tests/supabaseIsolation.test.ts` | HTTP and auth responses are mocked. Failed bearer verification causes 401 without RPC; failed RPC yields 502 with no legacy fallback. A network error cannot prove no commit. |
 | SQL exceptions | PostgreSQL message collision test | Server-side SQL exception rolls back the entire RPC transaction. |
 | RLS and permissions | PostgreSQL `fresh-schema RLS...` check passes | Only the newly created local schema and fixture roles are checked; existing deployments may have additional grants, policies, or triggers. |
-| Replay gap | PostgreSQL output says `GAP: repeating a committed claim returns forbidden` | Models two DB calls, **not** an actual lost HTTP response. No idempotency key is implemented. |
+| Replay gap | PostgreSQL output still says `GAP: repeating a committed claim returns forbidden` for calls without a key | The integration script calls the RPC without a key, so it models two DB calls, **not** an actual lost HTTP response. An actor-scoped key now exists at the RPC layer only (next row). |
+| RPC idempotency | `npx vitest run tests/claimIdempotency.test.ts` — 9 checks on PGlite | Covers replay returning the stored result once, actor isolation, payload-fingerprint mismatch raising an error, concurrent duplicate, key length bound, and RLS/grants. PGlite is **not** a live Supabase/PostgREST path. |
 
 The integration script opens separate Node `pg.Client` connections and checks
 different PostgreSQL backend PIDs. It asserts `read committed` for both test
@@ -89,20 +91,29 @@ function ownership, role memberships, or configured Supabase access paths.
 ## Ambiguous 502 and retry gate
 
 A request may commit successfully and then lose the HTTP response, causing the
-client to observe 502 or a timeout. Neither response proves rollback. Current
-RPC and HTTP contracts have **no idempotency key** or durable result lookup.
-The local replay-gap check shows that reissuing a successful claim returns
-`forbidden`; the `sync` path also updates timestamps and can overwrite newer
-state on a stale retry. Do not infer that retries are safe from the fact that
-some writes use upsert.
+client to observe 502 or a timeout. Neither response proves rollback.
 
-Before changing PR status, design and implement an actor-scoped idempotency
-key with a payload fingerprint and a durable result committed atomically with
-the mutation, including defined handling of concurrent duplicate requests,
-key reuse with a different payload, authorization/ownership changes, retention,
-and replay of failures. Test a real commit followed by deliberately dropped
-HTTP response and retry using the same key; verify the result is stable and no
-mutation is repeated. This is a requirement, not a feature present in this PR.
+**What exists now (migration `20261207000000_claim_idempotency.sql`):** the
+`claim` branch of `sync_owned_session` accepts an optional actor-scoped
+`p_idempotency_key`. The key is unique per `(user_id, idempotency_key)`; the
+first call stores the result together with a payload fingerprint (the session
+id) inside the same transaction, duplicate concurrent calls wait on the row lock
+and then read the stored result, a replayed key returns the stored JSON
+verbatim, and the same key with a different payload raises an error. Omitting
+the key keeps the previous behavior unchanged. The table has RLS enabled, no
+policies, and no privileges for `anon`/`authenticated`.
+
+**What is still missing:** the HTTP layer (`POST /api/supabase`, `action:
+'claim'`) does not send a key, so an actual browser retry after a dropped
+response is still unprotected. The `sync` path is unchanged. There is no
+retention/expiry policy, no coverage of ownership changes after a key is
+stored, and failures are not replayed deliberately. The behavior is verified on
+PGlite, not on a live Supabase/PostgREST deployment.
+
+Before changing PR status, wire the key through the HTTP contract and test a
+real commit followed by a deliberately dropped HTTP response and retry with the
+same key, verifying that the result is stable and the mutation is not repeated.
+That end-to-end check is a requirement and has **not** been done.
 
 ## Remaining gates
 
@@ -110,6 +121,7 @@ mutation is repeated. This is a requirement, not a feature present in this PR.
   verified identities, without using production credentials or production data.
 - Inspect actual RLS policies, grants, role membership, RPC ownership/settings,
   and triggers in the intended environment; review any extra existing policies.
-- Add and verify the idempotency behavior above and review fail-closed cases.
+- Wire the RPC idempotency key through the HTTP contract and verify the
+  commit/lost-response/retry path end to end; review fail-closed cases.
 - Security review / penetration testing and evidence review; no migration on
   production, no merge, and no modification to `main` until explicitly approved.
