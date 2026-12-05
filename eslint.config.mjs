@@ -16,8 +16,15 @@ const eslintConfig = defineConfig([
     'next-env.d.ts',
   ]),
   {
+    files: ['src/**/*.ts', 'src/**/*.tsx'],
+    rules: {
+      '@typescript-eslint/no-explicit-any': 'error',
+    },
+  },
+  {
     files: ['tests/**/*.ts', 'tests/**/*.mjs'],
     rules: {
+      // Documented exception (source rule): test-mock typecasting. Even there, prefer proper mocks.
       '@typescript-eslint/no-explicit-any': 'off',
     },
   },

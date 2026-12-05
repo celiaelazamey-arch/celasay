@@ -30,6 +30,8 @@
 | حوكمة المستودع (CODEOWNERS + PR/issue templates + dependabot) | `computer_use` | لا يمس الكود | تقليل المخاطر | لا حالات حافة | — | لا تكرار | **Structural — الدفعة 2** |
 | دليل أسلوب التوثيق (docs-style) + تدقيق أمني للـ PR | `continue` | وثائق فقط | تدقيق حقن تعليمات | — | — | لا تكرار | **Polish — الدفعة 3** |
 | قائمة أمان MCP + انضباط أسرار LiteLLM | `celia.ch` | — | least-privilege | — | — | لا تكرار | **Polish — الدفعة 3** |
+| قواعد المطورين (`no-any-types` + `programming-principles`) | `continue` | وثائق + بوابة lint | — | — | صفر `any` عند التبني (فحص حي) | لا تكرار | **Polish — الدفعة 4** ✅ |
+| نمط البوابة متعددة النماذج (alias → adapter → `os.environ/…`) | `celia.ch` | وثائق معمارية | انضباط أسرار | — | — | لا تكرار | **Polish — الدفعة 4** ✅ |
 | توسعة مزوّدي LLM (Groq/HF) | `celia.ch` | عقد مزوّد جديد | مفاتيح جديدة | ثقيل | — | يلامس طبقة المزوّدين | **مؤجَّل** (يتطلب قراراً ومفاتيح) |
 | Worker قراءة الصفحات | `computer_use` | بنية Cloudflare منفصلة | — | — | — | لا حاجة لنا (المعاينة معزولة أصلاً) | **مرفوض (خارج الفجوة)** |
 | `sync_utils.py` | `cela.pro2` | — | **توكن بـ URL + force-push** | — | — | يكرر انضباط git | **Blocker — مرفوض** |
