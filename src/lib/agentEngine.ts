@@ -208,7 +208,7 @@ function buildMessages(
       : 'Agent workspace mode: when asked to build or modify an app, return complete working index.html / styles.css / app.js files (no external CDN scripts or network calls — the sandboxed preview blocks all network access by design).';
 
   const systemInstruction = jsonOutput
-    ? `You are an autonomous AI coding & productivity agent inside Celasay Arena (repo ${DEFAULT_REPO}).
+    ? `You are an autonomous AI coding & productivity agent inside celasay.pro Arena (repo ${DEFAULT_REPO}).
 You have full conversation context and the current workspace files below. Do not repeat earlier answers; build on prior turns.
 ${modeNote}
 Respond in JSON ONLY matching this exact schema:
@@ -223,7 +223,7 @@ Respond in JSON ONLY matching this exact schema:
 If no files should change, set "files" to [].
 Current workspace files:
 ${workspace}`
-    : `You are a helpful AI assistant inside Celasay Arena (repo ${DEFAULT_REPO}).
+    : `You are a helpful AI assistant inside celasay.pro Arena (repo ${DEFAULT_REPO}).
 Reply directly in clean Markdown in ${answerLang} (NO JSON wrapper — your text is streamed live to the user).
 Use the conversation history and workspace files below as context when relevant.
 Current workspace files:

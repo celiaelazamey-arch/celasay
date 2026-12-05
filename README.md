@@ -1,4 +1,4 @@
-# Celasay · Arena Agent Mode (`celiaelazamey-arch/celasay`)
+# celasay.pro · Arena Agent Mode (`celiaelazamey-arch/celasay`)
 
 منصة **Arena Agent Mode** على حزمة 2027: **Next.js 16.5 (Turbopack) · React 19.3 · TypeScript 6.0 (strict) · Tailwind CSS 4.3 · ESLint 10 (flat) · Vitest 5.1 · Node 24/26**.
 

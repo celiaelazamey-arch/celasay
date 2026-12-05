@@ -86,7 +86,7 @@ export default function PreviewTabPage() {
     const timeout = window.setTimeout(() => {
       if (!settled) {
         settled = true;
-        setError('No preview payload found. Open the preview again from Celasay Workspace Studio.');
+        setError('No preview payload found. Open the preview again from celasay.pro Workspace Studio.');
       }
     }, 3000);
 

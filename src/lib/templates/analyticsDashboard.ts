@@ -6,7 +6,7 @@ export function buildAnalyticsTemplates(prompt: string): PreviewTemplates {
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="UTF-8" />
-  <title>لوحة تحليلات SaaS · Celasay</title>
+  <title>لوحة تحليلات SaaS · celasay.pro</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>

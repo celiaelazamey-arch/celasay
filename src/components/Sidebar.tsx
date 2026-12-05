@@ -103,7 +103,7 @@ export default function Sidebar({
             <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-indigo-500 via-violet-500 to-cyan-500 flex items-center justify-center text-white shrink-0">
               <Sparkles className="w-4 h-4" />
             </div>
-            <span className="font-bold text-sm tracking-tight truncate">Arena</span>
+            <span className="font-bold text-sm tracking-tight truncate">celasay.pro</span>
           </div>
         )}
         <button

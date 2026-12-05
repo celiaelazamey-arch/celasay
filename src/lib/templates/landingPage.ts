@@ -6,12 +6,12 @@ export function buildLandingTemplates(): PreviewTemplates {
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="UTF-8" />
-  <title>Celasay Cloud AI · منصة الجيل القادم</title>
+  <title>celasay.pro Cloud AI · منصة الجيل القادم</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
   <nav class="nav">
-    <strong>✦ Celasay AI</strong>
+    <strong>✦ celasay.pro AI</strong>
     <div class="toggle-wrap">
       <span>شهري</span>
       <button id="billingToggle" class="switch" aria-label="toggle billing"><span class="knob"></span></button>
