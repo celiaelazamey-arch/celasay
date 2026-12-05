@@ -15,6 +15,9 @@
  * الخروج: 0 عند نجاح الفحص، 1 عند الفشل بعد كل المحاولات.
  */
 
+import { realpathSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
+
 const DEFAULT_URL = 'https://celasay.vercel.app/api/health';
 
 /** بتّات الحضور المطلوبة في عقد /api/health الحالي. */
@@ -112,7 +115,8 @@ async function main() {
   process.exitCode = last.ok ? 0 : 1;
 }
 
-// يُشغَّل كـ CLI فقط؛ التصديرات تبقى للاختبارات.
-if (import.meta.url === `file://${process.argv[1]}`) {
+// يُشغَّل كـ CLI فقط؛ التصديرات تبقى للاختبارات. مقارنة realpath تحمي من symlink.
+const invokedPath = process.argv[1] ? realpathSync(process.argv[1]) : '';
+if (invokedPath && import.meta.url === pathToFileURL(invokedPath).href) {
   main();
 }

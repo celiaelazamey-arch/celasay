@@ -34,3 +34,4 @@
   - `POST .../disconnect` — clear stored state (and revoke at the provider where an endpoint exists), reporting the true outcome.
 - **UI & single state source:** the `ConnectorsModal` card and badges bind to the status endpoint only — no hardcoded status strings, no demo data in live paths.
 - **Docs & verification:** setup doc + README honesty row, full gates (`lint`, `typecheck`, suite + new tests), PR, then live verification of `/api/health` and the connector's routes on `celasay.vercel.app`.
+- **Known deferral (P1, deliberate):** token-renewal helpers (`refreshLinearAccessToken`, `refreshDropboxAccessToken`) are implemented and tested but intentionally NOT wired into any read path — no consuming feature exists yet. When one does, wire renewal into its reads (rotate + reseal the pair) before shipping; until then an expired access token means a clean reconnect for the user.

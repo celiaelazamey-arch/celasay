@@ -84,6 +84,9 @@ npm run dev                  # http://localhost:3000
 | `OPENROUTER_API_KEY` | اختياري | تشغيل Claude Sonnet 4.6 / 5.5 وبقية النماذج عبر OpenRouter |
 | `UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN` | موصى به للإنتاج | رابط **REST** (`https://...upstash.io`) وتوكنه للحدود الموزّعة (أو `KV_REST_API_*` تلقائياً من Vercel Marketplace) |
 | `VERCEL_TOKEN` | اختياري | استدعاءات Vercel API المباشرة |
+| `TOKEN_ENCRYPTION_KEY` | **إلزامي** | مفتاح تشفير AES-256-GCM (≥16 حرفاً) لصيغة `v1:iv:tag:ct` — بدونه تُرفض مسارات الموصّلات |
+| `ADMIN_USER_IDS` | للمشرفين | معرّفات مفصولة بفواصل لبوابات الإدارة (`/api/vercel`، `?deep=true`) |
+| أزواج OAuth الخمسة | اختياري | `GOOGLE_CLIENT_ID/SECRET` · `GITHUB_CLIENT_ID/SECRET` · `NOTION_CLIENT_ID/SECRET` · `LINEAR_CLIENT_ID/SECRET` · `DROPBOX_CLIENT_ID/SECRET` — القيم في لوحة Vercel فقط، وكل callback في `docs/*-connector-setup.md` |
 | `NEXT_PUBLIC_SITE_URL` | اختياري | `metadataBase` للروابط القانونية (الافتراضي `https://celasay.vercel.app`) |
 
 ### تهيئة Supabase

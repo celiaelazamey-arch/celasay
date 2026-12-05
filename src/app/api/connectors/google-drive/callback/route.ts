@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { openSealedOAuthState } from '@/lib/connectorAuth';
 import { requireUser } from '@/lib/requireAuth';
+import { enforceRateLimit } from '@/lib/rateLimit';
 import {
   GOOGLE_DRIVE_SCOPE,
   exchangeGoogleDriveCode,
@@ -29,6 +30,14 @@ function redirectWithClearedCookie(req: NextRequest, target: string): NextRespon
 export async function GET(req: NextRequest) {
   const auth = await requireUser(req);
   if (!auth.ok) return auth.response;
+
+  const limit = await enforceRateLimit(`gdrive-oauth-callback:${auth.user.id}`, 15, 60_000);
+  if (!limit.ok) {
+    return NextResponse.json(
+      { ok: false, error: 'rate-limited', retryAfterSec: limit.retryAfterSec },
+      { status: 429, headers: { 'Retry-After': String(limit.retryAfterSec) } }
+    );
+  }
 
   const cfg = getGoogleDriveConfig();
   if (!cfg.configured) {
