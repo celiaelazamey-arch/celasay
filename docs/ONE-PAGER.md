@@ -24,7 +24,7 @@
 
 | الإشارة | القيمة | الأمر / الدليل |
 |---|---|---|
-| اختبارات ناجحة | **339 / 339** في 33 ملفًا | `npm test` |
+| اختبارات ناجحة | **340 / 340** في 33 ملفًا | `npm test` |
 | ترحيلات Postgres مختبرة على PGlite | **8** (تشمل idempotency للـ `claim`) | `tests/supabaseAtomic.test.ts` · `tests/claimIdempotency.test.ts` |
 | إعادة محاولة عبر الـ route الحقيقي بلا كتابة مكررة | مثبَتة (النقل محاكى) | `tests/claimRetryThroughRoute.test.ts` |
 | مسارات API محمية بالمصادقة | **27 / 27** (+6 مسارات مصادقة مستثناة صراحةً) | `tools/readinessScore.mjs` |
@@ -78,6 +78,10 @@ All Rights Reserved؛ لا استخدام تجاري مباشر بلا ترخي�
 **ما الترتيب الحالي؟**
 إثبات إعادة المحاولة على نشر حي → `examples/` و`Quickstart` → ثم قرار القوالب/الحزم.
 
-## 8. ما يبقى بيد المالك
+## 8. للمشتري أو المدقّق
+
+[`docs/compliance/README.md`](compliance/README.md): خريطة **ادعاء → دليل → أمر إعادة إنتاج → حدوده**، وقسم صريح بما لا تثبته الحزمة (لا نشر حي، لا اختبار اختراق، لا امتثال معتمد).
+
+## 9. ما يبقى بيد المالك
 
 Topics العشرة · Private vulnerability reporting · تعطيل التسجيل الذاتي في Supabase قبل أي ظهور عام · Ruleset على `main` · Secret Scanning.

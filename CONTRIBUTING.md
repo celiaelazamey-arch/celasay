@@ -29,7 +29,7 @@ Node المطلوب: `^24 || >=26` (`engines.node`).
 ```bash
 npm run lint          # ESLint 10 flat — صفر أخطاء
 npm run typecheck     # tsc --noEmit — صفر أخطاء
-npm test              # Vitest — 339/339 حاليًا، بلا انحدار
+npm test              # Vitest — 340/340 حاليًا، بلا انحدار
 npm run build         # Next 16 Turbopack
 npm audit --audit-level=high
 ```

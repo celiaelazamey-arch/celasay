@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync, existsSync } from 'node:fs';
+import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 
 /**
@@ -14,6 +15,7 @@ import { execFileSync } from 'node:child_process';
  *   4. The unified connector state source covers Linear and Dropbox badges.
  */
 const read = (path: string) => readFileSync(path, 'utf8');
+const ROOT = process.cwd();
 
 describe('CI supply-chain pinning', () => {
   const workflows = [
@@ -207,7 +209,7 @@ describe('.env.example completeness', () => {
 describe('documentation matches the real suite', () => {
   it('README states the current test count and file count', () => {
     const readme = read('README.md');
-    expect(readme).toContain('339 اختباراً في 33 ملفاً');
+    expect(readme).toContain('340 اختباراً في 33 ملفاً');
     expect(readme).not.toContain('159 اختباراً');
   });
 
@@ -222,7 +224,7 @@ describe('documentation matches the real suite', () => {
 
   it('one-pager quotes the measured numbers, not stale ones', () => {
     const page = read('docs/ONE-PAGER.md');
-    expect(page).toContain('339 / 339');
+    expect(page).toContain('340 / 340');
     expect(page).toContain('8');
     expect(page).not.toContain('275');
     // Honesty: the unproven end-to-end retry path must stay stated.
@@ -231,6 +233,33 @@ describe('documentation matches the real suite', () => {
     expect(page).toContain('sync` يبقى خارج نطاق idempotency');
     // The one-pager must stay one page, not become a brochure.
     expect(page.split('\n').length).toBeLessThan(90);
+  });
+
+  it('every evidence row in the buyer package points at a file that exists', () => {
+    const pkg = JSON.parse(read('package.json')) as { scripts: Record<string, string> };
+    const doc = read('docs/compliance/README.md');
+    const rows = doc.split('\n').filter((l) => /^\| \d+ \|/.test(l));
+    expect(rows.length).toBeGreaterThanOrEqual(8);
+
+    // Every backticked path in a row must exist, and every `npm run x` must be
+    // a real script. A dead reference is exactly how an evaluation pack turns
+    // into marketing.
+    for (const row of rows) {
+      const ticks = [...row.matchAll(/`([^`]+)`/g)].map((m) => m[1]);
+      for (const t of ticks) {
+        if (/^npm run ([\w:.-]+)$/.test(t)) {
+          const name = t.replace('npm run ', '');
+          expect(Object.keys(pkg.scripts)).toContain(name);
+        } else if (/^[\w./*-]+\.(ts|sql|md|json)$/.test(t) && !t.includes('*')) {
+          expect(existsSync(join(ROOT, t)), `missing evidence target: ${t}`).toBe(true);
+        }
+      }
+    }
+    // The honesty section must stay, and must keep naming the big three.
+    expect(doc).toContain('ما لا تثبته هذه الحزمة');
+    for (const limit of ['نشر حي', 'اختبار اختراق', 'امتثال']) {
+      expect(doc).toContain(limit);
+    }
   });
 
   it('owner settings doc names real checks and never claims they are enabled', () => {
@@ -286,7 +315,7 @@ describe('documentation matches the real suite', () => {
   });
 
   it('PR template does not pin a stale test floor', () => {
-    expect(read('.github/PULL_REQUEST_TEMPLATE.md')).toContain('339');
+    expect(read('.github/PULL_REQUEST_TEMPLATE.md')).toContain('340');
   });
 });
 
