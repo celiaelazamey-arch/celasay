@@ -124,5 +124,8 @@
 - `5f68693` — main بعد PR #47 (أول سطح استهلاكي للمحتوى: مهام Linear المُسندة + **ربط P1 لتجديد الرموز** `resolveLinearAccessToken` بتدوير وإعادة ختم الزوج) — مُتحقَّق آلياً؛ المجموعة 250/250 (28 ملفاً).
 - `953e903` — main بعد PR #48 (**تثبيت نمط P1 عبر موصّل ثانٍ**: `resolveDropboxAccessToken` + قراءة حساب Dropbox `account_info.read` + زر «تحديث الهوية»)؛ المجموعة 258/258 (29 ملفاً)؛ كل فحوصات PR خضراء بما فيها نشر الإنتاج (انحسر حد البناء).
 - `f52d7cf` — main بعد PR #49 (الدفعة 4: قواعد المطوّرين + نمط البوابة متعددة النماذج) — المجموعة 258/258، CI أخضر على `main`.
-- `arena/1890b79a-celasay` (جولة التدقيق الشامل — 2026-12-05) — **المرساة الحالية المعتمدة**: تثبيت actions بـ SHA · إكمال `.env.example` بأربعة أزواج OAuth · تصحيح أعداد الاختبارات والترحيلات في README/قالب PR/خطة الموصّلات · توحيد شارات `linear`/`dropbox` في مصدر الحالة · حارس ثبات جديد `tests/repoConsistency.test.ts` — **المجموعة 275/275 (30 ملفاً)**؛ التقرير الكامل: [`FULL-AUDIT-2026-12-05.md`](./FULL-AUDIT-2026-12-05.md).
+- `arena/1890b79a-celasay` (جولة التدقيق الشامل — 2026-12-05) — **المرساة الحالية المعتمدة**: تثبيت actions بـ SHA · إكمال `.env.example` بأربعة أزواج OAuth · تصحيح أعداد الاختبارات والترحيلات في README/قالب PR/خطة الموصّلات · توحيد شارات `linear`/`dropbox` في مصدر الحالة · حارس ثبات جديد `tests/repoConsistency.test.ts` — **المجموعة 281/281 (30 ملفاً)**.
+- `bcc706f` — إغلاق Dependabot PR #42 بمبرر تقني (TS 7 غير مدعوم في `typescript-eslint`).
+- `arena/1890b79a-celasay` (جولة GitHub Free) — **المرساة الحالية**: `codeql.yml` (build-mode none) · `concurrency` في CI · `e2e` على PRs/main فقط · `.devcontainer/devcontainer.json` · [`GITHUB-FREE-PLAN-ASSESSMENT.md`](./GITHUB-FREE-PLAN-ASSESSMENT.md) — **المجموعة 281/281**.
+- التقارير: [`FULL-AUDIT-2026-12-05.md`](./FULL-AUDIT-2026-12-05.md) · [`GITHUB-FREE-PLAN-ASSESSMENT.md`](./GITHUB-FREE-PLAN-ASSESSMENT.md).
 - يُحدَّث بعد كل دمج مُتحقق منه تشغيلياً وفق قاعدة المرحلة 7.

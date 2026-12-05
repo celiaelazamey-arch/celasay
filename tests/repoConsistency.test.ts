@@ -16,7 +16,11 @@ import { execFileSync } from 'node:child_process';
 const read = (path: string) => readFileSync(path, 'utf8');
 
 describe('CI supply-chain pinning', () => {
-  const workflows = ['.github/workflows/ci.yml', '.github/workflows/post-deploy-verify.yml'];
+  const workflows = [
+    '.github/workflows/ci.yml',
+    '.github/workflows/post-deploy-verify.yml',
+    '.github/workflows/codeql.yml',
+  ];
 
   for (const file of workflows) {
     it(`${file} pins every action to a full commit SHA`, () => {
@@ -29,11 +33,48 @@ describe('CI supply-chain pinning', () => {
       for (const line of uses) {
         const ref = line.replace(/^-\s*uses:\s*/, '').replace(/^uses:\s*/, '');
         const [action, version] = ref.split('@');
-        expect(action.startsWith('actions/')).toBe(true);
+        // Trusted, first-party action publishers only.
+        expect(/^(actions|github)\/[a-z-]+(\/[a-z-]+)?$/.test(action)).toBe(true);
         expect(version.split(' ')[0]).toMatch(/^[0-9a-f]{40}$/);
       }
     });
   }
+});
+
+describe('Actions quota hygiene', () => {
+  it('CI cancels superseded runs instead of queueing them', () => {
+    const src = read('.github/workflows/ci.yml');
+    expect(src).toContain('concurrency:');
+    expect(src).toContain('cancel-in-progress: true');
+  });
+
+  it('the heavy e2e job never runs on plain branch pushes', () => {
+    const src = read('.github/workflows/ci.yml');
+    const e2eBlock = src.slice(src.indexOf('  e2e:'));
+    expect(e2eBlock).toContain("github.event_name == 'pull_request'");
+  });
+
+  it('both CI checkouts reuse the npm cache', () => {
+    const src = read('.github/workflows/ci.yml');
+    const cacheCount = (src.match(/cache: npm/g) || []).length;
+    expect(cacheCount).toBe(2); // one per verify matrix setup-node call
+  });
+
+  it('CodeQL is enabled for the public repo and pinned by SHA', () => {
+    const src = read('.github/workflows/codeql.yml');
+    expect(src).toContain('github/codeql-action/init@');
+    expect(src).toContain('build-mode: none'); // no build minutes consumed
+    expect(src).toContain('security-events: write');
+  });
+});
+
+describe('.devcontainer', () => {
+  it('declares the engines.node major and never carries secrets', () => {
+    const src = read('.devcontainer/devcontainer.json');
+    expect(src).toContain('javascript-node:24');
+    expect(src).toContain('npm ci');
+    expect(src).not.toMatch(/sb_secret_|service_role|sk-[A-Za-z0-9]/);
+  });
 });
 
 describe('.env.example completeness', () => {
@@ -67,7 +108,7 @@ describe('.env.example completeness', () => {
 describe('documentation matches the real suite', () => {
   it('README states the current test count and file count', () => {
     const readme = read('README.md');
-    expect(readme).toContain('275 اختباراً في 30 ملفاً');
+    expect(readme).toContain('281 اختباراً في 30 ملفاً');
     expect(readme).not.toContain('159 اختباراً');
   });
 
@@ -81,7 +122,7 @@ describe('documentation matches the real suite', () => {
   });
 
   it('PR template does not pin a stale test floor', () => {
-    expect(read('.github/PULL_REQUEST_TEMPLATE.md')).toContain('275');
+    expect(read('.github/PULL_REQUEST_TEMPLATE.md')).toContain('281');
   });
 });
 

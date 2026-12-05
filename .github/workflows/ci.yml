@@ -4,9 +4,15 @@ on:
   push:
     branches: [main, 'arena/**']
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
+
+# دفعان متتاليان على الفرع نفسه يلغيان التشغيل القديم بدل تراكمه (توفير دقائق).
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   verify:
@@ -53,6 +59,9 @@ jobs:
           GEMINI_API_KEY: ''
 
   e2e:
+    # E2E هو الأثقل (بناء + Chromium): PRs + main فقط.
+    # دفع عادي لفرع جانبي يكتفي بـ lint/typecheck/test/build في وظيفة verify.
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
