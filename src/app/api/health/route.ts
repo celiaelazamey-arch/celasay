@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { enforceRateLimit, isDistributedRateLimitConfigured } from '@/lib/rateLimit';
 import { getGoogleDriveConfig, isGoogleDriveConfigured } from '@/lib/googleDriveConnector';
+import { getNotionConfig } from '@/lib/notionConnector';
 import { requireUser } from '@/lib/requireAuth';
 import { getRedis, isRedisConfigured } from '@/lib/redis';
 import { isTokenEncryptionConfigured } from '@/lib/tokenEncryption';
@@ -92,6 +93,7 @@ export async function GET(req: NextRequest) {
     }
     const [supabase, redis] = await Promise.all([probeSupabase(), probeRedis()]);
     const driveCfg = getGoogleDriveConfig();
+    const notionCfg = getNotionConfig();
     return NextResponse.json(
       {
         ok: true,
@@ -107,6 +109,8 @@ export async function GET(req: NextRequest) {
             supabaseServiceKey: Boolean(driveCfg.serviceKey),
             tokenEncryption: isTokenEncryptionConfigured(),
             driveConfigured: driveCfg.configured,
+            notionClientId: Boolean(notionCfg.clientId),
+            notionClientSecret: Boolean(notionCfg.clientSecret),
           },
         },
       },

@@ -19,6 +19,8 @@ const TEST_TOKEN_KEY = 'a'.repeat(64);
 function stubConfiguredDriveEnv() {
   vi.stubEnv('GOOGLE_CLIENT_ID', 'test-google-client-id.apps.googleusercontent.com');
   vi.stubEnv('GOOGLE_CLIENT_SECRET', 'test-google-secret');
+  vi.stubEnv('NOTION_CLIENT_ID', 'test-notion-client-id');
+  vi.stubEnv('NOTION_CLIENT_SECRET', 'test-notion-secret');
   vi.stubEnv('TOKEN_ENCRYPTION_KEY', TEST_TOKEN_KEY);
   vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'test-service-role-key');
 }
@@ -92,11 +94,14 @@ describe('/api/health?deep=true (admin-gated deep probe)', () => {
       supabaseServiceKey: true,
       tokenEncryption: true,
       driveConfigured: true,
+      notionClientId: true,
+      notionClientSecret: true,
     });
     const raw = JSON.stringify(data);
     expect(raw).not.toContain('sb_publishable_test');
     expect(raw).not.toContain('test-project.supabase.co');
     expect(raw).not.toContain('test-google-secret');
+    expect(raw).not.toContain('test-notion-secret');
     expect(raw).not.toContain(TEST_TOKEN_KEY);
     expect(raw).not.toContain('ADMIN_USER_IDS');
   });
@@ -114,6 +119,8 @@ describe('/api/health?deep=true (admin-gated deep probe)', () => {
       supabaseServiceKey: true,
       tokenEncryption: true,
       driveConfigured: false,
+      notionClientId: true,
+      notionClientSecret: true,
     });
     const raw = JSON.stringify(data);
     expect(raw).not.toContain('test-google-secret');

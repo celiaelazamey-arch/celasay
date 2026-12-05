@@ -5,6 +5,7 @@ import {
   createNotionState,
   getNotionConfig,
   isNotionConfigured,
+  resolveValidNotionAccessToken,
 } from '../src/lib/notionConnector';
 import { encryptSecret } from '../src/lib/tokenEncryption';
 import { GET as statusGet } from '../src/app/api/connectors/notion/status/route';
@@ -272,5 +273,62 @@ describe('Notion connector — routes', () => {
     const del = capture.find((c) => c.url.includes('/rest/v1/user_connectors') && c.init?.method === 'DELETE');
     expect(del).toBeDefined();
     expect(del?.url).toContain(`provider=eq.notion`);
+  });
+
+  it('disconnect reports failure honestly when storage rejects the delete', async () => {
+    const authFetch = stubSupabaseAuth('valid');
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        if (url.endsWith('/auth/v1/user')) return authFetch(input, init);
+        if (url.includes('/rest/v1/user_connectors')) return new Response('nope', { status: 500 });
+        throw new Error(`Unexpected fetch in test: ${url}`);
+      })
+    );
+    const res = await disconnectPost(
+      new NextRequest('http://localhost/api/connectors/notion/disconnect', {
+        method: 'POST',
+        headers: { 'x-forwarded-for': '10.0.1.10', Authorization: `Bearer ${TEST_ACCESS_TOKEN}` },
+      })
+    );
+    expect(res.status).toBe(502);
+    const data = await res.json();
+    expect(data.ok).toBe(false);
+    expect(data.connected).toBe(true);
+  });
+
+  it('resolveValidNotionAccessToken refreshes expiring tokens and persists them encrypted', async () => {
+    const capture: FetchCall[] = [];
+    stubNotionFetch({
+      capture,
+      userRows: [
+        {
+          user_id: TEST_USER.id,
+          provider: 'notion',
+          account_email: 'owner@example.com',
+          scope: 'notion',
+          encrypted_refresh_token: encryptSecret('PLAIN-REFRESH-456'),
+          encrypted_access_token: encryptSecret('PLAIN-ACCESS-123'),
+          access_token_expires_at: new Date(Date.now() + 5_000).toISOString(),
+          updated_at: '2026-12-05T00:00:00Z',
+        },
+      ],
+      tokenResponse: {
+        access_token: 'NEW-ACCESS-789',
+        refresh_token: 'NEW-REFRESH-012',
+        expires_in: 3600,
+      },
+    });
+    const token = await resolveValidNotionAccessToken(TEST_USER.id);
+    expect(token).toBe('NEW-ACCESS-789');
+    const write = capture.find(
+      (c) => c.url.includes('/rest/v1/user_connectors') && c.init?.method === 'POST'
+    );
+    expect(write).toBeDefined();
+    const body = JSON.parse(String(write?.init?.body)) as Record<string, string>;
+    expect(body.encrypted_access_token).not.toContain('NEW-ACCESS-789');
+    expect(body.encrypted_access_token.startsWith('v1:')).toBe(true);
+    expect(body.encrypted_refresh_token).not.toContain('NEW-REFRESH-012');
   });
 });

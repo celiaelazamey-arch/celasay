@@ -192,7 +192,6 @@ export async function upsertNotionConnectorRecord(params: {
   refreshToken: string;
   accessToken: string;
   expiresInSec?: number;
-  workspaceName?: string | null;
 }): Promise<void> {
   const cfg = getNotionConfig();
   if (!cfg.serviceKey) throw new Error('supabase-not-configured');
@@ -228,15 +227,15 @@ export async function upsertNotionConnectorRecord(params: {
 }
 
 /**
- * Clears the stored Notion connection. Notion exposes no public token-revoke
- * endpoint, so revocation is limited to our storage; the granted token expires
- * at Notion's schedule or via the workspace's integration settings (documented).
+ * Clears the stored Notion connection and reports whether it was actually
+ * removed. Notion exposes no public token-revoke endpoint, so revocation stops
+ * at our storage; the status endpoint remains the source of truth.
  */
-export async function deleteNotionConnectorRecord(userId: string): Promise<void> {
+export async function deleteNotionConnectorRecord(userId: string): Promise<boolean> {
   const cfg = getNotionConfig();
-  if (!cfg.serviceKey) return;
+  if (!cfg.serviceKey) return false;
   try {
-    await fetch(
+    const res = await fetch(
       `${cfg.supabaseUrl}/rest/v1/user_connectors?user_id=eq.${encodeURIComponent(
         userId
       )}&provider=eq.${NOTION_PROVIDER}`,
@@ -247,8 +246,9 @@ export async function deleteNotionConnectorRecord(userId: string): Promise<void>
         signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
       }
     );
+    return res.ok;
   } catch {
-    // Best-effort disconnect — the status endpoint will reflect the truth.
+    return false;
   }
 }
 
