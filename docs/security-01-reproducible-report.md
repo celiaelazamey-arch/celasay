@@ -121,6 +121,12 @@ exists, and the retry returns the recorded success. A mutation check (removing
 the key forwarding) makes that retry return 403 instead of 200, so the test
 does fail when the behaviour regresses.
 
+`npm run proof:retry` runs exactly that test and writes
+`docs/evidence/retry-proof.json` (exit code, pass/fail counts, the test file's
+SHA-256, and an explicit `scope`: real route + real SQL + real rows,
+simulated network hop, and the deployment facts not proven). CI runs the tool
+and then `git diff --exit-code` on the artefact, so a stale "ok" cannot survive.
+
 **What is still missing:** the network hop in F9c is simulated — no live
 Supabase/PostgREST, no TLS, no proxy in between, so a real deployment is still
 unproven. The `sync` path is unchanged. There is no retention/expiry policy, no

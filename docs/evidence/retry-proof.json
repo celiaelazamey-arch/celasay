@@ -1,0 +1,26 @@
+{
+  "claim": "A claim whose HTTP response is lost never writes twice when retried with the same key.",
+  "test": "tests/claimRetryThroughRoute.test.ts",
+  "testSha256": "42006d3507dbb066df065247ee16a42a55e1be90e586c3d5c816e3a6bd0a4ef2",
+  "command": "npx vitest run tests/claimRetryThroughRoute.test.ts",
+  "passed": 2,
+  "failed": 0,
+  "ok": true,
+  "startedAt": "2026-12-05T21:39:43.046Z",
+  "finishedAt": "2026-12-05T21:39:46.427Z",
+  "scope": {
+    "real": [
+      "POST /api/supabase route",
+      "sync_owned_session SQL function",
+      "PostgreSQL (PGlite) rows"
+    ],
+    "simulated": [
+      "the HTTP network hop",
+      "the lost response"
+    ],
+    "notProven": [
+      "a live Supabase/PostgREST deployment",
+      "TLS/proxies in between"
+    ]
+  }
+}
