@@ -3,10 +3,17 @@ import { buildHeaders } from '@/app/api/supabase/route';
 import { DEFAULT_SUPABASE_URL } from '@/lib/supabaseConfig';
 import {
   decryptSecret,
-  encryptSecret,
   isTokenEncryptionConfigured,
 } from '@/lib/tokenEncryption';
+import {
+  deleteConnectorRecord,
+  getConnectorRecord,
+  upsertConnectorRecord,
+  type StoredConnectorRecord,
+} from '@/lib/userConnectorsStore';
 import { sanitizeWorkspacePath } from '@/lib/workspace';
+
+export type { StoredConnectorRecord };
 
 export const GOOGLE_DRIVE_PROVIDER = 'google_drive';
 /** Incremental Consent: app-created & user-selected files only (non-restricted). */
@@ -161,39 +168,15 @@ export async function fetchGoogleUserEmail(accessToken: string): Promise<string 
   }
 }
 
-export interface StoredConnectorRecord {
-  user_id: string;
-  provider: string;
-  account_email: string | null;
-  scope: string;
-  encrypted_refresh_token: string;
-  encrypted_access_token: string | null;
-  access_token_expires_at: string | null;
-  drive_folder_id: string | null;
-  updated_at: string;
-}
-
 export async function getDriveConnectorRecord(
   userId: string
 ): Promise<StoredConnectorRecord | null> {
   const cfg = getGoogleDriveConfig();
-  if (!cfg.serviceKey) return null;
-  const res = await fetch(
-    `${cfg.supabaseUrl}/rest/v1/user_connectors?select=user_id,provider,account_email,scope,encrypted_refresh_token,encrypted_access_token,access_token_expires_at,drive_folder_id,updated_at&user_id=eq.${encodeURIComponent(
-      userId
-    )}&provider=eq.${GOOGLE_DRIVE_PROVIDER}&limit=1`,
-    {
-      headers: buildHeaders(cfg.serviceKey),
-      cache: 'no-store',
-      redirect: 'error',
-      signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
-    }
+  return getConnectorRecord(
+    { supabaseUrl: cfg.supabaseUrl, serviceKey: cfg.serviceKey },
+    userId,
+    GOOGLE_DRIVE_PROVIDER
   );
-  if (!res.ok) {
-    throw new Error(`supabase-read-${res.status}`);
-  }
-  const rows = (await res.json()) as StoredConnectorRecord[];
-  return Array.isArray(rows) && rows.length > 0 ? rows[0] : null;
 }
 
 export async function upsertDriveConnectorRecord(params: {
@@ -206,40 +189,24 @@ export async function upsertDriveConnectorRecord(params: {
   driveFolderId?: string | null;
 }): Promise<void> {
   const cfg = getGoogleDriveConfig();
-  if (!cfg.serviceKey) throw new Error('supabase-not-configured');
-
   const expiresAt = new Date(
     Date.now() + Math.max(60, (params.expiresInSec || 3600) - 60) * 1000
   ).toISOString();
-
-  const row = {
-    user_id: params.userId,
-    provider: GOOGLE_DRIVE_PROVIDER,
-    account_email: params.accountEmail ?? null,
-    scope: params.scope,
-    encrypted_refresh_token: encryptSecret(params.refreshToken),
-    encrypted_access_token: encryptSecret(params.accessToken),
-    access_token_expires_at: expiresAt,
-    ...(params.driveFolderId !== undefined ? { drive_folder_id: params.driveFolderId } : {}),
-    updated_at: new Date().toISOString(),
-  };
-
-  const res = await fetch(
-    `${cfg.supabaseUrl}/rest/v1/user_connectors?on_conflict=user_id,provider`,
+  await upsertConnectorRecord(
+    { supabaseUrl: cfg.supabaseUrl, serviceKey: cfg.serviceKey },
     {
-      method: 'POST',
-      headers: {
-        ...buildHeaders(cfg.serviceKey),
-        Prefer: 'resolution=merge-duplicates,return=minimal',
-      },
-      body: JSON.stringify(row),
-      redirect: 'error',
-      signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+      userId: params.userId,
+      provider: GOOGLE_DRIVE_PROVIDER,
+      accountEmail: params.accountEmail ?? null,
+      scope: params.scope,
+      refreshToken: params.refreshToken,
+      accessToken: params.accessToken,
+      expiresAt,
+      ...(params.driveFolderId !== undefined
+        ? { extra: { drive_folder_id: params.driveFolderId } }
+        : {}),
     }
   );
-  if (!res.ok) {
-    throw new Error(`supabase-write-${res.status}`);
-  }
 }
 
 export async function updateDriveFolderCache(
@@ -285,19 +252,13 @@ export async function deleteDriveConnectorRecord(userId: string): Promise<void> 
     // Best-effort token revocation; always remove local row.
   }
 
-  const res = await fetch(
-    `${cfg.supabaseUrl}/rest/v1/user_connectors?user_id=eq.${encodeURIComponent(
-      userId
-    )}&provider=eq.${GOOGLE_DRIVE_PROVIDER}`,
-    {
-      method: 'DELETE',
-      headers: buildHeaders(cfg.serviceKey),
-      redirect: 'error',
-      signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
-    }
+  const ok = await deleteConnectorRecord(
+    { supabaseUrl: cfg.supabaseUrl, serviceKey: cfg.serviceKey },
+    userId,
+    GOOGLE_DRIVE_PROVIDER
   );
-  if (!res.ok) {
-    throw new Error(`supabase-delete-${res.status}`);
+  if (!ok) {
+    throw new Error('supabase-delete-failed');
   }
 }
 
