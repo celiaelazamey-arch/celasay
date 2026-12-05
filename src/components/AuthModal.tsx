@@ -15,6 +15,7 @@ import {
   signUpWithEmailCookie,
 } from '@/lib/supabaseBrowserAuth';
 import { trapDialogFocus } from '@/lib/focusTrap';
+import { authErrorMessage, classifyAuthError } from '@/lib/authMessages';
 
 interface AuthModalProps {
   open: boolean;
@@ -22,6 +23,8 @@ interface AuthModalProps {
   user: BrowserAuthUser | null;
   /** Error raised outside the form, e.g. a failed OAuth redirect. */
   externalError?: string | null;
+  /** True when /api/auth/session answered 503: sign-in itself is down. */
+  unavailable?: boolean;
   /**
    * 'modal' (default): dismissible dialog over the app.
    * 'page': the mandatory sign-in screen; opaque, cannot be closed.
@@ -37,6 +40,7 @@ export default function AuthModal({
   lang,
   user,
   externalError,
+  unavailable = false,
   variant = 'modal',
   onToggleLang,
   onClose,
@@ -46,6 +50,8 @@ export default function AuthModal({
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
+  // Raw provider text is kept here; the visible string is derived below so the
+  // interface language is never broken by an English provider message.
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   // OAuth buttons to offer. Empty until the project's Auth settings answer,
@@ -86,6 +92,20 @@ export default function AuthModal({
   if (!open) return null;
 
   const { configured } = getPublicSupabaseConfig();
+
+  // A 503 means the service itself is down, which outranks any form-level error.
+  const visibleError = unavailable
+    ? authErrorMessage('unavailable', lang)
+    : error || externalError
+      ? authErrorMessage(classifyAuthError(error || externalError), lang, error || externalError)
+      : null;
+
+  const retrySignInAvailability = () => {
+    if (typeof window === 'undefined') return;
+    // A full reload re-runs the session probe; cheaper and more honest than
+    // faking a retry inside a dialog that cannot reach the server.
+    window.location.reload();
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -214,7 +234,7 @@ export default function AuthModal({
             </div>
           ) : (
             <>
-              <form onSubmit={handleSubmit} className="space-y-3">
+              <form onSubmit={handleSubmit} hidden={unavailable} className="space-y-3">
                 <div>
                   <label className="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1">
                     {lang === 'ar' ? 'البريد الإلكتروني' : 'Email'}
@@ -250,12 +270,21 @@ export default function AuthModal({
                   </div>
                 </div>
 
-                {(error || externalError) && (
+                {visibleError && (
                   <div
                     role="alert"
                     className="rounded-xl bg-red-500/10 border border-red-500/30 p-2.5 text-xs text-red-500"
                   >
-                    {error || externalError}
+                    <p>{visibleError}</p>
+                    {unavailable && (
+                      <button
+                        type="button"
+                        onClick={retrySignInAvailability}
+                        className="mt-2 underline underline-offset-2 font-semibold hover:text-red-400"
+                      >
+                        {lang === 'ar' ? 'إعادة المحاولة' : 'Retry'}
+                      </button>
+                    )}
                   </div>
                 )}
                 {notice && (
@@ -286,7 +315,10 @@ export default function AuthModal({
                 </button>
               </form>
 
-              {oauthProviders.length > 0 && (
+              {/* OAuth also depends on the same unavailable service, so it is
+                  hidden too: a provider button that cannot complete is a door
+                  that looks open and is not. */}
+              {!unavailable && oauthProviders.length > 0 && (
                 <div
                   className={`grid gap-2 pt-1 ${
                     oauthProviders.length > 1 ? 'grid-cols-2' : 'grid-cols-1'

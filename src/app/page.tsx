@@ -91,6 +91,9 @@ export default function ArenaAgentApp() {
   // the app nor the sign-in screen flashes before we know who the visitor is.
   const [authChecked, setAuthChecked] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
+  // Set when /api/auth/session answered 503: sign-in itself is unavailable, so
+  // showing a normal form would invite the visitor into a door that cannot open.
+  const [authUnavailable, setAuthUnavailable] = useState(false);
   const [apiSettings, setApiSettings] = useState<ApiSettings>({
     provider: 'auto',
     apiKey: '',
@@ -178,6 +181,9 @@ export default function ArenaAgentApp() {
       }
 
       const result = await fetchCookieAuthSession();
+      if (result.unavailable) {
+        setAuthUnavailable(true);
+      }
       if (result.user) {
         applyAuthUser(result.user);
       }
@@ -810,6 +816,7 @@ export default function ArenaAgentApp() {
           lang={lang}
           user={null}
           externalError={authError}
+          unavailable={authUnavailable}
           onToggleLang={() => setLang((l) => (l === 'ar' ? 'en' : 'ar'))}
           onClose={() => setAuthError(null)}
           onAuthChange={(next) => {
@@ -1038,6 +1045,7 @@ export default function ArenaAgentApp() {
         lang={lang}
         user={authUser}
         externalError={authError}
+        unavailable={authUnavailable}
         onClose={() => {
           setAuthModalOpen(false);
           setAuthError(null);
