@@ -9,7 +9,7 @@
 ## Tests & gates (docs/PR-CHECKLIST.md)
 
 - [ ] `npm run lint` و`npm run typecheck` نظيفان
-- [ ] `npm test` كامل (بلا انحدار — الحد الأدنى المطلق 322)
+- [ ] `npm test` كامل (بلا انحدار — الحد الأدنى المطلق 323)
 - [ ] `npm run build` + `npm audit --audit-level=high` نظيفان
 - [ ] اختبارات جديدة للقدرة/المسار الجديد (نجاح، فشل، رفض افتراضي، حالات حدية)
 - [ ] التحقق الحي بعد النشر (`/api/health` + المسار المتأثر) — أو التحقق الآلي `post-deploy-verify`

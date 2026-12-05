@@ -182,7 +182,7 @@ describe('.env.example completeness', () => {
 describe('documentation matches the real suite', () => {
   it('README states the current test count and file count', () => {
     const readme = read('README.md');
-    expect(readme).toContain('322 اختباراً في 33 ملفاً');
+    expect(readme).toContain('323 اختباراً في 33 ملفاً');
     expect(readme).not.toContain('159 اختباراً');
   });
 
@@ -195,8 +195,17 @@ describe('documentation matches the real suite', () => {
     expect(Number(migrations)).toBe(8);
   });
 
+  it('one-pager quotes the measured numbers, not stale ones', () => {
+    const page = read('docs/ONE-PAGER.md');
+    expect(page).toContain('323 / 323');
+    expect(page).toContain('8');
+    expect(page).not.toContain('275');
+    // Honesty: the RPC-only idempotency limit must stay stated.
+    expect(page).toContain('طبقة الـ RPC فقط');
+  });
+
   it('PR template does not pin a stale test floor', () => {
-    expect(read('.github/PULL_REQUEST_TEMPLATE.md')).toContain('322');
+    expect(read('.github/PULL_REQUEST_TEMPLATE.md')).toContain('323');
   });
 });
 
