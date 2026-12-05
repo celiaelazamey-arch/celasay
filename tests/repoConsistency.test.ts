@@ -243,6 +243,9 @@ describe('documentation matches the real suite', () => {
     expect(yaml).toContain('بيانات مالية');
     expect(read('.github/ISSUE_TEMPLATE/config.yml')).toContain('licensing.yml');
     expect(read('LICENSE.md')).toContain('wallet or phone numbers');
+    // The commercial contact must be a business email, never a phone/wallet.
+    expect(read('LICENSE.md')).toContain('celiaelazamey@gmail.com');
+    expect(read('docs/compliance/README.md')).toContain('celiaelazamey@gmail.com');
 
     // Scan the tracked text files we own for Egyptian mobile / card-like digits.
     const files = execFileSync('git', ['ls-files', 'docs', 'LICENSE.md', 'README.md', '.github'], {

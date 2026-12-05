@@ -29,10 +29,11 @@ evaluation, and self-hosting under the terms below only.
    a. Commercial use, redistribution, integration into a product or platform,
       and hosting for third parties require a separate written license from
       the copyright holder.
-   b. Licensing and partnership enquiries: open an issue via
-      `.github/ISSUE_TEMPLATE/licensing.yml`, which asks for no confidential
-      information. Financial terms, invoices, and payments are handled
-      off-repository and only after a written agreement.
+   b. Licensing and partnership enquiries: use the licensing issue template
+      `.github/ISSUE_TEMPLATE/licensing.yml` for anything non-confidential, or
+      email the copyright holder at celiaelazamey@gmail.com. Financial terms,
+      invoices, and payments are handled off-repository and only after a
+      written agreement.
    c. When confidentiality is required, use the private channel described in
       SECURITY.md.
    d. Never send payment details, card numbers, wallet or phone numbers, or
