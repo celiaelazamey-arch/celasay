@@ -94,6 +94,36 @@ CodeQL). الفشل من **حصة بناء Vercel المجانية** التي ا
 
 ---
 
+## 3.2 الطبقة الثالثة (Cloud OS) — ما نُفِّذ وما رُفض
+
+### نُفِّذ: **Sentinel** (الوكيل المراقب) — `.github/workflows/sentinel.yml`
+
+| القرار | التفصيل |
+|---|---|
+| **بلا تكرار لمنطق التحقق** | يستدعي `tools/postDeployVerify.mjs` نفسه (مصدر العقد الواحد) — حارس اختبار يرفض أي نسخة مضمّنة من `REQUIRED_HEALTH_BITS`. |
+| **جدولة** | `cron: '17 */6 * * *'` + `workflow_dispatch`. |
+| **أقل صلاحية** | المستوى الأعلى `contents: read`؛ `issues: write` **فقط** لوظيفة `probe`. |
+| **عند الفشل** | يفتح/يحدّث Issue موسوم `sentinel` (لا تكرار Issues — تعليق على المفتوح). |
+| **Webhook اختياري** | `SENTINEL_WEBHOOK_URL` من أسرار GitHub؛ غير مهيأ ⇒ **no-op صادق** لا نجاح وهمي. |
+| **حمولة خالية من الأسرار** | `tools/sentinelNotify.mjs` يرفض أي حمولة تطابق نمط سرّ (`sb_secret_`, JWT, `sk-`, `ghp_`, `v1:…`). |
+
+**تحقق فعلي (لا موك):** شُغِّل `sentinelNotify.mjs` مقابل سيرفر HTTP محلي:
+`no webhook → skipped` · `sb_secret_… → رُفض، exit 1` · `http-500 → HTTP 204` بحمولة نظيفة.
+
+### مُراجَع ومرفوض (هذه الطبقة)
+
+| البند | الحكم والسبب |
+|---|---|
+| **Dynamic Matrix (20 حاوية) / Artifacts كذاكرة** | لا عبء معالجة موزّعة في هذا المستودع؛ إضافته = تعقيد بلا مستهلك. |
+| **SQLite داخل المستودع / Releases كمخزن كائنات** | **حرج:** مستودع **عام** ⇒ كل ملف `.sqlite` أو Release Asset **مقروء للعالم**. بيانات المستخدمين في Supabase (RLS)، ونسخها إلى Git العام = تسريب مباشر. **مرفوض أمنيًا.** |
+| **GitHub Discussions كتعليقات (Giscus)** | يضيف سطح حقن محتوى عام بلا مصادقة إلى واجهة تحتوي جلسات ومفاتيح BYOK. `previewBundle` وCSP مصمّمان لمنع هذا تحديدًا. مرفوض. |
+| **بيئات معاينة عبر Pages/Cloudflare** | التطبيق server-rendered (33 مسار API) — لا يمكن تصديره ثابتًا (انظر §3). ولا حاجة: البناء كامل في CI. |
+| **`attest-build-provenance`** | لا نُصدر حزمًا أو صورًا؛ لا شيء نُوقّعه. يُضاف عند أول إصدار حقيقي (Release). |
+| **Multi-cloud mirroring (GitLab/HF)** | يحتاج توكن خارجي؛ المستودع العام مستنسخ أصلًا من GitHub. مؤجَّل. |
+| **بريد `ID+username@users.noreply.github.com`** | إعداد حسابي شخصي، لا ملف في المستودع. |
+
+---
+
 ## 4. ما يبقى بيدك (لا يفعله أي ملف في المستودع)
 
 هذه إعدادات **حساب/مستودع** تتطلب صلاحية المالك. فحص `gh api` أعاد `403 Resource not accessible` لواجهة الحماية (`/rulesets` فارغ، `/branches/main/protection` مرفوض) — أي أن توكن الجلسة لا يملك صلاحية قراءتها أو كتابتها:
@@ -113,10 +143,11 @@ CodeQL). الفشل من **حصة بناء Vercel المجانية** التي ا
 |---|---|
 | `npm run lint` | ✅ 0 أخطاء |
 | `npx tsc --noEmit` | ✅ 0 أخطاء |
-| `npm test` | ✅ **282/282** في 30 ملفًا (275 + 7 حرّاس جدد) |
+| `npm test` | ✅ **297/297** في 31 ملفًا (282 + 14 اختبارًا للـ Sentinel) |
 | `npm run build` | ✅ Next 16.5 Turbopack |
 | `npm audit --audit-level=high` | ✅ 0 ثغرات |
 | `codeql.yml` | ✅ **نُفِّذ على PR #50 ونجح** — `analyze (javascript-typescript)` pass (1m2s) |
 | Vercel | ⚠️ يفشل بـ `build-rate-limit` (حصة، ليس كودًا) — أُصلح جذريًا بـ `deploymentEnabled` |
+| `sentinel.yml` | ▶️ أول تشغيل عند الجدولة التالية أو `workflow_dispatch` (لا يمكن تشغيله محليًا) |
 
 **حدّ موثّق:** CodeQL لا يعمل محليًا في هذه البيئة (لا محرّك/شبكة)؛ التحقق الفعلي هو تشغيله في CI على هذا الـ PR.

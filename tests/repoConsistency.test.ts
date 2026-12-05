@@ -20,6 +20,7 @@ describe('CI supply-chain pinning', () => {
     '.github/workflows/ci.yml',
     '.github/workflows/post-deploy-verify.yml',
     '.github/workflows/codeql.yml',
+    '.github/workflows/sentinel.yml',
   ];
 
   for (const file of workflows) {
@@ -39,6 +40,32 @@ describe('CI supply-chain pinning', () => {
       }
     });
   }
+});
+
+describe('Sentinel workflow policy', () => {
+  it('schedules a periodic probe without duplicating the health contract', () => {
+    const src = read('.github/workflows/sentinel.yml');
+    expect(src).toContain('cron:');
+    // Single source of truth: the probe uses the shared contract tool.
+    expect(src).toContain('tools/postDeployVerify.mjs');
+    // No inlined duplicate of REQUIRED_HEALTH_BITS.
+    expect(src).not.toContain('distributedRateLimit:');
+  });
+
+  it('grants write permission only to the job that needs it', () => {
+    const src = read('.github/workflows/sentinel.yml');
+    const top = src.slice(0, src.indexOf('jobs:'));
+    expect(top).toContain('contents: read');
+    expect(top).not.toContain('issues: write');
+    const job = src.slice(src.indexOf('  probe:'));
+    expect(job).toContain('issues: write');
+  });
+
+  it('never sends a payload without the secret-free guard', () => {
+    const src = read('tools/sentinelNotify.mjs');
+    expect(src).toContain('payloadLooksSecretFree');
+    expect(src).toContain('skipped: no webhook configured');
+  });
 });
 
 describe('Actions quota hygiene', () => {
@@ -121,7 +148,7 @@ describe('.env.example completeness', () => {
 describe('documentation matches the real suite', () => {
   it('README states the current test count and file count', () => {
     const readme = read('README.md');
-    expect(readme).toContain('282 اختباراً في 30 ملفاً');
+    expect(readme).toContain('297 اختباراً في 31 ملفاً');
     expect(readme).not.toContain('159 اختباراً');
   });
 
@@ -135,7 +162,7 @@ describe('documentation matches the real suite', () => {
   });
 
   it('PR template does not pin a stale test floor', () => {
-    expect(read('.github/PULL_REQUEST_TEMPLATE.md')).toContain('282');
+    expect(read('.github/PULL_REQUEST_TEMPLATE.md')).toContain('297');
   });
 });
 
