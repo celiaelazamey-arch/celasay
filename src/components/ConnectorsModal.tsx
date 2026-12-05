@@ -139,6 +139,10 @@ export default function ConnectorsModal({
     updatedAt?: string | null;
   } | null>(null);
   const [linearBusy, setLinearBusy] = useState(false);
+  const [linearIssues, setLinearIssues] = useState<
+    { identifier: string; title: string; url: string; state: string | null }[] | null
+  >(null);
+  const [linearIssuesStatus, setLinearIssuesStatus] = useState<string | null>(null);
   const [dropboxData, setDropboxData] = useState<{
     ok?: boolean;
     configured?: boolean;
@@ -368,9 +372,28 @@ export default function ConnectorsModal({
       const res = await fetch('/api/connectors/linear/disconnect', { method: 'POST' });
       if (res.ok) {
         setLinearData((prev) => ({ ...prev, connected: false, accountEmail: null }));
+        setLinearIssues(null);
       }
     } finally {
       setLinearBusy(false);
+    }
+  };
+
+  const loadLinearIssues = async () => {
+    setLinearIssuesStatus(lang === 'ar' ? 'جارٍ التحميل…' : 'Loading…');
+    try {
+      const res = await fetch('/api/connectors/linear/issues', { cache: 'no-store' });
+      const data = await res.json();
+      if (res.ok && data.ok && Array.isArray(data.issues)) {
+        setLinearIssues(data.issues.slice(0, 6));
+        setLinearIssuesStatus(null);
+      } else {
+        setLinearIssuesStatus(
+          lang === 'ar' ? `تعذّر الجلب: ${data?.error || res.status}` : `Failed: ${data?.error || res.status}`
+        );
+      }
+    } catch {
+      setLinearIssuesStatus(lang === 'ar' ? 'تعذّر الجلب (شبكة)' : 'Failed (network)');
     }
   };
 
@@ -938,6 +961,56 @@ export default function ConnectorsModal({
                   </a>
                 )}
               </div>
+
+              {linearData?.connected ? (
+                <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 p-3 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="text-[11px] font-bold text-zinc-700 dark:text-zinc-200">
+                      {lang === 'ar' ? 'مهامك المُسندة (قراءة فقط)' : 'Your assigned issues (read-only)'}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={loadLinearIssues}
+                      className="text-[11px] px-2.5 py-1.5 rounded-lg border border-zinc-300 dark:border-zinc-700 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition"
+                    >
+                      {lang === 'ar' ? 'عرض' : 'View'}
+                    </button>
+                  </div>
+                  {linearIssuesStatus ? (
+                    <div className="text-[11px] text-amber-400">{linearIssuesStatus}</div>
+                  ) : linearIssues && linearIssues.length === 0 ? (
+                    <div className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                      {lang === 'ar' ? 'لا توجد مهام مُسندة حالياً.' : 'No assigned issues right now.'}
+                    </div>
+                  ) : linearIssues ? (
+                    <ul className="space-y-1.5">
+                      {linearIssues.map((issue) => (
+                        <li key={issue.identifier} className="flex items-start gap-2 text-[11px]">
+                          <span className="shrink-0 px-1.5 py-0.5 rounded bg-zinc-200 dark:bg-zinc-800 font-mono text-[10px] text-zinc-700 dark:text-zinc-300">
+                            {issue.identifier}
+                          </span>
+                          <a
+                            href={issue.url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="text-blue-400 hover:underline truncate"
+                          >
+                            {issue.title}
+                          </a>
+                          {issue.state ? (
+                            <span className="shrink-0 text-zinc-500 dark:text-zinc-400">{issue.state}</span>
+                          ) : null}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
+                  <div className="text-[10px] text-zinc-500 dark:text-zinc-500">
+                    {lang === 'ar'
+                      ? 'يتم جلبها عبر الواجهة الآمنة مع تجديد الرموز تلقائياً. بيانات المهام فقط — لا رموز وصول.'
+                      : 'Fetched through the secured route with automatic token renewal. Issue metadata only — no access tokens.'}
+                  </div>
+                </div>
+              ) : null}
             </div>
           </div>
 

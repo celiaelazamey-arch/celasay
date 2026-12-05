@@ -264,3 +264,50 @@ export async function deleteLinearConnectorRecord(userId: string): Promise<boole
     'linear'
   );
 }
+
+/**
+ * Resolves a usable access token for API reads — the first CONSUMER wiring of
+ * the token-renewal path (P1): returns the stored token while fresh, otherwise
+ * rotates the pair via the refresh token and reseals BOTH (documented
+ * rotation). Returns `null` when there is no connection or no renewable token
+ * (honest "reconnect required").
+ */
+export async function resolveLinearAccessToken(
+  userId: string
+): Promise<{ accessToken: string; record: LinearStoredRecord } | null> {
+  const record = await getLinearConnectorRecord(userId);
+  if (!record) return null;
+
+  if (
+    record.encrypted_access_token &&
+    record.access_token_expires_at &&
+    new Date(record.access_token_expires_at).getTime() > Date.now() + 60_000
+  ) {
+    try {
+      return { accessToken: decryptSecret(record.encrypted_access_token), record };
+    } catch {
+      // Fall through to refresh exchange.
+    }
+  }
+
+  let refreshToken = '';
+  try {
+    if (record.encrypted_refresh_token) {
+      refreshToken = decryptSecret(record.encrypted_refresh_token);
+    }
+  } catch {
+    refreshToken = '';
+  }
+  if (!refreshToken) return null; // sealed-empty slot = none; reconnect required.
+
+  const rotated = await refreshLinearAccessToken(refreshToken);
+  await upsertLinearConnectorRecord({
+    userId,
+    accountIdentity: record.account_email || 'Linear account',
+    scope: rotated.scope || record.scope,
+    accessToken: rotated.accessToken,
+    refreshToken: rotated.refreshToken, // rotation: the old refresh token is dead.
+    expiresIn: rotated.expiresIn,
+  });
+  return { accessToken: rotated.accessToken, record };
+}
