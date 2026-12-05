@@ -25,7 +25,13 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: true, configured: false, connected: false });
   }
 
-  await deleteNotionConnectorRecord(auth.user.id);
+  const cleared = await deleteNotionConnectorRecord(auth.user.id);
+  if (!cleared) {
+    return NextResponse.json(
+      { ok: false, error: 'disconnect-failed', connected: true },
+      { status: 502, headers: { 'Cache-Control': 'private, no-store' } }
+    );
+  }
   const res = NextResponse.json(
     { ok: true, configured: true, connected: false },
     { headers: { 'Cache-Control': 'private, no-store' } }
