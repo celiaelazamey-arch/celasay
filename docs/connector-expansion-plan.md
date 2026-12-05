@@ -20,3 +20,17 @@
 3. **UI:** `ConnectorsModal` integration using the single state source + preview/message guards.
 4. **Docs:** update connector documentation and environment variable notes.
 5. **Merge:** pass `lint`, `typecheck`, `168/168` + new tests, deploy, verify `/api/health` and live route on `celasay.vercel.app`, then merge PR.
+
+## 5. Modular Structure for Any New Connector (2027 detail)
+
+- **Library layer (`src/lib/connectors/<name>.ts`):**
+  - Wraps provider settings (scopes, authorize/token endpoints, required env vars).
+  - Uses `src/lib/connectorAuth.ts` for sealing/opening the OAuth state (`v1:iv:tag:ct`, userId binding, TTL, timing-safe compare, PKCE when the provider supports it).
+  - Reads/writes/deletes `user_connectors` via `src/lib/userConnectorsStore.ts` with encrypted tokens (`v1:iv:tag:ct`); no key, access_token, or refresh_token may ever appear in UI responses.
+- **The four routes (`src/app/api/connectors/<name>/...`):**
+  - `GET .../status` — normalized state (`connected`, expiry/health, non-sensitive account/workspace identity), deny-default without a session.
+  - `GET .../connect` — session check, state (+ `code_verifier`/`code_challenge` when using PKCE), encrypted state cookie (`v1:iv:tag:ct`), redirect to the provider's authorize URL.
+  - `GET .../callback` — shared-layer state validation, code exchange, encrypted persistence, honest error redirects.
+  - `POST .../disconnect` — clear stored state (and revoke at the provider where an endpoint exists), reporting the true outcome.
+- **UI & single state source:** the `ConnectorsModal` card and badges bind to the status endpoint only — no hardcoded status strings, no demo data in live paths.
+- **Docs & verification:** setup doc + README honesty row, full gates (`lint`, `typecheck`, suite + new tests), PR, then live verification of `/api/health` and the connector's routes on `celasay.vercel.app`.

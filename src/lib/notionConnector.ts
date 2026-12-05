@@ -1,11 +1,15 @@
 import { randomBytes } from 'node:crypto';
-import { buildHeaders } from '@/app/api/supabase/route';
 import { DEFAULT_SUPABASE_URL } from '@/lib/supabaseConfig';
 import {
   decryptSecret,
-  encryptSecret,
   isTokenEncryptionConfigured,
 } from '@/lib/tokenEncryption';
+import {
+  deleteConnectorRecord,
+  getConnectorRecord,
+  upsertConnectorRecord,
+  type StoredConnectorRecord,
+} from '@/lib/userConnectorsStore';
 
 export const NOTION_PROVIDER = 'notion';
 export const NOTION_CONNECTOR_SCOPE = 'notion';
@@ -146,36 +150,15 @@ export async function fetchNotionAccountEmail(accessToken: string): Promise<stri
   return direct || viaBot;
 }
 
-export interface NotionStoredRecord {
-  user_id: string;
-  provider: string;
-  account_email: string | null;
-  scope: string;
-  encrypted_refresh_token: string;
-  encrypted_access_token: string | null;
-  access_token_expires_at: string | null;
-  updated_at: string;
-}
+export type NotionStoredRecord = StoredConnectorRecord;
 
 export async function getNotionConnectorRecord(userId: string): Promise<NotionStoredRecord | null> {
   const cfg = getNotionConfig();
-  if (!cfg.serviceKey) return null;
-  const res = await fetch(
-    `${cfg.supabaseUrl}/rest/v1/user_connectors?select=user_id,provider,account_email,scope,encrypted_refresh_token,encrypted_access_token,access_token_expires_at,updated_at&user_id=eq.${encodeURIComponent(
-      userId
-    )}&provider=eq.${NOTION_PROVIDER}&limit=1`,
-    {
-      headers: buildHeaders(cfg.serviceKey),
-      cache: 'no-store',
-      redirect: 'error',
-      signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
-    }
+  return getConnectorRecord(
+    { supabaseUrl: cfg.supabaseUrl, serviceKey: cfg.serviceKey },
+    userId,
+    NOTION_PROVIDER
   );
-  if (!res.ok) {
-    throw new Error(`supabase-read-${res.status}`);
-  }
-  const rows = (await res.json()) as NotionStoredRecord[];
-  return Array.isArray(rows) && rows.length > 0 ? rows[0] : null;
 }
 
 export async function upsertNotionConnectorRecord(params: {
@@ -187,36 +170,21 @@ export async function upsertNotionConnectorRecord(params: {
   expiresInSec?: number;
 }): Promise<void> {
   const cfg = getNotionConfig();
-  if (!cfg.serviceKey) throw new Error('supabase-not-configured');
-
   const expiresAt = new Date(
     Date.now() + Math.max(60, (params.expiresInSec || 3600) - 60) * 1000
   ).toISOString();
-
-  const row = {
-    user_id: params.userId,
-    provider: NOTION_PROVIDER,
-    account_email: params.accountEmail ?? null,
-    scope: params.scope,
-    encrypted_refresh_token: encryptSecret(params.refreshToken),
-    encrypted_access_token: encryptSecret(params.accessToken),
-    access_token_expires_at: expiresAt,
-    updated_at: new Date().toISOString(),
-  };
-
-  const res = await fetch(`${cfg.supabaseUrl}/rest/v1/user_connectors?on_conflict=user_id,provider`, {
-    method: 'POST',
-    headers: {
-      ...buildHeaders(cfg.serviceKey),
-      Prefer: 'resolution=merge-duplicates,return=minimal',
-    },
-    body: JSON.stringify(row),
-    redirect: 'error',
-    signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
-  });
-  if (!res.ok) {
-    throw new Error(`supabase-write-${res.status}`);
-  }
+  await upsertConnectorRecord(
+    { supabaseUrl: cfg.supabaseUrl, serviceKey: cfg.serviceKey },
+    {
+      userId: params.userId,
+      provider: NOTION_PROVIDER,
+      accountEmail: params.accountEmail ?? null,
+      scope: params.scope,
+      refreshToken: params.refreshToken,
+      accessToken: params.accessToken,
+      expiresAt,
+    }
+  );
 }
 
 /**
@@ -226,23 +194,11 @@ export async function upsertNotionConnectorRecord(params: {
  */
 export async function deleteNotionConnectorRecord(userId: string): Promise<boolean> {
   const cfg = getNotionConfig();
-  if (!cfg.serviceKey) return false;
-  try {
-    const res = await fetch(
-      `${cfg.supabaseUrl}/rest/v1/user_connectors?user_id=eq.${encodeURIComponent(
-        userId
-      )}&provider=eq.${NOTION_PROVIDER}`,
-      {
-        method: 'DELETE',
-        headers: buildHeaders(cfg.serviceKey),
-        redirect: 'error',
-        signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
-      }
-    );
-    return res.ok;
-  } catch {
-    return false;
-  }
+  return deleteConnectorRecord(
+    { supabaseUrl: cfg.supabaseUrl, serviceKey: cfg.serviceKey },
+    userId,
+    NOTION_PROVIDER
+  );
 }
 
 /**
