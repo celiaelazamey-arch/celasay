@@ -16,9 +16,9 @@ Stack: **Next.js 16.5 (Turbopack) · React 19.3 · TypeScript 6.0 (strict) · Ta
 > **Honesty principle:** anything called "real" in this repo is proven live; anything simulated is
 > labelled **Demo** in code *and* in the UI. See the claim table below.
 >
-> ⚠️ **License:** this repository currently has **no license file** — it is *not* open source for
-> reuse yet (default copyright applies). Self-hosting is fine; redistribution is not granted.
-> See [`docs/GITHUB-REACH-ASSESSMENT.md`](docs/GITHUB-REACH-ASSESSMENT.md) §2.
+> ⚠️ **License:** proprietary — **all rights reserved** ([`LICENSE.md`](LICENSE.md)). Reading and
+> self-hosting for internal use are allowed; **redistribution and commercial use require a written
+> license**. It is *not* open source, and no dependency is re-licensed by this notice.
 
 <!-- readiness:begin -->
 
