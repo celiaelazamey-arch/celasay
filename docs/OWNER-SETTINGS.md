@@ -131,6 +131,28 @@ npm run verify:owner-settings
 3 owner setting(s) still missing — the repo is not ready for a public link.
 ```
 
-## 8. بعد التنفيذ
+## 8. ما جُرِّب في 2026-12-05 ثانيةً: `admin: true` ومع ذلك `403`
+
+**القياس:** `gh api repos/celiaelazamey-arch/celasay --jq '.permissions'` ⇒
+`{"admin":true,"maintain":true,"pull":true,"push":true,"triage":true}`.
+
+**الاستنتاج الخاطئ الذي كان سيُبنى عليه:** «إذن أستطيع تنفيذ الإعدادات الآن».
+
+**الحقيقة المقاسة:** كل كتابة أُعيدت بالرسالة نفسها:
+
+| الطلب | النتيجة |
+|---|---|
+| `PUT .../private-vulnerability-reporting` | `403 Resource not accessible by integration` |
+| `PUT .../topics` | `403 Resource not accessible by integration` |
+| `POST .../rulesets` | `403 Resource not accessible by integration` |
+
+**الدرس:** `admin: true` هو **دور المستخدم في المستودع**، وليس صلاحية تطبيق GitHub.
+التوكن هنا توكن تطبيق مصغّر (`GH_TOKEN` في هذا الصندوق) لا يملك الـ scopes اللازمة
+(`repo` الكتابي / `administration`). لذلك **العضوية الإدارية لا تعني القدرة على الكتابة**.
+
+**النتيجة:** البنود الثلاثة تبقى بيد المالك. **لا تُعِد المحاولة من هنا** — أعِد القياس
+فقط إن تغيّر نوع التوكن المزوَّد للصندوق (لا إن تغيّر `.permissions`).
+
+## 9. بعد التنفيذ
 
 حدّث §الحالة المقاسة أعلاه في نفس الـ PR الذي يُنفَّذ فيه، أو اتركها للمالك مع تاريخ التنفيذ. **لا تكتب «مفعّل» قبل تشغيل أمر التحقق** — الفحص هو الدليل.
