@@ -151,6 +151,7 @@ export default function ConnectorsModal({
     updatedAt?: string | null;
   } | null>(null);
   const [dropboxBusy, setDropboxBusy] = useState(false);
+  const [dropboxAccountStatus, setDropboxAccountStatus] = useState<string | null>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
 
   // Accessibility: focus the dialog on open + Escape closes it.
@@ -403,9 +404,33 @@ export default function ConnectorsModal({
       const res = await fetch('/api/connectors/dropbox/disconnect', { method: 'POST' });
       if (res.ok) {
         setDropboxData((prev) => ({ ...prev, connected: false, accountEmail: null }));
+        setDropboxAccountStatus(null);
       }
     } finally {
       setDropboxBusy(false);
+    }
+  };
+
+  const refreshDropboxAccount = async () => {
+    setDropboxAccountStatus(lang === 'ar' ? 'جارٍ التحديث…' : 'Refreshing…');
+    try {
+      const res = await fetch('/api/connectors/dropbox/account', { cache: 'no-store' });
+      const data = await res.json();
+      if (res.ok && data.ok && data.connected && data.account) {
+        setDropboxData((prev) => ({
+          ...prev,
+          accountEmail: data.account.email || prev?.accountEmail || null,
+        }));
+        setDropboxAccountStatus(
+          lang === 'ar' ? `✓ الحساب: ${data.account.login}` : `✓ Account: ${data.account.login}`
+        );
+      } else {
+        setDropboxAccountStatus(
+          lang === 'ar' ? `تعذّر التحديث: ${data?.error || res.status}` : `Failed: ${data?.error || res.status}`
+        );
+      }
+    } catch {
+      setDropboxAccountStatus(lang === 'ar' ? 'تعذّر التحديث (شبكة)' : 'Failed (network)');
     }
   };
 
@@ -1055,15 +1080,25 @@ export default function ConnectorsModal({
 
               <div className="flex flex-wrap items-center gap-2">
                 {dropboxData?.connected ? (
-                  <button
-                    type="button"
-                    onClick={handleDisconnectDropbox}
-                    disabled={dropboxBusy}
-                    className="inline-flex items-center gap-1 px-3 py-2 rounded-xl border border-red-500/40 text-red-400 hover:bg-red-500/10 text-xs font-semibold transition"
-                  >
-                    <Unlink className="w-3.5 h-3.5" />
-                    <span>{lang === 'ar' ? 'فصل' : 'Disconnect'}</span>
-                  </button>
+                  <>
+                    <button
+                      type="button"
+                      onClick={handleDisconnectDropbox}
+                      disabled={dropboxBusy}
+                      className="inline-flex items-center gap-1 px-3 py-2 rounded-xl border border-red-500/40 text-red-400 hover:bg-red-500/10 text-xs font-semibold transition"
+                    >
+                      <Unlink className="w-3.5 h-3.5" />
+                      <span>{lang === 'ar' ? 'فصل' : 'Disconnect'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={refreshDropboxAccount}
+                      className="inline-flex items-center gap-1 px-3 py-2 rounded-xl border border-zinc-300 dark:border-zinc-700 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-xs font-semibold transition"
+                    >
+                      <RefreshCw className="w-3.5 h-3.5" />
+                      <span>{lang === 'ar' ? 'تحديث الهوية' : 'Refresh identity'}</span>
+                    </button>
+                  </>
                 ) : dropboxData?.configured === false ? (
                   <button
                     type="button"
@@ -1083,6 +1118,9 @@ export default function ConnectorsModal({
                   </a>
                 )}
               </div>
+              {dropboxAccountStatus ? (
+                <div className="text-[11px] text-zinc-500 dark:text-zinc-400">{dropboxAccountStatus}</div>
+              ) : null}
             </div>
           </div>
 

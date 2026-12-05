@@ -250,3 +250,51 @@ export async function deleteDropboxConnectorRecord(userId: string): Promise<bool
     'dropbox'
   );
 }
+
+/**
+ * Resolves a usable access token for API reads — the SECOND consumer wiring of
+ * the token-renewal path (P1 pattern consolidated across connectors): returns
+ * the stored token while fresh, otherwise rotates the pair via the refresh
+ * token and reseals BOTH (documented Dropbox rotation). Returns `null` when
+ * there is no connection or no renewable token (honest "reconnect required").
+ */
+export async function resolveDropboxAccessToken(
+  userId: string
+): Promise<{ accessToken: string; record: DropboxStoredRecord } | null> {
+  const record = await getDropboxConnectorRecord(userId);
+  if (!record) return null;
+
+  if (
+    record.encrypted_access_token &&
+    record.access_token_expires_at &&
+    new Date(record.access_token_expires_at).getTime() > Date.now() + 60_000
+  ) {
+    try {
+      return { accessToken: decryptSecret(record.encrypted_access_token), record };
+    } catch {
+      // Fall through to refresh exchange.
+    }
+  }
+
+  let refreshToken = '';
+  try {
+    if (record.encrypted_refresh_token) {
+      refreshToken = decryptSecret(record.encrypted_refresh_token);
+    }
+  } catch {
+    refreshToken = '';
+  }
+  if (!refreshToken) return null; // sealed-empty slot = none; reconnect required.
+
+  const rotated = await refreshDropboxAccessToken(refreshToken);
+  const nextRefresh = rotated.refreshToken || refreshToken; // rotation: keep the NEW one; keep old if omitted.
+  await upsertDropboxConnectorRecord({
+    userId,
+    accountIdentity: record.account_email || 'Dropbox account',
+    scope: rotated.scope || record.scope,
+    accessToken: rotated.accessToken,
+    refreshToken: nextRefresh,
+    expiresIn: rotated.expiresIn,
+  });
+  return { accessToken: rotated.accessToken, record };
+}
