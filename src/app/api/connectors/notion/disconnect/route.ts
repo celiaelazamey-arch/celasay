@@ -1,0 +1,34 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { requireUser } from '@/lib/requireAuth';
+import { enforceRateLimit } from '@/lib/rateLimit';
+import { deleteNotionConnectorRecord, getNotionConfig } from '@/lib/notionConnector';
+
+/**
+ * Clears the stored Notion connection for the current user. Notion exposes no
+ * public token-revoke endpoint, so revocation stops at our storage — honest
+ * behavior, reflected by the status endpoint afterwards.
+ */
+export async function POST(req: NextRequest) {
+  const auth = await requireUser(req);
+  if (!auth.ok) return auth.response;
+
+  const limit = await enforceRateLimit(`notion-disconnect:${auth.user.id}`, 15, 60_000);
+  if (!limit.ok) {
+    return NextResponse.json(
+      { ok: false, error: 'rate-limited', retryAfterSec: limit.retryAfterSec },
+      { status: 429, headers: { 'Retry-After': String(limit.retryAfterSec) } }
+    );
+  }
+
+  const cfg = getNotionConfig();
+  if (!cfg.configured) {
+    return NextResponse.json({ ok: true, configured: false, connected: false });
+  }
+
+  await deleteNotionConnectorRecord(auth.user.id);
+  const res = NextResponse.json(
+    { ok: true, configured: true, connected: false },
+    { headers: { 'Cache-Control': 'private, no-store' } }
+  );
+  return auth.applyCookies ? auth.applyCookies(res) : res;
+}
