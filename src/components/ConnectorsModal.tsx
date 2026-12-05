@@ -16,6 +16,7 @@ import {
   HardDrive,
   UploadCloud,
   Unlink,
+  FileText,
 } from 'lucide-react';
 import { ChatSession, ConnectorApp, Language } from '@/types/arena';
 import { DEFAULT_REPO } from '@/data/arenaData';
@@ -112,6 +113,14 @@ export default function ConnectorsModal({
   const [syncingDrive, setSyncingDrive] = useState(false);
   const [driveSuccess, setDriveSuccess] = useState<string | null>(null);
   const [driveError, setDriveError] = useState<string | null>(null);
+  const [notionData, setNotionData] = useState<{
+    ok?: boolean;
+    configured?: boolean;
+    connected?: boolean;
+    accountEmail?: string | null;
+    updatedAt?: string | null;
+  } | null>(null);
+  const [notionBusy, setNotionBusy] = useState(false);
   const dialogRef = useRef<HTMLDivElement>(null);
 
   // Accessibility: focus the dialog on open + Escape closes it.
@@ -161,6 +170,13 @@ export default function ConnectorsModal({
       .then((r) => r.json())
       .then((d: GoogleDriveData) => {
         if (!cancelled) setDriveData(d);
+      })
+      .catch(() => null);
+
+    fetch('/api/connectors/notion/status', { cache: 'no-store' })
+      .then((r) => r.json())
+      .then((d) => {
+        if (!cancelled) setNotionData(d);
       })
       .catch(() => null);
 
@@ -275,6 +291,18 @@ export default function ConnectorsModal({
     }
   };
 
+  const handleDisconnectNotion = async () => {
+    setNotionBusy(true);
+    try {
+      const res = await fetch('/api/connectors/notion/disconnect', { method: 'POST' });
+      if (res.ok) {
+        setNotionData((prev) => ({ ...prev, connected: false, accountEmail: null }));
+      }
+    } finally {
+      setNotionBusy(false);
+    }
+  };
+
   const supabaseStatus = sbData?.liveReachable
     ? {
         color: 'text-emerald-400',
@@ -314,8 +342,8 @@ export default function ConnectorsModal({
               </h2>
               <p className="text-xs text-zinc-500 dark:text-zinc-400">
                 {lang === 'ar'
-                  ? 'الربط الحي الفعلي: GitHub API وSupabase وVercel وGoogle Drive — بقية التطبيقات واجهات توضيحية (Demo) وليست متصلة بحساباتك'
-                  : 'Live integrations: GitHub API, Supabase, Vercel & Google Drive — the remaining apps are illustrative demos, not connected to your accounts'}
+                  ? 'الربط الحي الفعلي: GitHub API وSupabase وVercel وGoogle Drive وNotion — بقية التطبيقات واجهات توضيحية (Demo) وليست متصلة بحساباتك'
+                  : 'Live integrations: GitHub API, Supabase, Vercel, Google Drive & Notion — the remaining apps are illustrative demos, not connected to your accounts'}
               </p>
             </div>
           </div>
@@ -614,6 +642,78 @@ export default function ConnectorsModal({
             )}
           </div>
 
+          {/* 2c. Notion Connector Card (unified contract: status/connect/disconnect) */}
+          <div
+            className={`rounded-2xl border p-4 space-y-3 ${
+              notionData?.connected
+                ? 'border-emerald-500/35 bg-emerald-500/[0.05]'
+                : 'border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-[#0f1219]'
+            }`}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div className="space-y-1">
+                <div
+                  className={`flex items-center gap-2 text-xs font-bold ${
+                    notionData?.connected ? 'text-emerald-400' : 'text-zinc-700 dark:text-zinc-200'
+                  }`}
+                >
+                  <FileText className="w-3.5 h-3.5" />
+                  <span>
+                    {notionData?.connected
+                      ? lang === 'ar'
+                        ? 'Notion — متصل'
+                        : 'Notion — Connected'
+                      : lang === 'ar'
+                      ? 'Notion — غير متصل'
+                      : 'Notion — Not connected'}
+                  </span>
+                </div>
+                <div className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                  {notionData?.connected
+                    ? notionData.accountEmail || 'Notion account'
+                    : notionData?.configured === false
+                    ? lang === 'ar'
+                      ? 'غير مهيأ: أضف NOTION_CLIENT_ID وNOTION_CLIENT_SECRET إلى متغيرات Production'
+                      : 'Not configured: add NOTION_CLIENT_ID and NOTION_CLIENT_SECRET to the Production environment'
+                    : lang === 'ar'
+                    ? 'اربط حساب Notion (OAuth + تخزين رموز مشفّر AES-256-GCM)'
+                    : 'Connect your Notion account (OAuth + AES-256-GCM token storage)'}
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {notionData?.connected ? (
+                  <button
+                    type="button"
+                    onClick={handleDisconnectNotion}
+                    disabled={notionBusy}
+                    className="inline-flex items-center gap-1 px-3 py-2 rounded-xl border border-red-500/40 text-red-400 hover:bg-red-500/10 text-xs font-semibold transition"
+                  >
+                    <Unlink className="w-3.5 h-3.5" />
+                    <span>{lang === 'ar' ? 'فصل' : 'Disconnect'}</span>
+                  </button>
+                ) : notionData?.configured === false ? (
+                  <button
+                    type="button"
+                    disabled
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-600 disabled:opacity-50 text-white text-xs font-semibold"
+                  >
+                    <FileText className="w-3.5 h-3.5" />
+                    <span>{lang === 'ar' ? 'ربط Notion' : 'Connect Notion'}</span>
+                  </button>
+                ) : (
+                  <a
+                    href="/api/connectors/notion/connect"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold transition"
+                  >
+                    <FileText className="w-3.5 h-3.5" />
+                    <span>{lang === 'ar' ? 'ربط Notion' : 'Connect Notion'}</span>
+                  </a>
+                )}
+              </div>
+            </div>
+          </div>
+
           {/* 3. Connected Cloud Apps Grid */}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
             {connectors.map((app) => {
@@ -624,6 +724,8 @@ export default function ConnectorsModal({
                   ? resolveVercelStatus(vercelData, lang).isLive
                   : app.slug === 'google_drive'
                   ? Boolean(driveData?.connected)
+                  : app.slug === 'notion'
+                  ? Boolean(notionData?.connected)
                   : app.slug === 'github'
                   ? app.connected
                   : false;

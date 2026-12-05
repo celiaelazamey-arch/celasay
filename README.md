@@ -20,6 +20,7 @@
 | **حفظ واستعادة Supabase** | ✅ حقيقي | عبر `/api/supabase` والدالة الذرية `sync_owned_session` (`service_role` فقط). استعادة الجلسات والرسائل والملفات تلقائياً عند الدخول من جهاز جديد |
 | **Vercel** | ✅ حقيقي (برابط/توكن) | رابط استيراد بنقرة واحدة دائماً؛ استدعاءات API المباشرة تتطلب `VERCEL_TOKEN` — وبدونه يعرض «غير متصل» بصدق |
 | **Google Drive** | ✅ حقيقي (OAuth 2.0 + PKCE) | ربط فعلي بحساب المستخدم بعد موافقته عبر `/api/connectors/google-drive/*` — نطاق `drive.file` (ملفات التطبيق فقط) + `userinfo.email`؛ الرموز تُخزَّن مشفَّرة (AES-256-GCM) في `user_connectors` (RLS) |
+| **Notion** | ✅ حقيقي (OAuth 2.0) — غير مهيأ بعد | مسار موحّد كامل (`status/connect/callback/disconnect`) مع تخزين مشفَّر في `user_connectors`؛ يتطلب `NOTION_CLIENT_ID`/`NOTION_CLIENT_SECRET` في Production — وحتىها يعرض «غير مهيأ» بصدق |
 | **المعاينة الحية** | ✅ حقيقي (HTML/CSS/JS) | تغليف الملفات في iframe بـ `sandbox="allow-scripts"` (بدون `allow-same-origin`) وCSP صارمة تمنع كل الشبكات (`connect-src 'none'`). ملفات `.tsx/.ts` بدون `index.html` تعرض إشعاراً صادقاً بأنها تحتاج Bundler |
 | محرك الوكيل **المدمج (`builtin`)** | ⚠️ توضيحي (Demo) | ردود بقوالب مضمّنة واستدعاءات أدوات محاكاة — **موسومة «محاكاة»**، وأي فشل في الاتصال بالمزوّد الحقيقي يظهر مع سببه أعلى الرد |
 | **لوحة الصدارة** | ⚠️ لقطة ثابتة | بيانات تجريبية موسومة «Static demo snapshot» |
