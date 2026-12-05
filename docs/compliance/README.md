@@ -1,0 +1,51 @@
+# حزمة تقييم للمشتري أو الشريك — `docs/compliance/`
+
+- **لمن:** جهة تفكّر في شراء ترخيص تجاري أو الشراكة أو التخصيص (`LICENSE.md` §3)، أو مدقّق يفكّر نيابة عنها.
+- **ما هذه الوثيقة:** خريطة **ادعاء → دليل → أمر يعيد إنتاجه → حدوده**. كل صف يمكنك فتحه وتشغيله بنفسك.
+- **ما ليست:** ليست تدقيقًا معتمدًا، ولا تقرير اختراق، ولا استشارة قانونية.
+
+> **القاعدة الحاكمة:** لا ادعاء هنا بلا ملف. وأي ادعاء لا يوجد له صف ليس ادعاءً مني.
+
+---
+
+## 1. كيف تتحقق في 5 دقائق (بلا مفاتيح سرية ولا شبكة)
+
+```bash
+git clone https://github.com/celiaelazamey-arch/celasay && cd celasay
+npm ci
+npm test            # المتوقع: 340/340 في 34 ملفًا
+npm run proof:retry # المتوقع: PASS — 2 passed, 0 failed
+git diff --exit-code docs/evidence/retry-proof.json && echo "الدليل حتمي"
+```
+
+لا تحتاج `OPENAI_API_KEY` ولا `SUPABASE_SERVICE_ROLE_KEY` لذلك. الاختبارات تعمل على PGlite محلي وعلى `fetch` مُستبدل.
+
+## 2. جدول الأدلة
+
+| # | الادعاء | الدليل (ملف) | أمر إعادة الإنتاج | حدوده |
+|---|---|---|---|---|
+| 1 | الكتابة الجلسة **ذرّية واحدة**، وتُرفض كتابة غير المالك دون تغيير صف | `supabase/migrations/20261204000000_atomic_session_sync.sql` · `tests/supabaseAtomic.test.ts` | `npx vitest run tests/supabaseAtomic.test.ts` | PGlite محلي، لا Supabase حي |
+| 2 | **إعادة المحاولة بعد ضياع الـ HTTP لا تكتب مرتين** (`claim`) | `tests/claimRetryThroughRoute.test.ts` · `docs/evidence/retry-proof.json` | `npm run proof:retry` | **النقل الشبكي محاكى**؛ لا TLS ولا وسيط |
+| 3 | المفتاح **مقيّد بالفاعل**، وبصمة مختلفة ⇒ خطأ صريح لا نتيجة قديمة | `supabase/migrations/20261207000000_claim_idempotency.sql` · `tests/claimIdempotency.test.ts` | `npx vitest run tests/claimIdempotency.test.ts` | PGlite؛ لا سياسة احتياج/انتهاء للمفاتيح |
+| 4 | عزل المستخدمين: **RLS مفعّل وصفر policies** على الجداول الحساسة | `tests/claimIdempotency.test.ts` (§ hardening) · `supabase/migrations/*` | `npx vitest run tests/claimIdempotency.test.ts` | يفحص المخطط المُنشأ محليًا؛ قد تختلف grants في نشر قائم |
+| 5 | **كل مسار API محمي** بـ `requireUser` عدا سطح المصادقة | `src/app/api/**/route.ts` | `node tools/readinessScore.mjs` | 27/27 مسارًا + 6 مستثناة صراحةً |
+| 6 | **فشل مغلق**: لا مسار بديل صامت عند تعطّل الخدمة الخارجية | `src/app/api/supabase/route.ts` · `tests/supabaseIsolation.test.ts` | `npx vitest run tests/supabaseIsolation.test.ts` | HTTP وauth مُستبدلان؛ لا يثبت عدم commit |
+| 7 | **عقد موصّلات موحّد** عبر 5 موصّلات | `src/app/api/connectors/*/status/route.ts` | `find src/app/api/connectors -name route.ts` | 3 موصّلات «غير مهيأة» حتى تُضاف مفاتيحها |
+| 8 | **مفاتيح المزودين من بيئة الخادم** (تُقرأ من env، لا من العميل) | `src/lib/models.ts:141-144` · `AUDIT_2027` P0-3 | مراجعة الكود | **خطر قائم**: التسجيل الذاتي مفتوح في Supabase ⇒ يجب تعطيله قبل أي عرض عام (`docs/OWNER-SETTINGS.md` §4) |
+
+## 3. ما لا تثبته هذه الحزمة — بصراحة
+
+1. **لا نشر حي:** لا يوجد إثبات لسلوك الشبكة الحقيقية (TLS، وسطاء، مهل) على Supabase/PostgREST.
+2. **لا اختبار اختراق:** ولم يُجرَ مراجعة أمنية خارجية.
+3. **لا قياس حمل أو أداء:** لا أرقام عن زمن الاستجابة تحت ضغط أو عن استهلاك التوكنات.
+4. **لا امتثال تنظيمي:** لا GDPR/SOC2/ISO. الملفات تخدم مدقّقًا، ولا تُغني عن تدقيق.
+5. **الحالة الحقيقية للمستودع:** Private vulnerability reporting كان **معطّلًا** وقت القياس، وTopics فارغة، وRuleset غير مطبّق (`docs/OWNER-SETTINGS.md` §الحالة المقاسة).
+
+## 4. ما تشتريه — وما لا تشتريه
+
+- **تشتري:** ترخيص استخدام وفق ما يكتبه المالك في العقد، مع أساس مُثبَت قابل لإعادة التحقق، ونطاق حدود مكتوب (أعلاه).
+- **لا تشتري:** ضمانًا قانونيًا، ولا امتثالًا معتمدًا، ولا دعمًا مُتفقًا عليه (يُحدَّد في العقد لا هنا)، ولا حق إعادة توزيع (`LICENSE.md` §2).
+
+## 5. طلب تقييم موسّع
+
+التقييم الموسّع (بيئة معزولة + سيناريوهات إضافية + تقرير مكتوب) خدمة منفصلة بموجب `LICENSE.md` §3، ولا تُنفَّذ من هذا المستودع العام.

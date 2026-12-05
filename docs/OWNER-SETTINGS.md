@@ -83,7 +83,7 @@ gh api repos/celiaelazamey-arch/celasay/rulesets --jq '.[].name'
 | الإعداد | القيمة | السبب |
 |---|---|---|
 | `has_discussions` | يبقى `false` | لا مجتمع حقيقي بعد، ورخصة مخصّصة تجعل المنتدى بلا جمهور |
-| Allow new users to sign up (Supabase) | **يُعطَّل قبل أي ظهور عام** | تسجيل مفتوح = إنفاق مفاتيح LLM الخاصة بالمالك (`AUDIT_2027` P0-3) |
+| Allow new users to sign up (Supabase) | **يُعطَّل قبل أي ظهور عام — شرط لازب** | تسجيل مفتوح = إنفاق مفاتيح LLM الخاصة بالمالك (`AUDIT_2027` P0-3). **لا عرض عام ولا مشاركة رابط قبل تنفيذ هذا البند.** |
 | Secret Scanning / Dependabot alerts | لم يُتحقَّق من حالتهما (403) | أوامر التحقق في §5 |
 
 ## 5. ما لم أستطع قياسه (فجوة في هذا المستند، لا تُخفى)
@@ -97,6 +97,14 @@ gh api repos/celiaelazamey-arch/celasay/rulesets --jq '.[].name'
 gh api repos/celiaelazamey-arch/celasay/vulnerability-alerts -i | head -3   # 204 = مفعّل، 404 = معطّل
 gh api repos/celiaelazamey-arch/celasay --jq '.security_and_analysis'
 ```
+
+ولتعطيل التسجيل الذاتي (شرط §4) — من لوحة Supabase لا من API:
+
+```
+Supabase Dashboard → Authentication → Sign In / Providers → Email → Disable "Allow new users to sign up"
+```
+
+التحقق: تسجيل خروج ثم محاولة `signup` ببريد جديد يجب أن تُرفض. **لا شيء في هذا المستودع يمكنه التحقق من ذلك نيابةً عنك**، فسجّل التاريخ بعد الفحص.
 
 ## 6. معنى `NOASSERTION` في صفحة المستودع
 
