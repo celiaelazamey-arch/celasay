@@ -8,7 +8,7 @@
   4. Honest labels and UI states (no fake success or unverified status).
   5. Encryption format `v1:iv:tag:ct` for sensitive persisted/cookie payloads.
 - **Merge Gates:**
-  - `lint`, `typecheck`, and full test suite (**currently 243/243 — zero regressions**) pass.
+  - `lint`, `typecheck`, and full test suite (**currently 250/250 — zero regressions**) pass.
   - Dedicated test coverage added for every new or modified route/handler (success, failure, deny-default, edge cases).
   - **Security audit — prompt-injection aware (adapted from `continue`):** review the PR diff ONLY for newly introduced vulnerabilities: prompt-injection surfaces (new LLM inputs/tool outputs reaching a model), secret or context leaks (logs, responses, client bundles, diffs), new network paths, or weakened trust boundaries. Do not re-audit untouched code. Fix what you find before merge.
 - **Post-Deploy Verification (`celasay.vercel.app`):**
