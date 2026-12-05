@@ -1,43 +1,22 @@
-# خطة التوسع الآمن — موصّلات جديدة (2027)
+# Connector Expansion Plan (Unified Contract)
 
-> نمط موحّد يلتزم به كل موصّل قادم (Notion، GitHub-Auth، …) — مستخرَج من بنية
-> `src/app/api/connectors/google-drive/*` + `src/lib/googleDriveConnector.ts` الناجحة.
+## 1. Unified Route Contract
+- `GET /api/connectors/<name>/status` — returns normalized connection state for the current user.
+- `GET /api/connectors/<name>/connect` — initiates OAuth/PKCE flow and sets an encrypted state cookie (`v1:iv:tag:ct`).
+- `GET /api/connectors/<name>/callback` — validates state, timestamp/TTL, and PKCE verifier; encrypts tokens (`v1:iv:tag:ct`); persists in `user_connectors`.
+- `POST /api/connectors/<name>/disconnect` — revokes/clears stored connector state for the current user.
 
-## 1) العقد الموحّد (Connector Interface)
+## 2. Single Source of Truth for UI Badges
+- `ConnectorsModal` derives badge labels, connected states, and actions from a single normalized state source.
+- Hardcoded per-connector status strings in UI components are prohibited.
 
-كل موصّل `PROVIDER` يوفّر أربع نقاط نهاية تحت `/api/connectors/<provider>/`:
+## 3. Demo vs. Production Isolation
+- Gate demo/mock behavior behind explicit environment/mode flags.
+- Include leak-prevention tests ensuring demo fixtures or mock tokens never surface in production paths.
 
-| المسار | العقد |
-|---|---|
-| `GET /status` | حالة الربط للمستخدم الحالي — **بوليانات + بريد الحساب فقط**، بلا رموز. |
-| `GET /connect` | `requireUser` + حد معدّل (15/دقيقة) + PKCE/state مُشفَّر في كوكي httpOnly قصير العمر → تحويل لمزوّد OAuth. |
-| `GET /callback` | تحقق آمن زمنياً من state ↔ كوكي، تبديل الكود برموز، تشفير `v1:iv:tag:ct`، upsert في `user_connectors` (RLS + ملكية صارمة). |
-| `POST /disconnect` | حذف/إبطال الرموز المخزَّنة + `revoke` عند المزوّد إن أمكن. |
-
-- كل مكتبة موصّل في `src/lib/<provider>Connector.ts` تُصدِّر: `getConfig()` (مع `configured: boolean` يجمع كل الشروط **بصمت**)، `buildAuthUrl`، `exchangeCode`، `fetchAccountEmail`، ودوال قراءة/كتابة `user_connectors`.
-- **قاعدة التهيئة:** `configured = كل المتطلبات موجودة` — وإلا تحويل صادق إلى `/?connector_error=<provider>_not_configured` (لا نصفح نصف مفتوح).
-- التخزين الموحّد: جدول `user_connectors` (provider, account_email, scope, encrypted_refresh_token, encrypted_access_token, …) — بلا أعمدة جديدة إلا بترحيل.
-
-## 2) مصدر حالة موحّد للواجهة
-
-- `ConnectorsModal` (وأي واجهة لاحقة) تقرأ الحالة **من `/status` فقط** — لا نصوص ثابتة تدّعي اتصالاً أو انقطاعاً.
-- شارة `connected` تُشتق من الفحص الحي لكل موصّل مُفعَّل (حالياً: Supabase/Vercel/GitHub/Google Drive).
-- وصف «الربط الحي الفعلي» في الواجهة والـ README يُحدَّث **في نفس PR التفعيل** (صدق التسميات).
-
-## 3) فصل التجريب عن الإنتاج
-
-- أي بيانات demo/mock خلف `demo: true` صريح في مصدر البيانات + اختبار يمنع ظهورها دون علامة.
-- ميزة غير مكتملة ← تسمية «قريباً/Demo» في الواجهة والتوثيق — ولا تدخل في «حقيقي» إلا بعد إثبات حي على celasay.vercel.app.
-
-## 4) تسلسل إضافة موصّل جديد (ترتيب ثابت)
-
-1. **المكتبة** `src/lib/<provider>Connector.ts` + اختبارات وحدة (تبديل الرموز، التشفير، أخطاء المزوّد).
-2. **المسارات** الأربعة + اختبارات بوابات (401/403/429 + عدم التسريب).
-3. **الواجهة** (بطاقة في `ConnectorsModal` بحالة حيّة) + تحديث التسميات.
-4. **التوثيق**: صف في جدول صدق README + متغيرات البيئة المطلوبة في `docs/` (بلا قيم).
-5. **الدمج** عبر `docs/PR-CHECKLIST.md` كاملاً (بوابات + تحقق بعد نشر).
-
-## 5) متغيرات البيئة (نمط ثابت)
-
-- أسرار الموصّل في Vercel `Production` فقط — الاسم العلني إن لزم (`NEXT_PUBLIC_*`) لأطراف الواجهة فقط، والأسرار **server-only** بلا استثناء.
-- تشخيص الحالة عبر بوليانات presence في `?deep=true` الإداري — لا يُضاف أي كشف قيمة/طول مهما كان «للتشخيص».
+## 4. Fixed Implementation Sequence
+1. **Library / Core:** token encryption (`v1:iv:tag:ct`), PKCE/state helpers, and `user_connectors` data access.
+2. **Routes:** `status`, `connect`, `callback`, and `disconnect` handlers + route tests.
+3. **UI:** `ConnectorsModal` integration using the single state source + preview/message guards.
+4. **Docs:** update connector documentation and environment variable notes.
+5. **Merge:** pass `lint`, `typecheck`, `168/168` + new tests, deploy, verify `/api/health` and live route on `celasay.vercel.app`, then merge PR.

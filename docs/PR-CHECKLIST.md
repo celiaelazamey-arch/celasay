@@ -1,31 +1,15 @@
-# قائمة تحقق كل PR (إلزامية) — Celasay
+# PR Verification Checklist
 
-> **نقطة الأساس (baseline):** `main` بعد PR #30 = `6c069ab86d2cadcf476df9b17aa1d8f9b873ac68`
-> أي تطوير قادم يُقاس عليها — وعند أي مشكلة يُعزل الفرق عنها ويُتراجع عنه بسرعة.
-
-## أولاً — الخطوط الحمراء (لا تُكسر في أي PR)
-
-- [ ] **صفر تسريب أسرار:** لا قيمة/طول/بصمة مفتاح في أي استجابة API أو تشخيص — البوليانات فقط (كما في `?deep=true`).
-- [ ] **deny-default:** كل مسار موصّل/إداري/حساس يتحقق من الجلسة (`requireUser`) والصلاحيات (`ADMIN_USER_IDS`) قبل أي عمل؛ الرفض أولاً.
-- [ ] **حراس postMessage + عزل المعاينة:** أي مستمع رسائل يتحقق من `ev.origin === window.location.origin` **و** `ev.source` المحدد؛ سياق `/preview-tab` و`PREVIEW_CSP` لا يُخفَّفان (لا `allow-same-origin`، لا شبكات).
-- [ ] **صدق التسميات:** أي ميزة غير متصلة فعلياً تبقى موسومة «Demo/محاكاة/لقطة»؛ «حقيقي» لا تُطلق إلا بعد إثبات حي.
-- [ ] **التشفير:** كل رموز/أسرار مخزَّنة تمر عبر AES-256-GCM (`tokenEncryption.ts`) مع فحص `TOKEN_ENCRYPTION_KEY` (≥16) قبل أي تشغيل؛ لا تغيير لصيغة `v1:iv:tag:ct` دون ترحيل.
-
-## ثانياً — بوابات الدمج (قبل الضغط على Merge)
-
-- [ ] `npm run lint` + `npm run typecheck` + `npm test` كلها خضراء (حالياً 168/168) — **أي اختبار انحدار مكسور = لا دمج**.
-- [ ] كل مسار/متغير تشخيص جديد له اختبار يغطي: 401/403/429 + عدم التسريب + الحالات الطرفية.
-- [ ] التغييرات السلوكية موثَّقة في README/الجداول (إن لزم تحديث التسميات في نفس PR).
-- [ ] بلا `git add -A` — مسارات محددة فقط؛ الدمج عبر `gh pr merge <N> --merge` بعد اخضرار الفحوصات.
-
-## ثالثاً — التحقق بعد النشر (على celasay.vercel.app)
-
-- [ ] `/api/health` → `ok: true` والبوليانات كما هو متوقع.
-- [ ] المسار المتأثر يُختبَر فعلياً في الإنتاج (بوابة/حالة/استجابة) — وليس البناء المحلي فقط.
-- [ ] عند تغيّر متغيرات البيئة: تأكيد التقاط النشر لها (`?deep=true` الإداري يحدد أي متغيّر يتعطل).
-
-## رابعاً — نمط التوسع (بدون هدم البنية)
-
-- [ ] موصّل جديد ← يلتزم عقد `docs/connector-expansion-plan.md` (validateConfig/connect/callback/disconnect).
-- [ ] بيانات تجريبية ← خلف أعلام صريحة (`demo`) مع اختبار يمنع تسريبها كبيانات حية.
-- [ ] ميزة جديدة ← وحدة مستقلة خلف البوابات الحالية، ثم ربطها بالواجهة بعد اختبارات الانحدار.
+- **Baseline SHA:** `6c069ab` (`main` post-PR #30) — all regressions and rollbacks reference this commit.
+- **Five Red Lines:**
+  1. Zero secret leaks in logs, responses, client bundles, or diffs.
+  2. Deny-default on unauthenticated or unauthorized access.
+  3. Strict `postMessage` origin/payload guards and preview isolation.
+  4. Honest labels and UI states (no fake success or unverified status).
+  5. Encryption format `v1:iv:tag:ct` for sensitive persisted/cookie payloads.
+- **Merge Gates:**
+  - `lint`, `typecheck`, and full test suite (**168/168**) pass with zero broken regressions.
+  - Dedicated test coverage added for every new or modified route/handler.
+- **Post-Deploy Verification (`celasay.vercel.app`):**
+  - Verify `/api/health` returns healthy status.
+  - Verify the affected live route/flow end-to-end after deployment.
