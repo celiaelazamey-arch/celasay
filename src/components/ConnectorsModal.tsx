@@ -18,6 +18,7 @@ import {
   Unlink,
   FileText,
   Layers,
+  Box,
 } from 'lucide-react';
 import { ChatSession, ConnectorApp, Language } from '@/types/arena';
 import { DEFAULT_REPO } from '@/data/arenaData';
@@ -138,6 +139,14 @@ export default function ConnectorsModal({
     updatedAt?: string | null;
   } | null>(null);
   const [linearBusy, setLinearBusy] = useState(false);
+  const [dropboxData, setDropboxData] = useState<{
+    ok?: boolean;
+    configured?: boolean;
+    connected?: boolean;
+    accountEmail?: string | null;
+    updatedAt?: string | null;
+  } | null>(null);
+  const [dropboxBusy, setDropboxBusy] = useState(false);
   const dialogRef = useRef<HTMLDivElement>(null);
 
   // Accessibility: focus the dialog on open + Escape closes it.
@@ -208,6 +217,13 @@ export default function ConnectorsModal({
       .then((r) => r.json())
       .then((d) => {
         if (!cancelled) setLinearData(d);
+      })
+      .catch(() => null);
+
+    fetch('/api/connectors/dropbox/status', { cache: 'no-store' })
+      .then((r) => r.json())
+      .then((d) => {
+        if (!cancelled) setDropboxData(d);
       })
       .catch(() => null);
 
@@ -358,6 +374,18 @@ export default function ConnectorsModal({
     }
   };
 
+  const handleDisconnectDropbox = async () => {
+    setDropboxBusy(true);
+    try {
+      const res = await fetch('/api/connectors/dropbox/disconnect', { method: 'POST' });
+      if (res.ok) {
+        setDropboxData((prev) => ({ ...prev, connected: false, accountEmail: null }));
+      }
+    } finally {
+      setDropboxBusy(false);
+    }
+  };
+
   const supabaseStatus = sbData?.liveReachable
     ? {
         color: 'text-emerald-400',
@@ -397,8 +425,8 @@ export default function ConnectorsModal({
               </h2>
               <p className="text-xs text-zinc-500 dark:text-zinc-400">
                 {lang === 'ar'
-                  ? 'الربط الحي الفعلي: GitHub API وOAuth وLinear وSupabase وVercel وGoogle Drive وNotion — بقية التطبيقات واجهات توضيحية (Demo) وليست متصلة بحساباتك'
-                  : 'Live integrations: GitHub API & OAuth, Linear, Supabase, Vercel, Google Drive & Notion — the remaining apps are illustrative demos, not connected to your accounts'}
+                  ? 'الربط الحي الفعلي: GitHub API وOAuth وLinear وDropbox وSupabase وVercel وGoogle Drive وNotion — بقية التطبيقات واجهات توضيحية (Demo) وليست متصلة بحساباتك'
+                  : 'Live integrations: GitHub API & OAuth, Linear, Dropbox, Supabase, Vercel, Google Drive & Notion — the remaining apps are illustrative demos, not connected to your accounts'}
               </p>
             </div>
           </div>
@@ -907,6 +935,78 @@ export default function ConnectorsModal({
                   >
                     <Layers className="w-3.5 h-3.5" />
                     <span>{lang === 'ar' ? 'ربط Linear' : 'Connect Linear'}</span>
+                  </a>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* 2f. Dropbox Card (unified contract + PKCE + offline refresh pair) */}
+          <div
+            className={`rounded-2xl border p-4 space-y-3 ${
+              dropboxData?.connected
+                ? 'border-emerald-500/35 bg-emerald-500/[0.05]'
+                : 'border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-[#0f1219]'
+            }`}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div className="space-y-1">
+                <div
+                  className={`flex items-center gap-2 text-xs font-bold ${
+                    dropboxData?.connected ? 'text-emerald-400' : 'text-zinc-700 dark:text-zinc-200'
+                  }`}
+                >
+                  <Box className="w-3.5 h-3.5" />
+                  <span>
+                    {dropboxData?.connected
+                      ? lang === 'ar'
+                        ? 'Dropbox — متصل'
+                        : 'Dropbox — Connected'
+                      : lang === 'ar'
+                      ? 'Dropbox — غير متصل'
+                      : 'Dropbox — Not connected'}
+                  </span>
+                </div>
+                <div className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                  {dropboxData?.connected
+                    ? dropboxData.accountEmail || 'Dropbox account'
+                    : dropboxData?.configured === false
+                    ? lang === 'ar'
+                      ? 'غير مهيأ: أضف DROPBOX_CLIENT_ID وDROPBOX_CLIENT_SECRET إلى متغيرات Production'
+                      : 'Not configured: add DROPBOX_CLIENT_ID and DROPBOX_CLIENT_SECRET to the Production environment'
+                    : lang === 'ar'
+                    ? 'اربط حسابك (قراءة الهوية فقط: account_info.read) مع PKCE وتجديد مشفَّر وإبطال فعلي عند الفصل'
+                    : 'Connect your account (identity read only: account_info.read) with PKCE, sealed refresh, and revoke-on-disconnect'}
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {dropboxData?.connected ? (
+                  <button
+                    type="button"
+                    onClick={handleDisconnectDropbox}
+                    disabled={dropboxBusy}
+                    className="inline-flex items-center gap-1 px-3 py-2 rounded-xl border border-red-500/40 text-red-400 hover:bg-red-500/10 text-xs font-semibold transition"
+                  >
+                    <Unlink className="w-3.5 h-3.5" />
+                    <span>{lang === 'ar' ? 'فصل' : 'Disconnect'}</span>
+                  </button>
+                ) : dropboxData?.configured === false ? (
+                  <button
+                    type="button"
+                    disabled
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-zinc-900 dark:bg-zinc-800 disabled:opacity-50 text-white text-xs font-semibold"
+                  >
+                    <Box className="w-3.5 h-3.5" />
+                    <span>{lang === 'ar' ? 'ربط Dropbox' : 'Connect Dropbox'}</span>
+                  </button>
+                ) : (
+                  <a
+                    href="/api/connectors/dropbox/connect"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-zinc-900 dark:bg-zinc-800 hover:bg-zinc-700 text-white text-xs font-semibold transition"
+                  >
+                    <Box className="w-3.5 h-3.5" />
+                    <span>{lang === 'ar' ? 'ربط Dropbox' : 'Connect Dropbox'}</span>
                   </a>
                 )}
               </div>

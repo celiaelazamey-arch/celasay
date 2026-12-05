@@ -11,6 +11,7 @@ function healthyBody(overrides: Record<string, unknown> = {}) {
     githubConnectorConfigured: false,
     notionConnectorConfigured: false,
     linearConnectorConfigured: false,
+    dropboxConnectorConfigured: false,
     liveLlmProviders: ['openai', 'gemini', 'openrouter'],
   };
   return {
@@ -68,5 +69,6 @@ describe('postDeployVerify — evaluateHealth (pure)', () => {
     expect(REQUIRED_HEALTH_BITS).toContain('githubConnectorConfigured');
     expect(REQUIRED_HEALTH_BITS).toContain('notionConnectorConfigured');
     expect(REQUIRED_HEALTH_BITS).toContain('linearConnectorConfigured');
+    expect(REQUIRED_HEALTH_BITS).toContain('dropboxConnectorConfigured');
   });
 });

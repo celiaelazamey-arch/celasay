@@ -27,6 +27,7 @@ export const REQUIRED_HEALTH_BITS = [
   'githubConnectorConfigured',
   'notionConnectorConfigured',
   'linearConnectorConfigured',
+  'dropboxConnectorConfigured',
 ];
 
 /**
