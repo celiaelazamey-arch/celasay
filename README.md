@@ -38,8 +38,8 @@
 7. **ترويسات أمان**: CSP على مستوى التطبيق (`object-src 'none'`، `frame-ancestors 'self'`)، HSTS في الإنتاج، `X-Frame-Options: SAMEORIGIN`، `nosniff`، `Permissions-Policy`، `Cross-Origin-Opener-Policy: same-origin-allow-popups`، وبدون `Access-Control-Allow-Origin: *`.
 
 ### حدود متبقية معروفة (بصراحة)
-- رموز تحديث Supabase (`refresh_token`) ومفاتيح BYOK تُحفظ في `localStorage` (تدفق Implicit الحالي)؛ الانتقال إلى `@supabase/ssr` بكوكيز `HttpOnly` + PKCE هو التحسين التالي لتقليل أثر أي XSS مستقبلي في أصل التطبيق نفسه.
-- CSP الخاصة بـ Next.js تتضمن `'unsafe-inline'` في `script-src` لأن صفحات App Router الثابتة تحقن سكربتات إقلاع مضمّنة؛ التخلص منها يتطلب `proxy.ts` لتوليد nonce لكل طلب.
+- مفاتيح BYOK التي يضيفها المستخدم تُحفظ في إعدادات المتصفح؛ أما جلسات Supabase النشطة فتستخدم `@supabase/ssr` بنمط PKCE وكوكيز `HttpOnly`، وتُزال أي رموز قديمة من `localStorage`.
+- صفحات التطبيق تستخدم CSP بنَوْنس لكل طلب عبر `src/proxy.ts` ولا تسمح بـ `'unsafe-inline'` في `script-src`. الاستثناء الوحيد هو مضيف `/preview-tab` المعزول، حيث يلزم السماح المحدود لتشغيل المعاينة داخل iframe ذي أصل معتم وCSP تمنع الشبكة.
 - فحص DNS لـ `baseUrl` المخصص يحدث قبل `fetch`؛ نافذة DNS-rebinding الزمنية (TOCTOU) لا تُغلق نظرياً إلا عبر dispatcher مخصص يثبّت عنوان IP أثناء الاتصال، لذا لا تُرسل مفاتيح الخادم أبداً لعناوين مخصصة ولا تُتبع التحويلات (`redirect: 'error'`).
 
 ---
@@ -72,7 +72,7 @@ npm run dev                  # http://localhost:3000
 
 ### تهيئة Supabase
 
-الترحيلات الثلاثة في `supabase/migrations/` **مطبقة بالفعل** على المشروع الحي `yqzhgogmtscoqejuxplv` (بما فيها `20261204000000_atomic_session_sync.sql`). لمشروع جديد طبّقها بالترتيب عبر `npx supabase db push` أو SQL Editor.
+تحتوي `supabase/migrations/` على خمسة ملفات ترحيل. المشروع الحي `yqzhgogmtscoqejuxplv` سليم حالياً (Auth/DB/REST) وسجلّه يتضمن مخطط الجداول، ملكية المستخدم، المزامنة الذرية، ترتيب الرسائل وموصلات المستخدم. لمشروع جديد طبّق ملفات الترحيل بالترتيب عبر `npx supabase db push` أو SQL Editor.
 
 ### تهيئة Upstash Redis
 
@@ -92,13 +92,13 @@ npm run build        # بناء إنتاجي (Next 16 Turbopack)
 npm run start        # تشغيل البناء الإنتاجي
 npm run lint         # ESLint 10 flat config + قواعد React 19
 npm run typecheck    # tsc --noEmit (TypeScript 6.0)
-npm test             # Vitest 5.1 — 136 اختباراً في 15 ملفاً (تشمل PGlite لترحيلات Postgres والـ RPC الذرية)
+npm test             # Vitest 5.1 — 159 اختباراً في 17 ملفاً (تشمل PGlite لترحيلات Postgres والـ RPC الذرية)
 npm run test:e2e     # Playwright (Chromium سطح مكتب + جوال): ترويسات الأمان، بوابة الدخول، احتواء XSS في المعاينة
 npm run test:postgres # اختياري: عزل Postgres حقيقي محلي (يتطلب POSTGRES_BIN)
 ```
 
 **CI** (`.github/workflows/ci.yml`):
-- مهمة `verify` على مصفوفة **Node 24 و26**: `npm ci` → `npm audit --audit-level=high` (حالياً **0 ثغرات**) → lint → typecheck → 136 اختباراً → بناء إنتاجي بدون تمرير مفاتيح LLM لعملية البناء.
+- مهمة `verify` على مصفوفة **Node 24 و26**: `npm ci` → `npm audit --audit-level=high` (حالياً **0 ثغرات**) → lint → typecheck → 159 اختباراً → بناء إنتاجي بدون تمرير مفاتيح LLM لعملية البناء.
 - مهمة `e2e` على Node 24: تثبيت Chromium وتشغيل اختبارات Playwright.
 
 ---
