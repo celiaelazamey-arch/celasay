@@ -1,0 +1,212 @@
+import { describe, it, expect } from 'vitest';
+import { readFileSync, existsSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+
+/**
+ * Repo-consistency guard rails for the full audit round (2026-12-05).
+ *
+ * These are source-invariants, not behaviour tests: they lock the governance
+ * and documentation facts that drifted in previous rounds so the same drift
+ * cannot silently return:
+ *   1. Every GitHub Action is pinned to a full 40-char commit SHA (supply chain).
+ *   2. `.env.example` documents every OAuth pair the code actually reads.
+ *   3. The README states the real test count and migration count.
+ *   4. The unified connector state source covers Linear and Dropbox badges.
+ */
+const read = (path: string) => readFileSync(path, 'utf8');
+
+describe('CI supply-chain pinning', () => {
+  const workflows = [
+    '.github/workflows/ci.yml',
+    '.github/workflows/post-deploy-verify.yml',
+    '.github/workflows/codeql.yml',
+    '.github/workflows/sentinel.yml',
+    '.github/workflows/welcome.yml',
+  ];
+
+  for (const file of workflows) {
+    it(`${file} pins every action to a full commit SHA`, () => {
+      const src = read(file);
+      const uses = src
+        .split('\n')
+        .map((line) => line.trim())
+        .filter((line) => line.startsWith('uses:') || line.startsWith('- uses:'));
+      expect(uses.length).toBeGreaterThan(0);
+      for (const line of uses) {
+        const ref = line.replace(/^-\s*uses:\s*/, '').replace(/^uses:\s*/, '');
+        const [action, version] = ref.split('@');
+        // Trusted, first-party action publishers only.
+        expect(/^(actions|github)\/[a-z-]+(\/[a-z-]+)?$/.test(action)).toBe(true);
+        expect(version.split(' ')[0]).toMatch(/^[0-9a-f]{40}$/);
+      }
+    });
+  }
+});
+
+describe('Community & security surfaces', () => {
+  it('publishes a security policy that routes reports privately', () => {
+    const src = read('SECURITY.md');
+    expect(src).toContain('Security Advisories');
+    expect(src).toContain('لا تفتح Issue عامًا');
+  });
+
+  it('publishes contribution gates that match the real suite', () => {
+    const src = read('CONTRIBUTING.md');
+    for (const gate of ['npm run lint', 'npm run typecheck', 'npm test', 'npm run build', 'npm audit']) {
+      expect(src).toContain(gate);
+    }
+    expect(src).toContain('Blocker');
+  });
+
+  it('issue templates exist and block blank issues', () => {
+    expect(read('.github/ISSUE_TEMPLATE/bug_report.yml')).toContain('لا تُدرج أي أسرار');
+    expect(read('.github/ISSUE_TEMPLATE/config.yml')).toContain('blank_issues_enabled: false');
+  });
+
+  it('welcome bot steers security reports away from public issues', () => {
+    const src = read('.github/workflows/welcome.yml');
+    expect(src).toContain('SECURITY.md');
+    expect(src).toContain('actions/first-interaction@1c4688942c71f71d4f5502a26ea67c331730fa4d');
+  });
+
+  it('README states the license status honestly instead of implying open source', () => {
+    const readme = read('README.md');
+    expect(readme).toContain('no license file');
+    expect(readme).toContain('npm ci && npm run dev');
+  });
+});
+
+describe('Sentinel workflow policy', () => {
+  it('schedules a periodic probe without duplicating the health contract', () => {
+    const src = read('.github/workflows/sentinel.yml');
+    expect(src).toContain('cron:');
+    // Single source of truth: the probe uses the shared contract tool.
+    expect(src).toContain('tools/postDeployVerify.mjs');
+    // No inlined duplicate of REQUIRED_HEALTH_BITS.
+    expect(src).not.toContain('distributedRateLimit:');
+  });
+
+  it('grants write permission only to the job that needs it', () => {
+    const src = read('.github/workflows/sentinel.yml');
+    const top = src.slice(0, src.indexOf('jobs:'));
+    expect(top).toContain('contents: read');
+    expect(top).not.toContain('issues: write');
+    const job = src.slice(src.indexOf('  probe:'));
+    expect(job).toContain('issues: write');
+  });
+
+  it('never sends a payload without the secret-free guard', () => {
+    const src = read('tools/sentinelNotify.mjs');
+    expect(src).toContain('payloadLooksSecretFree');
+    expect(src).toContain('skipped: no webhook configured');
+  });
+});
+
+describe('Actions quota hygiene', () => {
+  it('CI cancels superseded runs instead of queueing them', () => {
+    const src = read('.github/workflows/ci.yml');
+    expect(src).toContain('concurrency:');
+    expect(src).toContain('cancel-in-progress: true');
+  });
+
+  it('the heavy e2e job never runs on plain branch pushes', () => {
+    const src = read('.github/workflows/ci.yml');
+    const e2eBlock = src.slice(src.indexOf('  e2e:'));
+    expect(e2eBlock).toContain("github.event_name == 'pull_request'");
+  });
+
+  it('both CI checkouts reuse the npm cache', () => {
+    const src = read('.github/workflows/ci.yml');
+    const cacheCount = (src.match(/cache: npm/g) || []).length;
+    expect(cacheCount).toBe(2); // one per verify matrix setup-node call
+  });
+
+  it('CodeQL is enabled for the public repo and pinned by SHA', () => {
+    const src = read('.github/workflows/codeql.yml');
+    expect(src).toContain('github/codeql-action/init@');
+    expect(src).toContain('build-mode: none'); // no build minutes consumed
+    expect(src).toContain('security-events: write');
+  });
+});
+
+describe('Vercel build-quota guard', () => {
+  it('disables preview deployments and keeps production on main only', () => {
+    const cfg = JSON.parse(read('vercel.json')) as {
+      git?: { deploymentEnabled?: Record<string, boolean> };
+    };
+    const enabled = cfg.git?.deploymentEnabled;
+    expect(enabled).toBeTruthy();
+    expect(enabled?.main).toBe(true);
+    // Anything not listed stays disabled — no per-branch preview builds.
+    expect(Object.keys(enabled ?? {})).toEqual(['main']);
+  });
+});
+
+describe('.devcontainer', () => {
+  it('declares the engines.node major and never carries secrets', () => {
+    const src = read('.devcontainer/devcontainer.json');
+    expect(src).toContain('javascript-node:24');
+    expect(src).toContain('npm ci');
+    expect(src).not.toMatch(/sb_secret_|service_role|sk-[A-Za-z0-9]/);
+  });
+});
+
+describe('.env.example completeness', () => {
+  const envExample = read('.env.example');
+  const oauthPairs = [
+    'GOOGLE_CLIENT_ID',
+    'GOOGLE_CLIENT_SECRET',
+    'GITHUB_CLIENT_ID',
+    'GITHUB_CLIENT_SECRET',
+    'NOTION_CLIENT_ID',
+    'NOTION_CLIENT_SECRET',
+    'LINEAR_CLIENT_ID',
+    'LINEAR_CLIENT_SECRET',
+    'DROPBOX_CLIENT_ID',
+    'DROPBOX_CLIENT_SECRET',
+  ];
+
+  for (const name of oauthPairs) {
+    it(`documents ${name}`, () => {
+      expect(envExample).toMatch(new RegExp(`^${name}=`, 'm'));
+    });
+  }
+
+  it('documents a callback path for every connector that has one', () => {
+    for (const provider of ['google-drive', 'github', 'notion', 'linear', 'dropbox']) {
+      expect(existsSync(`src/app/api/connectors/${provider}/callback/route.ts`)).toBe(true);
+    }
+  });
+});
+
+describe('documentation matches the real suite', () => {
+  it('README states the current test count and file count', () => {
+    const readme = read('README.md');
+    expect(readme).toContain('303 اختباراً في 31 ملفاً');
+    expect(readme).not.toContain('159 اختباراً');
+  });
+
+  it('README states the real migration count', () => {
+    const readme = read('README.md');
+    const migrations = execFileSync('sh', ['-c', 'ls supabase/migrations/*.sql | wc -l'], {
+      encoding: 'utf8',
+    }).trim();
+    expect(readme).toContain('سبعة ملفات ترحيل');
+    expect(Number(migrations)).toBe(7);
+  });
+
+  it('PR template does not pin a stale test floor', () => {
+    expect(read('.github/PULL_REQUEST_TEMPLATE.md')).toContain('303');
+  });
+});
+
+describe('unified connector badge state source', () => {
+  it('the apps grid derives live badges for linear and dropbox too', () => {
+    const src = read('src/components/ConnectorsModal.tsx');
+    const grid = src.slice(src.indexOf('const liveConnected ='));
+    const block = grid.slice(0, 700);
+    for (const slug of ['supabase', 'vercel', 'google_drive', 'notion', 'github', 'linear', 'dropbox']) {
+      expect(block).toContain(`'${slug}'`);
+    }
+  });
+});

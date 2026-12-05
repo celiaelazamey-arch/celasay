@@ -1,0 +1,39 @@
+{
+  "name": "celasay · Arena Agent Mode",
+  "image": "mcr.microsoft.com/devcontainers/javascript-node:24-bookworm",
+
+  // 120 ساعة/نواة شهرياً على الخطة المجانية — بيئة كاملة من أي متصفح،
+  // بنفس نسخة Node المطلوبة في engines.node (^24 || >=26).
+  "features": {
+    "ghcr.io/devcontainers/features/github-cli:1": {},
+    "ghcr.io/devcontainers/features/node:1": { "version": "24" }
+  },
+
+  "postCreateCommand": "npm ci",
+  "postStartCommand": "npm run typecheck",
+
+  // 3000 = dev server · 3100 = منفذ Playwright E2E المحلي
+  "forwardPorts": [3000, 3100],
+  "portsAttributes": {
+    "3000": { "label": "Next.js dev (0.0.0.0)", "onAutoForward": "notify" },
+    "3100": { "label": "Playwright E2E", "onAutoForward": "silent" }
+  },
+
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "dbaeumer.vscode-eslint",
+        "bradlc.vscode-tailwindcss",
+        "ms-playwright.playwright"
+      ],
+      "settings": {
+        "editor.formatOnSave": false,
+        "typescript.tsdk": "node_modules/typescript/lib"
+      }
+    }
+  },
+
+  // لا تُنسخ أسرار إلى الحاوية: القيم تُضاف عبر Codespaces Secrets
+  // أو ملف .env.local غير المتعقَّب (مستثنى في .gitignore).
+  "remoteUser": "node"
+}

@@ -1,0 +1,70 @@
+name: تقرير خطأ
+description: سلوك غير متوقع في التطبيق أو أحد مسارات API
+title: '[bug]: '
+labels: ['bug', 'triage']
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **تنبيه:** لا تُدرج أي أسرار (مفاتيح، توكنات، محتوى `.env`) هنا.
+        للثغرات الأمنية استخدم تبويب **Security → Report a vulnerability** (انظر `SECURITY.md`).
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: ما الذي حدث؟
+      description: صف السلوك الفعلي مقابل المتوقع.
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: خطوات إعادة الإنتاج
+      placeholder: |
+        1. سجّل الدخول
+        2. افتح «مركز التكامل»
+        3. اضغط «ربط Dropbox»
+        4. يظهر 502 بدل التحويل
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: المجال
+      options:
+        - المصادقة / الجلسة
+        - الوكيل / النماذج (LLM)
+        - الموصّلات (GitHub / Notion / Linear / Dropbox / Google Drive)
+        - المزامنة السحابية (Supabase)
+        - المعاينة الحية
+        - الواجهة / الجوال / RTL
+        - CI / البناء
+    validations:
+      required: true
+
+  - type: input
+    id: route
+    attributes:
+      label: المسار أو الشاشة (إن وُجد)
+      placeholder: /api/connectors/dropbox/connect
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: مخرجات مختصرة ذات صلة
+      description: سطر أو سطران فقط، بعد إزالة أي سرّ.
+      render: shell
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: تأكيدات
+      options:
+        - label: راجعت `SECURITY.md` وأن هذا ليس بلاغًا أمنيًا
+          required: true
+        - label: أزلت كل الأسرار من النص أعلاه
+          required: true
+        - label: جرّبت مع `npm run dev` على أحدث `main`
+          required: false
