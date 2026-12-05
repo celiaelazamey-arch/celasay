@@ -5,6 +5,7 @@
 > **مبدأ الصدق في هذا المستودع:** ما هو حقيقي موسوم "حقيقي"، وما هو عرض توضيحي موسوم "Demo/محاكاة" — داخل الكود وداخل الواجهة.
 
 تقرير الجاهزية التفصيلي قبل الإصلاحات (54/100) وخطة المعالجة: [`docs/AUDIT_2027.md`](docs/AUDIT_2027.md).
+تقرير التحقق الحقيقي 100% (5 ديسمبر 2026 — إكمال شروط الإغلاق): [`docs/real-verification-2026-12-05.md`](docs/real-verification-2026-12-05.md)، وأداة التحقق الذاتية [`tools/verify_real.py`](tools/verify_real.py).
 
 ---
 
@@ -95,6 +96,7 @@ npm run typecheck    # tsc --noEmit (TypeScript 6.0)
 npm test             # Vitest 5.1 — 159 اختباراً في 17 ملفاً (تشمل PGlite لترحيلات Postgres والـ RPC الذرية)
 npm run test:e2e     # Playwright (Chromium سطح مكتب + جوال): ترويسات الأمان، بوابة الدخول، احتواء XSS في المعاينة
 npm run test:postgres # اختياري: عزل Postgres حقيقي محلي (يتطلب POSTGRES_BIN)
+python3 tools/verify_real.py  # سحر بايثون: تحقق «الحقيقي 100%» — يشغّل كل الفحوصات فعلياً ويبني بطاقة + قراراً
 ```
 
 **CI** (`.github/workflows/ci.yml`):
