@@ -1,6 +1,6 @@
 {
   "generated_by": "tools/verify_real.py",
-  "generated_at": "2026-12-05T10:55:55Z",
+  "generated_at": "2026-12-05T15:57:12Z",
   "live": {
     "probes": {
       "health": {
@@ -55,22 +55,22 @@
   "local_suite": {
     "lint": {
       "ok": true,
-      "tail": "> celasay-arena-agent@1.0.0 lint\n> eslint .\n[elapsed 7.6s]"
+      "tail": "> celasay-arena-agent@1.0.0 lint\n> eslint .\n[elapsed 7.5s]"
     },
     "typecheck": {
       "ok": true,
-      "tail": "> celasay-arena-agent@1.0.0 typecheck\n> tsc --noEmit\n[elapsed 2.7s]"
+      "tail": "> celasay-arena-agent@1.0.0 typecheck\n> tsc --noEmit\n[elapsed 2.8s]"
     },
     "vitest": {
       "ok": true,
-      "files_passed": 17,
-      "tests_passed": 159,
+      "files_passed": 23,
+      "tests_passed": 204,
       "failed": 0,
-      "tail": ")\u001b[39m\n\u001b[2m   Start at \u001b[22m 10:55:44\n\u001b[2m   Duration \u001b[22m 5.93s\u001b[2m (tests 71%, import 25%, transform 3%, worker 2%)\u001b[22m\n\n\u001b[2m    Isolate \u001b[22m \u001b[33m17 workers spawned\u001b[39m\u001b[2m · ~103ms startup each (spawn + environment, per file)\u001b[22m\n\u001b[2m            \u001b[22m \u001b[2mat least ~1.65s faster with \u001b[22m\u001b[33misolate: false\u001b[39m\u001b[2m — reuses workers across files instead of one per file\u001b[22m\n[elapsed 6.4s]"
+      "tail": "4)\u001b[39m\n\u001b[2m   Start at \u001b[22m 15:56:55\n\u001b[2m   Duration \u001b[22m 6.87s\u001b[2m (tests 63%, import 31%, transform 3%, worker 2%)\u001b[22m\n\n\u001b[2m    Isolate \u001b[22m \u001b[33m23 workers spawned\u001b[39m\u001b[2m · ~95ms startup each (spawn + environment, per file)\u001b[22m\n\u001b[2m            \u001b[22m \u001b[2mat least ~2.09s faster with \u001b[22m\u001b[33misolate: false\u001b[39m\u001b[2m — reuses workers across files instead of one per file\u001b[22m\n[elapsed 7.3s]"
     },
     "build": {
       "ok": true,
-      "tail": "pi/auth/callback\n├ ƒ /api/auth/oauth\n├ ƒ /api/auth/session\n├ ƒ /api/auth/signin\n├ ƒ /api/auth/signout\n├ ƒ /api/auth/signup\n├ ƒ /api/connectors/google-drive\n├ ƒ /api/connectors/google-drive/callback\n├ ƒ /api/connectors/google-drive/connect\n├ ƒ /api/github\n├ ƒ /api/health\n├ ƒ /api/supabase\n├ ƒ /api/vercel\n└ ƒ /preview-tab\n\n\nƒ Proxy (Middleware)\n\nƒ  (Dynamic)  server-rendered on demand\n[elapsed 4.7s]"
+      "tail": "oogle-drive\n├ ƒ /api/connectors/google-drive/callback\n├ ƒ /api/connectors/google-drive/connect\n├ ƒ /api/connectors/notion/callback\n├ ƒ /api/connectors/notion/connect\n├ ƒ /api/connectors/notion/disconnect\n├ ƒ /api/connectors/notion/status\n├ ƒ /api/github\n├ ƒ /api/health\n├ ƒ /api/supabase\n├ ƒ /api/vercel\n└ ƒ /preview-tab\n\n\nƒ Proxy (Middleware)\n\nƒ  (Dynamic)  server-rendered on demand\n[elapsed 10.1s]"
     },
     "npm_audit": {
       "ok": true,
@@ -80,7 +80,7 @@
   "fingerprints": {
     "title_in_layout": true,
     "gate_in_authmodal": true,
-    "migrations_count": 5,
+    "migrations_count": 7,
     "gateway_calls_sync_owned_only": true
   },
   "claims": [
@@ -151,7 +151,7 @@
       "id": "F1",
       "claim": "بصمات الواجهة الحية = شجرة الكود الحالية",
       "status": "verified",
-      "evidence": "fingerprints={'title_in_layout': True, 'gate_in_authmodal': True, 'migrations_count': 5, 'gateway_calls_sync_owned_only': True}"
+      "evidence": "fingerprints={'title_in_layout': True, 'gate_in_authmodal': True, 'migrations_count': 7, 'gateway_calls_sync_owned_only': True}"
     }
   ],
   "score": {
