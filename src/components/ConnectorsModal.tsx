@@ -1138,6 +1138,10 @@ export default function ConnectorsModal({
                   ? Boolean(notionData?.connected)
                   : app.slug === 'github'
                   ? app.connected
+                  : app.slug === 'linear'
+                  ? Boolean(linearData?.connected)
+                  : app.slug === 'dropbox'
+                  ? Boolean(dropboxData?.connected)
                   : false;
               return (
               <div

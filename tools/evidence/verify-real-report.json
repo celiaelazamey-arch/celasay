@@ -1,6 +1,6 @@
 {
   "generated_by": "tools/verify_real.py",
-  "generated_at": "2026-12-05T15:57:12Z",
+  "generated_at": "2026-12-05T20:14:04Z",
   "live": {
     "probes": {
       "health": {
@@ -55,7 +55,7 @@
   "local_suite": {
     "lint": {
       "ok": true,
-      "tail": "> celasay-arena-agent@1.0.0 lint\n> eslint .\n[elapsed 7.5s]"
+      "tail": "> celasay-arena-agent@1.0.0 lint\n> eslint .\n[elapsed 8.8s]"
     },
     "typecheck": {
       "ok": true,
@@ -63,14 +63,14 @@
     },
     "vitest": {
       "ok": true,
-      "files_passed": 23,
-      "tests_passed": 204,
+      "files_passed": 30,
+      "tests_passed": 275,
       "failed": 0,
-      "tail": "4)\u001b[39m\n\u001b[2m   Start at \u001b[22m 15:56:55\n\u001b[2m   Duration \u001b[22m 6.87s\u001b[2m (tests 63%, import 31%, transform 3%, worker 2%)\u001b[22m\n\n\u001b[2m    Isolate \u001b[22m \u001b[33m23 workers spawned\u001b[39m\u001b[2m · ~95ms startup each (spawn + environment, per file)\u001b[22m\n\u001b[2m            \u001b[22m \u001b[2mat least ~2.09s faster with \u001b[22m\u001b[33misolate: false\u001b[39m\u001b[2m — reuses workers across files instead of one per file\u001b[22m\n[elapsed 7.3s]"
+      "tail": ")\u001b[39m\n\u001b[2m   Start at \u001b[22m 20:13:50\n\u001b[2m   Duration \u001b[22m 8.86s\u001b[2m (tests 55%, import 39%, transform 4%, worker 2%)\u001b[22m\n\n\u001b[2m    Isolate \u001b[22m \u001b[33m30 workers spawned\u001b[39m\u001b[2m · ~101ms startup each (spawn + environment, per file)\u001b[22m\n\u001b[2m            \u001b[22m \u001b[2mat least ~2.94s faster with \u001b[22m\u001b[33misolate: false\u001b[39m\u001b[2m — reuses workers across files instead of one per file\u001b[22m\n[elapsed 9.3s]"
     },
     "build": {
       "ok": true,
-      "tail": "oogle-drive\n├ ƒ /api/connectors/google-drive/callback\n├ ƒ /api/connectors/google-drive/connect\n├ ƒ /api/connectors/notion/callback\n├ ƒ /api/connectors/notion/connect\n├ ƒ /api/connectors/notion/disconnect\n├ ƒ /api/connectors/notion/status\n├ ƒ /api/github\n├ ƒ /api/health\n├ ƒ /api/supabase\n├ ƒ /api/vercel\n└ ƒ /preview-tab\n\n\nƒ Proxy (Middleware)\n\nƒ  (Dynamic)  server-rendered on demand\n[elapsed 10.1s]"
+      "tail": "onnectors/linear/disconnect\n├ ƒ /api/connectors/linear/issues\n├ ƒ /api/connectors/linear/status\n├ ƒ /api/connectors/notion/callback\n├ ƒ /api/connectors/notion/connect\n├ ƒ /api/connectors/notion/disconnect\n├ ƒ /api/connectors/notion/status\n├ ƒ /api/github\n├ ƒ /api/health\n├ ƒ /api/supabase\n├ ƒ /api/vercel\n└ ƒ /preview-tab\n\n\nƒ Proxy (Middleware)\n\nƒ  (Dynamic)  server-rendered on demand\n[elapsed 4.9s]"
     },
     "npm_audit": {
       "ok": true,
