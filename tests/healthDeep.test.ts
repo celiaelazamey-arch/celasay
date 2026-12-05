@@ -13,6 +13,16 @@ function deepRequest(token?: string): NextRequest {
   });
 }
 
+/** 64-hex test key — satisfies the ≥16 requirement without being a real secret. */
+const TEST_TOKEN_KEY = 'a'.repeat(64);
+
+function stubConfiguredDriveEnv() {
+  vi.stubEnv('GOOGLE_CLIENT_ID', 'test-google-client-id.apps.googleusercontent.com');
+  vi.stubEnv('GOOGLE_CLIENT_SECRET', 'test-google-secret');
+  vi.stubEnv('TOKEN_ENCRYPTION_KEY', TEST_TOKEN_KEY);
+  vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'test-service-role-key');
+}
+
 describe('/api/health?deep=true (admin-gated deep probe)', () => {
   beforeEach(() => {
     vi.stubEnv('NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY', 'sb_publishable_test');
@@ -22,6 +32,10 @@ describe('/api/health?deep=true (admin-gated deep probe)', () => {
     vi.stubEnv('UPSTASH_REDIS_REST_TOKEN', '');
     vi.stubEnv('KV_REST_API_URL', '');
     vi.stubEnv('KV_REST_API_TOKEN', '');
+    vi.stubEnv('GOOGLE_CLIENT_ID', '');
+    vi.stubEnv('GOOGLE_CLIENT_SECRET', '');
+    vi.stubEnv('TOKEN_ENCRYPTION_KEY', '');
+    vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'test-service-role-key');
     const authFetch = stubSupabaseAuth('valid');
     vi.stubGlobal(
       'fetch',
@@ -63,6 +77,7 @@ describe('/api/health?deep=true (admin-gated deep probe)', () => {
 
   it('answers the admin with connectivity states only — no secrets', async () => {
     vi.stubEnv('ADMIN_USER_IDS', TEST_USER.id);
+    stubConfiguredDriveEnv();
     const res = await healthGet(deepRequest(TEST_ACCESS_TOKEN));
     expect(res.status).toBe(200);
     const data = await res.json();
@@ -71,14 +86,56 @@ describe('/api/health?deep=true (admin-gated deep probe)', () => {
     expect(data.checks.supabase).toBe('ok');
     expect(data.checks.redis).toBe('disabled');
     expect(typeof data.latencyMs).toBe('number');
+    expect(data.checks.config).toEqual({
+      googleClientId: true,
+      googleClientSecret: true,
+      supabaseServiceKey: true,
+      tokenEncryption: true,
+      driveConfigured: true,
+    });
     const raw = JSON.stringify(data);
     expect(raw).not.toContain('sb_publishable_test');
     expect(raw).not.toContain('test-project.supabase.co');
+    expect(raw).not.toContain('test-google-secret');
+    expect(raw).not.toContain(TEST_TOKEN_KEY);
     expect(raw).not.toContain('ADMIN_USER_IDS');
+  });
+
+  it('pinpoints the exact missing variable (booleans only)', async () => {
+    vi.stubEnv('ADMIN_USER_IDS', TEST_USER.id);
+    stubConfiguredDriveEnv();
+    vi.stubEnv('GOOGLE_CLIENT_SECRET', ''); // ← the only failure
+    const res = await healthGet(deepRequest(TEST_ACCESS_TOKEN));
+    expect(res.status).toBe(200);
+    const data = await res.json();
+    expect(data.checks.config).toEqual({
+      googleClientId: true,
+      googleClientSecret: false,
+      supabaseServiceKey: true,
+      tokenEncryption: true,
+      driveConfigured: false,
+    });
+    const raw = JSON.stringify(data);
+    expect(raw).not.toContain('test-google-secret');
+    expect(raw).not.toContain(TEST_TOKEN_KEY);
+  });
+
+  it('flags a too-short TOKEN_ENCRYPTION_KEY as unconfigured', async () => {
+    vi.stubEnv('ADMIN_USER_IDS', TEST_USER.id);
+    stubConfiguredDriveEnv();
+    vi.stubEnv('TOKEN_ENCRYPTION_KEY', 'short'); // < 16 chars
+    const res = await healthGet(deepRequest(TEST_ACCESS_TOKEN));
+    expect(res.status).toBe(200);
+    const data = await res.json();
+    expect(data.checks.config.tokenEncryption).toBe(false);
+    expect(data.checks.config.driveConfigured).toBe(false);
+    const raw = JSON.stringify(data);
+    expect(raw).not.toContain('short');
   });
 
   it('reports supabase error state without leaking details', async () => {
     vi.stubEnv('ADMIN_USER_IDS', TEST_USER.id);
+    stubConfiguredDriveEnv();
     vi.stubGlobal(
       'fetch',
       vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
