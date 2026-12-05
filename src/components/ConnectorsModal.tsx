@@ -266,6 +266,14 @@ export default function ConnectorsModal({
         const refreshed = await fetchSupabaseStatus(ownerToken);
         if (refreshed) setSbData(refreshed);
         setTimeout(() => setSyncSuccess(false), 3000);
+      } else if (result.claimedButNotSaved) {
+        // Ownership moved but the content write failed: say so instead of
+        // letting the success path hide an unsaved session.
+        setSyncError(
+          lang === 'ar'
+            ? 'نُقلت الجلسة إلى حسابك، لكن لم تُحفظ محتوياتها بعد — أعد المحاولة بأمان.'
+            : 'The session now belongs to your account, but its content was not saved yet — retry safely.'
+        );
       } else {
         setSyncError(
           data?.error === 'supabase-not-configured'
