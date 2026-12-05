@@ -67,8 +67,18 @@ test.describe('SSR RTL, mandatory sign-in gate & responsive layout', () => {
     const failedResources: string[] = [];
 
     page.on('pageerror', (err) => pageErrors.push(err.message));
+    // Chrome logs a console error for every failed resource load, including the
+    // intended 401/503 answers from the auth routes and the auto-requested
+    // favicon. Those are not defects; everything else is.
+    const isExpectedConsoleNoise = (text: string) =>
+      /\/favicon\.ico/i.test(text) ||
+      /Failed to load resource.*\b(401|503)\b/i.test(text) ||
+      /\b(401|503)\b.*\/api\/auth\//i.test(text);
+
     page.on('console', (msg) => {
-      if (msg.type() === 'error') consoleErrors.push(msg.text());
+      if (msg.type() === 'error' && !isExpectedConsoleNoise(msg.text())) {
+        consoleErrors.push(msg.text());
+      }
     });
     page.on('response', (res) => {
       const url = res.url();
@@ -85,8 +95,10 @@ test.describe('SSR RTL, mandatory sign-in gate & responsive layout', () => {
 
     await page.goto('/');
     await expect(page.getByRole('dialog')).toBeVisible();
-    // Let hydration settle and any late-arriving chunk/font request finish.
-    await page.waitForLoadState('networkidle');
+    // A fixed settle window instead of `networkidle`: networkidle is officially
+    // discouraged by Playwright and can time out on any long-polling request,
+    // which would fail this test for a reason unrelated to the gate.
+    await page.waitForTimeout(2000);
 
     // Print what was collected before asserting: when this fails in CI the log
     // must name the offending message, otherwise the failure is undiagnosable
