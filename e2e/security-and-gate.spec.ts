@@ -61,6 +61,42 @@ test.describe('SSR RTL, mandatory sign-in gate & responsive layout', () => {
     await expect(page.getByRole('button', { name: /إيقاف|Stop/ })).toHaveCount(0);
   });
 
+  test('sign-in gate renders with no console errors or failed resources', async ({ page, baseURL }) => {
+    const pageErrors: string[] = [];
+    const consoleErrors: string[] = [];
+    const failedResources: string[] = [];
+
+    page.on('pageerror', (err) => pageErrors.push(err.message));
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') consoleErrors.push(msg.text());
+    });
+    page.on('response', (res) => {
+      const url = res.url();
+      const isSameOrigin = Boolean(baseURL) && url.startsWith(baseURL as string);
+      // 401/503 are the intended fail-closed answers from the auth routes, not
+      // defects; anything else non-OK on our own origin is a broken resource.
+      const expectedFailClosed = res.status() === 401 || res.status() === 503;
+      if (isSameOrigin && !res.ok() && !expectedFailClosed) {
+        failedResources.push(`${res.status()} ${url}`);
+      }
+    });
+
+    await page.goto('/');
+    await expect(page.getByRole('dialog')).toBeVisible();
+    // Let hydration settle and any late-arriving chunk/font request finish.
+    await page.waitForLoadState('networkidle');
+
+    expect(pageErrors, `uncaught errors: ${pageErrors.join(' | ')}`).toEqual([]);
+    expect(consoleErrors, `console errors: ${consoleErrors.join(' | ')}`).toEqual([]);
+    expect(failedResources, `failed resources: ${failedResources.join(' | ')}`).toEqual([]);
+
+    // The gate must be a real, usable surface: a heading, an email field and a
+    // submit control — not an empty shell that merely has role="dialog".
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByRole('textbox').first()).toBeVisible();
+    await expect(dialog.getByRole('button').first()).toBeVisible();
+  });
+
   test('sign-in gate has no horizontal overflow on mobile viewports', async ({ page }, testInfo) => {
     test.skip(!testInfo.project.name.startsWith('mobile'), 'mobile project only');
     await page.goto('/');
