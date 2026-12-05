@@ -1,0 +1,107 @@
+# إعدادات المستودع التي تتطلب صلاحية المالك — `docs/OWNER-SETTINGS.md`
+
+- **الحالة المقاسة (2026-12-05):** `private-vulnerability-reporting.enabled = false` · `topics = []` · `rulesets = []` · `has_discussions = false`.
+- **لماذا هذا الملف موجود:** توكن الجلسة الآلي أعاد `403 Resource not accessible by integration` على كل محاولات التعديل. هذه إعدادات **لا يملكها وكيل**، فصيغت كأوامر جاهزة ينفّذها المالك.
+- **قاعدة الصدق:** كل أمر أدناه مُشتق من أسماء الفحوص الفعلية في هذا المستودع (`gh api .../commits/main/check-runs` ⇒ `analyze (javascript-typescript)`, `e2e`, `verify (24)`, `verify (26)`, `verify /api/health contract`). لا اسم فحص مختلق.
+
+> الترتيب مقصود: **1** يغلق قناة إبلاغ موثّقة لكنها معطّلة، **2** يجعل المستودع قابلًا للاكتشاف، **3** يمنع دفعًا مباشرًا يكسر البوابات.
+
+---
+
+## 1. قناة البلاغات الخاصة (الأهم — `SECURITY.md` يشير إليها وهي معطّلة)
+
+```bash
+gh api -X PUT repos/celiaelazamey-arch/celasay/private-vulnerability-reporting
+gh api repos/celiaelazamey-arch/celasay/private-vulnerability-reporting
+# المتوقع: {"enabled":true}
+```
+
+البديل من الواجهة: **Settings → Security → Code security → Private vulnerability reporting → Enable**.
+بعد التفعيل يصبح مسار «Report a vulnerability» في تبويب `Security` فعّالًا، وهو ما يذكره `SECURITY.md` حاليًا كأنه متاح.
+
+## 2. Topics (اكتشاف؛ لا يغيّر الكود)
+
+```bash
+gh api -X PUT repos/celiaelazamey-arch/celasay/topics \
+  -f names[]=ai-agents -f names[]=nextjs -f names[]=typescript \
+  -f names[]=supabase -f names[]=llm -f names[]=agent-workspace \
+  -f names[]=self-hosted -f names[]=oauth2 -f names[]=vercel \
+  -f names[]=tailwindcss
+```
+
+## 3. Ruleset على `main` (يمنع الدفع المباشر ويجعل الفحوص الخضراء شرطًا)
+
+الأسماء أدناه **مقاسة من آخر تشغيل** على `main`. لاحظ أن `verify` يعمل كمصفوفة، لذا تظهر كـ `verify (24)` و`verify (26)`.
+
+```bash
+cat > /tmp/main-ruleset.json <<'JSON'
+{
+  "name": "main-protection",
+  "target": "branch",
+  "enforcement": "active",
+  "conditions": { "ref_name": { "include": ["~DEFAULT_BRANCH"], "exclude": [] } },
+  "rules": [
+    { "type": "deletion" },
+    { "type": "non_fast_forward" },
+    { "type": "pull_request",
+      "parameters": {
+        "required_approving_review_count": 0,
+        "dismiss_stale_reviews_on_push": true,
+        "require_code_owner_review": false,
+        "require_last_push_approval": false,
+        "required_review_thread_resolution": true
+      }
+    },
+    { "type": "required_status_checks",
+      "parameters": {
+        "strict_required_status_checks_policy": true,
+        "required_status_checks": [
+          { "context": "verify (24)" },
+          { "context": "verify (26)" },
+          { "context": "e2e" },
+          { "context": "analyze (javascript-typescript)" }
+        ]
+      }
+    }
+  ]
+}
+JSON
+gh api -X POST repos/celiaelazamey-arch/celasay/rulesets --input /tmp/main-ruleset.json
+```
+
+بعد التطبيق تحقّق:
+
+```bash
+gh api repos/celiaelazamey-arch/celasay/rulesets --jq '.[].name'
+# المتوقع: main-protection
+```
+
+**تحذير مقصود:** `required_approving_review_count = 0` لأن المستودع يدار بمالك واحد؛ رفعه إلى `1` سيوقف كل PR بلا مراجع ثانٍ. و`strict_required_status_checks_policy = true` يعني أن الفرع يجب أن يكون محدّثًا مع `main` قبل الدمج.
+
+## 4. ما **لا** يُنفَّذ (قرار سابق لا نُعيد فتحه)
+
+| الإعداد | القيمة | السبب |
+|---|---|---|
+| `has_discussions` | يبقى `false` | لا مجتمع حقيقي بعد، ورخصة مخصّصة تجعل المنتدى بلا جمهور |
+| Allow new users to sign up (Supabase) | **يُعطَّل قبل أي ظهور عام** | تسجيل مفتوح = إنفاق مفاتيح LLM الخاصة بالمالك (`AUDIT_2027` P0-3) |
+| Secret Scanning / Dependabot alerts | لم يُتحقَّق من حالتهما (403) | أوامر التحقق في §5 |
+
+## 5. ما لم أستطع قياسه (فجوة في هذا المستند، لا تُخفى)
+
+`gh api` بتوكن الجلسة رجع `403` أيضًا على:
+`/branches/main/protection` · `/vulnerability-alerts` · `/rulesets` (قراءة).
+
+لذا **لا أستطيع تأكيد** إن كان Secret Scanning أو Dependabot alerts مفعّلًا. تحقّق بنفسك:
+
+```bash
+gh api repos/celiaelazamey-arch/celasay/vulnerability-alerts -i | head -3   # 204 = مفعّل، 404 = معطّل
+gh api repos/celiaelazamey-arch/celasay --jq '.security_and_analysis'
+```
+
+## 6. معنى `NOASSERTION` في صفحة المستودع
+
+GitHub يصنّف `LICENSE.md` كـ `license.key = other` و `spdx_id = NOASSERTION`. هذا **صحيح ومقصود**: الملف ترخيص مخصّص (All Rights Reserved) لا نص OSI. لا تحاول «إصلاحه» بإضافة MIT/Apache — الحارس في `tests/repoConsistency.test.ts` سيفشل، لأن ذلك يغيّر قرار المالك لا وسمًا تقنيًا.
+
+## 7. بعد التنفيذ
+
+حدّث §الحالة المقاسة أعلاه في نفس الـ PR الذي يُنفَّذ فيه، أو اتركها للمالك مع تاريخ التنفيذ. **لا تكتب «مفعّل» قبل تشغيل أمر التحقق** — الفحص هو الدليل.
