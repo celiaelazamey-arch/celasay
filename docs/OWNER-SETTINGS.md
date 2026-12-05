@@ -110,6 +110,27 @@ Supabase Dashboard → Authentication → Sign In / Providers → Email → Disa
 
 GitHub يصنّف `LICENSE.md` كـ `license.key = other` و `spdx_id = NOASSERTION`. هذا **صحيح ومقصود**: الملف ترخيص مخصّص (All Rights Reserved) لا نص OSI. لا تحاول «إصلاحه» بإضافة MIT/Apache — الحارس في `tests/repoConsistency.test.ts` سيفشل، لأن ذلك يغيّر قرار المالك لا وسمًا تقنيًا.
 
-## 7. بعد التنفيذ
+## 7. تحقّق بلا تصديق: `npm run verify:owner-settings`
+
+```bash
+npm run verify:owner-settings
+```
+
+قراءة فقط (لا يكتب شيئًا) ويفحص البنود الثلاثة القابلة للقراءة آليًا، ويطبع `PASS` / `FAIL` / `MANUAL` لكل بند مع أمر الإصلاح، ثم:
+
+- `exit 0` ⇒ كل ما يمكن قراءته سليم (ويبقى البند اليدوي لإقرارك).
+- `exit 1` ⇒ المستودع **غير جاهز** لرابط عام.
+
+النتيجة عند كتابة هذا المستند (2026-12-05):
+
+```
+[FAIL] Private vulnerability reporting — {"enabled":false}
+[FAIL] Topics — none set
+[FAIL] Ruleset on default branch — none
+[MANUAL] Supabase self-signup disabled — not verifiable from here
+3 owner setting(s) still missing — the repo is not ready for a public link.
+```
+
+## 8. بعد التنفيذ
 
 حدّث §الحالة المقاسة أعلاه في نفس الـ PR الذي يُنفَّذ فيه، أو اتركها للمالك مع تاريخ التنفيذ. **لا تكتب «مفعّل» قبل تشغيل أمر التحقق** — الفحص هو الدليل.

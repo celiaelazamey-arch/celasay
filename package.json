@@ -14,6 +14,7 @@
     "test:postgres": "node tests/postgres-isolation.mjs",
     "test:all": "vitest run",
     "proof:retry": "node tools/proofRetry.mjs",
+    "verify:owner-settings": "node tools/ownerSettingsCheck.mjs",
     "test:e2e": "playwright test"
   },
   "dependencies": {
