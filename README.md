@@ -48,6 +48,16 @@
 
 ---
 
+## النشر بنقرة واحدة على Vercel
+
+[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fceliaelazamey-arch%2Fcelasay&env=TOKEN_ENCRYPTION_KEY%2CNEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY%2CSUPABASE_SERVICE_ROLE_KEY%2CNEXT_PUBLIC_SUPABASE_URL%2CADMIN_USER_IDS%2CGOOGLE_CLIENT_ID%2CGOOGLE_CLIENT_SECRET%2CGITHUB_CLIENT_ID%2CGITHUB_CLIENT_SECRET%2CNOTION_CLIENT_ID%2CNOTION_CLIENT_SECRET&envDescription=Core%20auth%2Fsync%20secrets%20plus%20optional%20connector%20OAuth%20pairs&project-name=celasay&repository-name=celasay)
+
+- زر واحد ينسخ المستودع إلى مشروع Vercel جديد ويطلب المتغيرات أعلاه ثم يبني وينشر فوراً.
+- **إلزامي للتشغيل:** `TOKEN_ENCRYPTION_KEY` (≥16 حرفاً) + `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` + `SUPABASE_SERVICE_ROLE_KEY`.
+- **أزواج OAuth (اختيارية — تُظهر بطاقات الربط):** `GOOGLE_CLIENT_ID/SECRET` (callback: `/api/connectors/google-drive/callback`)، `GITHUB_CLIENT_ID/SECRET` (callback: `/api/connectors/github/callback`)، `NOTION_CLIENT_ID/SECRET` (callback: `/api/connectors/notion/callback`).
+- بعد النشر: افتح `/api/health` — بتّات `googleDriveConnectorConfigured` / `githubConnectorConfigured` / `notionConnectorConfigured` تعلن بصراحة ما هيَّأته وما لم تهيّئه بعد.
+- النشر الجاري على `celasay.vercel.app` يتم تلقائياً عبر ربط Git (كل دمج إلى `main` = نشر إنتاجي).
+
 ## التشغيل المحلي
 
 يتطلب **Node 24 أو 26** (`engines.node` في `package.json`):
