@@ -1,0 +1,97 @@
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { NextRequest } from 'next/server';
+import { GET as healthGet } from '../src/app/api/health/route';
+import { stubSupabaseAuth, TEST_ACCESS_TOKEN, TEST_USER } from './helpers/authStub';
+
+function deepRequest(token?: string): NextRequest {
+  return new NextRequest('http://localhost/api/health?deep=true', {
+    method: 'GET',
+    headers: {
+      'x-forwarded-for': '10.0.0.5',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+  });
+}
+
+describe('/api/health?deep=true (admin-gated deep probe)', () => {
+  beforeEach(() => {
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY', 'sb_publishable_test');
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://test-project.supabase.co');
+    vi.stubEnv('ADMIN_USER_IDS', '');
+    vi.stubEnv('UPSTASH_REDIS_REST_URL', '');
+    vi.stubEnv('UPSTASH_REDIS_REST_TOKEN', '');
+    vi.stubEnv('KV_REST_API_URL', '');
+    vi.stubEnv('KV_REST_API_TOKEN', '');
+    const authFetch = stubSupabaseAuth('valid');
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        if (url.endsWith('/auth/v1/health')) {
+          return new Response('ok', { status: 200 });
+        }
+        return authFetch(input, init);
+      })
+    );
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  });
+
+  it('keeps the plain liveness probe unauthenticated', async () => {
+    const res = await healthGet(new NextRequest('http://localhost/api/health'));
+    expect(res.status).toBe(200);
+    const data = await res.json();
+    expect(data.ok).toBe(true);
+    expect(data.status).toBe('healthy');
+    expect(data.deep).toBeUndefined();
+  });
+
+  it('rejects unauthenticated deep requests with 401', async () => {
+    const res = await healthGet(deepRequest());
+    expect(res.status).toBe(401);
+  });
+
+  it('rejects non-admin users with 403', async () => {
+    const res = await healthGet(deepRequest(TEST_ACCESS_TOKEN));
+    expect(res.status).toBe(403);
+    const data = await res.json();
+    expect(data.error).toBe('forbidden');
+  });
+
+  it('answers the admin with connectivity states only — no secrets', async () => {
+    vi.stubEnv('ADMIN_USER_IDS', TEST_USER.id);
+    const res = await healthGet(deepRequest(TEST_ACCESS_TOKEN));
+    expect(res.status).toBe(200);
+    const data = await res.json();
+    expect(data.ok).toBe(true);
+    expect(data.deep).toBe(true);
+    expect(data.checks.supabase).toBe('ok');
+    expect(data.checks.redis).toBe('disabled');
+    expect(typeof data.latencyMs).toBe('number');
+    const raw = JSON.stringify(data);
+    expect(raw).not.toContain('sb_publishable_test');
+    expect(raw).not.toContain('test-project.supabase.co');
+    expect(raw).not.toContain('ADMIN_USER_IDS');
+  });
+
+  it('reports supabase error state without leaking details', async () => {
+    vi.stubEnv('ADMIN_USER_IDS', TEST_USER.id);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        if (url.endsWith('/auth/v1/health')) {
+          return new Response('down', { status: 503 });
+        }
+        return stubSupabaseAuth('valid')(input, init);
+      })
+    );
+    const res = await healthGet(deepRequest(TEST_ACCESS_TOKEN));
+    expect(res.status).toBe(200);
+    const data = await res.json();
+    expect(data.checks.supabase).toBe('error');
+  });
+});

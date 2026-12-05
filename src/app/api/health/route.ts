@@ -1,15 +1,106 @@
-import { NextResponse } from 'next/server';
-import { isDistributedRateLimitConfigured } from '@/lib/rateLimit';
+import { NextRequest, NextResponse } from 'next/server';
+import { enforceRateLimit, isDistributedRateLimitConfigured } from '@/lib/rateLimit';
 import { isGoogleDriveConfigured } from '@/lib/googleDriveConnector';
+import { requireUser } from '@/lib/requireAuth';
+import { getRedis, isRedisConfigured } from '@/lib/redis';
 
 export const dynamic = 'force-dynamic';
 
+const DEEP_PROBE_TIMEOUT_MS = 2500;
+
+function isAdminUser(userId: string): boolean {
+  const raw = (process.env.ADMIN_USER_IDS || '').trim();
+  if (!raw) return false;
+  return raw
+    .split(',')
+    .map((id) => id.trim())
+    .filter(Boolean)
+    .includes(userId);
+}
+
+/** Timed Supabase connectivity probe. Returns state only — never URLs or keys. */
+async function probeSupabase(): Promise<'ok' | 'error' | 'unconfigured'> {
+  const url = (process.env.NEXT_PUBLIC_SUPABASE_URL || '').trim();
+  const key = (
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
+    ''
+  ).trim();
+  if (!url || !key) return 'unconfigured';
+  try {
+    const res = await fetch(`${url}/auth/v1/health`, {
+      method: 'GET',
+      headers: { apikey: key },
+      redirect: 'error',
+      cache: 'no-store',
+      signal: AbortSignal.timeout(DEEP_PROBE_TIMEOUT_MS),
+    });
+    return res.ok ? 'ok' : 'error';
+  } catch {
+    return 'error';
+  }
+}
+
+/** Timed Redis (Upstash REST) connectivity probe. State only. */
+async function probeRedis(): Promise<'ok' | 'error' | 'disabled'> {
+  if (!isRedisConfigured()) return 'disabled';
+  const redis = getRedis();
+  if (!redis) return 'disabled';
+  try {
+    const pong = await Promise.race([
+      redis.ping(),
+      new Promise<'timeout'>((resolve) =>
+        setTimeout(() => resolve('timeout'), DEEP_PROBE_TIMEOUT_MS)
+      ),
+    ]);
+    return pong === 'timeout' ? 'error' : 'ok';
+  } catch {
+    return 'error';
+  }
+}
+
 /**
- * Unauthenticated liveness + configuration-readiness probe.
- * Returns booleans / provider names ONLY — never env values or hostnames of
- * private infrastructure.
+ * `?deep=true` — admin-only connectivity probe (ADMIN_USER_IDS gate):
+ * Supabase + Redis reachability and total latency. Booleans / short states
+ * ONLY — never env values, hostnames, or keys. The plain (unauthenticated)
+ * liveness probe below stays unchanged for uptime monitors.
  */
-export async function GET() {
+export async function GET(req: NextRequest) {
+  const started = Date.now();
+  const deep = new URL(req.url).searchParams.get('deep') === 'true';
+
+  if (deep) {
+    const auth = await requireUser(req);
+    if (!auth.ok) return auth.response;
+    const limit = await enforceRateLimit(`health:deep:${auth.user.id}`, 30, 60_000);
+    if (!limit.ok) {
+      return NextResponse.json(
+        { ok: false, error: 'rate-limited', retryAfterSec: limit.retryAfterSec },
+        { status: 429, headers: { 'Retry-After': String(limit.retryAfterSec) } }
+      );
+    }
+    if (!isAdminUser(auth.user.id)) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error: 'forbidden',
+          detail: 'Admin privileges (ADMIN_USER_IDS) are required for ?deep=true.',
+        },
+        { status: 403 }
+      );
+    }
+    const [supabase, redis] = await Promise.all([probeSupabase(), probeRedis()]);
+    return NextResponse.json(
+      {
+        ok: true,
+        deep: true,
+        latencyMs: Date.now() - started,
+        checks: { supabase, redis },
+      },
+      { headers: { 'Cache-Control': 'no-store' } }
+    );
+  }
+
   const providers: string[] = [];
   if ((process.env.OPENAI_API_KEY || '').trim()) providers.push('openai');
   if ((process.env.GEMINI_API_KEY || '').trim()) providers.push('gemini');
