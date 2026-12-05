@@ -1,0 +1,20 @@
+# ملكية حدود الثقة — مُكيَّف من حوكمة `computer_use`.
+# أي تغيير يلامس حدود الثقة أو الأسرار أو العقود يمرّ عبر المالك.
+
+* @celiaelazamey-arch
+
+# الطبقات المشتركة المعتمدة (أمان + عقود): أي تعديل يتطلب مراجعة مالك.
+/src/lib/connectorAuth.ts @celiaelazamey-arch
+/src/lib/userConnectorsStore.ts @celiaelazamey-arch
+/src/lib/tokenEncryption.ts @celiaelazamey-arch
+
+# الموصّلات ومسارات OAuth (حدود ثقة خارجية).
+/src/lib/connectors/ @celiaelazamey-arch
+/src/app/api/connectors/ @celiaelazamey-arch
+
+# المهاجرة = حالة مثابرة بـ RLS (رفض افتراضي).
+/supabase/migrations/ @celiaelazamey-arch
+
+# أدوات التحقق والبوابات.
+/tools/ @celiaelazamey-arch
+/.github/ @celiaelazamey-arch
