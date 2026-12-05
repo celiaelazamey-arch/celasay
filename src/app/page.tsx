@@ -8,6 +8,7 @@ import LeaderboardView from '@/components/LeaderboardView';
 import ConnectorsModal from '@/components/ConnectorsModal';
 import SettingsModal from '@/components/SettingsModal';
 import AuthModal from '@/components/AuthModal';
+import { parseUrlAuthError } from '@/lib/authMessages';
 import { Loader2, MessageSquare, Eye } from 'lucide-react';
 import {
   fetchCookieAuthSession,
@@ -90,10 +91,13 @@ export default function ArenaAgentApp() {
   // False until the stored / callback session has been looked at, so neither
   // the app nor the sign-in screen flashes before we know who the visitor is.
   const [authChecked, setAuthChecked] = useState(false);
+  // Only ever a code, never free text: this value originates in a URL, so the
+  // dialog must not be able to display a sentence chosen by the link sender.
   const [authError, setAuthError] = useState<string | null>(null);
   // Set when /api/auth/session answered 503: sign-in itself is unavailable, so
   // showing a normal form would invite the visitor into a door that cannot open.
   const [authUnavailable, setAuthUnavailable] = useState(false);
+  const [authNotConfigured, setAuthNotConfigured] = useState(false);
   const [apiSettings, setApiSettings] = useState<ApiSettings>({
     provider: 'auto',
     apiKey: '',
@@ -142,7 +146,9 @@ export default function ArenaAgentApp() {
           '',
           window.location.pathname + (nextQs ? `?${nextQs}` : '') + window.location.hash
         );
-        setAuthError(authErrorParam.slice(0, 300));
+        // Allowlisted codes only. A forged `?auth_error=` sentence collapses to
+        // a fixed generic message instead of being rendered verbatim.
+        setAuthError(parseUrlAuthError(authErrorParam));
         setAuthModalOpen(true);
       }
 
@@ -183,6 +189,7 @@ export default function ArenaAgentApp() {
       const result = await fetchCookieAuthSession();
       if (result.unavailable) {
         setAuthUnavailable(true);
+        setAuthNotConfigured(Boolean(result.notConfigured));
       }
       if (result.user) {
         applyAuthUser(result.user);
@@ -817,6 +824,7 @@ export default function ArenaAgentApp() {
           user={null}
           externalError={authError}
           unavailable={authUnavailable}
+          notConfigured={authNotConfigured}
           onToggleLang={() => setLang((l) => (l === 'ar' ? 'en' : 'ar'))}
           onClose={() => setAuthError(null)}
           onAuthChange={(next) => {
@@ -1046,6 +1054,7 @@ export default function ArenaAgentApp() {
         user={authUser}
         externalError={authError}
         unavailable={authUnavailable}
+        notConfigured={authNotConfigured}
         onClose={() => {
           setAuthModalOpen(false);
           setAuthError(null);
