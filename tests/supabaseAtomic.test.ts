@@ -16,7 +16,7 @@ const invoke = async (action: string, token: string, id: string, messages: unkno
 beforeAll(async () => {
   db = new PGlite();
   await db.exec('create role anon; create role authenticated; create role service_role; create schema auth; create table auth.users (id uuid primary key);');
-  for (const file of ['20261203000000_init_schema.sql', '20261203000001_add_user_id_auth.sql', '20261204000000_atomic_session_sync.sql', '20261205000000_message_ordering.sql', '20261206000000_user_connectors.sql']) {
+  for (const file of ['20261203000000_init_schema.sql', '20261203000001_add_user_id_auth.sql', '20261204000000_atomic_session_sync.sql', '20261205000000_message_ordering.sql', '20261206000000_user_connectors.sql', '20261207000000_claim_idempotency.sql']) {
     await db.exec(readFileSync(`supabase/migrations/${file}`, 'utf8'));
   }
 });
@@ -66,11 +66,21 @@ describe('atomic database isolation', () => {
     expect(result.rows).toHaveLength(0);
   });
   it('does not grant RPC execution to anonymous or authenticated roles', async () => {
+    // Current signature since 20261207000000_claim_idempotency.sql (last arg defaulted).
+    const sig = 'public.sync_owned_session(text,uuid,text,jsonb,jsonb,jsonb,boolean,text)';
     const r = await db.query<{ anon: boolean; authenticated: boolean; service: boolean }>(`select
-      has_function_privilege('anon', 'public.sync_owned_session(text,uuid,text,jsonb,jsonb,jsonb,boolean)', 'execute') as anon,
-      has_function_privilege('authenticated', 'public.sync_owned_session(text,uuid,text,jsonb,jsonb,jsonb,boolean)', 'execute') as authenticated,
-      has_function_privilege('service_role', 'public.sync_owned_session(text,uuid,text,jsonb,jsonb,jsonb,boolean)', 'execute') as service`);
+      has_function_privilege('anon', '${sig}', 'execute') as anon,
+      has_function_privilege('authenticated', '${sig}', 'execute') as authenticated,
+      has_function_privilege('service_role', '${sig}', 'execute') as service`);
     expect(r.rows[0]).toEqual({ anon: false, authenticated: false, service: true });
+  });
+
+  it('exposes exactly one sync_owned_session overload (no ambiguous 7-arg call)', async () => {
+    const r = await db.query<{ n: number }>(
+      "select count(*)::int as n from pg_proc p join pg_namespace ns on ns.oid = p.pronamespace " +
+        "where ns.nspname = 'public' and p.proname = 'sync_owned_session'"
+    );
+    expect(r.rows[0].n).toBe(1);
   });
   it('preserves deterministic message order across batch syncs with identical created_at', async () => {
     const batch = [
