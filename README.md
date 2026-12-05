@@ -7,6 +7,8 @@
 
 **Live:** https://celasay.vercel.app — sign-in is mandatory (private workspace).
 
+**Evaluating this repo?** Start with [`docs/compliance/README.md`](docs/compliance/README.md): claim → file → reproduction command → limit, plus `npm run proof:retry`. Licensing: [`LICENSE.md`](LICENSE.md) §3.
+
 ```bash
 git clone https://github.com/celiaelazamey-arch/celasay && cd celasay && npm ci && npm run dev
 ```

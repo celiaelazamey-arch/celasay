@@ -76,6 +76,11 @@ describe('Community & security surfaces', () => {
     expect(readme).toContain('npm ci && npm run dev');
     // No longer "unlicensed": there is a real notice, and it is not open source.
     expect(readme).toContain('LICENSE.md');
+    // A visitor must reach the evidence pack from the first screen.
+    expect(readme).toContain('docs/compliance/README.md');
+    // And the repo must never describe itself as open source (it is not).
+    expect(readme.toLowerCase()).not.toContain('open-source');
+    expect(readme.toLowerCase()).not.toContain('open source for');
     expect(readme).toContain('all rights reserved');
     expect(readme).not.toContain('no license file');
 
