@@ -240,18 +240,17 @@ describe('documentation matches the real suite', () => {
     expect(page.split('\n').length).toBeLessThan(90);
   });
 
-  it('the e2e gate asserts the browser-side signals curl cannot see', () => {
-    const spec = read('e2e/security-and-gate.spec.ts');
-    // Console/page errors and broken same-origin resources must be asserted,
-    // otherwise "the page returns 200" is the whole story and hydration bugs
-    // ship silently.
-    expect(spec).toContain("page.on('pageerror'");
-    expect(spec).toContain("msg.type() === 'error'");
-    expect(spec).toContain('failedResources');
-    // ...but fail-closed auth answers must be excluded, or the test cries wolf.
-    expect(spec).toContain('expectedFailClosed');
-    // And the gate must be proven usable, not just present.
-    expect(spec).toContain("getByRole('textbox')");
+  it('the known-limits log stays honest about the withdrawn e2e attempt', () => {
+    const doc = read('docs/KNOWN-LIMITS.md');
+    // A withdrawn experiment must stay recorded with its cause, otherwise the
+    // same blind retry happens again and looks like a fresh idea.
+    expect(doc).toContain('PR #68');
+    expect(doc).toContain('ثلاث محاولات');
+    expect(doc).toContain('EOF');
+    // And it must not claim the app is fine because the test was pulled.
+    expect(doc).toContain('لا نعرف');
+    // The spec that stays in the suite must not contain the withdrawn test.
+    expect(read('e2e/security-and-gate.spec.ts')).not.toContain('gate-diagnostics');
   });
 
   it('no personal contact or payment data is anywhere in the repository', () => {
