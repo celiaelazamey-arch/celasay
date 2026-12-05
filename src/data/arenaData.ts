@@ -320,7 +320,7 @@ export function createInitialWorkspaceFiles(): WorkspaceFile[] {
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Celasay Workspace · Live Preview</title>
+  <title>celasay.pro Workspace · Live Preview</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -335,8 +335,8 @@ export function createInitialWorkspaceFiles(): WorkspaceFile[] {
     </header>
 
     <main class="hero">
-      <div class="badge">Arena Autonomous Workspace · مساحة العمل المستقلة</div>
-      <h1>مرحباً بك في بيئة البناء الحية لمشروع <span>Celasay</span></h1>
+      <div class="badge">celasay.pro Autonomous Workspace · مساحة العمل المستقلة</div>
+      <h1>مرحباً بك في بيئة البناء الحية لمشروع <span>celasay.pro</span></h1>
       <p>
         اكتب أي طلب للوكيل الذكي في المحادثة (مثل بناء لوحة تحكم، متجر إلكتروني، صفحة هبوط، أو تنظيم ملفاتك) وسيقوم بكتابة الكود وتحديث هذه المعاينة فوراً.
       </p>
@@ -552,7 +552,7 @@ if (themeBtn) {
   });
 }`;
 
-  const readmeMd = `# Celasay Arena Agent
+  const readmeMd = `# celasay.pro · Arena Agent
 
 نسخة متكاملة من **Arena Agent Mode** متزامنة مع المستودع \`celiaelazamey-arch/celasay\`.
 

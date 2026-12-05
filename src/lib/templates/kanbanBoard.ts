@@ -6,7 +6,7 @@ export function buildKanbanTemplates(): PreviewTemplates {
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="UTF-8" />
-  <title>Linear-Style Kanban · Celasay</title>
+  <title>Linear-Style Kanban · celasay.pro</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
