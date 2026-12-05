@@ -127,14 +127,14 @@ npm run build        # بناء إنتاجي (Next 16 Turbopack)
 npm run start        # تشغيل البناء الإنتاجي
 npm run lint         # ESLint 10 flat config + قواعد React 19
 npm run typecheck    # tsc --noEmit (TypeScript 6.0)
-npm test             # Vitest 5.1 — 303 اختباراً في 31 ملفاً (تشمل PGlite لترحيلات Postgres والـ RPC الذرية)
+npm test             # Vitest 5.1 — 312 اختباراً في 32 ملفاً (تشمل PGlite لترحيلات Postgres والـ RPC الذرية)
 npm run test:e2e     # Playwright (Chromium سطح مكتب + جوال): ترويسات الأمان، بوابة الدخول، احتواء XSS في المعاينة
 npm run test:postgres # اختياري: عزل Postgres حقيقي محلي (يتطلب POSTGRES_BIN)
 python3 tools/verify_real.py  # سحر بايثون: تحقق «الحقيقي 100%» — يشغّل كل الفحوصات فعلياً ويبني بطاقة + قراراً
 ```
 
 **CI** (`.github/workflows/ci.yml`):
-- مهمة `verify` على مصفوفة **Node 24 و26**: `npm ci` → `npm audit --audit-level=high` (حالياً **0 ثغرات**) → lint → typecheck → 303 اختباراً → بناء إنتاجي بدون تمرير مفاتيح LLM لعملية البناء.
+- مهمة `verify` على مصفوفة **Node 24 و26**: `npm ci` → `npm audit --audit-level=high` (حالياً **0 ثغرات**) → lint → typecheck → 312 اختباراً → بناء إنتاجي بدون تمرير مفاتيح LLM لعملية البناء.
 - مهمة `e2e` على Node 24: تثبيت Chromium وتشغيل اختبارات Playwright.
 
 ---

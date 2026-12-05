@@ -182,7 +182,7 @@ describe('.env.example completeness', () => {
 describe('documentation matches the real suite', () => {
   it('README states the current test count and file count', () => {
     const readme = read('README.md');
-    expect(readme).toContain('303 اختباراً في 31 ملفاً');
+    expect(readme).toContain('312 اختباراً في 32 ملفاً');
     expect(readme).not.toContain('159 اختباراً');
   });
 
@@ -196,7 +196,35 @@ describe('documentation matches the real suite', () => {
   });
 
   it('PR template does not pin a stale test floor', () => {
-    expect(read('.github/PULL_REQUEST_TEMPLATE.md')).toContain('303');
+    expect(read('.github/PULL_REQUEST_TEMPLATE.md')).toContain('312');
+  });
+});
+
+describe('unified connector status contract (F8)', () => {
+  const connectors = ['dropbox', 'notion', 'github', 'linear', 'google-drive'];
+
+  it('every OAuth connector exposes GET .../status', () => {
+    for (const name of connectors) {
+      expect(existsSync(`src/app/api/connectors/${name}/status/route.ts`)).toBe(true);
+    }
+  });
+
+  it('google-drive status emits the same contract keys as dropbox', () => {
+    const keysOf = (file: string) => {
+      const src = read(file);
+      return ['ok', 'configured', 'connected', 'scope', 'accountEmail', 'updatedAt'].filter((k) =>
+        new RegExp(`\\b${k}:`).test(src)
+      );
+    };
+    const drive = keysOf('src/app/api/connectors/google-drive/status/route.ts');
+    const dropbox = keysOf('src/app/api/connectors/dropbox/status/route.ts');
+    expect(drive).toEqual(dropbox);
+  });
+
+  it('the modal reads the unified status route instead of only the legacy one', () => {
+    expect(read('src/components/ConnectorsModal.tsx')).toContain(
+      '/api/connectors/google-drive/status'
+    );
   });
 });
 

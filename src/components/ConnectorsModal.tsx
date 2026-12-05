@@ -197,10 +197,17 @@ export default function ConnectorsModal({
       });
     }
 
-    fetch('/api/connectors/google-drive?listFiles=1', { cache: 'no-store' })
+    // F8 — unified connector contract for the status half (configured/connected/
+    // identity). File listing stays on the legacy route, merged into one shape.
+    fetch('/api/connectors/google-drive/status', { cache: 'no-store' })
       .then((r) => r.json())
-      .then((d: GoogleDriveData) => {
-        if (!cancelled) setDriveData(d);
+      .then((status: GoogleDriveData) => {
+        if (!cancelled) setDriveData((prev) => ({ ...(prev || {}), ...status }));
+        return fetch('/api/connectors/google-drive?listFiles=1', { cache: 'no-store' })
+          .then((r) => r.json())
+          .then((files: GoogleDriveData) => {
+            if (!cancelled) setDriveData((prev) => ({ ...(prev || {}), ...files }));
+          });
       })
       .catch(() => null);
 
