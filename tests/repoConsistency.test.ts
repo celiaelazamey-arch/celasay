@@ -214,7 +214,7 @@ describe('.env.example completeness', () => {
 describe('documentation matches the real suite', () => {
   it('README states the current test count and file count', () => {
     const readme = read('README.md');
-    expect(readme).toContain('341 اختباراً في 33 ملفاً');
+    expect(readme).toContain('342 اختباراً في 33 ملفاً');
     expect(readme).not.toContain('159 اختباراً');
   });
 
@@ -229,7 +229,7 @@ describe('documentation matches the real suite', () => {
 
   it('one-pager quotes the measured numbers, not stale ones', () => {
     const page = read('docs/ONE-PAGER.md');
-    expect(page).toContain('341 / 341');
+    expect(page).toContain('342 / 342');
     expect(page).toContain('8');
     expect(page).not.toContain('275');
     // Honesty: the unproven end-to-end retry path must stay stated.
@@ -238,6 +238,19 @@ describe('documentation matches the real suite', () => {
     expect(page).toContain('sync` يبقى خارج نطاق idempotency');
     // The one-pager must stay one page, not become a brochure.
     expect(page.split('\n').length).toBeLessThan(90);
+  });
+
+  it('the known-limits log stays honest about the withdrawn e2e attempt', () => {
+    const doc = read('docs/KNOWN-LIMITS.md');
+    // A withdrawn experiment must stay recorded with its cause, otherwise the
+    // same blind retry happens again and looks like a fresh idea.
+    expect(doc).toContain('PR #68');
+    expect(doc).toContain('ثلاث محاولات');
+    expect(doc).toContain('EOF');
+    // And it must not claim the app is fine because the test was pulled.
+    expect(doc).toContain('لا نعرف');
+    // The spec that stays in the suite must not contain the withdrawn test.
+    expect(read('e2e/security-and-gate.spec.ts')).not.toContain('gate-diagnostics');
   });
 
   it('no personal contact or payment data is anywhere in the repository', () => {
@@ -353,7 +366,7 @@ describe('documentation matches the real suite', () => {
   });
 
   it('PR template does not pin a stale test floor', () => {
-    expect(read('.github/PULL_REQUEST_TEMPLATE.md')).toContain('341');
+    expect(read('.github/PULL_REQUEST_TEMPLATE.md')).toContain('342');
   });
 });
 
