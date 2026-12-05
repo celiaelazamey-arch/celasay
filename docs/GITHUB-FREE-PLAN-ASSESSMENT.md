@@ -32,7 +32,8 @@
 | 2 | **`concurrency` في `ci.yml`** | دفعان متتاليان على الفرع نفسه: يُلغى الأول بدل تراكمه — وقت انتظار أقصر على كل PR. |
 | 3 | **`e2e` على PRs + `main` فقط** | أكبر وظيفة (بناء + Chromium ≈ 46s) لم تعد تعمل عند كل دفع لفرع جانبي. |
 | 4 | **`.devcontainer/devcontainer.json`** | بيئة كاملة (Node 24 + gh CLI + Playwright extension) من المتصفح؛ `postCreateCommand: npm ci`، منافذ 3000/3100، **بلا أي سر داخل الملف**. |
-| 5 | **حُرّاس في `tests/repoConsistency.test.ts`** (+6 اختبارات) | يمنع الانحدار: `concurrency` موجود، e2e لا يعمل على فروخ عادية، الكاش محفوظ، CodeQL مثبّت بـ SHA، والـ devcontainer بلا أسرار. |
+| 5 | **`vercel.json` → `git.deploymentEnabled: { main: true }`** | **إصلاح فشل حقيقي مُلاحَظ:** حصة بناء Vercel استُهلكت (`build-rate-limit`). الآن صفر بناء لغير `main`. |
+| 6 | **حُرّاس في `tests/repoConsistency.test.ts`** (+7 اختبارات) | يمنع الانحدار: `concurrency`، نطاق e2e، الكاش، CodeQL بـ SHA، سياسة نشر Vercel، والـ devcontainer بلا أسرار. |
 
 ---
 
@@ -47,8 +48,44 @@
 | **فرع يتيم لتخزين البيانات** | مخرجات التشغيل الحقيقية في Supabase؛ ومخرجات الأدوات (`tools/evidence/`) صغيرة (KB) ومقصود أنها في Git للتدقيق. فرع يتيم = تعقيد بلا فائدة. |
 | **`paths-ignore: ['**.md','docs/**']`** | **مُجرَّب ذهنيًا وقد يفشل هنا:** مراجعة `f52d7cf` نفسه كانت تغيير **docs فقط** بعد `43165e0`، وسلسلة «التكافؤ البنيوي» في `docs/real-verification` تعتمد على أن CI يمرّ على تلك الالتزامات. كما أن بعض التقارير تحرسها `tests/repoConsistency.test.ts` ⇒ تخطّيها يُخفي انحدار توثيق حقيقيًا (حدث فعلًا في هذه الجولة: 159→275). |
 | **GitHub Models API** | الكتالوج الحالي `gpt-6-luna` / `gemini-3.6-flash` / `claude-sonnet-*-4-6/5-5` موصول بمزوّدين حقيقيين ومثبت في `/api/health`; إضافة مزوّد رابع يحتاج قرارًا ومفاتيح (مؤجَّل صراحة في `developer-rules-and-architecture.md`). |
-| **`vercel deploy --prebuilt`** | يوفّر دقائق **Vercel** لا دقائق GitHub؛ يضيف خطوة سرية (`VERCEL_TOKEN`) ومسار نشر ثانٍ موازٍ لتكامل Git. الأثر الفعلي اليوم = صفر (حصة Vercel المجانية كافية). مؤجَّل حتى يظهر ضغط حقيقي. |
+| **`vercel deploy --prebuilt`** | مؤجَّل: يضيف توكنًا سريًا ومسار نشر ثانٍ موازٍ لتكامل Git. **البديل الأبسط الذي نُفِّذ:** `git.deploymentEnabled` في `vercel.json` (أدناه) — يوقف البناء لكل فرع وكل دفعة داخل PR، ويبقي الإنتاج على `main` فقط. |
 | **Copilot Free / Student Pack** | إعداد حسابي شخصي، لا ملف في المستودع — لا شيء أستطيع تنفيذه هنا. |
+
+---
+
+## 3.1 اكتشاف حقيقي أثناء هذه الجولة — حصة بناء Vercel استُهلكت
+
+على PR #50 نفسه، ظهر أن فحصَي Vercel فشلا:
+
+```
+Vercel – celasay        fail   → …?upgradeToPro=build-rate-limit
+Vercel – celasay-m63k   fail   → …?upgradeToPro=build-rate-limit
+```
+
+**هذا ليس عيبًا في الشجرة:** كل مهام GitHub Actions كانت خضراء (verify 24/26 · e2e ·
+CodeQL). الفشل من **حصة بناء Vercel المجانية** التي استُهلكت بكثرة البناء لكل دفعة
+داخل كل PR على هذا الفرع الطويل.
+
+**الإصلاح المُطبَّق — `vercel.json`:**
+
+```json
+{
+  "git": {
+    "deploymentEnabled": { "main": true }
+  }
+}
+```
+
+معناه: **صفر بناء Vercel** لأي فرع آخر أو أي دفعة داخل PR؛ الإنتاج يُبنى مرة واحدة عند
+الدمج إلى `main`. أثر مباشر: تُستعاد الحصة، ويتوقف «الفشل الأحمر» الذي لا علاقة له
+بجودة الكود.
+
+**ما تفقده:** روابط المعاينة (Preview URLs) لكل PR. مقابل ذلك: `npm run build` يعمل
+كاملًا في CI على كل PR، و`e2e` يشغّل بناءً إنتاجيًا حقيقيًا — أي أن البناء مُتحقَّق منه
+فعليًا بلا حاجة إلى Vercel.
+
+**شرط رجوع المعاينات:** رفع الحد (Vercel Pro) أو تضييق التفعيل لمسارات محددة عند وجود
+حاجة حقيقية لمراجعة بصرية.
 
 ---
 
@@ -71,9 +108,10 @@
 |---|---|
 | `npm run lint` | ✅ 0 أخطاء |
 | `npx tsc --noEmit` | ✅ 0 أخطاء |
-| `npm test` | ✅ **281/281** في 30 ملفًا (275 + 6 حرّاس جدد) |
+| `npm test` | ✅ **282/282** في 30 ملفًا (275 + 7 حرّاس جدد) |
 | `npm run build` | ✅ Next 16.5 Turbopack |
 | `npm audit --audit-level=high` | ✅ 0 ثغرات |
-| `codeql.yml` | ▶️ يُنفَّذ أول مرة على PR #50 (لا يمكن تشغيله محليًا بلا محرّك CodeQL) |
+| `codeql.yml` | ✅ **نُفِّذ على PR #50 ونجح** — `analyze (javascript-typescript)` pass (1m2s) |
+| Vercel | ⚠️ يفشل بـ `build-rate-limit` (حصة، ليس كودًا) — أُصلح جذريًا بـ `deploymentEnabled` |
 
 **حدّ موثّق:** CodeQL لا يعمل محليًا في هذه البيئة (لا محرّك/شبكة)؛ التحقق الفعلي هو تشغيله في CI على هذا الـ PR.

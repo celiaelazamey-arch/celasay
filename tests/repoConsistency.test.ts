@@ -68,6 +68,19 @@ describe('Actions quota hygiene', () => {
   });
 });
 
+describe('Vercel build-quota guard', () => {
+  it('disables preview deployments and keeps production on main only', () => {
+    const cfg = JSON.parse(read('vercel.json')) as {
+      git?: { deploymentEnabled?: Record<string, boolean> };
+    };
+    const enabled = cfg.git?.deploymentEnabled;
+    expect(enabled).toBeTruthy();
+    expect(enabled?.main).toBe(true);
+    // Anything not listed stays disabled — no per-branch preview builds.
+    expect(Object.keys(enabled ?? {})).toEqual(['main']);
+  });
+});
+
 describe('.devcontainer', () => {
   it('declares the engines.node major and never carries secrets', () => {
     const src = read('.devcontainer/devcontainer.json');
@@ -108,7 +121,7 @@ describe('.env.example completeness', () => {
 describe('documentation matches the real suite', () => {
   it('README states the current test count and file count', () => {
     const readme = read('README.md');
-    expect(readme).toContain('281 اختباراً في 30 ملفاً');
+    expect(readme).toContain('282 اختباراً في 30 ملفاً');
     expect(readme).not.toContain('159 اختباراً');
   });
 
@@ -122,7 +135,7 @@ describe('documentation matches the real suite', () => {
   });
 
   it('PR template does not pin a stale test floor', () => {
-    expect(read('.github/PULL_REQUEST_TEMPLATE.md')).toContain('281');
+    expect(read('.github/PULL_REQUEST_TEMPLATE.md')).toContain('282');
   });
 });
 
