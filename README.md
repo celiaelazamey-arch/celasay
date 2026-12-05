@@ -23,6 +23,7 @@
 | **Notion** | ✅ حقيقي (OAuth 2.0) — غير مهيأ بعد | مسار موحّد كامل (`status/connect/callback/disconnect`) مع تخزين مشفَّر في `user_connectors`؛ يتطلب `NOTION_CLIENT_ID`/`NOTION_CLIENT_SECRET` في Production — وحتىها يعرض «غير مهيأ» بصدق |
 | **حساب GitHub (OAuth)** | ✅ حقيقي (OAuth — هوية فقط) — غير مهيأ بعد | ربط الحساب بنطاقَي `read:user user:email` فقط؛ رموز غير منتهية تُخزَّن مشفَّرة مع **إبطال فعلي عند الفصل**؛ يتطلب `GITHUB_CLIENT_ID`/`GITHUB_CLIENT_SECRET` |
 | **Linear (OAuth + PKCE)** | ✅ حقيقي (OAuth2 + PKCE S256) — غير مهيأ بعد | نطاق `read` فقط؛ زوج مُدوَّر (وصول 24 ساعة + تجديد 30 يوماً) بتشفير كامل وإبطال فعلي للزوج عند الفصل؛ يتطلب `LINEAR_CLIENT_ID`/`LINEAR_CLIENT_SECRET` |
+| **Dropbox (OAuth + PKCE)** | ✅ حقيقي (OAuth2 + PKCE S256) — غير مهيأ بعد | نطاق `account_info.read` فقط؛ `token_access_type=offline` بزوج مُدوَّر مشفَّر وإبطال فعلي للزوج عند الفصل (`/2/auth/token/revoke`)؛ يتطلب `DROPBOX_CLIENT_ID`/`DROPBOX_CLIENT_SECRET` |
 | **المعاينة الحية** | ✅ حقيقي (HTML/CSS/JS) | تغليف الملفات في iframe بـ `sandbox="allow-scripts"` (بدون `allow-same-origin`) وCSP صارمة تمنع كل الشبكات (`connect-src 'none'`). ملفات `.tsx/.ts` بدون `index.html` تعرض إشعاراً صادقاً بأنها تحتاج Bundler |
 | محرك الوكيل **المدمج (`builtin`)** | ⚠️ توضيحي (Demo) | ردود بقوالب مضمّنة واستدعاءات أدوات محاكاة — **موسومة «محاكاة»**، وأي فشل في الاتصال بالمزوّد الحقيقي يظهر مع سببه أعلى الرد |
 | **لوحة الصدارة** | ⚠️ لقطة ثابتة | بيانات تجريبية موسومة «Static demo snapshot» |
@@ -55,7 +56,7 @@
 
 - زر واحد ينسخ المستودع إلى مشروع Vercel جديد ويطلب المتغيرات أعلاه ثم يبني وينشر فوراً.
 - **إلزامي للتشغيل:** `TOKEN_ENCRYPTION_KEY` (≥16 حرفاً) + `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` + `SUPABASE_SERVICE_ROLE_KEY`.
-- **أزواج OAuth (اختيارية — تُظهر بطاقات الربط):** `GOOGLE_CLIENT_ID/SECRET` (callback: `/api/connectors/google-drive/callback`)، `GITHUB_CLIENT_ID/SECRET` (callback: `/api/connectors/github/callback`)، `NOTION_CLIENT_ID/SECRET` (callback: `/api/connectors/notion/callback`).
+- **أزواج OAuth (اختيارية — تُظهر بطاقات الربط):** `GOOGLE_CLIENT_ID/SECRET` (callback: `/api/connectors/google-drive/callback`)، `GITHUB_CLIENT_ID/SECRET` (callback: `/api/connectors/github/callback`)، `NOTION_CLIENT_ID/SECRET` (callback: `/api/connectors/notion/callback`)، `LINEAR_CLIENT_ID/SECRET` (callback: `/api/connectors/linear/callback`)، `DROPBOX_CLIENT_ID/SECRET` (callback: `/api/connectors/dropbox/callback`).
 - بعد النشر: افتح `/api/health` — بتّات `googleDriveConnectorConfigured` / `githubConnectorConfigured` / `notionConnectorConfigured` تعلن بصراحة ما هيَّأته وما لم تهيّئه بعد.
 - النشر الجاري على `celasay.vercel.app` يتم تلقائياً عبر ربط Git (كل دمج إلى `main` = نشر إنتاجي).
 

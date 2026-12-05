@@ -4,6 +4,7 @@ import { getGoogleDriveConfig, isGoogleDriveConfigured } from '@/lib/googleDrive
 import { getNotionConfig } from '@/lib/notionConnector';
 import { isGitHubConfigured } from '@/lib/connectors/github';
 import { isLinearConfigured } from '@/lib/connectors/linear';
+import { isDropboxConfigured } from '@/lib/connectors/dropbox';
 import { requireUser } from '@/lib/requireAuth';
 import { getRedis, isRedisConfigured } from '@/lib/redis';
 import { isTokenEncryptionConfigured } from '@/lib/tokenEncryption';
@@ -115,6 +116,7 @@ export async function GET(req: NextRequest) {
             notionClientSecret: Boolean(notionCfg.clientSecret),
             githubConfigured: isGitHubConfigured(),
             linearConfigured: isLinearConfigured(),
+            dropboxConfigured: isDropboxConfigured(),
           },
         },
       },
@@ -145,6 +147,7 @@ export async function GET(req: NextRequest) {
         githubConnectorConfigured: isGitHubConfigured(),
         notionConnectorConfigured: getNotionConfig().configured,
         linearConnectorConfigured: isLinearConfigured(),
+        dropboxConnectorConfigured: isDropboxConfigured(),
         liveLlmProviders: providers,
       },
     },
