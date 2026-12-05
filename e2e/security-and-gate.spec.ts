@@ -74,9 +74,11 @@ test.describe('SSR RTL, mandatory sign-in gate & responsive layout', () => {
       const url = res.url();
       const isSameOrigin = Boolean(baseURL) && url.startsWith(baseURL as string);
       // 401/503 are the intended fail-closed answers from the auth routes, not
-      // defects; anything else non-OK on our own origin is a broken resource.
+      // defects. A missing favicon is also not a defect: browsers request it
+      // automatically and the app never advertises one.
       const expectedFailClosed = res.status() === 401 || res.status() === 503;
-      if (isSameOrigin && !res.ok() && !expectedFailClosed) {
+      const isFavicon = /\/favicon\.ico$/i.test(url);
+      if (isSameOrigin && !res.ok() && !expectedFailClosed && !isFavicon) {
         failedResources.push(`${res.status()} ${url}`);
       }
     });
@@ -85,6 +87,13 @@ test.describe('SSR RTL, mandatory sign-in gate & responsive layout', () => {
     await expect(page.getByRole('dialog')).toBeVisible();
     // Let hydration settle and any late-arriving chunk/font request finish.
     await page.waitForLoadState('networkidle');
+
+    // Print what was collected before asserting: when this fails in CI the log
+    // must name the offending message, otherwise the failure is undiagnosable
+    // (which is exactly what happened on the first run of this test).
+    if (pageErrors.length || consoleErrors.length || failedResources.length) {
+      console.log('[gate-diagnostics]', JSON.stringify({ pageErrors, consoleErrors, failedResources }, null, 2));
+    }
 
     expect(pageErrors, `uncaught errors: ${pageErrors.join(' | ')}`).toEqual([]);
     expect(consoleErrors, `console errors: ${consoleErrors.join(' | ')}`).toEqual([]);
