@@ -96,6 +96,7 @@ describe('/api/health?deep=true (admin-gated deep probe)', () => {
       driveConfigured: true,
       notionClientId: true,
       notionClientSecret: true,
+      githubConfigured: false,
     });
     const raw = JSON.stringify(data);
     expect(raw).not.toContain('sb_publishable_test');
@@ -121,6 +122,7 @@ describe('/api/health?deep=true (admin-gated deep probe)', () => {
       driveConfigured: false,
       notionClientId: true,
       notionClientSecret: true,
+      githubConfigured: false,
     });
     const raw = JSON.stringify(data);
     expect(raw).not.toContain('test-google-secret');
