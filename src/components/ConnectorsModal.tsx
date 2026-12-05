@@ -121,6 +121,14 @@ export default function ConnectorsModal({
     updatedAt?: string | null;
   } | null>(null);
   const [notionBusy, setNotionBusy] = useState(false);
+  const [ghOauthData, setGhOauthData] = useState<{
+    ok?: boolean;
+    configured?: boolean;
+    connected?: boolean;
+    accountEmail?: string | null;
+    updatedAt?: string | null;
+  } | null>(null);
+  const [ghOauthBusy, setGhOauthBusy] = useState(false);
   const dialogRef = useRef<HTMLDivElement>(null);
 
   // Accessibility: focus the dialog on open + Escape closes it.
@@ -177,6 +185,13 @@ export default function ConnectorsModal({
       .then((r) => r.json())
       .then((d) => {
         if (!cancelled) setNotionData(d);
+      })
+      .catch(() => null);
+
+    fetch('/api/connectors/github/status', { cache: 'no-store' })
+      .then((r) => r.json())
+      .then((d) => {
+        if (!cancelled) setGhOauthData(d);
       })
       .catch(() => null);
 
@@ -303,6 +318,18 @@ export default function ConnectorsModal({
     }
   };
 
+  const handleDisconnectGitHubOAuth = async () => {
+    setGhOauthBusy(true);
+    try {
+      const res = await fetch('/api/connectors/github/disconnect', { method: 'POST' });
+      if (res.ok) {
+        setGhOauthData((prev) => ({ ...prev, connected: false, accountEmail: null }));
+      }
+    } finally {
+      setGhOauthBusy(false);
+    }
+  };
+
   const supabaseStatus = sbData?.liveReachable
     ? {
         color: 'text-emerald-400',
@@ -342,8 +369,8 @@ export default function ConnectorsModal({
               </h2>
               <p className="text-xs text-zinc-500 dark:text-zinc-400">
                 {lang === 'ar'
-                  ? 'الربط الحي الفعلي: GitHub API وSupabase وVercel وGoogle Drive وNotion — بقية التطبيقات واجهات توضيحية (Demo) وليست متصلة بحساباتك'
-                  : 'Live integrations: GitHub API, Supabase, Vercel, Google Drive & Notion — the remaining apps are illustrative demos, not connected to your accounts'}
+                  ? 'الربط الحي الفعلي: GitHub API وOAuth وSupabase وVercel وGoogle Drive وNotion — بقية التطبيقات واجهات توضيحية (Demo) وليست متصلة بحساباتك'
+                  : 'Live integrations: GitHub API & OAuth, Supabase, Vercel, Google Drive & Notion — the remaining apps are illustrative demos, not connected to your accounts'}
               </p>
             </div>
           </div>
@@ -708,6 +735,78 @@ export default function ConnectorsModal({
                   >
                     <FileText className="w-3.5 h-3.5" />
                     <span>{lang === 'ar' ? 'ربط Notion' : 'Connect Notion'}</span>
+                  </a>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* 2d. GitHub Account Card (unified contract: status/connect/callback/disconnect) */}
+          <div
+            className={`rounded-2xl border p-4 space-y-3 ${
+              ghOauthData?.connected
+                ? 'border-emerald-500/35 bg-emerald-500/[0.05]'
+                : 'border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-[#0f1219]'
+            }`}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div className="space-y-1">
+                <div
+                  className={`flex items-center gap-2 text-xs font-bold ${
+                    ghOauthData?.connected ? 'text-emerald-400' : 'text-zinc-700 dark:text-zinc-200'
+                  }`}
+                >
+                  <GitBranch className="w-3.5 h-3.5" />
+                  <span>
+                    {ghOauthData?.connected
+                      ? lang === 'ar'
+                        ? 'حساب GitHub — متصل'
+                        : 'GitHub account — Connected'
+                      : lang === 'ar'
+                      ? 'حساب GitHub — غير متصل'
+                      : 'GitHub account — Not connected'}
+                  </span>
+                </div>
+                <div className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                  {ghOauthData?.connected
+                    ? ghOauthData.accountEmail || 'GitHub account'
+                    : ghOauthData?.configured === false
+                    ? lang === 'ar'
+                      ? 'غير مهيأ: أضف GITHUB_CLIENT_ID وGITHUB_CLIENT_SECRET إلى متغيرات Production'
+                      : 'Not configured: add GITHUB_CLIENT_ID and GITHUB_CLIENT_SECRET to the Production environment'
+                    : lang === 'ar'
+                    ? 'اربط حسابك (هوية فقط: read:user + user:email) مع تخزين مشفّر وإبطال عند الفصل'
+                    : 'Connect your account (identity only: read:user + user:email) with encrypted storage and revoke-on-disconnect'}
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {ghOauthData?.connected ? (
+                  <button
+                    type="button"
+                    onClick={handleDisconnectGitHubOAuth}
+                    disabled={ghOauthBusy}
+                    className="inline-flex items-center gap-1 px-3 py-2 rounded-xl border border-red-500/40 text-red-400 hover:bg-red-500/10 text-xs font-semibold transition"
+                  >
+                    <Unlink className="w-3.5 h-3.5" />
+                    <span>{lang === 'ar' ? 'فصل' : 'Disconnect'}</span>
+                  </button>
+                ) : ghOauthData?.configured === false ? (
+                  <button
+                    type="button"
+                    disabled
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-zinc-900 dark:bg-zinc-800 disabled:opacity-50 text-white text-xs font-semibold"
+                  >
+                    <GitBranch className="w-3.5 h-3.5" />
+                    <span>{lang === 'ar' ? 'ربط حساب GitHub' : 'Connect GitHub account'}</span>
+                  </button>
+                ) : (
+                  <a
+                    href="/api/connectors/github/connect"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-zinc-900 dark:bg-zinc-800 hover:bg-zinc-700 text-white text-xs font-semibold transition"
+                  >
+                    <GitBranch className="w-3.5 h-3.5" />
+                    <span>{lang === 'ar' ? 'ربط حساب GitHub' : 'Connect GitHub account'}</span>
                   </a>
                 )}
               </div>
