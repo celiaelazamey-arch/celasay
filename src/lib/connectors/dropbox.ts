@@ -230,14 +230,16 @@ export async function deleteDropboxConnectorRecord(userId: string): Promise<bool
     const record = await getDropboxConnectorRecord(userId);
     if (record?.encrypted_access_token && isTokenEncryptionConfigured()) {
       const accessToken = decryptSecret(record.encrypted_access_token);
-      await fetch(REVOKE_URL, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${accessToken}` },
-        body: '',
-        cache: 'no-store',
-        redirect: 'error',
-        signal: AbortSignal.timeout(8_000),
-      }).catch(() => {});
+      if (accessToken) {
+        await fetch(REVOKE_URL, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${accessToken}` },
+          body: '',
+          cache: 'no-store',
+          redirect: 'error',
+          signal: AbortSignal.timeout(8_000),
+        }).catch(() => {});
+      }
     }
   } catch {
     // Best-effort revocation — the local row is authoritative for the UI.
