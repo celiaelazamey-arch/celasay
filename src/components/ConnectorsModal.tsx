@@ -314,8 +314,8 @@ export default function ConnectorsModal({
               </h2>
               <p className="text-xs text-zinc-500 dark:text-zinc-400">
                 {lang === 'ar'
-                  ? 'الربط الحي الفعلي: GitHub API وSupabase وVercel — بقية التطبيقات واجهات توضيحية (Demo) وليست متصلة بحساباتك'
-                  : 'Live integrations: GitHub API, Supabase & Vercel — the remaining apps are illustrative demos, not connected to your accounts'}
+                  ? 'الربط الحي الفعلي: GitHub API وSupabase وVercel وGoogle Drive — بقية التطبيقات واجهات توضيحية (Demo) وليست متصلة بحساباتك'
+                  : 'Live integrations: GitHub API, Supabase, Vercel & Google Drive — the remaining apps are illustrative demos, not connected to your accounts'}
               </p>
             </div>
           </div>
