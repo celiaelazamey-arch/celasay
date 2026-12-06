@@ -119,14 +119,23 @@ function parseArgs(argv) {
   return args;
 }
 
-async function main() {
-  const args = parseArgs(process.argv.slice(2));
+/**
+ * حلقة التحقق نفسها، مفصولة عن CLI لتُقاس مباشرة في الاختبارات (وبدون
+ * عمليّة فرعيّة لا تُحتسب تغطيتها). الحقن عبر deps يجعلها حتميّة تمامًا.
+ * @param {{ url: string, attempts: number, delayMs: number, expectedSha: string, requireSha: boolean }} args
+ * @param {{ fetchImpl?: typeof fetch, sleep?: (ms: number) => Promise<unknown>, log?: (line: string) => void }} [deps]
+ * @returns {Promise<{ ok: boolean, failures: string[], notes: string[] }>}
+ */
+export async function runVerification(args, deps = {}) {
+  const fetchImpl = deps.fetchImpl ?? fetch;
+  const sleep = deps.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms)));
+  const log = deps.log ?? ((line) => console.log(line));
   let last = { ok: false, failures: ['no-attempt'], notes: [] };
 
   for (let attempt = 1; attempt <= args.attempts; attempt += 1) {
     const url = `${args.url}${args.url.includes('?') ? '&' : '?'}cb=${Date.now()}`;
     try {
-      const res = await fetch(url, { cache: 'no-store', redirect: 'error' });
+      const res = await fetchImpl(url, { cache: 'no-store', redirect: 'error' });
       if (!res.ok) {
         last = { ok: false, failures: [`http-${res.status}`], notes: [] };
       } else {
@@ -141,11 +150,17 @@ async function main() {
 
     if (last.ok) break;
     if (attempt < args.attempts) {
-      await new Promise((r) => setTimeout(r, args.delayMs));
+      await sleep(args.delayMs);
     }
   }
 
-  console.log(JSON.stringify({ url: args.url, attempts: args.attempts, ...last }, null, 2));
+  log(JSON.stringify({ url: args.url, attempts: args.attempts, ...last }, null, 2));
+  return last;
+}
+
+async function main() {
+  const args = parseArgs(process.argv.slice(2));
+  const last = await runVerification(args);
   process.exitCode = last.ok ? 0 : 1;
 }
 

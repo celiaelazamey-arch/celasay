@@ -24,7 +24,7 @@
 
 | الإشارة | القيمة | الأمر / الدليل |
 |---|---|---|
-| اختبارات ناجحة | **559 / 559** في 46 ملفًا (+11 `node:test` +39 `unittest`) | `npm test` |
+| اختبارات ناجحة | **573 / 573** في 47 ملفًا (+11 `node:test` +39 `unittest`) | `npm test` |
 | ترحيلات Postgres مختبرة على PGlite | **8** (تشمل idempotency للـ `claim`) | `tests/supabaseAtomic.test.ts` · `tests/claimIdempotency.test.ts` |
 | إعادة محاولة عبر الـ route الحقيقي بلا كتابة مكررة | مثبَتة (النقل محاكى) | `tests/claimRetryThroughRoute.test.ts` |
 | مسارات API محمية بالمصادقة | **27 / 27** (+6 مسارات مصادقة مستثناة صراحةً) | `tools/readinessScore.mjs` |
