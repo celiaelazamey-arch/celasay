@@ -36,12 +36,14 @@ Stack: **Next.js 16.5 (Turbopack) · React 19.3 · TypeScript 6.0 (strict) · Ta
 | ✅ | actions مثبّتة بـ SHA | 100% | `14/14 مرجع في 5 ملف` |
 | ✅ | موصّلات بعقد status موحّد | 5 / 5 | `src/app/api/connectors/*/status/route.ts` |
 | ✅ | حدود موثقة صراحة | 3 / 1 | `docs/real-verification-2026-12-05.md §9` |
-| ✅ | مستندات + SECURITY + CONTRIBUTING | 30 / 10 | `docs/*.md + SECURITY.md + CONTRIBUTING.md` |
+| ✅ | مستندات + SECURITY + CONTRIBUTING | 31 / 10 | `docs/*.md + SECURITY.md + CONTRIBUTING.md` |
 | ✅ | مكوّنات تحمل وسوم صدق صريحة | 3 / 1 | `src/components/*.tsx` |
 
 > Counts declared tests and file-level discipline only. `npm test` remains the source of truth for passing tests (see CI).
 
 <!-- readiness:end -->
+
+**ما بقي غير منفَّذ وخطته التنفيذية:** [`docs/EXECUTION-PLAN.md`](docs/EXECUTION-PLAN.md) — أربع موجات، كل بند بمعيار قبول قابل للتحقق، وما يحتاج المالك مفصول عمّا يُغلق من المستودع.
 
 تقرير الجاهزية التفصيلي قبل الإصلاحات (54/100) وخطة المعالجة: [`docs/AUDIT_2027.md`](docs/AUDIT_2027.md).
 تقارير التحقق الحقيقي: [`docs/real-verification-2026-12-06.md`](docs/real-verification-2026-12-06.md) (الأحدث — 6 ديسمبر 2026) و[`docs/real-verification-2026-12-05.md`](docs/real-verification-2026-12-05.md)، وأداة التحقق الذاتية [`tools/verify_real.py`](tools/verify_real.py).
