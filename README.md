@@ -28,7 +28,7 @@ Stack: **Next.js 16.5 (Turbopack) · React 19.3 · TypeScript 6.0 (strict) · Ta
 
 | | Signal | Measured | Evidence |
 |---|---|---|---|
-| ✅ | اختبارات معلنة (ثابتة بلا حلقات) | 408 / 250 | `38 ملفات في tests/` |
+| ✅ | اختبارات معلنة (ثابتة بلا حلقات) | 422 / 250 | `39 ملفات في tests/` |
 | ✅ | مسارات API محمية بـ requireUser | 100% | `27/27 مسار (+6 سطح مصادقة مستثنى صراحةً)` |
 | ✅ | بوابات CI مفعّلة | 6 / 6 | `.github/workflows/ci.yml` |
 | ✅ | actions مثبّتة بـ SHA | 100% | `14/14 مرجع في 5 ملف` |
@@ -148,7 +148,7 @@ npm run build        # بناء إنتاجي (Next 16 Turbopack)
 npm run start        # تشغيل البناء الإنتاجي
 npm run lint         # ESLint 10 flat config + قواعد React 19
 npm run typecheck    # tsc --noEmit (TypeScript 6.0)
-npm test             # Vitest 5.1 — 445 اختباراً في 38 ملفاً (تشمل PGlite لترحيلات Postgres والـ RPC الذرية)
+npm test             # Vitest 5.1 — 459 اختباراً في 39 ملفاً (تشمل PGlite لترحيلات Postgres والـ RPC الذرية)
 npm run test:coverage # قياس تغطية Vitest (v8) بلا عتبات حاجبة
 npm run test:e2e     # Playwright (Chromium سطح مكتب + جوال): ترويسات الأمان، بوابة الدخول، احتواء XSS في المعاينة
 npm run test:postgres # اختياري: عزل Postgres حقيقي محلي (يتطلب POSTGRES_BIN)
@@ -158,7 +158,7 @@ python3 tools/verify_real.py  # سحر بايثون (v2): تحقق شامل + م
 ```
 
 **CI** (`.github/workflows/ci.yml`):
-- مهمة `verify` على مصفوفة **Node 24 و26**: `npm ci` → `npm audit --audit-level=high` (حالياً **0 ثغرات**) → lint → typecheck → 445 اختباراً → مسح بايثون الثابت + `unittest` → بناء إنتاجي بدون تمرير مفاتيح LLM لعملية البناء.
+- مهمة `verify` على مصفوفة **Node 24 و26**: `npm ci` → `npm audit --audit-level=high` (حالياً **0 ثغرات**) → lint → typecheck → 459 اختباراً → مسح بايثون الثابت + `unittest` → بناء إنتاجي بدون تمرير مفاتيح LLM لعملية البناء.
 - مهمة `e2e` على Node 24: تثبيت Chromium وتشغيل اختبارات Playwright.
 
 ---
