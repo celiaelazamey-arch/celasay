@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { readdirSync, readFileSync } from 'node:fs';
 import { PREVIEW_HANDOFF_CHANNEL, PREVIEW_HANDOFF_KEY } from '../src/lib/previewBundle';
 
 test.describe('Security headers & public health probe', () => {
@@ -123,5 +124,74 @@ test.describe('Isolated /preview-tab XSS & network containment (P0 regression)',
     expect(await frame!.evaluate(() => document.body.dataset.leaked || '')).not.toBe('yes');
     expect(leakedNetworkCall).toBe(false);
     await tab.close();
+  });
+});
+
+/**
+ * سطح موصّلات OAuth: 22 مسارًا تحت /api/connectors.
+ *
+ * القائمة تُشتق من الشجرة نفسها لا من نسخة مكتوبة بيد، فأي مسار جديد يظهر هنا
+ * تلقائيًا ويُفحص. الغرض إثبات أن «العقد الموحّد» ليس وعدًا في التوثيق: كل مسار
+ * يفشل مغلقًا بلا جلسة، وما لا يُصدَّر له GET لا يهرب عبر طريقة أخرى.
+ */
+test.describe('Connector OAuth surface fails closed', () => {
+  const connectorsRoot = 'src/app/api/connectors';
+
+  function routeFiles(dir: string, acc: string[] = []): string[] {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const full = `${dir}/${entry.name}`;
+      if (entry.isDirectory()) routeFiles(full, acc);
+      else if (entry.name === 'route.ts') acc.push(full);
+    }
+    return acc;
+  }
+
+  const routes = routeFiles(connectorsRoot)
+    .map((file) => ({
+      file,
+      path: `/api/${file.replace(/^src\/app\/api\//, '').replace(/\/route\.ts$/, '')}`,
+      source: readFileSync(file, 'utf8'),
+    }))
+    .sort((a, b) => a.path.localeCompare(b.path));
+
+  test('discovers the full connector surface (guards against a silently dropped route)', () => {
+    expect(routes.length).toBe(22);
+    expect(routes.map((r) => r.path)).toContain('/api/connectors/google-drive/status');
+  });
+
+  // مسار يُصدّر POST فقط يردّ على GET بـ405 من الإطار نفسه — وهذا سلوك صحيح
+  // ومُختبَر أدناه؛ لذلك هنا نفحص ما يستجيب لـGET فعلاً.
+  const getRoutes = routes.filter((r) => /\bexport async function GET\b/.test(r.source));
+  const postRoutes = routes.filter((r) => /\bexport async function POST\b/.test(r.source));
+
+  test('every GET connector route rejects an anonymous request and never returns data', async ({ request }) => {
+    for (const route of getRoutes) {
+      const res = await request.get(route.path);
+      expect([401, 503], `GET ${route.path} returned ${res.status()}`).toContain(res.status());
+      const body = await res.json();
+      expect(body.ok, `GET ${route.path} body.ok`).toBe(false);
+      const raw = JSON.stringify(body);
+      expect(raw).not.toMatch(/access_token|refresh_token|sb_secret_|service_role/);
+    }
+  });
+
+  test('POST-only mutations do not leak through GET (405, not a silent 200)', async ({ request }) => {
+    const postOnly = routes.filter(
+      (r) => /\bexport async function POST\b/.test(r.source) && !/\bexport async function GET\b/.test(r.source)
+    );
+    expect(postOnly.length).toBeGreaterThan(0);
+    for (const route of postOnly) {
+      const res = await request.get(route.path);
+      expect(res.status(), `GET ${route.path}`).toBe(405);
+    }
+  });
+
+  test('every POST connector route rejects an anonymous write with the same fail-closed contract', async ({ request }) => {
+    expect(postRoutes.length).toBeGreaterThanOrEqual(4);
+    for (const route of postRoutes) {
+      const res = await request.post(route.path, { data: { connector: 'linear' } });
+      expect([401, 503], `POST ${route.path} returned ${res.status()}`).toContain(res.status());
+      expect((await res.json()).ok).toBe(false);
+    }
   });
 });
