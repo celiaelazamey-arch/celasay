@@ -819,9 +819,9 @@ def build_claims(
                 else ("verified-bounded" if fps.get("health_exposes_commit_sha") else "fail")
             ),
             "bound_note": (
-                "حقل commitSha أُضيف في الشجرة + فحص --expected-sha في post-deploy-verify.yml؛ "
-                "تأكيد التطابق الحرفي حياً يكتمل فور إعادة النشر بعد انتهاء نافذة حدّ Vercel اليومي "
-                "(api-deployments-free-per-day)."
+                "حقل commitSha في الشجرة + فحص --expected-sha في post-deploy-verify.yml؛ التطابق الحرفي "
+                "تأكّد خارج الصندوق (docs/real-verification-2026-12-06.md §3-ب: 10cc109… = رأس main). "
+                "يبقى bounded هنا فقط لأن urllib داخل الصندوق محجوب عن celasay.vercel.app."
             ),
             "evidence": "src/app/api/health/route.ts + tools/postDeployVerify.mjs",
         },

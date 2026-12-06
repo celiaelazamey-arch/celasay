@@ -1,6 +1,8 @@
 # تقرير التحقق والمعالجة — 6 ديسمبر 2026
 
 - **الفرع:** `arena/0e85fd43-celasay` (بدأ من `515969e4` PR #74؛ حُدّث بعد دمج PR #75 `6f7d3277` وPR #76 `14b80564`)
+- **تحديث (2026-12-06، الفرع `arena/56c1ab90-celasay` من `10cc109`):** أُضيفت بوابة تغطية صريحة + تغطية كاملة لبيانات الواجهة، وأُغلق الحدّ **G1** بتأكيد `commitSha` حيّ من خارج الصندوق (§3-ب، §4).
+
 - **نوع المستند:** مرجعي / سجل أدلة
 - **الأدوات:** [`tools/verify_real.py`](../tools/verify_real.py) (v2 — مكتبة بايثون القياسية فقط، بلا تكلفة) + [`tools/evidence/real-verification-2026-12-06.json`](../tools/evidence/real-verification-2026-12-06.json)
 
@@ -26,6 +28,9 @@ python3 tools/verify_real.py --probe-local
 - **تصلّب GitHub Actions:** نقل `steps.probe.outputs.*` إلى `env:` في `sentinel.yml`، رفع `post-deploy-verify.yml` إلى Node 24 مع `--expected-sha "$EXPECTED_SHA" --require-sha` (بوابة إلزامية بعد تفعيل `commitSha` حيًا)، وإضافة `timeout-minutes` وبوابة بايثون السريعة إلى `ci.yml`.
 - **إصلاح `.github/workflows/welcome.yml` (PR #76 — `14b80564`):** إزالة `pull_request_target` (المقيّد افتراضيًا من GitHub على المستودعات العامة — `25/25 startup_failure`) والإبقاء على `issues: [opened]` فقط، تقليص `pull-requests` إلى `read`، وتحديث مدخلات `actions/first-interaction@v3.1.0` إلى `snake_case` (`repo_token`, `issue_message`, `pr_message`). أُثبت حيًا عبر الـ Issue التجريبي المغلق `#77` (تشغيل `47633257686` · `success` خلال `10s` · تعليق `github-actions[bot]` رقم `7455136263`).
 - **تنظيف `tools/readinessScore.mjs` وتزامن التوثيق:** إزالة المتغيرات الميتة، حساب عدد الحدود `R[1-9]` ديناميكيًا، وإصلاح رابط `SECURITY.md` وإشعار الترخيص في `CONTRIBUTING.md`.
+- **بوابة تغطية صريحة (2026-12-06):** عتبات `statements 86 · branches 76 · functions 88 · lines 89` في `vitest.config.mts` + خطوة `Coverage thresholds (no silent regression)` في `ci.yml`. قبلها لم يكن هناك أي حارس انحدار للتغطية — كانت رقمًا يُعرض ولا يمنع شيئًا. القياس المرجعي لحظة التثبيت: `89.04 / 79.6 / 91.16 / 91.91` على 45 ملفًا و555 اختبارًا.
+- **تغطية بيانات الواجهة (`src/data/arenaData.ts`):** كانت `45.45%` statements و`0%` functions (الأسطر 317–566 غير مغطاة)؛ أُضيف `tests/arenaData.test.ts` — **16 اختبارًا** تثبّت عقود الملفات المزروعة (اتساق `index.html` مع `app.js` و`styles.css`، نظافة الفرق، الطوابع الزمنية) واتساق لوحة الصدارة وثنائية نصوص الواجهة وحالة الموصّلات الصادقة → **100%** على كل المقاييس.
+
 
 ## 3. لقطة `/api/health` الحيّة (`2026-12-06T09:29:46.097Z` — بعد PR #76)
 
@@ -33,10 +38,20 @@ python3 tools/verify_real.py --probe-local
 - **مفعّل (`true`):** `authConfigured` · `supabaseSyncConfigured` · `distributedRateLimit` · `vercelApiConfigured` · `googleDriveConnectorConfigured` · `liveLlmProviders: ["openai", "gemini", "openrouter"]`
 - **غير مهيأ بصدق (`false`):** `githubConnectorConfigured` · `notionConnectorConfigured` · `linearConnectorConfigured` · `dropboxConnectorConfigured` *(مفاتيح OAuth غير مضبوطة في Vercel حاليًا)*
 
+### 3-ب. لقطة رأس `main` الحالي (`2026-12-06T15:44:23.529Z` — بعد دمج PR #86)
+
+مصدرها **قراءة خارجية** (`Arena fetch_page`)، لأن `urllib` داخل صندوق العمل لا يستطيع الوصول إلى `celasay.vercel.app` (TLS مغلق) — ولهذا يبقى بند G1 موسومًا `verified-bounded` **داخل الصندوق فقط**، بينما هو مُغلق بالدليل الخارجي هنا.
+
+- `ok: true`, `status: "healthy"`, `commitSha: "10cc109778b2005472f1de72cd107c25bd57b8a7"` = **رأس `main` حرفيًا** (لا تأخّر نشر).
+- **مفعّل (`true`):** `authConfigured` · `supabaseSyncConfigured` · `distributedRateLimit` · `vercelApiConfigured` · `googleDriveConnectorConfigured` · `liveLlmProviders: ["openai", "gemini", "openrouter"]`
+- **غير مهيأ بصدق (`false`):** الموصّلات الأربعة نفسها — لم تتغيّر، ولم يُدّعَ غير ذلك.
+
+
 ## 4. حالة الحدود وإجراءات المالك
 
 | المعرّف | البند | الحالة / الإغلاق |
 |---|---|---|
+| G1 | تطابق `commitSha` الحيّ مع رأس `main` | **مُغلق (2026-12-06):** `/api/health` الحيّ أرجع `10cc109778b2005472f1de72cd107c25bd57b8a7` = رأس `main` بعد PR #86 (قراءة خارجية موثّقة في §3-ب). يبقى الوسم `verified-bounded` **داخل الصندوق** فقط لأن `urllib` محجوب هناك — لا ادّعاء أبعد من ذلك. |
 | R1 | حدّ النشر اليومي في Vercel (`api-deployments-free-per-day`) | **مُغلق (2026-12-06):** أُعيد فتح النافذة ونُشر PR #75 (`6f7d3277`، `08:31:39Z`) وPR #76 (`14b80564`، `09:28:16Z`)، وتحقّق `post-deploy-verify` (`47633223061`) وفحص `/api/health` المباشر من `commitSha`، ثم شُدّد الفحص بـ `--require-sha`. |
 | O2 | فشل بدء `.github/workflows/welcome.yml` (`25/25 startup_failure`) | **مُغلق (PR #76):** أُزيل `pull_request_target` وأُصلحت مدخلات `v3.1.0`؛ نجح التشغيل الحي `47633257686` على Issue `#77` (مغلق `not_planned`). |
 | R2 | الإثبات التشاركي لـ Redis Rate Limit عبر مثيلات متعددة | **محدود:** `distributedRateLimit=true` حيًا وكل 33 مسار API محمي؛ الإثبات السلوكي المتزامن يتطلب جلسة اختبار مصرّح بها. |

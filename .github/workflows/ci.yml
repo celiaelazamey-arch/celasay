@@ -51,6 +51,10 @@ jobs:
       - name: Unit + PGlite atomic RPC tests
         run: npm test
 
+      # حارس التغطية: عتبات صريحة في vitest.config.mts تمنع الانحدار الصامت.
+      - name: Coverage thresholds (no silent regression)
+        run: npm run test:coverage
+
       - name: Readiness block is reproducible (no drift)
         run: |
           node tools/readinessScore.mjs --write README.md
