@@ -372,10 +372,9 @@ describe('ConnectorsModal — read-only actions and notices', () => {
     installFetch();
     const onClearNotice = vi.fn();
     renderModal({ connectorNotice: { kind: 'success', message: 'Saved' }, onClearNotice });
-    // The clear control is a bare "✕" with no accessible name — an a11y gap
-    // worth fixing, but not in a test PR. Reach it through the alert region.
-    const notice = screen.getByRole('status');
-    fireEvent.click(notice.querySelector('button')!);
+    // Named, so it can be reached the way a screen reader reaches it rather
+    // than by hunting for the first button inside the region.
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss notification' }));
     expect(onClearNotice).toHaveBeenCalled();
   });
 });
