@@ -159,8 +159,13 @@ test.describe('Connector OAuth surface fails closed', () => {
     expect(routes.map((r) => r.path)).toContain('/api/connectors/google-drive/status');
   });
 
-  test('every connector route rejects an anonymous request and never returns data', async ({ request }) => {
-    for (const route of routes) {
+  // مسار يُصدّر POST فقط يردّ على GET بـ405 من الإطار نفسه — وهذا سلوك صحيح
+  // ومُختبَر أدناه؛ لذلك هنا نفحص ما يستجيب لـGET فعلاً.
+  const getRoutes = routes.filter((r) => /\bexport async function GET\b/.test(r.source));
+  const postRoutes = routes.filter((r) => /\bexport async function POST\b/.test(r.source));
+
+  test('every GET connector route rejects an anonymous request and never returns data', async ({ request }) => {
+    for (const route of getRoutes) {
       const res = await request.get(route.path);
       expect([401, 503], `GET ${route.path} returned ${res.status()}`).toContain(res.status());
       const body = await res.json();
@@ -181,8 +186,9 @@ test.describe('Connector OAuth surface fails closed', () => {
     }
   });
 
-  test('disconnect endpoints reject anonymous POST with the same fail-closed contract', async ({ request }) => {
-    for (const route of routes.filter((r) => r.path.endsWith('/disconnect'))) {
+  test('every POST connector route rejects an anonymous write with the same fail-closed contract', async ({ request }) => {
+    expect(postRoutes.length).toBeGreaterThanOrEqual(4);
+    for (const route of postRoutes) {
       const res = await request.post(route.path, { data: { connector: 'linear' } });
       expect([401, 503], `POST ${route.path} returned ${res.status()}`).toContain(res.status());
       expect((await res.json()).ok).toBe(false);
