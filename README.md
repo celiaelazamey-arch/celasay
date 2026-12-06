@@ -9,6 +9,8 @@
 
 **Evaluating this repo?** Start with [`docs/compliance/README.md`](docs/compliance/README.md): claim → file → reproduction command → limit, plus `npm run proof:retry`. Licensing: [`LICENSE.md`](LICENSE.md) §3.
 
+**Arabic cell suite (v0.2.0):** deterministic Arabic NLP cells (normalize, rank, intent, spoken numbers) live in [`src/lib/cells/`](src/lib/cells/README.md) with their own README, `LIMITATIONS.md`, and golden-eval gate — pure functions, zero new dependencies, mirrored in stdlib Python under `tools/arabic_*.py`.
+
 ```bash
 git clone https://github.com/celiaelazamey-arch/celasay && cd celasay && npm ci && npm run dev
 ```
@@ -148,7 +150,7 @@ npm run build        # بناء إنتاجي (Next 16 Turbopack)
 npm run start        # تشغيل البناء الإنتاجي
 npm run lint         # ESLint 10 flat config + قواعد React 19
 npm run typecheck    # tsc --noEmit (TypeScript 6.0)
-npm test             # Vitest 5.1 — 539 اختباراً في 44 ملفاً (تشمل PGlite لترحيلات Postgres والـ RPC الذرية)
+npm test             # Vitest 5.1 — 543 اختباراً في 45 ملفاً (تشمل PGlite لترحيلات Postgres والـ RPC الذرية)
 npm run test:coverage # قياس تغطية Vitest (v8) بلا عتبات حاجبة
 npm run test:e2e     # Playwright (Chromium سطح مكتب + جوال): ترويسات الأمان، بوابة الدخول، احتواء XSS في المعاينة
 npm run test:postgres # اختياري: عزل Postgres حقيقي محلي (يتطلب POSTGRES_BIN)
@@ -158,7 +160,7 @@ python3 tools/verify_real.py  # سحر بايثون (v2): تحقق شامل + م
 ```
 
 **CI** (`.github/workflows/ci.yml`):
-- مهمة `verify` على مصفوفة **Node 24 و26**: `npm ci` → `npm audit --audit-level=high` (حالياً **0 ثغرات**) → lint → typecheck → 539 اختباراً → مسح بايثون الثابت + `unittest` → بناء إنتاجي بدون تمرير مفاتيح LLM لعملية البناء.
+- مهمة `verify` على مصفوفة **Node 24 و26**: `npm ci` → `npm audit --audit-level=high` (حالياً **0 ثغرات**) → lint → typecheck → 543 اختباراً → مسح بايثون الثابت + `unittest` → بناء إنتاجي بدون تمرير مفاتيح LLM لعملية البناء.
 - مهمة `e2e` على Node 24: تثبيت Chromium وتشغيل اختبارات Playwright.
 
 ---
