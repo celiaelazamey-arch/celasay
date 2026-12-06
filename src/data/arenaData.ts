@@ -552,9 +552,9 @@ if (themeBtn) {
   });
 }`;
 
-  const readmeMd = `# celasay.pro · Arena Agent
+  const readmeMd = `# celasay.pro · AI Agent
 
-نسخة متكاملة من **Arena Agent Mode** متزامنة مع المستودع \`celiaelazamey-arch/celasay\`.
+نسخة متكاملة من **celasay.pro Agent Mode** متزامنة مع المستودع \`celiaelazamey-arch/celasay\`.
 
 ## المميزات الأساسية
 - وكيل ذكاء اصطناعي مستقل (Agent Mode) مع خطوات التفكير واستدعاء الأدوات.
@@ -607,7 +607,7 @@ export const UI_STRINGS = {
     account: 'الحساب',
     heroTitle: 'اختبر آفاق الذكاء الاصطناعي المستقل',
     heroSubtitle:
-      'نسختك الكاملة من Arena Agent متزامنة مع مستودع celiaelazamey-arch/celasay — خطط، اكتب الكود، اربط تطبيقاتك، وعاين النتائج مباشرة.',
+      'مساحة عمل celasay.pro المستقلة متزامنة مع مستودع celiaelazamey-arch/celasay — خطط، اكتب الكود، اربط تطبيقاتك، وعاين النتائج مباشرة.',
     composerPlaceholder:
       'اطلب من الوكيل بناء تطبيق، تطوير مستودعك، أو تنفيذ مهمة عبر تطبيقاتك المتصلة...',
     send: 'إرسال',
@@ -663,7 +663,7 @@ export const UI_STRINGS = {
     account: 'Account',
     heroTitle: 'Experience the frontier',
     heroSubtitle:
-      'Your complete Arena Agent workspace synced with celiaelazamey-arch/celasay — plan, code, connect your tools, and preview live.',
+      'Your complete celasay.pro Agent workspace synced with celiaelazamey-arch/celasay — plan, code, connect your tools, and preview live.',
     composerPlaceholder:
       'Ask the agent to build an app, improve your repo, or automate tasks across your connected apps...',
     send: 'Send',

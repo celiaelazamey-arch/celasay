@@ -814,9 +814,9 @@ export default function ArenaAgentApp() {
       <div
         role="status"
         aria-busy="true"
-        className="h-dvh w-screen flex items-center justify-center bg-zinc-50 dark:bg-[#0c0e13]"
+        className="h-dvh w-screen flex items-center justify-center auth-dot-surface"
       >
-        <Loader2 className="w-6 h-6 animate-spin text-indigo-500" />
+        <Loader2 className="w-6 h-6 animate-spin text-zinc-400" />
       </div>
     );
   }
@@ -825,7 +825,7 @@ export default function ArenaAgentApp() {
     return (
       <div
         dir={lang === 'ar' ? 'rtl' : 'ltr'}
-        className="h-dvh w-screen bg-zinc-50 dark:bg-[#0c0e13]"
+        className="h-dvh w-screen overflow-x-hidden bg-[#090a0d]"
       >
         <AuthModal
           open

@@ -7,12 +7,12 @@ const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://celasay.vercel.app'
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
-  title: 'celasay.pro · Arena Agent Mode | Autonomous AI Workspace',
+  title: 'celasay.pro · Autonomous AI Workspace',
   description:
     'Complete autonomous AI coding & productivity agent platform synced with celiaelazamey-arch/celasay.',
   applicationName: 'celasay.pro',
   openGraph: {
-    title: 'celasay.pro · Arena Agent Mode',
+    title: 'celasay.pro · Autonomous AI Workspace',
     description: 'Autonomous 2027 AI coding & model-battle workspace.',
     type: 'website',
   },

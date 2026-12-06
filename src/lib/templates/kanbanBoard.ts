@@ -41,7 +41,7 @@ export function buildKanbanTemplates(): PreviewTemplates {
 ];
 let tasks = [
   { id: 1, title: 'مزامنة مستودع celasay مع GitHub', prio: 'عاجل', stage: 'done' },
-  { id: 2, title: 'بناء واجهة Arena Agent المتكاملة', prio: 'عاجل', stage: 'doing' },
+  { id: 2, title: 'بناء واجهة celasay Agent المتكاملة', prio: 'عاجل', stage: 'doing' },
   { id: 3, title: 'ربط جداول Supabase مع النشر على Vercel', prio: 'متوسط', stage: 'todo' },
   { id: 4, title: 'دعم الوضع الليلي والنهاري واللغة العربية', prio: 'تحسين', stage: 'done' }
 ];
