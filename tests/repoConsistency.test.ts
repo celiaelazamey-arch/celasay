@@ -152,6 +152,7 @@ describe('Sentinel workflow policy', () => {
     const src = read('.github/workflows/post-deploy-verify.yml');
     expect(src).toContain('node-version: 24');
     expect(src).toContain('--expected-sha "$EXPECTED_SHA"');
+    expect(src).toContain('--require-sha');
   });
 });
 

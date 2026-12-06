@@ -15,7 +15,7 @@
 | 2 | **`CONTRIBUTING.md`** | يفرض فرز Blocker/Structural/Polish قبل أي كود، ويُدرج البوابات الخمس الحقيقية. يمنع دورة مراجعة كاملة على PR مخالف. |
 | 3 | **`.github/ISSUE_TEMPLATE/bug_report.yml`** | نموذج منظم + تأكيد إلزامي «أزلت الأسرار» + تحويل بلاغات الثغرات إلى القناة الخاصة. |
 | 4 | **`.github/ISSUE_TEMPLATE/config.yml`** | `blank_issues_enabled: false` + روابط: قناة أمنية، دليل المساهمة، و`/api/health` الحي. |
-| 5 | **`.github/workflows/welcome.yml`** | ترحيب بأول مساهمة (`first-interaction@v3.1.0`، SHA مثبّت) — **وفي أول سطر تحويل صريح للبلاغ الأمني بعيدًا عن العلن**. صلاحية `issues/pull-requests: write` على الوظيفة فقط. |
+| 5 | **`.github/workflows/welcome.yml`** | ترحيب بأول مساهمة (`first-interaction@v3.1.0`، SHA مثبّت) — **وفي أول سطر تحويل صريح للبلاغ الأمني بعيدًا عن العلن**. *(تحديث 2026-12-06 · PR #76: حُصر في `issues: opened` فقط وصلاحية `issues: write` + `pull-requests: read` ومدخلات `snake_case`.)* |
 | 6 | **رأس `README.md`** | 5 أسطر بصيغة المشكلة/الحل + أمر تشغيل بسطر واحد + رابط حي + شارتا CI وCodeQL + **إفصاح الترخيص**. |
 | 7 | **حُرّاس `repoConsistency.test.ts`** | يمنع حذف الملفات أعلاه أو كسر تثبيت SHA في `welcome.yml`. |
 
@@ -59,7 +59,7 @@
 | `npm run build` | ✅ Next 16.5 Turbopack |
 | `npm audit --audit-level=high` | ✅ 0 ثغرات |
 | صحة YAML لكل ملفات `.github/**` | ✅ 7/7 عبر `js-yaml` |
-| `welcome.yml` | ▶️ يُنفَّذ عند أول Issue/PR خارجي (لا يمكن تشغيله محليًا) |
+| `welcome.yml` | ✅ أُثبت حيًا على `issues: opened` في 2026-12-06 (PR #76 · run `47633257686` على Issue `#77` المغلق) |
 
 ---
 
