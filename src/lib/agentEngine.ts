@@ -204,10 +204,10 @@ async function readResponseTextWithLimit(res: Response, maxBytes: number): Promi
   }
 }
 
-/** Escapes closing tag lookalikes so untrusted file content cannot break out of delimiters. */
+/** Escapes delimiter lookalikes so untrusted file content cannot break out of delimiters. */
 function escapeWorkspaceDelimiter(text: string): string {
   return text.replace(/<\/?untrusted_workspace_files\s*>/gi, (m) =>
-    m.replace('<', '&lt;').replace('>', '&gt;')
+    m.replace(/</g, '&lt;').replace(/>/g, '&gt;')
   );
 }
 
@@ -328,11 +328,29 @@ ${isolationRule}`;
   return messages;
 }
 
-const EXTERNAL_ASSET_PATTERNS = [
-  /<script\b[^>]*\bsrc\s*=\s*["'](https?:\/\/[^"'\s>]+)["']/gi,
-  /<link\b[^>]*\bhref\s*=\s*["'](https?:\/\/[^"'\s>]+)["']/gi,
-  /\burl\(\s*["']?(https?:\/\/[^"'\s)]+)["']?\s*\)/gi,
-];
+const SCRIPT_SRC_ATTR = /\bsrc\s*=\s*["'](https?:\/\/[^"'\s>]+)["']/i;
+const LINK_HREF_ATTR = /\bhref\s*=\s*["'](https?:\/\/[^"'\s>]+)["']/i;
+const CSS_URL_PATTERN = /\burl\(\s*["']?(https?:\/\/[^"'\s)]+)["']?\s*\)/gi;
+
+function collectTagAttrUrls(html: string, tag: '<script' | '<link', attr: RegExp, out: Set<string>) {
+  const lower = html.toLowerCase();
+  let pos = 0;
+  while (pos < lower.length && out.size < 10) {
+    const start = lower.indexOf(tag, pos);
+    if (start < 0) break;
+    const afterTag = lower[start + tag.length];
+    if (afterTag && !/[\s/>]/.test(afterTag)) {
+      pos = start + tag.length;
+      continue;
+    }
+    const end = html.indexOf('>', start + tag.length);
+    if (end < 0) break;
+    const slice = html.slice(start + tag.length, end);
+    const match = attr.exec(slice);
+    if (match) out.add(match[1].slice(0, 200));
+    pos = end + 1;
+  }
+}
 
 /**
  * Deterministic static checks on generated workspace files before claiming
@@ -357,14 +375,14 @@ export function verifyGeneratedFiles(
 
     if (lang === 'html' || lang === 'css') {
       const found = new Set<string>();
-      for (const pattern of EXTERNAL_ASSET_PATTERNS) {
-        pattern.lastIndex = 0;
-        let match: RegExpExecArray | null;
-        while ((match = pattern.exec(file.content)) !== null) {
-          found.add(match[1].slice(0, 200));
-          if (found.size >= 10) break;
-        }
-        if (found.size >= 10) break;
+      if (lang === 'html') {
+        collectTagAttrUrls(file.content, '<script', SCRIPT_SRC_ATTR, found);
+        collectTagAttrUrls(file.content, '<link', LINK_HREF_ATTR, found);
+      }
+      CSS_URL_PATTERN.lastIndex = 0;
+      let match: RegExpExecArray | null;
+      while (found.size < 10 && (match = CSS_URL_PATTERN.exec(file.content)) !== null) {
+        found.add(match[1].slice(0, 200));
       }
       if (found.size > 0) {
         externalAssetWarnings.push({ path: file.path, urls: [...found] });

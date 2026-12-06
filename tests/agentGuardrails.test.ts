@@ -839,8 +839,8 @@ describe('POST /api/agent route coverage & guardrails', () => {
 
     let secondAborted = false;
     const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
-      const url = String(input);
-      if (url.includes('openai.com')) {
+      const parsed = new URL(String(input));
+      if (parsed.hostname === 'api.openai.com') {
         return Promise.resolve(new Response('down', { status: 500 }));
       }
       return new Promise<Response>((_, reject) => {
