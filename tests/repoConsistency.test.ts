@@ -236,7 +236,7 @@ describe('.env.example completeness', () => {
 describe('documentation matches the real suite', () => {
   it('README states the current test count and file count', () => {
     const readme = read('README.md');
-    expect(readme).toContain('467 اختباراً في 39 ملفاً');
+    expect(readme).toContain('539 اختباراً في 44 ملفاً');
     expect(readme).not.toContain('159 اختباراً');
   });
 
@@ -251,7 +251,7 @@ describe('documentation matches the real suite', () => {
 
   it('one-pager quotes the measured numbers, not stale ones', () => {
     const page = read('docs/ONE-PAGER.md');
-    expect(page).toContain('467 / 467');
+    expect(page).toContain('539 / 539');
     expect(page).toContain('8');
     expect(page).not.toContain('275');
     // Honesty: the unproven end-to-end retry path must stay stated.
@@ -454,7 +454,7 @@ describe('documentation matches the real suite', () => {
   });
 
   it('PR template does not pin a stale test floor', () => {
-    expect(read('.github/PULL_REQUEST_TEMPLATE.md')).toContain('467');
+    expect(read('.github/PULL_REQUEST_TEMPLATE.md')).toContain('539');
   });
 });
 
