@@ -130,7 +130,7 @@ npm run dev                  # http://localhost:3000
 
 ### تهيئة Supabase
 
-تحتوي `supabase/migrations/` على **تسعة ملفات ترحيل**. المشروع الحي `yqzhgogmtscoqejuxplv` سليم حالياً (Auth/DB/REST) و**ثمانية** منها مطبّقة عليه (بما فيها `claim_idempotency` منذ 2026-12-06: جدول `session_op_idempotency` بـ RLS مرفوض افتراضياً وتوقيع `sync_owned_session` ذو 8 معاملات). التاسع `20261208000000_retention.sql` (سياسة الاحتفاظ: `purge_expired_data` و`purge_owner_data`) **جاهز ومُقاس محلياً ولم يُطبَّق حياً بعد** — مُعلن بالاسم في حزمة الأدلة (`supabase_live.pending_repo_migrations`) كي لا يُغفر الانحراف صامتاً. التفاصيل والحدود: [`docs/DATA-RETENTION.md`](docs/DATA-RETENTION.md). لمشروع جديد طبّق ملفات الترحيل بالترتيب عبر `npx supabase db push` أو SQL Editor.
+تحتوي `supabase/migrations/` على **تسعة ملفات ترحيل**، وكلها **مطبّقة على المشروع الحي** `yqzhgogmtscoqejuxplv` (Auth/DB/REST سليمة): `claim_idempotency` منذ 2026-12-06 بجدول `session_op_idempotency` (RLS مرفوض افتراضيًا) وتوقيع `sync_owned_session` ذي 8 معاملات، وآخرها `retention_policy` (`20261206185216` من `20261208000000_retention.sql`) الذي أضاف `purge_expired_data` و`purge_owner_data` بصلاحية `service_role` وحدها، وفعّل مهمة `pg_cron` اليومية `celasay-retention-daily` (03:15 UTC). التفاصيل والدليل الحيّ: [`docs/DATA-RETENTION.md`](docs/DATA-RETENTION.md). لمشروع جديد طبّق ملفات الترحيل بالترتيب عبر `npx supabase db push` أو SQL Editor.
 
 ### تهيئة Upstash Redis
 
