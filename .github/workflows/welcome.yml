@@ -1,18 +1,18 @@
 name: Welcome (first interaction)
 
-# ترحيب تلقائي بأول مساهمة خارجية + توجيه لخطوات البوابات.
-# لا يمنح أي صلاحية كتابة عدا التعليق على الـ Issue/PR الجديد.
+# ترحيب تلقائي بأول Issue خارجي + توجيه لخطوات البوابات.
+# أُزيل pull_request_target لأن GitHub يقيّده افتراضيًا على المستودعات العامة
+# (كان يسبّب startup_failure في كل PR).
+# لا يمنح أي صلاحية كتابة عدا التعليق على الـ Issue الجديد.
 on:
   issues:
-    types: [opened]
-  pull_request_target:
     types: [opened]
 
 permissions:
   contents: read
 
 concurrency:
-  group: welcome-${{ github.event.issue.number || github.event.pull_request.number }}
+  group: welcome-issue-${{ github.event.issue.number }}
   cancel-in-progress: true
 
 jobs:
@@ -22,13 +22,14 @@ jobs:
     permissions:
       contents: read
       issues: write
-      pull-requests: write
+      pull-requests: read
     steps:
       - name: Greet first-time contributors
         uses: actions/first-interaction@1c4688942c71f71d4f5502a26ea67c331730fa4d # v3.1.0
+        # actions/first-interaction v3.1.0 يطلب المدخلات الثلاثة بـ snake_case وrequired: true حتى على حدث issues.
         with:
-          repo-token: ${{ secrets.GITHUB_TOKEN }}
-          issue-message: |
+          repo_token: ${{ secrets.GITHUB_TOKEN }}
+          issue_message: |
             مرحبًا، وشكرًا على أول Issue لك هنا 👋
 
             قبل أن نمضي:
@@ -39,7 +40,7 @@ jobs:
               لفرز Blocker / Structural / Polish.
 
             سنرد هنا. تأكد أنك أزلت أي أسرار من نصك.
-          pr-message: |
+          pr_message: |
             مرحبًا، وشكرًا على أول Pull Request لك هنا 👋
 
             البوابات الإلزامية قبل المراجعة:

@@ -63,6 +63,19 @@ describe('/api/health?deep=true (admin-gated deep probe)', () => {
     expect(data.ok).toBe(true);
     expect(data.status).toBe('healthy');
     expect(data.deep).toBeUndefined();
+    expect(data.commitSha === null || typeof data.commitSha === 'string').toBe(true);
+  });
+
+  it('exposes validated lowercase commitSha from VERCEL_GIT_COMMIT_SHA and rejects non-hex values', async () => {
+    vi.stubEnv('VERCEL_GIT_COMMIT_SHA', '515969E4AE98DFE36ACD13E8A3F585FF5A348768');
+    const okRes = await healthGet(new NextRequest('http://localhost/api/health'));
+    expect((await okRes.json()).commitSha).toBe('515969e4ae98dfe36acd13e8a3f585ff5a348768');
+
+    vi.stubEnv('VERCEL_GIT_COMMIT_SHA', 'secret-leak-not-a-sha!');
+    const badRes = await healthGet(new NextRequest('http://localhost/api/health'));
+    const badData = await badRes.json();
+    expect(badData.commitSha).toBeNull();
+    expect(JSON.stringify(badData)).not.toContain('secret-leak');
   });
 
   it('rejects unauthenticated deep requests with 401', async () => {

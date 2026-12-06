@@ -190,8 +190,11 @@ export function resolveModelForRequest(
     settings.provider === 'auto' ? 'openai' : settings.provider;
 
   if (customBase || customModel) {
-    // A custom baseUrl NEVER receives a server-owned key — only the user's key.
-    const key = userKey || (customBase ? '' : serverKeyForProvider(userProvider));
+    // Neither custom baseUrl nor arbitrary customModel overrides may use a
+    // server-owned API key — both require the caller's own BYOK key so users
+    // cannot exfiltrate server keys or route unapproved/high-cost models onto
+    // server quota.
+    const key = userKey;
     if (!key) return null;
     const endpoint = PROVIDER_ENDPOINTS[userProvider];
     const upstreamModel =

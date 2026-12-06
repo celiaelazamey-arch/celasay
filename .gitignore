@@ -10,6 +10,7 @@
 # production
 /build
 /dist
+/coverage
 
 # misc
 .DS_Store
@@ -35,3 +36,7 @@ next-env.d.ts
 /playwright-report/
 /blob-report/
 /test-results/
+
+# python
+__pycache__/
+*.py[cod]

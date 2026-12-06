@@ -129,4 +129,12 @@ export interface ApiSettings {
   apiKey: string;
   baseUrl: string;
   customModel: string;
+  /**
+   * ضوابط توليد اختيارية لهذه الجولة. المحرك يعتمد قيمته الافتراضية عند الغياب
+   * (0.4 لغير البث، 0.5 للبث)، و`seed` يجعل المخرجات قابلة لإعادة الإنتاج
+   * عند المزوّدين الذين يدعمونها.
+   */
+  temperature?: number;
+  topP?: number;
+  seed?: number;
 }

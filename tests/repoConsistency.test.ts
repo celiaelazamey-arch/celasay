@@ -69,6 +69,14 @@ describe('Community & security surfaces', () => {
     const src = read('.github/workflows/welcome.yml');
     expect(src).toContain('SECURITY.md');
     expect(src).toContain('actions/first-interaction@1c4688942c71f71d4f5502a26ea67c331730fa4d');
+    // Option A: issues:opened only (GitHub blocks pull_request_target by default on public repos).
+    expect(src).not.toMatch(/^\s*pull_request_target\s*:/m);
+    expect(src).toMatch(/^\s*issues\s*:/m);
+    // first-interaction v3.1.0 requires snake_case inputs (kebab-case fails at runtime).
+    expect(src).toMatch(/^\s*repo_token\s*:/m);
+    expect(src).toMatch(/^\s*issue_message\s*:/m);
+    expect(src).toMatch(/^\s*pr_message\s*:/m);
+    expect(src).not.toMatch(/^\s*(repo-token|issue-message|pr-message)\s*:/m);
   });
 
   it('README and LICENSE.md state the license honestly, and they match', () => {
@@ -131,6 +139,20 @@ describe('Sentinel workflow policy', () => {
     const src = read('tools/sentinelNotify.mjs');
     expect(src).toContain('payloadLooksSecretFree');
     expect(src).toContain('skipped: no webhook configured');
+  });
+
+  it('passes probe outputs to bash via env instead of direct expression interpolation', () => {
+    const src = read('.github/workflows/sentinel.yml');
+    expect(src).toContain('PROBE_STATUS: ${{ steps.probe.outputs.status }}');
+    expect(src).toContain('PROBE_FAILURES: ${{ steps.probe.outputs.failures }}');
+    expect(src).not.toContain('--failures "${{');
+  });
+
+  it('post-deploy-verify runs on Node 24 and checks the expected commit SHA', () => {
+    const src = read('.github/workflows/post-deploy-verify.yml');
+    expect(src).toContain('node-version: 24');
+    expect(src).toContain('--expected-sha "$EXPECTED_SHA"');
+    expect(src).toContain('--require-sha');
   });
 });
 
@@ -214,7 +236,7 @@ describe('.env.example completeness', () => {
 describe('documentation matches the real suite', () => {
   it('README states the current test count and file count', () => {
     const readme = read('README.md');
-    expect(readme).toContain('373 اختباراً في 35 ملفاً');
+    expect(readme).toContain('624 اختباراً في 52 ملفاً');
     expect(readme).not.toContain('159 اختباراً');
   });
 
@@ -223,13 +245,13 @@ describe('documentation matches the real suite', () => {
     const migrations = execFileSync('sh', ['-c', 'ls supabase/migrations/*.sql | wc -l'], {
       encoding: 'utf8',
     }).trim();
-    expect(readme).toContain('ثمانية ملفات ترحيل');
-    expect(Number(migrations)).toBe(8);
+    expect(readme).toContain('تسعة ملفات ترحيل');
+    expect(Number(migrations)).toBe(9);
   });
 
   it('one-pager quotes the measured numbers, not stale ones', () => {
     const page = read('docs/ONE-PAGER.md');
-    expect(page).toContain('373 / 373');
+    expect(page).toContain('624 / 624');
     expect(page).toContain('8');
     expect(page).not.toContain('275');
     // Honesty: the unproven end-to-end retry path must stay stated.
@@ -269,8 +291,8 @@ describe('documentation matches the real suite', () => {
     // A forged ?auth_error= must never reach the dialog verbatim.
     expect(page).toContain('parseUrlAuthError(authErrorParam)');
     expect(page).not.toContain('setAuthError(authErrorParam.slice');
-    // The trust check moved into the pure precedence helper, which the dialog
-    // delegates to; what must stay true is that URL text is never echoed.
+    // The dialog re-checks trust and never echoes URL text.
+    // The trust check lives in the pure precedence helper the dialog calls.
     expect(lib).toContain('isTrustedAuthErrorCode(externalError)');
     expect(modal).toContain('resolveVisibleError');
     expect(lib).toContain('export function parseUrlAuthError');
@@ -327,7 +349,7 @@ describe('documentation matches the real suite', () => {
     expect(lib).toContain('export function shouldShowSignupTab');
     expect(modal).toContain('shouldShowSignupTab({ signupDisabled, mode })');
     // A user already inside the sign-up form must never be trapped.
-    expect(lib).toContain("input.mode");
+    expect(lib).toContain('input.mode');
   });
 
   it('no personal contact or payment data is anywhere in the repository', () => {
@@ -443,7 +465,7 @@ describe('documentation matches the real suite', () => {
   });
 
   it('PR template does not pin a stale test floor', () => {
-    expect(read('.github/PULL_REQUEST_TEMPLATE.md')).toContain('373');
+    expect(read('.github/PULL_REQUEST_TEMPLATE.md')).toContain('624');
   });
 });
 

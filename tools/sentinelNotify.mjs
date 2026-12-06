@@ -62,8 +62,18 @@ function parseArgs(argv) {
 
 const splitCsv = (raw) => String(raw || '').split(',').map((s) => s.trim()).filter(Boolean);
 
-async function main() {
-  const args = parseArgs(process.argv.slice(2));
+/**
+ * كل قرار في الأداة يُعاد كنتيجة صريحة (لا `process.exitCode` من الداخل)،
+ * حتى يُقاس مباشرة في الاختبارات ويبقى الـCLI قشرة رقيقة.
+ * @param {{ webhook: string, status: string, failures: string, notes: string, url: string }} args
+ * @param {{ fetchImpl?: typeof fetch, log?: (line: string) => void, error?: (line: string) => void }} [deps]
+ * @returns {Promise<{ code: number, action: 'refused'|'skipped'|'sent'|'failed', httpStatus?: number }>}
+ */
+export async function sendAlert(args, deps = {}) {
+  const fetchImpl = deps.fetchImpl ?? fetch;
+  const log = deps.log ?? ((line) => console.log(line));
+  const error = deps.error ?? ((line) => console.error(line));
+
   const payload = buildAlertPayload({
     status: args.status,
     failures: splitCsv(args.failures),
@@ -72,29 +82,35 @@ async function main() {
   });
 
   if (!payloadLooksSecretFree(payload)) {
-    console.error('refusing to send: payload matched a secret pattern');
-    process.exitCode = 1;
-    return;
+    error('refusing to send: payload matched a secret pattern');
+    return { code: 1, action: 'refused' };
   }
   if (!args.webhook) {
-    console.log('skipped: no webhook configured (honest no-op)');
-    return;
+    log('skipped: no webhook configured (honest no-op)');
+    return { code: 0, action: 'skipped' };
   }
 
   try {
-    const res = await fetch(args.webhook, {
+    const res = await fetchImpl(args.webhook, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
       redirect: 'error',
       signal: AbortSignal.timeout(8_000),
     });
-    console.log(`webhook: HTTP ${res.status}`);
-    if (!res.ok) process.exitCode = 1;
+    log(`webhook: HTTP ${res.status}`);
+    if (!res.ok) return { code: 1, action: 'failed', httpStatus: res.status };
+    return { code: 0, action: 'sent', httpStatus: res.status };
   } catch (err) {
-    console.error(`webhook failed: ${err?.name || 'error'}`);
-    process.exitCode = 1;
+    error(`webhook failed: ${err?.name || 'error'}`);
+    return { code: 1, action: 'failed' };
   }
+}
+
+async function main() {
+  const args = parseArgs(process.argv.slice(2));
+  const result = await sendAlert(args);
+  process.exitCode = result.code;
 }
 
 const invokedPath = process.argv[1] ? realpathSync(process.argv[1]) : '';

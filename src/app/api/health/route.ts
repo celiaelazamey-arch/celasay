@@ -12,6 +12,13 @@ import { isTokenEncryptionConfigured } from '@/lib/tokenEncryption';
 export const dynamic = 'force-dynamic';
 
 const DEEP_PROBE_TIMEOUT_MS = 2500;
+const GIT_SHA_RE = /^[0-9a-f]{7,40}$/i;
+
+/** Public build SHA injected by Vercel (or CI). Strict hex allowlist — never arbitrary strings. */
+function getPublicCommitSha(): string | null {
+  const raw = (process.env.VERCEL_GIT_COMMIT_SHA || process.env.NEXT_PUBLIC_COMMIT_SHA || '').trim();
+  return GIT_SHA_RE.test(raw) ? raw.toLowerCase() : null;
+}
 
 function isAdminUser(userId: string): boolean {
   const raw = (process.env.ADMIN_USER_IDS || '').trim();
@@ -134,6 +141,7 @@ export async function GET(req: NextRequest) {
       ok: true,
       status: 'healthy',
       timestamp: new Date().toISOString(),
+      commitSha: getPublicCommitSha(),
       checks: {
         authConfigured: Boolean(
           (process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||

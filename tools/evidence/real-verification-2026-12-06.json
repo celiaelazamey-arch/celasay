@@ -1,0 +1,357 @@
+{
+  "$comment": "Evidence bundle collected and verified on 2026-12-06 on branch arena/0e85fd43-celasay (from main commit 515969e4). Contains NO secrets — only public booleans, non-sensitive identifiers, and verified SQL/API metadata.",
+  "session": {
+    "date": "2026-12-06",
+    "branch": "arena/0e85fd43-celasay",
+    "base_main_commit": "515969e4ae98dfe36acd13e8a3f585ff5a348768",
+    "base_pr": 74,
+    "latest_verified_main_commit": "14b805644727f4ab007c48de395fd708cc3aeb57",
+    "merged_prs_this_date": [
+      75,
+      76
+    ],
+    "collection_window_utc": [
+      "2026-12-06T08:00:00Z",
+      "2026-12-06T09:30:00Z"
+    ],
+    "sandbox_note": "Outbound sandbox network is restricted to github.com / api.github.com / registry.npmjs.org / pypi.org. Live HTTPS probes were collected via Arena fetch_page; live DB/Auth probes and updates via the Supabase connector.",
+    "local_node": "v22.22.3 (sandbox constraint; CI matrix covers Node 24 and 26)"
+  },
+  "live_production": {
+    "base_url": "https://celasay.vercel.app",
+    "health_latest": {
+      "source": "Arena fetch_page GET https://celasay.vercel.app/api/health?v=14b805644727f4ab007c48de395fd708cc3aeb57",
+      "captured_at": "2026-12-06T09:29:46.097Z",
+      "body": {
+        "ok": true,
+        "status": "healthy",
+        "timestamp": "2026-12-06T09:29:46.097Z",
+        "commitSha": "14b805644727f4ab007c48de395fd708cc3aeb57",
+        "checks": {
+          "authConfigured": true,
+          "supabaseSyncConfigured": true,
+          "distributedRateLimit": true,
+          "vercelApiConfigured": true,
+          "googleDriveConnectorConfigured": true,
+          "githubConnectorConfigured": false,
+          "notionConnectorConfigured": false,
+          "linearConnectorConfigured": false,
+          "dropboxConnectorConfigured": false,
+          "liveLlmProviders": [
+            "openai",
+            "gemini",
+            "openrouter"
+          ]
+        }
+      }
+    },
+    "auth_session_unauthenticated": {
+      "source": "Arena fetch_page GET https://celasay.vercel.app/api/auth/session",
+      "body": {
+        "ok": true,
+        "user": null
+      }
+    },
+    "homepage_rendered": {
+      "source": "Arena fetch_page GET https://celasay.vercel.app/",
+      "title": "celasay.pro · Arena Agent Mode | Autonomous AI Workspace",
+      "gate_text": "هذا التطبيق خاص. سجّل الدخول للمتابعة.",
+      "oauth_buttons_visible": false,
+      "signup_link_visible_at_capture": true,
+      "signup_link_note": "SSR initial AuthModal state sets signupDisabled=false before client /auth/v1/settings resolves in useEffect."
+    },
+    "vercel_quota_event": {
+      "source": "gh pr view comments & commit statuses from vercel[bot]",
+      "code": "api-deployments-free-per-day",
+      "status": "resolved",
+      "detail": "Earlier 17 of 20 merged PRs hit Vercel Hobby daily limit (>100 deploys / 24h), last READY was PR #72 (eef6610, 2026-12-06T00:05:42Z). Quota window reopened on 2026-12-06; PR #75 (6f7d3277, deployed 08:31:39Z) and PR #76 (14b80564, deployed 09:28:16Z) both completed successfully and /api/health returned matching 40-char commitSha."
+    }
+  },
+  "github": {
+    "main_tip_verified": "14b805644727f4ab007c48de395fd708cc3aeb57",
+    "runs_on_main": [
+      {
+        "id": 47633257686,
+        "workflow": "Welcome (first interaction)",
+        "event": "issues",
+        "conclusion": "success",
+        "completed_at": "2026-12-06T09:28:16Z",
+        "issue": 77,
+        "bot_comment_id": 7455136263
+      },
+      {
+        "id": 47633223084,
+        "workflow": "CI",
+        "event": "push",
+        "conclusion": "success",
+        "head_sha": "14b805644727f4ab007c48de395fd708cc3aeb57"
+      },
+      {
+        "id": 47633222997,
+        "workflow": "CodeQL",
+        "event": "push",
+        "conclusion": "success",
+        "head_sha": "14b805644727f4ab007c48de395fd708cc3aeb57"
+      },
+      {
+        "id": 47633223061,
+        "workflow": "Post-deploy verify (production)",
+        "event": "push",
+        "conclusion": "success",
+        "completed_at": "2026-12-06T09:28:25Z",
+        "head_sha": "14b805644727f4ab007c48de395fd708cc3aeb57"
+      },
+      {
+        "id": 47628410212,
+        "workflow": "Post-deploy verify (production)",
+        "event": "workflow_dispatch",
+        "conclusion": "success",
+        "completed_at": "2026-12-06T08:32:41Z",
+        "head_sha": "6f7d327783c80df1a99fb61096969f3b5b264f7c"
+      },
+      {
+        "id": 47623365579,
+        "workflow": "Sentinel (production health)",
+        "event": "schedule",
+        "conclusion": "success",
+        "completed_at": "2026-12-06T07:32:53Z"
+      }
+    ],
+    "known_workflow_issue": {
+      "workflow": ".github/workflows/welcome.yml",
+      "status": "resolved_in_pr_76",
+      "observed": "25/25 pull_request_target runs ended with startup_failure (GitHub restricts pull_request_target on public repos by default; run 47627846822). Also used legacy v1/v2 kebab-case inputs instead of v3.1.0 required snake_case.",
+      "resolution": "PR #76 (14b80564) removed pull_request_target (kept issues: opened only), lowered pull-requests permission to read, and switched inputs to repo_token / issue_message / pr_message. Verified live via closed test issue #77 (run 47633257686, comment 7455136263)."
+    },
+    "owner_settings": {
+      "private_vulnerability_reporting": false,
+      "topics_count": 0,
+      "rulesets_count": 0,
+      "dependabot_alerts": "disabled (HTTP 403)",
+      "code_scanning_alerts": "unreadable (HTTP 403 integration scope)",
+      "note": "Sandbox GH_TOKEN returns 403 Resource not accessible by integration on writes despite admin:true (see docs/OWNER-SETTINGS.md section 8)."
+    }
+  },
+  "vercel_connector": {
+    "authenticated_user": "celiaelazamey-7132",
+    "token_limited": true,
+    "default_team_id": "team_ubevSn7SuqnPhhBKARvtDqtQ",
+    "visible_projects": 0,
+    "visible_deployments": 0,
+    "list_teams": "Access denied (token scope)",
+    "remediation_in_repo": "/api/health emits non-secret commitSha (VERCEL_GIT_COMMIT_SHA, hex-validated) and post-deploy-verify.yml enforces --expected-sha with --require-sha."
+  },
+  "supabase_live": {
+    "project_ref": "yqzhgogmtscoqejuxplv",
+    "project_status": "ACTIVE_HEALTHY",
+    "postgres": "17.6.1.121 (release channel ga)",
+    "region": "us-east-1",
+    "services": {
+      "auth": "ACTIVE_HEALTHY (GoTrue v2.199.0)",
+      "db": "ACTIVE_HEALTHY",
+      "rest": "ACTIVE_HEALTHY",
+      "pooler": "ACTIVE_HEALTHY",
+      "realtime": "ACTIVE_HEALTHY",
+      "storage": "ACTIVE_HEALTHY"
+    },
+    "applied_repo_migrations": 9,
+    "latest_migration": {
+      "version": "20261206185216",
+      "name": "retention_policy",
+      "applied_on": "2026-12-06",
+      "source_file": "supabase/migrations/20261208000000_retention.sql"
+    },
+    "tables": [
+      {
+        "name": "agent_messages",
+        "rls_enabled": true,
+        "policies": 0
+      },
+      {
+        "name": "agent_sessions",
+        "rls_enabled": true,
+        "policies": 0
+      },
+      {
+        "name": "session_op_idempotency",
+        "rls_enabled": true,
+        "policies": 0
+      },
+      {
+        "name": "user_connectors",
+        "rls_enabled": true,
+        "policies": 0
+      },
+      {
+        "name": "workspace_files",
+        "rls_enabled": true,
+        "policies": 0
+      }
+    ],
+    "functions": [
+      {
+        "name": "sync_owned_session",
+        "nargs": 8,
+        "has_idempotency_key": true,
+        "security_definer": false,
+        "search_path": "pg_catalog, public",
+        "anon_exec": false,
+        "auth_exec": false,
+        "public_exec": false,
+        "service_exec": true
+      },
+      {
+        "name": "sync_agent_session",
+        "nargs": 8,
+        "legacy_unused": true,
+        "security_definer": false,
+        "search_path": "pg_catalog",
+        "anon_exec": false,
+        "auth_exec": false,
+        "public_exec": false,
+        "service_exec": true
+      }
+    ],
+    "anon_authenticated_table_or_seq_grants": 0,
+    "auth_config": {
+      "disable_signup": true,
+      "external_email_enabled": true,
+      "external_google_enabled": false,
+      "external_github_enabled": false,
+      "refresh_token_rotation_enabled": true,
+      "jwt_exp": 3600,
+      "password_min_length": 6,
+      "password_hibp_enabled": false,
+      "password_hibp_note": "Requires Supabase Pro plan (free tier limitation).",
+      "wildcards_removed_on_2026_12_06": [
+        "https://*.e2b.app",
+        "https://celasay-*.vercel.app",
+        "https://celasay-*.vercel.app/api/auth/callback"
+      ],
+      "uri_allow_list": [
+        "https://celasay.vercel.app",
+        "https://celasay.vercel.app/api/auth/callback",
+        "http://localhost:3000",
+        "http://localhost:3000/api/auth/callback",
+        "http://127.0.0.1:3000",
+        "http://127.0.0.1:3000/api/auth/callback"
+      ]
+    },
+    "row_counts": {
+      "agent_sessions": 0,
+      "agent_messages": 0,
+      "workspace_files": 0,
+      "user_connectors": 0,
+      "session_op_idempotency": 0,
+      "auth_users": 1
+    },
+    "pending_repo_migrations": [],
+    "pending_repo_migrations_note": "مُفرَّغ 2026-12-06 بعد تطبيق ترحيل الاحتفاظ حيًا (retention_policy · 20261206185216) وتحقق آثاره بالاستعلام عن pg_proc وcron.job_run_details.",
+    "retention_live": {
+      "functions": [
+        "purge_expired_data(int, int)",
+        "purge_owner_data(text)"
+      ],
+      "anon_execute": false,
+      "authenticated_execute": false,
+      "service_role_execute": true,
+      "security_definer": false,
+      "pg_cron_component": "pg_cron",
+      "job": {
+        "jobid": 1,
+        "jobname": "celasay-retention-daily",
+        "schedule": "15 3 * * *",
+        "active": true
+      },
+      "proven_runs": [
+        {
+          "runid": 1,
+          "status": "succeeded",
+          "start_time": "2026-12-06 18:53:00.248779+00",
+          "return_message": "1 row"
+        },
+        {
+          "runid": 2,
+          "status": "succeeded",
+          "start_time": "2026-12-06 18:54:00.064754+00",
+          "return_message": "1 row"
+        }
+      ],
+      "live_purge_probe": {
+        "method": "transaction rolled back: old session (200d) + fresh session + message, then purge_expired_data()",
+        "deletedSessions": 1,
+        "deletedMessages": 1,
+        "deletedFiles": 1,
+        "oldSessionLeft": 0,
+        "newSessionLeft": 1,
+        "residue_after_rollback": 0
+      },
+      "invalid_argument_probe": "ERROR 22023: invalid-session-days: 0",
+      "row_counts_after": {
+        "sessions": 0,
+        "messages": 0,
+        "files": 0,
+        "idempotency": 0
+      }
+    }
+  },
+  "live_production_at_main_head": {
+    "source": "Arena fetch_page GET https://celasay.vercel.app/api/health — خارج الصندوق (urllib داخل الصندوق محجوب بـTLS)",
+    "captured_at": "2026-12-06T15:44:23.529Z",
+    "matches_main_head": true,
+    "closes": "G1 — production commit tracking",
+    "body": {
+      "ok": true,
+      "status": "healthy",
+      "timestamp": "2026-12-06T15:44:23.529Z",
+      "commitSha": "10cc109778b2005472f1de72cd107c25bd57b8a7",
+      "checks": {
+        "authConfigured": true,
+        "supabaseSyncConfigured": true,
+        "distributedRateLimit": true,
+        "vercelApiConfigured": true,
+        "googleDriveConnectorConfigured": true,
+        "githubConnectorConfigured": false,
+        "notionConnectorConfigured": false,
+        "linearConnectorConfigured": false,
+        "dropboxConnectorConfigured": false,
+        "liveLlmProviders": [
+          "openai",
+          "gemini",
+          "openrouter"
+        ]
+      }
+    },
+    "no_secrets": "Booleans, a public commit SHA, and public configuration flags only."
+  },
+  "repo_gates_2026_12_06": {
+    "coverage_thresholds": {
+      "statements": 86,
+      "branches": 76,
+      "functions": 88,
+      "lines": 89
+    },
+    "coverage_enforced_by": ".github/workflows/ci.yml → step: Coverage thresholds (no silent regression) → npm run test:coverage",
+    "coverage_measured_before_install": {
+      "statements": 89.04,
+      "branches": 79.6,
+      "functions": 91.16,
+      "lines": 91.91
+    },
+    "test_files": 45,
+    "tests_passing": 555,
+    "new_test_file": "tests/arenaData.test.ts (16 tests)",
+    "arena_data_coverage_before": {
+      "statements": 45.45,
+      "branches": 100,
+      "functions": 0,
+      "lines": 45.45
+    },
+    "arena_data_coverage_after": {
+      "statements": 100,
+      "branches": 100,
+      "functions": 100,
+      "lines": 100
+    }
+  }
+}
