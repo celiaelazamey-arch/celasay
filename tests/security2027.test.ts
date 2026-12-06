@@ -234,7 +234,14 @@ describe('External LLM transport security & robustness', () => {
     expect(sent.max_tokens).toBeGreaterThan(0);
     expect(sent.response_format).toEqual({ type: 'json_object' });
     expect(sent.messages.some((m: { content: string }) => m.content === 'build a page')).toBe(true);
-    expect(sent.messages[0].content).toContain('<h1>old</h1>');
+    // Workspace files are isolated out of system role into an untrusted user data block.
+    expect(sent.messages[0].role).toBe('system');
+    expect(sent.messages[0].content).not.toContain('<h1>old</h1>');
+    const fileMsg = sent.messages.find(
+      (m: { role: string; content: string }) =>
+        m.role === 'user' && m.content.includes('<untrusted_workspace_files>')
+    );
+    expect(fileMsg?.content).toContain('<h1>old</h1>');
   });
 
   it('omits response_format for Anthropic/OpenRouter and retries without it on HTTP 400', async () => {
