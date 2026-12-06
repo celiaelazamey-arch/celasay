@@ -236,7 +236,7 @@ describe('.env.example completeness', () => {
 describe('documentation matches the real suite', () => {
   it('README states the current test count and file count', () => {
     const readme = read('README.md');
-    expect(readme).toContain('616 اختباراً في 51 ملفاً');
+    expect(readme).toContain('624 اختباراً في 52 ملفاً');
     expect(readme).not.toContain('159 اختباراً');
   });
 
@@ -245,13 +245,13 @@ describe('documentation matches the real suite', () => {
     const migrations = execFileSync('sh', ['-c', 'ls supabase/migrations/*.sql | wc -l'], {
       encoding: 'utf8',
     }).trim();
-    expect(readme).toContain('ثمانية ملفات ترحيل');
-    expect(Number(migrations)).toBe(8);
+    expect(readme).toContain('تسعة ملفات ترحيل');
+    expect(Number(migrations)).toBe(9);
   });
 
   it('one-pager quotes the measured numbers, not stale ones', () => {
     const page = read('docs/ONE-PAGER.md');
-    expect(page).toContain('616 / 616');
+    expect(page).toContain('624 / 624');
     expect(page).toContain('8');
     expect(page).not.toContain('275');
     // Honesty: the unproven end-to-end retry path must stay stated.
@@ -454,7 +454,7 @@ describe('documentation matches the real suite', () => {
   });
 
   it('PR template does not pin a stale test floor', () => {
-    expect(read('.github/PULL_REQUEST_TEMPLATE.md')).toContain('616');
+    expect(read('.github/PULL_REQUEST_TEMPLATE.md')).toContain('624');
   });
 });
 

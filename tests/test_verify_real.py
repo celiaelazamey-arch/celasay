@@ -135,6 +135,30 @@ class VerifyRealNoSilentPassTests(unittest.TestCase):
         res = vr.check_migrations_parity(stale_ev, ROOT)
         self.assertFalse(res["ok"])
 
+    def test_migration_parity_accepts_only_declared_pending_migrations(self) -> None:
+        """ترحيل جديد غير مطبّق حيًا يُقبل فقط إن أُعلن بالاسم في حزمة الأدلة."""
+        names = sorted(p.name for p in (ROOT / "supabase" / "migrations").glob("*.sql"))
+        ev = json.loads(json.dumps(self.evidence))
+        ev["supabase_live"]["applied_repo_migrations"] = len(names) - 1
+        ev["supabase_live"]["pending_repo_migrations"] = [names[-1]]
+        declared = vr.check_migrations_parity(ev, ROOT)
+        self.assertTrue(declared["ok"])
+        self.assertFalse(declared["pending_not_declared"])
+
+        ev["supabase_live"]["pending_repo_migrations"] = []
+        undeclared = vr.check_migrations_parity(ev, ROOT)
+        self.assertFalse(undeclared["ok"])
+        self.assertTrue(undeclared["pending_not_declared"])
+
+    def test_migration_parity_rejects_declaration_of_unknown_file(self) -> None:
+        """إعلان اسم ترحيل غير موجود في المستودع = انحراف مموّه، ويجب أن يفشل."""
+        names = sorted(p.name for p in (ROOT / "supabase" / "migrations").glob("*.sql"))
+        ev = json.loads(json.dumps(self.evidence))
+        ev["supabase_live"]["applied_repo_migrations"] = len(names) - 1
+        ev["supabase_live"]["pending_repo_migrations"] = ["99999999999999_not_in_repo.sql"]
+        res = vr.check_migrations_parity(ev, ROOT)
+        self.assertFalse(res["ok"])
+
 
 if __name__ == "__main__":
     unittest.main()
