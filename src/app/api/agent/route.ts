@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import {
   runBuiltinAgent,
   runExternalLLM,
+  sanitizeFallbackReason,
   streamExternalLLM,
   type AgentTurnResult,
   type HistoryTurn,
@@ -16,9 +17,12 @@ const MAX_PROMPT_LENGTH = 20_000;
 const MAX_FILES = 50;
 const MAX_FILE_CONTENT_LENGTH = 300_000;
 const MAX_HISTORY = 16;
-const MAX_HISTORY_CONTENT = 8_000;
+const MAX_HISTORY_CONTENT = 4_000;
 const AGENT_RATE_LIMIT = 15; // requests / minute / verified user
 const AGENT_RATE_WINDOW_MS = 60_000;
+const STREAM_FALLBACK_BUDGET_MS = 45_000;
+
+export const maxDuration = 60;
 
 type AgentPayload = AgentTurnResult & { fallbackReason?: string };
 
@@ -128,7 +132,7 @@ function sseResponse(
   return new Response(stream, {
     headers: {
       'Content-Type': 'text/event-stream; charset=utf-8',
-      'Cache-Control': 'no-cache, no-transform',
+      'Cache-Control': 'private, no-store, no-cache, no-transform',
       Connection: 'keep-alive',
       'X-Accel-Buffering': 'no',
     },
@@ -169,27 +173,46 @@ async function runRealBattle(
 
   if (pair.length < 2 || pair[0] === pair[1]) return 'needs-second-model';
 
-  const [resA, resB] = await Promise.allSettled([
+  const battleController = new AbortController();
+  const onParentAbort = () => battleController.abort(signal.reason);
+  if (signal.aborted) {
+    battleController.abort(signal.reason);
+    return null;
+  }
+  signal.addEventListener('abort', onParentAbort, { once: true });
+
+  const runSide = (sideModelId: string) =>
     runExternalLLM(prompt, lang, 'direct', apiSettings, currentFiles, {
-      modelId: pair[0],
+      modelId: sideModelId,
       history,
-      signal,
-    }),
-    runExternalLLM(prompt, lang, 'direct', apiSettings, currentFiles, {
-      modelId: pair[1],
-      history,
-      signal,
-    }),
-  ]);
+      signal: battleController.signal,
+    }).then(
+      (res) => {
+        if (!res) battleController.abort(new Error('battle-peer-empty'));
+        return res;
+      },
+      (err) => {
+        battleController.abort(err);
+        throw err;
+      }
+    );
+
+  let resA: PromiseSettledResult<AgentTurnResult | null>;
+  let resB: PromiseSettledResult<AgentTurnResult | null>;
+  try {
+    [resA, resB] = await Promise.allSettled([runSide(pair[0]), runSide(pair[1])]);
+  } finally {
+    signal.removeEventListener('abort', onParentAbort);
+  }
 
   if (signal.aborted) return null;
 
   const outA = resA.status === 'fulfilled' ? resA.value : null;
   const outB = resB.status === 'fulfilled' ? resB.value : null;
   if (!outA || !outB) {
-    const statusA = resA.status === 'rejected' ? resA.reason : 'empty';
-    const statusB = resB.status === 'rejected' ? resB.reason : 'empty';
-    console.warn('Battle external call incomplete:', { statusA, statusB });
+    const codeA = resA.status === 'rejected' ? sanitizeFallbackReason(resA.reason) : 'empty';
+    const codeB = resB.status === 'rejected' ? sanitizeFallbackReason(resB.reason) : 'empty';
+    console.warn('Battle external call incomplete:', { codeA, codeB });
     return null;
   }
 
@@ -233,6 +256,9 @@ export async function POST(req: NextRequest) {
   const auth = await requireUser(req);
   if (!auth.ok) return auth.response;
 
+  const withCookies = <T extends Response>(res: T): T =>
+    (auth.applyCookies ?? ((r: T) => r))(res);
+
   // 2. Distributed per-user rate limit (Upstash Redis when configured), plus a
   //    per-IP burst guard so shared-account abuse from one IP is also bounded.
   const [userLimit, ipLimit] = await Promise.all([
@@ -241,9 +267,11 @@ export async function POST(req: NextRequest) {
   ]);
   const limit = !userLimit.ok ? userLimit : ipLimit;
   if (!limit.ok) {
-    return NextResponse.json(
-      { error: 'rate-limited', retryAfterSec: limit.retryAfterSec },
-      { status: 429, headers: { 'Retry-After': String(limit.retryAfterSec) } }
+    return withCookies(
+      NextResponse.json(
+        { error: 'rate-limited', retryAfterSec: limit.retryAfterSec },
+        { status: 429, headers: { 'Retry-After': String(limit.retryAfterSec) } }
+      )
     );
   }
 
@@ -251,11 +279,11 @@ export async function POST(req: NextRequest) {
   try {
     const parsed: unknown = await req.json();
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-      return NextResponse.json({ error: 'invalid-json' }, { status: 400 });
+      return withCookies(NextResponse.json({ error: 'invalid-json' }, { status: 400 }));
     }
     body = parsed as Record<string, unknown>;
   } catch {
-    return NextResponse.json({ error: 'invalid-json' }, { status: 400 });
+    return withCookies(NextResponse.json({ error: 'invalid-json' }, { status: 400 }));
   }
 
   try {
@@ -281,12 +309,14 @@ export async function POST(req: NextRequest) {
       : undefined;
 
     if (!prompt) {
-      return NextResponse.json({ error: 'Prompt is required' }, { status: 400 });
+      return withCookies(NextResponse.json({ error: 'Prompt is required' }, { status: 400 }));
     }
     if (prompt.length > MAX_PROMPT_LENGTH) {
-      return NextResponse.json(
-        { error: 'prompt-too-large', maxLength: MAX_PROMPT_LENGTH },
-        { status: 413 }
+      return withCookies(
+        NextResponse.json(
+          { error: 'prompt-too-large', maxLength: MAX_PROMPT_LENGTH },
+          { status: 413 }
+        )
       );
     }
 
@@ -301,7 +331,7 @@ export async function POST(req: NextRequest) {
         req.signal
       );
       if (battle && battle !== 'needs-second-model') {
-        return (auth.applyCookies ?? ((r) => r))(NextResponse.json(battle));
+        return withCookies(NextResponse.json(battle));
       }
       const builtin = runBuiltinAgent(prompt, lang, mode, modelId, enabledConnectors);
       const fallbackReason =
@@ -310,89 +340,103 @@ export async function POST(req: NextRequest) {
             ? 'وضع المواجهة الحقيقية يحتاج مزوّدَي نماذج مختلفين مفعّلين (مثلاً Gemini + OpenRouter/OpenAI). المعروض الآن محاكاة تجريبية.'
             : 'A real battle requires two distinct configured model providers (e.g. Gemini + OpenRouter/OpenAI). Showing a simulated demo battle.'
           : 'battle-external-unavailable';
-      return (auth.applyCookies ?? ((r) => r))(NextResponse.json({ ...builtin, fallbackReason }));
+      return withCookies(NextResponse.json({ ...builtin, fallbackReason }));
     }
 
     if (wantsStream) {
-      return (auth.applyCookies ?? ((r) => r))(
+      return withCookies(
         sseResponse(async (emit, signal) => {
-        if (apiSettings.provider !== 'builtin') {
-          // Direct mode: true token-by-token upstream SSE (no file edits).
-          if (mode === 'direct') {
-            let emittedDelta = false;
+          if (apiSettings.provider !== 'builtin') {
+            const streamStartedAt = Date.now();
+            // Direct mode: true token-by-token upstream SSE (no file edits).
+            if (mode === 'direct') {
+              let emittedDelta = false;
+              try {
+                emit('status', { phase: 'streaming', simulated: false, modelId });
+                const streamed = await streamExternalLLM(
+                  prompt,
+                  lang,
+                  apiSettings,
+                  currentFiles,
+                  (delta) => {
+                    emittedDelta = true;
+                    emit('chunk', { delta });
+                  },
+                  { modelId, history, signal }
+                );
+                if (streamed) {
+                  emit('done', streamed);
+                  return;
+                }
+              } catch (err) {
+                if (signal.aborted) return;
+                if (emittedDelta) emit('status', { phase: 'reset' });
+                const streamErrCode = sanitizeFallbackReason(err);
+                console.warn('External SSE unavailable:', streamErrCode);
+                // Prevent 60s + 60s double-timeout or retrying after hard safety violations.
+                const skipBufferedRetry =
+                  streamErrCode === 'upstream-timeout' ||
+                  streamErrCode === 'upstream-response-too-large' ||
+                  streamErrCode === 'upstream-stream-line-too-long' ||
+                  streamErrCode === 'invalid-custom-base-url' ||
+                  Date.now() - streamStartedAt >= STREAM_FALLBACK_BUDGET_MS;
+                if (skipBufferedRetry) {
+                  const builtin = runBuiltinAgent(prompt, lang, mode, modelId, enabledConnectors);
+                  emit('done', { ...builtin, fallbackReason: streamErrCode });
+                  return;
+                }
+              }
+            }
+
+            // Agent mode (or SSE fallback): tool-capable JSON call so file edits
+            // are validated atomically, then reveal the answer progressively.
             try {
-              emit('status', { phase: 'streaming', simulated: false, modelId });
-              const streamed = await streamExternalLLM(
+              emit('status', { phase: 'generating', simulated: false, modelId });
+              const external = await runExternalLLM(
                 prompt,
                 lang,
+                mode,
                 apiSettings,
                 currentFiles,
-                (delta) => {
-                  emittedDelta = true;
-                  emit('chunk', { delta });
-                },
                 { modelId, history, signal }
               );
-              if (streamed) {
-                emit('done', streamed);
+              if (external) {
+                const words = external.content.split(/(\s+)/);
+                let buf = '';
+                for (let i = 0; i < words.length; i++) {
+                  if (signal.aborted) return;
+                  buf += words[i];
+                  if (buf.length >= 24 || i === words.length - 1) {
+                    emit('chunk', { delta: buf });
+                    buf = '';
+                  }
+                }
+                emit('done', external);
                 return;
               }
             } catch (err) {
               if (signal.aborted) return;
-              if (emittedDelta) emit('status', { phase: 'reset' });
-              console.warn('External SSE unavailable, trying buffered external turn:', err);
-            }
-          }
-
-          // Agent mode (or SSE fallback): tool-capable JSON call so file edits
-          // are validated atomically, then reveal the answer progressively.
-          try {
-            emit('status', { phase: 'generating', simulated: false, modelId });
-            const external = await runExternalLLM(
-              prompt,
-              lang,
-              mode,
-              apiSettings,
-              currentFiles,
-              { modelId, history, signal }
-            );
-            if (external) {
-              const words = external.content.split(/(\s+)/);
-              let buf = '';
-              for (let i = 0; i < words.length; i++) {
-                if (signal.aborted) return;
-                buf += words[i];
-                if (buf.length >= 24 || i === words.length - 1) {
-                  emit('chunk', { delta: buf });
-                  buf = '';
-                }
-              }
-              emit('done', external);
+              const reason = sanitizeFallbackReason(err);
+              const builtin = runBuiltinAgent(prompt, lang, mode, modelId, enabledConnectors);
+              emit('done', { ...builtin, fallbackReason: reason });
               return;
             }
-          } catch (err) {
-            if (signal.aborted) return;
-            const reason = err instanceof Error ? err.message : 'external-llm-error';
-            const builtin = runBuiltinAgent(prompt, lang, mode, modelId, enabledConnectors);
-            emit('done', { ...builtin, fallbackReason: reason.slice(0, 140) });
-            return;
           }
-        }
 
-        const builtin = runBuiltinAgent(prompt, lang, mode, modelId, enabledConnectors);
-        const words = builtin.content.split(/(\s+)/);
-        let buf = '';
-        for (let i = 0; i < words.length; i++) {
-          if (signal.aborted) return;
-          buf += words[i];
-          if (buf.length >= 18 || i === words.length - 1) {
-            emit('chunk', { delta: buf });
-            buf = '';
+          const builtin = runBuiltinAgent(prompt, lang, mode, modelId, enabledConnectors);
+          const words = builtin.content.split(/(\s+)/);
+          let buf = '';
+          for (let i = 0; i < words.length; i++) {
+            if (signal.aborted) return;
+            buf += words[i];
+            if (buf.length >= 18 || i === words.length - 1) {
+              emit('chunk', { delta: buf });
+              buf = '';
+            }
+            await new Promise((r) => setTimeout(r, 8));
           }
-          await new Promise((r) => setTimeout(r, 8));
-        }
-        emit('done', builtin);
-      }, req.signal)
+          emit('done', builtin);
+        }, req.signal)
       );
     }
 
@@ -408,25 +452,27 @@ export async function POST(req: NextRequest) {
           { modelId, history, signal: req.signal }
         );
         if (externalResult) {
-          return (auth.applyCookies ?? ((r) => r))(NextResponse.json(externalResult));
+          return withCookies(NextResponse.json(externalResult));
         }
         fallbackReason = 'no-api-key-configured';
       } catch (llmErr) {
         if (req.signal.aborted) {
-          return NextResponse.json({ error: 'aborted' }, { status: 499 });
+          return withCookies(NextResponse.json({ error: 'aborted' }, { status: 499 }));
         }
-        fallbackReason = (llmErr instanceof Error ? llmErr.message : 'external-llm-error').slice(0, 140);
+        fallbackReason = sanitizeFallbackReason(llmErr);
         console.warn('External LLM call failed, using builtin demo engine:', fallbackReason);
       }
     }
 
     const result = runBuiltinAgent(prompt, lang, mode, modelId, enabledConnectors);
-    return (auth.applyCookies ?? ((r) => r))(NextResponse.json({ ...result, fallbackReason }));
+    return withCookies(NextResponse.json({ ...result, fallbackReason }));
   } catch (error) {
-    console.error('Agent route error:', error);
-    return NextResponse.json(
-      { error: 'Failed to process agent request' },
-      { status: 500 }
+    console.error('Agent route error:', sanitizeFallbackReason(error));
+    return withCookies(
+      NextResponse.json(
+        { error: 'Failed to process agent request' },
+        { status: 500 }
+      )
     );
   }
 }
