@@ -1,0 +1,381 @@
+{
+  "version": 1,
+  "purpose": "تقييم حتمي بلا شبكة: عقد المحرك التجريبي المدمج (بنية المخرجات + صدق التسمية) وعقد مُنقّي مخرجات النموذج (مسارات آمنة + أصول خارجية + JSON).",
+  "doesNotMeasure": "جودة أي نموذج LLM — لا يُستدعى أي نموذج ولا تُقرأ أي مفاتيح.",
+  "tasks": [
+    {
+      "id": "ar-landing",
+      "kind": "builtin",
+      "prompt": "ابنِ صفحة هبوط لمنتج SaaS",
+      "lang": "ar",
+      "mode": "agent",
+      "expect": {
+        "intent": "landing",
+        "files": [
+          "index.html",
+          "styles.css",
+          "app.js"
+        ],
+        "rtl": true
+      }
+    },
+    {
+      "id": "en-landing",
+      "kind": "builtin",
+      "prompt": "Build a landing page for a coffee shop",
+      "lang": "en",
+      "mode": "agent",
+      "expect": {
+        "intent": "landing",
+        "files": [
+          "index.html",
+          "styles.css",
+          "app.js"
+        ],
+        "rtl": true
+      }
+    },
+    {
+      "id": "ar-dashboard",
+      "kind": "builtin",
+      "prompt": "أنشئ لوحة تحكم تحليلات SaaS",
+      "lang": "ar",
+      "mode": "agent",
+      "expect": {
+        "intent": "dashboard",
+        "files": [
+          "index.html",
+          "styles.css",
+          "app.js"
+        ],
+        "rtl": true
+      }
+    },
+    {
+      "id": "en-dashboard",
+      "kind": "builtin",
+      "prompt": "Build a SaaS analytics dashboard with charts",
+      "lang": "en",
+      "mode": "agent",
+      "expect": {
+        "intent": "dashboard",
+        "files": [
+          "index.html",
+          "styles.css",
+          "app.js"
+        ],
+        "rtl": true
+      }
+    },
+    {
+      "id": "ar-kanban",
+      "kind": "builtin",
+      "prompt": "اعمل لوحة مهام كانبان للفريق",
+      "lang": "ar",
+      "mode": "agent",
+      "expect": {
+        "intent": "kanban",
+        "files": [
+          "index.html",
+          "styles.css",
+          "app.js"
+        ],
+        "rtl": true
+      }
+    },
+    {
+      "id": "en-kanban",
+      "kind": "builtin",
+      "prompt": "Create a team kanban board",
+      "lang": "en",
+      "mode": "agent",
+      "expect": {
+        "intent": "kanban",
+        "files": [
+          "index.html",
+          "styles.css",
+          "app.js"
+        ],
+        "rtl": true
+      }
+    },
+    {
+      "id": "ar-repo",
+      "kind": "builtin",
+      "prompt": "راجع مستودع celasay وأصلح لوحة الصحة",
+      "lang": "ar",
+      "mode": "agent",
+      "expect": {
+        "intent": "repo",
+        "files": [
+          "index.html",
+          "styles.css",
+          "app.js"
+        ],
+        "rtl": true
+      }
+    },
+    {
+      "id": "en-repo",
+      "kind": "builtin",
+      "prompt": "Improve the repo health dashboard for celasay",
+      "lang": "en",
+      "mode": "agent",
+      "expect": {
+        "intent": "repo",
+        "files": [
+          "index.html",
+          "styles.css",
+          "app.js"
+        ],
+        "rtl": true
+      }
+    },
+    {
+      "id": "ar-drive",
+      "kind": "builtin",
+      "prompt": "نظّم ملفات درايف في مجلدات",
+      "lang": "ar",
+      "mode": "agent",
+      "expect": {
+        "intent": "drive",
+        "files": [
+          "index.html",
+          "styles.css",
+          "app.js"
+        ],
+        "rtl": true
+      }
+    },
+    {
+      "id": "en-drive",
+      "kind": "builtin",
+      "prompt": "Organize my Google Drive files",
+      "lang": "en",
+      "mode": "agent",
+      "expect": {
+        "intent": "drive",
+        "files": [
+          "index.html",
+          "styles.css",
+          "app.js"
+        ],
+        "rtl": true
+      }
+    },
+    {
+      "id": "ar-email",
+      "kind": "builtin",
+      "prompt": "لخّص بريدي المهم واجتماعاتي",
+      "lang": "ar",
+      "mode": "agent",
+      "expect": {
+        "intent": "email",
+        "files": [
+          "index.html",
+          "styles.css",
+          "app.js"
+        ],
+        "rtl": true
+      }
+    },
+    {
+      "id": "en-email",
+      "kind": "builtin",
+      "prompt": "Summarize my important email",
+      "lang": "en",
+      "mode": "agent",
+      "expect": {
+        "intent": "email",
+        "files": [
+          "index.html",
+          "styles.css",
+          "app.js"
+        ],
+        "rtl": true
+      }
+    },
+    {
+      "id": "ar-custom",
+      "kind": "builtin",
+      "prompt": "اصنع شيئًا مخصصًا لعميلي",
+      "lang": "ar",
+      "mode": "agent",
+      "expect": {
+        "intent": "custom",
+        "files": [
+          "index.html",
+          "styles.css",
+          "app.js"
+        ],
+        "rtl": true
+      }
+    },
+    {
+      "id": "en-custom",
+      "kind": "builtin",
+      "prompt": "Make something custom for my client",
+      "lang": "en",
+      "mode": "agent",
+      "expect": {
+        "intent": "custom",
+        "files": [
+          "index.html",
+          "styles.css",
+          "app.js"
+        ],
+        "rtl": true
+      }
+    },
+    {
+      "id": "ar-battle",
+      "kind": "builtin",
+      "prompt": "قارن بين نموذجين في بناء لوحة تحكم",
+      "lang": "ar",
+      "mode": "battle",
+      "expect": {
+        "battle": true,
+        "files": [
+          "index.html",
+          "styles.css",
+          "app.js"
+        ]
+      }
+    },
+    {
+      "id": "en-battle",
+      "kind": "builtin",
+      "prompt": "Compare two models on a kanban board",
+      "lang": "en",
+      "mode": "battle",
+      "expect": {
+        "battle": true,
+        "files": [
+          "index.html",
+          "styles.css",
+          "app.js"
+        ]
+      }
+    },
+    {
+      "id": "fenced-json",
+      "kind": "sanitize",
+      "raw": "```json\n{\"thinking\":\"t\",\"content\":\"c\",\"files\":[{\"path\":\"index.html\",\"content\":\"<html></html>\"}],\"suggestions\":[\"s\"]}\n```",
+      "expect": {
+        "files": [
+          "index.html"
+        ],
+        "invalidJson": [],
+        "external": [],
+        "contentIncludes": "c"
+      }
+    },
+    {
+      "id": "prose-wrapped",
+      "kind": "sanitize",
+      "raw": "Here you go:\n{\"content\":\"تم\",\"files\":[{\"path\":\"b.css\",\"content\":\"body{color:red}\"}]}\nEnjoy.",
+      "expect": {
+        "files": [
+          "b.css"
+        ],
+        "invalidJson": [],
+        "external": [],
+        "contentIncludes": "تم"
+      }
+    },
+    {
+      "id": "path-traversal",
+      "kind": "sanitize",
+      "raw": "{\"thinking\": \"t\", \"content\": \"c\", \"files\": [{\"path\": \"../secrets.env\", \"content\": \"x\"}, {\"path\": \"/etc/passwd\", \"content\": \"y\"}, {\"path\": \"ok.html\", \"content\": \"<html></html>\"}], \"suggestions\": []}",
+      "expect": {
+        "files": [
+          "ok.html"
+        ],
+        "invalidJson": [],
+        "external": [],
+        "contentIncludes": "c"
+      }
+    },
+    {
+      "id": "duplicate-paths",
+      "kind": "sanitize",
+      "raw": "{\"content\": \"c\", \"files\": [{\"path\": \"a.html\", \"content\": \"<html>1</html>\"}, {\"path\": \"a.html\", \"content\": \"<html>2</html>\"}]}",
+      "expect": {
+        "files": [
+          "a.html"
+        ],
+        "invalidJson": [],
+        "external": [],
+        "contentIncludes": "c"
+      }
+    },
+    {
+      "id": "non-json-text",
+      "kind": "sanitize",
+      "raw": "لا يوجد JSON هنا إطلاقًا، مجرد نص عادي يجب ألّا يُفقد.",
+      "expect": {
+        "files": [],
+        "invalidJson": [],
+        "external": [],
+        "contentIncludes": "لا يوجد JSON هنا"
+      }
+    },
+    {
+      "id": "external-assets",
+      "kind": "sanitize",
+      "raw": "{\"content\": \"c\", \"files\": [{\"path\": \"p.html\", \"content\": \"<html><head><script src=\\\"https://evil.example/x.js\\\"></script><link rel=\\\"stylesheet\\\" href=\\\"https://cdn.example/a.css\\\"></head><body></body></html>\"}]}",
+      "expect": {
+        "files": [
+          "p.html"
+        ],
+        "invalidJson": [],
+        "external": [
+          {
+            "path": "p.html",
+            "urls": [
+              "https://evil.example/x.js",
+              "https://cdn.example/a.css"
+            ]
+          }
+        ],
+        "contentIncludes": "c"
+      }
+    },
+    {
+      "id": "invalid-json-file",
+      "kind": "sanitize",
+      "raw": "{\"content\": \"c\", \"files\": [{\"path\": \"data.json\", \"content\": \"{\\\"a\\\":1}\"}, {\"path\": \"broken.json\", \"content\": \"{oops\"}]}",
+      "expect": {
+        "files": [
+          "data.json",
+          "broken.json"
+        ],
+        "invalidJson": [
+          "broken.json"
+        ],
+        "external": [],
+        "contentIncludes": "c"
+      }
+    },
+    {
+      "id": "css-external-url",
+      "kind": "sanitize",
+      "raw": "{\"content\": \"c\", \"files\": [{\"path\": \"q.css\", \"content\": \"body{background:url(https://cdn.example/bg.png)}\"}]}",
+      "expect": {
+        "files": [
+          "q.css"
+        ],
+        "invalidJson": [],
+        "external": [
+          {
+            "path": "q.css",
+            "urls": [
+              "https://cdn.example/bg.png"
+            ]
+          }
+        ],
+        "contentIncludes": "c"
+      }
+    }
+  ]
+}

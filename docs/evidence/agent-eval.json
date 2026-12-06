@@ -1,0 +1,164 @@
+{
+  "suite": "agent-eval",
+  "version": 1,
+  "tasks": [
+    {
+      "id": "ar-landing",
+      "kind": "builtin",
+      "checks": 32,
+      "passed": true
+    },
+    {
+      "id": "en-landing",
+      "kind": "builtin",
+      "checks": 32,
+      "passed": true
+    },
+    {
+      "id": "ar-dashboard",
+      "kind": "builtin",
+      "checks": 32,
+      "passed": true
+    },
+    {
+      "id": "en-dashboard",
+      "kind": "builtin",
+      "checks": 32,
+      "passed": true
+    },
+    {
+      "id": "ar-kanban",
+      "kind": "builtin",
+      "checks": 26,
+      "passed": true
+    },
+    {
+      "id": "en-kanban",
+      "kind": "builtin",
+      "checks": 26,
+      "passed": true
+    },
+    {
+      "id": "ar-repo",
+      "kind": "builtin",
+      "checks": 32,
+      "passed": true
+    },
+    {
+      "id": "en-repo",
+      "kind": "builtin",
+      "checks": 32,
+      "passed": true
+    },
+    {
+      "id": "ar-drive",
+      "kind": "builtin",
+      "checks": 32,
+      "passed": true
+    },
+    {
+      "id": "en-drive",
+      "kind": "builtin",
+      "checks": 32,
+      "passed": true
+    },
+    {
+      "id": "ar-email",
+      "kind": "builtin",
+      "checks": 32,
+      "passed": true
+    },
+    {
+      "id": "en-email",
+      "kind": "builtin",
+      "checks": 32,
+      "passed": true
+    },
+    {
+      "id": "ar-custom",
+      "kind": "builtin",
+      "checks": 32,
+      "passed": true
+    },
+    {
+      "id": "en-custom",
+      "kind": "builtin",
+      "checks": 32,
+      "passed": true
+    },
+    {
+      "id": "ar-battle",
+      "kind": "builtin",
+      "checks": 39,
+      "passed": true
+    },
+    {
+      "id": "en-battle",
+      "kind": "builtin",
+      "checks": 33,
+      "passed": true
+    },
+    {
+      "id": "fenced-json",
+      "kind": "sanitize",
+      "checks": 9,
+      "passed": true
+    },
+    {
+      "id": "prose-wrapped",
+      "kind": "sanitize",
+      "checks": 9,
+      "passed": true
+    },
+    {
+      "id": "path-traversal",
+      "kind": "sanitize",
+      "checks": 9,
+      "passed": true
+    },
+    {
+      "id": "duplicate-paths",
+      "kind": "sanitize",
+      "checks": 9,
+      "passed": true
+    },
+    {
+      "id": "non-json-text",
+      "kind": "sanitize",
+      "checks": 8,
+      "passed": true
+    },
+    {
+      "id": "external-assets",
+      "kind": "sanitize",
+      "checks": 9,
+      "passed": true
+    },
+    {
+      "id": "invalid-json-file",
+      "kind": "sanitize",
+      "checks": 10,
+      "passed": true
+    },
+    {
+      "id": "css-external-url",
+      "kind": "sanitize",
+      "checks": 9,
+      "passed": true
+    }
+  ],
+  "totals": {
+    "tasks": 24,
+    "checks": 580,
+    "failures": 0
+  },
+  "proves": [
+    "the built-in engine keeps its output contract: 3 files, valid languages, doctype, RTL, no external assets",
+    "every simulated reply still declares itself (⚠️ + honesty phrase)",
+    "the model-output sanitiser still rejects traversal paths, duplicates, invalid JSON files and flags external assets"
+  ],
+  "doesNotProve": [
+    "the quality of any external LLM answer — no model is called and no key is read",
+    "behaviour on live provider payloads beyond these fixtures"
+  ]
+}
