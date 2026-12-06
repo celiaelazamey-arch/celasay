@@ -652,6 +652,8 @@ export default function ConnectorsModal({
                   type="button"
                   onClick={onClearNotice}
                   className="text-xs font-bold hover:opacity-80"
+                  aria-label={lang === 'ar' ? 'إغلاق الإشعار' : 'Dismiss notification'}
+                  title={lang === 'ar' ? 'إغلاق الإشعار' : 'Dismiss notification'}
                 >
                   ✕
                 </button>

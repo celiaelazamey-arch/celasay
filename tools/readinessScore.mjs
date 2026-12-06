@@ -82,7 +82,11 @@ export function isShaPinned(ref) {
  * @returns {{ items: Array<{id:string,label:string,value:number,target:number,unit:string,evidence:string,pass:boolean}>, total:number, max:number }}
  */
 export function computeReadiness() {
-  const testFiles = walk('tests', (n) => n.endsWith('.test.ts'));
+  // `.tsx` as well as `.ts`: the readiness line said 557 tests / 53 files while
+  // the suite ran 658 across 54, and the difference was exactly the component
+  // tests this pattern did not match. A measure that cannot see a whole class
+  // of files is not conservative, it is blind.
+  const testFiles = walk('tests', (n) => /\.test\.tsx?$/.test(n));
   const declaredTests = testFiles.reduce((sum, f) => sum + countDeclaredTests(read(f)), 0);
 
   const routeFiles = walk('src/app/api', (n) => n === 'route.ts');
