@@ -39,6 +39,14 @@ python3 tools/verify_real.py --probe-local
 - **مفعّل (`true`):** `authConfigured` · `supabaseSyncConfigured` · `distributedRateLimit` · `vercelApiConfigured` · `googleDriveConnectorConfigured` · `liveLlmProviders: ["openai", "gemini", "openrouter"]`
 - **غير مهيأ بصدق (`false`):** `githubConnectorConfigured` · `notionConnectorConfigured` · `linearConnectorConfigured` · `dropboxConnectorConfigured` *(مفاتيح OAuth غير مضبوطة في Vercel حاليًا)*
 
+### 3-ج. حالة الإنتاج بعد دمج #90 (`1dee4dc`) — حمراء بحق
+
+- Vercel لم ينشر هذا الـcommit: حالة الـcommit تقول حرفيًا `Deployment rate limited — retry in 24 hours` على مشروع `celasay`، بينما مشروع `celasay-m63k` نشر بنجاح.
+- `/api/health` الحيّ ظلّ يخدم `8bf6c3a` حتى `17:17:39Z` — أي **الإنتاج متأخّر عن `main` بلا تعتيم**، والبند `Post-deploy verify` فشل مرتين: الأولى بسبب ميزانية انتظار قصيرة على `8bf6c3a` (أُصلحت إلى 15×20s)، والثانية لأن **لا نشر حدث أصلًا** بسبب الحصة.
+- ما لم يحدث: لا «إصلاح» بتخفيف الفحص ولا تلوين النتيجة. البوابة تفعل ما صُمّمت له: ترفض أن تُسمّى النسخة القديمة «مطابِقة».
+
+**كيف يُغلق:** نشر تلقائي لأول دفع إلى `main` بعد انتهاء نافذة الحصة (24 ساعة)، أو إعادة نشر يدوية من لوحة Vercel؛ حينها يجب أن يظهر `commitSha` = رأس `main` ويصبح التشغيل أخضر بلا أي تعديل.
+
 ### 3-ب. لقطة رأس `main` الحالي (`2026-12-06T15:44:23.529Z` — بعد دمج PR #86)
 
 مصدرها **قراءة خارجية** (`Arena fetch_page`)، لأن `urllib` داخل صندوق العمل لا يستطيع الوصول إلى `celasay.vercel.app` (TLS مغلق) — ولهذا يبقى بند G1 موسومًا `verified-bounded` **داخل الصندوق فقط**، بينما هو مُغلق بالدليل الخارجي هنا.
@@ -53,7 +61,7 @@ python3 tools/verify_real.py --probe-local
 | المعرّف | البند | الحالة / الإغلاق |
 |---|---|---|
 | G1 | تطابق `commitSha` الحيّ مع رأس `main` | **مُغلق (2026-12-06):** `/api/health` الحيّ أرجع `10cc109778b2005472f1de72cd107c25bd57b8a7` = رأس `main` بعد PR #86 (قراءة خارجية موثّقة في §3-ب). يبقى الوسم `verified-bounded` **داخل الصندوق** فقط لأن `urllib` محجوب هناك — لا ادّعاء أبعد من ذلك. |
-| R1 | حدّ النشر اليومي في Vercel (`api-deployments-free-per-day`) | **مُغلق (2026-12-06):** أُعيد فتح النافذة ونُشر PR #75 (`6f7d3277`، `08:31:39Z`) وPR #76 (`14b80564`، `09:28:16Z`)، وتحقّق `post-deploy-verify` (`47633223061`) وفحص `/api/health` المباشر من `commitSha`، ثم شُدّد الفحص بـ `--require-sha`. |
+| R1 | حدّ النشر اليومي في Vercel (`api-deployments-free-per-day`) | **أُعيد فتحه (2026-12-06T17:17Z):** حالة الـcommit \`1dee4dc\` تحمل من Vercel صراحةً \`Deployment rate limited — retry in 24 hours\` (المشروع \`celasay\`) بينما \`celasay-m63k\` نجح؛ فالإنتاج مثبَّت على \`8bf6c3a\` والبوابة حمراء **بحق**. لا علاقة للأمر بالكود: CI وCodeQL وe2e على \`1dee4dc\` خضراء. الحالة السابقة لهذا اليوم: **مُغلق (2026-12-06):** أُعيد فتح النافذة ونُشر PR #75 (`6f7d3277`، `08:31:39Z`) وPR #76 (`14b80564`، `09:28:16Z`)، وتحقّق `post-deploy-verify` (`47633223061`) وفحص `/api/health` المباشر من `commitSha`، ثم شُدّد الفحص بـ `--require-sha`. |
 | O2 | فشل بدء `.github/workflows/welcome.yml` (`25/25 startup_failure`) | **مُغلق (PR #76):** أُزيل `pull_request_target` وأُصلحت مدخلات `v3.1.0`؛ نجح التشغيل الحي `47633257686` على Issue `#77` (مغلق `not_planned`). |
 | R2 | الإثبات التشاركي لـ Redis Rate Limit عبر مثيلات متعددة | **محدود:** `distributedRateLimit=true` حيًا وكل 33 مسار API محمي؛ الإثبات السلوكي المتزامن يتطلب جلسة اختبار مصرّح بها. |
 | R3 | استدعاء LLM حي | **محدود:** التوصيل مختبر و3 مزوّدين مفعّلون حيًا؛ لم يُنفق توكن ضمن التحقق. |
