@@ -5,9 +5,10 @@
 `celasay` تطبيق ويب **multi-tenant**: كل مستخدم يعمل داخل جلسته الخاصة، والبيانات في
 Supabase محمية بـ RLS مرفوض افتراضيًا وكتابة ذرّية عبر `sync_owned_session`.
 
-⚠️ **المستودع عام، لكن التطبيق ليس موجّهًا للاستخدام العام:** التسجيل الذاتي مفتوح
-افتراضيًا في مشروع Supabase المرتبط. قبل أي نشر عام يجب تعطيل
-«Allow new users to sign up» في Supabase → Authentication → Providers → Email.
+⚠️ **المستودع عام، لكن التطبيق مساحة عمل خاصة:** التسجيل الذاتي **معطّل** حيًا في
+المشروع الإنتاجي (`disable_signup = true`، مُتحقَّق منه 2026-12-06). عند الاستضافة
+الذاتية على مشروع Supabase جديد، عطّل «Allow new users to sign up» في
+Supabase → Authentication → Providers → Email قبل أي نشر عام.
 
 ## الإبلاغ عن ثغرة
 
