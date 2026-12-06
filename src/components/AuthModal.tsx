@@ -6,7 +6,7 @@ import type { Language } from '@/types/arena';
 import {
   type BrowserAuthUser,
   OAUTH_PROVIDERS,
-  fetchEnabledOAuthProviders,
+  fetchAuthAvailability,
   getOAuthCookieUrl,
   type OAuthProvider,
   getPublicSupabaseConfig,
@@ -60,6 +60,9 @@ export default function AuthModal({
   // OAuth buttons to offer. Empty until the project's Auth settings answer,
   // so a provider that is switched off in Supabase is never clickable.
   const [oauthProviders, setOauthProviders] = useState<readonly OAuthProvider[]>([]);
+  // `true` only when the server declares signups closed. `null` (unknown) keeps
+  // the sign-up tab, because hiding a working path is worse than a dead tab.
+  const [signupDisabled, setSignupDisabled] = useState<boolean>(false);
   const dialogRef = useRef<HTMLDivElement>(null);
   const isPage = variant === 'page';
 
@@ -83,9 +86,11 @@ export default function AuthModal({
   useEffect(() => {
     if (!open || signedIn) return;
     let cancelled = false;
-    void fetchEnabledOAuthProviders().then((enabled) => {
+    void fetchAuthAvailability().then(({ providers, signupDisabled: disabled }) => {
+      if (cancelled) return;
       // Unknown (null): keep every button rather than hide a working one.
-      if (!cancelled) setOauthProviders(enabled ?? OAUTH_PROVIDERS);
+      setOauthProviders(providers ?? OAUTH_PROVIDERS);
+      setSignupDisabled(disabled === true);
     });
     return () => {
       cancelled = true;
@@ -350,23 +355,34 @@ export default function AuthModal({
               )}
 
               <div className="text-center pt-1">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMode(mode === 'signin' ? 'signup' : 'signin');
-                    setError(null);
-                    setNotice(null);
-                  }}
-                  className="text-xs text-indigo-500 hover:underline"
-                >
-                  {mode === 'signin'
-                    ? lang === 'ar'
-                      ? 'ليس لديك حساب؟ أنشئ حساباً'
-                      : 'Need an account? Sign up'
-                    : lang === 'ar'
-                    ? 'لديك حساب بالفعل؟ سجّل الدخول'
-                    : 'Already have an account? Sign in'}
-                </button>
+                {signupDisabled && mode === 'signin' ? (
+                  // Declared, not guessed: the server says signups are closed, so
+                  // offer the fact instead of a tab that would fail with
+                  // 'signups not allowed'. Signing in stays fully available.
+                  <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                    {lang === 'ar'
+                      ? 'إنشاء الحسابات مغلق حاليًا. الدخول متاح للحسابات القائمة.'
+                      : 'Sign-ups are currently closed. Existing accounts can still sign in.'}
+                  </p>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMode(mode === 'signin' ? 'signup' : 'signin');
+                      setError(null);
+                      setNotice(null);
+                    }}
+                    className="text-xs text-indigo-500 hover:underline"
+                  >
+                    {mode === 'signin'
+                      ? lang === 'ar'
+                        ? 'ليس لديك حساب؟ أنشئ حساباً'
+                        : 'Need an account? Sign up'
+                      : lang === 'ar'
+                      ? 'لديك حساب بالفعل؟ سجّل الدخول'
+                      : 'Already have an account? Sign in'}
+                  </button>
+                )}
               </div>
             </>
           )}
