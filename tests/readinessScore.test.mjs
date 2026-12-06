@@ -16,6 +16,20 @@ import {
  *  - ولا يُصدر إشارة حمراء كاذبة (سطح المصادقة مستثنى صراحةً وليس مخفيًا).
  * هذه اختبارات منطق نقي: لا شبكة، لا قراءة خارج الشجرة.
  */
+describe('the measure sees component tests, not only .ts', () => {
+  // The readiness line read 557 / 53 while the suite ran 658 across 54: the
+  // walker matched `.test.ts` only, so every `.test.tsx` was invisible to the
+  // number an evaluator reads first. This test pins the pattern.
+  it('walk() matches .test.tsx as well as .test.ts', async () => {
+    const { walk } = await import('../tools/readinessScore.mjs');
+    const files = walk('tests', (n) => /\.test\.tsx?$/.test(n));
+    assert.ok(
+      files.some((f) => f.endsWith('.test.tsx')),
+      'at least one .tsx test exists and must be counted'
+    );
+  });
+});
+
 describe('countDeclaredTests', () => {
   it('counts plain it() and test() declarations', () => {
     const src = `
