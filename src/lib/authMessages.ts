@@ -162,3 +162,42 @@ export function parseUrlAuthError(raw: string | null | undefined): AuthErrorKey 
 export function isTrustedAuthErrorCode(raw: string | null | undefined): boolean {
   return Boolean(raw) && ALLOWED_CODES.has(String(raw).trim().toLowerCase());
 }
+
+/**
+ * The dialog's error precedence, extracted so it can be tested without a DOM.
+ *
+ * Order, and why:
+ * 1. `unavailable` outranks everything — if sign-in itself cannot run, a form
+ *    error from an earlier attempt is noise.
+ * 2. A caught local error echoes the provider's own words (truncated) so the
+ *    owner can diagnose.
+ * 3. `externalError` came from a URL, so it contributes only an allowlisted
+ *    code; unknown collapses to fixed copy with no raw text.
+ */
+export function resolveVisibleError(input: {
+  unavailable: boolean;
+  notConfigured: boolean;
+  error: string | null;
+  externalError: string | null | undefined;
+  lang: Language;
+}): string | null {
+  const { unavailable, notConfigured, error, externalError, lang } = input;
+  if (unavailable) return authErrorMessage(notConfigured ? 'not-configured' : 'unavailable', lang);
+  if (error) return authErrorMessage(classifyAuthError(error), lang, error);
+  if (externalError) {
+    const key = isTrustedAuthErrorCode(externalError) ? classifyAuthError(externalError) : 'unknown';
+    return authErrorMessage(key, lang);
+  }
+  return null;
+}
+
+/** Whether the dialog may offer the sign-up path at all. */
+export function shouldShowSignupTab(input: {
+  signupDisabled: boolean;
+  mode: 'signin' | 'signup';
+}): boolean {
+  // Closed and currently signing in: show the notice instead of the tab.
+  // Closed but already in the sign-up form (a state change mid-session) must not
+  // trap the user with no way back, so the tab stays.
+  return !(input.signupDisabled && input.mode === 'signin');
+}

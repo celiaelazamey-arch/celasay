@@ -137,3 +137,60 @@ describe('connectorMessages (same URL boundary)', () => {
     }
   });
 });
+
+describe('resolveVisibleError (dialog precedence, testable without a DOM)', () => {
+  const base = { notConfigured: false, error: null, externalError: null, lang: 'ar' as const };
+
+  it('a 503 outranks a form error from an earlier attempt', async () => {
+    const { resolveVisibleError } = await import('@/lib/authMessages');
+    const shown = resolveVisibleError({
+      ...base,
+      unavailable: true,
+      error: 'Invalid login credentials',
+    });
+    expect(shown).toContain('غير متاح مؤقتًا');
+    expect(shown).not.toContain('Invalid login');
+  });
+
+  it('distinguishes a permanent setup gap from a temporary outage', async () => {
+    const { resolveVisibleError } = await import('@/lib/authMessages');
+    const configured = resolveVisibleError({ ...base, unavailable: true, notConfigured: true });
+    expect(configured).toContain('غير مهيّأ');
+    expect(configured).not.toContain('مؤقتًا');
+  });
+
+  it('echoes a local provider error, but never a URL one', async () => {
+    const { resolveVisibleError } = await import('@/lib/authMessages');
+    const local = resolveVisibleError({ ...base, unavailable: false, error: 'SomeNewProviderText' });
+    expect(local).toContain('SomeNewProviderText');
+
+    const fromUrl = resolveVisibleError({
+      ...base,
+      unavailable: false,
+      externalError: 'نص من مهاجم',
+    });
+    expect(fromUrl).not.toContain('نص من مهاجم');
+  });
+
+  it('returns null when nothing is wrong', async () => {
+    const { resolveVisibleError } = await import('@/lib/authMessages');
+    expect(resolveVisibleError({ ...base, unavailable: false })).toBeNull();
+  });
+});
+
+describe('shouldShowSignupTab', () => {
+  it('replaces the tab with a notice when signups are closed', async () => {
+    const { shouldShowSignupTab } = await import('@/lib/authMessages');
+    expect(shouldShowSignupTab({ signupDisabled: true, mode: 'signin' })).toBe(false);
+  });
+
+  it('keeps the tab when the state is open or unknown', async () => {
+    const { shouldShowSignupTab } = await import('@/lib/authMessages');
+    expect(shouldShowSignupTab({ signupDisabled: false, mode: 'signin' })).toBe(true);
+  });
+
+  it('never traps a user already inside the sign-up form', async () => {
+    const { shouldShowSignupTab } = await import('@/lib/authMessages');
+    expect(shouldShowSignupTab({ signupDisabled: true, mode: 'signup' })).toBe(true);
+  });
+});

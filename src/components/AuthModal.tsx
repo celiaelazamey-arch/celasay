@@ -15,7 +15,7 @@ import {
   signUpWithEmailCookie,
 } from '@/lib/supabaseBrowserAuth';
 import { trapDialogFocus } from '@/lib/focusTrap';
-import { authErrorMessage, classifyAuthError, isTrustedAuthErrorCode } from '@/lib/authMessages';
+import { resolveVisibleError, shouldShowSignupTab } from '@/lib/authMessages';
 
 interface AuthModalProps {
   open: boolean;
@@ -101,21 +101,16 @@ export default function AuthModal({
 
   const { configured } = getPublicSupabaseConfig();
 
-  // A 503 means the service itself is down, which outranks any form-level error.
-  // `error` comes from a caught exception in this component; `externalError`
-  // comes from a URL. Only the local one may be echoed back: the URL value is
-  // reduced to an allowlisted code upstream, and anything unrecognised here is
-  // shown as fixed generic copy.
-  const visibleError = unavailable
-    ? authErrorMessage(notConfigured ? 'not-configured' : 'unavailable', lang)
-    : error
-      ? authErrorMessage(classifyAuthError(error), lang, error)
-      : externalError
-        ? authErrorMessage(
-            isTrustedAuthErrorCode(externalError) ? classifyAuthError(externalError) : 'unknown',
-            lang
-          )
-        : null;
+  // A 503 outranks any form-level error; a local error may echo the provider's
+  // words; a URL error contributes only an allowlisted code. The precedence
+  // lives in a pure function so it can be tested without a DOM.
+  const visibleError = resolveVisibleError({
+    unavailable,
+    notConfigured,
+    error,
+    externalError,
+    lang,
+  });
 
   const retrySignInAvailability = () => {
     if (typeof window === 'undefined') return;
@@ -355,7 +350,7 @@ export default function AuthModal({
               )}
 
               <div className="text-center pt-1">
-                {signupDisabled && mode === 'signin' ? (
+                {!shouldShowSignupTab({ signupDisabled, mode }) ? (
                   // Declared, not guessed: the server says signups are closed, so
                   // offer the fact instead of a tab that would fail with
                   // 'signups not allowed'. Signing in stays fully available.

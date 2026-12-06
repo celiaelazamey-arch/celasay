@@ -292,7 +292,9 @@ describe('documentation matches the real suite', () => {
     expect(page).toContain('parseUrlAuthError(authErrorParam)');
     expect(page).not.toContain('setAuthError(authErrorParam.slice');
     // The dialog re-checks trust and never echoes URL text.
-    expect(modal).toContain('isTrustedAuthErrorCode');
+    // The trust check lives in the pure precedence helper the dialog calls.
+    expect(lib).toContain('isTrustedAuthErrorCode(externalError)');
+    expect(modal).toContain('resolveVisibleError');
     expect(lib).toContain('export function parseUrlAuthError');
     // Permanent setup gap must not be presented as something a retry fixes.
     expect(lib).toContain('not-configured');
@@ -339,6 +341,15 @@ describe('documentation matches the real suite', () => {
     // Supabase signup is read from the public endpoint, not assumed manual.
     expect(tool).toContain('/auth/v1/settings');
     expect(tool).toContain('disable_signup');
+  });
+
+  it('the sign-up notice is decided by a pure function, not inline JSX', () => {
+    const lib = read('src/lib/authMessages.ts');
+    const modal = read('src/components/AuthModal.tsx');
+    expect(lib).toContain('export function shouldShowSignupTab');
+    expect(modal).toContain('shouldShowSignupTab({ signupDisabled, mode })');
+    // A user already inside the sign-up form must never be trapped.
+    expect(lib).toContain('input.mode');
   });
 
   it('no personal contact or payment data is anywhere in the repository', () => {
