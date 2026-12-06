@@ -181,3 +181,201 @@ describe('ConnectorsModal — rendered states', () => {
     );
   });
 });
+
+/**
+ * Interaction tests for the five connector cards.
+ *
+ * No `user-event`: `fireEvent` dispatches the same React click path, and the
+ * component has no pointer/typing sequences to simulate. What matters here is
+ * that each Disconnect posts to *its own* endpoint and flips *its own* state —
+ * exactly the coupling a split would break.
+ */
+const CONNECTED = {
+  '/api/connectors/google-drive/status': { ok: true, configured: true, connected: true },
+  '/api/connectors/notion/status': { ok: true, configured: true, connected: true, accountEmail: 'n@example.com' },
+  '/api/connectors/github/status': { ok: true, configured: true, connected: true, accountEmail: 'g@example.com' },
+  '/api/connectors/linear/status': { ok: true, configured: true, connected: true, accountEmail: 'l@example.com' },
+  '/api/connectors/dropbox/status': { ok: true, configured: true, connected: true, accountEmail: 'd@example.com' },
+};
+
+/**
+ * Cards render in a fixed DOM order — Drive, Notion, GitHub, Linear, Dropbox —
+ * and each armed card shows exactly one "Disconnect". Asserting the count keeps
+ * a refactor from silently dropping a card's disconnect affordance.
+ */
+async function connectAll() {
+  const calls = installFetch(CONNECTED);
+  renderModal();
+  await waitFor(() => expect(screen.getByRole('dialog').textContent).toContain('d@example.com'));
+  const buttons = screen.getAllByRole('button', { name: 'Disconnect' });
+  expect(buttons).toHaveLength(5);
+  return { calls, buttons };
+}
+
+describe('ConnectorsModal — disconnect, one connector at a time', () => {
+  const cases: [string, number, string][] = [
+    ['google drive', 0, '/api/connectors/google-drive'],
+    ['notion', 1, '/api/connectors/notion/disconnect'],
+    ['github', 2, '/api/connectors/github/disconnect'],
+    ['linear', 3, '/api/connectors/linear/disconnect'],
+    ['dropbox', 4, '/api/connectors/dropbox/disconnect'],
+  ];
+
+  it.each(cases)('posts to the %s endpoint and only that one', async (_name, index, endpoint) => {
+    const { calls, buttons } = await connectAll();
+    const before = calls.length;
+
+    fireEvent.click(buttons[index]);
+
+    await waitFor(() => {
+      const after = calls.slice(before);
+      expect(after).toHaveLength(1);
+      expect(after[0]).toMatchObject({ url: endpoint, method: 'POST' });
+    });
+  });
+
+  it('posts action=disconnect for google drive, which shares its endpoint', async () => {
+    const { calls, buttons } = await connectAll();
+    const before = calls.length;
+    fireEvent.click(buttons[0]);
+
+    await waitFor(() => {
+      const call = calls.slice(before)[0];
+      expect(call.url).toBe('/api/connectors/google-drive');
+      expect(call.body).toEqual({ action: 'disconnect' });
+    });
+  });
+
+  it('clears the identity line after a disconnect resolves', async () => {
+    const { buttons } = await connectAll();
+    fireEvent.click(buttons[1]); // notion
+
+    await waitFor(() =>
+      expect(screen.getByRole('dialog').textContent).not.toContain('n@example.com')
+    );
+  });
+});
+
+describe('ConnectorsModal — read-only actions and notices', () => {
+  it('loads Linear issues only when asked, then caps the list at six', async () => {
+    const issues = Array.from({ length: 9 }, (_, i) => ({
+      identifier: `ENG-${i}`,
+      title: `Issue ${i}`,
+      url: `https://linear.app/i/${i}`,
+      state: 'Todo',
+    }));
+    const calls = installFetch({
+      ...CONNECTED,
+      '/api/connectors/linear/issues': { ok: true, issues },
+    });
+    renderModal();
+    await waitFor(() => expect(screen.getByRole('dialog').textContent).toContain('l@example.com'));
+
+    // No request until the button is pressed.
+    expect(calls.find((c) => c.url.includes('/linear/issues'))).toBeUndefined();
+
+    fireEvent.click(screen.getByRole('button', { name: 'View' }));
+    await waitFor(() =>
+      expect(calls.find((c) => c.url.includes('/linear/issues'))).toBeTruthy()
+    );
+    await waitFor(() => {
+      const text = screen.getByRole('dialog').textContent!;
+      expect(text).toContain('ENG-0');
+      expect(text).toContain('ENG-5');
+      expect(text).not.toContain('ENG-6');
+    });
+  });
+
+  it('refreshes the Dropbox identity from its own endpoint', async () => {
+    const calls = installFetch({
+      ...CONNECTED,
+      '/api/connectors/dropbox/account': {
+        ok: true,
+        connected: true,
+        account: { login: 'dropbox-user', email: 'd@example.com' },
+      },
+    });
+    renderModal();
+    await waitFor(() => expect(screen.getByRole('dialog').textContent).toContain('d@example.com'));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh identity' }));
+    await waitFor(() =>
+      expect(screen.getByRole('dialog').textContent).toContain('✓ Account: dropbox-user')
+    );
+    expect(calls.find((c) => c.url === '/api/connectors/dropbox/account')).toBeTruthy();
+  });
+
+  it('surfaces a failed Linear fetch instead of an empty list', async () => {
+    installFetch({
+      ...CONNECTED,
+      '/api/connectors/linear/issues': { ok: false, error: 'linear-unauthorized' },
+    });
+    renderModal();
+    await waitFor(() => expect(screen.getByRole('dialog').textContent).toContain('l@example.com'));
+
+    fireEvent.click(screen.getByRole('button', { name: 'View' }));
+    await waitFor(() =>
+      expect(screen.getByRole('dialog').textContent).toContain('linear-unauthorized')
+    );
+  });
+
+  it('syncs the session to Supabase through cloudSync and reports success', async () => {
+    const calls = installFetch({
+      ...CONNECTED,
+      '/api/supabase': { ok: true },
+    });
+    renderModal({
+      activeSession: {
+        id: 'session-1',
+        title: 'Session',
+        createdAt: '2026-01-01T00:00:00.000Z',
+        messages: [],
+        files: [],
+      } as unknown as React.ComponentProps<typeof ConnectorsModal>['activeSession'],
+      authUserId: 'user-1',
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Sync Session to Supabase' }));
+
+    await waitFor(() => {
+      const post = calls.find((c) => c.url === '/api/supabase' && c.method === 'POST');
+      expect(post).toBeTruthy();
+      expect((post!.body as { session: { id: string } }).session.id).toBe('session-1');
+    });
+    await waitFor(() =>
+      expect(screen.getByRole('dialog').textContent).toContain('✓ Synced to Cloud')
+    );
+  });
+
+  it('reports a failed Supabase sync with the server error code', async () => {
+    installFetch({
+      ...CONNECTED,
+      '/api/supabase': { ok: false, error: 'supabase-not-configured' },
+    });
+    renderModal({
+      activeSession: {
+        id: 'session-2',
+        title: 'Session',
+        createdAt: '2026-01-01T00:00:00.000Z',
+        messages: [],
+        files: [],
+      } as unknown as React.ComponentProps<typeof ConnectorsModal>['activeSession'],
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Sync Session to Supabase' }));
+    await waitFor(() =>
+      expect(screen.getByRole('dialog').textContent).toContain('Sync not configured')
+    );
+  });
+
+  it('clears a parent notice when the clear control is pressed', async () => {
+    installFetch();
+    const onClearNotice = vi.fn();
+    renderModal({ connectorNotice: { kind: 'success', message: 'Saved' }, onClearNotice });
+    // The clear control is a bare "✕" with no accessible name — an a11y gap
+    // worth fixing, but not in a test PR. Reach it through the alert region.
+    const notice = screen.getByRole('status');
+    fireEvent.click(notice.querySelector('button')!);
+    expect(onClearNotice).toHaveBeenCalled();
+  });
+});

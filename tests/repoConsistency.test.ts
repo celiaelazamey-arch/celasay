@@ -371,11 +371,12 @@ describe('documentation matches the real suite', () => {
     expect(cov.include).toContain('src/**/*.tsx');
     expect(cov.exclude?.length).toBe(6);
 
-    // Floor = the measured value, no margin: 65.35 / 51.21 / 52.34 / 67.44
-    // came out identical on Node 22, 24 and 26, so there is no V8 jitter to
-    // absorb. These are floors — raising them is the point, lowering them is
-    // the regression this test exists to catch.
-    expect(cov.thresholds).toMatchObject({ statements: 67, branches: 55, functions: 56, lines: 69 });
+    // Floor = the measured value, no margin: the numbers came out identical on
+    // Node 22, 24 and 26, so there is no V8 jitter to absorb. These are floors —
+    // raising them is the point, lowering them is the regression this test
+    // exists to catch. vitest.config.mts is the single source: no duplicated
+    // table lives in the docs, so it cannot go stale behind this guard.
+    expect(cov.thresholds).toMatchObject({ statements: 69, branches: 58, functions: 58, lines: 71 });
   });
 
   it('no personal contact or payment data is anywhere in the repository', () => {
