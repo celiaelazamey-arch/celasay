@@ -8,6 +8,7 @@ import {
 } from '@/types/arena';
 import { DEFAULT_BRANCH, DEFAULT_REPO, SELECTABLE_MODELS } from '@/data/arenaData';
 import { languageForPath, sanitizeWorkspacePath } from '@/lib/workspace';
+import { selectRelevantFiles } from '@/lib/repoRetrieval';
 import { resolveModelForRequest, type ResolvedRequestTarget } from '@/lib/models';
 import { assertPublicHttpsBaseUrl } from '@/lib/ssrfGuard';
 import { buildRepoHealthTemplates } from '@/lib/templates/repoHealth';
@@ -157,6 +158,24 @@ interface ChatMessagePayload {
 
 const LLM_TIMEOUT_MS = 60_000;
 const MAX_OUTPUT_TOKENS = 8_192;
+
+/**
+ * ضوابط التوليد المُرسلة للمزوّد: `temperature` لازمة دائماً (بقيمتها السابقة
+ * كافتراضي حتى لا يتغيّر سلوك أي طلب لا يمرّر شيئاً)، و`top_p`/`seed` تُضاف
+ * فقط إن طلبها العميل صراحةً — فلا يظهر مفتاح جديد في أجسام الطلبات القديمة.
+ * `seed` هو ما يجعل المخرجات قابلة لإعادة الإنتاج عند المزوّدين الداعمين.
+ */
+function samplingFields(
+  settings: Pick<ApiSettings, 'temperature' | 'topP' | 'seed'>,
+  fallbackTemperature: number
+): Record<string, number> {
+  const fields: Record<string, number> = {
+    temperature: typeof settings.temperature === 'number' ? settings.temperature : fallbackTemperature,
+  };
+  if (typeof settings.topP === 'number') fields.top_p = settings.topP;
+  if (typeof settings.seed === 'number') fields.seed = settings.seed;
+  return fields;
+}
 const MAX_HISTORY_TURNS = 16;
 const MAX_HISTORY_TURN_CHARS = 4_000;
 const MAX_CONTEXT_FILES = 12;
@@ -243,22 +262,25 @@ async function resolveTarget(
   return target;
 }
 
-function buildWorkspaceContext(currentFiles: WorkspaceFile[]): string | null {
+function buildWorkspaceContext(currentFiles: WorkspaceFile[], query: string): string | null {
   if (!currentFiles.length) return null;
-  let total = 0;
+
+  // الميزانية نفسها السابقة، لكن الاختيار صار بالصلة بالسؤال لا بترتيب القائمة:
+  // ملف ذو صلة في المرتبة 13 كان سابقاً يُستبعد كلياً. وبلا أي مطابقة يعود
+  // الترتيب الأصلي، فلا يتغيّر سلوك الطلبات العامة.
+  const { files } = selectRelevantFiles(currentFiles, query, {
+    maxFiles: MAX_CONTEXT_FILES,
+    maxChars: MAX_TOTAL_FILE_CONTEXT_CHARS,
+    perFileChars: MAX_FILE_CONTEXT_CHARS,
+  });
+
   const blocks: string[] = [];
-  for (const f of currentFiles.slice(0, MAX_CONTEXT_FILES)) {
-    const cleanPath = sanitizeWorkspacePath(f.path);
+  for (const entry of files) {
+    const cleanPath = sanitizeWorkspacePath(entry.path);
     if (!cleanPath) continue;
-    const remaining = MAX_TOTAL_FILE_CONTEXT_CHARS - total;
-    if (remaining <= 0) break;
-    const rawSlice = f.content.slice(0, Math.min(MAX_FILE_CONTEXT_CHARS, remaining));
-    total += rawSlice.length;
-    const truncated = rawSlice.length < f.content.length;
-    const safeSlice = escapeWorkspaceDelimiter(rawSlice);
-    blocks.push(
-      `--- ${cleanPath} (${f.language}${truncated ? `, truncated from ${f.content.length} chars` : ''}) ---\n${safeSlice}`
-    );
+    const safeSlice = escapeWorkspaceDelimiter(entry.content);
+    const label = entry.truncated ? `, truncated from ${entry.item.content.length} chars` : '';
+    blocks.push(`--- ${cleanPath} (${entry.item.language}${label}) ---\n${safeSlice}`);
   }
   return blocks.length > 0 ? blocks.join('\n\n') : null;
 }
@@ -286,7 +308,7 @@ function buildMessages(
   jsonOutput: boolean
 ): ChatMessagePayload[] {
   const answerLang = lang === 'ar' ? 'Arabic' : 'English';
-  const workspace = buildWorkspaceContext(currentFiles);
+  const workspace = buildWorkspaceContext(currentFiles, prompt);
   const prior = sanitizeHistory(history);
   const modeNote =
     mode === 'direct'
@@ -662,7 +684,7 @@ export async function runExternalLLM(
         },
         body: JSON.stringify({
           model: target.upstreamModel,
-          temperature: 0.4,
+          ...samplingFields(apiSettings, 0.4),
           max_tokens: MAX_OUTPUT_TOKENS,
           ...(useJsonMode ? { response_format: { type: 'json_object' } } : {}),
           messages,
@@ -734,7 +756,7 @@ export async function streamExternalLLM(
       },
       body: JSON.stringify({
         model: target.upstreamModel,
-        temperature: 0.5,
+        ...samplingFields(apiSettings, 0.5),
         max_tokens: MAX_OUTPUT_TOKENS,
         stream: true,
         messages,

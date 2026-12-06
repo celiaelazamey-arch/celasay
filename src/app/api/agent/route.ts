@@ -45,11 +45,24 @@ function sanitizeApiSettings(raw: unknown): ApiSettings {
   const provider = providers.includes(obj.provider as ApiSettings['provider'])
     ? (obj.provider as ApiSettings['provider'])
     : 'auto';
+  const sampling: Pick<ApiSettings, 'temperature' | 'topP' | 'seed'> = {};
+  const clamp = (value: unknown, min: number, max: number): number | undefined => {
+    if (typeof value !== 'number' || !Number.isFinite(value)) return undefined;
+    return Math.min(max, Math.max(min, value));
+  };
+  const temperature = clamp(obj.temperature, 0, 1.5);
+  if (temperature !== undefined) sampling.temperature = temperature;
+  const topP = clamp(obj.topP, 0.01, 1);
+  if (topP !== undefined) sampling.topP = topP;
+  const seed = clamp(obj.seed, 0, 2_147_483_647);
+  if (seed !== undefined) sampling.seed = Math.floor(seed);
+
   return {
     provider,
     apiKey: typeof obj.apiKey === 'string' ? obj.apiKey.slice(0, 500) : '',
     baseUrl: typeof obj.baseUrl === 'string' ? obj.baseUrl.slice(0, 300) : '',
     customModel: typeof obj.customModel === 'string' ? obj.customModel.slice(0, 200) : '',
+    ...sampling,
   };
 }
 

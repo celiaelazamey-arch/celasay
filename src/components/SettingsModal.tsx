@@ -180,6 +180,73 @@ function SettingsDialog({
                   className="w-full px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 font-mono focus:outline-none focus:border-indigo-500"
                 />
               </div>
+
+              {/*
+                ضوابط التوليد: اختيارية بالكامل. الحقل الفارغ يعني «اترك الافتراضي»،
+                فلا يتغيّر جسم الطلب عند عدم الاستخدام. الحدود تُقصّ على الخادم أيضاً.
+              */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label htmlFor="settings-temperature" className="block font-semibold mb-1.5">
+                    {lang === 'ar' ? 'الحرارة (temperature)' : 'Temperature'}
+                  </label>
+                  <input
+                    id="settings-temperature"
+                    type="number"
+                    min={0}
+                    max={1.5}
+                    step={0.1}
+                    dir="ltr"
+                    value={draft.temperature ?? ''}
+                    onChange={(e) =>
+                      setDraft({
+                        ...draft,
+                        temperature: e.target.value === '' ? undefined : Number(e.target.value),
+                      })
+                    }
+                    placeholder={lang === 'ar' ? 'افتراضي 0.4' : 'default 0.4'}
+                    className="w-full px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 font-mono focus:outline-none focus:border-indigo-500"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="settings-topp" className="block font-semibold mb-1.5">
+                    {lang === 'ar' ? 'top_p' : 'top_p'}
+                  </label>
+                  <input
+                    id="settings-topp"
+                    type="number"
+                    min={0.01}
+                    max={1}
+                    step={0.05}
+                    dir="ltr"
+                    value={draft.topP ?? ''}
+                    onChange={(e) =>
+                      setDraft({ ...draft, topP: e.target.value === '' ? undefined : Number(e.target.value) })
+                    }
+                    placeholder={lang === 'ar' ? 'افتراضي المزوّد' : 'provider default'}
+                    className="w-full px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 font-mono focus:outline-none focus:border-indigo-500"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="settings-seed" className="block font-semibold mb-1.5">
+                    {lang === 'ar' ? 'بذرة (seed) — لإعادة الإنتاج' : 'Seed — reproducible output'}
+                  </label>
+                  <input
+                    id="settings-seed"
+                    type="number"
+                    min={0}
+                    max={2147483647}
+                    step={1}
+                    dir="ltr"
+                    value={draft.seed ?? ''}
+                    onChange={(e) =>
+                      setDraft({ ...draft, seed: e.target.value === '' ? undefined : Number(e.target.value) })
+                    }
+                    placeholder={lang === 'ar' ? 'اتركه فارغاً لعشوائية المزوّد' : 'empty = provider default'}
+                    className="w-full px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 font-mono focus:outline-none focus:border-indigo-500"
+                  />
+                </div>
+              </div>
             </>
           )}
         </form>
@@ -199,6 +266,15 @@ function SettingsDialog({
                 baseUrl: draft.baseUrl.trim(),
                 customModel: draft.customModel.trim(),
                 apiKey: draft.apiKey.trim(),
+                temperature:
+                  typeof draft.temperature === 'number' && Number.isFinite(draft.temperature)
+                    ? draft.temperature
+                    : undefined,
+                topP: typeof draft.topP === 'number' && Number.isFinite(draft.topP) ? draft.topP : undefined,
+                seed:
+                  typeof draft.seed === 'number' && Number.isFinite(draft.seed)
+                    ? Math.floor(draft.seed)
+                    : undefined,
               });
               onClose();
             }}
