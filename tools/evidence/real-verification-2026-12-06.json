@@ -5,19 +5,22 @@
     "branch": "arena/0e85fd43-celasay",
     "base_main_commit": "515969e4ae98dfe36acd13e8a3f585ff5a348768",
     "base_pr": 74,
-    "collection_window_utc": ["2026-12-06T08:00:00Z", "2026-12-06T08:15:00Z"],
+    "latest_verified_main_commit": "14b805644727f4ab007c48de395fd708cc3aeb57",
+    "merged_prs_this_date": [75, 76],
+    "collection_window_utc": ["2026-12-06T08:00:00Z", "2026-12-06T09:30:00Z"],
     "sandbox_note": "Outbound sandbox network is restricted to github.com / api.github.com / registry.npmjs.org / pypi.org. Live HTTPS probes were collected via Arena fetch_page; live DB/Auth probes and updates via the Supabase connector.",
     "local_node": "v22.22.3 (sandbox constraint; CI matrix covers Node 24 and 26)"
   },
   "live_production": {
     "base_url": "https://celasay.vercel.app",
     "health_latest": {
-      "source": "Arena fetch_page GET https://celasay.vercel.app/api/health",
-      "captured_at": "2026-12-06T08:00:34.797Z",
+      "source": "Arena fetch_page GET https://celasay.vercel.app/api/health?v=14b805644727f4ab007c48de395fd708cc3aeb57",
+      "captured_at": "2026-12-06T09:29:46.097Z",
       "body": {
         "ok": true,
         "status": "healthy",
-        "timestamp": "2026-12-06T08:00:34.797Z",
+        "timestamp": "2026-12-06T09:29:46.097Z",
+        "commitSha": "14b805644727f4ab007c48de395fd708cc3aeb57",
         "checks": {
           "authConfigured": true,
           "supabaseSyncConfigured": true,
@@ -42,25 +45,30 @@
       "gate_text": "هذا التطبيق خاص. سجّل الدخول للمتابعة.",
       "oauth_buttons_visible": false,
       "signup_link_visible_at_capture": true,
-      "signup_link_note": "Consistent with either (a) PR #73 not yet deployed due to Vercel api-deployments-free-per-day quota, or (b) DOM capture before client /auth/v1/settings resolved."
+      "signup_link_note": "SSR initial AuthModal state sets signupDisabled=false before client /auth/v1/settings resolves in useEffect."
     },
     "vercel_quota_event": {
-      "source": "gh pr view comments from vercel[bot]",
+      "source": "gh pr view comments & commit statuses from vercel[bot]",
       "code": "api-deployments-free-per-day",
-      "detail": "17 of the last 20 merged PRs hit Vercel Hobby daily limit (>100 deploys / 24h), including PR #73 (00:13:25Z) and PR #74 (00:20:54Z). Last READY PR comment was PR #72 (eef6610, 2026-12-06T00:05:42Z)."
+      "status": "resolved",
+      "detail": "Earlier 17 of 20 merged PRs hit Vercel Hobby daily limit (>100 deploys / 24h), last READY was PR #72 (eef6610, 2026-12-06T00:05:42Z). Quota window reopened on 2026-12-06; PR #75 (6f7d3277, deployed 08:31:39Z) and PR #76 (14b80564, deployed 09:28:16Z) both completed successfully and /api/health returned matching 40-char commitSha."
     }
   },
   "github": {
-    "main_tip_verified": "515969e4ae98dfe36acd13e8a3f585ff5a348768",
+    "main_tip_verified": "14b805644727f4ab007c48de395fd708cc3aeb57",
     "runs_on_main": [
-      { "id": 47623365579, "workflow": "Sentinel (production health)", "conclusion": "success", "completed_at": "2026-12-06T07:32:53Z" },
-      { "id": 47587560101, "workflow": "CI", "conclusion": "success", "jobs": ["verify (24)", "verify (26)", "e2e"] },
-      { "id": 47587560044, "workflow": "CodeQL", "conclusion": "success", "jobs": ["analyze (javascript-typescript)"] },
-      { "id": 47587560021, "workflow": "Post-deploy verify (production)", "conclusion": "success" }
+      { "id": 47633257686, "workflow": "Welcome (first interaction)", "event": "issues", "conclusion": "success", "completed_at": "2026-12-06T09:28:16Z", "issue": 77, "bot_comment_id": 7455136263 },
+      { "id": 47633223084, "workflow": "CI", "event": "push", "conclusion": "success", "head_sha": "14b805644727f4ab007c48de395fd708cc3aeb57" },
+      { "id": 47633222997, "workflow": "CodeQL", "event": "push", "conclusion": "success", "head_sha": "14b805644727f4ab007c48de395fd708cc3aeb57" },
+      { "id": 47633223061, "workflow": "Post-deploy verify (production)", "event": "push", "conclusion": "success", "completed_at": "2026-12-06T09:28:25Z", "head_sha": "14b805644727f4ab007c48de395fd708cc3aeb57" },
+      { "id": 47628410212, "workflow": "Post-deploy verify (production)", "event": "workflow_dispatch", "conclusion": "success", "completed_at": "2026-12-06T08:32:41Z", "head_sha": "6f7d327783c80df1a99fb61096969f3b5b264f7c" },
+      { "id": 47623365579, "workflow": "Sentinel (production health)", "event": "schedule", "conclusion": "success", "completed_at": "2026-12-06T07:32:53Z" }
     ],
     "known_workflow_issue": {
       "workflow": ".github/workflows/welcome.yml",
-      "observed": "24/24 pull_request_target runs ended with startup_failure (0 jobs, 0s). Action SHA 1c468894 exists on GitHub; exact startup diagnostic requires viewing the Actions UI."
+      "status": "resolved_in_pr_76",
+      "observed": "25/25 pull_request_target runs ended with startup_failure (GitHub restricts pull_request_target on public repos by default; run 47627846822). Also used legacy v1/v2 kebab-case inputs instead of v3.1.0 required snake_case.",
+      "resolution": "PR #76 (14b80564) removed pull_request_target (kept issues: opened only), lowered pull-requests permission to read, and switched inputs to repo_token / issue_message / pr_message. Verified live via closed test issue #77 (run 47633257686, comment 7455136263)."
     },
     "owner_settings": {
       "private_vulnerability_reporting": false,
@@ -78,7 +86,7 @@
     "visible_projects": 0,
     "visible_deployments": 0,
     "list_teams": "Access denied (token scope)",
-    "remediation_in_repo": "/api/health now emits non-secret commitSha (VERCEL_GIT_COMMIT_SHA, hex-validated) and postDeployVerify.mjs validates --expected-sha."
+    "remediation_in_repo": "/api/health emits non-secret commitSha (VERCEL_GIT_COMMIT_SHA, hex-validated) and post-deploy-verify.yml enforces --expected-sha with --require-sha."
   },
   "supabase_live": {
     "project_ref": "yqzhgogmtscoqejuxplv",

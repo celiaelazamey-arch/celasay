@@ -27,4 +27,4 @@ jobs:
       - name: Wait for deploy propagation and verify health contract + commit SHA
         env:
           EXPECTED_SHA: ${{ github.sha }}
-        run: node tools/postDeployVerify.mjs --url 'https://celasay.vercel.app/api/health' --attempts 8 --delay-ms 20000 --expected-sha "$EXPECTED_SHA"
+        run: node tools/postDeployVerify.mjs --url 'https://celasay.vercel.app/api/health' --attempts 8 --delay-ms 20000 --expected-sha "$EXPECTED_SHA" --require-sha
