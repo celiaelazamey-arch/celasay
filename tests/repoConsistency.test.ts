@@ -352,12 +352,30 @@ describe('documentation matches the real suite', () => {
     expect(lib).toContain('input.mode');
   });
 
-  it('coverage counts the components, so a 1297-line file cannot hide', () => {
-    const cfg = read('vitest.config.mts');
+  it('coverage counts the components and its floor never decays', async () => {
     // Without `include`, only files an import reaches are counted — the whole
     // src/components tree sat at 0 tests and outside the number entirely.
-    expect(cfg).toContain("include: ['src/**/*.ts', 'src/**/*.tsx']");
-    expect(cfg).toContain('exclude:');
+    //
+    // Parsed, not string-matched: a string guard breaks on reformatting and
+    // proves nothing about the numbers CI actually enforces. This loads the
+    // real config object, so it fails if `include` disappears *or* if anyone
+    // lowers a threshold.
+    const { loadConfigFromFile } = await import('vite');
+    const loaded = await loadConfigFromFile({ command: 'serve', mode: 'test' }, join(ROOT, 'vitest.config.mts'));
+    const config = loaded!.config as unknown as {
+      test: { coverage: { include?: string[]; exclude?: string[]; thresholds?: Record<string, number> } };
+    };
+    const cov = config.test.coverage;
+
+    expect(cov.include).toContain('src/**/*.ts');
+    expect(cov.include).toContain('src/**/*.tsx');
+    expect(cov.exclude?.length).toBe(6);
+
+    // Floor = the measured value, no margin: 65.35 / 51.21 / 52.34 / 67.44
+    // came out identical on Node 22, 24 and 26, so there is no V8 jitter to
+    // absorb. These are floors — raising them is the point, lowering them is
+    // the regression this test exists to catch.
+    expect(cov.thresholds).toMatchObject({ statements: 65, branches: 51, functions: 52, lines: 67 });
   });
 
   it('no personal contact or payment data is anywhere in the repository', () => {
