@@ -8,7 +8,7 @@ export default defineConfig({
   },
   test: {
     environment: 'node',
-    include: ['tests/**/*.test.ts'],
+    include: ['tests/**/*.test.ts', 'tests/**/*.test.tsx'],
     coverage: {
       provider: 'v8',
       // بلا `include`، تُحسب فقط الملفات التي يستوردها اختبار. المكوّنات —
@@ -32,7 +32,8 @@ export default defineConfig({
       // أي مكوّن. بعد الإدراج قِيست 65.35 / 51.21 / 52.34 / 67.44. الانخفاض
       // كشفٌ لا انحدار: النطاق توسّع، ولم يسقط شيء كان يمرّ.
       //
-      // العتبات = floor(المقيس) بلا هامش. قِيست 65.35 / 51.21 / 52.34 / 67.44
+      // العتبات = floor(المقيس) بلا هامش. قِيست 67.79 / 55.83 / 56.17 / 69.77
+      // (بعد أول ملفاختبار لمكوّن: ConnectorsModal من 0% إلى 47.92%).
       // على Node 22.22.3 و24.23.0 و26.14.0 — وهي مصفوفة CI نفسها — فخرجت
       // الأرقام **متطابقة في الثلاث** إلى منزلتين. صفر تفاوت يعني صفر مبرّر
       // لهامش: أي هامش هنا يسمح بعشرات الأسطر غير المختبَرة بالمرور، فيُفرغ
@@ -40,10 +41,10 @@ export default defineConfig({
       // الأرقام ليست تقديراً: `npx node@<v> vitest run --coverage` لكل نسخة.
       // سقف التحسين (ratchet): كل PR يرفع رقماً بعد تغطيته، ولا يخفض واحداً.
       thresholds: {
-        statements: 65,
-        branches: 51,
-        functions: 52,
-        lines: 67,
+        statements: 67,
+        branches: 55,
+        functions: 56,
+        lines: 69,
       },
     },
   },

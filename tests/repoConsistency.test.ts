@@ -375,7 +375,7 @@ describe('documentation matches the real suite', () => {
     // came out identical on Node 22, 24 and 26, so there is no V8 jitter to
     // absorb. These are floors — raising them is the point, lowering them is
     // the regression this test exists to catch.
-    expect(cov.thresholds).toMatchObject({ statements: 65, branches: 51, functions: 52, lines: 67 });
+    expect(cov.thresholds).toMatchObject({ statements: 67, branches: 55, functions: 56, lines: 69 });
   });
 
   it('no personal contact or payment data is anywhere in the repository', () => {
