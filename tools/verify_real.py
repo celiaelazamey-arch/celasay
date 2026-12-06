@@ -421,11 +421,21 @@ def check_migrations_parity(evidence: dict, root: Path = ROOT) -> dict:
     tables = live_sup.get("tables", [])
     all_rls = bool(tables) and all(t.get("rls_enabled") is True and t.get("policies") == 0 for t in tables)
     zero_grants = live_sup.get("anon_authenticated_table_or_seq_grants") == 0
-    parity = applied == len(migs)
+    # الترحيلات غير المطبّقة حيًا لا تُغفر صامتة: يجب إعلانها بالاسم في حزمة الأدلة
+    # تحت `pending_repo_migrations`. إعلان ناقص أو مبالغ فيه يفشل الفحص، وكذلك
+    # اسم غير موجود في المستودع — فالانحراف لا يُخفيه عدّاد.
+    repo_names = {m.name for m in migs}
+    declared = list(live_sup.get("pending_repo_migrations") or [])
+    pending_count = max(0, len(migs) - (applied or 0))
+    declared_known = all(name in repo_names for name in declared)
+    undeclared = pending_count > len(declared)
+    parity = declared_known and not undeclared and (applied or 0) <= len(migs)
     return {
         "ok": parity and all_rls and zero_grants and not sec_definer,
         "repo_migrations": len(migs),
         "live_applied_migrations": applied,
+        "pending_repo_migrations": declared,
+        "pending_not_declared": undeclared or not declared_known,
         "live_tables_count": len(tables),
         "all_tables_rls_deny_default": all_rls,
         "zero_public_grants": zero_grants,

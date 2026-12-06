@@ -6,8 +6,14 @@
     "base_main_commit": "515969e4ae98dfe36acd13e8a3f585ff5a348768",
     "base_pr": 74,
     "latest_verified_main_commit": "14b805644727f4ab007c48de395fd708cc3aeb57",
-    "merged_prs_this_date": [75, 76],
-    "collection_window_utc": ["2026-12-06T08:00:00Z", "2026-12-06T09:30:00Z"],
+    "merged_prs_this_date": [
+      75,
+      76
+    ],
+    "collection_window_utc": [
+      "2026-12-06T08:00:00Z",
+      "2026-12-06T09:30:00Z"
+    ],
     "sandbox_note": "Outbound sandbox network is restricted to github.com / api.github.com / registry.npmjs.org / pypi.org. Live HTTPS probes were collected via Arena fetch_page; live DB/Auth probes and updates via the Supabase connector.",
     "local_node": "v22.22.3 (sandbox constraint; CI matrix covers Node 24 and 26)"
   },
@@ -31,13 +37,20 @@
           "notionConnectorConfigured": false,
           "linearConnectorConfigured": false,
           "dropboxConnectorConfigured": false,
-          "liveLlmProviders": ["openai", "gemini", "openrouter"]
+          "liveLlmProviders": [
+            "openai",
+            "gemini",
+            "openrouter"
+          ]
         }
       }
     },
     "auth_session_unauthenticated": {
       "source": "Arena fetch_page GET https://celasay.vercel.app/api/auth/session",
-      "body": { "ok": true, "user": null }
+      "body": {
+        "ok": true,
+        "user": null
+      }
     },
     "homepage_rendered": {
       "source": "Arena fetch_page GET https://celasay.vercel.app/",
@@ -57,12 +70,52 @@
   "github": {
     "main_tip_verified": "14b805644727f4ab007c48de395fd708cc3aeb57",
     "runs_on_main": [
-      { "id": 47633257686, "workflow": "Welcome (first interaction)", "event": "issues", "conclusion": "success", "completed_at": "2026-12-06T09:28:16Z", "issue": 77, "bot_comment_id": 7455136263 },
-      { "id": 47633223084, "workflow": "CI", "event": "push", "conclusion": "success", "head_sha": "14b805644727f4ab007c48de395fd708cc3aeb57" },
-      { "id": 47633222997, "workflow": "CodeQL", "event": "push", "conclusion": "success", "head_sha": "14b805644727f4ab007c48de395fd708cc3aeb57" },
-      { "id": 47633223061, "workflow": "Post-deploy verify (production)", "event": "push", "conclusion": "success", "completed_at": "2026-12-06T09:28:25Z", "head_sha": "14b805644727f4ab007c48de395fd708cc3aeb57" },
-      { "id": 47628410212, "workflow": "Post-deploy verify (production)", "event": "workflow_dispatch", "conclusion": "success", "completed_at": "2026-12-06T08:32:41Z", "head_sha": "6f7d327783c80df1a99fb61096969f3b5b264f7c" },
-      { "id": 47623365579, "workflow": "Sentinel (production health)", "event": "schedule", "conclusion": "success", "completed_at": "2026-12-06T07:32:53Z" }
+      {
+        "id": 47633257686,
+        "workflow": "Welcome (first interaction)",
+        "event": "issues",
+        "conclusion": "success",
+        "completed_at": "2026-12-06T09:28:16Z",
+        "issue": 77,
+        "bot_comment_id": 7455136263
+      },
+      {
+        "id": 47633223084,
+        "workflow": "CI",
+        "event": "push",
+        "conclusion": "success",
+        "head_sha": "14b805644727f4ab007c48de395fd708cc3aeb57"
+      },
+      {
+        "id": 47633222997,
+        "workflow": "CodeQL",
+        "event": "push",
+        "conclusion": "success",
+        "head_sha": "14b805644727f4ab007c48de395fd708cc3aeb57"
+      },
+      {
+        "id": 47633223061,
+        "workflow": "Post-deploy verify (production)",
+        "event": "push",
+        "conclusion": "success",
+        "completed_at": "2026-12-06T09:28:25Z",
+        "head_sha": "14b805644727f4ab007c48de395fd708cc3aeb57"
+      },
+      {
+        "id": 47628410212,
+        "workflow": "Post-deploy verify (production)",
+        "event": "workflow_dispatch",
+        "conclusion": "success",
+        "completed_at": "2026-12-06T08:32:41Z",
+        "head_sha": "6f7d327783c80df1a99fb61096969f3b5b264f7c"
+      },
+      {
+        "id": 47623365579,
+        "workflow": "Sentinel (production health)",
+        "event": "schedule",
+        "conclusion": "success",
+        "completed_at": "2026-12-06T07:32:53Z"
+      }
     ],
     "known_workflow_issue": {
       "workflow": ".github/workflows/welcome.yml",
@@ -109,11 +162,31 @@
       "source_file": "supabase/migrations/20261207000000_claim_idempotency.sql"
     },
     "tables": [
-      { "name": "agent_messages", "rls_enabled": true, "policies": 0 },
-      { "name": "agent_sessions", "rls_enabled": true, "policies": 0 },
-      { "name": "session_op_idempotency", "rls_enabled": true, "policies": 0 },
-      { "name": "user_connectors", "rls_enabled": true, "policies": 0 },
-      { "name": "workspace_files", "rls_enabled": true, "policies": 0 }
+      {
+        "name": "agent_messages",
+        "rls_enabled": true,
+        "policies": 0
+      },
+      {
+        "name": "agent_sessions",
+        "rls_enabled": true,
+        "policies": 0
+      },
+      {
+        "name": "session_op_idempotency",
+        "rls_enabled": true,
+        "policies": 0
+      },
+      {
+        "name": "user_connectors",
+        "rls_enabled": true,
+        "policies": 0
+      },
+      {
+        "name": "workspace_files",
+        "rls_enabled": true,
+        "policies": 0
+      }
     ],
     "functions": [
       {
@@ -150,7 +223,11 @@
       "password_min_length": 6,
       "password_hibp_enabled": false,
       "password_hibp_note": "Requires Supabase Pro plan (free tier limitation).",
-      "wildcards_removed_on_2026_12_06": ["https://*.e2b.app", "https://celasay-*.vercel.app", "https://celasay-*.vercel.app/api/auth/callback"],
+      "wildcards_removed_on_2026_12_06": [
+        "https://*.e2b.app",
+        "https://celasay-*.vercel.app",
+        "https://celasay-*.vercel.app/api/auth/callback"
+      ],
       "uri_allow_list": [
         "https://celasay.vercel.app",
         "https://celasay.vercel.app/api/auth/callback",
@@ -167,7 +244,11 @@
       "user_connectors": 0,
       "session_op_idempotency": 0,
       "auth_users": 1
-    }
+    },
+    "pending_repo_migrations": [
+      "20261208000000_retention.sql"
+    ],
+    "pending_repo_migrations_note": "مُعلَن 2026-12-06: ترحيل سياسة الاحتفاظ جاهز في المستودع ومُقاس على PGlite، ولم يُطبَّق على المشروع الحي بعد — يطبّقه المالك عبر SQL Editor أو supabase db push."
   },
   "live_production_at_main_head": {
     "source": "Arena fetch_page GET https://celasay.vercel.app/api/health — خارج الصندوق (urllib داخل الصندوق محجوب بـTLS)",
@@ -189,19 +270,43 @@
         "notionConnectorConfigured": false,
         "linearConnectorConfigured": false,
         "dropboxConnectorConfigured": false,
-        "liveLlmProviders": ["openai", "gemini", "openrouter"]
+        "liveLlmProviders": [
+          "openai",
+          "gemini",
+          "openrouter"
+        ]
       }
     },
     "no_secrets": "Booleans, a public commit SHA, and public configuration flags only."
   },
   "repo_gates_2026_12_06": {
-    "coverage_thresholds": { "statements": 86, "branches": 76, "functions": 88, "lines": 89 },
+    "coverage_thresholds": {
+      "statements": 86,
+      "branches": 76,
+      "functions": 88,
+      "lines": 89
+    },
     "coverage_enforced_by": ".github/workflows/ci.yml → step: Coverage thresholds (no silent regression) → npm run test:coverage",
-    "coverage_measured_before_install": { "statements": 89.04, "branches": 79.6, "functions": 91.16, "lines": 91.91 },
+    "coverage_measured_before_install": {
+      "statements": 89.04,
+      "branches": 79.6,
+      "functions": 91.16,
+      "lines": 91.91
+    },
     "test_files": 45,
     "tests_passing": 555,
     "new_test_file": "tests/arenaData.test.ts (16 tests)",
-    "arena_data_coverage_before": { "statements": 45.45, "branches": 100, "functions": 0, "lines": 45.45 },
-    "arena_data_coverage_after": { "statements": 100, "branches": 100, "functions": 100, "lines": 100 }
+    "arena_data_coverage_before": {
+      "statements": 45.45,
+      "branches": 100,
+      "functions": 0,
+      "lines": 45.45
+    },
+    "arena_data_coverage_after": {
+      "statements": 100,
+      "branches": 100,
+      "functions": 100,
+      "lines": 100
+    }
   }
 }
