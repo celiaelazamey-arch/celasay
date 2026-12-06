@@ -221,6 +221,43 @@ export const OAUTH_PROVIDERS: readonly OAuthProvider[] = ['github', 'google'];
  * Returns `null` when the answer is unknown (no key, network error, unexpected
  * response); callers then keep every button rather than hide a working one.
  */
+/**
+ * What the project's Auth settings say about which sign-in paths are open.
+ *
+ * `providers` is `null` when the answer is unknown, so callers keep every
+ * button rather than hide a working one. `signupDisabled` is `null` for the
+ * same reason — but a `true` is trustworthy: it is a declared server state.
+ */
+export type AuthAvailability = {
+  providers: OAuthProvider[] | null;
+  signupDisabled: boolean | null;
+};
+
+export async function fetchAuthAvailability(): Promise<AuthAvailability> {
+  const { url, anonKey } = getPublicSupabaseConfig();
+  if (!anonKey) return { providers: null, signupDisabled: null };
+  try {
+    const res = await fetch(`${url}/auth/v1/settings`, {
+      headers: { apikey: anonKey },
+      redirect: 'error',
+      signal: AbortSignal.timeout(AUTH_REQUEST_TIMEOUT_MS),
+    });
+    if (!res.ok) return { providers: null, signupDisabled: null };
+    const data = (await res.json()) as {
+      external?: Record<string, unknown>;
+      disable_signup?: unknown;
+    };
+    const external =
+      data && typeof data.external === 'object' && data.external !== null ? data.external : null;
+    return {
+      providers: external ? OAUTH_PROVIDERS.filter((p) => external[p] === true) : null,
+      signupDisabled: typeof data?.disable_signup === 'boolean' ? data.disable_signup : null,
+    };
+  } catch {
+    return { providers: null, signupDisabled: null };
+  }
+}
+
 export async function fetchEnabledOAuthProviders(): Promise<OAuthProvider[] | null> {
   const { url, anonKey } = getPublicSupabaseConfig();
   if (!anonKey) return null;

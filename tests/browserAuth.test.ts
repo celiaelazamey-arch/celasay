@@ -214,3 +214,46 @@ describe('fetchEnabledOAuthProviders', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });
+
+describe('fetchAuthAvailability (signup state)', () => {
+  beforeEach(() => {
+    process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://example.supabase.co';
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_test';
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    delete process.env.NEXT_PUBLIC_SUPABASE_URL;
+    delete process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+  });
+
+  const withSettings = (body: Record<string, unknown>) =>
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(body), { status: 200 })));
+
+  it('reports signup closed when the project says disable_signup is true', async () => {
+    withSettings({ external: { email: true }, disable_signup: true });
+    const { fetchAuthAvailability } = await import('@/lib/supabaseBrowserAuth');
+    expect(await fetchAuthAvailability()).toEqual({ providers: [], signupDisabled: true });
+  });
+
+  it('reports signup open when the flag is false', async () => {
+    withSettings({ external: { email: true }, disable_signup: false });
+    const { fetchAuthAvailability } = await import('@/lib/supabaseBrowserAuth');
+    expect(await fetchAuthAvailability()).toEqual({ providers: [], signupDisabled: false });
+  });
+
+  it('treats a missing or non-boolean flag as unknown, never as closed', async () => {
+    withSettings({ external: { email: true } });
+    const { fetchAuthAvailability } = await import('@/lib/supabaseBrowserAuth');
+    expect((await fetchAuthAvailability()).signupDisabled).toBeNull();
+
+    withSettings({ external: { email: true }, disable_signup: 'true' });
+    expect((await fetchAuthAvailability()).signupDisabled).toBeNull();
+  });
+
+  it('returns unknown for both fields when the settings call fails', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('{"message":"nope"}', { status: 401 })));
+    const { fetchAuthAvailability } = await import('@/lib/supabaseBrowserAuth');
+    expect(await fetchAuthAvailability()).toEqual({ providers: null, signupDisabled: null });
+  });
+});

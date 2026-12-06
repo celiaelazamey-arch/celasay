@@ -214,7 +214,7 @@ describe('.env.example completeness', () => {
 describe('documentation matches the real suite', () => {
   it('README states the current test count and file count', () => {
     const readme = read('README.md');
-    expect(readme).toContain('359 اختباراً في 35 ملفاً');
+    expect(readme).toContain('364 اختباراً في 35 ملفاً');
     expect(readme).not.toContain('159 اختباراً');
   });
 
@@ -229,7 +229,7 @@ describe('documentation matches the real suite', () => {
 
   it('one-pager quotes the measured numbers, not stale ones', () => {
     const page = read('docs/ONE-PAGER.md');
-    expect(page).toContain('359 / 359');
+    expect(page).toContain('364 / 364');
     expect(page).toContain('8');
     expect(page).not.toContain('275');
     // Honesty: the unproven end-to-end retry path must stay stated.
@@ -294,6 +294,19 @@ describe('documentation matches the real suite', () => {
     ]) {
       expect(lib).toContain(code);
     }
+  });
+
+  it('the sign-up tab is driven by the server flag, not by a guess', () => {
+    const modal = read('src/components/AuthModal.tsx');
+    const lib = read('src/lib/supabaseBrowserAuth.ts');
+    // One call answers both questions; a second endpoint would be a second
+    // source of truth that drifts from the Supabase toggle.
+    expect(lib).toContain('export async function fetchAuthAvailability');
+    expect(lib).toContain('disable_signup');
+    expect(modal).toContain('fetchAuthAvailability');
+    expect(modal).toContain('signupDisabled');
+    // Unknown must keep the sign-up path: hiding a working route is worse.
+    expect(lib).toContain("typeof data?.disable_signup === 'boolean'");
   });
 
   it('no personal contact or payment data is anywhere in the repository', () => {
@@ -409,7 +422,7 @@ describe('documentation matches the real suite', () => {
   });
 
   it('PR template does not pin a stale test floor', () => {
-    expect(read('.github/PULL_REQUEST_TEMPLATE.md')).toContain('359');
+    expect(read('.github/PULL_REQUEST_TEMPLATE.md')).toContain('364');
   });
 });
 
