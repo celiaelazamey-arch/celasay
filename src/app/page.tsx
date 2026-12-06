@@ -9,6 +9,7 @@ import ConnectorsModal from '@/components/ConnectorsModal';
 import SettingsModal from '@/components/SettingsModal';
 import AuthModal from '@/components/AuthModal';
 import { parseUrlAuthError } from '@/lib/authMessages';
+import { connectorErrorMessage } from '@/lib/connectorMessages';
 import { Loader2, MessageSquare, Eye } from 'lucide-react';
 import {
   fetchCookieAuthSession,
@@ -70,6 +71,13 @@ function createFreshSession(lang: Language = 'ar'): ChatSession {
 export default function ArenaAgentApp() {
   const [hydrated, setHydrated] = useState(false);
   const [lang, setLang] = useState<Language>('ar');
+  // The URL-restore effect must run once, on mount. Reading `lang` directly
+  // there would either re-run the effect on every language toggle or trip the
+  // exhaustive-deps lint; a ref gives the current value without re-subscribing.
+  const langRef = useRef<Language>('ar');
+  useEffect(() => {
+    langRef.current = lang;
+  }, [lang]);
   const [darkMode, setDarkMode] = useState(true);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [activeNav, setActiveNav] = useState<NavSection>('chat');
@@ -170,9 +178,11 @@ export default function ArenaAgentApp() {
           });
           setConnectorsModalOpen(true);
         } else if (connectorError) {
+          // Allowlisted: a crafted ?connector_error= link must not be able to
+          // write its own sentence inside the dialog.
           setConnectorNotice({
             kind: 'error',
-            message: connectorError.slice(0, 200),
+            message: connectorErrorMessage(connectorError, langRef.current),
           });
           setConnectorsModalOpen(true);
         }

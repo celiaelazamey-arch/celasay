@@ -214,7 +214,7 @@ describe('.env.example completeness', () => {
 describe('documentation matches the real suite', () => {
   it('README states the current test count and file count', () => {
     const readme = read('README.md');
-    expect(readme).toContain('355 اختباراً في 35 ملفاً');
+    expect(readme).toContain('359 اختباراً في 35 ملفاً');
     expect(readme).not.toContain('159 اختباراً');
   });
 
@@ -229,7 +229,7 @@ describe('documentation matches the real suite', () => {
 
   it('one-pager quotes the measured numbers, not stale ones', () => {
     const page = read('docs/ONE-PAGER.md');
-    expect(page).toContain('355 / 355');
+    expect(page).toContain('359 / 359');
     expect(page).toContain('8');
     expect(page).not.toContain('275');
     // Honesty: the unproven end-to-end retry path must stay stated.
@@ -274,6 +274,26 @@ describe('documentation matches the real suite', () => {
     expect(lib).toContain('export function parseUrlAuthError');
     // Permanent setup gap must not be presented as something a retry fixes.
     expect(lib).toContain('not-configured');
+  });
+
+  it('the URL-supplied connector error is allowlisted too, not just auth', () => {
+    const page = read('src/app/page.tsx');
+    const lib = read('src/lib/connectorMessages.ts');
+    // connector_error= comes from a redirect URL, exactly like auth_error=.
+    expect(page).toContain('connectorErrorMessage(connectorError');
+    expect(page).not.toContain('connectorError.slice(0, 200)');
+    expect(lib).toContain('export function parseConnectorError');
+    // Every code the callbacks actually emit must be in the allowlist.
+    for (const code of [
+      'invalid_oauth_state',
+      'dropbox_connect_failed',
+      'github_connect_failed',
+      'google_drive_connect_failed',
+      'linear_connect_failed',
+      'notion_connect_failed',
+    ]) {
+      expect(lib).toContain(code);
+    }
   });
 
   it('no personal contact or payment data is anywhere in the repository', () => {
@@ -389,7 +409,7 @@ describe('documentation matches the real suite', () => {
   });
 
   it('PR template does not pin a stale test floor', () => {
-    expect(read('.github/PULL_REQUEST_TEMPLATE.md')).toContain('355');
+    expect(read('.github/PULL_REQUEST_TEMPLATE.md')).toContain('359');
   });
 });
 

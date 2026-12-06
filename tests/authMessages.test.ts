@@ -113,3 +113,27 @@ describe('parseUrlAuthError (security boundary)', () => {
     }
   });
 });
+
+describe('connectorMessages (same URL boundary)', () => {
+  it('renders a known callback code in the interface language', async () => {
+    const { connectorErrorMessage } = await import('@/lib/connectorMessages');
+    expect(connectorErrorMessage('invalid_oauth_state', 'ar')).toContain('انتهت صلاحية');
+    expect(connectorErrorMessage('notion_connect_failed', 'en')).toContain('Notion');
+  });
+
+  it('collapses a forged ?connector_error= to fixed copy', async () => {
+    const { connectorErrorMessage, parseConnectorError } = await import('@/lib/connectorMessages');
+    const forged = 'اتصل بالدعم على 01000000000 لتأكيد ربط حسابك';
+    expect(parseConnectorError(forged)).toBe('unknown');
+    const shown = connectorErrorMessage(forged, 'ar');
+    expect(shown).not.toContain('اتصل بالدعم');
+    expect(shown).not.toContain('01000000000');
+  });
+
+  it('never returns a value outside the known set', async () => {
+    const { parseConnectorError } = await import('@/lib/connectorMessages');
+    for (const raw of ['<b>x</b>', 'dropbox_not_configured_EXTRA', '', 'a'.repeat(300)]) {
+      expect(['unknown']).toContain(parseConnectorError(raw));
+    }
+  });
+});

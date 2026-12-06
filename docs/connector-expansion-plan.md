@@ -19,7 +19,7 @@
 2. **Routes:** `status`, `connect`, `callback`, and `disconnect` handlers + route tests.
 3. **UI:** `ConnectorsModal` integration using the single state source + preview/message guards.
 4. **Docs:** update connector documentation and environment variable notes.
-5. **Merge:** pass `lint`, `typecheck`, 355/355 + new tests, deploy, verify `/api/health` and live route on `celasay.vercel.app`, then merge PR.
+5. **Merge:** pass `lint`, `typecheck`, 359/359 + new tests, deploy, verify `/api/health` and live route on `celasay.vercel.app`, then merge PR.
 
 ## 5. Modular Structure for Any New Connector (2027 detail)
 
