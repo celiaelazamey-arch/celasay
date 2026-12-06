@@ -69,6 +69,14 @@ describe('Community & security surfaces', () => {
     const src = read('.github/workflows/welcome.yml');
     expect(src).toContain('SECURITY.md');
     expect(src).toContain('actions/first-interaction@1c4688942c71f71d4f5502a26ea67c331730fa4d');
+    // Option A: issues:opened only (GitHub blocks pull_request_target by default on public repos).
+    expect(src).not.toMatch(/^\s*pull_request_target\s*:/m);
+    expect(src).toMatch(/^\s*issues\s*:/m);
+    // first-interaction v3.1.0 requires snake_case inputs (kebab-case fails at runtime).
+    expect(src).toMatch(/^\s*repo_token\s*:/m);
+    expect(src).toMatch(/^\s*issue_message\s*:/m);
+    expect(src).toMatch(/^\s*pr_message\s*:/m);
+    expect(src).not.toMatch(/^\s*(repo-token|issue-message|pr-message)\s*:/m);
   });
 
   it('README and LICENSE.md state the license honestly, and they match', () => {
