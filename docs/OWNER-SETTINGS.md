@@ -156,3 +156,37 @@ npm run verify:owner-settings
 ## 9. بعد التنفيذ
 
 حدّث §الحالة المقاسة أعلاه في نفس الـ PR الذي يُنفَّذ فيه، أو اتركها للمالك مع تاريخ التنفيذ. **لا تكتب «مفعّل» قبل تشغيل أمر التحقق** — الفحص هو الدليل.
+
+## 10. `MANUAL` كان تسمية خاطئة — صار `UNVERIFIED` (2026-12-05)
+
+بند Supabase في `verify:owner-settings` كان يطبع `[MANUAL]` ويقول «غير قابل للتحقق من هنا (لا يوجد management token)». **هذا وصف ناقص**: القيمة المطلوبة (`disable_signup`) منشورة على **نقطة عامة** لا تحتاج أي توكن:
+
+```bash
+curl -H "apikey: <publishable key>" https://<ref>.supabase.co/auth/v1/settings
+```
+
+الفحص صار يقرأها فعلًا. لكن في **هذه البيئة** تعذّر الوصول الخارجي:
+
+```
+[UNVERIFIED] Supabase self-signup disabled — unreachable: fetch failed
+```
+
+فالتسمية الجديدة دقيقة: `UNVERIFIED` = **لم نستطع النظر**، لا **على إنسان أن ينظر**.
+
+### ما جرى فعلًا في اللوحة
+
+`disable_signup` ضُبط على `true` عبر موصل Supabase، وتم التحقق منه بـ `get_auth_config` **بعد** الكتابة:
+
+```json
+{ "disable_signup": true, "external_email_enabled": true }
+```
+
+`update_auth_config` استبدل الحقول التي يملكها موصل Supabase فقط؛ حقول مثل `rate_limit_email_sent` و`security_captcha_provider` و`sms_provider` بقيت كما هي.
+
+### ما يبقى بيد المالك
+
+```bash
+npm run verify:owner-settings
+```
+
+على جهاز به وصول خارجي + توكن `gh` إداري، سيطبع `PASS` للبند الرابع إن كان مغلقًا. لا يُكتب «مفعّل» قبل تشغيله.
