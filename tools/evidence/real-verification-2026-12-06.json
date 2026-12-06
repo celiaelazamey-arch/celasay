@@ -154,12 +154,12 @@
       "realtime": "ACTIVE_HEALTHY",
       "storage": "ACTIVE_HEALTHY"
     },
-    "applied_repo_migrations": 8,
+    "applied_repo_migrations": 9,
     "latest_migration": {
-      "version": "20261206081339",
-      "name": "claim_idempotency",
+      "version": "20261206185216",
+      "name": "retention_policy",
       "applied_on": "2026-12-06",
-      "source_file": "supabase/migrations/20261207000000_claim_idempotency.sql"
+      "source_file": "supabase/migrations/20261208000000_retention.sql"
     },
     "tables": [
       {
@@ -245,10 +245,55 @@
       "session_op_idempotency": 0,
       "auth_users": 1
     },
-    "pending_repo_migrations": [
-      "20261208000000_retention.sql"
-    ],
-    "pending_repo_migrations_note": "مُعلَن 2026-12-06: ترحيل سياسة الاحتفاظ جاهز في المستودع ومُقاس على PGlite، ولم يُطبَّق على المشروع الحي بعد — يطبّقه المالك عبر SQL Editor أو supabase db push."
+    "pending_repo_migrations": [],
+    "pending_repo_migrations_note": "مُفرَّغ 2026-12-06 بعد تطبيق ترحيل الاحتفاظ حيًا (retention_policy · 20261206185216) وتحقق آثاره بالاستعلام عن pg_proc وcron.job_run_details.",
+    "retention_live": {
+      "functions": [
+        "purge_expired_data(int, int)",
+        "purge_owner_data(text)"
+      ],
+      "anon_execute": false,
+      "authenticated_execute": false,
+      "service_role_execute": true,
+      "security_definer": false,
+      "pg_cron_component": "pg_cron",
+      "job": {
+        "jobid": 1,
+        "jobname": "celasay-retention-daily",
+        "schedule": "15 3 * * *",
+        "active": true
+      },
+      "proven_runs": [
+        {
+          "runid": 1,
+          "status": "succeeded",
+          "start_time": "2026-12-06 18:53:00.248779+00",
+          "return_message": "1 row"
+        },
+        {
+          "runid": 2,
+          "status": "succeeded",
+          "start_time": "2026-12-06 18:54:00.064754+00",
+          "return_message": "1 row"
+        }
+      ],
+      "live_purge_probe": {
+        "method": "transaction rolled back: old session (200d) + fresh session + message, then purge_expired_data()",
+        "deletedSessions": 1,
+        "deletedMessages": 1,
+        "deletedFiles": 1,
+        "oldSessionLeft": 0,
+        "newSessionLeft": 1,
+        "residue_after_rollback": 0
+      },
+      "invalid_argument_probe": "ERROR 22023: invalid-session-days: 0",
+      "row_counts_after": {
+        "sessions": 0,
+        "messages": 0,
+        "files": 0,
+        "idempotency": 0
+      }
+    }
   },
   "live_production_at_main_head": {
     "source": "Arena fetch_page GET https://celasay.vercel.app/api/health — خارج الصندوق (urllib داخل الصندوق محجوب بـTLS)",
