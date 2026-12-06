@@ -32,8 +32,8 @@ export default defineConfig({
       // أي مكوّن. بعد الإدراج قِيست 65.35 / 51.21 / 52.34 / 67.44. الانخفاض
       // كشفٌ لا انحدار: النطاق توسّع، ولم يسقط شيء كان يمرّ.
       //
-      // العتبات = floor(المقيس) بلا هامش. قِيست 69.45 / 58.09 / 58.02 / 71.46
-      // بعد اختبارات ConnectorsModal (تفاعل + عرض): 0% → 81.56%.
+      // العتبات = floor(المقيس) بلا هامش. قِيست 75.04 / 61.63 / 63.82 / 77.15
+      // بعد اختبارات app/page.tsx: 0% → 53.11%.
       //
       // هذا الملف هو المصدر الوحيد للأرقام. لا تنسخها إلى CONTRIBUTING أو
       // README: نسخة ثانية تتقادم بصمت. الحارس في tests/repoConsistency.test.ts
@@ -45,10 +45,10 @@ export default defineConfig({
       // الأرقام ليست تقديراً: `npx node@<v> vitest run --coverage` لكل نسخة.
       // سقف التحسين (ratchet): كل PR يرفع رقماً بعد تغطيته، ولا يخفض واحداً.
       thresholds: {
-        statements: 69,
-        branches: 58,
-        functions: 58,
-        lines: 71,
+        statements: 75,
+        branches: 61,
+        functions: 63,
+        lines: 77,
       },
     },
   },
