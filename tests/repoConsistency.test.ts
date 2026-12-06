@@ -214,7 +214,7 @@ describe('.env.example completeness', () => {
 describe('documentation matches the real suite', () => {
   it('README states the current test count and file count', () => {
     const readme = read('README.md');
-    expect(readme).toContain('365 اختباراً في 35 ملفاً');
+    expect(readme).toContain('373 اختباراً في 35 ملفاً');
     expect(readme).not.toContain('159 اختباراً');
   });
 
@@ -229,7 +229,7 @@ describe('documentation matches the real suite', () => {
 
   it('one-pager quotes the measured numbers, not stale ones', () => {
     const page = read('docs/ONE-PAGER.md');
-    expect(page).toContain('365 / 365');
+    expect(page).toContain('373 / 373');
     expect(page).toContain('8');
     expect(page).not.toContain('275');
     // Honesty: the unproven end-to-end retry path must stay stated.
@@ -269,8 +269,10 @@ describe('documentation matches the real suite', () => {
     // A forged ?auth_error= must never reach the dialog verbatim.
     expect(page).toContain('parseUrlAuthError(authErrorParam)');
     expect(page).not.toContain('setAuthError(authErrorParam.slice');
-    // The dialog re-checks trust and never echoes URL text.
-    expect(modal).toContain('isTrustedAuthErrorCode');
+    // The trust check moved into the pure precedence helper, which the dialog
+    // delegates to; what must stay true is that URL text is never echoed.
+    expect(lib).toContain('isTrustedAuthErrorCode(externalError)');
+    expect(modal).toContain('resolveVisibleError');
     expect(lib).toContain('export function parseUrlAuthError');
     // Permanent setup gap must not be presented as something a retry fixes.
     expect(lib).toContain('not-configured');
@@ -317,6 +319,15 @@ describe('documentation matches the real suite', () => {
     // Supabase signup is read from the public endpoint, not assumed manual.
     expect(tool).toContain('/auth/v1/settings');
     expect(tool).toContain('disable_signup');
+  });
+
+  it('the sign-up notice is decided by a pure function, not inline JSX', () => {
+    const lib = read('src/lib/authMessages.ts');
+    const modal = read('src/components/AuthModal.tsx');
+    expect(lib).toContain('export function shouldShowSignupTab');
+    expect(modal).toContain('shouldShowSignupTab({ signupDisabled, mode })');
+    // A user already inside the sign-up form must never be trapped.
+    expect(lib).toContain("input.mode");
   });
 
   it('no personal contact or payment data is anywhere in the repository', () => {
@@ -432,7 +443,7 @@ describe('documentation matches the real suite', () => {
   });
 
   it('PR template does not pin a stale test floor', () => {
-    expect(read('.github/PULL_REQUEST_TEMPLATE.md')).toContain('365');
+    expect(read('.github/PULL_REQUEST_TEMPLATE.md')).toContain('373');
   });
 });
 
