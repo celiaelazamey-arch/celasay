@@ -1,0 +1,180 @@
+import { describe, it, expect } from 'vitest';
+import {
+  DEFAULT_BRANCH,
+  DEFAULT_REPO,
+  INITIAL_CONNECTORS,
+  LEADERBOARD_DATA,
+  SELECTABLE_MODELS,
+  UI_STRINGS,
+  createInitialWorkspaceFiles,
+} from '../src/data/arenaData';
+
+/**
+ * بيانات الواجهة الأولية: ليست زينة. الملفات المزروعة تُغذّي المعاينة الحية
+ * والفرق (diff) و«الطرفية»، وأي انحراف بين `index.html` و`app.js` أو بين
+ * محتوى الملف و`originalContent` يظهر للمستخدم كخطأ في أول ثانية.
+ * الاختبارات هنا تثبّت هذه العقود، لا الشكل النصي للبيانات.
+ */
+describe('arenaData · createInitialWorkspaceFiles (seed for live preview)', () => {
+  const files = createInitialWorkspaceFiles();
+
+  it('seeds exactly the four preview files in a stable order', () => {
+    expect(files.map((f) => f.path)).toEqual(['index.html', 'styles.css', 'app.js', 'README.md']);
+    expect(new Set(files.map((f) => f.path)).size).toBe(files.length);
+  });
+
+  it('starts with a clean diff: content equals originalContent for every file', () => {
+    for (const file of files) {
+      expect(file.originalContent).toBe(file.content);
+      expect(file.content.trim().length).toBeGreaterThan(0);
+    }
+  });
+
+  it('tags each file with the editor language the studio switches on', () => {
+    const byPath = Object.fromEntries(files.map((f) => [f.path, f.language]));
+    expect(byPath).toEqual({
+      'index.html': 'html',
+      'styles.css': 'css',
+      'app.js': 'javascript',
+      'README.md': 'markdown',
+    });
+  });
+
+  it('stamps every seeded file with one shared, parseable ISO timestamp', () => {
+    const stamps = files.map((f) => f.updatedAt);
+    expect(new Set(stamps).size).toBe(1);
+    expect(Number.isNaN(Date.parse(stamps[0]))).toBe(false);
+    expect(new Date(stamps[0]).toISOString()).toBe(stamps[0]);
+  });
+
+  it('wires index.html to the stylesheet, the script, and every id that app.js binds', () => {
+    const html = files.find((f) => f.path === 'index.html')?.content ?? '';
+    const js = files.find((f) => f.path === 'app.js')?.content ?? '';
+
+    expect(html).toContain('dir="rtl"');
+    expect(html).toContain('<link rel="stylesheet" href="styles.css" />');
+    expect(html).toContain('<script src="app.js"></script>');
+
+    // كل معرّف يستدعيه app.js يجب أن يكون موجوداً فعلاً في الصفحة، وإلا صامت الزر.
+    for (const id of ['counterValue', 'incrementBtn', 'themeBtn']) {
+      expect(js).toContain(`'${id}'`);
+      expect(html).toContain(`id="${id}"`);
+    }
+  });
+
+  it('defines in styles.css every class the seeded page actually renders', () => {
+    const html = files.find((f) => f.path === 'index.html')?.content ?? '';
+    const css = files.find((f) => f.path === 'styles.css')?.content ?? '';
+    const rendered = [...html.matchAll(/class="([^"]+)"/g)]
+      .flatMap((m) => m[1].split(/\s+/))
+      .filter(Boolean);
+    const required = ['shell', 'topbar', 'ghost-btn', 'action-btn', 'stat-value', 'stats-grid'];
+    for (const cls of required) {
+      expect(rendered).toContain(cls);
+      expect(css).toContain(`.${cls}`);
+    }
+  });
+
+  it('documents the real repo and branch in the seeded README', () => {
+    const readme = files.find((f) => f.path === 'README.md')?.content ?? '';
+    expect(readme).toContain(DEFAULT_REPO);
+    expect(readme).toContain('Arena Agent');
+  });
+});
+
+describe('arenaData · LEADERBOARD_DATA', () => {
+  it('keeps ranks contiguous from 1 and ordered by descending Elo', () => {
+    expect(LEADERBOARD_DATA.length).toBeGreaterThan(0);
+    LEADERBOARD_DATA.forEach((entry, index) => {
+      expect(entry.rank).toBe(index + 1);
+      if (index > 0) expect(entry.elo).toBeLessThan(LEADERBOARD_DATA[index - 1].elo);
+    });
+    expect(new Set(LEADERBOARD_DATA.map((e) => e.name)).size).toBe(LEADERBOARD_DATA.length);
+  });
+
+  it('carries the CI band, vote count, licence, and openness flag for every entry', () => {
+    for (const entry of LEADERBOARD_DATA) {
+      expect(entry.ci).toMatch(/^\+\d+ \/ -\d+$/);
+      expect(Number.isInteger(entry.votes)).toBe(true);
+      expect(entry.votes).toBeGreaterThan(0);
+      expect(['Proprietary', 'MIT', 'Apache 2.0']).toContain(entry.license);
+      expect(typeof entry.isOpenWeight).toBe('boolean');
+      expect(entry.provider.trim().length).toBeGreaterThan(0);
+    }
+  });
+
+  it('keeps every per-category score an integer inside a plausible Elo band', () => {
+    for (const entry of LEADERBOARD_DATA) {
+      const scores = Object.values(entry.scores);
+      expect(scores.length).toBe(5);
+      for (const score of scores) {
+        expect(Number.isInteger(score)).toBe(true);
+        expect(score).toBeGreaterThan(1000);
+        expect(score).toBeLessThan(2000);
+      }
+    }
+  });
+});
+
+describe('arenaData · UI_STRINGS (bilingual interface copy)', () => {
+  const ar = UI_STRINGS.ar;
+  const en = UI_STRINGS.en;
+
+  it('exposes an identical key set in Arabic and English so no label falls back to undefined', () => {
+    expect(Object.keys(ar).sort()).toEqual(Object.keys(en).sort());
+  });
+
+  it('never ships an empty label, subtitle, or placeholder in either language', () => {
+    for (const locale of [ar, en]) {
+      for (const [key, value] of Object.entries(locale)) {
+        if (key === 'starterChips') continue;
+        expect(typeof value).toBe('string');
+        expect(String(value).trim().length).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it('offers the same number of starter chips with non-empty label and prompt in both languages', () => {
+    expect(ar.starterChips.length).toBe(en.starterChips.length);
+    expect(ar.starterChips.length).toBeGreaterThanOrEqual(6);
+    for (const chip of [...ar.starterChips, ...en.starterChips]) {
+      expect(chip.label.trim().length).toBeGreaterThan(0);
+      expect(chip.prompt.trim().length).toBeGreaterThan(0);
+    }
+  });
+});
+
+describe('arenaData · INITIAL_CONNECTORS (honest seed state)', () => {
+  it('registers unique slugs with bilingual copy and at least one tool each', () => {
+    const slugs = INITIAL_CONNECTORS.map((c) => c.slug);
+    expect(new Set(slugs).size).toBe(slugs.length);
+    for (const connector of INITIAL_CONNECTORS) {
+      expect(connector.name.trim().length).toBeGreaterThan(0);
+      expect(connector.nameAr.trim().length).toBeGreaterThan(0);
+      expect(connector.description.trim().length).toBeGreaterThan(0);
+      expect(connector.descriptionAr.trim().length).toBeGreaterThan(0);
+      expect(['dev', 'cloud', 'productivity']).toContain(connector.category);
+      expect(connector.badgeColor).toMatch(/^#[0-9a-f]{3,8}$/i);
+      expect(connector.tools.length).toBeGreaterThan(0);
+      for (const tool of connector.tools) {
+        expect(tool.name.trim().length).toBeGreaterThan(0);
+        expect(tool.description.trim().length).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it('pre-connects only GitHub public read — no other app pretends to be connected', () => {
+    const connected = INITIAL_CONNECTORS.filter((c) => c.connected).map((c) => c.slug);
+    expect(connected).toEqual(['github']);
+  });
+
+  it('exposes the shared model catalogue with unique ids', () => {
+    expect(SELECTABLE_MODELS.length).toBeGreaterThan(0);
+    const ids = SELECTABLE_MODELS.map((m) => m.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const model of SELECTABLE_MODELS) {
+      expect(model.elo).toBeGreaterThan(0);
+      expect(['Fast', 'Balanced', 'Deep']).toContain(model.speed);
+    }
+  });
+});

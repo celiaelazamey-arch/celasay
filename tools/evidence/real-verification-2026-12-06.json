@@ -168,5 +168,40 @@
       "session_op_idempotency": 0,
       "auth_users": 1
     }
+  },
+  "live_production_at_main_head": {
+    "source": "Arena fetch_page GET https://celasay.vercel.app/api/health — خارج الصندوق (urllib داخل الصندوق محجوب بـTLS)",
+    "captured_at": "2026-12-06T15:44:23.529Z",
+    "matches_main_head": true,
+    "closes": "G1 — production commit tracking",
+    "body": {
+      "ok": true,
+      "status": "healthy",
+      "timestamp": "2026-12-06T15:44:23.529Z",
+      "commitSha": "10cc109778b2005472f1de72cd107c25bd57b8a7",
+      "checks": {
+        "authConfigured": true,
+        "supabaseSyncConfigured": true,
+        "distributedRateLimit": true,
+        "vercelApiConfigured": true,
+        "googleDriveConnectorConfigured": true,
+        "githubConnectorConfigured": false,
+        "notionConnectorConfigured": false,
+        "linearConnectorConfigured": false,
+        "dropboxConnectorConfigured": false,
+        "liveLlmProviders": ["openai", "gemini", "openrouter"]
+      }
+    },
+    "no_secrets": "Booleans, a public commit SHA, and public configuration flags only."
+  },
+  "repo_gates_2026_12_06": {
+    "coverage_thresholds": { "statements": 86, "branches": 76, "functions": 88, "lines": 89 },
+    "coverage_enforced_by": ".github/workflows/ci.yml → step: Coverage thresholds (no silent regression) → npm run test:coverage",
+    "coverage_measured_before_install": { "statements": 89.04, "branches": 79.6, "functions": 91.16, "lines": 91.91 },
+    "test_files": 45,
+    "tests_passing": 555,
+    "new_test_file": "tests/arenaData.test.ts (16 tests)",
+    "arena_data_coverage_before": { "statements": 45.45, "branches": 100, "functions": 0, "lines": 45.45 },
+    "arena_data_coverage_after": { "statements": 100, "branches": 100, "functions": 100, "lines": 100 }
   }
 }
