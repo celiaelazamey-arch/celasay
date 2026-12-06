@@ -13,7 +13,7 @@
 ```bash
 git clone https://github.com/celiaelazamey-arch/celasay && cd celasay
 npm ci
-npm test            # المتوقع: 365/365 في 35 ملفًا
+npm test            # المتوقع: 376/376 في 36 ملفًا
 npm run proof:retry # المتوقع: PASS — 2 passed, 0 failed
 git diff --exit-code docs/evidence/retry-proof.json && echo "الدليل حتمي"
 ```
@@ -31,7 +31,7 @@ git diff --exit-code docs/evidence/retry-proof.json && echo "الدليل حتم
 | 5 | **كل مسار API محمي** بـ `requireUser` عدا سطح المصادقة | `src/app/api/**/route.ts` | `node tools/readinessScore.mjs` | 27/27 مسارًا + 6 مستثناة صراحةً |
 | 6 | **فشل مغلق**: لا مسار بديل صامت عند تعطّل الخدمة الخارجية | `src/app/api/supabase/route.ts` · `tests/supabaseIsolation.test.ts` | `npx vitest run tests/supabaseIsolation.test.ts` | HTTP وauth مُستبدلان؛ لا يثبت عدم commit |
 | 7 | **عقد موصّلات موحّد** عبر 5 موصّلات | `src/app/api/connectors/*/status/route.ts` | `find src/app/api/connectors -name route.ts` | 3 موصّلات «غير مهيأة» حتى تُضاف مفاتيحها |
-| 8 | **مفاتيح المزودين من بيئة الخادم** (تُقرأ من env، لا من العميل) | `src/lib/models.ts:141-144` · `AUDIT_2027` P0-3 | مراجعة الكود | **خطر قائم**: التسجيل الذاتي مفتوح في Supabase ⇒ يجب تعطيله قبل أي عرض عام (`docs/OWNER-SETTINGS.md` §4) |
+| 8 | **مفاتيح المزودين من بيئة الخادم** (تُقرأ من env، لا من العميل) | `src/lib/models.ts:141-144` · `AUDIT_2027` P0-3 | مراجعة الكود | `disable_signup=true` مُتحقَّق منه حيًا (2026-12-06) + تنظيف `uri_allow_list`؛ تحقق دوريًا عبر `npm run verify:owner-settings` |
 
 ## 3. ما لا تثبته هذه الحزمة — بصراحة
 

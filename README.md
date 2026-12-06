@@ -28,13 +28,13 @@ Stack: **Next.js 16.5 (Turbopack) · React 19.3 · TypeScript 6.0 (strict) · Ta
 
 | | Signal | Measured | Evidence |
 |---|---|---|---|
-| ✅ | اختبارات معلنة (ثابتة بلا حلقات) | 334 / 250 | `35 ملفات في tests/` |
+| ✅ | اختبارات معلنة (ثابتة بلا حلقات) | 345 / 250 | `36 ملفات في tests/` |
 | ✅ | مسارات API محمية بـ requireUser | 100% | `27/27 مسار (+6 سطح مصادقة مستثنى صراحةً)` |
 | ✅ | بوابات CI مفعّلة | 6 / 6 | `.github/workflows/ci.yml` |
 | ✅ | actions مثبّتة بـ SHA | 100% | `14/14 مرجع في 5 ملف` |
 | ✅ | موصّلات بعقد status موحّد | 5 / 5 | `src/app/api/connectors/*/status/route.ts` |
 | ✅ | حدود موثقة صراحة | 3 / 1 | `docs/real-verification-2026-12-05.md §9` |
-| ✅ | مستندات + SECURITY + CONTRIBUTING | 28 / 10 | `docs/*.md + SECURITY.md + CONTRIBUTING.md` |
+| ✅ | مستندات + SECURITY + CONTRIBUTING | 29 / 10 | `docs/*.md + SECURITY.md + CONTRIBUTING.md` |
 | ✅ | مكوّنات تحمل وسوم صدق صريحة | 3 / 1 | `src/components/*.tsx` |
 
 > Counts declared tests and file-level discipline only. `npm test` remains the source of truth for passing tests (see CI).
@@ -42,7 +42,7 @@ Stack: **Next.js 16.5 (Turbopack) · React 19.3 · TypeScript 6.0 (strict) · Ta
 <!-- readiness:end -->
 
 تقرير الجاهزية التفصيلي قبل الإصلاحات (54/100) وخطة المعالجة: [`docs/AUDIT_2027.md`](docs/AUDIT_2027.md).
-تقرير التحقق الحقيقي 100% (5 ديسمبر 2026 — إكمال شروط الإغلاق): [`docs/real-verification-2026-12-05.md`](docs/real-verification-2026-12-05.md)، وأداة التحقق الذاتية [`tools/verify_real.py`](tools/verify_real.py).
+تقارير التحقق الحقيقي: [`docs/real-verification-2026-12-06.md`](docs/real-verification-2026-12-06.md) (الأحدث — 6 ديسمبر 2026) و[`docs/real-verification-2026-12-05.md`](docs/real-verification-2026-12-05.md)، وأداة التحقق الذاتية [`tools/verify_real.py`](tools/verify_real.py).
 
 ---
 
@@ -128,7 +128,7 @@ npm run dev                  # http://localhost:3000
 
 ### تهيئة Supabase
 
-تحتوي `supabase/migrations/` على ثمانية ملفات ترحيل. المشروع الحي `yqzhgogmtscoqejuxplv` سليم حالياً (Auth/DB/REST) وسجلّه يتضمن مخطط الجداول، ملكية المستخدم، المزامنة الذرية، ترتيب الرسائل، موصلات المستخدم، وإلغاء صلاحيات تسلسلين. لمشروع جديد طبّق ملفات الترحيل بالترتيب عبر `npx supabase db push` أو SQL Editor.
+تحتوي `supabase/migrations/` على ثمانية ملفات ترحيل. المشروع الحي `yqzhgogmtscoqejuxplv` سليم حالياً (Auth/DB/REST) وكل الملفات الثمانية مطبّقة عليه (بما فيها `claim_idempotency` منذ 2026-12-06: جدول `session_op_idempotency` بـ RLS مرفوض افتراضياً وتوقيع `sync_owned_session` ذو 8 معاملات). لمشروع جديد طبّق ملفات الترحيل بالترتيب عبر `npx supabase db push` أو SQL Editor.
 
 ### تهيئة Upstash Redis
 
@@ -148,15 +148,16 @@ npm run build        # بناء إنتاجي (Next 16 Turbopack)
 npm run start        # تشغيل البناء الإنتاجي
 npm run lint         # ESLint 10 flat config + قواعد React 19
 npm run typecheck    # tsc --noEmit (TypeScript 6.0)
-npm test             # Vitest 5.1 — 365 اختباراً في 35 ملفاً (تشمل PGlite لترحيلات Postgres والـ RPC الذرية)
+npm test             # Vitest 5.1 — 376 اختباراً في 36 ملفاً (تشمل PGlite لترحيلات Postgres والـ RPC الذرية)
 npm run test:e2e     # Playwright (Chromium سطح مكتب + جوال): ترويسات الأمان، بوابة الدخول، احتواء XSS في المعاينة
 npm run test:postgres # اختياري: عزل Postgres حقيقي محلي (يتطلب POSTGRES_BIN)
 npm run proof:retry   # دليل واحد قابل للمشاركة: إعادة محاولة بعد ضياع الرد ⇒ لا كتابة ثانية (docs/evidence/retry-proof.json)
-python3 tools/verify_real.py  # سحر بايثون: تحقق «الحقيقي 100%» — يشغّل كل الفحوصات فعلياً ويبني بطاقة + قراراً
+npm run verify:python # مسح بايثون الثابت والأمني السريع (بلا اعتماديات، قراءة فقط)
+python3 tools/verify_real.py  # سحر بايثون (v2): تحقق شامل + مسح أمني + --probe-local (صفر نجاح صامت)
 ```
 
 **CI** (`.github/workflows/ci.yml`):
-- مهمة `verify` على مصفوفة **Node 24 و26**: `npm ci` → `npm audit --audit-level=high` (حالياً **0 ثغرات**) → lint → typecheck → 365 اختباراً → بناء إنتاجي بدون تمرير مفاتيح LLM لعملية البناء.
+- مهمة `verify` على مصفوفة **Node 24 و26**: `npm ci` → `npm audit --audit-level=high` (حالياً **0 ثغرات**) → lint → typecheck → 376 اختباراً → مسح بايثون الثابت + `unittest` → بناء إنتاجي بدون تمرير مفاتيح LLM لعملية البناء.
 - مهمة `e2e` على Node 24: تثبيت Chromium وتشغيل اختبارات Playwright.
 
 ---

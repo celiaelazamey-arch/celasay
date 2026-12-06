@@ -104,10 +104,12 @@ jobs:
         if: always()
         env:
           SENTINEL_WEBHOOK_URL: ${{ secrets.SENTINEL_WEBHOOK_URL }}
+          PROBE_STATUS: ${{ steps.probe.outputs.status }}
+          PROBE_FAILURES: ${{ steps.probe.outputs.failures }}
         run: |
-          STATUS="${{ steps.probe.outputs.status }}"
+          STATUS="$PROBE_STATUS"
           [ "$STATUS" = "pass" ] && STATUS=recovered || STATUS=fail
           node tools/sentinelNotify.mjs \
             --webhook "$SENTINEL_WEBHOOK_URL" \
             --status "$STATUS" \
-            --failures "${{ steps.probe.outputs.failures }}"
+            --failures "$PROBE_FAILURES"

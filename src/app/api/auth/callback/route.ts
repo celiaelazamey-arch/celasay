@@ -1,27 +1,44 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getPublicSupabaseConfig } from '@/lib/supabaseBrowserAuth';
 import { createSupabaseRouteClient } from '@/lib/supabaseServerAuth';
+import { clientKey, enforceRateLimit } from '@/lib/rateLimit';
+
+const NO_STORE = { 'Cache-Control': 'private, no-store' };
+
+function redirectNoStore(target: URL | string): NextResponse {
+  const res = NextResponse.redirect(target);
+  res.headers.set('Cache-Control', 'private, no-store');
+  return res;
+}
 
 export async function GET(req: NextRequest) {
+  const limit = await enforceRateLimit(`auth-callback:${clientKey(req)}`, 30, 60_000);
+  if (!limit.ok) {
+    return NextResponse.json(
+      { ok: false, error: 'rate-limited', retryAfterSec: limit.retryAfterSec },
+      { status: 429, headers: { ...NO_STORE, 'Retry-After': String(limit.retryAfterSec) } }
+    );
+  }
+
   const errorParam = req.nextUrl.searchParams.get('error');
   const errorDesc = req.nextUrl.searchParams.get('error_description');
   if (errorParam || errorDesc) {
     const msg = (errorDesc || errorParam || 'Authentication failed').slice(0, 300);
-    return NextResponse.redirect(
+    return redirectNoStore(
       new URL(`/?auth_error=${encodeURIComponent(msg)}`, req.url)
     );
   }
 
   const code = req.nextUrl.searchParams.get('code');
   if (!code) {
-    return NextResponse.redirect(
+    return redirectNoStore(
       new URL(`/?auth_error=${encodeURIComponent('Missing authorization code')}`, req.url)
     );
   }
 
   const { configured } = getPublicSupabaseConfig();
   if (!configured) {
-    return NextResponse.redirect(
+    return redirectNoStore(
       new URL(`/?auth_error=${encodeURIComponent('Supabase auth is not configured')}`, req.url)
     );
   }
@@ -30,16 +47,16 @@ export async function GET(req: NextRequest) {
     const { supabase, applyCookies } = createSupabaseRouteClient(req);
     const { error } = await supabase.auth.exchangeCodeForSession(code);
     if (error) {
-      return NextResponse.redirect(
+      return redirectNoStore(
         new URL(
           `/?auth_error=${encodeURIComponent(error.message.slice(0, 300))}`,
           req.url
         )
       );
     }
-    return applyCookies(NextResponse.redirect(new URL('/', req.url)));
+    return applyCookies(redirectNoStore(new URL('/', req.url)));
   } catch {
-    return NextResponse.redirect(
+    return redirectNoStore(
       new URL(`/?auth_error=${encodeURIComponent('Authentication callback failed')}`, req.url)
     );
   }

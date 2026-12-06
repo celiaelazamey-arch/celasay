@@ -5,20 +5,31 @@ import {
   createSupabaseRouteClient,
   hasSupabaseAuthCookie,
 } from '@/lib/supabaseServerAuth';
+import { clientKey, enforceRateLimit } from '@/lib/rateLimit';
+
+const NO_STORE = { 'Cache-Control': 'private, no-store' };
 
 export async function GET(req: NextRequest) {
+  const limit = await enforceRateLimit(`auth-session:${clientKey(req)}`, 120, 60_000);
+  if (!limit.ok) {
+    return NextResponse.json(
+      { ok: false, error: 'rate-limited', retryAfterSec: limit.retryAfterSec, user: null },
+      { status: 429, headers: { ...NO_STORE, 'Retry-After': String(limit.retryAfterSec) } }
+    );
+  }
+
   const { configured } = getPublicSupabaseConfig();
   if (!configured) {
     return NextResponse.json(
       { ok: false, error: 'auth-not-configured', user: null },
-      { status: 503, headers: { 'Cache-Control': 'private, no-store' } }
+      { status: 503, headers: NO_STORE }
     );
   }
 
   if (!hasSupabaseAuthCookie(req)) {
     return NextResponse.json(
       { ok: true, user: null },
-      { status: 200, headers: { 'Cache-Control': 'private, no-store' } }
+      { status: 200, headers: NO_STORE }
     );
   }
 
@@ -35,14 +46,14 @@ export async function GET(req: NextRequest) {
       }
       return clearSupabaseAuthCookies(
         req,
-        NextResponse.json({ ok: true, user: null }, { status: 200 })
+        NextResponse.json({ ok: true, user: null }, { status: 200, headers: NO_STORE })
       );
     }
 
     if (!data.user?.id) {
       return clearSupabaseAuthCookies(
         req,
-        NextResponse.json({ ok: true, user: null }, { status: 200 })
+        NextResponse.json({ ok: true, user: null }, { status: 200, headers: NO_STORE })
       );
     }
 

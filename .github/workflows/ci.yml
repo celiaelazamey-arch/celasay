@@ -17,6 +17,7 @@ concurrency:
 jobs:
   verify:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
@@ -58,6 +59,11 @@ jobs:
       - name: Readiness logic tests (node:test, no network)
         run: node --test tests/readinessScore.test.mjs
 
+      - name: Python static security audit & harness tests (stdlib only)
+        run: |
+          python3 -m unittest discover -s tests -p 'test_*.py'
+          python3 tools/verify_real.py --static-only --no-write
+
       # One pasteable artefact for the retry claim: fails the job if the run is
       # not green, and regenerates it so drift is visible in the commit.
       - name: Retry proof artefact is real (fails on regression)
@@ -79,6 +85,7 @@ jobs:
     # دفع عادي لفرع جانبي يكتفي بـ lint/typecheck/test/build في وظيفة verify.
     if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
