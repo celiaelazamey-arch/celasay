@@ -24,7 +24,10 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
+      # ميزانية الانتظار مقيسة لا مُقدَّرة: في 2026-12-06 فشلت البوابة على 8bf6c3a
+      # بـ 8×20s≈2m40s ثم خدم الإنتاج نفس الـcommit في 17:09:23Z (~4m بعد الدمج).
+      # 15×20s≈5m تغطي الانتشار المرصود وتبقى داخل timeout-minutes: 10.
       - name: Wait for deploy propagation and verify health contract + commit SHA
         env:
           EXPECTED_SHA: ${{ github.sha }}
-        run: node tools/postDeployVerify.mjs --url 'https://celasay.vercel.app/api/health' --attempts 8 --delay-ms 20000 --expected-sha "$EXPECTED_SHA" --require-sha
+        run: node tools/postDeployVerify.mjs --url 'https://celasay.vercel.app/api/health' --attempts 15 --delay-ms 20000 --expected-sha "$EXPECTED_SHA" --require-sha
