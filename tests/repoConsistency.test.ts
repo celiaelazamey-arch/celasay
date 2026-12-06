@@ -352,6 +352,14 @@ describe('documentation matches the real suite', () => {
     expect(lib).toContain('input.mode');
   });
 
+  it('coverage counts the components, so a 1297-line file cannot hide', () => {
+    const cfg = read('vitest.config.mts');
+    // Without `include`, only files an import reaches are counted — the whole
+    // src/components tree sat at 0 tests and outside the number entirely.
+    expect(cfg).toContain("include: ['src/**/*.ts', 'src/**/*.tsx']");
+    expect(cfg).toContain('exclude:');
+  });
+
   it('no personal contact or payment data is anywhere in the repository', () => {
     // The repo is public and its history is not erasable. A phone/wallet number
     // pasted into a file would be permanent and is never needed for licensing.
