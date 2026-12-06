@@ -1,0 +1,164 @@
+{
+  "$comment": "Evidence bundle collected and verified on 2026-12-06 on branch arena/0e85fd43-celasay (from main commit 515969e4). Contains NO secrets — only public booleans, non-sensitive identifiers, and verified SQL/API metadata.",
+  "session": {
+    "date": "2026-12-06",
+    "branch": "arena/0e85fd43-celasay",
+    "base_main_commit": "515969e4ae98dfe36acd13e8a3f585ff5a348768",
+    "base_pr": 74,
+    "collection_window_utc": ["2026-12-06T08:00:00Z", "2026-12-06T08:15:00Z"],
+    "sandbox_note": "Outbound sandbox network is restricted to github.com / api.github.com / registry.npmjs.org / pypi.org. Live HTTPS probes were collected via Arena fetch_page; live DB/Auth probes and updates via the Supabase connector.",
+    "local_node": "v22.22.3 (sandbox constraint; CI matrix covers Node 24 and 26)"
+  },
+  "live_production": {
+    "base_url": "https://celasay.vercel.app",
+    "health_latest": {
+      "source": "Arena fetch_page GET https://celasay.vercel.app/api/health",
+      "captured_at": "2026-12-06T08:00:34.797Z",
+      "body": {
+        "ok": true,
+        "status": "healthy",
+        "timestamp": "2026-12-06T08:00:34.797Z",
+        "checks": {
+          "authConfigured": true,
+          "supabaseSyncConfigured": true,
+          "distributedRateLimit": true,
+          "vercelApiConfigured": true,
+          "googleDriveConnectorConfigured": true,
+          "githubConnectorConfigured": false,
+          "notionConnectorConfigured": false,
+          "linearConnectorConfigured": false,
+          "dropboxConnectorConfigured": false,
+          "liveLlmProviders": ["openai", "gemini", "openrouter"]
+        }
+      }
+    },
+    "auth_session_unauthenticated": {
+      "source": "Arena fetch_page GET https://celasay.vercel.app/api/auth/session",
+      "body": { "ok": true, "user": null }
+    },
+    "homepage_rendered": {
+      "source": "Arena fetch_page GET https://celasay.vercel.app/",
+      "title": "celasay.pro · Arena Agent Mode | Autonomous AI Workspace",
+      "gate_text": "هذا التطبيق خاص. سجّل الدخول للمتابعة.",
+      "oauth_buttons_visible": false,
+      "signup_link_visible_at_capture": true,
+      "signup_link_note": "Consistent with either (a) PR #73 not yet deployed due to Vercel api-deployments-free-per-day quota, or (b) DOM capture before client /auth/v1/settings resolved."
+    },
+    "vercel_quota_event": {
+      "source": "gh pr view comments from vercel[bot]",
+      "code": "api-deployments-free-per-day",
+      "detail": "17 of the last 20 merged PRs hit Vercel Hobby daily limit (>100 deploys / 24h), including PR #73 (00:13:25Z) and PR #74 (00:20:54Z). Last READY PR comment was PR #72 (eef6610, 2026-12-06T00:05:42Z)."
+    }
+  },
+  "github": {
+    "main_tip_verified": "515969e4ae98dfe36acd13e8a3f585ff5a348768",
+    "runs_on_main": [
+      { "id": 47623365579, "workflow": "Sentinel (production health)", "conclusion": "success", "completed_at": "2026-12-06T07:32:53Z" },
+      { "id": 47587560101, "workflow": "CI", "conclusion": "success", "jobs": ["verify (24)", "verify (26)", "e2e"] },
+      { "id": 47587560044, "workflow": "CodeQL", "conclusion": "success", "jobs": ["analyze (javascript-typescript)"] },
+      { "id": 47587560021, "workflow": "Post-deploy verify (production)", "conclusion": "success" }
+    ],
+    "known_workflow_issue": {
+      "workflow": ".github/workflows/welcome.yml",
+      "observed": "24/24 pull_request_target runs ended with startup_failure (0 jobs, 0s). Action SHA 1c468894 exists on GitHub; exact startup diagnostic requires viewing the Actions UI."
+    },
+    "owner_settings": {
+      "private_vulnerability_reporting": false,
+      "topics_count": 0,
+      "rulesets_count": 0,
+      "dependabot_alerts": "disabled (HTTP 403)",
+      "code_scanning_alerts": "unreadable (HTTP 403 integration scope)",
+      "note": "Sandbox GH_TOKEN returns 403 Resource not accessible by integration on writes despite admin:true (see docs/OWNER-SETTINGS.md section 8)."
+    }
+  },
+  "vercel_connector": {
+    "authenticated_user": "celiaelazamey-7132",
+    "token_limited": true,
+    "default_team_id": "team_ubevSn7SuqnPhhBKARvtDqtQ",
+    "visible_projects": 0,
+    "visible_deployments": 0,
+    "list_teams": "Access denied (token scope)",
+    "remediation_in_repo": "/api/health now emits non-secret commitSha (VERCEL_GIT_COMMIT_SHA, hex-validated) and postDeployVerify.mjs validates --expected-sha."
+  },
+  "supabase_live": {
+    "project_ref": "yqzhgogmtscoqejuxplv",
+    "project_status": "ACTIVE_HEALTHY",
+    "postgres": "17.6.1.121 (release channel ga)",
+    "region": "us-east-1",
+    "services": {
+      "auth": "ACTIVE_HEALTHY (GoTrue v2.199.0)",
+      "db": "ACTIVE_HEALTHY",
+      "rest": "ACTIVE_HEALTHY",
+      "pooler": "ACTIVE_HEALTHY",
+      "realtime": "ACTIVE_HEALTHY",
+      "storage": "ACTIVE_HEALTHY"
+    },
+    "applied_repo_migrations": 8,
+    "latest_migration": {
+      "version": "20261206081339",
+      "name": "claim_idempotency",
+      "applied_on": "2026-12-06",
+      "source_file": "supabase/migrations/20261207000000_claim_idempotency.sql"
+    },
+    "tables": [
+      { "name": "agent_messages", "rls_enabled": true, "policies": 0 },
+      { "name": "agent_sessions", "rls_enabled": true, "policies": 0 },
+      { "name": "session_op_idempotency", "rls_enabled": true, "policies": 0 },
+      { "name": "user_connectors", "rls_enabled": true, "policies": 0 },
+      { "name": "workspace_files", "rls_enabled": true, "policies": 0 }
+    ],
+    "functions": [
+      {
+        "name": "sync_owned_session",
+        "nargs": 8,
+        "has_idempotency_key": true,
+        "security_definer": false,
+        "search_path": "pg_catalog, public",
+        "anon_exec": false,
+        "auth_exec": false,
+        "public_exec": false,
+        "service_exec": true
+      },
+      {
+        "name": "sync_agent_session",
+        "nargs": 8,
+        "legacy_unused": true,
+        "security_definer": false,
+        "search_path": "pg_catalog",
+        "anon_exec": false,
+        "auth_exec": false,
+        "public_exec": false,
+        "service_exec": true
+      }
+    ],
+    "anon_authenticated_table_or_seq_grants": 0,
+    "auth_config": {
+      "disable_signup": true,
+      "external_email_enabled": true,
+      "external_google_enabled": false,
+      "external_github_enabled": false,
+      "refresh_token_rotation_enabled": true,
+      "jwt_exp": 3600,
+      "password_min_length": 6,
+      "password_hibp_enabled": false,
+      "password_hibp_note": "Requires Supabase Pro plan (free tier limitation).",
+      "wildcards_removed_on_2026_12_06": ["https://*.e2b.app", "https://celasay-*.vercel.app", "https://celasay-*.vercel.app/api/auth/callback"],
+      "uri_allow_list": [
+        "https://celasay.vercel.app",
+        "https://celasay.vercel.app/api/auth/callback",
+        "http://localhost:3000",
+        "http://localhost:3000/api/auth/callback",
+        "http://127.0.0.1:3000",
+        "http://127.0.0.1:3000/api/auth/callback"
+      ]
+    },
+    "row_counts": {
+      "agent_sessions": 0,
+      "agent_messages": 0,
+      "workspace_files": 0,
+      "user_connectors": 0,
+      "session_op_idempotency": 0,
+      "auth_users": 1
+    }
+  }
+}

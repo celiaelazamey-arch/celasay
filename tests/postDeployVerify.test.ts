@@ -71,4 +71,43 @@ describe('postDeployVerify — evaluateHealth (pure)', () => {
     expect(REQUIRED_HEALTH_BITS).toContain('linearConnectorConfigured');
     expect(REQUIRED_HEALTH_BITS).toContain('dropboxConnectorConfigured');
   });
+
+  it('verifies expectedSha when commitSha is exposed (exact and short-prefix)', () => {
+    const full = '515969e4ae98dfe36acd13e8a3f585ff5a348768';
+    const okExact = evaluateHealth(healthyBody({ commitSha: full }), { expectedSha: full });
+    expect(okExact.ok).toBe(true);
+    expect(okExact.notes).toContain('commit-sha-verified:515969e');
+
+    const okPrefix = evaluateHealth(healthyBody({ commitSha: '515969e' }), { expectedSha: full });
+    expect(okPrefix.ok).toBe(true);
+    expect(okPrefix.notes).toContain('commit-sha-verified:515969e');
+  });
+
+  it('fails on commitSha mismatch to catch skipped or rate-limited deploys', () => {
+    const res = evaluateHealth(healthyBody({ commitSha: 'eef6610f86335076157305d1ab1f7b24d4d8f78a' }), {
+      expectedSha: '515969e4ae98dfe36acd13e8a3f585ff5a348768',
+    });
+    expect(res.ok).toBe(false);
+    expect(res.failures).toContain('commit-sha-mismatch:eef6610!=515969e');
+  });
+
+  it('handles absent commitSha gracefully during rollout and fails when requireSha is true', () => {
+    const full = '515969e4ae98dfe36acd13e8a3f585ff5a348768';
+    const rollout = evaluateHealth(healthyBody({ commitSha: null }), { expectedSha: full });
+    expect(rollout.ok).toBe(true);
+    expect(rollout.notes).toContain('commit-sha-not-exposed');
+
+    const strict = evaluateHealth(healthyBody({ commitSha: null }), {
+      expectedSha: full,
+      requireSha: true,
+    });
+    expect(strict.ok).toBe(false);
+    expect(strict.failures).toContain('commit-sha-missing');
+  });
+
+  it('rejects malformed commitSha values', () => {
+    const bad = evaluateHealth(healthyBody({ commitSha: 'not-a-git-sha!' }));
+    expect(bad.ok).toBe(false);
+    expect(bad.failures).toContain('commit-sha-invalid');
+  });
 });

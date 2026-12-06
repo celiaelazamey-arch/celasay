@@ -33,14 +33,18 @@ export const REQUIRED_HEALTH_BITS = [
   'dropboxConnectorConfigured',
 ];
 
+const GIT_SHA_RE = /^[0-9a-f]{7,40}$/i;
+
 /**
  * منطق نقّي قابل للاختبار: يقيّم صحة استجابة /api/health.
  * @param {unknown} json جسم الاستجابة
- * @param {{ requiredBits?: string[] }} [opts]
+ * @param {{ requiredBits?: string[], expectedSha?: string, requireSha?: boolean }} [opts]
  * @returns {{ ok: boolean, failures: string[], notes: string[] }}
  */
 export function evaluateHealth(json, opts = {}) {
   const requiredBits = opts.requiredBits ?? REQUIRED_HEALTH_BITS;
+  const expectedSha = typeof opts.expectedSha === 'string' ? opts.expectedSha.trim().toLowerCase() : '';
+  const requireSha = Boolean(opts.requireSha);
   const failures = [];
   const notes = [];
 
@@ -51,6 +55,31 @@ export function evaluateHealth(json, opts = {}) {
 
   if (body.ok !== true) failures.push('ok-not-true');
   if (body.status !== 'healthy') failures.push('status-not-healthy');
+
+  if ('commitSha' in body && body.commitSha !== null && body.commitSha !== undefined) {
+    if (typeof body.commitSha !== 'string' || !GIT_SHA_RE.test(body.commitSha)) {
+      failures.push('commit-sha-invalid');
+    }
+  }
+
+  if (expectedSha) {
+    if (!GIT_SHA_RE.test(expectedSha)) {
+      failures.push('expected-sha-invalid');
+    } else if (typeof body.commitSha === 'string' && GIT_SHA_RE.test(body.commitSha)) {
+      const actual = body.commitSha.toLowerCase();
+      const matches = actual.startsWith(expectedSha) || expectedSha.startsWith(actual);
+      if (matches) {
+        notes.push(`commit-sha-verified:${actual.slice(0, 7)}`);
+      } else {
+        failures.push(`commit-sha-mismatch:${actual.slice(0, 7)}!=${expectedSha.slice(0, 7)}`);
+      }
+    } else if (requireSha) {
+      failures.push('commit-sha-missing');
+    } else {
+      // انتقال متدرج: إن لم ينشر السيرفر حقل commitSha بعد يُسجَّل بصدق كملاحظة.
+      notes.push('commit-sha-not-exposed');
+    }
+  }
 
   const checks = body.checks && typeof body.checks === 'object'
     ? /** @type {Record<string, unknown>} */ (body.checks)
@@ -79,11 +108,13 @@ export function evaluateHealth(json, opts = {}) {
 }
 
 function parseArgs(argv) {
-  const args = { url: DEFAULT_URL, attempts: 8, delayMs: 20_000 };
+  const args = { url: DEFAULT_URL, attempts: 8, delayMs: 20_000, expectedSha: '', requireSha: false };
   for (let i = 0; i < argv.length; i += 1) {
     if (argv[i] === '--url') args.url = argv[++i];
     else if (argv[i] === '--attempts') args.attempts = Number(argv[++i]);
     else if (argv[i] === '--delay-ms') args.delayMs = Number(argv[++i]);
+    else if (argv[i] === '--expected-sha') args.expectedSha = argv[++i] ?? '';
+    else if (argv[i] === '--require-sha') args.requireSha = true;
   }
   return args;
 }
@@ -99,7 +130,10 @@ async function main() {
       if (!res.ok) {
         last = { ok: false, failures: [`http-${res.status}`], notes: [] };
       } else {
-        last = evaluateHealth(await res.json());
+        last = evaluateHealth(await res.json(), {
+          expectedSha: args.expectedSha,
+          requireSha: args.requireSha,
+        });
       }
     } catch (err) {
       last = { ok: false, failures: [`fetch-failed:${err?.code || err?.message || 'unknown'}`], notes: [] };

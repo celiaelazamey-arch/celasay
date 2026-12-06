@@ -1,0 +1,140 @@
+#!/usr/bin/env python3
+"""Self-tests for tools/verify_real.py (stdlib unittest, zero deps, no network).
+
+Guards against the exact silent-pass bugs discovered during the 2026-12-06 audit:
+a failing typecheck, build, or npm audit MUST flip the verdict to NO-GO.
+"""
+
+from __future__ import annotations
+
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "tools"))
+
+import verify_real as vr  # noqa: E402
+
+
+def _healthy_suite() -> dict:
+    return {
+        "lint": {"ok": True},
+        "typecheck": {"ok": True},
+        "vitest": {"ok": True, "files_passed": 36, "tests_passed": 376},
+        "readiness_tests": {"ok": True},
+        "build": {"ok": True},
+        "npm_audit": {"ok": True, "summary": "found 0 vulnerabilities"},
+    }
+
+
+def _healthy_live() -> dict:
+    return {
+        "reachable": False,
+        "health": {
+            "ok": True,
+            "status": "healthy",
+            "checks": {
+                "authConfigured": True,
+                "supabaseSyncConfigured": True,
+                "distributedRateLimit": True,
+                "vercelApiConfigured": True,
+                "googleDriveConnectorConfigured": True,
+                "githubConnectorConfigured": False,
+                "notionConnectorConfigured": False,
+                "linearConnectorConfigured": False,
+                "dropboxConnectorConfigured": False,
+                "liveLlmProviders": ["openai", "gemini", "openrouter"],
+            },
+        },
+    }
+
+
+class VerifyRealNoSilentPassTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.evidence = json.loads(vr.EVIDENCE_PATH.read_text(encoding="utf-8"))
+        cls.static_audit = vr.run_static_audit(cls.evidence, ROOT)
+        cls.fps = vr.check_fingerprints(ROOT)
+
+    def test_real_tree_static_audit_is_clean(self) -> None:
+        self.assertTrue(self.static_audit["ok"], f"Static audit failed: {self.static_audit}")
+        self.assertEqual(self.static_audit["api_routes"]["missing_auth"], [])
+        self.assertEqual(self.static_audit["api_routes"]["missing_rate_limit"], [])
+        self.assertEqual(self.static_audit["api_routes"]["unsafe_fetch"], [])
+        self.assertEqual(self.static_audit["workflows"]["unpinned"], [])
+        self.assertEqual(self.static_audit["workflows"]["missing_timeout"], [])
+        self.assertEqual(self.static_audit["workflows"]["unsafe_run_exprs"], [])
+        self.assertTrue(all(self.fps.values()), f"Fingerprints mismatch: {self.fps}")
+
+    def test_typecheck_failure_forces_no_go(self) -> None:
+        suite = _healthy_suite()
+        suite["typecheck"] = {"ok": False}
+        claims = vr.build_claims(self.evidence, _healthy_live(), suite, self.fps, self.static_audit)
+        score, verdict = vr.compute_verdict(claims)
+        self.assertIn("L1", score["failed"])
+        self.assertTrue(verdict.startswith("NO-GO"))
+
+    def test_build_failure_forces_no_go(self) -> None:
+        suite = _healthy_suite()
+        suite["build"] = {"ok": False}
+        claims = vr.build_claims(self.evidence, _healthy_live(), suite, self.fps, self.static_audit)
+        score, verdict = vr.compute_verdict(claims)
+        self.assertIn("L1", score["failed"])
+        self.assertTrue(verdict.startswith("NO-GO"))
+
+    def test_npm_audit_failure_forces_no_go(self) -> None:
+        suite = _healthy_suite()
+        suite["npm_audit"] = {"ok": False}
+        claims = vr.build_claims(self.evidence, _healthy_live(), suite, self.fps, self.static_audit)
+        score, verdict = vr.compute_verdict(claims)
+        self.assertIn("L1", score["failed"])
+        self.assertTrue(verdict.startswith("NO-GO"))
+
+    def test_quick_mode_is_never_labeled_full_go(self) -> None:
+        suite = _healthy_suite()
+        suite["build"] = {"ok": None, "skipped": "--quick"}
+        suite["npm_audit"] = {"ok": None, "skipped": "--quick"}
+        claims = vr.build_claims(self.evidence, _healthy_live(), suite, self.fps, self.static_audit)
+        score, verdict = vr.compute_verdict(claims, quick=True)
+        self.assertEqual(score["failed"], [])
+        self.assertIn("L1", score["bounded"])
+        self.assertTrue(verdict.startswith("QUICK-PASS"))
+
+    def test_workflow_scanner_catches_unpinned_and_shell_injection(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            troot = Path(tmp)
+            wf_dir = troot / ".github" / "workflows"
+            wf_dir.mkdir(parents=True)
+            (wf_dir / "bad.yml").write_text(
+                "name: bad\njobs:\n  build:\n    runs-on: ubuntu-latest\n    steps:\n"
+                "      - uses: actions/checkout@v4\n"
+                "      - run: echo \"${{ steps.probe.outputs.failures }}\"\n",
+                encoding="utf-8",
+            )
+            res = vr.scan_workflows(troot)
+            self.assertFalse(res["ok"])
+            self.assertEqual(len(res["unpinned"]), 1)
+            self.assertEqual(len(res["missing_timeout"]), 1)
+            self.assertEqual(len(res["unsafe_run_exprs"]), 1)
+
+    def test_secret_scanner_flags_leaked_token_prefix(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            troot = Path(tmp)
+            fake_token = "ghp_" + "A1b2C3d4E5f6G7h8I9j0K1"
+            (troot / "leak.txt").write_text(f"token={fake_token}\n", encoding="utf-8")
+            res = vr.scan_hardcoded_secrets(troot, allowlist=set())
+            self.assertFalse(res["ok"])
+            self.assertEqual(res["findings"][0]["kind"], "github_pat")
+
+    def test_migration_parity_detects_unapplied_sql(self) -> None:
+        stale_ev = json.loads(json.dumps(self.evidence))
+        stale_ev["supabase_live"]["applied_repo_migrations"] = 7
+        res = vr.check_migrations_parity(stale_ev, ROOT)
+        self.assertFalse(res["ok"])
+
+
+if __name__ == "__main__":
+    unittest.main()

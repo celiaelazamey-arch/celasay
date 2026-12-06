@@ -1,6 +1,7 @@
 {
-  "generated_by": "tools/verify_real.py",
-  "generated_at": "2026-12-05T20:14:04Z",
+  "generated_by": "tools/verify_real.py (v2 / 2027)",
+  "generated_at": "2026-12-06T08:22:31Z",
+  "evidence_bundle": "tools/evidence/real-verification-2026-12-06.json",
   "live": {
     "probes": {
       "health": {
@@ -19,18 +20,22 @@
         "error": "URLError: <urlopen error TLS/SSL connection has been closed (EOF) (_ssl.c:992)>"
       }
     },
-    "source": "evidence bundle (Arena fetch tool) — sandbox network cannot reach https://celasay.vercel.app: URLError: <urlopen error TLS/SSL connection has been closed (EOF) (_ssl.c:992)>",
+    "source": "evidence bundle (Arena fetch_page GET https://celasay.vercel.app/api/health @ 2026-12-06T08:00:34.797Z) — sandbox network cannot reach https://celasay.vercel.app: URLError: <urlopen error TLS/SSL connection has been closed (EOF) (_ssl.c:992)>",
     "reachable": false,
     "health": {
       "ok": true,
       "status": "healthy",
-      "timestamp": "2026-12-05T10:42:04.316Z",
+      "timestamp": "2026-12-06T08:00:34.797Z",
       "checks": {
         "authConfigured": true,
         "supabaseSyncConfigured": true,
         "distributedRateLimit": true,
-        "vercelApiConfigured": false,
-        "googleDriveConnectorConfigured": false,
+        "vercelApiConfigured": true,
+        "googleDriveConnectorConfigured": true,
+        "githubConnectorConfigured": false,
+        "notionConnectorConfigured": false,
+        "linearConnectorConfigured": false,
+        "dropboxConnectorConfigured": false,
         "liveLlmProviders": [
           "openai",
           "gemini",
@@ -48,6 +53,10 @@
       "checks.distributedRateLimit",
       "checks.vercelApiConfigured",
       "checks.googleDriveConnectorConfigured",
+      "checks.githubConnectorConfigured",
+      "checks.notionConnectorConfigured",
+      "checks.linearConnectorConfigured",
+      "checks.dropboxConnectorConfigured",
       "checks.liveLlmProviders"
     ],
     "auth_gate_live": null
@@ -55,115 +64,221 @@
   "local_suite": {
     "lint": {
       "ok": true,
-      "tail": "> celasay-arena-agent@1.0.0 lint\n> eslint .\n[elapsed 8.8s]"
+      "tail": "> celasay-arena-agent@1.0.0 lint\n> eslint .\n[elapsed 9.0s]"
     },
     "typecheck": {
       "ok": true,
-      "tail": "> celasay-arena-agent@1.0.0 typecheck\n> tsc --noEmit\n[elapsed 2.8s]"
+      "tail": "> celasay-arena-agent@1.0.0 typecheck\n> tsc --noEmit\n[elapsed 3.2s]"
     },
     "vitest": {
       "ok": true,
-      "files_passed": 30,
-      "tests_passed": 275,
+      "files_passed": 36,
+      "tests_passed": 376,
       "failed": 0,
-      "tail": ")\u001b[39m\n\u001b[2m   Start at \u001b[22m 20:13:50\n\u001b[2m   Duration \u001b[22m 8.86s\u001b[2m (tests 55%, import 39%, transform 4%, worker 2%)\u001b[22m\n\n\u001b[2m    Isolate \u001b[22m \u001b[33m30 workers spawned\u001b[39m\u001b[2m · ~101ms startup each (spawn + environment, per file)\u001b[22m\n\u001b[2m            \u001b[22m \u001b[2mat least ~2.94s faster with \u001b[22m\u001b[33misolate: false\u001b[39m\u001b[2m — reuses workers across files instead of one per file\u001b[22m\n[elapsed 9.3s]"
+      "tail": "[39m\n\u001b[2m   Start at \u001b[22m 08:22:09\n\u001b[2m   Duration \u001b[22m 14.71s\u001b[2m (tests 73%, import 23%, transform 3%, worker 1%)\u001b[22m\n\n\u001b[2m    Isolate \u001b[22m \u001b[33m36 workers spawned\u001b[39m\u001b[2m · ~101ms startup each (spawn + environment, per file)\u001b[22m\n\u001b[2m            \u001b[22m \u001b[2mat least ~3.53s faster with \u001b[22m\u001b[33misolate: false\u001b[39m\u001b[2m — reuses workers across files instead of one per file\u001b[22m\n[elapsed 15.2s]"
+    },
+    "readiness_tests": {
+      "ok": true,
+      "tail": "row pass/fail honestly\n      ---\n      duration_ms: 7.486084\n      type: 'test'\n      ...\n    1..2\nok 4 - renderMarkdown block\n  ---\n  duration_ms: 15.684913\n  type: 'suite'\n  ...\n1..4\n# tests 11\n# suites 4\n# pass 11\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 106.597545\n[elapsed 0.1s]"
     },
     "build": {
       "ok": true,
-      "tail": "onnectors/linear/disconnect\n├ ƒ /api/connectors/linear/issues\n├ ƒ /api/connectors/linear/status\n├ ƒ /api/connectors/notion/callback\n├ ƒ /api/connectors/notion/connect\n├ ƒ /api/connectors/notion/disconnect\n├ ƒ /api/connectors/notion/status\n├ ƒ /api/github\n├ ƒ /api/health\n├ ƒ /api/supabase\n├ ƒ /api/vercel\n└ ƒ /preview-tab\n\n\nƒ Proxy (Middleware)\n\nƒ  (Dynamic)  server-rendered on demand\n[elapsed 4.9s]"
+      "tail": "onnectors/linear/disconnect\n├ ƒ /api/connectors/linear/issues\n├ ƒ /api/connectors/linear/status\n├ ƒ /api/connectors/notion/callback\n├ ƒ /api/connectors/notion/connect\n├ ƒ /api/connectors/notion/disconnect\n├ ƒ /api/connectors/notion/status\n├ ƒ /api/github\n├ ƒ /api/health\n├ ƒ /api/supabase\n├ ƒ /api/vercel\n└ ƒ /preview-tab\n\n\nƒ Proxy (Middleware)\n\nƒ  (Dynamic)  server-rendered on demand\n[elapsed 5.5s]"
     },
     "npm_audit": {
       "ok": true,
       "summary": "found 0 vulnerabilities"
     }
   },
+  "static_audit": {
+    "ok": true,
+    "api_routes": {
+      "ok": true,
+      "total_routes": 33,
+      "auth_surface_count": 6,
+      "missing_auth": [],
+      "missing_rate_limit": [],
+      "unsafe_fetch": []
+    },
+    "dangerous_patterns": {
+      "ok": true,
+      "client_secret_reads": [],
+      "pattern_hits": {},
+      "total_pattern_hits": 0
+    },
+    "hardcoded_secrets": {
+      "ok": true,
+      "findings": [],
+      "allowlisted_files": [
+        "tests/sentinelNotify.test.ts"
+      ]
+    },
+    "workflows": {
+      "ok": true,
+      "workflow_files": 5,
+      "total_uses": 14,
+      "unpinned": [],
+      "untrusted_publishers": [],
+      "missing_timeout": [],
+      "unsafe_run_exprs": []
+    },
+    "retry_proof": {
+      "ok": true,
+      "passed": 2,
+      "failed": 0,
+      "sha_match": true
+    },
+    "migrations": {
+      "ok": true,
+      "repo_migrations": 8,
+      "live_applied_migrations": 8,
+      "live_tables_count": 5,
+      "all_tables_rls_deny_default": true,
+      "zero_public_grants": true,
+      "security_definer_files": []
+    }
+  },
+  "local_probe": {
+    "ok": true,
+    "health_status": 200,
+    "health_keys": [
+      "ok",
+      "status",
+      "timestamp",
+      "commitSha",
+      "checks",
+      "checks.authConfigured",
+      "checks.supabaseSyncConfigured",
+      "checks.distributedRateLimit",
+      "checks.vercelApiConfigured",
+      "checks.googleDriveConnectorConfigured",
+      "checks.githubConnectorConfigured",
+      "checks.notionConnectorConfigured",
+      "checks.linearConnectorConfigured",
+      "checks.dropboxConnectorConfigured",
+      "checks.liveLlmProviders"
+    ],
+    "unique_csp_nonce": true,
+    "security_headers_ok": true,
+    "gated_probes_total": 28,
+    "gated_probes_unexpected": [],
+    "method_405_ok": true
+  },
   "fingerprints": {
     "title_in_layout": true,
     "gate_in_authmodal": true,
-    "migrations_count": 7,
-    "gateway_calls_sync_owned_only": true
+    "gateway_calls_sync_owned_only": true,
+    "health_exposes_commit_sha": true,
+    "api_default_no_store": true
   },
   "claims": [
     {
-      "id": "C1",
-      "claim": "تكامل GitHub حقيقي (قراءة عامة عبر GitHub REST API)",
+      "id": "L1",
+      "claim": "بوابات الجودة المحلية: lint + typecheck + Vitest + readiness + build + npm audit",
       "status": "verified",
-      "evidence": "tests/apiRoutes.test.ts ضمن المجموعة الناجحة + بوابة 401 على /api/github في البناء الإنتاجي المحلي + مسار الكود redirect:'error'"
+      "evidence": "lint=True · typecheck=True · vitest=376/36f · readiness=True · build=True · audit=True"
+    },
+    {
+      "id": "S1",
+      "claim": "المسح الأمني الثابت وسلسلة التوريد (API auth+rateLimit، 0 أسرار، 100% SHA pinning)",
+      "status": "verified",
+      "evidence": "routes=33 missing_auth=0 missing_rl=0 · patterns=0 · secrets=0 · uses=14 (unpinned=0)"
+    },
+    {
+      "id": "C1",
+      "claim": "تكامل GitHub حقيقي (REST API عام + حراسة slug وredirect:'error')",
+      "status": "verified",
+      "evidence": "tests/apiRoutes.test.ts + redirect:'error' + بوابة 401 على /api/github"
     },
     {
       "id": "C2",
       "claim": "المحرك الخارجي LLM حقيقي (نماذج 2027 موصولة فعلياً)",
       "status": "verified-bounded",
-      "bound_note": "لا استدعاء توكن حي (يتطلب جلسة مستخدم ومفاتيح — تُرك عمداً بلا إنفاق)؛ التوصيل والكتالوج والحدود مغطاة بالاختبارات، وliveLlmProviders=[openai,gemini,openrouter] مثبتة حياً في production",
-      "evidence": "tests/agentEngine.test.ts + models.ts + health checks.liveLlmProviders (حيّ)"
+      "bound_note": "لا استدعاء توكن حي في جلسة التحقق (بلا إنفاق)؛ التوصيل والحدود مختبرة وliveLlmProviders مثبتة حياً.",
+      "evidence": "tests/agentEngine.test.ts + liveLlmProviders=['openai', 'gemini', 'openrouter']"
     },
     {
       "id": "C3",
-      "claim": "البث المباشر SSE + الإيقاف (AbortController) حقيقيان",
+      "claim": "البث المباشر SSE + الإلغاء الفعلي عبر AbortController",
       "status": "verified",
-      "evidence": "tests/agentEngine.test.ts (صيغة SSE + الإلغاء) + كود page.tsx/agentEngine.ts"
+      "evidence": "tests/agentEngine.test.ts + src/lib/agentEngine.ts"
     },
     {
       "id": "C4",
-      "claim": "وضع Battle حقيقي بمزوّدين مختلفين A≠B عند توفر ≥2 مزوّد",
+      "claim": "وضع Battle حقيقي بمزوّدين مختلفين A≠B (≥2 مزوّد في الإنتاج)",
       "status": "verified",
-      "evidence": "tests/agentEngine.test.ts + production يملك 3 مزوّدين (liveLlmProviders) ف الشرط محقق فعلياً في الإنتاج"
+      "evidence": "tests/agentEngine.test.ts + الإنتاج يوفّر 3 مزوّدين: ['openai', 'gemini', 'openrouter']"
     },
     {
       "id": "C5",
-      "claim": "حفظ واستعادة Supabase حقيقي وذرّي + RLS مرفوض افتراضياً",
+      "claim": "Supabase ذرّي + RLS مرفوض افتراضياً + idempotency للـ claim مطبّق حياً (8/8 ترحيلات)",
       "status": "verified",
-      "evidence": "قاعدة حية yqzhgogmtscoqejuxplv: RLS=true و0 سياسات على 4 جداول، EXECUTE لـ sync_owned_session محصور في service_role، بلا منح anon/authenticated + tests/supabaseAtomic.test.ts (PGlite) + tests/supabaseIsolation.test.ts"
+      "evidence": "project=yqzhgogmtscoqejuxplv · migrations=8/8 · tables=5 (RLS=true, 0 policies, 0 anon/auth grants) · sync_owned_session(nargs=8, service_role only)"
     },
     {
       "id": "C6",
-      "claim": "Vercel «حقيقي (برابط/توكن)» مع تسمية صادقة لحالة «غير متصل»",
+      "claim": "Vercel API مهيأ حياً مع تسمية صادقة لحالة الاتصال",
       "status": "verified",
-      "evidence": "health.vercelApiConfigured=false حياً = التسمية «غير متصل» صادقة؛ رابط الاستيراد في الكود دائماً؛ tests/vercelStatus.test.ts"
+      "evidence": "health.vercelApiConfigured=True · tests/vercelStatus.test.ts"
     },
     {
       "id": "C7",
-      "claim": "المعاينة الحية معزولة فعلاً (iframe بلا allow-same-origin + CSP بلا شبكة)",
+      "claim": "المعاينة الحية معزولة (opaque-origin iframe + PREVIEW_CSP بلا شبكة)",
       "status": "verified",
-      "evidence": "tests/previewBundle.test.ts + e2e (CI) security-and-gate.spec.ts + previewBundle.ts PREVIEW_CSP"
+      "evidence": "tests/previewBundle.test.ts + e2e/security-and-gate.spec.ts (CI)"
+    },
+    {
+      "id": "C8",
+      "claim": "موصّلات OAuth الخمسة بعقد status موحّد وتسمية صادقة للجاهز/غير المهيأ",
+      "status": "verified",
+      "evidence": "googleDrive=True · github=False · notion=False · linear=False · dropbox=False"
     },
     {
       "id": "G1",
-      "claim": "إغلاق: مطابقة نسخة Production بالالتزام المستهدف",
+      "claim": "تتبّع نسخة Production (commitSha في /api/health + postDeployVerify --expected-sha)",
       "status": "verified-bounded",
-      "bound_note": "إثبات بالتكافؤ البنيوي: fa324df غيّر ملف docs فقط فوق 43165e0 (GitHub API) → زمنا التشغيل متطابقان؛ بصمة /api/health الحيّة تطابق البناء المحلي حقل-ب-حقل؛ حقل SHA الحرفي في Vercel غير مقروء بتوكن محدود (محدودية موثقة) — متبقٍ للسجل فقط",
-      "evidence": "gh api commits/fa324df (files=[docs/...]) + مقارنة schema + 3 مسارات بديلة للموصل (GitHub deployments/statuses/factory IDs) كلها موثقة"
+      "bound_note": "حقل commitSha أُضيف في الشجرة + فحص --expected-sha في post-deploy-verify.yml؛ تأكيد التطابق الحرفي حياً يكتمل فور إعادة النشر بعد انتهاء نافذة حدّ Vercel اليومي (api-deployments-free-per-day).",
+      "evidence": "src/app/api/health/route.ts + tools/postDeployVerify.mjs"
     },
     {
       "id": "G2",
-      "claim": "إغلاق: تحديد المعدل الموزّع",
+      "claim": "تحديد المعدّل الموزّع + تغطية كل مسارات سطح المصادقة",
       "status": "verified-bounded",
-      "bound_note": "الإعداد مثبت حياً: distributedRateLimit=true (كان false عند 08:46Z) + خوارزمية النافذة المنزلقة والرفض دون fail-open مغطاة باختبارات؛ الإثبات السلوكي لتقاسم الحصة عبر مثيلات متعددة مُسجَّل كقبول صريح ومحدود (يتطلب جلسة مصادقة للاختبار الحي) — الخيار (ب) من معايير الإغلاق",
-      "evidence": "health snapshots 08:46Z/10:42Z + tests/rateLimit.test.ts + tests/redis.test.ts"
+      "bound_note": "distributedRateLimit=true حياً وكل 33 مسار API محمي؛ الإثبات السلوكي عبر مثيلات Serverless متعددة مؤجَّل لاختبار مصرّح به.",
+      "evidence": "tests/rateLimit.test.ts + tests/callbackRateLimit.test.ts + tests/authSurfaceRateLimit.test.ts"
     },
     {
       "id": "G3",
-      "claim": "إغلاق: تصنيف VERCEL_TOKEN وGoogle Drive",
-      "status": "verified",
-      "evidence": "مصنّفان: مؤجلان (P2) وغيران مطلوبين للإصدار الحالي — README يوسمهما اختياري/توضيحي، والحالة الحيّة «غير متصل» تسمية صادقة مطابقة لمبدأ الصدق"
+      "claim": "تصلّب المصادقة الحيّة (disable_signup=true + تنظيف uri_allow_list) وإعدادات المالك",
+      "status": "verified-bounded",
+      "bound_note": "Supabase disable_signup=true وأُزيلت النطاقات المفتوحة (*.e2b.app وcelasay-*.vercel.app)؛ تبقى 3 إعدادات مالك في GitHub (Private vulnerability reporting / Topics / Ruleset) تتطلب توكن مالك لأن GH_TOKEN في الصندوق يُعيد 403.",
+      "evidence": "disable_signup=True · uri_allow_list_count=6"
     },
     {
       "id": "F1",
-      "claim": "بصمات الواجهة الحية = شجرة الكود الحالية",
+      "claim": "بصمات الشجرة وحتمية دليل إعادة المحاولة (retry-proof.json)",
       "status": "verified",
-      "evidence": "fingerprints={'title_in_layout': True, 'gate_in_authmodal': True, 'migrations_count': 7, 'gateway_calls_sync_owned_only': True}"
+      "evidence": "fingerprints={'title_in_layout': True, 'gate_in_authmodal': True, 'gateway_calls_sync_owned_only': True, 'health_exposes_commit_sha': True, 'api_default_no_store': True} · retry_proof_sha_match=True"
+    },
+    {
+      "id": "P1",
+      "claim": "فحص البناء الإنتاجي المحلي الحي (401 على كل المسارات المحمية + Nonce فريد + HSTS)",
+      "status": "verified",
+      "evidence": "gated=28 unexpected=[] · unique_nonce=True · headers=True · 405=True"
     }
   ],
   "score": {
-    "items": 11,
-    "verified": 11,
+    "items": 15,
+    "verified": 15,
+    "strict_verified": 11,
     "bounded": [
       "C2",
       "G1",
-      "G2"
+      "G2",
+      "G3"
     ],
     "failed": [],
     "coverage_percent": 100
   },
-  "verdict": "GO — تحقق مكتمل 100% مع حدود موثقة صراحة"
+  "verdict": "GO — تحقق مكتمل 100% مع 4 حدود موثقة صراحة"
 }

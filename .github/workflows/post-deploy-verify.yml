@@ -23,6 +23,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: '22'
-      - name: Wait for deploy propagation and verify health contract
-        run: node tools/postDeployVerify.mjs --url 'https://celasay.vercel.app/api/health' --attempts 8 --delay-ms 20000
+          node-version: 24
+      - name: Wait for deploy propagation and verify health contract + commit SHA
+        env:
+          EXPECTED_SHA: ${{ github.sha }}
+        run: node tools/postDeployVerify.mjs --url 'https://celasay.vercel.app/api/health' --attempts 8 --delay-ms 20000 --expected-sha "$EXPECTED_SHA"

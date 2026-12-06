@@ -105,21 +105,13 @@ export function computeReadiness() {
   const pinned = allRefs.filter(isShaPinned).length;
   const pinRatio = allRefs.length ? Math.round((pinned / allRefs.length) * 100) : 0;
 
-  const connectorRoutes = walk('src/app/api/connectors', () => false);
   const statusRoutes = walk('src/app/api/connectors', (n) => n === 'route.ts').filter((f) =>
     f.includes('/status/')
   ).length;
-  const connectorDirs = new Set(
-    statusRoutes.length
-      ? walk('src/app/api/connectors', () => false)
-      : connectorRoutes
-  );
-  void connectorDirs;
 
-  const documentedBounds = (read('docs/real-verification-2026-12-05.md').match(/R[1-9]\b/g) || [])
-    .length > 0
-    ? 3
-    : 0;
+  const documentedBounds = new Set(
+    read('docs/real-verification-2026-12-05.md').match(/\bR[1-9]\b/g) || []
+  ).size;
 
   const docs = walk('docs', (n) => n.endsWith('.md')).length;
   const hasSecurity = read('SECURITY.md').length > 0 ? 1 : 0;

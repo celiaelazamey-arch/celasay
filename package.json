@@ -15,6 +15,7 @@
     "test:all": "vitest run",
     "proof:retry": "node tools/proofRetry.mjs",
     "verify:owner-settings": "node tools/ownerSettingsCheck.mjs",
+    "verify:python": "python3 tools/verify_real.py --static-only --no-write",
     "test:e2e": "playwright test"
   },
   "dependencies": {

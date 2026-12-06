@@ -29,7 +29,7 @@ Node المطلوب: `^24 || >=26` (`engines.node`).
 ```bash
 npm run lint          # ESLint 10 flat — صفر أخطاء
 npm run typecheck     # tsc --noEmit — صفر أخطاء
-npm test              # Vitest — 365/365 حاليًا، بلا انحدار
+npm test              # Vitest — 376/376 حاليًا، بلا انحدار
 npm run build         # Next 16 Turbopack
 npm audit --audit-level=high
 ```
@@ -52,10 +52,10 @@ npm audit --audit-level=high
 
 ## سادسًا: الثغرات الأمنية
 
-**لا** تفتح Issue عامًا. اتبع [`SECURITY.md`](../SECURITY.md).
+**لا** تفتح Issue عامًا. اتبع [`SECURITY.md`](SECURITY.md).
 
 ## سابعًا: الترخيص
 
-هذا المستودع **بلا ملف ترخيص** حاليًا (انظر `README.md` § الترخيص في
-`docs/GITHUB-REACH-ASSESSMENT.md`). لا تُرسل PR يُفترض فيه حق إعادة التوزيع قبل حسم
-الترخيص من المالك.
+هذا المستودع بترخيص مخصّص (**كل الحقوق محفوظة** — [`LICENSE.md`](LICENSE.md)).
+القراءة والاستضافة الذاتية للاستخدام الداخلي مسموح بهما؛ إعادة التوزيع والاستخدام
+التجاري يتطلبان ترخيصًا مكتوبًا.

@@ -132,6 +132,19 @@ describe('Sentinel workflow policy', () => {
     expect(src).toContain('payloadLooksSecretFree');
     expect(src).toContain('skipped: no webhook configured');
   });
+
+  it('passes probe outputs to bash via env instead of direct expression interpolation', () => {
+    const src = read('.github/workflows/sentinel.yml');
+    expect(src).toContain('PROBE_STATUS: ${{ steps.probe.outputs.status }}');
+    expect(src).toContain('PROBE_FAILURES: ${{ steps.probe.outputs.failures }}');
+    expect(src).not.toContain('--failures "${{');
+  });
+
+  it('post-deploy-verify runs on Node 24 and checks the expected commit SHA', () => {
+    const src = read('.github/workflows/post-deploy-verify.yml');
+    expect(src).toContain('node-version: 24');
+    expect(src).toContain('--expected-sha "$EXPECTED_SHA"');
+  });
 });
 
 describe('Actions quota hygiene', () => {
@@ -214,7 +227,7 @@ describe('.env.example completeness', () => {
 describe('documentation matches the real suite', () => {
   it('README states the current test count and file count', () => {
     const readme = read('README.md');
-    expect(readme).toContain('365 اختباراً في 35 ملفاً');
+    expect(readme).toContain('376 اختباراً في 36 ملفاً');
     expect(readme).not.toContain('159 اختباراً');
   });
 
@@ -229,7 +242,7 @@ describe('documentation matches the real suite', () => {
 
   it('one-pager quotes the measured numbers, not stale ones', () => {
     const page = read('docs/ONE-PAGER.md');
-    expect(page).toContain('365 / 365');
+    expect(page).toContain('376 / 376');
     expect(page).toContain('8');
     expect(page).not.toContain('275');
     // Honesty: the unproven end-to-end retry path must stay stated.
@@ -432,7 +445,7 @@ describe('documentation matches the real suite', () => {
   });
 
   it('PR template does not pin a stale test floor', () => {
-    expect(read('.github/PULL_REQUEST_TEMPLATE.md')).toContain('365');
+    expect(read('.github/PULL_REQUEST_TEMPLATE.md')).toContain('376');
   });
 });
 
