@@ -29,7 +29,7 @@
 | إعادة محاولة عبر الـ route الحقيقي بلا كتابة مكررة | مثبَتة (النقل محاكى) | `tests/claimRetryThroughRoute.test.ts` |
 | مسارات API محمية بالمصادقة | **29 / 29** (+6 مسارات مصادقة مستثناة صراحةً) | `tools/readinessScore.mjs` |
 | موصّلات بعقد `status` موحّد | **5 / 5** (GitHub · Google Drive · Notion · Linear · Dropbox) | `src/app/api/connectors/*/status/route.ts` |
-| بوابات CI | **6 / 6** على Node 24 و26 + CodeQL + e2e | `.github/workflows/ci.yml` |
+| بوابات CI | **7 / 7** على Node 24 و26 + CodeQL + e2e | `.github/workflows/ci.yml` |
 | ثغرات الاعتماديات (high/critical) | **0** | `npm audit --audit-level=high` |
 | جاهزية مُولَّدة ومحمية بـ `git diff --exit-code` | **8 / 8** | `docs/PROOF-OF-READINESS.md` |
 | حدود معلنة صراحةً | **3** | `docs/real-verification-2026-12-05.md` §9 |

@@ -1,0 +1,1198 @@
+{
+  "source": "tools/manus_pdf_inventory.py",
+  "pages": [
+    {
+      "index": 1,
+      "pdf_object": 1,
+      "kind": "cover",
+      "heading": "جولة يف واجهة",
+      "chars": 134,
+      "runs": 5,
+      "draw_ops": 27,
+      "links": 4,
+      "images": 0,
+      "max_font_size": 58.0
+    },
+    {
+      "index": 2,
+      "pdf_object": 4,
+      "kind": "layout",
+      "heading": "الرشيط الجانيب",
+      "chars": 365,
+      "runs": 16,
+      "draw_ops": 83,
+      "links": 12,
+      "images": 0,
+      "max_font_size": 26.0
+    },
+    {
+      "index": 3,
+      "pdf_object": 7,
+      "kind": "sidebar",
+      "heading": "الرشيط الجانيب: خمس مجموعات تنقل",
+      "chars": 425,
+      "runs": 30,
+      "draw_ops": 48,
+      "links": 7,
+      "images": 0,
+      "max_font_size": 38.0
+    },
+    {
+      "index": 4,
+      "pdf_object": 10,
+      "kind": "conversation",
+      "heading": "محدد مساحة العمل",
+      "chars": 514,
+      "runs": 20,
+      "draw_ops": 111,
+      "links": 16,
+      "images": 0,
+      "max_font_size": 24.0
+    },
+    {
+      "index": 5,
+      "pdf_object": 13,
+      "kind": "composer",
+      "heading": "حقل إدخال واسع بنص إرشادي للتعليمات.",
+      "chars": 294,
+      "runs": 14,
+      "draw_ops": 132,
+      "links": 19,
+      "images": 0,
+      "max_font_size": 24.0
+    },
+    {
+      "index": 6,
+      "pdf_object": 16,
+      "kind": "computer",
+      "heading": "رشيط علوي فيه تبويب",
+      "chars": 398,
+      "runs": 20,
+      "draw_ops": 83,
+      "links": 12,
+      "images": 0,
+      "max_font_size": 24.0
+    },
+    {
+      "index": 7,
+      "pdf_object": 19,
+      "kind": "limits",
+      "heading": "إطار المتصفح",
+      "chars": 466,
+      "runs": 17,
+      "draw_ops": 55,
+      "links": 8,
+      "images": 0,
+      "max_font_size": 26.0
+    }
+  ],
+  "inventory": [
+    {
+      "id": "page-title",
+      "label": "عنوان الصفحة",
+      "expected_page": 1,
+      "found_page": 1,
+      "evidence": "جولة في واجهة",
+      "status": "described",
+      "required": true
+    },
+    {
+      "id": "conversation",
+      "label": "مساحة المحادثة",
+      "expected_page": 2,
+      "found_page": 2,
+      "evidence": "مساحة المحادثة",
+      "status": "described",
+      "required": true
+    },
+    {
+      "id": "screen",
+      "label": "مساحة عرض الكمبيوتر",
+      "expected_page": 2,
+      "found_page": 1,
+      "evidence": "لوحة الكمبيوتر",
+      "status": "described",
+      "required": true
+    },
+    {
+      "id": "sidebar-toggle",
+      "label": "زر تبديل الشريط الجانبي",
+      "expected_page": 3,
+      "found_page": 1,
+      "evidence": "الشريط الجانبي",
+      "status": "described",
+      "required": true
+    },
+    {
+      "id": "new-task",
+      "label": "زر مهمة جديدة",
+      "expected_page": 3,
+      "found_page": 3,
+      "evidence": "New task",
+      "status": "described",
+      "required": true
+    },
+    {
+      "id": "library",
+      "label": "زر المكتبة",
+      "expected_page": 3,
+      "found_page": 3,
+      "evidence": "Library",
+      "status": "described",
+      "required": true
+    },
+    {
+      "id": "my-manus",
+      "label": "قسم My Manus",
+      "expected_page": 3,
+      "found_page": 3,
+      "evidence": "My Manus",
+      "status": "described",
+      "required": true
+    },
+    {
+      "id": "plugins-skills",
+      "label": "زر Plugins & Skills",
+      "expected_page": 3,
+      "found_page": 3,
+      "evidence": "Plugins & Skills",
+      "status": "described",
+      "required": true
+    },
+    {
+      "id": "automations",
+      "label": "زر Automations",
+      "expected_page": 3,
+      "found_page": 3,
+      "evidence": "Automations",
+      "status": "described",
+      "required": true
+    },
+    {
+      "id": "computers",
+      "label": "زر Computers",
+      "expected_page": 3,
+      "found_page": 3,
+      "evidence": "Computers",
+      "status": "described",
+      "required": true
+    },
+    {
+      "id": "explore",
+      "label": "قسم Explore",
+      "expected_page": 3,
+      "found_page": 3,
+      "evidence": "Explore",
+      "status": "described",
+      "required": true
+    },
+    {
+      "id": "websites",
+      "label": "زر Websites",
+      "expected_page": 3,
+      "found_page": 3,
+      "evidence": "Websites",
+      "status": "described",
+      "required": true
+    },
+    {
+      "id": "slides",
+      "label": "زر Slides",
+      "expected_page": 3,
+      "found_page": 3,
+      "evidence": "Slides",
+      "status": "described",
+      "required": true
+    },
+    {
+      "id": "video",
+      "label": "زر Video",
+      "expected_page": 3,
+      "found_page": 3,
+      "evidence": "Video",
+      "status": "described",
+      "required": true
+    },
+    {
+      "id": "new-badge",
+      "label": "شارة «جديد»",
+      "expected_page": 3,
+      "found_page": 3,
+      "evidence": "New",
+      "status": "described",
+      "required": true
+    },
+    {
+      "id": "projects",
+      "label": "قسم Projects",
+      "expected_page": 3,
+      "found_page": 3,
+      "evidence": "Projects",
+      "status": "described",
+      "required": true
+    },
+    {
+      "id": "new-project",
+      "label": "زر مشروع جديد",
+      "expected_page": 3,
+      "found_page": 3,
+      "evidence": "New project",
+      "status": "described",
+      "required": true
+    },
+    {
+      "id": "tasks",
+      "label": "قسم Tasks",
+      "expected_page": 3,
+      "found_page": 3,
+      "evidence": "Tasks",
+      "status": "described",
+      "required": true
+    },
+    {
+      "id": "active-task",
+      "label": "عنصر مهمة محددة",
+      "expected_page": 3,
+      "found_page": 3,
+      "evidence": "نشطة",
+      "status": "described",
+      "required": true
+    },
+    {
+      "id": "account",
+      "label": "زر الحساب",
+      "expected_page": 3,
+      "found_page": 3,
+      "evidence": "الحساب",
+      "status": "described",
+      "required": true
+    },
+    {
+      "id": "notifications",
+      "label": "زر الإشعارات",
+      "expected_page": 3,
+      "found_page": null,
+      "evidence": null,
+      "status": "missing",
+      "required": true
+    },
+    {
+      "id": "weather-card",
+      "label": "بطاقة الطقس",
+      "expected_page": 3,
+      "found_page": 3,
+      "evidence": "الطقس",
+      "status": "described",
+      "required": true
+    },
+    {
+      "id": "workspace-title",
+      "label": "عنوان مساحة العمل",
+      "expected_page": 4,
+      "found_page": 4,
+      "evidence": "Manus 2.0 Lite",
+      "status": "described",
+      "required": true
+    },
+    {
+      "id": "workspace-caret",
+      "label": "سهم قائمة مساحة العمل",
+      "expected_page": 4,
+      "found_page": 4,
+      "evidence": "منسدلة",
+      "status": "described",
+      "required": true
+    },
+    {
+      "id": "tools",
+      "label": "زر الأدوات",
+      "expected_page": 4,
+      "found_page": 2,
+      "evidence": "أدوات",
+      "status": "described",
+      "required": true
+    },
+    {
+      "id": "share",
+      "label": "زر المشاركة",
+      "expected_page": 4,
+      "found_page": 4,
+      "evidence": "المشاركة",
+      "status": "described",
+      "required": true
+    },
+    {
+      "id": "reports",
+      "label": "زر التقارير",
+      "expected_page": 4,
+      "found_page": 4,
+      "evidence": "التقارير",
+      "status": "described",
+      "required": true
+    },
+    {
+      "id": "add-tool",
+      "label": "زر إضافة أداة",
+      "expected_page": 4,
+      "found_page": 4,
+      "evidence": "إضافة",
+      "status": "described",
+      "required": true
+    },
+    {
+      "id": "options",
+      "label": "زر الخيارات",
+      "expected_page": 4,
+      "found_page": 4,
+      "evidence": "المزيد",
+      "status": "described",
+      "required": true
+    },
+    {
+      "id": "user-bubble",
+      "label": "فقاعة رسالة المستخدم",
+      "expected_page": 4,
+      "found_page": 4,
+      "evidence": "رسالة المستخدم",
+      "status": "described",
+      "required": true
+    },
+    {
+      "id": "manus-bubble",
+      "label": "فقاعة رد Manus",
+      "expected_page": 4,
+      "found_page": null,
+      "evidence": null,
+      "status": "missing",
+      "required": true
+    },
+    {
+      "id": "lite-badge",
+      "label": "شارة Lite",
+      "expected_page": 4,
+      "found_page": 4,
+      "evidence": "Lite",
+      "status": "described",
+      "required": true
+    },
+    {
+      "id": "quote",
+      "label": "زر اقتباس",
+      "expected_page": 4,
+      "found_page": 4,
+      "evidence": "Quote",
+      "status": "described",
+      "required": true
+    },
+    {
+      "id": "ask-side-chat",
+      "label": "زر السؤال في المحادثة الجانبية",
+      "expected_page": 4,
+      "found_page": 4,
+      "evidence": "side chat",
+      "status": "described",
+      "required": true
+    },
+    {
+      "id": "copy",
+      "label": "زر نسخ",
+      "expected_page": 4,
+      "found_page": 4,
+      "evidence": "نسخ",
+      "status": "described",
+      "required": true
+    },
+    {
+      "id": "retry",
+      "label": "زر إعادة المحاولة",
+      "expected_page": 4,
+      "found_page": 4,
+      "evidence": "إعادة محاولة",
+      "status": "described",
+      "required": true
+    },
+    {
+      "id": "rate",
+      "label": "زر تقييم الرد",
+      "expected_page": 4,
+      "found_page": null,
+      "evidence": null,
+      "status": "missing",
+      "required": true
+    },
+    {
+      "id": "composer",
+      "label": "حقل كتابة الرسالة",
+      "expected_page": 5,
+      "found_page": 5,
+      "evidence": "حقل إدخال",
+      "status": "described",
+      "required": true
+    },
+    {
+      "id": "attach",
+      "label": "زر إضافة مرفق",
+      "expected_page": 5,
+      "found_page": 5,
+      "evidence": "مرفق",
+      "status": "described",
+      "required": true
+    },
+    {
+      "id": "cloud",
+      "label": "زر Cloud",
+      "expected_page": 5,
+      "found_page": 5,
+      "evidence": "Cloud",
+      "status": "described",
+      "required": true
+    },
+    {
+      "id": "mic",
+      "label": "زر الميكروفون",
+      "expected_page": 5,
+      "found_page": 5,
+      "evidence": "الميكروفون",
+      "status": "described",
+      "required": true
+    },
+    {
+      "id": "send",
+      "label": "زر إرسال",
+      "expected_page": 5,
+      "found_page": 5,
+      "evidence": "الإرسال",
+      "status": "described",
+      "required": true
+    },
+    {
+      "id": "disclaimer",
+      "label": "تنبيه مراجعة الإجابة",
+      "expected_page": 5,
+      "found_page": null,
+      "evidence": null,
+      "status": "missing",
+      "required": true
+    },
+    {
+      "id": "computer-tab",
+      "label": "تبويب الكمبيوتر",
+      "expected_page": 6,
+      "found_page": 3,
+      "evidence": "computer",
+      "status": "described",
+      "required": true
+    },
+    {
+      "id": "new-tab",
+      "label": "زر تبويب جديد",
+      "expected_page": 6,
+      "found_page": 6,
+      "evidence": "تبويب",
+      "status": "described",
+      "required": true
+    },
+    {
+      "id": "fullscreen",
+      "label": "زر ملء الشاشة",
+      "expected_page": 6,
+      "found_page": null,
+      "evidence": null,
+      "status": "missing",
+      "required": true
+    },
+    {
+      "id": "split",
+      "label": "زر تقسيم العرض",
+      "expected_page": 6,
+      "found_page": 2,
+      "evidence": "تخطيط",
+      "status": "described",
+      "required": true
+    },
+    {
+      "id": "screen",
+      "label": "مساحة عرض الكمبيوتر",
+      "expected_page": 6,
+      "found_page": 2,
+      "evidence": "مساحة عرض",
+      "status": "described",
+      "required": true
+    },
+    {
+      "id": "play",
+      "label": "زر تشغيل",
+      "expected_page": 6,
+      "found_page": 6,
+      "evidence": "تشغيل",
+      "status": "described",
+      "required": true
+    },
+    {
+      "id": "progress",
+      "label": "شريط تقدم التشغيل",
+      "expected_page": 6,
+      "found_page": 6,
+      "evidence": "شريط تقدم",
+      "status": "described",
+      "required": true
+    },
+    {
+      "id": "live",
+      "label": "مؤشر Live",
+      "expected_page": 6,
+      "found_page": 6,
+      "evidence": "Live",
+      "status": "described",
+      "required": true
+    },
+    {
+      "id": "done",
+      "label": "حالة اكتمال المهمة",
+      "expected_page": 6,
+      "found_page": 6,
+      "evidence": "اكتملت",
+      "status": "described",
+      "required": true
+    },
+    {
+      "id": "tabstrip",
+      "label": "شريط علامات التبويب",
+      "expected_page": 7,
+      "found_page": 7,
+      "evidence": "علامات تبويب",
+      "status": "described",
+      "required": true
+    },
+    {
+      "id": "address-bar",
+      "label": "شريط العنوان",
+      "expected_page": 7,
+      "found_page": 7,
+      "evidence": "شريط عنوان",
+      "status": "described",
+      "required": true
+    },
+    {
+      "id": "back",
+      "label": "زر التنقل للخلف",
+      "expected_page": 7,
+      "found_page": 7,
+      "evidence": "رجوع",
+      "status": "described",
+      "required": true
+    },
+    {
+      "id": "forward",
+      "label": "زر التنقل للأمام",
+      "expected_page": 7,
+      "found_page": 6,
+      "evidence": "تقدم",
+      "status": "described",
+      "required": true
+    },
+    {
+      "id": "reload",
+      "label": "زر تحديث الصفحة",
+      "expected_page": 7,
+      "found_page": null,
+      "evidence": null,
+      "status": "missing",
+      "required": true
+    },
+    {
+      "id": "bookmark",
+      "label": "زر المفضلة",
+      "expected_page": 7,
+      "found_page": 7,
+      "evidence": "مفضلة",
+      "status": "described",
+      "required": true
+    },
+    {
+      "id": "browser-menu",
+      "label": "قائمة المتصفح",
+      "expected_page": 7,
+      "found_page": 2,
+      "evidence": "أدوات المتصفح",
+      "status": "described",
+      "required": true
+    },
+    {
+      "id": "minimize",
+      "label": "زر تصغير النافذة",
+      "expected_page": 7,
+      "found_page": 7,
+      "evidence": "تصغير",
+      "status": "described",
+      "required": true
+    },
+    {
+      "id": "maximize",
+      "label": "زر تكبير النافذة",
+      "expected_page": 7,
+      "found_page": null,
+      "evidence": null,
+      "status": "missing",
+      "required": true
+    },
+    {
+      "id": "close",
+      "label": "زر إغلاق النافذة",
+      "expected_page": 7,
+      "found_page": null,
+      "evidence": null,
+      "status": "missing",
+      "required": true
+    },
+    {
+      "id": "weather-icon",
+      "label": "أيقونة الطقس",
+      "expected_page": 7,
+      "found_page": 3,
+      "evidence": "الطقس",
+      "status": "described",
+      "required": false
+    },
+    {
+      "id": "app-launcher",
+      "label": "مشغل التطبيقات",
+      "expected_page": 7,
+      "found_page": null,
+      "evidence": null,
+      "status": "missing",
+      "required": true
+    },
+    {
+      "id": "os-search",
+      "label": "مربع بحث النظام",
+      "expected_page": 7,
+      "found_page": null,
+      "evidence": null,
+      "status": "missing",
+      "required": true
+    },
+    {
+      "id": "network",
+      "label": "مؤشر شبكة الاتصال",
+      "expected_page": 7,
+      "found_page": 7,
+      "evidence": "الاتصال",
+      "status": "described",
+      "required": true
+    },
+    {
+      "id": "volume",
+      "label": "مؤشر الصوت",
+      "expected_page": 7,
+      "found_page": 7,
+      "evidence": "الصوت",
+      "status": "described",
+      "required": true
+    },
+    {
+      "id": "power",
+      "label": "مؤشر الطاقة",
+      "expected_page": 7,
+      "found_page": 2,
+      "evidence": "الطاقة",
+      "status": "described",
+      "required": true
+    },
+    {
+      "id": "clock",
+      "label": "ساعة النظام",
+      "expected_page": 7,
+      "found_page": 7,
+      "evidence": "الوقت",
+      "status": "described",
+      "required": false
+    },
+    {
+      "id": "date",
+      "label": "تاريخ النظام",
+      "expected_page": 7,
+      "found_page": null,
+      "evidence": null,
+      "status": "not-named",
+      "required": false
+    }
+  ],
+  "inventory_described": 59,
+  "labels": {
+    "verified": [
+      {
+        "id": "search",
+        "label": "زر البحث",
+        "page": 7
+      },
+      {
+        "id": "new-task",
+        "label": "زر مهمة جديدة",
+        "page": 3
+      },
+      {
+        "id": "library",
+        "label": "زر المكتبة",
+        "page": 3
+      },
+      {
+        "id": "my-manus",
+        "label": "قسم My Manus",
+        "page": 3
+      },
+      {
+        "id": "plugins-skills",
+        "label": "زر Plugins & Skills",
+        "page": 3
+      },
+      {
+        "id": "automations",
+        "label": "زر Automations",
+        "page": 3
+      },
+      {
+        "id": "computers",
+        "label": "زر Computers",
+        "page": 3
+      },
+      {
+        "id": "explore",
+        "label": "قسم Explore",
+        "page": 3
+      },
+      {
+        "id": "websites",
+        "label": "زر Websites",
+        "page": 3
+      },
+      {
+        "id": "slides",
+        "label": "زر Slides",
+        "page": 3
+      },
+      {
+        "id": "video",
+        "label": "زر Video",
+        "page": 3
+      },
+      {
+        "id": "projects",
+        "label": "قسم Projects",
+        "page": 3
+      },
+      {
+        "id": "tasks",
+        "label": "قسم Tasks",
+        "page": 3
+      },
+      {
+        "id": "task-list",
+        "label": "قائمة المهام",
+        "page": 2
+      },
+      {
+        "id": "active-task",
+        "label": "عنصر مهمة محددة",
+        "page": 3
+      },
+      {
+        "id": "user-name",
+        "label": "اسم المستخدم",
+        "page": 4
+      },
+      {
+        "id": "account",
+        "label": "زر الحساب",
+        "page": 3
+      },
+      {
+        "id": "tools",
+        "label": "زر الأدوات",
+        "page": 2
+      },
+      {
+        "id": "share",
+        "label": "زر المشاركة",
+        "page": 4
+      },
+      {
+        "id": "reports",
+        "label": "زر التقارير",
+        "page": 4
+      },
+      {
+        "id": "computer-tab",
+        "label": "تبويب الكمبيوتر",
+        "page": 6
+      },
+      {
+        "id": "new-tab",
+        "label": "زر تبويب جديد",
+        "page": 6
+      },
+      {
+        "id": "conversation",
+        "label": "مساحة المحادثة",
+        "page": 2
+      },
+      {
+        "id": "user-bubble",
+        "label": "فقاعة رسالة المستخدم",
+        "page": 4
+      },
+      {
+        "id": "quote",
+        "label": "زر اقتباس",
+        "page": 4
+      },
+      {
+        "id": "copy",
+        "label": "زر نسخ",
+        "page": 4
+      },
+      {
+        "id": "quote-new-task",
+        "label": "زر اقتباس في مهمة جديدة",
+        "page": 4
+      },
+      {
+        "id": "retry",
+        "label": "زر إعادة المحاولة",
+        "page": 4
+      },
+      {
+        "id": "composer",
+        "label": "حقل كتابة الرسالة",
+        "page": 4
+      },
+      {
+        "id": "attach",
+        "label": "زر إضافة مرفق",
+        "page": 5
+      },
+      {
+        "id": "cloud",
+        "label": "زر Cloud",
+        "page": 5
+      },
+      {
+        "id": "mic",
+        "label": "زر الميكروفون",
+        "page": 5
+      },
+      {
+        "id": "send",
+        "label": "زر إرسال",
+        "page": 5
+      },
+      {
+        "id": "screen",
+        "label": "مساحة عرض الكمبيوتر",
+        "page": 2
+      },
+      {
+        "id": "play",
+        "label": "زر تشغيل",
+        "page": 6
+      },
+      {
+        "id": "live",
+        "label": "مؤشر Live",
+        "page": 6
+      },
+      {
+        "id": "done",
+        "label": "حالة اكتمال المهمة",
+        "page": 6
+      },
+      {
+        "id": "account-status",
+        "label": "مؤشر حالة الحساب",
+        "page": 3
+      },
+      {
+        "id": "workspace-title",
+        "label": "عنوان مساحة العمل",
+        "page": 4
+      },
+      {
+        "id": "workspace-caret",
+        "label": "سهم قائمة مساحة العمل",
+        "page": 4
+      },
+      {
+        "id": "browser-menu",
+        "label": "قائمة المتصفح",
+        "page": 2
+      },
+      {
+        "id": "minimize",
+        "label": "زر تصغير النافذة",
+        "page": 7
+      },
+      {
+        "id": "manus-icon",
+        "label": "أيقونة Manus",
+        "page": 1
+      },
+      {
+        "id": "page-title",
+        "label": "عنوان الصفحة",
+        "page": 6
+      },
+      {
+        "id": "timestamp",
+        "label": "طابع وقت الرد",
+        "page": 4
+      },
+      {
+        "id": "weather-icon",
+        "label": "أيقونة الطقس",
+        "page": 3
+      },
+      {
+        "id": "weather-card",
+        "label": "بطاقة الطقس",
+        "page": 3
+      },
+      {
+        "id": "taskbar",
+        "label": "شريط المهام",
+        "page": 2
+      },
+      {
+        "id": "app-launcher",
+        "label": "مشغل التطبيقات",
+        "page": 7
+      },
+      {
+        "id": "volume",
+        "label": "مؤشر الصوت",
+        "page": 7
+      },
+      {
+        "id": "power",
+        "label": "مؤشر الطاقة",
+        "page": 2
+      }
+    ],
+    "unverified": [
+      {
+        "id": "logo",
+        "label": "شعار Manus",
+        "page": null
+      },
+      {
+        "id": "sidebar-toggle",
+        "label": "زر تبديل الشريط الجانبي",
+        "page": null
+      },
+      {
+        "id": "new-project",
+        "label": "زر مشروع جديد",
+        "page": null
+      },
+      {
+        "id": "notifications",
+        "label": "زر الإشعارات",
+        "page": null
+      },
+      {
+        "id": "version-select",
+        "label": "محدد إصدار Manus",
+        "page": null
+      },
+      {
+        "id": "add-tool",
+        "label": "زر إضافة أداة",
+        "page": null
+      },
+      {
+        "id": "options",
+        "label": "زر الخيارات",
+        "page": null
+      },
+      {
+        "id": "manus-bubble",
+        "label": "فقاعة رد Manus",
+        "page": null
+      },
+      {
+        "id": "lite-badge",
+        "label": "شارة Lite",
+        "page": null
+      },
+      {
+        "id": "ask-side-chat",
+        "label": "زر السؤال في المحادثة الجانبية",
+        "page": null
+      },
+      {
+        "id": "manus-more",
+        "label": "زر المزيد لرد Manus",
+        "page": null
+      },
+      {
+        "id": "rate",
+        "label": "زر تقييم الرد",
+        "page": null
+      },
+      {
+        "id": "disclaimer",
+        "label": "تنبيه مراجعة الإجابة",
+        "page": null
+      },
+      {
+        "id": "fullscreen",
+        "label": "زر ملء الشاشة",
+        "page": null
+      },
+      {
+        "id": "split",
+        "label": "زر تقسيم العرض",
+        "page": null
+      },
+      {
+        "id": "progress",
+        "label": "شريط تقدم التشغيل",
+        "page": null
+      },
+      {
+        "id": "back",
+        "label": "زر التنقل للخلف",
+        "page": null
+      },
+      {
+        "id": "forward",
+        "label": "زر التنقل للأمام",
+        "page": null
+      },
+      {
+        "id": "reload",
+        "label": "زر تحديث الصفحة",
+        "page": null
+      },
+      {
+        "id": "address-bar",
+        "label": "شريط العنوان",
+        "page": null
+      },
+      {
+        "id": "bookmark",
+        "label": "زر المفضلة",
+        "page": null
+      },
+      {
+        "id": "maximize",
+        "label": "زر تكبير النافذة",
+        "page": null
+      },
+      {
+        "id": "close",
+        "label": "زر إغلاق النافذة",
+        "page": null
+      },
+      {
+        "id": "tabstrip",
+        "label": "شريط علامات التبويب",
+        "page": null
+      },
+      {
+        "id": "scrollbar",
+        "label": "شريط التمرير الجانبي",
+        "page": null
+      },
+      {
+        "id": "group-title",
+        "label": "عنوان مجموعة العناصر",
+        "page": null
+      },
+      {
+        "id": "active-highlight",
+        "label": "تمييز المهمة النشطة",
+        "page": null
+      },
+      {
+        "id": "work-time",
+        "label": "مؤشر وقت إنجاز المهمة",
+        "page": null
+      },
+      {
+        "id": "new-badge",
+        "label": "شارة «جديد»",
+        "page": null
+      },
+      {
+        "id": "os-search",
+        "label": "مربع بحث النظام",
+        "page": null
+      },
+      {
+        "id": "desktop-icon",
+        "label": "أيقونة سطح المكتب",
+        "page": null
+      },
+      {
+        "id": "network",
+        "label": "مؤشر شبكة الاتصال",
+        "page": null
+      },
+      {
+        "id": "clock",
+        "label": "ساعة النظام",
+        "page": null
+      },
+      {
+        "id": "date",
+        "label": "تاريخ النظام",
+        "page": null
+      }
+    ]
+  },
+  "labels_total": 85,
+  "scope_audit": {
+    "verdict": "allow",
+    "blocking": [],
+    "advisories": [
+      {
+        "token": "my browser",
+        "page": "6",
+        "found": "yes",
+        "rule": "يُذكر بالإحالة فقط؛ لا يُعاد كتابته في صفحة الموقع."
+      },
+      {
+        "token": "manus's computer",
+        "page": "6",
+        "found": "yes",
+        "rule": "يُذكر بالإحالة فقط؛ لا يُعاد كتابته في صفحة الموقع."
+      },
+      {
+        "token": "manus 2.0 lite",
+        "page": "4",
+        "found": "yes",
+        "rule": "يُذكر بالإحالة فقط؛ لا يُعاد كتابته في صفحة الموقع."
+      },
+      {
+        "token": "my manus",
+        "page": "3",
+        "found": "yes",
+        "rule": "يُذكر بالإحالة فقط؛ لا يُعاد كتابته في صفحة الموقع."
+      },
+      {
+        "token": "plugins & skills",
+        "page": "3",
+        "found": "yes",
+        "rule": "يُذكر بالإحالة فقط؛ لا يُعاد كتابته في صفحة الموقع."
+      }
+    ],
+    "scope": "الكشف يغطي مجموعات توكيد معلنة (نص كروم المتصفح، نصوص OS، اقتباسات طويلة، صور مضمّنة). غيابها يثبت أن هذا المستند لا يُعيد إنتاجها، ولا يثبت أن اللقطة نفسها حرة الاستخدام."
+  },
+  "document_page": 4,
+  "document_page_score": 736,
+  "totals": {
+    "pages": 7,
+    "chars": 2596,
+    "images": 0
+  }
+}

@@ -30,9 +30,9 @@ Stack: **Next.js 16.5 (Turbopack) · React 19.3 · TypeScript 6.0 (strict) · Ta
 
 | | Signal | Measured | Evidence |
 |---|---|---|---|
-| ✅ | اختبارات معلنة (ثابتة بلا حلقات) | 797 / 250 | `73 ملفات في tests/` |
+| ✅ | اختبارات معلنة (ثابتة بلا حلقات) | 825 / 250 | `75 ملفات في tests/` |
 | ✅ | مسارات API محمية بـ requireUser | 100% | `29/29 مسار (+6 سطح مصادقة مستثنى صراحةً)` |
-| ✅ | بوابات CI مفعّلة | 6 / 6 | `.github/workflows/ci.yml` |
+| ✅ | بوابات CI مفعّلة | 7 / 7 | `.github/workflows/ci.yml` |
 | ✅ | actions مثبّتة بـ SHA | 100% | `14/14 مرجع في 6 ملف` |
 | ✅ | موصّلات بعقد status موحّد | 5 / 5 | `src/app/api/connectors/*/status/route.ts` |
 | ✅ | حدود موثقة صراحة | 3 / 1 | `docs/real-verification-2026-12-05.md §9` |
@@ -44,6 +44,8 @@ Stack: **Next.js 16.5 (Turbopack) · React 19.3 · TypeScript 6.0 (strict) · Ta
 <!-- readiness:end -->
 
 **ما بقي غير منفَّذ وخطته التنفيذية:** [`docs/EXECUTION-PLAN.md`](docs/EXECUTION-PLAN.md) — أربع موجات، كل بند بمعيار قبول قابل للتحقق، وما يحتاج المالك مفصول عمّا يُغلق من المستودع.
+
+**صفحة توثيق مستقلة** ([`/manus-tour`](src/app/manus-tour/page.tsx)): جولة من مستند وصفي مرقّم (7 صفحات) إلى شاشة واحدة: ثلاث مناطق، وجرد مكوّنات كل صف فيه دليله، وما لم يرد نصياً يُعلن «غير متحقَّق» بدل حسابه. الأرقام تُولَّد بأداة بايثون قياسية من الملف نفسه، واختبار Vitest يعيد تشغيل نفس الأمر ويفشل إن انحرف التقرير الملتزم عن المستند الـPDF الملتزم: `python3 tools/manus_pdf_inventory.py --pdf public/docs/manus-interface-tour-2026-12-07.pdf --out src/data/manusPdfReport.json`.
 
 تقرير الجاهزية التفصيلي قبل الإصلاحات (54/100) وخطة المعالجة: [`docs/AUDIT_2027.md`](docs/AUDIT_2027.md).
 تقارير التحقق الحقيقي: [`docs/real-verification-2026-12-06.md`](docs/real-verification-2026-12-06.md) (الأحدث — 6 ديسمبر 2026) و[`docs/real-verification-2026-12-05.md`](docs/real-verification-2026-12-05.md)، وأداة التحقق الذاتية [`tools/verify_real.py`](tools/verify_real.py).

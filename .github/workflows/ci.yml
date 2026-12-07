@@ -68,6 +68,14 @@ jobs:
           python3 -m unittest discover -s tests -p 'test_*.py'
           python3 tools/verify_real.py --static-only --no-write
 
+      # صفحة /manus-tour تقول إن أرقامها مولّدة لا مكتوبة. هذه الخطوة تفشل
+      # إن انحرف التقرير الملتزم عن المستند الـPDF الملتزم — في الاتجاهين.
+      - name: Manus tour report is reproducible from the PDF (no drift)
+        run: |
+          python3 tools/manus_pdf_inventory.py --pdf public/docs/manus-interface-tour-2026-12-07.pdf \
+            --out src/data/manusPdfReport.json
+          git diff --exit-code src/data/manusPdfReport.json
+
       # One pasteable artefact for the retry claim: fails the job if the run is
       # not green, and regenerates it so drift is visible in the commit.
       - name: Retry proof artefact is real (fails on regression)
