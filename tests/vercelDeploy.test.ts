@@ -1,0 +1,230 @@
+import { describe, expect, it } from 'vitest';
+import {
+  authHeaders,
+  deployBody,
+  deploymentVerdict,
+  healthServesSha,
+  parseDeployment,
+  runDeploy,
+} from '../tools/vercelDeploy.mjs';
+
+const SHA = 'ef5b27717f31dc174d5d0b2492c65665160882bb';
+const OLD_SHA = 'c5a0ff61';
+
+type Call = { url: string; init?: RequestInit };
+
+/** خادم Vercel مزيّف: إنشاء → حالات متتالية → صحة الإنتاج بعد READY. */
+function fakeVercel(opts: { states: string[]; servingFirst: string; servingAfterReady: string }) {
+  const calls: Call[] = [];
+  let stateIndex = 0;
+  let ready = false;
+  const fetchImpl = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input);
+    calls.push({ url, init });
+    if (url.includes('/api/health')) {
+      return Response.json({ ok: true, commitSha: ready ? opts.servingAfterReady : opts.servingFirst });
+    }
+    if (url.includes('/v13/deployments?forceNew=1')) {
+      ready = false;
+      return Response.json({ id: 'dpl_test', readyState: opts.states[0] });
+    }
+    if (url.includes('/v13/deployments/dpl_test')) {
+      stateIndex = Math.min(stateIndex + 1, opts.states.length - 1);
+      ready = opts.states[stateIndex] === 'READY';
+      return Response.json({ id: 'dpl_test', readyState: opts.states[stateIndex] });
+    }
+    throw new Error(`unexpected fetch: ${url}`);
+  }) as typeof fetch;
+  return { fetchImpl, calls };
+}
+
+describe('vercelDeploy — منطق نقي', () => {
+  it('يبني جسم نشر إنتاج صريحاً للـSHA المطلوب داخل المشروع نفسه', () => {
+    const body = deployBody(SHA);
+    expect(body).toMatchObject({ project: 'celasay', target: 'production' });
+    expect(body.gitSource).toEqual({ type: 'github', ref: SHA });
+  });
+
+  it('لا يضع التوكن في أي مكان غير رأس المصادقة', () => {
+    const headers = authHeaders('token-abc');
+    expect(headers.authorization).toBe('Bearer token-abc');
+    expect(Object.keys(headers).sort()).toEqual(['authorization', 'content-type']);
+  });
+
+  it('يقرأ الحالة من readyState كما يعيدها Vercel', () => {
+    expect(parseDeployment({ id: 'dpl_x', readyState: 'BUILDING' })).toEqual({
+      id: 'dpl_x',
+      state: 'BUILDING',
+      url: '',
+    });
+    expect(parseDeployment({ deployment: { id: 'dpl_y', readyState: 'READY', url: 'x.vercel.app' } }).state).toBe(
+      'READY'
+    );
+    expect(parseDeployment(null).state).toBe('unknown');
+  });
+
+  it('يعتبر READY نجاحاً وERROR/CANCELED فشلاً وما بينهما انتظاراً', () => {
+    expect(deploymentVerdict({ state: 'READY' })).toMatchObject({ done: true, ok: true });
+    expect(deploymentVerdict({ state: 'ERROR' })).toMatchObject({ done: true, ok: false, reason: 'build-error' });
+    expect(deploymentVerdict({ state: 'CANCELED' })).toMatchObject({ done: true, ok: false });
+    expect(deploymentVerdict({ state: 'QUEUED' }).done).toBe(false);
+  });
+
+  it('يطابق SHA الإنتاج مع المطلوب بالبادئة في الاتجاهين، ويرفض الغياب', () => {
+    // الإنتاج يعيد SHA كاملاً والمطلوب مختصر (أو العكس) — البادئة تكفي.
+    expect(healthServesSha({ commitSha: SHA }, SHA.slice(0, 7))).toEqual({ ok: true, reason: 'sha-match' });
+    expect(healthServesSha({ commitSha: SHA.slice(0, 7) }, SHA)).toEqual({ ok: true, reason: 'sha-match' });
+    expect(healthServesSha({ commitSha: OLD_SHA }, SHA)).toMatchObject({ ok: false });
+    expect(healthServesSha({}, SHA)).toEqual({ ok: false, reason: 'sha-missing' });
+    expect(healthServesSha({ commitSha: SHA }, 'not-a-sha')).toEqual({ ok: false, reason: 'sha-missing' });
+  });
+});
+
+describe('vercelDeploy — الحلقة الكاملة بلا شبكة', () => {
+  const deps = (fetchImpl: typeof fetch, extra: Record<string, unknown> = {}) => ({
+    token: 't',
+    fetchImpl,
+    sleep: async () => {},
+    log: () => {},
+    ...extra,
+  });
+
+  it('يرفض SHA غير صالح قبل أي طلب', async () => {
+    let fetched = 0;
+    const result = await runDeploy(
+      { sha: 'main; rm -rf /', dryRun: false },
+      deps((async () => {
+        fetched += 1;
+        throw new Error('should not fetch');
+      }) as typeof fetch)
+    );
+    expect(result).toEqual({ code: 1, reason: 'invalid-sha' });
+    expect(fetched).toBe(0);
+  });
+
+  it('غياب التوكن = no-op صادق بلا أي طلب شبكي', async () => {
+    const lines: string[] = [];
+    const result = await runDeploy(
+      { sha: SHA, dryRun: false },
+      { token: '', fetchImpl: (async () => { throw new Error('should not fetch'); }) as typeof fetch, log: (l) => lines.push(l) }
+    );
+    expect(result).toEqual({ code: 0, reason: 'no-token' });
+    expect(lines.join('\n')).toContain('honest no-op');
+  });
+
+  it('--dry-run يبني الطلب ولا يرسله (حتى بلا توكن)', async () => {
+    const lines: string[] = [];
+    const result = await runDeploy(
+      { sha: SHA, dryRun: true },
+      { token: '', fetchImpl: (async () => { throw new Error('should not fetch'); }) as typeof fetch, log: (l) => lines.push(l) }
+    );
+    expect(result.reason).toBe('dry-run');
+    expect(lines.join('\n')).toContain(SHA);
+  });
+
+  it('لا ينشر إن كان الإنتاج يخدم الـSHA أصلاً (لا حرق حصة)', async () => {
+    let posts = 0;
+    const fetchImpl = (async (input: RequestInfo | URL) => {
+      if (String(input).includes('/api/health')) return Response.json({ ok: true, commitSha: SHA });
+      posts += 1;
+      return Response.json({ id: 'dpl_unused' });
+    }) as typeof fetch;
+    const result = await runDeploy({ sha: SHA, dryRun: false }, deps(fetchImpl));
+    expect(result).toEqual({ code: 0, reason: 'already-serving' });
+    expect(posts).toBe(0);
+  });
+
+  it('ينتظر QUEUED ثم يتأكد أن الإنتاج يخدم الـSHA', async () => {
+    const { fetchImpl, calls } = fakeVercel({
+      states: ['QUEUED', 'BUILDING', 'READY'],
+      servingFirst: OLD_SHA,
+      servingAfterReady: SHA,
+    });
+    const result = await runDeploy({ sha: SHA, dryRun: false, pollMs: 0 }, deps(fetchImpl));
+    expect(result).toEqual({ code: 0, reason: 'serving', id: 'dpl_test' });
+    const post = calls.find((c) => c.init?.method === 'POST');
+    expect(String(post?.init?.body)).toContain(SHA);
+  });
+
+  it('READY لكن الإنتاج يخدم SHA آخر ⇒ 2 لا نجاح كاذب', async () => {
+    const { fetchImpl } = fakeVercel({ states: ['READY'], servingFirst: OLD_SHA, servingAfterReady: OLD_SHA });
+    const result = await runDeploy({ sha: SHA, dryRun: false, pollMs: 0 }, deps(fetchImpl));
+    expect(result).toMatchObject({ code: 2, reason: `serving-${OLD_SHA.slice(0, 7)}` });
+  });
+
+  it('ERROR ⇒ 1 بلا انتظار', async () => {
+    const { fetchImpl } = fakeVercel({ states: ['ERROR'], servingFirst: OLD_SHA, servingAfterReady: OLD_SHA });
+    const result = await runDeploy({ sha: SHA, dryRun: false, pollMs: 0 }, deps(fetchImpl));
+    expect(result).toEqual({ code: 1, reason: 'build-error', id: 'dpl_test' });
+  });
+
+  it('نفاد المهلة أثناء البناء ⇒ 2 مع المعرّف', async () => {
+    let t = 0;
+    const { fetchImpl } = fakeVercel({
+      states: ['BUILDING', 'BUILDING', 'BUILDING'],
+      servingFirst: OLD_SHA,
+      servingAfterReady: SHA,
+    });
+    const result = await runDeploy(
+      { sha: SHA, dryRun: false, pollMs: 10, deadlineMs: 5 },
+      deps(fetchImpl, { sleep: async () => { t += 10; }, now: () => t })
+    );
+    expect(result).toEqual({ code: 2, reason: 'deadline', id: 'dpl_test' });
+  });
+
+  it('--wait-ms يمنح تكامل Git فرصة التسليم قبل تجاوزه', async () => {
+    let t = 0;
+    const fetchImpl = (async (input: RequestInfo | URL) => {
+      if (String(input).includes('/api/health')) {
+        return Response.json({ ok: true, commitSha: t > 0 ? SHA : OLD_SHA });
+      }
+      throw new Error('no deploy expected while waiting');
+    }) as typeof fetch;
+    const result = await runDeploy(
+      { sha: SHA, dryRun: false, pollMs: 10, waitMs: 60 } as Parameters<typeof runDeploy>[0],
+      deps(fetchImpl, { sleep: async (ms: number) => { t += ms; }, now: () => t })
+    );
+    expect(result).toEqual({ code: 0, reason: 'already-serving' });
+  });
+
+  it('رفض Vercel (HTTP 429) ⇒ 1 برمز واضح', async () => {
+    const fetchImpl = (async (input: RequestInfo | URL) => {
+      if (String(input).includes('/api/health')) return Response.json({ ok: true, commitSha: OLD_SHA });
+      return new Response('rate limited', { status: 429 });
+    }) as typeof fetch;
+    const lines: string[] = [];
+    const result = await runDeploy(
+      { sha: SHA, dryRun: false },
+      deps(fetchImpl, { log: (l: string) => lines.push(l) })
+    );
+    expect(result).toEqual({ code: 1, reason: 'http-429' });
+    expect(lines.join('\n')).toContain('HTTP 429');
+  });
+});
+
+describe('vercelDeploy — مخرجات GitHub Actions', () => {
+  it('يكتب deployed=true فقط حين خدم الإنتاج الـSHA فعلاً', async () => {
+    const { writeGithubOutput } = await import('../tools/vercelDeploy.mjs');
+    const { mkdtempSync, readFileSync } = await import('node:fs');
+    const { tmpdir } = await import('node:os');
+    const { join } = await import('node:path');
+    const dir = mkdtempSync(join(tmpdir(), 'vd-'));
+    const file = join(dir, 'out');
+
+    writeGithubOutput({ code: 0, reason: 'already-serving' }, file);
+    writeGithubOutput({ code: 0, reason: 'serving', id: 'dpl_a' }, file);
+    writeGithubOutput({ code: 2, reason: 'serving-c5a0ff6' }, file);
+    writeGithubOutput({ code: 0, reason: 'no-token' }, file);
+
+    const lines = readFileSync(file, 'utf8').trim().split('\n');
+    expect(lines.filter((l) => l.startsWith('deployed='))).toEqual([
+      'deployed=true',
+      'deployed=true',
+      'deployed=false',
+      'deployed=false',
+    ]);
+    expect(lines).toContain('deployment_id=dpl_a');
+    // مسار فارغ = لا كتابة ولا انفجار.
+    expect(() => writeGithubOutput({ code: 0, reason: 'serving' }, '')).not.toThrow();
+  });
+});

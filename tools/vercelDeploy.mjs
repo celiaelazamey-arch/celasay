@@ -1,0 +1,212 @@
+#!/usr/bin/env node
+/**
+ * vercelDeploy.mjs — نشر إنتاج حتمي عبر Vercel REST API بلا CLI ولا اعتماديات.
+ *
+ * لماذا هذا الملف؟ تكامل Git في Vercel توقّف عن إنشاء نشرات لدفعات main
+ * (`failure: Deployment rate limited — retry in 24 hours` على 2026-12-07،
+ * ثم صفر statuses لأي دفعة لاحقة). Vercel لا يعيد إرسال نشر فائت تلقائياً،
+ * فالفرق بين main والإنتاج يتّسع مع كل دمج. هذا المسار يطلب النشر صراحةً
+ * للـSHA المدمج، ويتحقق منه بنفس عقد /api/health.
+ *
+ * الأمان:
+ *   - التوكن من البيئة فقط؛ لا يُطبع ولا يُرسل إلى أي عنوان غير vercel.com.
+ *   - المشروع محدَّد بالاسم لا بالاكتشاف.
+ *   - غياب التوكن = no-op صادق (exit 0) مع سطر صريح، لا نجاح وهمي.
+ *   - exit 1 عند فشل النشر، exit 2 عند عدم اكتماله داخل المهلة.
+ *
+ * الاستخدام:
+ *   node tools/vercelDeploy.mjs --sha <commit> [--dry-run]
+ */
+
+import { appendFileSync, realpathSync } from 'node:fs';
+
+
+const API = 'https://api.vercel.com';
+const PROJECT = 'celasay';
+const HEALTH_URL = 'https://celasay.vercel.app/api/health';
+const GIT_SHA_RE = /^[0-9a-f]{7,40}$/i;
+// ميزانية الانتظار: البناء الفعلي المرصود في هذا المشروع ~2–4 دقائق،
+// ونضيف هامشاً حتى حد Vercel الشائع. قابلة للتقليص في الاختبارات بالحقن.
+export const DEFAULT_DEADLINE_MS = 15 * 60_000;
+export const DEFAULT_POLL_MS = 15_000;
+
+/** رأس المصادقة الوحيد المسموح — لا يتضمن التوكن في أي سجل. */
+export function authHeaders(token) {
+  return { authorization: `Bearer ${token}`, 'content-type': 'application/json' };
+}
+
+/**
+ * يبني جسم طلب إنشاء النشر: نفس المشروع، نفس الـSHA، إنتاج صريح.
+ * @param {string} sha
+ */
+export function deployBody(sha) {
+  return { name: PROJECT, project: PROJECT, target: 'production', gitSource: { type: 'github', ref: sha } };
+}
+
+/**
+ * يقرأ الحالة من استجابة النشر: Vercel يعيد state + readyState + url.
+ * @param {unknown} json
+ * @returns {{ id: string, state: string, url: string }}
+ */
+export function parseDeployment(json) {
+  const body = /** @type {Record<string, any>} */ (json ?? {});
+  const d = body.deployment ?? body;
+  return {
+    id: typeof d.id === 'string' ? d.id : '',
+    state: typeof d.readyState === 'string' ? d.readyState : typeof d.state === 'string' ? d.state : 'unknown',
+    url: typeof d.url === 'string' ? d.url : '',
+  };
+}
+
+/** الحالات النهائية التي تعني «لا مزيد من الانتظار». */
+export const TERMINAL_STATES = ['READY', 'ERROR', 'CANCELED'];
+
+/**
+ * منطق نقي: هل اكتمل النشر؟ يعيد قراراً صريحاً بلا شبكة.
+ * @param {{ state: string }} deployment
+ */
+export function deploymentVerdict(deployment) {
+  if (deployment.state === 'READY') return { done: true, ok: true, reason: 'ready' };
+  if (deployment.state === 'ERROR') return { done: true, ok: false, reason: 'build-error' };
+  if (deployment.state === 'CANCELED') return { done: true, ok: false, reason: 'canceled' };
+  return { done: false, ok: false, reason: `still-${deployment.state.toLowerCase()}` };
+}
+
+/**
+ * يتحقق أن الإنتاج يخدم الـSHA المطلوب — نفس الحقل الذي تفحصه بوابة
+ * post-deploy-verify، فنبقى على مصدر حقيقة واحد.
+ * @param {unknown} health json استجابة /api/health
+ * @param {string} sha
+ */
+export function healthServesSha(health, sha) {
+  const body = /** @type {Record<string, any>} */ (health ?? {});
+  const actual = typeof body.commitSha === 'string' ? body.commitSha.toLowerCase() : '';
+  if (!GIT_SHA_RE.test(sha) || !GIT_SHA_RE.test(actual)) return { ok: false, reason: 'sha-missing' };
+  const want = sha.toLowerCase();
+  const matches = actual.startsWith(want) || want.startsWith(actual);
+  return matches ? { ok: true, reason: 'sha-match' } : { ok: false, reason: `serving-${actual.slice(0, 7)}` };
+}
+
+function parseArgs(argv) {
+  const args = {
+    sha: '',
+    dryRun: false,
+    project: PROJECT,
+    deadlineMs: DEFAULT_DEADLINE_MS,
+    pollMs: DEFAULT_POLL_MS,
+    waitMs: 0,
+  };
+  for (let i = 0; i < argv.length; i += 1) {
+    if (argv[i] === '--sha') args.sha = (argv[++i] ?? '').trim();
+    else if (argv[i] === '--dry-run') args.dryRun = true;
+    else if (argv[i] === '--project') args.project = (argv[++i] ?? PROJECT).trim();
+    else if (argv[i] === '--wait-ms') args.waitMs = Number(argv[++i] ?? 0) || 0;
+  }
+  return args;
+}
+
+/**
+ * النشر الفعلي. الحقن عبر deps يجعل الحلقة حتمية في الاختبارات بلا شبكة.
+ * @param {{ sha: string, dryRun: boolean, project?: string, deadlineMs?: number, pollMs?: number }} args
+ * @param {{ token?: string, fetchImpl?: typeof fetch, sleep?: (ms: number) => Promise<unknown>, now?: () => number, log?: (line: string) => void, healthUrl?: string }} [deps]
+ * @returns {Promise<{ code: number, reason: string, id?: string }>}
+ */
+export async function runDeploy(args, deps = {}) {
+  const log = deps.log ?? ((line) => console.log(line));
+  const token = deps.token ?? process.env.VERCEL_TOKEN ?? '';
+  const fetchImpl = deps.fetchImpl ?? fetch;
+  const sleep = deps.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms)));
+  const now = deps.now ?? (() => Date.now());
+  const healthUrl = deps.healthUrl ?? HEALTH_URL;
+
+  if (!GIT_SHA_RE.test(args.sha)) return { code: 1, reason: 'invalid-sha' };
+  if (args.dryRun) {
+    log(`dry-run: would POST ${API}/v13/deployments with ${JSON.stringify({ ...deployBody(args.sha), project: args.project ?? PROJECT })}`);
+    return { code: 0, reason: 'dry-run' };
+  }
+  if (!token) {
+    log('skipped: VERCEL_TOKEN is not configured (honest no-op, no deployment attempted)');
+    return { code: 0, reason: 'no-token' };
+  }
+
+  // إن كان الإنتاج يخدم الـSHA أصلاً فلا نشر — لا نحرق حصة يومية على تكرار.
+  // وإن مُنح --wait-ms نمنح تكامل Git فرصة التسليم أولاً قبل تجاوزه.
+  const waitUntil = now() + (args.waitMs ?? 0);
+  for (;;) {
+    const health = await fetchImpl(`${healthUrl}?cb=${now()}`, { headers: { 'cache-control': 'no-cache' } })
+      .then((r) => (r.ok ? r.json() : null))
+      .catch(() => null);
+    const serving = healthServesSha(health, args.sha);
+    if (serving.ok) {
+      log(`production already serves ${args.sha.slice(0, 7)} — no deployment needed`);
+      return { code: 0, reason: 'already-serving' };
+    }
+    if (now() >= waitUntil) break;
+    await sleep(Math.min(args.pollMs ?? DEFAULT_POLL_MS, Math.max(0, waitUntil - now())));
+  }
+
+  const created = await fetchImpl(`${API}/v13/deployments?forceNew=1`, {
+    method: 'POST',
+    headers: authHeaders(token),
+    body: JSON.stringify({ ...deployBody(args.sha), project: args.project ?? PROJECT }),
+  });
+  if (!created.ok) {
+    const text = (await created.text().catch(() => '')).slice(0, 300);
+    log(`deploy request failed: HTTP ${created.status} ${text}`);
+    return { code: 1, reason: `http-${created.status}` };
+  }
+  let deployment = parseDeployment(await created.json());
+  if (!deployment.id) return { code: 1, reason: 'no-deployment-id' };
+  log(`deployment ${deployment.id} created · state=${deployment.state}`);
+
+  const deadline = now() + (args.deadlineMs ?? DEFAULT_DEADLINE_MS);
+  const pollMs = args.pollMs ?? DEFAULT_POLL_MS;
+  while (now() < deadline) {
+    const verdict = deploymentVerdict(deployment);
+    if (verdict.done) {
+      if (!verdict.ok) {
+        log(`deployment ${deployment.id} ended ${deployment.state}: ${verdict.reason}`);
+        return { code: 1, reason: verdict.reason, id: deployment.id };
+      }
+      const health = await fetchImpl(`${healthUrl}?cb=${now()}`, { headers: { 'cache-control': 'no-cache' } })
+        .then((r) => (r.ok ? r.json() : null))
+        .catch(() => null);
+      const serving = healthServesSha(health, args.sha);
+      if (serving.ok) {
+        log(`deployment ${deployment.id} READY and production serves ${args.sha.slice(0, 7)}`);
+        return { code: 0, reason: 'serving', id: deployment.id };
+      }
+      log(`deployment ${deployment.id} READY but production ${serving.reason}`);
+      return { code: 2, reason: serving.reason, id: deployment.id };
+    }
+    await sleep(pollMs);
+    const polled = await fetchImpl(`${API}/v13/deployments/${deployment.id}`, { headers: authHeaders(token) })
+      .then((r) => (r.ok ? r.json() : null))
+      .catch(() => null);
+    if (polled) deployment = parseDeployment(polled);
+  }
+  log(`deployment ${deployment.id} did not finish within ${args.deadlineMs ?? DEFAULT_DEADLINE_MS} ms`);
+  return { code: 2, reason: 'deadline', id: deployment.id };
+}
+
+/**
+ * يصدّر نتيجة النشر إلى $GITHUB_OUTPUT ليتخذ الـworkflow قراراً صريحاً بدل
+ * تأويل رموز الخروج. `deployed=true` فقط حين خدم الإنتاج الـSHA فعلاً.
+ * @param {{ code: number, reason: string, id?: string }} result
+ * @param {string} path
+ */
+export function writeGithubOutput(result, path) {
+  if (!path) return;
+  const deployed = result.code === 0 && (result.reason === 'serving' || result.reason === 'already-serving');
+  const lines = [`reason=${result.reason}`, `deployed=${deployed ? 'true' : 'false'}`];
+  if (result.id) lines.push(`deployment_id=${result.id}`);
+  appendFileSync(path, `${lines.join('\n')}\n`);
+}
+
+const invokedDirectly = process.argv[1] && realpathSync(process.argv[1]) === realpathSync(import.meta.filename);
+if (invokedDirectly) {
+  runDeploy(parseArgs(process.argv.slice(2))).then((r) => {
+    writeGithubOutput(r, process.env.GITHUB_OUTPUT ?? '');
+    process.exit(r.code);
+  });
+}

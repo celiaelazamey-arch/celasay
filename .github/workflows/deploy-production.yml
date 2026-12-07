@@ -1,0 +1,63 @@
+name: Deploy production
+
+# نشر إنتاج حتمي لكل دفعة على main — لا يعتمد على «تكامل Git» في Vercel وحده.
+#
+# السبب المقيس (2026-12-07): تكامل Git توقف عن إنشاء نشرات لدفعات main
+# (`failure: Deployment rate limited — retry in 24 hours` على 5c48ce6، ثم صفر
+# statuses لأي دفعة لاحقة من 9dfa1f2 حتى 1277756). Vercel لا يعيد إرسال نشر
+# فائت، فيتّسع الفارق بين main والإنتاج مع كل دمج. هذه المهمة تطلب النشر
+# صراحةً للـSHA المدمج عبر Vercel REST API، ثم تتحقق عبر /api/health أن
+# الإنتاج يخدمه فعلاً — بنفس عقد post-deploy-verify.
+#
+# الأمان: التوكن في `secrets.VERCEL_TOKEN` ولا يُطبع؛ والأداة لا ترسله إلا
+# إلى api.vercel.com. غياب السر = no-op معلن لا نجاح وهمي.
+#
+# التزامن: نشر واحد في المرة. لا إلغاء لنشر جارٍ — إلغاء نشر إنتاج أسوأ من تأخره.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+
+      # exit 0 = لا توكن (no-op صادق) أو نجاح؛ exit 1 = فشل نشر؛ exit 2 = لم يكتمل.
+      - name: Deploy the merged SHA to production
+        id: deploy
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          TARGET_SHA: ${{ github.sha }}
+        run: node tools/vercelDeploy.mjs --sha "$TARGET_SHA" --wait-ms 300000
+
+      # لا نجاح صامت: لا توكن = لا نشر، والـjob يعلنها صراحةً بدل المرور الأخضر.
+      - name: State plainly whether a deployment actually happened
+        if: always()
+        env:
+          REASON: ${{ steps.deploy.outputs.reason }}
+          DEPLOYED: ${{ steps.deploy.outputs.deployed }}
+        run: |
+          if [ "$DEPLOYED" = "true" ]; then
+            echo "production is serving $GITHUB_SHA (reason=$REASON)"
+          else
+            echo "::warning::no production deployment was made (reason=${REASON:-unknown}) — set secrets.VERCEL_TOKEN or fix the Vercel Git integration"
+          fi
+
+      # لا نثق ببادئة SHA في الرد وحده: البوابة تعيد فحص عقد الصحة كاملاً.
+      - name: Re-verify the health contract after deploy
+        if: always()
+        run: node tools/postDeployVerify.mjs --url 'https://celasay.vercel.app/api/health' --attempts 3 --delay-ms 10000 --expected-sha "${{ github.sha }}" --require-sha

@@ -248,6 +248,39 @@ describe('queue drain scheduler (GitHub Actions, never Vercel cron)', () => {
   });
 });
 
+describe('production deploy path (independent of the Git integration)', () => {
+  it('ships a main-only deploy workflow that pins every action by SHA', () => {
+    const src = read('.github/workflows/deploy-production.yml');
+    expect(src).toContain('branches: [main]');
+    expect(src).toContain('node tools/vercelDeploy.mjs --sha "$TARGET_SHA"');
+    // نفس بوابة ما بعد النشر، لا نسخة ثانية من العقد.
+    expect(src).toContain('tools/postDeployVerify.mjs');
+    expect(src).toContain('--require-sha');
+    // لا توكن مطبوع ولا تمرير مباشر في نص الأمر.
+    expect(src).toContain('VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}');
+    expect(src).not.toMatch(/echo\s+\$\{?VERCEL_TOKEN/);
+    const uses = src.match(/uses: [^\n]+/g) ?? [];
+    expect(uses.length).toBeGreaterThan(0);
+    for (const line of uses) expect(line).toMatch(/@[0-9a-f]{40}\b/);
+  });
+
+  it('the deploy tool never prints the token and refuses to run it into a URL', () => {
+    const src = read('tools/vercelDeploy.mjs');
+    // الرمز يُقرأ من البيئة ويكوَّن رأساً واحداً فقط.
+    expect(src).toContain('process.env.VERCEL_TOKEN');
+    expect(src).toContain('authorization: `Bearer ${token}`');
+    expect(src).not.toMatch(/console\.log\([^)]*token/);
+    // لا عنوان آخر غير api.vercel.com للكتابة.
+    expect(src).toContain("const API = 'https://api.vercel.com'");
+    expect(src).toContain('--wait-ms');
+  });
+
+  it('vercel.json keeps main builds enabled so the Git integration can still deliver', () => {
+    const cfg = JSON.parse(read('vercel.json')) as { git?: { deploymentEnabled?: Record<string, boolean> } };
+    expect(cfg.git?.deploymentEnabled?.main).toBe(true);
+  });
+});
+
 describe('Vercel build-quota guard', () => {
   it('suppresses non-main prefix branches without overlapping main and enforces main-only ignoreCommand', () => {
     const cfg = JSON.parse(read('vercel.json')) as {
