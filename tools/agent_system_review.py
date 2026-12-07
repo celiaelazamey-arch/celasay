@@ -145,8 +145,14 @@ SECTIONS: list[Section] = [
               P("src/lib/agentEngine.ts", r"MAX_TOTAL_FILE_CONTEXT_CHARS")]),
         Item("ذاكرة رسومية: كيانات وعلاقات", "P3", MISSING,
              "غير موجودة (مؤجَّلة P3).", []),
-        Item("ذاكرة تخزين دلالية للاستجابات", "P1", MISSING,
-             "لا يوجد تخزين دلالي/embeddings للاستجابات؛ Redis مخصص لحدود المعدل فقط.", []),
+        Item("ذاكرة تخزين دلالية للاستجابات", "P1", OK,
+             "ذاكرة دلالية على Supabase/pgvector: جدول response_cache بمتجه 128 بُعداً وفهرس HNSW ودالة match_response_cache بعتبة 0.92، وتضمين محلي حتمي (Feature Hashing ثنائي اللغة + تجذيع عربي خفيف، 0ms و$0 بلا API). تُفحص قبل النموذج في direct/agent وتُحفظ بعدها، مع استبعاد كامل لأي طلب فيه PII محجوب أو سياق معقّد (history/files/connectors) أو بثّ. الحد المعلن: الترحيل جاهز ولم يُطبَّق حيًا بعد، وPGlite لا يحمل pgvector فتُثبَّت بنية SQL نصياً بدل تشغيلها.",
+             [P("supabase/migrations/20261210000000_response_cache.sql", r"vector\(128\)"),
+              P("supabase/migrations/20261210000000_response_cache.sql", r"hnsw"),
+              P("src/lib/semanticMemory.ts", r"computeLocalEmbedding"),
+              P("src/lib/responseCache.ts", r"isCacheEligible"),
+              P("src/app/api/agent/route.ts", r"lookupCachedResponse"),
+              P("tests/semanticCacheRoute.test.ts", r"semantic-memory hit")]),
         Item("ملف تفضيلات قابل للعرض والتعديل والحذف", "P2", OK,
              "إعدادات قابلة للعرض/التعديل (مزود، مفتاح BYOK، temperature، topP، seed) + حذف فعلي عبر purge_user_data وسياسة احتفاظ موثقة.",
              [P("src/components/SettingsModal.tsx", r"temperature"),
@@ -392,8 +398,8 @@ def main() -> int:
     lines.append("")
     lines.append("### قراءة سريعة")
     lines.append("- **نقاط القوة (✅):** مخرجات JSON مقيّدة مع تحقق، إخفاء PII قبل النماذج مع استعادة محلية (piiGuard)، كاشف حلقات ببصمة canonical، خزنة اعتماد OAuth بصلاحيات ضيقة، دفاع حقن تعليمات متعدد الطبقات، حدود موارد صارمة، مترجم نية عربي حتمي، مهارات خلوية مُصدَّرة، ذاكرة قصيرة/طويلة/ملفات، مزامنة أجهزة، مراقبة استباقية Sentinel، اختبارات ذهبية، تصنيف فشل، عزل مستأجرين، سجل قرار مقروء.")
-    lines.append("- **الفجوات الحرجة (❌ P1):** تحكم المتصفح عبر DOM، الذاكرة الدلالية للاستجابات، وطابور الوضع غير المتصل — ثلاث بنود فقط بعد إغلاق التحميل الكسول ودورة التحقق/التصحيح.")
-    lines.append("- **أكبر خطوة تالية:** التحكم بالمتصفح عبر DOM (P1) أو الذاكرة الدلالية للاستجابات (P1) — بعد اكتمال دورة الوكيل الرباعية (Plan ← Execute ← Verify ← Fix) وإغلاق بندي حلقة الوكيل والتصحيح الذاتي.")
+    lines.append("- **الفجوات الحرجة (❌ P1):** تحكم المتصفح عبر DOM، وطابور الوضع غير المتصل — بندان فقط بعد إغلاق التحميل الكسول، ودورة التحقق/التصحيح، والذاكرة الدلالية.")
+    lines.append("- **أكبر خطوة تالية:** تطبيق الترحيل الحادي عشر حيًا (pgvector) وقياس نسبة إصابة الكاش فعلياً، ثم طابور الوضع غير المتصل (P1) لأنه لا يحتاج متصفحاً ولا بنية جديدة.")
 
     report = "\n".join(lines) + "\n"
 

@@ -30,7 +30,7 @@ Stack: **Next.js 16.5 (Turbopack) · React 19.3 · TypeScript 6.0 (strict) · Ta
 
 | | Signal | Measured | Evidence |
 |---|---|---|---|
-| ✅ | اختبارات معلنة (ثابتة بلا حلقات) | 650 / 250 | `60 ملفات في tests/` |
+| ✅ | اختبارات معلنة (ثابتة بلا حلقات) | 686 / 250 | `64 ملفات في tests/` |
 | ✅ | مسارات API محمية بـ requireUser | 100% | `27/27 مسار (+6 سطح مصادقة مستثنى صراحةً)` |
 | ✅ | بوابات CI مفعّلة | 6 / 6 | `.github/workflows/ci.yml` |
 | ✅ | actions مثبّتة بـ SHA | 100% | `14/14 مرجع في 5 ملف` |
@@ -133,7 +133,7 @@ npm run dev                  # http://localhost:3000
 
 ### تهيئة Supabase
 
-تحتوي `supabase/migrations/` على **عشرة ملفات ترحيل**؛ الترحيلات التسعة الأولى موثّقة بأنها **مطبّقة على المشروع الحي** `yqzhgogmtscoqejuxplv` (Auth/DB/REST سليمة): `claim_idempotency` منذ 2026-12-06 بجدول `session_op_idempotency` (RLS مرفوض افتراضيًا) وتوقيع `sync_owned_session` ذي 8 معاملات، وآخرها `retention_policy` (`20261206185216` من `20261208000000_retention.sql`) الذي أضاف `purge_expired_data` و`purge_owner_data` بصلاحية `service_role` وحدها، وفعّل مهمة `pg_cron` اليومية `celasay-retention-daily` (03:15 UTC). طُبّق الترحيل العاشر `20261209000000_purge_user_data.sql` على الإنتاج باسم `purge_user_data` والإصدار `20261207092035`؛ وأثبت فحص الصلاحيات الحي أن التنفيذ محصور في `service_role`. لم يُستدعَ الحذف على بيانات فعلية، ولا توجد واجهة أو API للحذف بعد. التفاصيل والدليل الحيّ: [`docs/DATA-RETENTION.md`](docs/DATA-RETENTION.md). لمشروع جديد طبّق ملفات الترحيل بالترتيب عبر `npx supabase db push` أو SQL Editor.
+تحتوي `supabase/migrations/` على **أحد عشر ملف ترحيل**؛ الترحيلات التسعة الأولى موثّقة بأنها **مطبّقة على المشروع الحي** `yqzhgogmtscoqejuxplv` (Auth/DB/REST سليمة): `claim_idempotency` منذ 2026-12-06 بجدول `session_op_idempotency` (RLS مرفوض افتراضيًا) وتوقيع `sync_owned_session` ذي 8 معاملات، ثم `retention_policy` (`20261206185216` من `20261208000000_retention.sql`) الذي أضاف `purge_expired_data` و`purge_owner_data` بصلاحية `service_role` وحدها، وفعّل مهمة `pg_cron` اليومية `celasay-retention-daily` (03:15 UTC). طُبّق الترحيل العاشر `20261209000000_purge_user_data.sql` على الإنتاج باسم `purge_user_data` والإصدار `20261207092035`؛ وأثبت فحص الصلاحيات الحي أن التنفيذ محصور في `service_role`. الترحيل الحادي عشر `20261210000000_response_cache.sql` (الذاكرة الدلالية: `vector(128)` + فهرس HNSW + دالة `match_response_cache` بعتبة 0.92، وبدون أي صلاحية لـ `anon`/`authenticated`) **جاهز في الشجرة ولم يُطبَّق حيًا بعد** — أُعلن صراحةً في `tools/evidence/real-verification-2026-12-06.json` تحت `pending_repo_migrations`؛ يُطبَّق بـ `npx supabase db push` أو SQL Editor. لم يُستدعَ الحذف على بيانات فعلية، ولا توجد واجهة أو API للحذف بعد. التفاصيل والدليل الحيّ: [`docs/DATA-RETENTION.md`](docs/DATA-RETENTION.md). لمشروع جديد طبّق ملفات الترحيل بالترتيب عبر `npx supabase db push` أو SQL Editor.
 
 ### تهيئة Upstash Redis
 
