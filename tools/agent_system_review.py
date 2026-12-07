@@ -161,7 +161,7 @@ SECTIONS: list[Section] = [
         Item("ذاكرة رسومية: كيانات وعلاقات", "P3", MISSING,
              "غير موجودة (مؤجَّلة P3).", []),
         Item("ذاكرة تخزين دلالية للاستجابات", "P1", OK,
-             "ذاكرة دلالية على Supabase/pgvector: جدول response_cache بمتجه 128 بُعداً وفهرس HNSW ودالة match_response_cache بعتبة 0.92، وتضمين محلي حتمي (Feature Hashing ثنائي اللغة + تجذيع عربي خفيف، 0ms و$0 بلا API). تُفحص قبل النموذج في direct/agent وتُحفظ بعدها، مع استبعاد كامل لأي طلب فيه PII محجوب أو سياق معقّد (history/files/connectors) أو بثّ. الحد المعلن: الترحيل جاهز ولم يُطبَّق حيًا بعد، وPGlite لا يحمل pgvector فتُثبَّت بنية SQL نصياً بدل تشغيلها.",
+             "ذاكرة دلالية على Supabase/pgvector: جدول response_cache بمتجه 128 بُعداً وفهرس HNSW ودالة match_response_cache بعتبة 0.92، وتضمين محلي حتمي (Feature Hashing ثنائي اللغة + تجذيع عربي خفيف، 0ms و$0 بلا API). تُفحص قبل النموذج في direct/agent وتُحفظ بعدها، مع استبعاد كامل لأي طلب فيه PII محجوب أو سياق معقّد (history/files/connectors) أو بثّ. الحد المعلن: الترحيل 11 مطبَّق حيًا ومتحقَّق (RLS مفعّل، صفر منح عامة)، لكن PGlite لا يحمل pgvector فتُثبَّت بنية SQL نصياً في اختبارات القاعدة بدل تشغيلها؛ وسلوك المطابقة الدلالية يُقاس على الطبقة الشبكية في vitest.",
              [P("supabase/migrations/20261210000000_response_cache.sql", r"vector\(128\)"),
               P("supabase/migrations/20261210000000_response_cache.sql", r"hnsw"),
               P("src/lib/semanticMemory.ts", r"computeLocalEmbedding"),
@@ -273,7 +273,7 @@ SECTIONS: list[Section] = [
         # الكاش، نسبة استئناف الطابور، وتوزيع أسباب الفشل — لكن يبقى البند جزئياً
         # بصدق: لا عداد توكنات/تكلفة محسوب من usage الفعلي لكل مهمة.
         Item("تقييم مستمر: اختبارات + مقاييس تكلفة وجودة", "P1", PARTIAL,
-             "913 اختباراً ناجحاً في 73 ملفاً داخل CI (lint/typecheck/vitest/build/audit + node:test) + بوابة تقييم وكيل حتمية + مقاييس تشغيل فعلية: نسبة إصابة/تفويت الكاش (getCacheStats، عدّاد ذاكرة + نافذة Redis 7 أيام)، نسبة استئناف الطابور وتوزيع حالاته، وكلها في /api/health؛ يبقى الناقص عدّاد تكلفة/جودة محسوب من usage الفعلي لكل مهمة.",
+             "916 اختباراً ناجحاً في 73 ملفاً داخل CI (lint/typecheck/vitest/build/audit + node:test) + بوابة تقييم وكيل حتمية + مقاييس تشغيل فعلية: نسبة إصابة/تفويت الكاش (getCacheStats، عدّاد ذاكرة + نافذة Redis 7 أيام)، نسبة استئناف الطابور وتوزيع حالاته، وكلها في /api/health؛ يبقى الناقص عدّاد تكلفة/جودة محسوب من usage الفعلي لكل مهمة.",
              [P(".github/workflows/ci.yml", r"matrix"),
               P("tests/agentEval.test.ts"),
               P("package.json", r"eval:agent"),
@@ -445,7 +445,7 @@ def main() -> int:
     lines.append("### قراءة سريعة")
     lines.append("- **نقاط القوة (✅):** مخرجات JSON مقيّدة مع تحقق، إخفاء PII قبل النماذج مع استعادة محلية (piiGuard)، كاشف حلقات ببصمة canonical، خزنة اعتماد OAuth بصلاحيات ضيقة، دفاع حقن تعليمات متعدد الطبقات، حدود موارد صارمة، مترجم نية عربي حتمي، مهارات خلوية مُصدَّرة، ذاكرة قصيرة/طويلة/ملفات، مزامنة أجهزة، مراقبة استباقية Sentinel، اختبارات ذهبية، تصنيف فشل، عزل مستأجرين، سجل قرار مقروء.")
     lines.append("- **الفجوات الحرجة (❌ P1):** لا شيء — صفر فجوة P1 قابلة للتنفيذ في بيئة Serverless تحت قيد $0 (البند المعماري الوحيد موسوم ➖ مع سبب صريح).")
-    lines.append("- **أكبر خطوة تالية:** تطبيق الترحيلين 11 و12 حيًا (pgvector + طابور المهام) وجدولة معالج التصريف في Cron؛ القياس جاهز سلفاً (getCacheStats/getQueueStats + /api/health/subsystems + Sentinel) وسيقرأ أرقاماً حقيقية فور التطبيق بلا تعديل كود.")
+    lines.append("- **أكبر خطوة تالية:** المجدول الجديد `.github/workflows/queue-drain.yml` (كل 10 دقائق، GitHub Actions لا Vercel Cron) يصرّف الطابور حياً، والقياس (getCacheStats/getQueueStats + /api/health/subsystems + Sentinel) يقرأ أرقاماً حقيقية منذ تطبيق الترحيلين 11 و12 في 2026-12-07؛ الخطوة الباقية قراءة أسبوع من نسبة الاستئناف ونسبة إصابة الكاش قبل أي ميزة جديدة.")
 
     report = "\n".join(lines) + "\n"
 

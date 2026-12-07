@@ -154,13 +154,13 @@
       "realtime": "ACTIVE_HEALTHY",
       "storage": "ACTIVE_HEALTHY"
     },
-    "applied_repo_migrations": 10,
-    "applied_repo_migrations_observed_at": "2026-12-07; purge_user_data migration 20261207092035 applied and privileges verified",
+    "applied_repo_migrations": 12,
+    "applied_repo_migrations_observed_at": "2026-12-07؛ طُبّق الترحيلان 20261210000000_response_cache.sql و20261211000000_offline_queue.sql على المشروع الحي، وسُجّل الإصداران في supabase_migrations.schema_migrations، وتحقّقت الصلاحيات حيًا (RLS مفعّل، صفر سياسات، صفر منح لـ anon/authenticated، صفر دوال SECURITY DEFINER).",
     "latest_migration": {
-      "version": "20261206185216",
-      "name": "retention_policy",
-      "applied_on": "2026-12-06",
-      "source_file": "supabase/migrations/20261208000000_retention.sql"
+      "version": "20261211000000",
+      "name": "offline_queue",
+      "applied_on": "2026-12-07",
+      "source_file": "supabase/migrations/20261211000000_offline_queue.sql"
     },
     "tables": [
       {
@@ -170,6 +170,16 @@
       },
       {
         "name": "agent_sessions",
+        "rls_enabled": true,
+        "policies": 0
+      },
+      {
+        "name": "offline_agent_queue",
+        "rls_enabled": true,
+        "policies": 0
+      },
+      {
+        "name": "response_cache",
         "rls_enabled": true,
         "policies": 0
       },
@@ -211,6 +221,36 @@
         "auth_exec": false,
         "public_exec": false,
         "service_exec": true
+      },
+      {
+        "name": "match_response_cache",
+        "nargs": 4,
+        "security_definer": false,
+        "search_path": "pg_catalog, public",
+        "anon_exec": false,
+        "auth_exec": false,
+        "public_exec": false,
+        "service_exec": true
+      },
+      {
+        "name": "claim_offline_jobs",
+        "nargs": 2,
+        "security_definer": false,
+        "search_path": "pg_catalog, public",
+        "anon_exec": false,
+        "auth_exec": false,
+        "public_exec": false,
+        "service_exec": true
+      },
+      {
+        "name": "requeue_stale_offline_jobs",
+        "nargs": 1,
+        "security_definer": false,
+        "search_path": "pg_catalog, public",
+        "anon_exec": false,
+        "auth_exec": false,
+        "public_exec": false,
+        "service_exec": true
       }
     ],
     "anon_authenticated_table_or_seq_grants": 0,
@@ -244,10 +284,12 @@
       "workspace_files": 0,
       "user_connectors": 0,
       "session_op_idempotency": 0,
-      "auth_users": 1
+      "auth_users": 1,
+      "response_cache": 0,
+      "offline_agent_queue": 0
     },
-    "pending_repo_migrations": ["20261210000000_response_cache.sql", "20261211000000_offline_queue.sql"],
-    "pending_repo_migrations_note": "مُحدَّث 2026-12-07 بعد تطبيق purge_user_data (20261207092035) والتحقق من صلاحيات التنفيذ. الترحيل الحادي عشر 20261210000000_response_cache.sql (ذاكرة دلالية بـ pgvector) مُعلَن صراحةً هنا كغير مطبَّق حيًا بعد: يُطبَّق بـ npx supabase db push أو SQL Editor، ويحتاج إضافة vector المتاحة في Supabase. الترحيل الثاني عشر 20261211000000_offline_queue.sql (طابور المهام غير المتصل) مُعلَن كذلك كغير مطبَّق حيًا. بقية الأدلة في هذا الملف تاريخية كما هي.",
+    "pending_repo_migrations": [],
+    "pending_repo_migrations_note": "مُحدَّث 2026-12-07: لا ترحيلات معلّقة. طُبّق الترحيل الحادي عشر 20261210000000_response_cache.sql (pgvector: vector(128) + فهرس HNSW + match_response_cache بعتبة 0.92) والثاني عشر 20261211000000_offline_queue.sql (offline_agent_queue + claim_offline_jobs + requeue_stale_offline_jobs) على المشروع الحي، وسُجّل الإصداران في سجل الترحيلات. طريقة الربط عند إعادة التطبيق من طرف ثالث: supabase link --project-ref <ref> قبل db push — وإلا يستهدف CLI قاعدة Docker المحلية (Target: local stack) ويوهم بالنجاح دون لمس السحابة.",
     "retention_live": {
       "functions": [
         "purge_expired_data(int, int)",

@@ -681,3 +681,47 @@ describe('observability contract (queue + cache metrics)', () => {
     expect(envExample).toMatch(/^SENTINEL_SECRET=/m);
   });
 });
+
+/**
+ * حرس حزمة الأدلة (2026-12-07): لا ادعاء ترحيلات غير مطابق للشجرة.
+ *
+ * القاعدة التي يحميها: `applied_repo_migrations` يجب أن يساوي عدد ملفات
+ * `supabase/migrations/*.sql` فعلياً، و`pending_repo_migrations` يجب أن يفرغ
+ * بعد التطبيق. أي ترحيل جديد يُضاف للشجرة دون تطبيق حيّ — أو تطبيق يُنسى
+ * تسجيله — يُسقط هذه البوابة بدل أن يمرّ صامتاً في التوثيق.
+ */
+describe('evidence package matches the migration tree', () => {
+  const repoMigrations = readdirSync(join(ROOT, 'supabase', 'migrations')).filter((f) =>
+    f.endsWith('.sql')
+  );
+  const evidence = JSON.parse(
+    read('tools/evidence/real-verification-2026-12-06.json')
+  ) as {
+    supabase_live: {
+      applied_repo_migrations: number;
+      pending_repo_migrations: string[];
+      tables: { name: string; rls_enabled: boolean; policies: number }[];
+      anon_authenticated_table_or_seq_grants: number;
+    };
+  };
+  const live = evidence.supabase_live;
+
+  it('declares every repo migration as applied and nothing pending', () => {
+    expect(live.applied_repo_migrations).toBe(repoMigrations.length);
+    expect(live.pending_repo_migrations).toEqual([]);
+  });
+
+  it('lists the migrated tables as deny-by-default (RLS on, zero policies)', () => {
+    for (const name of ['response_cache', 'offline_agent_queue']) {
+      const table = live.tables.find((t) => t.name === name);
+      expect(table, `${name} must be in the evidence tables`).toBeTruthy();
+      expect(table?.rls_enabled).toBe(true);
+      expect(table?.policies).toBe(0);
+    }
+    expect(live.anon_authenticated_table_or_seq_grants).toBe(0);
+  });
+
+  it('documents the CLI link trap that made db push target a local stack', () => {
+    expect(read('README.md')).toContain('Target: local stack');
+  });
+});
