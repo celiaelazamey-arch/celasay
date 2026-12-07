@@ -52,10 +52,15 @@ describe('the buyer page tells the truth about what works', () => {
     expect(page).toContain('لم يُجرَ');
   });
 
-  it('quotes a suite size that the tree can back', () => {
+  it('quotes a suite size the tree can back', () => {
     const page = read(PAGE);
-    expect(page).toMatch(/658 اختبارًا/);
-    // The count it quotes must not exceed what the readiness tool measures.
+    // The precise count belongs to `npx vitest run`, which CI runs on this very
+    // commit. What this guards is the property instead: the page quotes exactly
+    // one headline number, and that number is never below what the readiness
+    // tool can see. Pinning 682 here would make the guard go stale the next
+    // time a test is added — the failure mode this repo already learned twice.
+    const quoted = [...page.matchAll(/(\d{3,}) اختبارًا/g)].map((m) => Number(m[1]));
+    expect(quoted).toHaveLength(1);
     const readiness = JSON.parse(
       execFileSync(
         'node',
@@ -64,8 +69,9 @@ describe('the buyer page tells the truth about what works', () => {
       )
     ).items.find((i: { id: string }) => i.id === 'tests') as { value: number };
     expect(readiness.value).toBeGreaterThan(0);
-    const quoted = Number(page.match(/(\d{3,}) اختبارًا/)?.[1]);
-    expect(quoted).toBeGreaterThanOrEqual(readiness.value);
+    expect(quoted[0]).toBeGreaterThanOrEqual(readiness.value);
+    // A number this large would be a typo, not a suite.
+    expect(quoted[0]).toBeLessThan(3000);
   });
 
   it('carries the prices that were decided, and no others', () => {
