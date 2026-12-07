@@ -45,6 +45,7 @@ import {
   VERDICTS,
   VERIFIED_COUNT,
   buildExportDocument,
+  pickDocumentPage,
   rowsByGroup,
   verifyTally,
 } from '@/lib/manusDoc';
@@ -242,6 +243,47 @@ function InventoryExplorer() {
   );
 }
 
+/**
+ * PageSpine — «عمود فقري» لصفحات المستند السبع: كل سطر يرسم نسبة المساحة
+ * (محارف + 2×رسم) من بيانات التقرير، والغرض مستخرج من PAGE_KINDS. الشكل
+ * جمالي، لكن الطول رقم حقيقي — لا زخرفة تدّعي قراءة.
+ */
+function PageSpine() {
+  const max = Math.max(...REPORT.pages.map((page) => page.chars + 2 * page.draw_ops));
+  return (
+    <figure className="rounded-2xl border border-arena-border bg-arena-surface p-5">
+      <figcaption className="mb-4 flex items-baseline justify-between gap-3">
+        <span className="text-xs uppercase tracking-wide text-slate-500">عبء كل صفحة</span>
+        <span className="font-mono text-[10px] text-slate-500">chars + 2×draw_ops</span>
+      </figcaption>
+      <ul className="space-y-2.5">
+        {REPORT.pages.map((page) => {
+          const score = page.chars + 2 * page.draw_ops;
+          const width = Math.max(8, Math.round((score / max) * 100));
+          const kind = PAGE_KINDS.find((row) => row.page === page.index)?.kind ?? page.kind;
+          return (
+            <li key={page.index} className="flex items-center gap-3">
+              <span className="w-4 shrink-0 font-mono text-[10px] text-slate-500">{page.index}</span>
+              <span className="w-24 shrink-0 truncate text-xs text-slate-300">{kind}</span>
+              <span className="h-2 flex-1 overflow-hidden rounded-full bg-arena-elevated">
+                <span
+                  className="block h-full rounded-full bg-gradient-to-l from-indigo-500 to-sky-400"
+                  style={{ width: `${width}%` }}
+                />
+              </span>
+              <span className="w-8 shrink-0 text-left font-mono text-[10px] text-slate-500">{score}</span>
+            </li>
+          );
+        })}
+      </ul>
+      <p className="mt-4 border-t border-arena-border pt-3 text-[11px] leading-relaxed text-slate-500">
+        الصفحة الأثقل هنا هي «المستند كما هو»: ص {pickDocumentPage(REPORT.pages)} — نفس قاعدة
+        الاختيار في الأداة والصفحة.
+      </p>
+    </figure>
+  );
+}
+
 const DOC_HREF = '/docs/manus-interface-tour-2026-12-07.pdf';
 
 export default function ManusTourPage() {
@@ -290,69 +332,65 @@ export default function ManusTourPage() {
           </div>
         </nav>
 
-        <section className="mb-14">
-          <p className="font-mono text-xs uppercase tracking-[0.18em] text-arena-accent-hover">
-            manus / interface tour / 07
-          </p>
-          <h1 className="mt-3 max-w-3xl text-4xl font-bold leading-tight text-white sm:text-5xl">
-            جولة في واجهة Manus — من الشريط الجانبي إلى لوحة الكمبيوتر
-          </h1>
-          <p className="mt-4 max-w-2xl text-base leading-relaxed text-slate-400">
-            شاشة واحدة، سبع صفحات. نقرأها من تصغيرها إلى مناطق ومكوّنات وحدود وصف — بلا
-            تصوير أوسع من اللقطة.
-          </p>
+        <section className="mb-14 grid gap-10 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] lg:items-end">
+          <div>
+            <p className="font-mono text-xs uppercase tracking-[0.18em] text-arena-accent-hover">
+              manus / interface tour / 07
+            </p>
+            <h1 className="mt-3 max-w-3xl text-4xl font-bold leading-tight text-white sm:text-5xl">
+              جولة في واجهة Manus — من الشريط الجانبي إلى لوحة الكمبيوتر
+            </h1>
+            <p className="mt-4 max-w-2xl text-base leading-relaxed text-slate-400">
+              شاشة واحدة، سبع صفحات. نقرأها من تصغيرها إلى مناطق ومكوّنات وحدود وصف — بلا
+              تصوير أوسع من اللقطة.
+            </p>
 
-          <div className="mt-6 flex flex-wrap items-center gap-3">
-            <a
-              href="#inventory"
-              className="inline-flex items-center gap-2 rounded-xl bg-arena-accent px-5 py-3 text-sm font-medium text-white transition hover:bg-arena-accent-hover"
-            >
-              <LayoutGrid size={16} aria-hidden />
-              جرد المكوّنات
-            </a>
-            {downloadHref ? (
+            <div className="mt-6 flex flex-wrap items-center gap-3">
               <a
-                href={downloadHref}
-                download="manus-interface-tour.html"
-                className="inline-flex items-center gap-2 rounded-xl border border-arena-border bg-arena-surface px-5 py-3 text-sm font-medium text-slate-200 transition hover:border-arena-accent hover:text-white"
+                href="#inventory"
+                className="inline-flex items-center gap-2 rounded-xl bg-arena-accent px-5 py-3 text-sm font-medium text-white transition hover:bg-arena-accent-hover"
               >
-                <CopyCheck size={16} aria-hidden /> {downloadState === 'done' ? 'تم التوليد — التنزيل جاهز' : CHROME.download}
+                <LayoutGrid size={16} aria-hidden />
+                جرد المكوّنات
               </a>
-            ) : (
-              <button
-                type="button"
-                onClick={prepareDownload}
-                className="inline-flex items-center gap-2 rounded-xl border border-arena-border bg-arena-surface px-5 py-3 text-sm font-medium text-slate-200 transition hover:border-arena-accent hover:text-white"
+              {downloadHref ? (
+                <a
+                  href={downloadHref}
+                  download="manus-interface-tour.html"
+                  className="inline-flex items-center gap-2 rounded-xl border border-arena-border bg-arena-surface px-5 py-3 text-sm font-medium text-slate-200 transition hover:border-arena-accent hover:text-white"
+                >
+                  <CopyCheck size={16} aria-hidden />{' '}
+                  {downloadState === 'done' ? 'تم التوليد — التنزيل جاهز' : CHROME.download}
+                </a>
+              ) : (
+                <button
+                  type="button"
+                  onClick={prepareDownload}
+                  className="inline-flex items-center gap-2 rounded-xl border border-arena-border bg-arena-surface px-5 py-3 text-sm font-medium text-slate-200 transition hover:border-arena-accent hover:text-white"
+                >
+                  <Copy size={16} aria-hidden /> {CHROME.download}
+                </button>
+              )}
+              <a
+                href="#source"
+                className="inline-flex items-center gap-2 rounded-xl border border-arena-border bg-arena-elevated px-5 py-3 text-sm font-medium text-slate-200 transition hover:border-arena-accent hover:text-white"
               >
-                <Copy size={16} aria-hidden /> {CHROME.download}
-              </button>
-            )}
-            <a
-              href="#source"
-              className="inline-flex items-center gap-2 rounded-xl border border-arena-border bg-arena-elevated px-5 py-3 text-sm font-medium text-slate-200 transition hover:border-arena-accent hover:text-white"
-            >
-              <FileText size={16} aria-hidden /> {CHROME.openDoc}
-            </a>
+                <FileText size={16} aria-hidden /> {CHROME.openDoc}
+              </a>
+            </div>
+
+            <div className="mt-6 flex flex-wrap items-center gap-3">
+              <Tag tone="verified">{tally.derived} بنية بحسب المستند</Tag>
+              <Tag tone="quoted">{tally.quoted} اقتباس إحالة</Tag>
+              <Tag tone="nonvisual">{tally.nonvisual} ادعاء غير بصري</Tag>
+              <Tag tone={REPORT.scope_audit.verdict === 'allow' ? 'neutral' : 'nonvisual'}>
+                حارس النقل: {REPORT.scope_audit.verdict}
+              </Tag>
+              <span className="text-[11px] text-slate-500">{SOURCE_PDF}</span>
+            </div>
           </div>
 
-          <div className="mt-6 flex flex-wrap items-center gap-3">
-            <Tag tone="verified">{tally.derived} بنية بحسب المستند</Tag>
-            <Tag tone="quoted">{tally.quoted} اقتباس إحالة</Tag>
-            <Tag tone="nonvisual">{tally.nonvisual} ادعاء غير بصري</Tag>
-            <Tag tone={REPORT.scope_audit.verdict === 'allow' ? 'neutral' : 'nonvisual'}>
-              حارس النقل: {REPORT.scope_audit.verdict}
-            </Tag>
-            <span className="text-[11px] text-slate-500">{SOURCE_PDF}</span>
-            {PAGE_KINDS.map((page) => (
-              <a
-                key={page.page}
-                href="#pages"
-                className="rounded-full border border-arena-border px-2.5 py-0.5 font-mono text-[10px] text-slate-400 transition hover:text-white"
-              >
-                {page.page} · {page.kind}
-              </a>
-            ))}
-          </div>
+          <PageSpine />
         </section>
 
         <section aria-labelledby="composition-title" className="mb-16" id="composition">
@@ -420,6 +458,17 @@ export default function ManusTourPage() {
             title="جرد المكوّنات — والفراغ يبقى فراغاً"
             intro={`${COMPONENT_ROWS.length} تسمية في الوصف مقابل ${VERIFIED_COUNT} لها دليل نصي في المستند. بريد الصفحة ليس إحصاءً للواجهة، بل لحدّ الصورة.`}
           />
+          <div className="mb-4 flex flex-wrap gap-2">
+            {PAGE_KINDS.map((page) => (
+              <a
+                key={page.page}
+                href="#pages"
+                className="rounded-full border border-arena-border px-2.5 py-0.5 font-mono text-[10px] text-slate-400 transition hover:text-white"
+              >
+                {page.page} · {page.kind}
+              </a>
+            ))}
+          </div>
           <InventoryExplorer />
         </section>
 

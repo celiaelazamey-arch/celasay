@@ -176,8 +176,9 @@ npm run build        # بناء إنتاجي (Next 16 Turbopack)
 npm run start        # تشغيل البناء الإنتاجي
 npm run lint         # ESLint 10 flat config + قواعد React 19
 npm run typecheck    # tsc --noEmit (TypeScript 6.0)
-npm test             # Vitest 5.1 — 624 اختباراً في 52 ملفاً (تشمل PGlite لترحيلات Postgres والـ RPC الذرية)
-npm run test:coverage # تغطية Vitest (v8) بعتبات حاجبة صريحة: statements 87 · branches 77 · functions 89 · lines 90
+npm test             # Vitest 5.1 — 825 اختباراً في 75 ملفاً (تشمل PGlite لترحيلات Postgres والـ RPC الذرية)
+                     # الحالات المنفَّذة 944 لأن `.each` يُعدّ كل حالة على حدة
+npm run test:coverage # تغطية Vitest (v8) بعتبات حاجبة صريحة: statements 78 · branches 65 · functions 69 · lines 80
 npm run test:e2e     # Playwright (Chromium سطح مكتب + جوال، 20 اختباراً): ترويسات الأمان، بوابة الدخول، احتواء XSS في المعاينة
 npm run test:postgres # اختياري: عزل Postgres حقيقي محلي (يتطلب POSTGRES_BIN)
 npm run proof:retry   # دليل واحد قابل للمشاركة: إعادة محاولة بعد ضياع الرد ⇒ لا كتابة ثانية (docs/evidence/retry-proof.json)
@@ -190,7 +191,7 @@ node tools/distributedRateLimitProbe.mjs --url https://celasay.vercel.app \
 ```
 
 **CI** (`.github/workflows/ci.yml`):
-- مهمة `verify` على مصفوفة **Node 24 و26**: `npm ci` → `npm audit --audit-level=high` (حالياً **0 ثغرات**) → lint → typecheck → 624 اختباراً (وعتبات تغطية) → مسح بايثون الثابت + `unittest` → بناء إنتاجي بدون تمرير مفاتيح LLM لعملية البناء.
+- مهمة `verify` على مصفوفة **Node 24 و26**: `npm ci` → `npm audit --audit-level=high` (حالياً **0 ثغرات**) → lint → typecheck → 944 اختباراً (وعتبات تغطية) → مسح بايثون الثابت + `unittest` → حارس تكرار تقرير جولة Manus → بناء إنتاجي بدون تمرير مفاتيح LLM لعملية البناء.
 - مهمة `e2e` على Node 24: تثبيت Chromium وتشغيل اختبارات Playwright.
 
 ---

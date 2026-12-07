@@ -301,8 +301,20 @@ describe('.env.example completeness', () => {
 describe('documentation matches the real suite', () => {
   it('README states the current test count and file count', () => {
     const readme = read('README.md');
-    expect(readme).toContain('624 اختباراً في 52 ملفاً');
-    expect(readme).not.toContain('159 اختباراً');
+    // كان هذا الحارس يثبّت «624 اختباراً في 52 ملفاً» فتقادم مرتين بصمت:
+    // الصفحة والملف شاخا معاً والاختبار ظل أخضر لأن الرقم صار هو نفسه القديم.
+    // القاعدة الآن خاصية لا أرقام: العدّان يجب أن يطابقا الشجرة فعلياً.
+    const declared = JSON.parse(
+      execFileSync(
+        'node',
+        ['-e', "import('./tools/readinessScore.mjs').then(m=>console.log(JSON.stringify(m.computeReadiness())))"],
+        { encoding: 'utf8' }
+      )
+    ).items.find((i: { id: string }) => i.id === 'tests') as { value: number; evidence: string };
+    const files = declared.evidence.match(/^(\d+)/)?.[1];
+    expect(declared.value).toBeGreaterThan(800);
+    expect(files, 'the readiness evidence must lead with the file count').toBeTruthy();
+    expect(readme).toContain(`${declared.value} اختباراً في ${files} ملفاً`);
   });
 
   it('README states the real migration count', () => {

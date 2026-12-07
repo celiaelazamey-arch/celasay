@@ -24,7 +24,7 @@
 
 | الإشارة | القيمة | الأمر / الدليل |
 |---|---|---|
-| اختبارات ناجحة | **916 / 916** في 73 ملفًا (+20 `node:test` +41 `unittest`) | `npm test` |
+| اختبارات ناجحة | **944 / 944** في 75 ملفًا (+32 `node:test` +73 `unittest`) | `npm test` |
 | ترحيلات Postgres مطبَّقة حيًا ومختبرة على PGlite | **12** — الكل مطبَّق حيًا ولا معلّق (آخرها `response_cache` و`offline_queue` في 2026-12-07) | `tests/supabaseAtomic.test.ts` · `tools/evidence/real-verification-2026-12-06.json` |
 | إعادة محاولة عبر الـ route الحقيقي بلا كتابة مكررة | مثبَتة (النقل محاكى) | `tests/claimRetryThroughRoute.test.ts` |
 | مسارات API محمية بالمصادقة | **29 / 29** (+6 مسارات مصادقة مستثناة صراحةً) | `tools/readinessScore.mjs` |
