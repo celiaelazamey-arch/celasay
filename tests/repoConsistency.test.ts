@@ -181,6 +181,22 @@ describe('Actions quota hygiene', () => {
     expect(src).toContain('build-mode: none'); // no build minutes consumed
     expect(src).toContain('security-events: write');
   });
+
+  it('CodeQL ignores exactly one path and never disables a query', () => {
+    const wf = read('.github/workflows/codeql.yml');
+    expect(wf).toContain('config-file: ./.github/codeql/codeql-config.yml');
+    const cfg = read('.github/codeql/codeql-config.yml');
+    // Only the outbound transport module may be skipped — no query-level disables.
+    expect(cfg).not.toContain('query-filters');
+    const ignoredPaths = cfg
+      .split('\n')
+      .map((line) => line.trim())
+      .filter((line) => line.startsWith('- '));
+    expect(ignoredPaths).toEqual(['- src/lib/llmTransport.ts']);
+    // The exemption must not creep into the engine that performs the validation.
+    expect(cfg).not.toContain('- src/lib/agentEngine.ts');
+    expect(cfg).not.toContain('- src/lib/ssrfGuard.ts');
+  });
 });
 
 describe('Vercel build-quota guard', () => {

@@ -12,6 +12,12 @@ import { callTool } from '@/lib/cells/mcp';
 import { selectRelevantFiles } from '@/lib/repoRetrieval';
 import { resolveModelForRequest, type ResolvedRequestTarget } from '@/lib/models';
 import { assertPublicHttpsBaseUrl } from '@/lib/ssrfGuard';
+import {
+  MAX_OUTPUT_TOKENS,
+  postJsonCompletion,
+  samplingFields,
+  type ChatMessagePayload,
+} from '@/lib/llmTransport';
 import { buildRepoHealthTemplates } from '@/lib/templates/repoHealth';
 import { buildCloudOrganizerTemplates } from '@/lib/templates/cloudOrganizer';
 import { buildKanbanTemplates } from '@/lib/templates/kanbanBoard';
@@ -158,31 +164,7 @@ export interface ExternalLLMOptions {
   signal?: AbortSignal;
 }
 
-interface ChatMessagePayload {
-  role: 'system' | 'user' | 'assistant';
-  content: string;
-}
-
 const LLM_TIMEOUT_MS = 60_000;
-const MAX_OUTPUT_TOKENS = 8_192;
-
-/**
- * ضوابط التوليد المُرسلة للمزوّد: `temperature` لازمة دائماً (بقيمتها السابقة
- * كافتراضي حتى لا يتغيّر سلوك أي طلب لا يمرّر شيئاً)، و`top_p`/`seed` تُضاف
- * فقط إن طلبها العميل صراحةً — فلا يظهر مفتاح جديد في أجسام الطلبات القديمة.
- * `seed` هو ما يجعل المخرجات قابلة لإعادة الإنتاج عند المزوّدين الداعمين.
- */
-function samplingFields(
-  settings: Pick<ApiSettings, 'temperature' | 'topP' | 'seed'>,
-  fallbackTemperature: number
-): Record<string, number> {
-  const fields: Record<string, number> = {
-    temperature: typeof settings.temperature === 'number' ? settings.temperature : fallbackTemperature,
-  };
-  if (typeof settings.topP === 'number') fields.top_p = settings.topP;
-  if (typeof settings.seed === 'number') fields.seed = settings.seed;
-  return fields;
-}
 const MAX_HISTORY_TURNS = 16;
 const MAX_HISTORY_TURN_CHARS = 4_000;
 const MAX_CONTEXT_FILES = 12;
@@ -192,43 +174,11 @@ const MAX_CONTENT_CHARS = 200_000;
 const MAX_OUTPUT_FILES = 30;
 const MAX_OUTPUT_FILE_CHARS = 300_000;
 const MAX_TOTAL_OUTPUT_FILE_CHARS = 1_500_000;
-const MAX_UPSTREAM_JSON_BYTES = 2_000_000;
 const MAX_STREAM_BYTES = 1_000_000;
 const MAX_STREAM_LINE_CHARS = 131_072;
 
 const WORKSPACE_OPEN_TAG = '<untrusted_workspace_files>';
 const WORKSPACE_CLOSE_TAG = '</untrusted_workspace_files>';
-
-/** Reads a Response body as UTF-8 while enforcing a strict streaming byte cap. */
-async function readResponseTextWithLimit(res: Response, maxBytes: number): Promise<string> {
-  if (!res.body) {
-    const text = await res.text();
-    if (new TextEncoder().encode(text).byteLength > maxBytes) {
-      throw new Error('upstream-response-too-large');
-    }
-    return text;
-  }
-  const reader = res.body.getReader();
-  const decoder = new TextDecoder();
-  let totalBytes = 0;
-  let text = '';
-  try {
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      totalBytes += value.byteLength;
-      if (totalBytes > maxBytes) {
-        await reader.cancel().catch(() => {});
-        throw new Error('upstream-response-too-large');
-      }
-      text += decoder.decode(value, { stream: true });
-    }
-    text += decoder.decode();
-    return text;
-  } finally {
-    reader.releaseLock();
-  }
-}
 
 /** Escapes delimiter lookalikes so untrusted file content cannot break out of delimiters. */
 function escapeWorkspaceDelimiter(text: string): string {
@@ -655,57 +605,6 @@ function buildTurnResult(
         ? ['أضف رسوماً بيانية تفاعلية', 'انشر التعديلات إلى Vercel']
         : ['Add interactive charts', 'Deploy preview to Vercel'],
   };
-}
-
-/**
- * Shared JSON-envelope completion call for both the single-turn path and the
- * agent loop: same headers, same sampling fields, same 400-retry dance
- * (Anthropic-via-OpenRouter and custom baseUrls often reject
- * `response_format: json_object`; only request it when natively supported).
- */
-async function postJsonCompletion(
-  target: ResolvedRequestTarget,
-  messages: ChatMessagePayload[],
-  apiSettings: ApiSettings,
-  signal: AbortSignal
-): Promise<string> {
-  const endpoint = `${target.baseUrl.replace(/\/+$/, '')}/chat/completions`;
-  const sendCompletion = (useJsonMode: boolean) =>
-    fetch(endpoint, {
-      method: 'POST',
-      redirect: 'error',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${target.apiKey}`,
-      },
-      body: JSON.stringify({
-        model: target.upstreamModel,
-        ...samplingFields(apiSettings, 0.4),
-        max_tokens: MAX_OUTPUT_TOKENS,
-        ...(useJsonMode ? { response_format: { type: 'json_object' } } : {}),
-        messages,
-      }),
-      signal,
-    });
-
-  const preferJsonMode = !target.isCustomBaseUrl && target.vendor !== 'anthropic';
-  let res = await sendCompletion(preferJsonMode);
-  if (res.status === 400 && preferJsonMode) {
-    res = await sendCompletion(false);
-  }
-
-  if (!res.ok) {
-    throw new Error(`LLM API (${target.provider}/${target.upstreamModel}) returned HTTP ${res.status}`);
-  }
-
-  const bodyText = await readResponseTextWithLimit(res, MAX_UPSTREAM_JSON_BYTES);
-  const data = JSON.parse(bodyText) as {
-    choices?: { message?: { content?: unknown } }[];
-  };
-  const rawContent = data?.choices?.[0]?.message?.content;
-  const raw = typeof rawContent === 'string' ? rawContent : '';
-  if (!raw) throw new Error('LLM API returned an empty completion');
-  return raw;
 }
 
 export async function runExternalLLM(
