@@ -1,6 +1,6 @@
 {
   "generated_by": "tools/verify_real.py (v2 / 2027)",
-  "generated_at": "2026-12-07T11:45:59Z",
+  "generated_at": "2026-12-07T11:57:54Z",
   "evidence_bundle": "tools/evidence/real-verification-2026-12-06.json",
   "live": {
     "probes": {
@@ -66,26 +66,26 @@
   "local_suite": {
     "lint": {
       "ok": true,
-      "tail": "> celasay-ai-workspace@1.0.0 lint\n> eslint .\n[elapsed 9.3s]"
+      "tail": "> celasay-ai-workspace@1.0.0 lint\n> eslint .\n[elapsed 9.4s]"
     },
     "typecheck": {
       "ok": true,
-      "tail": "> celasay-ai-workspace@1.0.0 typecheck\n> tsc --noEmit\n[elapsed 3.2s]"
+      "tail": "> celasay-ai-workspace@1.0.0 typecheck\n> tsc --noEmit\n[elapsed 2.8s]"
     },
     "vitest": {
       "ok": true,
       "files_passed": 60,
-      "tests_passed": 723,
+      "tests_passed": 729,
       "failed": 0,
-      "tail": "9mExternal SSE unavailable: upstream-timeout\n\n\u001b[90mstderr\u001b[2m | tests/agentGuardrails.test.ts\u001b[2m > \u001b[22m\u001b[2mPOST /api/agent route coverage & guardrails\u001b[2m > \u001b[22m\u001b[2maborts sibling battle request immediately when one provider fails and supports requested pair\n\u001b[22m\u001b[39mBattle external call incomplete: { codeA: \u001b[32m'upstream-http-500'\u001b[39m, codeB: \u001b[32m'external-llm-error'\u001b[39m }\n[elapsed 30.2s]"
+      "tail": "9mExternal SSE unavailable: upstream-timeout\n\n\u001b[90mstderr\u001b[2m | tests/agentGuardrails.test.ts\u001b[2m > \u001b[22m\u001b[2mPOST /api/agent route coverage & guardrails\u001b[2m > \u001b[22m\u001b[2maborts sibling battle request immediately when one provider fails and supports requested pair\n\u001b[22m\u001b[39mBattle external call incomplete: { codeA: \u001b[32m'upstream-http-500'\u001b[39m, codeB: \u001b[32m'external-llm-error'\u001b[39m }\n[elapsed 28.1s]"
     },
     "readiness_tests": {
       "ok": true,
-      "tail": "ow pass/fail honestly\n      ---\n      duration_ms: 10.198129\n      type: 'test'\n      ...\n    1..2\nok 5 - renderMarkdown block\n  ---\n  duration_ms: 22.402789\n  type: 'suite'\n  ...\n1..5\n# tests 12\n# suites 5\n# pass 12\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 153.544084\n[elapsed 0.2s]"
+      "tail": " row pass/fail honestly\n      ---\n      duration_ms: 5.744576\n      type: 'test'\n      ...\n    1..2\nok 5 - renderMarkdown block\n  ---\n  duration_ms: 12.840531\n  type: 'suite'\n  ...\n1..5\n# tests 12\n# suites 5\n# pass 12\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 92.039629\n[elapsed 0.1s]"
     },
     "build": {
       "ok": true,
-      "tail": "onnectors/linear/disconnect\n├ ƒ /api/connectors/linear/issues\n├ ƒ /api/connectors/linear/status\n├ ƒ /api/connectors/notion/callback\n├ ƒ /api/connectors/notion/connect\n├ ƒ /api/connectors/notion/disconnect\n├ ƒ /api/connectors/notion/status\n├ ƒ /api/github\n├ ƒ /api/health\n├ ƒ /api/supabase\n├ ƒ /api/vercel\n└ ƒ /preview-tab\n\n\nƒ Proxy (Middleware)\n\nƒ  (Dynamic)  server-rendered on demand\n[elapsed 7.7s]"
+      "tail": "onnectors/linear/disconnect\n├ ƒ /api/connectors/linear/issues\n├ ƒ /api/connectors/linear/status\n├ ƒ /api/connectors/notion/callback\n├ ƒ /api/connectors/notion/connect\n├ ƒ /api/connectors/notion/disconnect\n├ ƒ /api/connectors/notion/status\n├ ƒ /api/github\n├ ƒ /api/health\n├ ƒ /api/supabase\n├ ƒ /api/vercel\n└ ƒ /preview-tab\n\n\nƒ Proxy (Middleware)\n\nƒ  (Dynamic)  server-rendered on demand\n[elapsed 8.7s]"
     },
     "npm_audit": {
       "ok": true,
@@ -155,7 +155,7 @@
       "id": "L1",
       "claim": "بوابات الجودة المحلية: lint + typecheck + Vitest + readiness + build + npm audit",
       "status": "verified",
-      "evidence": "lint=True · typecheck=True · vitest=723/60f · readiness=True · build=True · audit=True"
+      "evidence": "lint=True · typecheck=True · vitest=729/60f · readiness=True · build=True · audit=True"
     },
     {
       "id": "S1",

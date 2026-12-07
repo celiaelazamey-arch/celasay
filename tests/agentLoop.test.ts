@@ -5,6 +5,7 @@ import {
   canonicalJson,
   LOOP_BUDGET_MS,
   LOOP_MAX_STEPS,
+  loopPromptBudget,
   runAgentLoop,
 } from '@/lib/agentEngine';
 import { POST as agentPost } from '@/app/api/agent/route';
@@ -264,5 +265,116 @@ describe('/api/agent — الوضع agent يمر عبر الحلقة', () => {
     expect(bodies[1]).toContain('tool_result');
     expect(bodies[1]).toContain('مرحبا');
     expect(data.terminalOutput.join('\n')).toContain('agent loop · 1 step(s)');
+  });
+});
+
+/** يفك جسم الطلب ويعيد نص رسالة النظام كما يراها النموذج (بلا تهريب JSON). */
+function systemPrompt(body: string): string {
+  const parsed = JSON.parse(body) as { messages: { role: string; content: string }[] };
+  return parsed.messages.find((m) => m.role === 'system')?.content ?? '';
+}
+
+/** كل ما يراه النموذج في الطلب: رسالة النظام + الرسائل + نتائج الأدوات. */
+function modelContext(body: string): string {
+  const parsed = JSON.parse(body) as { messages: { content: string }[] };
+  return parsed.messages.map((m) => m.content).join('\n');
+}
+
+describe('runAgentLoop — المرحلة 2: التحميل الكسول للأدوات (Lazy Tool Loading)', () => {
+  it('الطلب الأولي يحمل فهرساً خفيفاً (اسم + وصف) بلا أي مخطط JSON', async () => {
+    const { bodies } = queueFetch([
+      () => envelope({ action: 'tool_call', tool: 'read_file', args: { path: 'app.js' } }),
+      () => envelope(finalEnv('تم')),
+    ]);
+
+    await runAgentLoop('راجع app.js', 'ar', SETTINGS, [makeFile('app.js', 'x')]);
+
+    const first = systemPrompt(bodies[0]);
+    // الفهرس موجود بصيغة «اسم — وصف» فقط:
+    expect(first).toContain('- read_file —');
+    expect(first).toContain('- inspect_tool —');
+    expect(first).toContain('- arabic_rank —');
+    // ولا مخطط واحد فيه (لا معاملات ولا required/additionalProperties):
+    expect(first).not.toContain('additionalProperties');
+    expect(first).not.toContain('"parameters"');
+    expect(first).not.toContain('"required"');
+    expect(first).not.toContain('Tool schemas loaded');
+  });
+
+  it('توفير التوكنز قابل للقياس: الفهرس أصغر من حمل كل المخططات', () => {
+    const budget = loopPromptBudget('ar');
+    expect(budget.fullSchemaChars).toBeGreaterThan(budget.catalogChars);
+    expect(budget.savedPct).toBeGreaterThan(20);
+  });
+
+  it('inspect_tool يجلب المخطط الصحيح ثم يسمح بتنفيذ الأداة فعلياً', async () => {
+    const { bodies } = queueFetch([
+      () => envelope({ action: 'tool_call', tool: 'inspect_tool', args: { name: 'read_file' } }),
+      () => envelope({ action: 'tool_call', tool: 'read_file', args: { path: 'app.js' } }),
+      () => envelope(finalEnv('قرأت الملف بعد استكشاف مخططه')),
+    ]);
+
+    const result = await runAgentLoop('راجع app.js', 'ar', SETTINGS, [
+      makeFile('app.js', 'console.log(42)'),
+    ]);
+
+    // الخطوة التالية ترى مخطط المعاملات الكامل (من نتيجة inspect_tool):
+    expect(modelContext(bodies[1])).toContain('"tool":"read_file"');
+    expect(modelContext(bodies[1])).toContain('"required":["path"]');
+    // وتنفّذت الأداة فعلياً بمخططها الصحيح:
+    expect(modelContext(bodies[2])).toContain('"ok":true');
+    expect(modelContext(bodies[2])).toContain('console.log(42)');
+    expect(result!.toolCalls.map((s) => s.tool)).toEqual(['inspect_tool', 'read_file']);
+    expect(result!.toolCalls[0].status).toBe('completed');
+    expect(result!.toolCalls[1].status).toBe('completed');
+    expect(result!.content).toContain('قرأت الملف');
+  });
+
+  it('الكاش داخل الدورة: إعادة الاستكشاف تعيد already-loaded بلا مخطط مكرر', async () => {
+    const { bodies } = queueFetch([
+      () => envelope({ action: 'tool_call', tool: 'inspect_tool', args: { name: 'read_file' } }),
+      () => envelope({ action: 'tool_call', tool: 'arabic_intent', args: { text: 'ابني موقع' } }),
+      () => envelope({ action: 'tool_call', tool: 'inspect_tool', args: { name: 'read_file' } }),
+      () => envelope(finalEnv('انتهيت')),
+    ]);
+
+    const result = await runAgentLoop('اختبر الكاش', 'ar', SETTINGS, [makeFile('a.js', 'x')]);
+
+    // الخطوة الثالثة لم تُكرر المخطط بل أبلغت أنه محمّل، والمخطط باقٍ في النظام:
+    expect(modelContext(bodies[3])).toContain('already-loaded');
+    expect(systemPrompt(bodies[3])).toContain('"required":["path"]');
+    // المخطط المحقون مرة واحدة فقط (لا تكرار داخل رسالة النظام):
+    expect(systemPrompt(bodies[3]).split('"tool":"read_file"').length - 1).toBe(1);
+    expect(result!.toolCalls).toHaveLength(3);
+    expect(result!.toolCalls[2].output).toContain('already-loaded');
+  });
+
+  it('الكاش محصور بالدورة: طلب جديد يبدأ بفهرس بلا مخططات', async () => {
+    const first = queueFetch([
+      () => envelope({ action: 'tool_call', tool: 'inspect_tool', args: { name: 'read_file' } }),
+      () => envelope(finalEnv('أ')),
+    ]);
+    await runAgentLoop('أ', 'ar', SETTINGS, [makeFile('a.js', 'x')]);
+    expect(systemPrompt(first.bodies[1])).toContain('Tool schemas loaded');
+
+    const second = queueFetch([() => envelope(finalEnv('ب'))]);
+    await runAgentLoop('ب', 'ar', SETTINGS, [makeFile('a.js', 'x')]);
+    expect(systemPrompt(second.bodies[0])).not.toContain('"parameters"');
+    expect(systemPrompt(second.bodies[0])).not.toContain('additionalProperties');
+    expect(systemPrompt(second.bodies[0])).not.toContain('Tool schemas loaded');
+  });
+
+  it('تنفيذ أداة بلا استكشاف يحقن مخططها للخطوات التالية (تصحيح ذاتي)', async () => {
+    const { bodies } = queueFetch([
+      () => envelope({ action: 'tool_call', tool: 'read_file', args: { path: 'a.js' } }),
+      () => envelope({ action: 'tool_call', tool: 'read_file', args: { path: 'b.js' } }),
+      () => envelope(finalEnv('تم')),
+    ]);
+
+    await runAgentLoop('اقرأ ملفين', 'ar', SETTINGS, [makeFile('a.js', '1'), makeFile('b.js', '2')]);
+
+    // الطلب الأول بلا مخطط، والثالث بعده صار يحمل مخطط read_file:
+    expect(systemPrompt(bodies[0])).not.toContain('"required"');
+    expect(systemPrompt(bodies[2])).toContain('"required":["path"]');
   });
 });
