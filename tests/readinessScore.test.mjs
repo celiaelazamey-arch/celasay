@@ -118,4 +118,21 @@ describe('renderMarkdown block', () => {
     const rows = block.split('\n').filter((l) => l.startsWith('| ✅') || l.startsWith('| ❌'));
     assert.equal(rows.length, 8);
   });
+
+  // عدّاد البوابات كان يثبّت `ciGates === 7` داخل دالة الحساب نفسها، وهدفاً
+  // ثابتاً 7 في هذه الصفوف: إضافة بوابة إلى ci.yml كانت تُظهر ❌ كاذباً.
+  // الخاصية الصحيحة: الهدف = عدد الأنماط المفحوصة، والنجاح = تطابقها.
+  it('ci gate row is consistent with the patterns it actually checks', () => {
+    const row = computeReadiness().items.find((i) => i.id === 'ciGates');
+    assert.equal(row.value, row.target);
+    assert.equal(row.pass, true);
+
+    // بوابة إضافية تُمرَّر من الاختبار ترفع الهدف والعدّ معاً — بلا ❌ كاذب.
+    const extra = computeReadiness({ extraCiGates: [/npm run gate:semantic/] }).items.find(
+      (i) => i.id === 'ciGates'
+    );
+    assert.equal(extra.target, row.target + 1);
+    assert.equal(extra.value, row.value + 1);
+    assert.equal(extra.pass, true);
+  });
 });

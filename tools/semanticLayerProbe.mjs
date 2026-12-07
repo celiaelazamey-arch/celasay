@@ -21,12 +21,27 @@ import { join, resolve } from 'node:path';
 const ROOT = resolve(import.meta.dirname, '..');
 
 function parseArgs(argv) {
-  const out = { json: false, pairs: join(ROOT, 'tests', 'fixtures', 'semanticLayerPairs.json') };
+  const out = {
+    json: false,
+    pairs: join(ROOT, 'tests', 'fixtures', 'semanticLayerPairs.json'),
+    baseline: join(ROOT, 'tests', 'fixtures', 'semanticLayerBaseline.json'),
+    write: false,
+  };
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === '--json') out.json = true;
     else if (argv[i] === '--pairs') out.pairs = resolve(argv[++i]);
+    else if (argv[i] === '--baseline') out.baseline = resolve(argv[++i]);
+    else if (argv[i] === '--write-baseline') out.write = true;
   }
   return out;
+}
+
+function readFileSyncSafe(path) {
+  try {
+    return readFileSync(path, 'utf8');
+  } catch {
+    return null;
+  }
 }
 
 const args = parseArgs(process.argv.slice(2));
@@ -99,7 +114,9 @@ const { rows, productionThreshold, dimensions } = measure();
 // المشروع يقرأ 0.92 من المصدر؛ إن انحرف الملفان يفشل المسبار بدل أن يقيس عتبة قديمة.
 if (productionThreshold !== threshold) {
   throw new Error(
-    `THRESHOLD DRIFT — fixture=${threshold} · production=${productionThreshold}. حدّث ${args.pairs}.`
+    `THRESHOLD DRIFT — fixture=${threshold} · production=${productionThreshold}. ` +
+      `إما أن العتبة تغيّرت سهواً (ارجع عنها)، أو أنها تغيير مقصود: حدّث ${args.pairs} ` +
+      `وخط الأساس ثم راجع docs/SEMANTIC-CACHE-THRESHOLD-AR.md.`
   );
 }
 
@@ -169,9 +186,90 @@ const report = {
   rows: withSim,
 };
 
+/**
+ * بوابة الانحدار: هذا المسبار يقيس عتبة *معلوم أنها مثقوبة* (فخّان يمرّان).
+ * لذلك رمز الخروج 2 أعلاه يخصّ الفحص التشخيصي اليدوي، بينما CI يحتاج بوابة
+ * «لا تغيّر»: أي حركة في الدرجات أو في هوية الفخاخ أو في الاسترجاع تفشل،
+ * سواء تحسّنت أو ساءت — لأن التحسّن الصامت يخفي تغييراً في التضمين لم يُراجَع.
+ */
+function baselineView(r) {
+  const round = (n) => Number(n.toFixed(4));
+  return {
+    thresholds: {
+      cacheSimilarity: r.thresholdUnderTest,
+      bestWithoutFalsePass: r.bestThresholdWithoutFalsePass
+        ? r.bestThresholdWithoutFalsePass.threshold
+        : null,
+      bestWithoutFalsePassServed: r.bestThresholdWithoutFalsePass
+        ? r.bestThresholdWithoutFalsePass.equivalentsServed
+        : null,
+    },
+    counts: r.counts,
+    separation: {
+      maxTrap: round(r.separation.maxTrap),
+      minEquivalentServed: round(r.separation.minEquivalentServed),
+    },
+    atCurrentThreshold: {
+      falsePasses: r.atCurrentThreshold.falsePasses.map((f) => ({ id: f.id, similarity: round(f.similarity) })),
+      recallGaps: r.atCurrentThreshold.recallGaps.map((f) => ({ id: f.id, similarity: round(f.similarity) })),
+      equivalentsServed: r.atCurrentThreshold.equivalentsServed,
+    },
+    guard: {
+      falsePasses: r.guard.falsePasses.length,
+      equivalentsServed: r.guard.equivalentsServed,
+      lostEquivalents: r.guard.equivalentsLostVsThresholdOnly.map((e) => e.id),
+    },
+    rows: r.rows.map((row) => ({ id: row.id, kind: row.kind, similarity: row.similarity })),
+  };
+}
+
+function compareBaseline(actual, expected) {
+  const diffs = [];
+  const walk = (a, b, path) => {
+    if (Array.isArray(b)) {
+      if (!Array.isArray(a) || a.length !== b.length) {
+        diffs.push(`${path}: length ${Array.isArray(a) ? a.length : 'n/a'} ≠ ${b.length}`);
+        return;
+      }
+      b.forEach((item, i) => walk(a[i], item, `${path}[${i}]`));
+      return;
+    }
+    if (b && typeof b === 'object') {
+      for (const key of Object.keys(b)) walk(a?.[key], b[key], path ? `${path}.${key}` : key);
+      return;
+    }
+    if (a !== b) diffs.push(`${path}: ${JSON.stringify(a)} ≠ ${JSON.stringify(b)}`);
+  };
+  walk(actual, expected, '');
+  return diffs;
+}
+
+const current = baselineView(report);
+
+if (args.write) {
+  writeFileSync(args.baseline, JSON.stringify(current, null, 2) + '\n');
+  console.log(`baseline written: ${args.baseline.replace(ROOT + '/', '')}`);
+} else if (readFileSyncSafe(args.baseline)) {
+  const expected = JSON.parse(readFileSyncSafe(args.baseline));
+  const diffs = compareBaseline(current, expected);
+  if (diffs.length) {
+    console.error(`REGRESSION GATE FAILED — ${diffs.length} فرقاً عن خط الأساس:`);
+    for (const d of diffs.slice(0, 30)) console.error(`  · ${d}`);
+    if (diffs.length > 30) console.error(`  … +${diffs.length - 30}`);
+    console.error('إن كان التغيير مقصوداً: راجع docs/SEMANTIC-CACHE-THRESHOLD-AR.md ثم أعد توليد خط الأساس.');
+    process.exitCode = 1;
+  } else {
+    console.log(
+      `regression gate OK — ${current.rows.length} زوجاً مطابقاً لخط الأساس ` +
+        `(فخاخ مخدومة معروفة: ${current.atCurrentThreshold.falsePasses.length} · ` +
+        `استرجاع ${current.atCurrentThreshold.equivalentsServed}/${current.counts.equivalent})`
+    );
+  }
+}
+
 if (args.json) {
   console.log(JSON.stringify(report, null, 2));
-  process.exit(falsePasses.length > 0 ? 2 : 0);
+  process.exit(process.exitCode ?? (falsePasses.length > 0 ? 2 : 0));
 }
 
 const pct = (n) => `${(n * 100).toFixed(1)}%`;
@@ -214,4 +312,6 @@ if (guardLostEquivalents.length) {
 }
 console.log('');
 console.log('الحدّ: القياس على مجموعة مكتوبة يدوياً (ليست رسائل مستخدمين)؛ الدرجات حتمية وتُعاد بنفس النتيجة.');
-process.exit(falsePasses.length > 0 ? 2 : 0);
+// رمز الخروج 2 = «ثقب معروف ما زال قائماً»، لا «انحدار». البوابة (process.exitCode)
+// هي التي تفشل على أي تغيير عن خط الأساس. الاثنان منفصلان عن قصد.
+process.exit(process.exitCode ?? (falsePasses.length > 0 ? 2 : 0));

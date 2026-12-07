@@ -76,6 +76,15 @@ jobs:
             --out src/data/manusPdfReport.json
           git diff --exit-code src/data/manusPdfReport.json
 
+      # بوابة انحدار الطبقة الدلالية: عتبة الكاش 0.92 مثقوبة عن قصد (فخّان
+      # معروفان: ربط/فصل · إنتاج/اختبار) ولم يُغيَّر السلوك — التغيير يحتاج
+      # بيانات مستخدمين حقيقية. هذا الحارس يفشل على *أي* حركة في الدرجات أو
+      # هوية الفخاخ أو الاسترجاع، تحسّناً كان أو سوءاً، لأن تغيّراً صامتاً في
+      # التضمين لا يجوز أن يمر دون مراجعة. المقاييس موثقة في
+      # docs/SEMANTIC-CACHE-THRESHOLD-AR.md.
+      - name: Semantic cache threshold — no silent regression
+        run: npm run gate:semantic
+
       # One pasteable artefact for the retry claim: fails the job if the run is
       # not green, and regenerates it so drift is visible in the commit.
       - name: Retry proof artefact is real (fails on regression)

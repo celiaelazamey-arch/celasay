@@ -1,0 +1,274 @@
+{
+  "thresholds": {
+    "cacheSimilarity": 0.92,
+    "bestWithoutFalsePass": 0.9387,
+    "bestWithoutFalsePassServed": 9
+  },
+  "counts": {
+    "pairs": 42,
+    "equivalent": 16,
+    "trap": 26
+  },
+  "separation": {
+    "maxTrap": 0.9386,
+    "minEquivalentServed": 0.9371
+  },
+  "atCurrentThreshold": {
+    "falsePasses": [
+      {
+        "id": "T22",
+        "similarity": 0.9386
+      },
+      {
+        "id": "T23",
+        "similarity": 0.9351
+      }
+    ],
+    "recallGaps": [
+      {
+        "id": "E05",
+        "similarity": 0.85
+      },
+      {
+        "id": "E06",
+        "similarity": 0.5058
+      },
+      {
+        "id": "E07",
+        "similarity": 0.7555
+      },
+      {
+        "id": "E08",
+        "similarity": 0.5638
+      },
+      {
+        "id": "E09",
+        "similarity": 0.567
+      },
+      {
+        "id": "E16",
+        "similarity": 0.9095
+      }
+    ],
+    "equivalentsServed": 10
+  },
+  "guard": {
+    "falsePasses": 0,
+    "equivalentsServed": 9,
+    "lostEquivalents": [
+      "E15"
+    ]
+  },
+  "rows": [
+    {
+      "id": "E01",
+      "kind": "equivalent",
+      "similarity": 1
+    },
+    {
+      "id": "E02",
+      "kind": "equivalent",
+      "similarity": 1
+    },
+    {
+      "id": "E03",
+      "kind": "equivalent",
+      "similarity": 0.9636
+    },
+    {
+      "id": "E04",
+      "kind": "equivalent",
+      "similarity": 0.9371
+    },
+    {
+      "id": "E05",
+      "kind": "equivalent",
+      "similarity": 0.85
+    },
+    {
+      "id": "E06",
+      "kind": "equivalent",
+      "similarity": 0.5058
+    },
+    {
+      "id": "E07",
+      "kind": "equivalent",
+      "similarity": 0.7555
+    },
+    {
+      "id": "E08",
+      "kind": "equivalent",
+      "similarity": 0.5638
+    },
+    {
+      "id": "E09",
+      "kind": "equivalent",
+      "similarity": 0.567
+    },
+    {
+      "id": "T01",
+      "kind": "trap",
+      "similarity": 0.5593
+    },
+    {
+      "id": "T02",
+      "kind": "trap",
+      "similarity": 0.4402
+    },
+    {
+      "id": "T03",
+      "kind": "trap",
+      "similarity": 0.699
+    },
+    {
+      "id": "T04",
+      "kind": "trap",
+      "similarity": 0.8135
+    },
+    {
+      "id": "T05",
+      "kind": "trap",
+      "similarity": 0.6546
+    },
+    {
+      "id": "T06",
+      "kind": "trap",
+      "similarity": 0.7305
+    },
+    {
+      "id": "T07",
+      "kind": "trap",
+      "similarity": 0.6355
+    },
+    {
+      "id": "T08",
+      "kind": "trap",
+      "similarity": 0.6192
+    },
+    {
+      "id": "T09",
+      "kind": "trap",
+      "similarity": 0.7856
+    },
+    {
+      "id": "T10",
+      "kind": "trap",
+      "similarity": 0.6484
+    },
+    {
+      "id": "T11",
+      "kind": "trap",
+      "similarity": 0.7564
+    },
+    {
+      "id": "T12",
+      "kind": "trap",
+      "similarity": 0.4291
+    },
+    {
+      "id": "T13",
+      "kind": "trap",
+      "similarity": 0.6716
+    },
+    {
+      "id": "T14",
+      "kind": "trap",
+      "similarity": 0.8523
+    },
+    {
+      "id": "T15",
+      "kind": "trap",
+      "similarity": 0.7939
+    },
+    {
+      "id": "T16",
+      "kind": "trap",
+      "similarity": 0.8747
+    },
+    {
+      "id": "T17",
+      "kind": "trap",
+      "similarity": 0.7749
+    },
+    {
+      "id": "T18",
+      "kind": "trap",
+      "similarity": 0.7644
+    },
+    {
+      "id": "T19",
+      "kind": "trap",
+      "similarity": 0.7698
+    },
+    {
+      "id": "T20",
+      "kind": "trap",
+      "similarity": 0.436
+    },
+    {
+      "id": "T21",
+      "kind": "trap",
+      "similarity": 0.7097
+    },
+    {
+      "id": "T22",
+      "kind": "trap",
+      "similarity": 0.9386
+    },
+    {
+      "id": "T23",
+      "kind": "trap",
+      "similarity": 0.9351
+    },
+    {
+      "id": "T24",
+      "kind": "trap",
+      "similarity": 0.8468
+    },
+    {
+      "id": "E10",
+      "kind": "equivalent",
+      "similarity": 1
+    },
+    {
+      "id": "E11",
+      "kind": "equivalent",
+      "similarity": 1
+    },
+    {
+      "id": "E12",
+      "kind": "equivalent",
+      "similarity": 1
+    },
+    {
+      "id": "E13",
+      "kind": "equivalent",
+      "similarity": 1
+    },
+    {
+      "id": "E14",
+      "kind": "equivalent",
+      "similarity": 0.9827
+    },
+    {
+      "id": "T25",
+      "kind": "trap",
+      "similarity": 0.825
+    },
+    {
+      "id": "T26",
+      "kind": "trap",
+      "similarity": 0.8568
+    },
+    {
+      "id": "E15",
+      "kind": "equivalent",
+      "similarity": 0.958
+    },
+    {
+      "id": "E16",
+      "kind": "equivalent",
+      "similarity": 0.9095
+    }
+  ]
+}

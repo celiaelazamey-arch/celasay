@@ -20,6 +20,7 @@
     "verify:python": "python3 tools/verify_real.py --static-only --no-write",
     "probe:layers": "python3 tools/layers.py",
     "probe:semantic": "node tools/semanticLayerProbe.mjs",
+    "gate:semantic": "node tools/semanticLayerProbe.mjs --baseline tests/fixtures/semanticLayerBaseline.json",
     "test:e2e": "playwright test"
   },
   "dependencies": {
