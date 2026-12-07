@@ -1,0 +1,409 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+agent_system_review.py — «سحر بايثون»: فاحص مكوّنات نظام الوكلاء (2027).
+
+يقرأ قائمة المراجعة (58 مكوّناً في 9 أقسام) ويتحقق **آلياً** من أدلة كل بند
+داخل شجرة المستودع (وجود ملفات + أنماط regex)، ثم يولّد النسخة المعبّأة من
+القائمة في docs/AGENT-SYSTEM-REVIEW-2027.md.
+
+قاعدة عدم النجاح الصامت (موروثة من tools/verify_real.py):
+  - الحالة ✅/🟡 تتطلب أن تنجح كل مجسّات الدليل المصرّح بها؛ فشل أي مجسّ
+    يُخفض البند فوراً إلى ❌ ويُطبع تحذير صريح.
+  - الحالة ❌ لا تتطلب دليلاً (ادعاء الغياب)، لكن إن وُجد دليل مفاجئ يُطبع
+    تنبيه «ربما صار موجوداً» بدل تمريره بصمت.
+
+الاستخدام:
+  python3 tools/agent_system_review.py            # يكتب التقرير ويطبع الخلاصة
+  python3 tools/agent_system_review.py --no-write # طباعة فقط
+"""
+
+from __future__ import annotations
+
+import argparse
+import re
+import sys
+from dataclasses import dataclass, field
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+
+OK, PARTIAL, MISSING = "✅", "🟡", "❌"
+
+
+@dataclass
+class Probe:
+    """دليل آلة: ملف يجب أن يوجد + نمط regex اختياري يجب أن يطابق داخله."""
+    path: str
+    pattern: str | None = None
+
+
+@dataclass
+class Item:
+    name: str
+    priority: str
+    status: str
+    note: str
+    probes: list[Probe] = field(default_factory=list)
+
+
+@dataclass
+class Section:
+    title: str
+    items: list[Item]
+
+
+def P(path: str, pattern: str | None = None) -> Probe:
+    return Probe(path, pattern)
+
+
+# ---------------------------------------------------------------------------
+# قائمة المراجعة: 58 مكوّناً — الحالة مُقيَّمة يدوياً من قراءة الكود،
+# والمجسّات تثبت آلياً أن الدليل المذكور حقيقي في الشجرة.
+# ---------------------------------------------------------------------------
+SECTIONS: list[Section] = [
+    Section("1. النواة", [
+        Item("موجّه نماذج (رخيص/قوي)", "P1", PARTIAL,
+             "توجيه حتمي بين OpenAI/Gemini/OpenRouter مع وضع auto وترتيب مزودين وخريطة نماذج متقاعدة؛ لكن الاختيار بتوفر المفتاح لا بمعادلة رخيص/قوي حسب المهمة، ولا قياس تكلفة فعلي يُغذّي القرار.",
+             [P("src/lib/models.ts", r"resolveModelForRequest"),
+              P("src/lib/models.ts", r"RETIRED_MODEL_MAP"),
+              P("src/lib/models.ts", r"PROVIDER_ENDPOINTS")]),
+        Item("حلقة وكيل: تخطيط ← تنفيذ ← تحقق ← تصحيح", "P1", PARTIAL,
+             "دورة واحدة: نية ← توليد ← تحقق حتمي (verifyGeneratedFiles + OutputVerification) مع رفض المسارات الخطرة؛ لا توجد خطوة «تصحيح» تعيد المحاولة مع النموذج بعد فشل التحقق.",
+             [P("src/lib/agentEngine.ts", r"verifyGeneratedFiles"),
+              P("src/lib/agentEngine.ts", r"OutputVerification"),
+              P("src/lib/agentEngine.ts", r"detectIntent")]),
+        Item("مخطط بنفس النموذج مع تقدير تكلفة", "P2", MISSING,
+             "لا يوجد مخطط (planner) ولا تقدير تكلفة قبل التنفيذ.", []),
+        Item("تنفيذ دائم: نقاط حفظ واستئناف", "P1", PARTIAL,
+             "استئناف جلسة كامل عبر الأجهزة (sync_owned_session الذرّي) + مفاتيح idempotency لعملية claim تعيد النتيجة المسجلة عند إعادة المحاولة؛ لكن لا نقاط حفظ داخل تنفيذ دورة الوكيل نفسها.",
+             [P("supabase/migrations/20261207000000_claim_idempotency.sql", r"session_op_idempotency"),
+              P("supabase/migrations/20261204000000_atomic_session_sync.sql"),
+              P("src/lib/cloudSync.ts", r"claimKey")]),
+        Item("مخرجات مقيّدة بمخطط JSON مع تحقق", "P1", OK,
+             "response_format: json_object + مُنقّح حتمي (parseModelOutputWithReport) مع تحقق: مسارات، حدود حجم، JSON داخلي، أصول خارجية — وعلم verification.passed.",
+             [P("src/lib/agentEngine.ts", r"parseModelOutputWithReport"),
+              P("src/lib/agentEngine.ts", r"response_format"),
+              P("src/lib/agentEngine.ts", r"verification")]),
+        Item("مترجم نية: طلب طبيعي ← سير عمل منظم", "P2", OK,
+             "مترجم نية قاعدي حتمي بلا LLM: detectIntent في المحرك (7 نوايا عربي/إنجليزي) + خلايا cells/intent بمعجم لهجات (MSA/مصري/خليجي/شامي) — النية تسوق سير عمل قوالب منظم.",
+             [P("src/lib/agentEngine.ts", r"function detectIntent"),
+              P("src/lib/cells/intent.ts", r"createIntentDetector"),
+              P("src/lib/cells/lexicon.ts")]),
+        Item("محرك سياسات يفصل القرار عن النموذج", "P2", PARTIAL,
+             "القرارات الحساسة مفروضة في الكود خارج النموذج (requireUser، حدود معدل، حارس SSRF، تنقية مسارات، رفض أصول خارجية) — لكنها موزعة وليست محرك سياسات مستقلاً بقواعد معلنة.",
+             [P("src/lib/requireAuth.ts"),
+              P("src/lib/rateLimit.ts", r"enforceRateLimit"),
+              P("src/lib/ssrfGuard.ts", r"assertPublicHttpsBaseUrl")]),
+    ]),
+    Section("2. التنفيذ والأدوات", [
+        Item("بيئة تنفيذ معزولة (shell، ملفات، متصفح)", "P1", PARTIAL,
+             "معاينة معزولة فقط: iframe بأصل معتم (بلا allow-same-origin) + CSP تمنع كل الشبكات (connect-src 'none') + مسار /preview-tab لمرة واحدة. لا shell ولا متصفح وكيل ولا تنفيذ كود مولّد.",
+             [P("src/lib/previewBundle.ts", r"sandbox"),
+              P("src/app/preview-tab/page.tsx")]),
+        Item("أدوات عبر MCP", "P1", PARTIAL,
+             "سطح أدوات بهيئة MCP (5 أدوات: normalize/intent/number/amount/rank) مع inputSchema وannotations ودليل أمان MCP — بلا خادم MCP فعلي أو SDK.",
+             [P("src/lib/cells/mcp.ts", r"callTool"),
+              P("docs/mcp-security-guidelines.md", r"MCP")]),
+        Item("تحكم بالشاشة (رؤية، نقر، كتابة)", "P3", MISSING,
+             "غير موجود (مؤجَّل P3 بوعي).", []),
+        Item("تحكم بالمتصفح عبر DOM / accessibility tree", "P1", MISSING,
+             "Playwright موجود لاختبارات e2e للتطبيق نفسه فقط — لا يوجد تحكم وكيل بمتصفح.", []),
+        Item("تحميل الأدوات عند الحاجة (lazy)", "P1", MISSING,
+             "لا توجد حلقة استدعاء أدوات للنموذج أصلاً ليُحمَّل تعريفها كسولاً؛ التحميل الكسول القائم بنيوي فقط (Redis lazy singleton، فحص موصلات عند الطلب).",
+             []),
+        Item("أدوات تُولَّد عند الطلب وتُختبر وتُسجَّل", "P3", MISSING,
+             "غير موجود (مؤجَّل P3).", []),
+        Item("مكتبة playbooks من تنفيذ بشري", "P2", PARTIAL,
+             "5 قوالب playbook مصنوعة بشرياً (repo health، cloud organizer، kanban، landing، analytics) تُنتقى بالنية؛ ليست مستخرجة آلياً من تنفيذات بشرية مسجلة.",
+             [P("src/lib/templates/repoHealth.ts"),
+              P("src/lib/templates/cloudOrganizer.ts"),
+              P("src/lib/templates/kanbanBoard.ts"),
+              P("src/lib/templates/landingPage.ts"),
+              P("src/lib/templates/analyticsDashboard.ts")]),
+        Item("مهارات قابلة للتركيب والإصدار", "P2", OK,
+             "عقد Cell موحد (id + version + costCap + timeoutMs + health) مع VERSION وCHANGELOG وحدود موثقة — خلايا عربية قابلة للتركيب (v0.2.0).",
+             [P("src/lib/cells/contract.ts", r"interface Cell"),
+              P("src/lib/cells/cell.ts", r"VERSION"),
+              P("src/lib/cells/CHANGELOG.md")]),
+        Item("سوق مهارات داخلي بتقييمات", "P3", MISSING,
+             "غير موجود (مؤجَّل P3).", []),
+    ]),
+    Section("3. الذاكرة والسياق", [
+        Item("ذاكرة قصيرة + طويلة + ملفات", "P1", OK,
+             "قصيرة: سجل محادثة (16 دورة × 4k) — طويلة: جلسات/رسائل Supabase بترتيب position — ملفات: workspace_files مع استرجاع بالصلة.",
+             [P("src/lib/agentEngine.ts", r"MAX_HISTORY_TURNS"),
+              P("supabase/migrations/20261205000000_message_ordering.sql", r"position"),
+              P("supabase/migrations/20261203000000_init_schema.sql", r"workspace_files")]),
+        Item("هندسة السياق: ضغط، تلخيص، تخزين مؤقت", "P1", PARTIAL,
+             "ميزانيات صريحة + قصّ + ترتيب بالصلة المعجمية (repoRetrieval: تطبيع وجذور عربية)؛ لا تلخيص للمحادثات الطويلة ولا تخزين مؤقت دلالي للأوامر.",
+             [P("src/lib/repoRetrieval.ts", r"selectRelevantFiles"),
+              P("src/lib/agentEngine.ts", r"MAX_TOTAL_FILE_CONTEXT_CHARS")]),
+        Item("ذاكرة رسومية: كيانات وعلاقات", "P3", MISSING,
+             "غير موجودة (مؤجَّلة P3).", []),
+        Item("ذاكرة تخزين دلالية للاستجابات", "P1", MISSING,
+             "لا يوجد تخزين دلالي/embeddings للاستجابات؛ Redis مخصص لحدود المعدل فقط.", []),
+        Item("ملف تفضيلات قابل للعرض والتعديل والحذف", "P2", OK,
+             "إعدادات قابلة للعرض/التعديل (مزود، مفتاح BYOK، temperature، topP، seed) + حذف فعلي عبر purge_user_data وسياسة احتفاظ موثقة.",
+             [P("src/components/SettingsModal.tsx", r"temperature"),
+              P("supabase/migrations/20261209000000_purge_user_data.sql", r"purge_user_data"),
+              P("docs/DATA-RETENTION.md")]),
+        Item("بريد وتقويم ومستندات كسياق دائم", "P3", PARTIAL,
+             "موصلات OAuth حقيقية مشفرة (Google Drive، Dropbox، Notion، Linear، GitHub) بعقد status موحد؛ Gmail/التقويم واجهات توضيحية موسومة Demo بصدق.",
+             [P("src/app/api/connectors/google-drive/connect/route.ts"),
+              P("src/app/api/connectors/dropbox/connect/route.ts"),
+              P("src/app/api/connectors/notion/connect/route.ts"),
+              P("src/app/api/connectors/linear/connect/route.ts")]),
+        Item("مزامنة حالة عبر الأجهزة", "P3", OK,
+             "مزامنة سحابية ثنائية: رفع بمعاملة ذرّية + استعادة تلقائية للجلسات والرسائل والملفات عند الدخول من جهاز جديد + claim للجلسات المجهولة مع idempotency.",
+             [P("src/lib/cloudSync.ts", r"syncSessionToCloud"),
+              P("src/app/api/supabase/route.ts")]),
+        Item("مخزن artifacts بإصدارات وروابط مشاركة", "P3", PARTIAL,
+             "تخزين ملفات لكل جلسة مع updated_at + تصدير ZIP آمن المسارات؛ بلا إصدارات ولا روابط مشاركة.",
+             [P("src/lib/zipExport.ts"),
+              P("src/lib/workspace.ts", r"sanitizeWorkspacePath")]),
+    ]),
+    Section("4. الوكلاء والتنسيق", [
+        Item("وكلاء فرعيون بالتوازي", "P2", PARTIAL,
+             "توازٍ حقيقي لاستدعاءين بنموذجين مختلفين في وضع Battle (Promise.allSettled مع إجهاض مترابط)؛ ليسا وكيلين فرعيين مفوَّضين بمهام.",
+             [P("src/app/api/agent/route.ts", r"Promise\.allSettled"),
+              P("src/app/api/agent/route.ts", r"runRealBattle")]),
+        Item("بروتوكول وكيل↔وكيل (A2A)", "P2", MISSING,
+             "غير موجود.", []),
+        Item("نموذج مُقيِّم مستقل", "P2", PARTIAL,
+             "التقييم بشري عبر تصويت Battle الأعمى + تقييمات حتمية بلا شبكة؛ لا يوجد نموذج مُقيِّم مستقل للمخرجات.",
+             [P("src/components/LeaderboardView.tsx"),
+              P("evals/agentTasks.json", r"\"tasks\"")]),
+        Item("وكيل مراقبة استباقي (webhooks)", "P2", OK,
+             "Sentinel: فحص /api/health كل 6 ساعات عبر GitHub Actions + إشعار webhook بلا أسرار مع حارس «خالٍ من الأسرار» + فتح Issue عند الفشل + تحقق بعد كل نشر.",
+             [P(".github/workflows/sentinel.yml", r"cron"),
+              P("tools/sentinelNotify.mjs", r"payloadLooksSecretFree"),
+              P("tools/postDeployVerify.mjs")]),
+        Item("وضع غير متصل: طابور مهام", "P1", MISSING,
+             "عند انقطاع السحابة يستمر العمل محلياً بصدق، لكن لا يوجد طابور مهام يُستأنف عند عودة الاتصال.", []),
+        Item("تعدد المستأجرين وعزل البيانات", "P3", OK,
+             "عزل لكل user_id: RLS مرفوض افتراضياً (صفر سياسات عامة)، كتابات عبر service_role بمعاملة تفحص الملكية، حدود معدل لكل مستخدم، وحذف كامل بـ purge_user_data.",
+             [P("supabase/migrations/20261203000001_add_user_id_auth.sql"),
+              P("src/lib/requireAuth.ts", r"requireUser"),
+              P("tests/postgres-isolation.mjs")]),
+    ]),
+    Section("5. الأمان والحوكمة", [
+        Item("صلاحيات + موافقات بشرية + سجل تدقيق", "P1", PARTIAL,
+             "مصادقة إلزامية fail-closed على كل المسارات (27/27) + موافقات OAuth بشرية — لكن سجل التدقيق مخطط مرجعي لخلية D1 فقط (events.sql) وغير مفعّل في قاعدة الإنتاج.",
+             [P("src/lib/requireAuth.ts"),
+              P("src/lib/cells/events.sql", r"events"),
+              P("tools/readinessScore.mjs")]),
+        Item("خزنة اعتماد + OAuth بصلاحيات ضيقة", "P1", OK,
+             "AES-256-GCM لرموز الموصلات في user_connectors (RLS)، نطاقات ضيقة (drive.file، read:user، read، account_info.read)، PKCE S256، وإبطال فعلي عند الفصل.",
+             [P("src/lib/tokenEncryption.ts", r"AES-256-GCM|aes-256-gcm|createCipheriv"),
+              P("supabase/migrations/20261206000000_user_connectors.sql"),
+              P("src/lib/connectorAuth.ts")]),
+        Item("دفاع من حقن التعليمات", "P1", OK,
+             "حدود ثقة صريحة: وسم untrusted_workspace_files مع هروب المحددات، تعليمة عزل في system prompt، حارس SSRF واعي بـ DNS مع redirect:'error'، تنقية مسارات، واختبارات أمنية مخصصة + CodeQL أسبوعي.",
+             [P("src/lib/agentEngine.ts", r"untrusted_workspace_files"),
+              P("src/lib/agentEngine.ts", r"escapeWorkspaceDelimiter"),
+              P("src/lib/ssrfGuard.ts"),
+              P("tests/security2027.test.ts"),
+              P(".github/workflows/codeql.yml")]),
+        Item("إخفاء PII قبل إرسالها للنماذج", "P1", OK,
+             "piiGuard يخفي (بريد/هواتف مصرية ودولية/رقم قومي بتاريخ صالح/بطاقات Luhn/أسرار معروفة البادئات) برموز [KIND_n] قبل أي استدعاء خارجي في /api/agent — بما فيه history والملفات — ويستعيدها محلياً في الرد (بثٌّ آمن عبر حدود المقاطع) مع سطر إفصاح بلا قيم؛ الـ vault لا يغادر الطلب.",
+             [P("src/lib/piiGuard.ts", r"redactPii"),
+              P("src/lib/piiGuard.ts", r"rehydratePii"),
+              P("src/lib/piiGuard.ts", r"createStreamRehydrator"),
+              P("src/app/api/agent/route.ts", r"piiVault"),
+              P("tests/piiGuard.test.ts")]),
+        Item("محاكاة تنفيذ (dry-run) قبل الإجراء المدمّر", "P2", MISSING,
+             "غير موجود؛ الإجراءات المدمرة الوحيدة (فصل موصل، حذف جلسة) بقرار المستخدم المباشر بلا محاكاة مسبقة.", []),
+        Item("تراجع (rollback) للإجراءات الخارجية", "P2", PARTIAL,
+             "تراجع ذرّي داخل قاعدة البيانات (معاملة واحدة، rollback كامل عند التعارض) + originalContent لكل ملف يسمح بالاسترجاع في الواجهة؛ لا تراجع لإجراءات خارجية (الموصلات قراءة فقط أصلاً).",
+             [P("supabase/migrations/20261204000000_atomic_session_sync.sql"),
+              P("src/app/api/agent/route.ts", r"originalContent")]),
+        Item("تحويل ذكي للبشر عند عدم اليقين", "P2", PARTIAL,
+             "عدم اليقين يُكشف بصدق للإنسان: علم simulated + fallbackReason مصنف يظهر أعلى الرد + شارات Demo؛ لا يوجد مسار تصعيد منظم لمراجعة بشرية.",
+             [P("src/lib/agentEngine.ts", r"sanitizeFallbackReason"),
+              P("src/lib/agentEngine.ts", r"simulated")]),
+        Item("حدود موارد لكل وكيل (وقت، خطوات، استدعاءات)", "P1", OK,
+             "مهلة 60s + maxDuration، سقوف أحرف/ملفات/بايتات بث صريحة، حد معدل 15/دقيقة لكل مستخدم موزع عبر Upstash، وعقد Cell بـ costCap/timeoutMs.",
+             [P("src/app/api/agent/route.ts", r"AGENT_RATE_LIMIT"),
+              P("src/lib/agentEngine.ts", r"LLM_TIMEOUT_MS"),
+              P("src/lib/agentEngine.ts", r"MAX_OUTPUT_FILES"),
+              P("src/lib/cells/contract.ts", r"costCap")]),
+        Item("مراقب انحراف الهدف", "P2", MISSING,
+             "غير موجود.", []),
+        Item("كاشف حلقات وتكرار", "P1", PARTIAL,
+             "كشف تكرار المسارات في مخرجات النموذج (duplicatePaths مع dedup) وقصّ السجل؛ لا كاشف حلقات سلوكية لأن التنفيذ دورة واحدة أصلاً (لا حلقة مستقلة تُكشف).",
+             [P("src/lib/agentEngine.ts", r"duplicatePaths")]),
+    ]),
+    Section("6. التقييم والمراقبة", [
+        Item("تقييم مستمر: اختبارات + مقاييس تكلفة وجودة", "P1", PARTIAL,
+             "603 اختباراً معلناً في CI (lint/typecheck/vitest/build/audit + node:test) + بوابة تقييم وكيل حتمية؛ لا مقاييس تكلفة/جودة لاستدعاءات LLM الحية (لا عداد توكنات).",
+             [P(".github/workflows/ci.yml", r"matrix"),
+              P("tests/agentEval.test.ts"),
+              P("package.json", r"eval:agent")]),
+        Item("تتبع كامل (tracing) وإعادة تشغيل", "P1", PARTIAL,
+             "traceId في عقد الخلايا + سجل أحداث مرجعي + إثبات إعادة تشغيل حتمي (proof:retry بمطابقة SHA-256)؛ لا تتبع موزع كامل لكل طلب.",
+             [P("src/lib/cells/contract.ts", r"traceId"),
+              P("tools/proofRetry.mjs"),
+              P("docs/evidence/retry-proof.json")]),
+        Item("مجموعة اختبارات ذهبية", "P1", OK,
+             "مجموعة ذهبية صريحة للخلايا العربية (نوايا/أرقام/تطبيع) + 24 مهمة تقييم وكيل حتمية + baseline للمقارنة، تعمل في CI.",
+             [P("src/lib/cells/evals/golden.ts", r"intentCases"),
+              P("src/lib/cells/evals/baseline.ts"),
+              P("evals/agentTasks.json")]),
+        Item("بيئة محاكاة لاختبار الوكلاء", "P3", PARTIAL,
+             "المحرك التجريبي المدمج محاكاة حتمية قابلة للاختبار (يميّز نفسه بصدق simulated:true) + بيئات jsdom/pgLite؛ ليست بيئة محاكاة عامة لتجارب وكلاء.",
+             [P("src/lib/agentEngine.ts", r"runBuiltinAgent"),
+              P("tests/postgres-isolation.mjs")]),
+        Item("تفسير القرار: سجل مقروء", "P2", OK,
+             "كل دورة تعرض: ملخص تفكير، خط زمني لاستدعاءات الأدوات بحالاتها، مخرجات طرفية، وسبب الرجوع المصنف عند الفشل — سجل مقروء في الواجهة.",
+             [P("src/lib/agentEngine.ts", r"terminalOutput"),
+              P("src/components/AgentChatPanel.tsx")]),
+        Item("تحقق من المصادر: ادعاء ← دليل", "P2", PARTIAL,
+             "للادعاءات عن المستودع نفسه: سجل compliance (ادعاء ← ملف ← أمر إعادة إنتاج) وreadinessScore يستخرج الأرقام من الشجرة؛ لا تحقق مصادر لإجابات LLM الواقعية.",
+             [P("docs/compliance/README.md"),
+              P("tools/readinessScore.mjs", r"readiness")]),
+        Item("تحليل أسباب الفشل وتصنيفها", "P2", OK,
+             "تصنيف حتمي للفشل إلى رموز آمنة محدودة (sanitizeFallbackReason) يُعرض للمستخدم، وتصنيف فشل الإنتاج في Sentinel، وتحليل موثق للأنماط.",
+             [P("src/lib/agentEngine.ts", r"sanitizeFallbackReason"),
+              P("tests/agentStreamPayload.test.ts")]),
+        Item("تصحيح ذاتي من فشل الاختبارات", "P2", MISSING,
+             "غير موجود — لا حلقة تصليح تلقائية.", []),
+        Item("قياس العائد: وقت موفَّر مقابل تكلفة", "P3", MISSING,
+             "غير موجود (مؤجَّل P3).", []),
+    ]),
+    Section("7. التكلفة والنماذج", [
+        Item("عدّاد تكلفة لكل مهمة بسقف صارم", "P1", PARTIAL,
+             "سقوف صارمة ثابتة (max_tokens 8192، مهلة 60s، حد معدل) وcostCap في عقد الخلية؛ لا عدّاد تكلفة محسوب لكل مهمة من usage الفعلي.",
+             [P("src/lib/agentEngine.ts", r"MAX_OUTPUT_TOKENS"),
+              P("src/lib/cells/contract.ts", r"costCap")]),
+        Item("جدولة واعية بالحصص بين المزودين المجانيين", "P1", PARTIAL,
+             "الموجّه يجرب المزودين بترتيب (مفتاح المستخدم ثم OpenAI ← Gemini ← OpenRouter) ويرتدع عند 429 بحدود المعدل؛ لا جدولة واعية بحصص مجانية متبقية.",
+             [P("src/lib/models.ts", r"serverKeyForProvider"),
+              P("src/lib/rateLimit.ts", r"retryAfterSec")]),
+        Item("نموذج محلي صغير للمهام الخاصة", "P2", PARTIAL,
+             "خلايا عربية محلية 100% (تطبيع/جذور/نية/أرقام/ترتيب) بتكلفة صفر وبلا شبكة — «نموذج قاعدي» صغير للمهام الخاصة؛ لا نموذج لغوي محلي، وbaseUrl المخصص يمنع العناوين الخاصة عمداً (SSRF).",
+             [P("src/lib/cells/cell.ts", r"costCap: 0"),
+              P("tools/arabic_cell.py")]),
+        Item("نماذج صغيرة مخصصة (LoRA) للمهام المتكررة", "P3", MISSING,
+             "غير موجود (مؤجَّل P3).", []),
+    ]),
+    Section("8. التحسين الذاتي", [
+        Item("استخراج مهارات من سجلات النجاح", "P3", MISSING,
+             "خطة موثقة فقط (capability-extraction-plan) لاستخراج قدرات من مستودعات شقيقة؛ لا استخراج آلياً من سجلات النجاح.", []),
+        Item("حلقة تغذية راجعة: تقييم المستخدم ← تحسين", "P3", PARTIAL,
+             "تصويت Battle في الواجهة + لوحة صدارة (لقطة ثابتة موسومة Demo)؛ التقييم لا يُغذّى راجعةً إلى أي تحسين آلي.",
+             [P("src/components/LeaderboardView.tsx"),
+              P("src/components/AgentChatPanel.tsx", r"vote|battle", )]),
+        Item("وكيل تحسين كود عبر PR بموافقة بشرية", "P3", MISSING,
+             "غير موجود (مؤجَّل P3).", []),
+    ]),
+    Section("9. الواجهة", [
+        Item("مهام خلفية وجدولة + واجهة دردشة", "P1", PARTIAL,
+             "واجهة دردشة كاملة (بث SSE، إيقاف فعلي، مرفقات، عربي/إنجليزي) + مهام خلفية خارجية مجدولة (Sentinel/post-deploy عبر Actions)؛ لا جدولة مهام خلفية داخل التطبيق نفسه.",
+             [P("src/components/AgentChatPanel.tsx"),
+              P("src/app/api/agent/route.ts", r"text/event-stream"),
+              P(".github/workflows/sentinel.yml")]),
+        Item("واجهة صوتية ومتعددة الوسائط", "P3", MISSING,
+             "غير موجودة (مؤجَّلة P3).", []),
+    ]),
+]
+
+LEGEND = "الحالة: ✅ موجود | 🟡 جزئي | ❌ غير موجود | ➖ غير مطلوب"
+PRIORITY_NOTE = "الأولوية تحت قيد $0: P1 عالية، P2 متوسطة، P3 منخفضة."
+
+
+def run_probe(probe: Probe) -> str | None:
+    """يعيد None عند النجاح، ورسالة فشل صريحة عند غياب الدليل."""
+    path = ROOT / probe.path
+    if not path.is_file():
+        return f"الملف غير موجود: {probe.path}"
+    if probe.pattern is not None:
+        text = path.read_text(encoding="utf-8", errors="replace")
+        if not re.search(probe.pattern, text):
+            return f"النمط /{probe.pattern}/ غير موجود في {probe.path}"
+    return None
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description="فاحص مكوّنات نظام الوكلاء")
+    ap.add_argument("--no-write", action="store_true", help="طباعة فقط بلا كتابة التقرير")
+    ap.add_argument("--out", default="docs/AGENT-SYSTEM-REVIEW-2027.md")
+    args = ap.parse_args()
+
+    warnings: list[str] = []
+    counts = {OK: 0, PARTIAL: 0, MISSING: 0}
+    p1_missing: list[str] = []
+    total = 0
+
+    lines: list[str] = []
+    lines.append("# قائمة مراجعة مكونات نظام الوكلاء (2027) — معبّأة آلياً")
+    lines.append("")
+    lines.append(f"تم توليدها بواسطة `tools/agent_system_review.py` بتاريخ **2026-12-07** على فرع "
+                 f"`arena/541e39a1-celasay`: كل حالة ✅/🟡 مدعومة بمجسّات دليل آلية (ملف + نمط) "
+                 f"فُحصت ضد الشجرة، وأي دليل غائب يُسقط البند إلى ❌ (لا نجاح صامت).")
+    lines.append("")
+    lines.append(LEGEND)
+    lines.append("")
+    lines.append(PRIORITY_NOTE)
+    lines.append("")
+
+    for section in SECTIONS:
+        lines.append(f"## {section.title}")
+        lines.append("| المكوّن | الحالة | الأولوية | ملاحظات |")
+        lines.append("|---|---|---|---|")
+        for item in section.items:
+            total += 1
+            status = item.status
+            if status in (OK, PARTIAL):
+                failures = [f for f in (run_probe(p) for p in item.probes) if f]
+                if failures:
+                    status = MISSING
+                    warnings.append(f"⛔ {item.name}: أُسقط إلى ❌ — " + "؛ ".join(failures))
+            elif item.probes:  # بند «غير موجود» وُضعت له مجسّات كشف مفاجئ
+                hits = [p for p in item.probes if run_probe(p) is None]
+                if hits:
+                    warnings.append(f"⚠️ {item.name}: موسوم ❌ لكن وُجد دليل محتمل — راجع يدوياً.")
+            counts[status] += 1
+            if status == MISSING and item.priority == "P1":
+                p1_missing.append(item.name)
+            evidence = ""
+            if item.probes and status != MISSING:
+                paths = sorted({p.path for p in item.probes})
+                evidence = "<br>الدليل: " + "، ".join(f"`{p}`" for p in paths)
+            lines.append(f"| {item.name} | {status} | {item.priority} | {item.note}{evidence} |")
+        lines.append("")
+
+    lines.append("## الخلاصة")
+    lines.append(f"- عدد المكونات: {total}")
+    lines.append(f"- الموجود: {counts[OK]}")
+    lines.append(f"- الجزئي: {counts[PARTIAL]}")
+    lines.append(f"- غير الموجود: {counts[MISSING]}")
+    lines.append(f"- الناقص P1: {len(p1_missing)}" + (f" ({'، '.join(p1_missing)})" if p1_missing else ""))
+    lines.append("")
+    lines.append("### قراءة سريعة")
+    lines.append("- **نقاط القوة (✅):** مخرجات JSON مقيّدة مع تحقق، إخفاء PII قبل النماذج مع استعادة محلية (piiGuard)، خزنة اعتماد OAuth بصلاحيات ضيقة، دفاع حقن تعليمات متعدد الطبقات، حدود موارد صارمة، مترجم نية عربي حتمي، مهارات خلوية مُصدَّرة، ذاكرة قصيرة/طويلة/ملفات، مزامنة أجهزة، مراقبة استباقية Sentinel، اختبارات ذهبية، تصنيف فشل، عزل مستأجرين، سجل قرار مقروء.")
+    lines.append("- **الفجوات الحرجة (❌ P1):** تحكم المتصفح عبر DOM، تحميل الأدوات الكسول (مرتبط بغياب حلقة Tool Calling)، الذاكرة الدلالية للاستجابات، وطابور الوضع غير المتصل.")
+    lines.append("- **أكبر خطوة تالية:** حلقة أدوات حقيقية (plan→execute→verify→fix) — تُفعِّل دفعة كاملة من البنود 🟡/❌ دفعة واحدة (التصحيح الذاتي، الأدوات الكسولة، كاشف الحلقات، التتبع الكامل).")
+
+    report = "\n".join(lines) + "\n"
+
+    for w in warnings:
+        print(w, file=sys.stderr)
+
+    print(f"المكونات: {total} | ✅ {counts[OK]} | 🟡 {counts[PARTIAL]} | ❌ {counts[MISSING]} | ناقص P1: {len(p1_missing)}")
+
+    if total != 58:
+        print(f"⛔ عدد المكونات {total} ≠ 58 — القائمة انحرفت عن المرجع!", file=sys.stderr)
+        return 1
+
+    if not args.no_write:
+        out = ROOT / args.out
+        out.write_text(report, encoding="utf-8")
+        print(f"✍️  كُتب التقرير: {args.out}")
+
+    # فشل المجسّات = رمز خروج 1 (لا نجاح صامت)، لكن التقرير يُكتب بالحالة الصادقة.
+    return 1 if warnings else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

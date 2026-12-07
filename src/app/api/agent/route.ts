@@ -12,6 +12,14 @@ import { AgentMode, ApiSettings, BattleCandidate, Language, WorkspaceFile } from
 import { languageForPath, sanitizeWorkspacePath } from '@/lib/workspace';
 import { requireUser } from '@/lib/requireAuth';
 import { normalizeModelId, resolveBattlePair, resolveModelForRequest } from '@/lib/models';
+import {
+  createPiiVault,
+  createStreamRehydrator,
+  redactPii,
+  rehydratePii,
+  vaultSummary,
+  type PiiVault,
+} from '@/lib/piiGuard';
 
 const MAX_PROMPT_LENGTH = 20_000;
 const MAX_FILES = 50;
@@ -102,6 +110,31 @@ function sanitizeHistory(raw: unknown): HistoryTurn[] {
       role: t.role as 'user' | 'assistant',
       content: String(t.content).slice(0, MAX_HISTORY_CONTENT),
     }));
+}
+
+/**
+ * Restores the user's own redacted values into the provider's answer before
+ * it is shown (the vault never left the server), and appends an honest,
+ * value-free disclosure line when any PII was redacted from the outbound
+ * context. Only text fields are walked; the vault itself is never serialized.
+ */
+function rehydratePayload<T extends AgentPayload>(payload: T, vault: PiiVault): T {
+  if (vault.total === 0) return payload;
+  const rh = (s: string) => rehydratePii(s, vault);
+  const note = `🔒 pii-guard: redacted ${vault.total} item(s) from outbound context (${vaultSummary(vault)}) — restored locally in this reply`;
+  return {
+    ...payload,
+    content: rh(payload.content),
+    thinking: rh(payload.thinking),
+    suggestions: payload.suggestions.map(rh),
+    terminalOutput: [...(payload.terminalOutput ?? []), note],
+    updatedFiles: payload.updatedFiles?.map((f) => ({ ...f, content: rh(f.content) })),
+    battleCandidates: payload.battleCandidates?.map((c) => ({
+      ...c,
+      content: rh(c.content),
+      thinking: rh(c.thinking),
+    })) as T['battleCandidates'],
+  };
 }
 
 function sseResponse(
@@ -300,7 +333,7 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    const prompt: string = String(body?.prompt || '').trim();
+    const rawPrompt: string = String(body?.prompt || '').trim();
     const lang: Language = body?.lang === 'en' ? 'en' : 'ar';
     const mode: AgentMode =
       body?.mode === 'battle' || body?.mode === 'direct' ? body.mode : 'agent';
@@ -313,18 +346,16 @@ export async function POST(req: NextRequest) {
           .map((c: string) => c.slice(0, 60))
           .slice(0, 20)
       : [];
-    const currentFiles = sanitizeFiles(body?.files);
-    const history = sanitizeHistory(body?.history);
     const apiSettings = sanitizeApiSettings(body?.apiSettings);
     const wantsStream = body?.stream === true && mode !== 'battle';
     const requestedPair: string[] | undefined = Array.isArray(body?.battleModels)
       ? body.battleModels.filter((m: unknown): m is string => typeof m === 'string').slice(0, 2)
       : undefined;
 
-    if (!prompt) {
+    if (!rawPrompt) {
       return withCookies(NextResponse.json({ error: 'Prompt is required' }, { status: 400 }));
     }
-    if (prompt.length > MAX_PROMPT_LENGTH) {
+    if (rawPrompt.length > MAX_PROMPT_LENGTH) {
       return withCookies(
         NextResponse.json(
           { error: 'prompt-too-large', maxLength: MAX_PROMPT_LENGTH },
@@ -332,6 +363,22 @@ export async function POST(req: NextRequest) {
         )
       );
     }
+
+    // 3. PII guard: redact user data BEFORE any upstream LLM call. One vault
+    //    per request keeps tokens consistent across prompt/history/files; it
+    //    stays in this scope and is used only to rehydrate the reply — it is
+    //    never sent to the provider.
+    const piiVault = createPiiVault();
+    const prompt = redactPii(rawPrompt, piiVault);
+    const currentFiles = sanitizeFiles(body?.files).map((f) => ({
+      ...f,
+      content: redactPii(f.content, piiVault),
+      originalContent: redactPii(f.originalContent, piiVault),
+    }));
+    const history = sanitizeHistory(body?.history).map((t) => ({
+      ...t,
+      content: redactPii(t.content, piiVault),
+    }));
 
     if (mode === 'battle') {
       const battle = await runRealBattle(
@@ -344,7 +391,7 @@ export async function POST(req: NextRequest) {
         req.signal
       );
       if (battle && battle !== 'needs-second-model') {
-        return withCookies(NextResponse.json(battle));
+        return withCookies(NextResponse.json(rehydratePayload(battle, piiVault)));
       }
       const builtin = runBuiltinAgent(prompt, lang, mode, modelId, enabledConnectors);
       const fallbackReason =
@@ -353,12 +400,25 @@ export async function POST(req: NextRequest) {
             ? 'وضع المواجهة الحقيقية يحتاج مزوّدَي نماذج مختلفين مفعّلين (مثلاً Gemini + OpenRouter/OpenAI). المعروض الآن محاكاة تجريبية.'
             : 'A real battle requires two distinct configured model providers (e.g. Gemini + OpenRouter/OpenAI). Showing a simulated demo battle.'
           : 'battle-external-unavailable';
-      return withCookies(NextResponse.json({ ...builtin, fallbackReason }));
+      return withCookies(NextResponse.json(rehydratePayload({ ...builtin, fallbackReason }, piiVault)));
     }
 
     if (wantsStream) {
       return withCookies(
         sseResponse(async (emit, signal) => {
+          // Stream-safe PII rehydration: a placeholder may split across chunk
+          // boundaries, so deltas pass through a hold-back rehydrator and the
+          // authoritative 'done' payload is always fully rehydrated.
+          const streamRh = createStreamRehydrator(piiVault);
+          const emitDelta = (delta: string) => {
+            const safe = streamRh.push(delta);
+            if (safe) emit('chunk', { delta: safe });
+          };
+          const finishWith = (payload: AgentPayload) => {
+            const tail = streamRh.flush();
+            if (tail) emit('chunk', { delta: tail });
+            emit('done', rehydratePayload(payload, piiVault));
+          };
           if (apiSettings.provider !== 'builtin') {
             const streamStartedAt = Date.now();
             // Direct mode: true token-by-token upstream SSE (no file edits).
@@ -373,12 +433,12 @@ export async function POST(req: NextRequest) {
                   currentFiles,
                   (delta) => {
                     emittedDelta = true;
-                    emit('chunk', { delta });
+                    emitDelta(delta);
                   },
                   { modelId, history, signal }
                 );
                 if (streamed) {
-                  emit('done', streamed);
+                  finishWith(streamed);
                   return;
                 }
               } catch (err) {
@@ -395,7 +455,7 @@ export async function POST(req: NextRequest) {
                   Date.now() - streamStartedAt >= STREAM_FALLBACK_BUDGET_MS;
                 if (skipBufferedRetry) {
                   const builtin = runBuiltinAgent(prompt, lang, mode, modelId, enabledConnectors);
-                  emit('done', { ...builtin, fallbackReason: streamErrCode });
+                  finishWith({ ...builtin, fallbackReason: streamErrCode });
                   return;
                 }
               }
@@ -420,18 +480,18 @@ export async function POST(req: NextRequest) {
                   if (signal.aborted) return;
                   buf += words[i];
                   if (buf.length >= 24 || i === words.length - 1) {
-                    emit('chunk', { delta: buf });
+                    emitDelta(buf);
                     buf = '';
                   }
                 }
-                emit('done', external);
+                finishWith(external);
                 return;
               }
             } catch (err) {
               if (signal.aborted) return;
               const reason = sanitizeFallbackReason(err);
               const builtin = runBuiltinAgent(prompt, lang, mode, modelId, enabledConnectors);
-              emit('done', { ...builtin, fallbackReason: reason });
+              finishWith({ ...builtin, fallbackReason: reason });
               return;
             }
           }
@@ -443,12 +503,12 @@ export async function POST(req: NextRequest) {
             if (signal.aborted) return;
             buf += words[i];
             if (buf.length >= 18 || i === words.length - 1) {
-              emit('chunk', { delta: buf });
+              emitDelta(buf);
               buf = '';
             }
             await new Promise((r) => setTimeout(r, 8));
           }
-          emit('done', builtin);
+          finishWith(builtin);
         }, req.signal)
       );
     }
@@ -465,7 +525,7 @@ export async function POST(req: NextRequest) {
           { modelId, history, signal: req.signal }
         );
         if (externalResult) {
-          return withCookies(NextResponse.json(externalResult));
+          return withCookies(NextResponse.json(rehydratePayload(externalResult, piiVault)));
         }
         fallbackReason = 'no-api-key-configured';
       } catch (llmErr) {
@@ -478,7 +538,7 @@ export async function POST(req: NextRequest) {
     }
 
     const result = runBuiltinAgent(prompt, lang, mode, modelId, enabledConnectors);
-    return withCookies(NextResponse.json({ ...result, fallbackReason }));
+    return withCookies(NextResponse.json(rehydratePayload({ ...result, fallbackReason }, piiVault)));
   } catch (error) {
     console.error('Agent route error:', sanitizeFallbackReason(error));
     return withCookies(

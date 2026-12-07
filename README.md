@@ -30,13 +30,13 @@ Stack: **Next.js 16.5 (Turbopack) · React 19.3 · TypeScript 6.0 (strict) · Ta
 
 | | Signal | Measured | Evidence |
 |---|---|---|---|
-| ✅ | اختبارات معلنة (ثابتة بلا حلقات) | 603 / 250 | `58 ملفات في tests/` |
+| ✅ | اختبارات معلنة (ثابتة بلا حلقات) | 625 / 250 | `59 ملفات في tests/` |
 | ✅ | مسارات API محمية بـ requireUser | 100% | `27/27 مسار (+6 سطح مصادقة مستثنى صراحةً)` |
 | ✅ | بوابات CI مفعّلة | 6 / 6 | `.github/workflows/ci.yml` |
 | ✅ | actions مثبّتة بـ SHA | 100% | `14/14 مرجع في 5 ملف` |
 | ✅ | موصّلات بعقد status موحّد | 5 / 5 | `src/app/api/connectors/*/status/route.ts` |
 | ✅ | حدود موثقة صراحة | 3 / 1 | `docs/real-verification-2026-12-05.md §9` |
-| ✅ | مستندات + SECURITY + CONTRIBUTING | 31 / 10 | `docs/*.md + SECURITY.md + CONTRIBUTING.md` |
+| ✅ | مستندات + SECURITY + CONTRIBUTING | 32 / 10 | `docs/*.md + SECURITY.md + CONTRIBUTING.md` |
 | ✅ | مكوّنات تحمل وسوم صدق صريحة | 3 / 1 | `src/components/*.tsx` |
 
 > Counts declared tests and file-level discipline only. `npm test` remains the source of truth for passing tests (see CI).
@@ -66,6 +66,7 @@ Stack: **Next.js 16.5 (Turbopack) · React 19.3 · TypeScript 6.0 (strict) · Ta
 | **Linear (OAuth + PKCE)** | ✅ حقيقي (OAuth2 + PKCE S256) — غير مهيأ بعد | نطاق `read` فقط؛ زوج مُدوَّر (وصول 24 ساعة + تجديد 30 يوماً) بتشفير كامل وإبطال فعلي للزوج عند الفصل؛ يتطلب `LINEAR_CLIENT_ID`/`LINEAR_CLIENT_SECRET` |
 | **Dropbox (OAuth + PKCE)** | ✅ حقيقي (OAuth2 + PKCE S256) — غير مهيأ بعد | نطاق `account_info.read` فقط؛ `token_access_type=offline` بزوج مُدوَّر مشفَّر وإبطال فعلي للزوج عند الفصل (`/2/auth/token/revoke`)؛ يتطلب `DROPBOX_CLIENT_ID`/`DROPBOX_CLIENT_SECRET` |
 | **المعاينة الحية** | ✅ حقيقي (HTML/CSS/JS) | تغليف الملفات في iframe بـ `sandbox="allow-scripts"` (بدون `allow-same-origin`) وCSP صارمة تمنع كل الشبكات (`connect-src 'none'`). ملفات `.tsx/.ts` بدون `index.html` تعرض إشعاراً صادقاً بأنها تحتاج Bundler |
+| **تنقية PII قبل النماذج** | ✅ حقيقي | `piiGuard` يستبدل البريد والهواتف (المصرية/الدولية) والرقم القومي والبطاقات (Luhn) والأسرار برموز `[KIND_n]` قبل أي استدعاء خارجي في `/api/agent` — بما فيه السجل والملفات — ويستعيدها محلياً في الرد (حتى أثناء البث)؛ الـ vault لا يغادر الطلب، وسطر إفصاح بلا قيم يظهر في الطرفية |
 | محرك الوكيل **المدمج (`builtin`)** | ⚠️ توضيحي (Demo) | ردود بقوالب مضمّنة واستدعاءات أدوات محاكاة — **موسومة «محاكاة»**، وأي فشل في الاتصال بالمزوّد الحقيقي يظهر مع سببه أعلى الرد |
 | **لوحة الصدارة** | ⚠️ لقطة ثابتة | بيانات تجريبية موسومة «Static demo snapshot» |
 | **الطرفية** | ⚠️ محاكاة | الأوامر mocked محلياً — `help` يوضح ذلك صراحة |
