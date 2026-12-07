@@ -29,6 +29,14 @@ export interface ToolCallStep {
     | 'start_process';
   title: string;
   status: 'running' | 'completed' | 'error';
+  /**
+   * نتيجة بوابة التحقق في الحلقة: نجحت من أول محاولة، أو بعد تصحيح ذاتي، أو
+   * فشلت نهائياً بعد استنفاد محاولة التصحيح. اختيارية كي تبقى الخطوات القديمة
+   * (الوضع المتسلسل) صالحة بلا هذا الحقل.
+   */
+  state?: 'ok' | 'repaired' | 'failed';
+  /** عدد محاولات التنفيذ لهذه الخطوة (1 أو 2 فقط — سقف محاولة تصحيح واحدة). */
+  attempts?: number;
   durationMs: number;
   input: string;
   output: string;
