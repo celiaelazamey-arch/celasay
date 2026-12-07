@@ -89,7 +89,10 @@ echo '== 5. the suite must still be green'
 # second is not — there is no default, and no path through this script that
 # compares the suite against a number nobody measured.
 TEST_OUTPUT=$(npm test 2>&1) || fail "npm test failed — the tree is not green, thresholds or assertions"
-TESTS=$(printf '%s\n' "$TEST_OUTPUT" | grep -oE '[0-9]+ passed' | head -1 | grep -oE '^[0-9]+')
+# Vitest prints TWO "N passed" lines: test files first, then tests. Taking the
+# first reads the file count as the test count — it reported 55 on a run of 675,
+# which is the kind of number a guard must never mistake for a measurement.
+TESTS=$(printf '%s\n' "$TEST_OUTPUT" | grep -oE '[0-9]+ passed' | tail -1 | grep -oE '^[0-9]+')
 [ -n "$TESTS" ] || fail "could not read a pass count from npm test — refusing to compare against nothing"
 echo "   tests passed: $TESTS"
 echo "   expected     : $EXPECTED_TESTS"
