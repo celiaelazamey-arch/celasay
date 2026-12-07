@@ -34,6 +34,9 @@ export default defineConfig({
       //
       // العتبات = floor(المقيس) بلا هامش. قِيست 75.04 / 61.63 / 63.82 / 77.15
       // بعد اختبارات app/page.tsx: 0% → 53.11%.
+      // (2026-12-07) صفحة /manus-tour + مصدر تقريرها: قِيست 78.58 / 65.24 /
+      // 69.56 / 80.65 على 75 ملفاً و944 اختباراً، فرُفعت العتبات إلى الحد
+      // المقيس نفسه — رفعٌ لا خفض.
       //
       // هذا الملف هو المصدر الوحيد للأرقام. لا تنسخها إلى CONTRIBUTING أو
       // README: نسخة ثانية تتقادم بصمت. الحارس في tests/repoConsistency.test.ts
@@ -45,10 +48,10 @@ export default defineConfig({
       // الأرقام ليست تقديراً: `npx node@<v> vitest run --coverage` لكل نسخة.
       // سقف التحسين (ratchet): كل PR يرفع رقماً بعد تغطيته، ولا يخفض واحداً.
       thresholds: {
-        statements: 75,
-        branches: 61,
-        functions: 63,
-        lines: 77,
+        statements: 78,
+        branches: 65,
+        functions: 69,
+        lines: 80,
       },
     },
   },

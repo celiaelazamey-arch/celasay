@@ -42,6 +42,15 @@ const nextConfig = {
           { key: 'Cache-Control', value: 'private, no-store' },
         ],
       },
+      {
+        // ملف المستند المرفق: يُعرض/يُنزَّل كانعكاس لمحتواه، مع منع أي
+        // تفسير للصفحة نفسها (content sniffing) داخل أصل التطبيق.
+        source: '/docs/manus-interface-tour-2026-12-07.pdf',
+        headers: [
+          { key: 'Cache-Control', value: 'public, max-age=31536000, immutable' },
+          { key: 'X-Content-Type-Options', value: 'nosniff' },
+        ],
+      },
     ];
   },
 };

@@ -101,6 +101,7 @@ export function computeReadiness() {
     /npm (run )?test/,
     /npm run build/,
     /npm audit/,
+    /manus_pdf_inventory\.py/,
     /concurrency:/,
   ].filter((re) => re.test(ci)).length;
 
@@ -149,10 +150,10 @@ export function computeReadiness() {
       id: 'ciGates',
       label: 'بوابات CI مفعّلة',
       value: ciGates,
-      target: 6,
+      target: 7,
       unit: 'gate',
       evidence: '.github/workflows/ci.yml',
-      pass: ciGates === 6,
+      pass: ciGates === 7,
     },
     {
       id: 'supplyChain',
