@@ -54,6 +54,15 @@ node tools/rateLimitBackendProbe.mjs --yes
 
 ---
 
+## تحديث الإنتاج — ترحيل الحذف (7 ديسمبر 2026)
+
+ترحيل `purge_user_data` أُضيف إلى قاعدة الإنتاج بإصدار `20261207092035`.
+فحص الصلاحيات الحي أكد التنفيذ لـ`service_role` فقط وأن الدالة `security invoker`؛
+لم يُنفّذ حذف حي. لم يُغلق طلب الحذف الكامل: API وواجهة المستخدم وإلغاء تفويض
+الموصلات والتعامل مع الكتابات المتزامنة وإعادة المزامنة لا تزال مطلوبة.
+
+---
+
 ## 1. الموجة الأولى — ما يُغلق من المستودع وحده
 
 ### 1-أ · «احذف بياناتي» من داخل التطبيق (فوري، بلا انتظار 90 يومًا)
@@ -66,7 +75,7 @@ node tools/rateLimitBackendProbe.mjs --yes
 
 | الخطوة | الملف / الأمر | معيار القبول |
 |---|---|---|
-| 1. ترحيل `purge_user_data(p_user_id uuid)` — `service_role` وحده، Cascade إلى الرسائل والملفات، رفض `null` | `supabase/migrations/20261209000000_purge_user_data.sql` | اختبار PGlite: يحذف جلستين لمستخدم ويترك مستخدمًا آخر سليمًا |
+| 1. **مطبّق ومتحقّق من صلاحياته حيًا:** `purge_user_data(p_user_id uuid)` — `service_role` وحده، Cascade إلى الرسائل والملفات، رفض `null` | `supabase/migrations/20261209000000_purge_user_data.sql` | اختبار PGlite: يحذف جلستين لمستخدم ويترك مستخدمًا آخر سليمًا |
 | 2. مسار `POST /api/supabase` بـ`action: 'purge'` خلف `requireUser` + حدّ **2/ساعة/مستخدم** | `src/app/api/supabase/route.ts` | اختبار مسار: بلا توكن ⇒ 401/503، بحدّ ⇒ 429 بعد طلبين |
 | 3. تحقق نفس-الأصل (CSRF) على المسار: `origin` مطابق أو غياب `origin` مع `sameSite` | `src/lib/requireAuth.ts` أو مساعد جديد | اختبار: `origin: https://evil.example` ⇒ 403 |
 | 4. زر في الإعدادات: تأكيد كتابي (`احذف`) + نص صريح «لا رجعة» | `src/components/SettingsModal.tsx` | اختبار مكوّن: الزر معطّل حتى تُكتب الكلمة |
