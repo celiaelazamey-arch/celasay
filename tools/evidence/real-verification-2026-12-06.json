@@ -227,8 +227,8 @@
         "nargs": 4,
         "security_definer": false,
         "search_path": "pg_catalog, public",
-        "anon_exec": false,
-        "auth_exec": false,
+        "anon_exec": true,
+        "auth_exec": true,
         "public_exec": false,
         "service_exec": true
       },
@@ -336,7 +336,8 @@
         "files": 0,
         "idempotency": 0
       }
-    }
+    },
+    "functions_note": "مُصحَّح حيًا 2026-12-07 (استعلام pg_proc.proacl): match_response_cache يحمل صلاحية EXECUTE للدورين anon وauthenticated (ACL يتضمن =X/postgres أي PUBLIC) خلافاً لما ادّعاه سجل سابق؛ سحبها يقتضي ترحيلاً جديداً. بقية الدوال (sync_owned_session, claim_offline_jobs, requeue_stale_offline_jobs, purge_user_data, purge_expired_data, purge_owner_data) بلا منح لـ anon/authenticated."
   },
   "live_production_at_main_head": {
     "source": "Arena fetch_page GET https://celasay.vercel.app/api/health — خارج الصندوق (urllib داخل الصندوق محجوب بـTLS)",

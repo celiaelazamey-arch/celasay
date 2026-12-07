@@ -161,7 +161,7 @@ SECTIONS: list[Section] = [
         Item("ذاكرة رسومية: كيانات وعلاقات", "P3", MISSING,
              "غير موجودة (مؤجَّلة P3).", []),
         Item("ذاكرة تخزين دلالية للاستجابات", "P1", OK,
-             "ذاكرة دلالية على Supabase/pgvector: جدول response_cache بمتجه 128 بُعداً وفهرس HNSW ودالة match_response_cache بعتبة 0.92، وتضمين محلي حتمي (Feature Hashing ثنائي اللغة + تجذيع عربي خفيف، 0ms و$0 بلا API). تُفحص قبل النموذج في direct/agent وتُحفظ بعدها، مع استبعاد كامل لأي طلب فيه PII محجوب أو سياق معقّد (history/files/connectors) أو بثّ. الحد المعلن: الترحيل 11 مطبَّق حيًا ومتحقَّق (RLS مفعّل، صفر منح عامة)، لكن PGlite لا يحمل pgvector فتُثبَّت بنية SQL نصياً في اختبارات القاعدة بدل تشغيلها؛ وسلوك المطابقة الدلالية يُقاس على الطبقة الشبكية في vitest.",
+             "ذاكرة دلالية على Supabase/pgvector: جدول response_cache بمتجه 128 بُعداً وفهرس HNSW ودالة match_response_cache بعتبة 0.92، وتضمين محلي حتمي (Feature Hashing ثنائي اللغة + تجذيع عربي خفيف، 0ms و$0 بلا API). تُفحص قبل النموذج في direct/agent وتُحفظ بعدها، مع استبعاد كامل لأي طلب فيه PII محجوب أو سياق معقّد (history/files/connectors) أو بثّ. الحد المعلن: الترحيل 11 مطبَّق حيًا ومتحقَّق (RLS مفعّل، وصفر منح على الجدول)، ودالة match_response_cache وحدها تحمل EXECUTE لـ anon/authenticated (تحقّق 2026-12-07)، وسحبها ترحيل قادم، لكن PGlite لا يحمل pgvector فتُثبَّت بنية SQL نصياً في اختبارات القاعدة بدل تشغيلها؛ وسلوك المطابقة الدلالية يُقاس على الطبقة الشبكية في vitest.",
              [P("supabase/migrations/20261210000000_response_cache.sql", r"vector\(128\)"),
               P("supabase/migrations/20261210000000_response_cache.sql", r"hnsw"),
               P("src/lib/semanticMemory.ts", r"computeLocalEmbedding"),
