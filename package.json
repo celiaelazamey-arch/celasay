@@ -19,6 +19,7 @@
     "verify:owner-settings": "node tools/ownerSettingsCheck.mjs",
     "verify:python": "python3 tools/verify_real.py --static-only --no-write",
     "probe:layers": "python3 tools/layers.py",
+    "probe:semantic": "node tools/semanticLayerProbe.mjs",
     "test:e2e": "playwright test"
   },
   "dependencies": {
