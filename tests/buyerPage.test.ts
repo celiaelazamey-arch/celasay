@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { execFileSync } from 'node:child_process';
 import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -56,7 +57,7 @@ describe('the buyer page tells the truth about what works', () => {
     expect(page).toMatch(/658 اختبارًا/);
     // The count it quotes must not exceed what the readiness tool measures.
     const readiness = JSON.parse(
-      require('node:child_process').execFileSync(
+      execFileSync(
         'node',
         ['-e', "import('./tools/readinessScore.mjs').then(m=>console.log(JSON.stringify(m.computeReadiness())))"],
         { encoding: 'utf8' }
