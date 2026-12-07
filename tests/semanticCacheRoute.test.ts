@@ -12,7 +12,14 @@ import { EMBEDDING_DIMENSIONS } from '@/lib/semanticMemory';
  */
 
 const SUPABASE = 'https://cache.supabase.co';
-const LLM = 'https://api.openai.com/v1/chat/completions';
+/** مطابقة المضيف بالمطابقة التامة بعد فكّ URL — لا بادئة نصية يمكن التلاعب بها. */
+const hostOf = (url: string): string => {
+  try {
+    return new URL(url).hostname;
+  } catch {
+    return '';
+  }
+};
 
 interface Captured {
   url: string;
@@ -86,14 +93,14 @@ describe('/api/agent — الذاكرة الدلالية', () => {
     expect(data.simulated).toBe(false);
     expect(data.terminalOutput?.join('\n')).toContain('semantic-memory hit');
     expect(data.terminalOutput?.join('\n')).toContain('0.970');
-    expect(calls.some((c) => c.url.startsWith(LLM))).toBe(false);
+    expect(calls.some((c) => hostOf(c.url) === 'api.openai.com')).toBe(false);
   });
 
   it('لا مطابقة: يستدعي النموذج ثم يحفظ الاستجابة بمتجه 128 بُعداً', async () => {
     const calls = stubFetch((url) => {
       if (url.includes('/rest/v1/rpc/match_response_cache')) return Response.json([]);
       if (url.includes('/rest/v1/response_cache?')) return Response.json([]);
-      if (url.startsWith('https://api.openai.com')) return llmEnvelope('إجابة جديدة من النموذج');
+      if (hostOf(url) === 'api.openai.com') return llmEnvelope('إجابة جديدة من النموذج');
       return null;
     });
 
@@ -113,7 +120,7 @@ describe('/api/agent — الذاكرة الدلالية', () => {
 
   it('طلب فيه بيانات شخصية: لا قراءة ولا كتابة في الكاش إطلاقاً', async () => {
     const calls = stubFetch((url) => {
-      if (url.startsWith('https://api.openai.com')) return llmEnvelope('إجابة آمنة');
+      if (hostOf(url) === 'api.openai.com') return llmEnvelope('إجابة آمنة');
       return null; // أي وصول لـ Supabase يفشل الاختبار
     });
 
@@ -125,7 +132,7 @@ describe('/api/agent — الذاكرة الدلالية', () => {
 
   it('طلب بملفات مساحة عمل (سياق معقّد): يُستبعد من الكاش', async () => {
     const calls = stubFetch((url) => {
-      if (url.startsWith('https://api.openai.com')) return llmEnvelope('لخّصت الملف');
+      if (hostOf(url) === 'api.openai.com') return llmEnvelope('لخّصت الملف');
       return null;
     });
 
@@ -150,7 +157,7 @@ describe('/api/agent — الذاكرة الدلالية', () => {
   it('بلا إعداد Supabase: المسار يعمل كالمعتاد والنموذج يُستدعى', async () => {
     vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', '');
     const calls = stubFetch((url) => {
-      if (url.startsWith('https://api.openai.com')) return llmEnvelope('إجابة بلا كاش');
+      if (hostOf(url) === 'api.openai.com') return llmEnvelope('إجابة بلا كاش');
       return null;
     });
 
