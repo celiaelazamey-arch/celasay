@@ -1,0 +1,43 @@
+/** Declarations for tools/vercelDeploy.mjs */
+export declare const DEFAULT_DEADLINE_MS: number;
+export declare const DEFAULT_POLL_MS: number;
+export declare const TERMINAL_STATES: string[];
+
+export declare function authHeaders(token: string): { authorization: string; 'content-type': string };
+export declare function deployBody(sha: string): {
+  name: string;
+  project: string;
+  target: string;
+  gitSource: { type: string; ref: string };
+};
+export declare function parseDeployment(json: unknown): { id: string; state: string; url: string };
+export declare function deploymentVerdict(deployment: { state: string }): {
+  done: boolean;
+  ok: boolean;
+  reason: string;
+};
+export declare function healthServesSha(
+  health: unknown,
+  sha: string
+): { ok: boolean; reason: string };
+
+export interface DeployArgs {
+  sha: string;
+  dryRun: boolean;
+  project?: string;
+  deadlineMs?: number;
+  pollMs?: number;
+  waitMs?: number;
+}
+
+export declare function runDeploy(
+  args: DeployArgs,
+  deps?: {
+    token?: string;
+    fetchImpl?: typeof fetch;
+    sleep?: (ms: number) => Promise<unknown>;
+    now?: () => number;
+    log?: (line: string) => void;
+    healthUrl?: string;
+  }
+): Promise<{ code: number; reason: string; id?: string }>;
