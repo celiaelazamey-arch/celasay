@@ -213,6 +213,41 @@ describe('Actions quota hygiene', () => {
   });
 });
 
+describe('queue drain scheduler (GitHub Actions, never Vercel cron)', () => {
+  // السبب الهندسي: خطة Vercel Hobby ترفض أي تعبير أكثر من مرة يومياً وتُفشل
+  // النشر. المجدول هنا هو المسار الوحيد الذي يُبقي vercel.json نظيفاً ويحقق $0.
+  const drain = read('.github/workflows/queue-drain.yml');
+
+  it('uses zero GitHub Actions (curl only) — no supply-chain surface at all', () => {
+    expect(drain).not.toMatch(/^\s*-?\s*uses:/m);
+  });
+
+  it('schedules the drain every 10 minutes and can be run by hand', () => {
+    expect(drain).toContain("cron: '*/10 * * * *'");
+    expect(drain).toContain('workflow_dispatch:');
+    expect(drain).toContain('/api/agent/queue/drain');
+    expect(drain).toContain('timeout-minutes:');
+  });
+
+  it('keeps vercel.json free of crons so a Hobby deploy cannot be rejected', () => {
+    const cfg = JSON.parse(read('vercel.json')) as { crons?: unknown };
+    expect(cfg.crons).toBeUndefined();
+  });
+
+  it('passes the secret through env, never through the run body', () => {
+    expect(drain).toMatch(/env:\n\s+SENTINEL_SECRET: \$\{\{ secrets\.SENTINEL_SECRET \}\}/);
+    // لا استيفاء سري داخل أوامر الصدفة (لا حقن أوامر من قيمة اعتماد).
+    const runBlocks = drain.split(/\n\s*-?\s*run:\s*\|/).slice(1).join('\n');
+    expect(runBlocks).not.toContain('${{ secrets.');
+  });
+
+  it('stays an honest no-op when no secret exists, and names a rejected secret', () => {
+    expect(drain).toContain('skipped: neither CRON_SECRET nor SENTINEL_SECRET is configured (honest no-op)');
+    expect(drain).toContain('does not match CRON_SECRET/SENTINEL_SECRET on Vercel');
+    expect(drain).toContain('exit 1');
+  });
+});
+
 describe('Vercel build-quota guard', () => {
   it('disables preview deployments and keeps production on main only', () => {
     const cfg = JSON.parse(read('vercel.json')) as {
@@ -644,5 +679,49 @@ describe('observability contract (queue + cache metrics)', () => {
     const envExample = read('.env.example');
     expect(envExample).toMatch(/^CRON_SECRET=/m);
     expect(envExample).toMatch(/^SENTINEL_SECRET=/m);
+  });
+});
+
+/**
+ * حرس حزمة الأدلة (2026-12-07): لا ادعاء ترحيلات غير مطابق للشجرة.
+ *
+ * القاعدة التي يحميها: `applied_repo_migrations` يجب أن يساوي عدد ملفات
+ * `supabase/migrations/*.sql` فعلياً، و`pending_repo_migrations` يجب أن يفرغ
+ * بعد التطبيق. أي ترحيل جديد يُضاف للشجرة دون تطبيق حيّ — أو تطبيق يُنسى
+ * تسجيله — يُسقط هذه البوابة بدل أن يمرّ صامتاً في التوثيق.
+ */
+describe('evidence package matches the migration tree', () => {
+  const repoMigrations = readdirSync(join(ROOT, 'supabase', 'migrations')).filter((f) =>
+    f.endsWith('.sql')
+  );
+  const evidence = JSON.parse(
+    read('tools/evidence/real-verification-2026-12-06.json')
+  ) as {
+    supabase_live: {
+      applied_repo_migrations: number;
+      pending_repo_migrations: string[];
+      tables: { name: string; rls_enabled: boolean; policies: number }[];
+      anon_authenticated_table_or_seq_grants: number;
+    };
+  };
+  const live = evidence.supabase_live;
+
+  it('declares every repo migration as applied and nothing pending', () => {
+    expect(live.applied_repo_migrations).toBe(repoMigrations.length);
+    expect(live.pending_repo_migrations).toEqual([]);
+  });
+
+  it('lists the migrated tables as deny-by-default (RLS on, zero policies)', () => {
+    for (const name of ['response_cache', 'offline_agent_queue']) {
+      const table = live.tables.find((t) => t.name === name);
+      expect(table, `${name} must be in the evidence tables`).toBeTruthy();
+      expect(table?.rls_enabled).toBe(true);
+      expect(table?.policies).toBe(0);
+    }
+    expect(live.anon_authenticated_table_or_seq_grants).toBe(0);
+  });
+
+  it('documents the CLI link trap that made db push target a local stack', () => {
+    expect(read('README.md')).toContain('Target: local stack');
   });
 });

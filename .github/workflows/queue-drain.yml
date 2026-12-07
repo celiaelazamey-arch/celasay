@@ -1,0 +1,83 @@
+name: Queue drain (offline jobs)
+
+# مجدول تصريف طابور المهام المؤجلة — بديل مقصود عن Vercel Cron.
+#
+# لماذا GitHub Actions وليس `vercel.json`؟
+#   خطة Vercel Hobby تسمح بمهمة مجدولة **مرة واحدة يومياً فقط**، وأي تعبير
+#   أكثر تكراراً (مثل */10) **يُفشل النشر نفسه** برسالة:
+#   «Hobby accounts are limited to daily cron jobs». والمستودع عام، فدقائق
+#   Actions مجانية وغير محدودة — أي أن هذا المسار هو الوحيد الذي يحقق $0
+#   بلا خطر كسر النشر، ويترك `vercel.json` نظيفاً.
+#
+# الأمان:
+#   - لا `uses:` إطلاقاً (curl فقط) ⟵ لا سطح توريد إضافي ولا حاجة لتثبيت SHA.
+#   - السر يصل عبر `env:` لا عبر نص `run:`، فلا حقن أوامر من قيم اعتماد.
+#   - غياب السر = no-op صادق معلن، لا نجاح وهمي ولا فشل كاذب.
+#   - التصريف نفسه آمن للتكرار والتعارض (سحب ذرّي for update skip locked +
+#     سقف محاولات) — وهو مطلوب لأن مجدولات Actions قد تتأخر أو تتخطى نافذة.
+#
+# ملاحظة تشغيلية: GitHub يوقف المجدولات بعد 60 يوماً من خمول المستودع،
+# و`workflow_dispatch` يبقى متاحاً للتشغيل اليدوي من تبويب Actions.
+
+on:
+  schedule:
+    - cron: '*/10 * * * *' # الحد الأدنى في GitHub: 5 دقائق
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: queue-drain
+  cancel-in-progress: false
+
+jobs:
+  drain:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Drain the offline queue (secret-gated, honest no-op without it)
+        shell: bash
+        env:
+          SENTINEL_SECRET: ${{ secrets.SENTINEL_SECRET }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          set +e
+          SECRET="${CRON_SECRET:-$SENTINEL_SECRET}"
+          if [ -z "$SECRET" ]; then
+            echo "skipped: neither CRON_SECRET nor SENTINEL_SECRET is configured (honest no-op)"
+            exit 0
+          fi
+
+          BODY_FILE="$(mktemp)"
+          CODE="$(curl -sS -X POST \
+            -o "$BODY_FILE" -w '%{http_code}' \
+            --max-time 60 \
+            -H "x-cron-secret: $SECRET" \
+            -H 'Content-Type: application/json' \
+            'https://celasay.vercel.app/api/agent/queue/drain?limit=3' 2>/dev/null)"
+
+          echo "HTTP $CODE"
+          cat "$BODY_FILE"
+
+          if [ "$CODE" = "200" ]; then
+            # `claimed: 0` وحدها لا تفرّق بين طابور فارغ وجدول غير منشأ،
+            # فالمعالج يُعلن الحالة صراحةً ونحن نرفض الصفر الغامض.
+            STATE="$(node -e "try{const j=JSON.parse(require('fs').readFileSync(process.argv[1],'utf8'));console.log(j.queueState||'unknown')}catch{console.log('unparsable')}" "$BODY_FILE")"
+            if [ "$STATE" != "active" ]; then
+              echo "::error::queue table is not live (queueState=$STATE) — apply migration 20261211000000_offline_queue.sql (npx supabase db push)"
+              exit 1
+            fi
+            echo "drain ok (queueState=active)"
+            exit 0
+          fi
+          if [ "$CODE" = "401" ] || [ "$CODE" = "403" ]; then
+            echo "::error::drain rejected ($CODE) — the workflow secret does not match CRON_SECRET/SENTINEL_SECRET on Vercel"
+            exit 1
+          fi
+          if [ "$CODE" = "503" ]; then
+            echo "::error::drain unavailable ($CODE) — Supabase service env is not configured on the deployment"
+            exit 1
+          fi
+          echo "::error::drain failed (HTTP $CODE)"
+          exit 1
