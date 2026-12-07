@@ -35,6 +35,11 @@ export declare function resolveProject(opts: {
   available?: string[];
 }>;
 
+export declare function defaultTeamId(opts: {
+  token: string;
+  fetchImpl: typeof fetch;
+}): Promise<string>;
+
 export declare function deploymentVerdict(deployment: { state: string }): {
   done: boolean;
   ok: boolean;
