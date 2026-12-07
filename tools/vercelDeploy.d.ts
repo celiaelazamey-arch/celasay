@@ -53,6 +53,13 @@ export declare function diagnoseToken(opts: {
   looksLike: string;
 }>;
 
+export declare function triggerDeployHook(opts: {
+  hookUrl: string;
+  fetchImpl: typeof fetch;
+  ref?: string;
+  log?: (line: string) => void;
+}): Promise<{ ok: boolean; reason: string; status: number; jobId: string }>;
+
 export declare function gha(level: 'warning' | 'error' | 'notice', message: string): void;
 
 export declare function deploymentVerdict(deployment: { state: string }): {
@@ -74,6 +81,7 @@ export interface DeployArgs {
   waitMs?: number;
   branch?: string;
   teamId?: string;
+  hookUrl?: string;
 }
 
 export declare function writeGithubOutput(

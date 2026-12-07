@@ -11,6 +11,7 @@ import {
   readProjectLink,
   resolveProject,
   runDeploy,
+  triggerDeployHook,
 } from '../tools/vercelDeploy.mjs';
 
 const SHA = 'ef5b27717f31dc174d5d0b2492c65665160882bb';
@@ -297,6 +298,83 @@ describe('vercelDeploy — أمر annotation مقروء', () => {
       console.log = original;
     }
     expect(lines[0].length).toBeLessThanOrEqual(920);
+  });
+});
+
+describe('vercelDeploy — مسار Deploy Hook (بلا توكن)', () => {
+  const hookUrl = 'https://api.vercel.com/v1/integrations/deploy/prj_x/hook_token_abc';
+
+  it('يرفض رابط hook لا يستهدف مضيف Vercel قبل أي طلب', async () => {
+    let called = 0;
+    const result = await triggerDeployHook({
+      hookUrl: 'https://evil.example.com/hook',
+      fetchImpl: (async () => {
+        called += 1;
+        return Response.json({});
+      }) as typeof fetch,
+    });
+    expect(result).toMatchObject({ ok: false, reason: 'deploy-hook-not-vercel-host' });
+    expect(called).toBe(0);
+  });
+
+  it('يرفض رابطاً مشوهاً بلا انفجار', async () => {
+    const result = await triggerDeployHook({ hookUrl: 'not a url', fetchImpl: fetch });
+    expect(result).toMatchObject({ ok: false, reason: 'deploy-hook-malformed' });
+  });
+
+  it('يدفع POST إلى الـhook ويعيد معرّف المهمة', async () => {
+    let method = '';
+    let body: unknown = null;
+    const result = await triggerDeployHook({
+      hookUrl,
+      ref: 'main',
+      fetchImpl: (async (_input: RequestInfo | URL, init?: RequestInit) => {
+        method = init?.method ?? '';
+        body = JSON.parse(String(init?.body ?? 'null'));
+        return Response.json({ job: { id: 'job_1' } });
+      }) as typeof fetch,
+    });
+    expect(method).toBe('POST');
+    expect(body).toEqual({ ref: 'main' });
+    expect(result).toMatchObject({ ok: true, jobId: 'job_1', reason: 'deploy-hook-triggered' });
+  });
+
+  it('HTTP غير 200 ⇒ سبب صريح لا نجاح كاذب', async () => {
+    const result = await triggerDeployHook({
+      hookUrl,
+      fetchImpl: (async () => new Response('no', { status: 404 })) as typeof fetch,
+    });
+    expect(result).toMatchObject({ ok: false, reason: 'deploy-hook-http-404' });
+  });
+
+  it('يحقق النجاح فقط عندما يخدم الإنتاج الـSHA المطلوب', async () => {
+    let healthCalls = 0;
+    const fetchImpl = (async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/v1/integrations/deploy/')) return Response.json({ job: { id: 'job_9' } });
+      healthCalls += 1;
+      // أول فحصين قديمان، ثم يخدم الـSHA الجديد.
+      return Response.json({ ok: true, commitSha: healthCalls >= 3 ? SHA : OLD_SHA });
+    }) as typeof fetch;
+    const result = await runDeploy(
+      { sha: SHA, dryRun: false, hookUrl, pollMs: 0 },
+      { token: '', fetchImpl, sleep: async () => {}, log: () => {} }
+    );
+    expect(result).toMatchObject({ code: 0, reason: 'serving' });
+    expect(healthCalls).toBeGreaterThanOrEqual(3);
+  });
+
+  it('hook نُفِّذ لكن الإنتاج بقي على SHA آخر ⇒ 2 لا نجاح كاذب', async () => {
+    const fetchImpl = (async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/v1/integrations/deploy/')) return Response.json({ job: { id: 'job_9' } });
+      return Response.json({ ok: true, commitSha: OLD_SHA });
+    }) as typeof fetch;
+    const result = await runDeploy(
+      { sha: SHA, dryRun: false, hookUrl },
+      { token: '', fetchImpl, sleep: async () => {}, log: () => {} }
+    );
+    expect(result).toMatchObject({ code: 2, reason: 'deploy-hook-no-sha' });
   });
 });
 
