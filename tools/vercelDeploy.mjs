@@ -18,7 +18,7 @@
  *   node tools/vercelDeploy.mjs --sha <commit> [--dry-run]
  */
 
-import { realpathSync } from 'node:fs';
+import { appendFileSync, realpathSync } from 'node:fs';
 
 
 const API = 'https://api.vercel.com';
@@ -189,7 +189,24 @@ export async function runDeploy(args, deps = {}) {
   return { code: 2, reason: 'deadline', id: deployment.id };
 }
 
+/**
+ * يصدّر نتيجة النشر إلى $GITHUB_OUTPUT ليتخذ الـworkflow قراراً صريحاً بدل
+ * تأويل رموز الخروج. `deployed=true` فقط حين خدم الإنتاج الـSHA فعلاً.
+ * @param {{ code: number, reason: string, id?: string }} result
+ * @param {string} path
+ */
+export function writeGithubOutput(result, path) {
+  if (!path) return;
+  const deployed = result.code === 0 && (result.reason === 'serving' || result.reason === 'already-serving');
+  const lines = [`reason=${result.reason}`, `deployed=${deployed ? 'true' : 'false'}`];
+  if (result.id) lines.push(`deployment_id=${result.id}`);
+  appendFileSync(path, `${lines.join('\n')}\n`);
+}
+
 const invokedDirectly = process.argv[1] && realpathSync(process.argv[1]) === realpathSync(import.meta.filename);
 if (invokedDirectly) {
-  runDeploy(parseArgs(process.argv.slice(2))).then((r) => process.exit(r.code));
+  runDeploy(parseArgs(process.argv.slice(2))).then((r) => {
+    writeGithubOutput(r, process.env.GITHUB_OUTPUT ?? '');
+    process.exit(r.code);
+  });
 }

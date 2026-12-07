@@ -38,10 +38,24 @@ jobs:
 
       # exit 0 = لا توكن (no-op صادق) أو نجاح؛ exit 1 = فشل نشر؛ exit 2 = لم يكتمل.
       - name: Deploy the merged SHA to production
+        id: deploy
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           TARGET_SHA: ${{ github.sha }}
         run: node tools/vercelDeploy.mjs --sha "$TARGET_SHA" --wait-ms 300000
+
+      # لا نجاح صامت: لا توكن = لا نشر، والـjob يعلنها صراحةً بدل المرور الأخضر.
+      - name: State plainly whether a deployment actually happened
+        if: always()
+        env:
+          REASON: ${{ steps.deploy.outputs.reason }}
+          DEPLOYED: ${{ steps.deploy.outputs.deployed }}
+        run: |
+          if [ "$DEPLOYED" = "true" ]; then
+            echo "production is serving $GITHUB_SHA (reason=$REASON)"
+          else
+            echo "::warning::no production deployment was made (reason=${REASON:-unknown}) — set secrets.VERCEL_TOKEN or fix the Vercel Git integration"
+          fi
 
       # لا نثق ببادئة SHA في الرد وحده: البوابة تعيد فحص عقد الصحة كاملاً.
       - name: Re-verify the health contract after deploy

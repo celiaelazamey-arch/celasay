@@ -201,3 +201,30 @@ describe('vercelDeploy — الحلقة الكاملة بلا شبكة', () => {
     expect(lines.join('\n')).toContain('HTTP 429');
   });
 });
+
+describe('vercelDeploy — مخرجات GitHub Actions', () => {
+  it('يكتب deployed=true فقط حين خدم الإنتاج الـSHA فعلاً', async () => {
+    const { writeGithubOutput } = await import('../tools/vercelDeploy.mjs');
+    const { mkdtempSync, readFileSync } = await import('node:fs');
+    const { tmpdir } = await import('node:os');
+    const { join } = await import('node:path');
+    const dir = mkdtempSync(join(tmpdir(), 'vd-'));
+    const file = join(dir, 'out');
+
+    writeGithubOutput({ code: 0, reason: 'already-serving' }, file);
+    writeGithubOutput({ code: 0, reason: 'serving', id: 'dpl_a' }, file);
+    writeGithubOutput({ code: 2, reason: 'serving-c5a0ff6' }, file);
+    writeGithubOutput({ code: 0, reason: 'no-token' }, file);
+
+    const lines = readFileSync(file, 'utf8').trim().split('\n');
+    expect(lines.filter((l) => l.startsWith('deployed='))).toEqual([
+      'deployed=true',
+      'deployed=true',
+      'deployed=false',
+      'deployed=false',
+    ]);
+    expect(lines).toContain('deployment_id=dpl_a');
+    // مسار فارغ = لا كتابة ولا انفجار.
+    expect(() => writeGithubOutput({ code: 0, reason: 'serving' }, '')).not.toThrow();
+  });
+});

@@ -30,6 +30,11 @@ export interface DeployArgs {
   waitMs?: number;
 }
 
+export declare function writeGithubOutput(
+  result: { code: number; reason: string; id?: string },
+  path: string
+): void;
+
 export declare function runDeploy(
   args: DeployArgs,
   deps?: {
