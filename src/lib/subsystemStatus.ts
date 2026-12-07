@@ -1,0 +1,110 @@
+import { getCacheStats, type CacheStats } from '@/lib/agentMetrics';
+import { getQueueStats, probeQueueTable, type QueueStats, type QueueTableState } from '@/lib/queueStats';
+import {
+  probeResponseCacheTable,
+  resolveResponseCacheEnv,
+} from '@/lib/responseCache';
+import { isRedisConfigured } from '@/lib/redis';
+import { resolveServiceEnv } from '@/lib/supabaseServiceEnv';
+import { evaluateSubsystemAlerts, type AlertReport } from '@/lib/subsystemAlerts';
+
+/**
+ * لوحة الأنظمة الفرعية: حالة كل ميزة + مقاييسها + تنبيهاتها.
+ *
+ * الطبقات:
+ * - `getSubsystemStates`: حالتان فقط (كاش / طابور) عبر طلب واحد لكل جدول،
+ *   مع ذاكرة 60 ثانية — فحص الصحة العام يبقى رخيصاً ولا يلمس القاعدة كل طلب.
+ * - `getSubsystemReport`: اللقطة الكاملة (أعداد، أسباب فشل، تنبيهات) للمسار
+ *   العميق المحمي فقط.
+ *
+ * قبل تطبيق الترحيلين 11 و12 تُعلن الحالة `pending-migration` بصراحة — لا صفر
+ * كاذب ولا «سليم» وهمي، ولا تنبيهات على ما لم يُفعَّل بعد.
+ */
+
+/** حالة نظام فرعي كما تُعرض في فحص الصحة. */
+export type SubsystemState = 'active' | 'pending-migration' | 'unconfigured' | 'error' | 'unknown';
+
+export interface SubsystemStates {
+  /** حارس البيانات الشخصية داخل العملية — لا تبعية خارجية، فعّال دائماً. */
+  piiGuard: 'active';
+  semanticMemory: SubsystemState;
+  offlineQueue: SubsystemState;
+  /** مصدر عدّادات الكاش: مشترك (Redis) أو نسخة واحدة (الذاكرة). */
+  metrics: 'redis' | 'memory';
+}
+
+export interface SubsystemReport {
+  states: SubsystemStates;
+  cache: CacheStats;
+  queue: QueueStats;
+  alerts: AlertReport;
+}
+
+/** صلاحية ذاكرة الحالات — تُبقي الفحص العام رخيصاً أثناء ذروة المراقبة. */
+export const SUBSYSTEM_STATE_TTL_MS = 60_000;
+
+let cachedStates: { at: number; states: SubsystemStates } | null = null;
+
+/** تصفير ذاكرة الحالات — للاختبارات فقط. */
+export function resetSubsystemStateCache(): void {
+  cachedStates = null;
+}
+
+function toState(tableState: QueueTableState): SubsystemState {
+  return tableState === 'active' ||
+    tableState === 'pending-migration' ||
+    tableState === 'unconfigured' ||
+    tableState === 'error'
+    ? tableState
+    : 'unknown';
+}
+
+/**
+ * حالة النظامين الفرعيين مع تخزين مؤقت 60 ثانية.
+ *
+ * أي فشل قياس يعود `error` ولا يُخفي الحالة السابقة كـ`active`؛ والذاكرة تُحدَّث
+ * بالنتيجة الجديدة حتى لو كانت `error` فلا تتجمّد على «سليم» قديم.
+ */
+export async function getSubsystemStates(
+  now: number = Date.now(),
+  ttlMs: number = SUBSYSTEM_STATE_TTL_MS
+): Promise<SubsystemStates> {
+  if (cachedStates && now - cachedStates.at < ttlMs) return cachedStates.states;
+
+  const serviceEnv = resolveServiceEnv();
+  const [cacheState, queueState] = await Promise.all([
+    probeResponseCacheTable(resolveResponseCacheEnv()),
+    probeQueueTable(serviceEnv),
+  ]);
+
+  const states: SubsystemStates = {
+    piiGuard: 'active',
+    semanticMemory: toState(cacheState),
+    offlineQueue: toState(queueState),
+    metrics: isRedisConfigured() ? 'redis' : 'memory',
+  };
+  cachedStates = { at: now, states };
+  return states;
+}
+
+/**
+ * اللقطة الكاملة: حالة + مقاييس + تنبيهات. تُستخدم في المسار العميق والـSentinel.
+ * لا تُخزَّن مؤقتاً: المراقب يريد اللحظة الحالية لا ذاكرة دقيقة.
+ */
+export async function getSubsystemReport(now: number = Date.now()): Promise<SubsystemReport> {
+  const [states, cache, queue] = await Promise.all([
+    getSubsystemStates(now),
+    getCacheStats(now),
+    getQueueStats(resolveServiceEnv(), now),
+  ]);
+  const resolvedStates: SubsystemStates = {
+    ...states,
+    metrics: isRedisConfigured() ? 'redis' : 'memory',
+  };
+  return {
+    states: resolvedStates,
+    cache,
+    queue,
+    alerts: evaluateSubsystemAlerts({ queue, cache }),
+  };
+}

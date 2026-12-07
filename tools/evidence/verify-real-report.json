@@ -1,6 +1,6 @@
 {
   "generated_by": "tools/verify_real.py (v2 / 2027)",
-  "generated_at": "2026-12-07T12:39:14Z",
+  "generated_at": "2026-12-07T12:58:14Z",
   "evidence_bundle": "tools/evidence/real-verification-2026-12-06.json",
   "live": {
     "probes": {
@@ -66,26 +66,26 @@
   "local_suite": {
     "lint": {
       "ok": true,
-      "tail": "> celasay-ai-workspace@1.0.0 lint\n> eslint .\n[elapsed 9.4s]"
+      "tail": "> celasay-ai-workspace@1.0.0 lint\n> eslint .\n[elapsed 10.6s]"
     },
     "typecheck": {
       "ok": true,
-      "tail": "> celasay-ai-workspace@1.0.0 typecheck\n> tsc --noEmit\n[elapsed 3.0s]"
+      "tail": "> celasay-ai-workspace@1.0.0 typecheck\n> tsc --noEmit\n[elapsed 8.1s]"
     },
     "vitest": {
       "ok": true,
-      "files_passed": 67,
-      "tests_passed": 818,
+      "files_passed": 72,
+      "tests_passed": 902,
       "failed": 0,
-      "tail": "ا يُخزَّن في الطابور (يعود للمحرك المدمج)\n\u001b[22m\u001b[39mExternal LLM call failed, using builtin demo engine: upstream-http-429\n\n\u001b[90mstderr\u001b[2m | tests/offlineQueueRoute.test.ts\u001b[2m > \u001b[22m\u001b[2m/api/agent — الحفظ التلقائي عند نفاد الحصة\u001b[2m > \u001b[22m\u001b[2mالبثّ الحي لا يُؤجَّل، وإلغاء المستخدم يمنع الحفظ صراحةً\n\u001b[22m\u001b[39mExternal LLM call failed, using builtin demo engine: upstream-http-429\n[elapsed 31.7s]"
+      "tail": "ا يُخزَّن في الطابور (يعود للمحرك المدمج)\n\u001b[22m\u001b[39mExternal LLM call failed, using builtin demo engine: upstream-http-429\n\n\u001b[90mstderr\u001b[2m | tests/offlineQueueRoute.test.ts\u001b[2m > \u001b[22m\u001b[2m/api/agent — الحفظ التلقائي عند نفاد الحصة\u001b[2m > \u001b[22m\u001b[2mالبثّ الحي لا يُؤجَّل، وإلغاء المستخدم يمنع الحفظ صراحةً\n\u001b[22m\u001b[39mExternal LLM call failed, using builtin demo engine: upstream-http-429\n[elapsed 31.9s]"
     },
     "readiness_tests": {
       "ok": true,
-      "tail": "h row pass/fail honestly\n      ---\n      duration_ms: 6.68416\n      type: 'test'\n      ...\n    1..2\nok 5 - renderMarkdown block\n  ---\n  duration_ms: 15.185814\n  type: 'suite'\n  ...\n1..5\n# tests 12\n# suites 5\n# pass 12\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 94.406539\n[elapsed 0.1s]"
+      "tail": " row pass/fail honestly\n      ---\n      duration_ms: 5.768438\n      type: 'test'\n      ...\n    1..2\nok 5 - renderMarkdown block\n  ---\n  duration_ms: 12.305424\n  type: 'suite'\n  ...\n1..5\n# tests 12\n# suites 5\n# pass 12\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 88.337372\n[elapsed 0.1s]"
     },
     "build": {
       "ok": true,
-      "tail": "onnectors/linear/disconnect\n├ ƒ /api/connectors/linear/issues\n├ ƒ /api/connectors/linear/status\n├ ƒ /api/connectors/notion/callback\n├ ƒ /api/connectors/notion/connect\n├ ƒ /api/connectors/notion/disconnect\n├ ƒ /api/connectors/notion/status\n├ ƒ /api/github\n├ ƒ /api/health\n├ ƒ /api/supabase\n├ ƒ /api/vercel\n└ ƒ /preview-tab\n\n\nƒ Proxy (Middleware)\n\nƒ  (Dynamic)  server-rendered on demand\n[elapsed 5.4s]"
+      "tail": "\n├ ƒ /api/connectors/linear/issues\n├ ƒ /api/connectors/linear/status\n├ ƒ /api/connectors/notion/callback\n├ ƒ /api/connectors/notion/connect\n├ ƒ /api/connectors/notion/disconnect\n├ ƒ /api/connectors/notion/status\n├ ƒ /api/github\n├ ƒ /api/health\n├ ƒ /api/health/subsystems\n├ ƒ /api/supabase\n├ ƒ /api/vercel\n└ ƒ /preview-tab\n\n\nƒ Proxy (Middleware)\n\nƒ  (Dynamic)  server-rendered on demand\n[elapsed 5.4s]"
     },
     "npm_audit": {
       "ok": true,
@@ -96,7 +96,7 @@
     "ok": true,
     "api_routes": {
       "ok": true,
-      "total_routes": 34,
+      "total_routes": 35,
       "auth_surface_count": 6,
       "missing_auth": [],
       "missing_rate_limit": [],
@@ -158,13 +158,13 @@
       "id": "L1",
       "claim": "بوابات الجودة المحلية: lint + typecheck + Vitest + readiness + build + npm audit",
       "status": "verified",
-      "evidence": "lint=True · typecheck=True · vitest=818/67f · readiness=True · build=True · audit=True"
+      "evidence": "lint=True · typecheck=True · vitest=902/72f · readiness=True · build=True · audit=True"
     },
     {
       "id": "S1",
       "claim": "المسح الأمني الثابت وسلسلة التوريد (API auth+rateLimit، 0 أسرار، 100% SHA pinning)",
       "status": "verified",
-      "evidence": "routes=34 missing_auth=0 missing_rl=0 · patterns=0 · secrets=0 · uses=14 (unpinned=0)"
+      "evidence": "routes=35 missing_auth=0 missing_rl=0 · patterns=0 · secrets=0 · uses=14 (unpinned=0)"
     },
     {
       "id": "C1",

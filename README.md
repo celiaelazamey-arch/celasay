@@ -30,8 +30,8 @@ Stack: **Next.js 16.5 (Turbopack) · React 19.3 · TypeScript 6.0 (strict) · Ta
 
 | | Signal | Measured | Evidence |
 |---|---|---|---|
-| ✅ | اختبارات معلنة (ثابتة بلا حلقات) | 718 / 250 | `67 ملفات في tests/` |
-| ✅ | مسارات API محمية بـ requireUser | 100% | `28/28 مسار (+6 سطح مصادقة مستثنى صراحةً)` |
+| ✅ | اختبارات معلنة (ثابتة بلا حلقات) | 783 / 250 | `72 ملفات في tests/` |
+| ✅ | مسارات API محمية بـ requireUser | 100% | `29/29 مسار (+6 سطح مصادقة مستثنى صراحةً)` |
 | ✅ | بوابات CI مفعّلة | 6 / 6 | `.github/workflows/ci.yml` |
 | ✅ | actions مثبّتة بـ SHA | 100% | `14/14 مرجع في 5 ملف` |
 | ✅ | موصّلات بعقد status موحّد | 5 / 5 | `src/app/api/connectors/*/status/route.ts` |
@@ -127,7 +127,8 @@ npm run dev                  # http://localhost:3000
 | `UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN` | موصى به للإنتاج | رابط **REST** (`https://...upstash.io`) وتوكنه للحدود الموزّعة (أو `KV_REST_API_*` تلقائياً من Vercel Marketplace) |
 | `VERCEL_TOKEN` | اختياري | استدعاءات Vercel API المباشرة |
 | `TOKEN_ENCRYPTION_KEY` | **إلزامي** | مفتاح تشفير AES-256-GCM (≥16 حرفاً) لصيغة `v1:iv:tag:ct` — بدونه تُرفض مسارات الموصّلات |
-| `ADMIN_USER_IDS` | للمشرفين | معرّفات مفصولة بفواصل لبوابات الإدارة (`/api/vercel`، `?deep=true`) |
+| `ADMIN_USER_IDS` | للمشرفين | معرّفات مفصولة بفواصل لبوابات الإدارة (`/api/vercel`، `?deep=true`، `/api/health/subsystems`) |
+| `CRON_SECRET` / `SENTINEL_SECRET` | اختياري (للمراقبة والتصريف) | سرّان متكافئان: يحميان `POST /api/agent/queue/drain` (تصريف كامل) و`GET /api/health/subsystems`، ويقرأ Sentinel أحدهما كسر GitHub Actions. غيابهما = no-op صادق لا نجاح وهمي |
 | أزواج OAuth الخمسة | اختياري | `GOOGLE_CLIENT_ID/SECRET` · `GITHUB_CLIENT_ID/SECRET` · `NOTION_CLIENT_ID/SECRET` · `LINEAR_CLIENT_ID/SECRET` · `DROPBOX_CLIENT_ID/SECRET` — القيم في لوحة Vercel فقط، وكل callback في `docs/*-connector-setup.md` |
 | `NEXT_PUBLIC_SITE_URL` | اختياري | `metadataBase` للروابط القانونية (الافتراضي `https://celasay.vercel.app`) |
 
@@ -142,6 +143,26 @@ npm run dev                  # http://localhost:3000
 1. **عبر Vercel Marketplace (الأسهل):** من مشروع Vercel → **Storage / Marketplace → Upstash (Redis)** → أنشئ قاعدة **Free** بالاسم الموصى به **`celasay-ratelimit`** في **`us-east-1`** واربطها بالمشروع لبيئتي Production وPreview. يدعم التطبيق متغيرات `KV_REST_API_*` و`UPSTASH_REDIS_REST_*` التي يحقنها Vercel تلقائياً.
 2. **يدوياً من Upstash Console:** أنشئ قاعدة Redis: الاسم **`celasay-ratelimit`**، الإقليم الأساسي **`us-east-1` (AWS — نفس إقليم Supabase `yqzhgogmtscoqejuxplv` وVercel `iad1`)**، **بدون Read Regions** (النافذة المنزلقة أحادية الإقليم تكفي ولا تحتاج نسخ قراءة) → من قسم **REST API** انسخ `UPSTASH_REDIS_REST_URL` (يبدأ بـ `https://`، **وليس** `rediss://`) و`UPSTASH_REDIS_REST_TOKEN` إلى Vercel Environment Variables.
 3. **التحقق:** بعد النشر افتح `/api/health` وتأكد من `"distributedRateLimit": true`.
+
+### المراقبة: قياس ما بُني (لا «صندوق أسود»)
+
+الميزات المضافة (الذاكرة الدلالية + طابور المهام) تُقاس، ولا تُفترض:
+
+| السطح | الجمهور | المحتوى |
+|---|---|---|
+| `GET /api/health` | عام (نبضة) | `subsystems`: حالات فقط — `piiGuard`، `semanticMemory`، `offlineQueue`، ومصدر العدّادات (`redis`/`memory`). بلا أعداد ولا أسرار |
+| `GET /api/health?deep=true` | مسؤول (`ADMIN_USER_IDS`) | `metrics.cache` (نسبة إصابة/تفويت، إصابات دقيقة ودلالية) + `metrics.queue` (توزيع الحالات، العالقة، أقدم منتظر، توزيع أسباب الفشل، نسبة الاستئناف) + `alerts` |
+| `GET /api/health/subsystems` | `CRON_SECRET`/`SENTINEL_SECRET` أو مسؤول | نفس اللقطة الكاملة لـSentinel كل 6 ساعات |
+
+**العتبات** (مصدر واحد في `src/lib/subsystemAlerts.ts`، يقرأها الخادم وSentinel معاً):
+مهام فاشلة `≥ 5` ⇒ حرج · مهام عالقة (queued/processing أقدم من 10 دقائق) `≥ 5` ⇒ حرج ·
+تراكم منتظرين `≥ 50` ⇒ تحذير · ضغط حصة (`quota ≥ 2`) أو `no-server-provider` ⇒ تحذير ·
+نسبة إصابة الكاش `< 10%` بعد `≥ 20` بحثاً ⇒ تحذير «الكاش بلا عائد».
+
+**الصدق قبل الأرقام:** قبل تطبيق الترحيلين 11 و12 تُعلن الحالة `pending-migration` مع
+`measured: false` وصفر تنبيهات — أي «لا وجود للقياس» لا «صفر عطل». وعدّادات الكاش محلية
+لكل نسخة بلا Redis (نافذة عمر العملية)، وتُجمع عبر 7 أيام متجددة عند تهيئته. التفاصيل
+في `docs/KNOWN-LIMITS.md` §7.
 
 ---
 

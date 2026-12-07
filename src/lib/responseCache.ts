@@ -1,4 +1,5 @@
 import { buildHeaders } from '@/app/api/supabase/route';
+import { probeTableState, type TableState } from '@/lib/postgrestProbe';
 import { resolveServiceEnv } from '@/lib/supabaseServiceEnv';
 import {
   CACHE_SIMILARITY_THRESHOLD,
@@ -202,4 +203,17 @@ export async function storeCachedResponse(
   } catch {
     return false;
   }
+}
+
+/** اسم جدول الذاكرة الدلالية (مطابق للترحيل 20261210000000_response_cache.sql). */
+export const RESPONSE_CACHE_TABLE = 'response_cache';
+
+/**
+ * حالة جدول الكاش وحده — للفحص العام في `/api/health`.
+ * `pending-migration` تعني بصدق: الترحيل 11 لم يُطبَّق على القاعدة الحيّة بعد.
+ */
+export async function probeResponseCacheTable(
+  env: ResponseCacheEnv | null = resolveResponseCacheEnv()
+): Promise<TableState> {
+  return probeTableState(env, RESPONSE_CACHE_TABLE);
 }

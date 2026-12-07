@@ -18,6 +18,7 @@ import {
   type CachedResponse,
 } from '@/lib/responseCache';
 import { CACHE_SIMILARITY_THRESHOLD } from '@/lib/semanticMemory';
+import { recordCacheLookup } from '@/lib/agentMetrics';
 import {
   deriveIdempotencyKey,
   enqueueOfflineJob,
@@ -642,8 +643,15 @@ export async function POST(req: NextRequest) {
         prompt,
       });
       if (hit) {
+        // قياس الإصابة قبل الرد: عدّاد في الذاكرة + Redis اختياري، لا يؤخّر الرد.
+        recordCacheLookup(hit.similarity === 1 ? 'hit-exact' : 'hit-semantic');
         return withCookies(NextResponse.json(rehydratePayload(buildCachedResult(hit, lang), piiVault)));
       }
+      recordCacheLookup('miss');
+    } else {
+      // طلب غير مؤهّل للكاش (بيانات شخصية/سياق/أدوات) — يُقاس كي لا تُقرأ
+      // نسبة الإصابة على أساس عيّنة منقوصة.
+      recordCacheLookup('skipped');
     }
 
     let fallbackReason: string | undefined;
