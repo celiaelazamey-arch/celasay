@@ -82,9 +82,9 @@ SECTIONS: list[Section] = [
               P("supabase/migrations/20261204000000_atomic_session_sync.sql"),
               P("src/lib/cloudSync.ts", r"claimKey")]),
         Item("مخرجات مقيّدة بمخطط JSON مع تحقق", "P1", OK,
-             "response_format: json_object + مُنقّح حتمي (parseModelOutputWithReport) مع تحقق: مسارات، حدود حجم، JSON داخلي، أصول خارجية — وعلم verification.passed.",
+             "response_format: json_object (في وحدة النقل llmTransport) + مُنقّح حتمي (parseModelOutputWithReport) مع تحقق: مسارات، حدود حجم، JSON داخلي، أصول خارجية — وعلم verification.passed.",
              [P("src/lib/agentEngine.ts", r"parseModelOutputWithReport"),
-              P("src/lib/agentEngine.ts", r"response_format"),
+              P("src/lib/llmTransport.ts", r"response_format"),
               P("src/lib/agentEngine.ts", r"verification")]),
         Item("مترجم نية: طلب طبيعي ← سير عمل منظم", "P2", OK,
              "مترجم نية قاعدي حتمي بلا LLM: detectIntent في المحرك (7 نوايا عربي/إنجليزي) + خلايا cells/intent بمعجم لهجات (MSA/مصري/خليجي/شامي) — النية تسوق سير عمل قوالب منظم.",
@@ -110,9 +110,11 @@ SECTIONS: list[Section] = [
              "غير موجود (مؤجَّل P3 بوعي).", []),
         Item("تحكم بالمتصفح عبر DOM / accessibility tree", "P1", MISSING,
              "Playwright موجود لاختبارات e2e للتطبيق نفسه فقط — لا يوجد تحكم وكيل بمتصفح.", []),
-        Item("تحميل الأدوات عند الحاجة (lazy)", "P1", MISSING,
-             "لا توجد حلقة استدعاء أدوات للنموذج أصلاً ليُحمَّل تعريفها كسولاً؛ التحميل الكسول القائم بنيوي فقط (Redis lazy singleton، فحص موصلات عند الطلب).",
-             []),
+        Item("تحميل الأدوات عند الحاجة (lazy)", "P1", OK,
+             "فهرس أدوات خفيف (اسم + وصف سطر واحد) في System Prompt، وأداة inspect_tool تجلب JSON Schema الكاملة للمعاملات عند الطلب وتُحقن في سياق الخطوات التالية، مع كاش داخل الدورة يمنع إعادة الجلب ولا يتسرّب بين الطلبات — توفير 46% من حجم الـ Prompt الأولي (1827 مقابل 3374 حرفاً).",
+             [P("src/lib/agentEngine.ts", r"inspect_tool"),
+              P("src/lib/agentEngine.ts", r"loopPromptBudget"),
+              P("tests/agentLoop.test.ts", r"التحميل الكسول")]),
         Item("أدوات تُولَّد عند الطلب وتُختبر وتُسجَّل", "P3", MISSING,
              "غير موجود (مؤجَّل P3).", []),
         Item("مكتبة playbooks من تنفيذ بشري", "P2", PARTIAL,
@@ -386,8 +388,8 @@ def main() -> int:
     lines.append("")
     lines.append("### قراءة سريعة")
     lines.append("- **نقاط القوة (✅):** مخرجات JSON مقيّدة مع تحقق، إخفاء PII قبل النماذج مع استعادة محلية (piiGuard)، كاشف حلقات ببصمة canonical، خزنة اعتماد OAuth بصلاحيات ضيقة، دفاع حقن تعليمات متعدد الطبقات، حدود موارد صارمة، مترجم نية عربي حتمي، مهارات خلوية مُصدَّرة، ذاكرة قصيرة/طويلة/ملفات، مزامنة أجهزة، مراقبة استباقية Sentinel، اختبارات ذهبية، تصنيف فشل، عزل مستأجرين، سجل قرار مقروء.")
-    lines.append("- **الفجوات الحرجة (❌ P1):** تحكم المتصفح عبر DOM، تحميل الأدوات الكسول (فهرس خفيف موجود في الحلقة — الإغلاق الكامل في المرحلة 2)، الذاكرة الدلالية للاستجابات، وطابور الوضع غير المتصل.")
-    lines.append("- **أكبر خطوة تالية:** المرحلتان 2–3 من حلقة الأدوات: تحميل الأدوات الكسول (جلب Schema عند الطلب) ثم التصحيح الذاتي (Fix بعد فشل Verify) — تُكملان بنود حلقة الوكيل والأدوات الكسولة والتصحيح الذاتي.")
+    lines.append("- **الفجوات الحرجة (❌ P1):** تحكم المتصفح عبر DOM، الذاكرة الدلالية للاستجابات، وطابور الوضع غير المتصل — ثلاث بنود فقط بعد إغلاق التحميل الكسول.")
+    lines.append("- **أكبر خطوة تالية:** المرحلة 3 من حلقة الأدوات — التصحيح الذاتي (Fix بعد فشل Verify) بحدّ محاولة واحدة، ثم إغلاق بند حلقة الوكيل كاملاً.")
 
     report = "\n".join(lines) + "\n"
 
