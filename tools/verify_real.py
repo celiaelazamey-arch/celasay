@@ -276,11 +276,14 @@ def scan_dangerous_patterns(root: Path = ROOT) -> dict:
 def scan_hardcoded_secrets(root: Path = ROOT, allowlist: set[str] | None = None) -> dict:
     """مسح الملفات المتتبعة بحثاً عن بادئات أسرار صلبة (باستثناء fixtures الصريحة)."""
     allowed = SECRET_SCAN_ALLOWLIST if allowlist is None else allowlist
+    # `wt-*` are local worktrees: the same files, second copy, and their test
+    # fixtures are allowlisted under their own path. Scanning them reported a
+    # hardcoded-secret finding for a file this repository already allows.
     skip_dirs = {".git", "node_modules", ".next", "dist", "build", "coverage"}
     findings: list[dict] = []
 
     for p in sorted(root.rglob("*")):
-        if any(part in skip_dirs for part in p.parts):
+        if any(part in skip_dirs or part.startswith("wt-") for part in p.parts):
             continue
         if not p.is_file() or p.stat().st_size > 2_000_000:
             continue

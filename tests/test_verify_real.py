@@ -162,3 +162,29 @@ class VerifyRealNoSilentPassTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class VerifyRealWorktreeIsolationTests(unittest.TestCase):
+    """A local worktree is a second copy of this repo, not new content.
+
+    `wt-b3/` held the same allowlisted test fixture under another path, so the
+    secret scan reported a finding this repository had already cleared. The
+    scan must ignore worktrees — otherwise a developer with one checkout open
+    sees a gate that fails only on their machine.
+    """
+
+    def test_local_worktrees_are_not_scanned(self):
+        import tempfile
+        from pathlib import Path
+        import verify_real
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "clean.ts").write_text("export const a = 1;\n", encoding="utf-8")
+            worktree = root / "wt-b3" / "tests"
+            worktree.mkdir(parents=True)
+            (worktree / "fixture.ts").write_text(
+                'const token = "ghp_' + "a" * 36 + '";\n', encoding="utf-8"
+            )
+            result = verify_real.scan_hardcoded_secrets(root, allowlist=set())
+            self.assertTrue(result["ok"], f"worktree content must not be scanned: {result['findings']}")
