@@ -223,6 +223,16 @@ describe('vercelDeploy — تشخيص التوكن بلا كشف أسرار', ()
     expect(differs.teams.names).toEqual(['team-a']);
   });
 
+  it('يميّز توكن الفريق: مستخدم 200 + فرق 403 + مشاريع فارغة ⇒ يحتاج teamId', async () => {
+    const teamScoped = await diagnoseToken({
+      token: 't',
+      fetchImpl: fetchOf((url) =>
+        url.includes('/v2/teams') ? new Response('forbidden', { status: 403 }) : Response.json({ projects: [] })
+      ),
+    });
+    expect(teamScoped.looksLike).toBe('team-scoped-token-needs-team-id');
+  });
+
   it('لا يضمّن التوكن في نتيجة التشخيص', async () => {
     const result = await diagnoseToken({
       token: 'super-secret-token',
@@ -358,6 +368,34 @@ describe('vercelDeploy — الحلقة الكاملة بلا شبكة', () => {
     const result = await runDeploy({ sha: SHA, dryRun: false, pollMs: 0 }, deps(fetchImpl));
     expect(result).toEqual({ code: 1, reason: 'project-without-git-link' });
     expect(calls.some((c) => c.init?.method === 'POST')).toBe(false);
+  });
+
+  it('يمرر teamId إلى طلب الإنشاء (توكن مقيّد بفريق)', async () => {
+    const { fetchImpl, calls } = fakeVercel({
+      states: ['QUEUED', 'READY'],
+      servingFirst: OLD_SHA,
+      servingAfterReady: SHA,
+    });
+    const result = await runDeploy(
+      { sha: SHA, dryRun: false, pollMs: 0, teamId: 'team_ubevSn7SuqnPhhBKARvtDqtQ' },
+      deps(fetchImpl)
+    );
+    expect(result).toMatchObject({ code: 0, reason: 'serving' });
+    const post = calls.find((c) => c.init?.method === 'POST');
+    expect(String(post?.url)).toContain('teamId=team_ubevSn7SuqnPhhBKARvtDqtQ');
+    // ولا يُضاف المعامل إلى استدعاء الصحة العام.
+    expect(calls.filter((c) => c.url.includes('/api/health')).every((c) => !c.url.includes('teamId'))).toBe(true);
+  });
+
+  it('يحل المشروع من القائمة عندما يكون الاسم المباشر غير مرئي', async () => {
+    const { fetchImpl, calls } = fakeVercel({
+      states: ['QUEUED', 'READY'],
+      servingFirst: OLD_SHA,
+      servingAfterReady: SHA,
+    });
+    const result = await runDeploy({ sha: SHA, dryRun: false, pollMs: 0, teamId: 'team_x' }, deps(fetchImpl));
+    expect(result).toMatchObject({ code: 0, reason: 'serving' });
+    expect(calls.some((c) => c.url.includes('/v9/projects'))).toBe(true);
   });
 
   it('نفاد المهلة أثناء البناء ⇒ 2 مع المعرّف', async () => {
