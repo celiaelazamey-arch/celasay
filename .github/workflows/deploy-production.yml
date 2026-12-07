@@ -54,7 +54,15 @@ jobs:
           if [ "$DEPLOYED" = "true" ]; then
             echo "production is serving $GITHUB_SHA (reason=$REASON)"
           else
-            echo "::warning::no production deployment was made (reason=${REASON:-unknown}) — set secrets.VERCEL_TOKEN or fix the Vercel Git integration"
+            # السبب يذهب إلى ملخّص التشغيل المرئي، لا إلى سجل لا يُقرأ.
+            {
+              echo "### لم يُنفَّذ نشر إنتاجي"
+              echo ""
+              echo "\`reason=${REASON:-unknown}\` — راجع سجل الخطوة السابقة لسطر \`token diagnosis\`."
+              echo ""
+              echo "يلزم توكن Vercel بصلاحية \`read\` على المشاريع و\`deploy\` داخل الفريق الذي يملك المشروع."
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "::warning::no production deployment was made (reason=${REASON:-unknown}) — see the token diagnosis line in the deploy step log and the job summary"
           fi
 
       # لا نثق ببادئة SHA في الرد وحده: البوابة تعيد فحص عقد الصحة كاملاً.
