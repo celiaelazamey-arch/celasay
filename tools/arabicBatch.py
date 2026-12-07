@@ -15,6 +15,7 @@
 الاستخدام:
     python3 tools/arabicBatch.py client.txt --out client.clean.txt
     python3 tools/arabicBatch.py client.txt --sample 5      # بلا كتابة ملف
+    python3 tools/arabicBatch.py client.txt --out c.txt --report report.md
 """
 
 from __future__ import annotations
@@ -28,6 +29,17 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from arabic_normalizer import normalize_arabic, to_western_digits  # noqa: E402
 
 SAMPLE_ROWS = 20
+
+RULES = """- تطبيع الألف والهمزة إلى أ
+- حذف التشكيل والتطويل
+- تاء مربوطة وى/ي موحّدتان لمفتاح البحث
+- أرقام عربية-هندية (٠١٢…) إلى غربية (012…)
+- تقليص المسافات الزائدة وحذف الأطراف"""
+
+LIMITS = """- **لا يصحّح إملاءً ولا نحواً.** «انشاء» تبقى «انشاء»؛ التصحيح مهمة محرّر لا قاعدة.
+- **لا يترجم ولا يلخّص ولا يفهم المعنى.** عملية حرفية بحتة.
+- **لا ينادي الشبكة.** لا شيء يخرج من الجهاز.
+- **لا يُعيد ترتيب أسطر ولا يحذفها.** عدد الأسطر قبل = عدد الأسطر بعد."""
 
 
 def diff_kinds(original: str, cleaned: str) -> list[str]:
@@ -46,11 +58,64 @@ def diff_kinds(original: str, cleaned: str) -> list[str]:
     return kinds
 
 
-def run(src: Path, out: Path | None, sample: int) -> int:
+def build_report(src: Path, total: int, changed: int, causes: Counter[str],
+                 samples: list[tuple[int, str, str, list[str]]]) -> str:
+    """A delivery note a client can read without being taught the tool.
+
+    Deliberately carries no price, no scope and no promise of turnaround: those
+    belong in a message between two people, not in an artifact that gets
+    archived and quoted back later.
+    """
+    pct = (100.0 * changed / total) if total else 0.0
+    lines = [
+        f"# تقرير تطبيع نص عربي — {src.name}",
+        "",
+        "## الأرقام",
+        "",
+        "| | |",
+        "|---|---|",
+        f"| الأسطر المقروءة | {total} |",
+        f"| الأسطر التي تغيّرت | {changed} |",
+        f"| النسبة | {pct:.2f}% |",
+        f"| الأسطر التي لم تتغيّر | {total - changed} |",
+        "",
+        "## لماذا تغيّر كل سطر",
+        "",
+    ]
+    if causes:
+        lines += ["| السبب | عدد الأسطر |", "|---|---|"]
+        lines += [f"| {k} | {v} |" for k, v in causes.most_common()]
+    else:
+        lines.append("لا تغيير — الملف مطابق للقواعد مسبقًا.")
+    lines += ["", "## القواعد المطبَّقة", ""] + [RULES, ""]
+    if samples:
+        lines += ["## عيّنة قبل/بعد", "", "```"]
+        for number, before, after, kinds in samples:
+            lines.append(f"{number:>6}: {before}")
+            lines.append(f"        -> {after}   [{', '.join(kinds or ['letters'])}]")
+        lines += ["```", ""]
+    else:
+        lines += ["## عيّنة قبل/بعد", "", "لم تُرفق عيّنة (`--sample 0`) — الأسطر نفسها لم تُطبع.", ""]
+    lines += [
+        "## ما لا يفعله هذا التقرير",
+        "",
+        LIMITS,
+        "",
+        "## إعادة الإنتاج",
+        "",
+        "تشغيل الأداة على الملف نفسه يعطي المخرَج نفسه حرفًا بحرف، مهما تكرّر.",
+        "لا يوجد نموذج لغوي في المسار، ولا جزء عشوائي، ولا شبكة.",
+        "",
+    ]
+    return "\n".join(lines)
+
+
+def run(src: Path, out: Path | None, sample: int, report: Path | None = None) -> int:
     total = changed = 0
     causes: Counter[str] = Counter()
     shown = 0
     lines_out: list[str] = []
+    samples: list[tuple[int, str, str, list[str]]] = []
 
     with src.open(encoding="utf-8") as fh:
         for number, raw in enumerate(fh, start=1):
@@ -63,6 +128,8 @@ def run(src: Path, out: Path | None, sample: int) -> int:
             changed += 1
             kinds = diff_kinds(line, cleaned)
             causes.update(kinds or ["letters"])
+            if len(samples) < SAMPLE_ROWS:
+                samples.append((number, line, cleaned, kinds))
             if shown < sample:
                 shown += 1
                 print(f"  {number:>6}: {line!r}")
@@ -71,6 +138,12 @@ def run(src: Path, out: Path | None, sample: int) -> int:
     if out is not None:
         out.write_text("\n".join(lines_out) + "\n", encoding="utf-8")
 
+    if report is not None:
+        report.write_text(
+            build_report(src, total, changed, causes, samples if sample else []),
+            encoding="utf-8",
+        )
+
     pct = (100.0 * changed / total) if total else 0.0
     print()
     print(f"lines      : {total}")
@@ -78,6 +151,8 @@ def run(src: Path, out: Path | None, sample: int) -> int:
     if causes:
         print("causes     : " + ", ".join(f"{k}={v}" for k, v in causes.most_common()))
     print(f"output     : {out if out else '(not written)'}")
+    if report is not None:
+        print(f"report     : {report}")
     return 0
 
 
@@ -86,11 +161,13 @@ def main(argv: list[str]) -> int:
     ap.add_argument("source", type=Path)
     ap.add_argument("--out", type=Path, default=None)
     ap.add_argument("--sample", type=int, default=SAMPLE_ROWS)
+    ap.add_argument("--report", type=Path, default=None,
+                    help="write a delivery report (markdown) next to the output")
     args = ap.parse_args(argv)
     if not args.source.is_file():
         print(f"missing file: {args.source}", file=sys.stderr)
         return 2
-    return run(args.source, args.out, args.sample)
+    return run(args.source, args.out, args.sample, args.report)
 
 
 if __name__ == "__main__":

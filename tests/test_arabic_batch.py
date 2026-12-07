@@ -100,3 +100,77 @@ class ArabicBatchTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ReportTest(unittest.TestCase):
+    """The report is what the client keeps. It must be honest about limits, and
+    it must never quote a line the caller asked not to print."""
+
+    def test_report_is_written_and_carries_the_numbers(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp) / "in.txt"
+            src.write_text(SAMPLE, encoding="utf-8")
+            out, rep = Path(tmp) / "o.txt", Path(tmp) / "r.md"
+            subprocess.run(
+                [sys.executable, str(TOOL), str(src), "--out", str(out), "--report", str(rep)],
+                capture_output=True, text=True, check=True,
+            )
+            text = rep.read_text(encoding="utf-8")
+            self.assertIn("الأسطر المقروءة | 4", text)
+            self.assertIn("الأسطر التي تغيّرت | 3", text)
+            self.assertIn("75.00%", text)
+
+    def test_report_states_its_limits_instead_of_leaving_them_out(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp) / "in.txt"
+            src.write_text(SAMPLE, encoding="utf-8")
+            rep = Path(tmp) / "r.md"
+            subprocess.run(
+                [sys.executable, str(TOOL), str(src), "--report", str(rep)],
+                capture_output=True, text=True, check=True,
+            )
+            text = rep.read_text(encoding="utf-8")
+            # The three claims a buyer is most likely to over-read.
+            self.assertIn("لا يصحّح إملاءً", text)
+            self.assertIn("لا يترجم", text)
+            self.assertIn("لا ينادي الشبكة", text)
+
+    def test_report_keeps_client_lines_out_when_sample_is_zero(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp) / "in.txt"
+            secret = "سطرٌ سري للعميل"
+            src.write_text(secret + "\n", encoding="utf-8")
+            rep = Path(tmp) / "r.md"
+            subprocess.run(
+                [sys.executable, str(TOOL), str(src), "--sample", "0", "--report", str(rep)],
+                capture_output=True, text=True, check=True,
+            )
+            text = rep.read_text(encoding="utf-8")
+            self.assertNotIn("سري", text)
+            self.assertIn("لم تُرفق عيّنة", text)
+
+    def test_report_carries_no_price_scope_or_promise(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp) / "in.txt"
+            src.write_text(SAMPLE, encoding="utf-8")
+            rep = Path(tmp) / "r.md"
+            subprocess.run(
+                [sys.executable, str(TOOL), str(src), "--report", str(rep)],
+                capture_output=True, text=True, check=True,
+            )
+            text = rep.read_text(encoding="utf-8")
+            # A delivery note is archived and quoted back. Pricing in it would be
+            # an offer nobody reviewed; promises in it would be terms nobody signed.
+            for forbidden in ("ج.م", "$", "سعر", "ضمان", "خلال يوم", "SLA"):
+                self.assertNotIn(forbidden, text)
+
+    def test_no_report_flag_writes_no_report(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp) / "in.txt"
+            src.write_text(SAMPLE, encoding="utf-8")
+            out = Path(tmp) / "o.txt"
+            subprocess.run(
+                [sys.executable, str(TOOL), str(src), "--out", str(out)],
+                capture_output=True, text=True, check=True,
+            )
+            self.assertEqual(sorted(p.name for p in Path(tmp).iterdir()), ["in.txt", "o.txt"])
