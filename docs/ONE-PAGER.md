@@ -24,8 +24,8 @@
 
 | الإشارة | القيمة | الأمر / الدليل |
 |---|---|---|
-| اختبارات ناجحة | **944 / 944** في 75 ملفًا (+32 `node:test` +73 `unittest`) | `npm test` |
-| ترحيلات Postgres مطبَّقة حيًا ومختبرة على PGlite | **12** — الكل مطبَّق حيًا ولا معلّق (آخرها `response_cache` و`offline_queue` في 2026-12-07) | `tests/supabaseAtomic.test.ts` · `tools/evidence/real-verification-2026-12-06.json` |
+| اختبارات ناجحة | **1048 / 1048** في 81 ملفًا (+13 `node:test` +91 `unittest`) | `npm test` |
+| ترحيلات Postgres في الشجرة ومختبرة على PGlite | **13** — 12 مطبَّق حيًا، والثالث عشر `semantic_probe_samples` معلنّ في `pending_repo_migrations` ولم يُطبَّق بعد | `tests/supabaseAtomic.test.ts` · `tools/evidence/real-verification-2026-12-06.json` |
 | إعادة محاولة عبر الـ route الحقيقي بلا كتابة مكررة | مثبَتة (النقل محاكى) | `tests/claimRetryThroughRoute.test.ts` |
 | مسارات API محمية بالمصادقة | **29 / 29** (+6 مسارات مصادقة مستثناة صراحةً) | `tools/readinessScore.mjs` |
 | موصّلات بعقد `status` موحّد | **5 / 5** (GitHub · Google Drive · Notion · Linear · Dropbox) | `src/app/api/connectors/*/status/route.ts` |

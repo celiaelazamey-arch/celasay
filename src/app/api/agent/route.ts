@@ -18,6 +18,8 @@ import {
   type CachedResponse,
 } from '@/lib/responseCache';
 import { CACHE_SIMILARITY_THRESHOLD } from '@/lib/semanticMemory';
+import { maybeRecordProbe } from '@/lib/semanticProbeHook';
+import { resolveProbeEnv } from '@/lib/semanticProbe';
 import { recordCacheLookup } from '@/lib/agentMetrics';
 import {
   deriveIdempotencyKey,
@@ -636,13 +638,27 @@ export async function POST(req: NextRequest) {
     });
     const cacheEnv = cacheEligible ? resolveResponseCacheEnv() : null;
     const cacheHash = cacheEligible ? await buildPromptHash(prompt, modelId, lang) : '';
+    // قياس الطبقة الدلالية: صف ثانٍ من دالة المطابقة يُرجع الموجّه المطابق كي
+    // تُقاس الكلمات الفارقة. معطّل افتراضياً (ENABLE_SEMANTIC_PROBE=1 فقط)،
+    // وعند التعطيل لا يُضاف أي شيء على الطلب.
+    const probeEnabled = cacheEligible && resolveProbeEnv().enabled;
     if (cacheEligible) {
       const hit = await lookupCachedResponse(cacheEnv, {
         userId: auth.user.id,
         promptHash: cacheHash,
         prompt,
+        includeRunnerUp: probeEnabled,
       });
       if (hit) {
+        if (probeEnabled) {
+          // بعد الاختيار، وقبل الرد: لا يرمي، ولا يؤخّر أكثر من مهلته القصيرة.
+          void maybeRecordProbe(cacheEnv, auth.user.id, {
+            cacheEligible,
+            similarity: hit.similarity,
+            prompt,
+            matchedPrompt: hit.matchedPrompt ?? null,
+          });
+        }
         // قياس الإصابة قبل الرد: عدّاد في الذاكرة + Redis اختياري، لا يؤخّر الرد.
         recordCacheLookup(hit.similarity === 1 ? 'hit-exact' : 'hit-semantic');
         return withCookies(NextResponse.json(rehydratePayload(buildCachedResult(hit, lang), piiVault)));

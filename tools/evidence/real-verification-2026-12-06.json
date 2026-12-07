@@ -251,6 +251,30 @@
         "auth_exec": false,
         "public_exec": false,
         "service_exec": true
+      },
+      {
+        "name": "semantic_probe_rows_today",
+        "nargs": 0,
+        "status": "ملتزمة في الشجرة، غير مطبّقة حياً بعد",
+        "security_definer": false,
+        "search_path": "pg_catalog, public",
+        "anon_exec": false,
+        "auth_exec": false,
+        "public_exec": false,
+        "service_exec": null,
+        "service_exec_note": "المنح يحدث داخل الترحيل عند التطبيق؛ لم يُطبَّق حياً بعد فلا قياس حيّ لـ service_role."
+      },
+      {
+        "name": "purge_semantic_probe_samples",
+        "nargs": 1,
+        "status": "ملتزمة في الشجرة، غير مطبّقة حياً بعد",
+        "security_definer": false,
+        "search_path": "pg_catalog, public",
+        "anon_exec": false,
+        "auth_exec": false,
+        "public_exec": false,
+        "service_exec": null,
+        "service_exec_note": "غير مطبّقة حياً؛ التنفيذ سيُمنح لـ service_role فقط في الترحيل 20261212000000."
       }
     ],
     "anon_authenticated_table_or_seq_grants": 0,
@@ -288,8 +312,10 @@
       "response_cache": 0,
       "offline_agent_queue": 0
     },
-    "pending_repo_migrations": [],
-    "pending_repo_migrations_note": "مُحدَّث 2026-12-07: لا ترحيلات معلّقة. طُبّق الترحيل الحادي عشر 20261210000000_response_cache.sql (pgvector: vector(128) + فهرس HNSW + match_response_cache بعتبة 0.92) والثاني عشر 20261211000000_offline_queue.sql (offline_agent_queue + claim_offline_jobs + requeue_stale_offline_jobs) على المشروع الحي، وسُجّل الإصداران في سجل الترحيلات. طريقة الربط عند إعادة التطبيق من طرف ثالث: supabase link --project-ref <ref> قبل db push — وإلا يستهدف CLI قاعدة Docker المحلية (Target: local stack) ويوهم بالنجاح دون لمس السحابة.",
+    "pending_repo_migrations": [
+      "20261212000000_semantic_probe_samples.sql"
+    ],
+    "pending_repo_migrations_note": "مُحدَّث 2026-12-07 (مساءً): الترحيل الثالث عشر 20261212000000_semantic_probe_samples.sql (عينات قياس الكاش الدلالي: أرقام وبصمات فقط، بلا نصوص ولا معرّف مستخدم؛ RLS مفعّل وصفر سياسات؛ عرض semantic_probe_daily + دالة purge_semantic_probe_samples باحتفاظ 30 يوماً) **مُلتَزم في الشجرة ولم يُطبَّق على المشروع الحي بعد** — يحتاج تطبيقاً يدوياً من المالك عبر Supabase ثم تحديث هذا الملف. الجدول والفهارس والدالة والقيود والعرض مُختبرة على PGlite في tests/semanticProbeSql.test.ts. حتى التطبيق، العدّ الحيّ يبقى 12/13 على هذا البند وحده — وهذا ما يجب أن يظهر، لا أن يُخفى.",
     "retention_live": {
       "functions": [
         "purge_expired_data(int, int)",

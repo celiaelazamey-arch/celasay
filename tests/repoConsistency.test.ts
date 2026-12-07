@@ -393,8 +393,20 @@ describe('documentation matches the real suite', () => {
     const migrations = execFileSync('sh', ['-c', 'ls supabase/migrations/*.sql | wc -l'], {
       encoding: 'utf8',
     }).trim();
-    expect(readme).toContain('اثنا عشر ملف ترحيل');
-    expect(Number(migrations)).toBe(12);
+    // العدّ مقروء من الشجرة: كان `12` ثابتاً، فأي ترحيل جديد كان يُسقط الحارس
+    // بلا سبب حقيقي (أو يمرّ إن تغيّر التوثيق وحده).
+    // الملّك: العدد الرقمي في README يجب أن يطابق الشجرة؛ والصيغة اللفظية تُقرأ
+    // من الرقم لا تُثبَّت يدوياً. كان `12` ثابتاً فيُسقط الحارس عند أول ترحيل.
+    const WORDS: Record<number, string> = {
+      12: 'اثنا عشر',
+      13: 'ثلاثة عشر',
+      14: 'أربعة عشر',
+      15: 'خمسة عشر',
+    };
+    const n = Number(migrations);
+    expect(WORDS[n], `add the Arabic word for ${n} before adding a migration`).toBeTruthy();
+    expect(readme).toContain(`${WORDS[n]} ملف ترحيل`);
+    expect(readme).toContain('supabase/migrations');
   });
 
   it('one-pager quotes a measured number, and never a number we know is stale', () => {
@@ -789,9 +801,15 @@ describe('evidence package matches the migration tree', () => {
   };
   const live = evidence.supabase_live;
 
-  it('declares every repo migration as applied and nothing pending', () => {
-    expect(live.applied_repo_migrations).toBe(repoMigrations.length);
-    expect(live.pending_repo_migrations).toEqual([]);
+  it('declares every pending repo migration by name — nothing applied is invented', () => {
+    // القاعدة: المطبّق حياً + المعلن بالاسم = الشجرة كاملة. لا يجوز أن يظهر
+    // عدد أكبر من الشجرة، ولا ترحيل جديد يمرّ بلا إعلان.
+    expect(live.applied_repo_migrations + live.pending_repo_migrations.length).toBe(
+      repoMigrations.length
+    );
+    for (const name of live.pending_repo_migrations) {
+      expect(repoMigrations, `${name} must exist in the tree`).toContain(name);
+    }
   });
 
   it('lists the migrated tables as deny-by-default (RLS on, zero policies)', () => {

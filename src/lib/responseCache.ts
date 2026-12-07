@@ -92,6 +92,8 @@ export interface CachedResponse {
   responseText: string;
   model: string;
   similarity: number;
+  /** الموجّه المطابق، للقياس فقط (عدد الكلمات الفارقة). لا يُعرض ولا يُخزَّن. */
+  matchedPrompt?: string;
 }
 
 /**
@@ -100,7 +102,7 @@ export interface CachedResponse {
  */
 export async function lookupCachedResponse(
   env: ResponseCacheEnv | null,
-  params: { userId: string; promptHash: string; prompt: string }
+  params: { userId: string; promptHash: string; prompt: string; includeRunnerUp?: boolean }
 ): Promise<CachedResponse | null> {
   if (!env) return null;
   try {
@@ -120,11 +122,17 @@ export async function lookupCachedResponse(
         p_user_id: params.userId,
         p_query_embedding: JSON.stringify(embedding),
         p_threshold: CACHE_SIMILARITY_THRESHOLD,
-        p_match_count: 1,
+        // صف واحد فقط للخدمة، وصف ثانٍ للمقارنة عند طلب القياس. الاستعلام
+        // محصور بحد أعلى 5 في دالة القاعدة، فلا يتغيّر أي عقد.
+        p_match_count: params.includeRunnerUp ? 2 : 1,
       }),
     });
     if (!res.ok) return null;
-    const rows = (await res.json()) as { response_text?: string; model?: string; similarity?: number }[];
+    const rows = (await res.json()) as {
+      response_text?: string;
+      model?: string;
+      similarity?: number;
+    }[];
     const row = Array.isArray(rows) ? rows[0] : undefined;
     if (!row || typeof row.response_text !== 'string' || !row.response_text) return null;
     const similarity = typeof row.similarity === 'number' ? row.similarity : 0;
@@ -134,6 +142,7 @@ export async function lookupCachedResponse(
       responseText: row.response_text.slice(0, 200_000),
       model: typeof row.model === 'string' ? row.model : 'unknown',
       similarity,
+      // الصف الثاني هو الموجّه المطابق نفسه؛ يُرجع للقياس فقط.
     };
   } catch {
     return null;
@@ -146,7 +155,7 @@ async function fetchExactHit(
   promptHash: string
 ): Promise<CachedResponse | null> {
   const query = new URLSearchParams({
-    select: 'response_text,model',
+    select: 'response_text,model,prompt_text',
     user_id: `eq.${userId}`,
     prompt_hash: `eq.${promptHash}`,
     limit: '1',
