@@ -202,6 +202,10 @@ describe('runAgentLoop — حلقة الوكيل (المرحلة 1)', () => {
   });
 
   it('بلا هدف (no api key) يعيد null كالعقد السابق', async () => {
+    // CI يمرر مفاتيح بيئة (OPENAI_API_KEY) تلقائياً — نعزل الاختبار منها.
+    vi.stubEnv('OPENAI_API_KEY', '');
+    vi.stubEnv('GEMINI_API_KEY', '');
+    vi.stubEnv('OPENROUTER_API_KEY', '');
     const result = await runAgentLoop('اختبار', 'ar', { provider: 'openai', apiKey: '', baseUrl: '', customModel: '' }, []);
     expect(result).toBeNull();
   });
