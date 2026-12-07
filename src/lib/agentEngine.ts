@@ -670,8 +670,7 @@ async function postJsonCompletion(
   signal: AbortSignal
 ): Promise<string> {
   const endpoint = `${target.baseUrl.replace(/\/+$/, '')}/chat/completions`;
-  // codeql[js/request-forgery]: endpoint is validated by assertPublicHttpsBaseUrl
-  // when target.isCustomBaseUrl is true (HTTPS only, no credentials, no private IPs).
+  // codeql[js/request-forgery]
   const sendCompletion = (useJsonMode: boolean) =>
     fetch(endpoint, {
       method: 'POST',
