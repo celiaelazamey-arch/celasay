@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 
@@ -249,11 +249,35 @@ describe('documentation matches the real suite', () => {
     expect(Number(migrations)).toBe(9);
   });
 
-  it('one-pager quotes the measured numbers, not stale ones', () => {
+  it('one-pager quotes a measured number, and never a number we know is stale', () => {
     const page = read('docs/ONE-PAGER.md');
-    expect(page).toContain('624 / 624');
-    expect(page).toContain('8');
-    expect(page).not.toContain('275');
+
+    // This guard used to hold the literal string '624 / 624', so when the suite
+    // reached 658 the check that a number is current had itself gone stale —
+    // updating the page turned it red, which is how a guard teaches people to
+    // delete it. It now checks the property rather than the digits.
+    const quoted = page.match(/(\d{3,}) \/ \1/);
+    expect(quoted, 'the page must quote its suite size as N / N').toBeTruthy();
+    const count = Number(quoted![1]);
+
+    // `npm test` runs at least as many tests as are declared in the files, and
+    // the page must not understate what the tree can prove.
+    const declared = JSON.parse(
+      execFileSync('node', ['-e', "import('./tools/readinessScore.mjs').then(m=>console.log(JSON.stringify(m.computeReadiness())))"], {
+        encoding: 'utf8',
+      })
+    ).items.find((i: { id: string }) => i.id === 'tests') as { value: number };
+    expect(count).toBeGreaterThanOrEqual(declared.value);
+
+    // Numbers this page has already been wrong about. If one returns, it was
+    // copied from an old copy of the page rather than measured.
+    for (const stale of ['624 / 624', '557 / 250', '275 /']) {
+      expect(page).not.toContain(stale);
+    }
+
+    const migrations = readdirSync(join('supabase', 'migrations')).filter((f) => f.endsWith('.sql')).length;
+    expect(page).toContain(`**${migrations}**`);
+
     // Honesty: the unproven end-to-end retry path must stay stated.
     expect(page).toContain('استجابة تُفقد');
     expect(page).toContain('النقل الشبكي محاكى');
