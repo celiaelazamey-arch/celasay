@@ -189,8 +189,14 @@ SECTIONS: list[Section] = [
              [P(".github/workflows/sentinel.yml", r"cron"),
               P("tools/sentinelNotify.mjs", r"payloadLooksSecretFree"),
               P("tools/postDeployVerify.mjs")]),
-        Item("وضع غير متصل: طابور مهام", "P1", MISSING,
-             "عند انقطاع السحابة يستمر العمل محلياً بصدق، لكن لا يوجد طابور مهام يُستأنف عند عودة الاتصال.", []),
+        Item("وضع غير متصل: طابور مهام", "P1", OK,
+             "طابور مهام مؤجلة على Supabase: جدول offline_agent_queue بحالات queued/processing/completed/failed، وسحب ذرّي claim_offline_jobs (for update skip locked، مهام مستنفدة تُوسم failed) وإعادة المهام المعلّقة. عند نفاد الحصة (429) أو انقطاع الشبكة يحفظ /api/agent الطلب ويرد 202 مع jobId ومعرف تكرار مشتقّ من المحتوى يمنع التكرار، ويُصرَّف عبر /api/agent/queue/drain المحمي بمفتاح Cron أو بهوية المستخدم (مهامه فقط). لا تُخزَّن مفاتيح API ولا أي طلب فيه PII؛ سقف 3 محاولات ودفعة ≤5 احتراماً لمهلة Vercel.",
+             [P("supabase/migrations/20261211000000_offline_queue.sql", r"claim_offline_jobs"),
+              P("supabase/migrations/20261211000000_offline_queue.sql", r"for update skip locked"),
+              P("src/lib/offlineQueue.ts", r"enqueueOfflineJob"),
+              P("src/app/api/agent/queue/drain/route.ts", r"drainOfflineQueue"),
+              P("src/app/api/agent/route.ts", r"queueOnQuotaExhausted"),
+              P("tests/offlineQueueRoute.test.ts", r"202")]),
         Item("تعدد المستأجرين وعزل البيانات", "P3", OK,
              "عزل لكل user_id: RLS مرفوض افتراضياً (صفر سياسات عامة)، كتابات عبر service_role بمعاملة تفحص الملكية، حدود معدل لكل مستخدم، وحذف كامل بـ purge_user_data.",
              [P("supabase/migrations/20261203000001_add_user_id_auth.sql"),
@@ -398,8 +404,8 @@ def main() -> int:
     lines.append("")
     lines.append("### قراءة سريعة")
     lines.append("- **نقاط القوة (✅):** مخرجات JSON مقيّدة مع تحقق، إخفاء PII قبل النماذج مع استعادة محلية (piiGuard)، كاشف حلقات ببصمة canonical، خزنة اعتماد OAuth بصلاحيات ضيقة، دفاع حقن تعليمات متعدد الطبقات، حدود موارد صارمة، مترجم نية عربي حتمي، مهارات خلوية مُصدَّرة، ذاكرة قصيرة/طويلة/ملفات، مزامنة أجهزة، مراقبة استباقية Sentinel، اختبارات ذهبية، تصنيف فشل، عزل مستأجرين، سجل قرار مقروء.")
-    lines.append("- **الفجوات الحرجة (❌ P1):** تحكم المتصفح عبر DOM، وطابور الوضع غير المتصل — بندان فقط بعد إغلاق التحميل الكسول، ودورة التحقق/التصحيح، والذاكرة الدلالية.")
-    lines.append("- **أكبر خطوة تالية:** تطبيق الترحيل الحادي عشر حيًا (pgvector) وقياس نسبة إصابة الكاش فعلياً، ثم طابور الوضع غير المتصل (P1) لأنه لا يحتاج متصفحاً ولا بنية جديدة.")
+    lines.append("- **الفجوات الحرجة (❌ P1):** بند واحد فقط — تحكم المتصفح عبر DOM/accessibility tree (الوحيد غير المناسب لبيئة Serverless بلا متصفح طرفي).")
+    lines.append("- **أكبر خطوة تالية:** تطبيق الترحيلين 11 و12 حيًا (pgvector + طابور المهام) وجدولة معالج التصريف في Cron، ثم قياس نسبة إصابة الكاش ونسبة استئناف المهام فعلياً.")
 
     report = "\n".join(lines) + "\n"
 

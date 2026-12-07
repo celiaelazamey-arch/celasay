@@ -1,4 +1,5 @@
 import { buildHeaders } from '@/app/api/supabase/route';
+import { resolveServiceEnv } from '@/lib/supabaseServiceEnv';
 import {
   CACHE_SIMILARITY_THRESHOLD,
   computeLocalEmbedding,
@@ -29,10 +30,7 @@ export interface ResponseCacheEnv {
 export function resolveResponseCacheEnv(
   env: Record<string, string | undefined> = process.env
 ): ResponseCacheEnv | null {
-  const url = (env.NEXT_PUBLIC_SUPABASE_URL || env.SUPABASE_URL || '').trim().replace(/\/+$/, '');
-  const serviceKey = (env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
-  if (!url || !serviceKey) return null;
-  return { url, serviceKey };
+  return resolveServiceEnv(env);
 }
 
 /**
