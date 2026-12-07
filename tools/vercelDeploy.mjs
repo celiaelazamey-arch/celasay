@@ -83,6 +83,55 @@ export function parseDeployment(json) {
   };
 }
 
+/**
+ * يحلّ المشروع من التوكن بلا افتراض نطاق: يجرب الاسم مباشرة، ثم قائمة
+ * المشاريع (مع teamId إن مُرِّر) ويطابق الاسم بدقة، ثم يطابق البادئة.
+ * يعيد أسماء المشاريع المتاحة عند الفشل — أسماء لا أسرار — حتى يظهر السبب
+ * في تعليق الـworkflow بدل تخمين أعمى.
+ * @param {{ token: string, name: string, teamId?: string, fetchImpl: typeof fetch }} opts
+ * @returns {Promise<{ ok: boolean, reason: string, projectId: string, repoId: string, teamId: string, available?: string[] }>}
+ */
+export async function resolveProject(opts) {
+  const { token, name, fetchImpl } = opts;
+  const teamQuery = opts.teamId ? `?teamId=${encodeURIComponent(opts.teamId)}` : '';
+  const direct = await fetchImpl(`${API}/v9/projects/${encodeURIComponent(name)}${teamQuery}`, {
+    headers: authHeaders(token),
+  });
+  if (direct.ok) {
+    const project = await direct.json().catch(() => null);
+    const link = readProjectLink(project);
+    const teamId =
+      (project && typeof project.accountId === 'string' && project.accountId) || opts.teamId || '';
+    return {
+      ok: link.ok,
+      reason: link.ok ? 'direct' : link.reason,
+      projectId: (project && typeof project.id === 'string' && project.id) || '',
+      repoId: link.repoId,
+      teamId,
+    };
+  }
+
+  // الاسم المباشر فشل (404/403 لسبب نطاق). نقرأ القائمة ونطابق بأنفسنا.
+  const listQuery = `?limit=100${opts.teamId ? `&teamId=${encodeURIComponent(opts.teamId)}` : ''}`;
+  const listed = await fetchImpl(`${API}/v9/projects${listQuery}`, { headers: authHeaders(token) });
+  if (!listed.ok) return { ok: false, reason: `project-list-http-${listed.status}`, projectId: '', repoId: '', teamId: '' };
+  const body = await listed.json().catch(() => null);
+  const projects = Array.isArray(body?.projects) ? body.projects : [];
+  const available = projects.map((p) => String(p?.name ?? '')).filter(Boolean);
+  const exact = projects.find((p) => p?.name === name) ?? projects.find((p) => String(p?.name ?? '').startsWith(name));
+  if (!exact) return { ok: false, reason: 'project-not-found', projectId: '', repoId: '', teamId: '', available };
+
+  const link = readProjectLink(exact);
+  return {
+    ok: link.ok,
+    reason: link.ok ? 'via-list' : link.reason,
+    projectId: typeof exact.id === 'string' ? exact.id : '',
+    repoId: link.repoId,
+    teamId: typeof exact.accountId === 'string' ? exact.accountId : opts.teamId ?? '',
+    available,
+  };
+}
+
 /** الحالات النهائية التي تعني «لا مزيد من الانتظار». */
 export const TERMINAL_STATES = ['READY', 'ERROR', 'CANCELED'];
 
@@ -121,6 +170,7 @@ function parseArgs(argv) {
     pollMs: DEFAULT_POLL_MS,
     waitMs: 0,
     branch: 'main',
+    teamId: '',
   };
   for (let i = 0; i < argv.length; i += 1) {
     if (argv[i] === '--sha') args.sha = (argv[++i] ?? '').trim();
@@ -128,6 +178,7 @@ function parseArgs(argv) {
     else if (argv[i] === '--project') args.project = (argv[++i] ?? PROJECT).trim();
     else if (argv[i] === '--wait-ms') args.waitMs = Number(argv[++i] ?? 0) || 0;
     else if (argv[i] === '--branch') args.branch = (argv[++i] ?? 'main').trim();
+    else if (argv[i] === '--team') args.teamId = (argv[++i] ?? '').trim();
   }
   return args;
 }
@@ -172,25 +223,26 @@ export async function runDeploy(args, deps = {}) {
     await sleep(Math.min(args.pollMs ?? DEFAULT_POLL_MS, Math.max(0, waitUntil - now())));
   }
 
-  // repoId إلزامي: يُقرأ من المشروع نفسه، لا من ثابت في الشيفرة.
+  // repoId إلزامي: يُقرأ من المشروع نفسه، لا من ثابت في الشيفرة. والاسم وحده
+  // لا يكفي — قد يكون المشروع في نطاق فريق لا يُحلّ بالاسم المجرد.
   const projectName = args.project ?? PROJECT;
-  const projectRes = await fetchImpl(`${API}/v9/projects/${encodeURIComponent(projectName)}`, {
-    headers: authHeaders(token),
-  });
-  if (!projectRes.ok) {
-    log(`project lookup failed: HTTP ${projectRes.status}`);
-    return { code: 1, reason: `project-http-${projectRes.status}` };
+  const teamId = args.teamId ?? process.env.VERCEL_TEAM_ID ?? '';
+  const target = await resolveProject({ token, name: projectName, teamId, fetchImpl });
+  if (!target.ok) {
+    const names = (target.available ?? []).join(',') || 'none';
+    log(`project resolution failed: ${target.reason} (available: ${names})`);
+    return { code: 1, reason: target.reason === 'project-not-found' ? `project-not-found:[${names}]` : target.reason };
   }
-  const link = readProjectLink(await projectRes.json().catch(() => null));
-  if (!link.ok) {
-    log(`project ${projectName} is not linked to a GitHub repo (${link.reason})`);
-    return { code: 1, reason: link.reason };
-  }
+  log(`project resolved (${target.reason}) id=${target.projectId || 'n/a'} team=${target.teamId || 'n/a'}`);
 
-  const created = await fetchImpl(`${API}/v13/deployments?forceNew=1`, {
+  const teamQuery = target.teamId ? `&teamId=${encodeURIComponent(target.teamId)}` : '';
+  const created = await fetchImpl(`${API}/v13/deployments?forceNew=1${teamQuery}`, {
     method: 'POST',
     headers: authHeaders(token),
-    body: JSON.stringify({ ...deployBody(args.sha, link.repoId, args.branch ?? 'main'), project: projectName }),
+    body: JSON.stringify({
+      ...deployBody(args.sha, target.repoId, args.branch ?? 'main'),
+      project: target.projectId || projectName,
+    }),
   });
   if (!created.ok) {
     const text = (await created.text().catch(() => '')).slice(0, 300);
