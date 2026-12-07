@@ -24,8 +24,8 @@
 
 | الإشارة | القيمة | الأمر / الدليل |
 |---|---|---|
-| اختبارات ناجحة | **624 / 624** في 52 ملفًا (+11 `node:test` +41 `unittest`) | `npm test` |
-| ترحيلات Postgres مختبرة على PGlite | **8** (تشمل idempotency للـ `claim`) | `tests/supabaseAtomic.test.ts` · `tests/claimIdempotency.test.ts` |
+| اختبارات ناجحة | **658 / 658** في 54 ملفًا (+20 `node:test` +41 `unittest`) | `npm test` |
+| ترحيلات Postgres مختبرة على PGlite | **9** (تشمل idempotency للـ `claim`) | `tests/supabaseAtomic.test.ts` · `tests/claimIdempotency.test.ts` |
 | إعادة محاولة عبر الـ route الحقيقي بلا كتابة مكررة | مثبَتة (النقل محاكى) | `tests/claimRetryThroughRoute.test.ts` |
 | مسارات API محمية بالمصادقة | **27 / 27** (+6 مسارات مصادقة مستثناة صراحةً) | `tools/readinessScore.mjs` |
 | موصّلات بعقد `status` موحّد | **5 / 5** (GitHub · Google Drive · Notion · Linear · Dropbox) | `src/app/api/connectors/*/status/route.ts` |
@@ -34,7 +34,7 @@
 | جاهزية مُولَّدة ومحمية بـ `git diff --exit-code` | **8 / 8** | `docs/PROOF-OF-READINESS.md` |
 | حدود معلنة صراحةً | **3** | `docs/real-verification-2026-12-05.md` §9 |
 
-الحجم: ~14.7 ألف سطر في `src/`، ~6.2 ألف سطر اختبارات.
+الحجم: ~16.3 ألف سطر في `src/`، ~12.7 ألف سطر اختبارات.
 
 ## 4. كيف يبدو النظام في العمل اليومي
 
