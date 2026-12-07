@@ -182,6 +182,20 @@ describe('Actions quota hygiene', () => {
     expect(src).toContain('security-events: write');
   });
 
+  it('the agent review has zero executable P1 gaps and marks the browser item ➖', () => {
+    const doc = read('docs/AGENT-SYSTEM-REVIEW-2027.md');
+    expect(doc).toContain('الناقص P1 قابل للتنفيذ: 0');
+    // البند المعماري الوحيد موسوم ➖ (غير مطلوب) لا ❌ (فجوة):
+    const row = doc.split('\n').find((line) => line.includes('تحكم بالمتصفح عبر DOM'));
+    expect(row, 'the browser-control row must exist').toBeTruthy();
+    expect(row!.startsWith('| تحكم بالمتصفح عبر DOM / accessibility tree | ➖')).toBe(true);
+    // وسبب القرار مكتوب في نفس الصف، لا مجرد رمز:
+    expect(row).toContain('Serverless');
+    expect(row).toContain('Same-Origin Policy');
+    // ولا يجوز أن يعود البند فجوة P1 صامتة:
+    expect(doc).not.toContain('| تحكم بالمتصفح عبر DOM / accessibility tree | ❌ | P1');
+  });
+
   it('CodeQL ignores exactly one path and never disables a query', () => {
     const wf = read('.github/workflows/codeql.yml');
     expect(wf).toContain('config-file: ./.github/codeql/codeql-config.yml');

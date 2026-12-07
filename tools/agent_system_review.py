@@ -29,6 +29,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 
 OK, PARTIAL, MISSING = "✅", "🟡", "❌"
+# ➖: غير مطلوب في هذه البيئة بقرار معماري موثَّق (لا فجوة قابلة للتنفيذ).
+NOT_REQUIRED = "➖"
 
 
 @dataclass
@@ -109,8 +111,21 @@ SECTIONS: list[Section] = [
               P("docs/mcp-security-guidelines.md", r"MCP")]),
         Item("تحكم بالشاشة (رؤية، نقر، كتابة)", "P3", MISSING,
              "غير موجود (مؤجَّل P3 بوعي).", []),
-        Item("تحكم بالمتصفح عبر DOM / accessibility tree", "P1", MISSING,
-             "Playwright موجود لاختبارات e2e للتطبيق نفسه فقط — لا يوجد تحكم وكيل بمتصفح.", []),
+        # قرار معماري موثَّق (2026-12-07): البند ➖ لا ❌ — ليس نقصاً قابلاً للتنفيذ.
+        # 1) بيئة الخادم: Vercel Serverless (مهلة 60s وسقف حجم حزمة) لا تشغّل
+        #    Chromium/Playwright بلا خدمة متصفح خارجية مدفوعة (Browserless وأمثالها)
+        #    ⟵ يكسر قيد $0 الذي يحكم المستودع كله.
+        # 2) جسر المتصفح (Client-Side Bridge): تشغيل التحكم في متصفح المستخدم نفسه
+        #    يصطدم بـ Same-Origin Policy/CORS — لا يمكن قراءة DOM موقع خارجي أو
+        #    التحكم به إلا بإضافة متصفح (Chrome Extension) ذات صلاحيات واسعة،
+        #    وهي مشروع منفصل عن التطبيق لا بند داخله.
+        # 3) لا بديل مجاني صادق: Playwright الموجود في المستودع يخدم e2e للتطبيق
+        #    نفسه فقط، واستخدامه كوكيل مكاناً تسويقاً بلا تنفيذ.
+        # إعادة التقييم: تصبح قابلة للتنفيذ عند تغيّر أحد شرطين — مزوّد متصفح
+        # مجاني/مفتوح يخدم Serverless، أو تحوّل المنتج إلى إضافة متصفح.
+        Item("تحكم بالمتصفح عبر DOM / accessibility tree", "P1", NOT_REQUIRED,
+             "غير مطلوب معمارياً تحت قيد $0 + Serverless: تشغيل Chromium في Vercel يتطلب خدمة متصفح مدفوعة، وجسر المتصفح يصطدم بـ Same-Origin Policy/CORS ويستلزم إضافة متصفح كاملة كمنتج منفصل. Playwright في المستودع مخصص لاختبارات e2e للتطبيق نفسه فقط. يُعاد التقييم إذا توفّر مزوّد متصفح مجاني متوافق مع Serverless أو تحوّل المنتج إلى إضافة متصفح.",
+             []),
         Item("تحميل الأدوات عند الحاجة (lazy)", "P1", OK,
              "فهرس أدوات خفيف (اسم + وصف سطر واحد) في System Prompt، وأداة inspect_tool تجلب JSON Schema الكاملة للمعاملات عند الطلب وتُحقن في سياق الخطوات التالية، مع كاش داخل الدورة يمنع إعادة الجلب ولا يتسرّب بين الطلبات — توفير ~43% من حجم الـ Prompt الأولي (2042 مقابل 3589 حرفاً).",
              [P("src/lib/agentEngine.ts", r"inspect_tool"),
@@ -353,8 +368,9 @@ def main() -> int:
     args = ap.parse_args()
 
     warnings: list[str] = []
-    counts = {OK: 0, PARTIAL: 0, MISSING: 0}
+    counts = {OK: 0, PARTIAL: 0, MISSING: 0, NOT_REQUIRED: 0}
     p1_missing: list[str] = []
+    deferred: list[str] = []
     total = 0
 
     lines: list[str] = []
@@ -381,11 +397,18 @@ def main() -> int:
                 if failures:
                     status = MISSING
                     warnings.append(f"⛔ {item.name}: أُسقط إلى ❌ — " + "؛ ".join(failures))
+            elif status == NOT_REQUIRED:
+                if item.probes:
+                    warnings.append(
+                        f"⚠️ {item.name}: موسوم ➖ (غير مطلوب) لكن له مجسّات دليل — أزل المجسّات أو أعد التصنيف."
+                    )
             elif item.probes:  # بند «غير موجود» وُضعت له مجسّات كشف مفاجئ
                 hits = [p for p in item.probes if run_probe(p) is None]
                 if hits:
                     warnings.append(f"⚠️ {item.name}: موسوم ❌ لكن وُجد دليل محتمل — راجع يدوياً.")
             counts[status] += 1
+            if status == NOT_REQUIRED:
+                deferred.append(item.name)
             if status == MISSING and item.priority == "P1":
                 p1_missing.append(item.name)
             evidence = ""
@@ -400,11 +423,18 @@ def main() -> int:
     lines.append(f"- الموجود: {counts[OK]}")
     lines.append(f"- الجزئي: {counts[PARTIAL]}")
     lines.append(f"- غير الموجود: {counts[MISSING]}")
-    lines.append(f"- الناقص P1: {len(p1_missing)}" + (f" ({'، '.join(p1_missing)})" if p1_missing else ""))
+    lines.append(
+        f"- غير مطلوب بقرار معماري: {counts[NOT_REQUIRED]}"
+        + (f" ({'، '.join(deferred)})" if deferred else "")
+    )
+    lines.append(
+        f"- الناقص P1 قابل للتنفيذ: {len(p1_missing)}"
+        + (f" ({'، '.join(p1_missing)})" if p1_missing else " — صفر")
+    )
     lines.append("")
     lines.append("### قراءة سريعة")
     lines.append("- **نقاط القوة (✅):** مخرجات JSON مقيّدة مع تحقق، إخفاء PII قبل النماذج مع استعادة محلية (piiGuard)، كاشف حلقات ببصمة canonical، خزنة اعتماد OAuth بصلاحيات ضيقة، دفاع حقن تعليمات متعدد الطبقات، حدود موارد صارمة، مترجم نية عربي حتمي، مهارات خلوية مُصدَّرة، ذاكرة قصيرة/طويلة/ملفات، مزامنة أجهزة، مراقبة استباقية Sentinel، اختبارات ذهبية، تصنيف فشل، عزل مستأجرين، سجل قرار مقروء.")
-    lines.append("- **الفجوات الحرجة (❌ P1):** بند واحد فقط — تحكم المتصفح عبر DOM/accessibility tree (الوحيد غير المناسب لبيئة Serverless بلا متصفح طرفي).")
+    lines.append("- **الفجوات الحرجة (❌ P1):** لا شيء — صفر فجوة P1 قابلة للتنفيذ في بيئة Serverless تحت قيد $0 (البند المعماري الوحيد موسوم ➖ مع سبب صريح).")
     lines.append("- **أكبر خطوة تالية:** تطبيق الترحيلين 11 و12 حيًا (pgvector + طابور المهام) وجدولة معالج التصريف في Cron، ثم قياس نسبة إصابة الكاش ونسبة استئناف المهام فعلياً.")
 
     report = "\n".join(lines) + "\n"
@@ -412,7 +442,10 @@ def main() -> int:
     for w in warnings:
         print(w, file=sys.stderr)
 
-    print(f"المكونات: {total} | ✅ {counts[OK]} | 🟡 {counts[PARTIAL]} | ❌ {counts[MISSING]} | ناقص P1: {len(p1_missing)}")
+    print(
+        f"المكونات: {total} | ✅ {counts[OK]} | 🟡 {counts[PARTIAL]} | ❌ {counts[MISSING]} | "
+        f"➖ {counts[NOT_REQUIRED]} | ناقص P1 قابل للتنفيذ: {len(p1_missing)}"
+    )
 
     if total != 58:
         print(f"⛔ عدد المكونات {total} ≠ 58 — القائمة انحرفت عن المرجع!", file=sys.stderr)
