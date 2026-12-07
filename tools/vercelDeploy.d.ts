@@ -25,6 +25,7 @@ export declare function resolveProject(opts: {
   token: string;
   name: string;
   teamId?: string;
+  teamSlug?: string;
   fetchImpl: typeof fetch;
 }): Promise<{
   ok: boolean;

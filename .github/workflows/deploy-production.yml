@@ -41,9 +41,11 @@ jobs:
         id: deploy
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-          # معرّف الفريق ليس سراً (يظهر في روابط لوحة Vercel). توكن Vercel
-          # المقيّد بفريق لا يرى شيئاً بلا هذا المعامل.
-          VERCEL_TEAM_ID: team_ubevSn7SuqnPhhBKARvtDqtQ
+          # الـslug هو ما يظهر في رابط لوحة المشروع (src/lib/vercelStatus.ts).
+          # توكن Vercel المقيّد بفريق لا يرى شيئاً بلا نطاق صريح. ويُقبل
+          # أيضاً team_… عبر VERCEL_TEAM_ID إن كان الفريق معروفاً.
+          VERCEL_TEAM_ID: httpsgithubcomceliaelazamey-archcelapro2
+          VERCEL_PROJECT_ID: prj_UDgGto9dV7Fmfv3qNt3V0sbTCwVR
           TARGET_SHA: ${{ github.sha }}
         run: node tools/vercelDeploy.mjs --sha "$TARGET_SHA" --wait-ms 300000
 

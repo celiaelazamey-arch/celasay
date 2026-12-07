@@ -84,52 +84,74 @@ export function parseDeployment(json) {
 }
 
 /**
- * يحلّ المشروع من التوكن بلا افتراض نطاق: يجرب الاسم مباشرة، ثم قائمة
- * المشاريع (مع teamId إن مُرِّر) ويطابق الاسم بدقة، ثم يطابق البادئة.
- * يعيد أسماء المشاريع المتاحة عند الفشل — أسماء لا أسرار — حتى يظهر السبب
- * في تعليق الـworkflow بدل تخمين أعمى.
- * @param {{ token: string, name: string, teamId?: string, fetchImpl: typeof fetch }} opts
+ * يحلّ المشروع بثلاث محاولات متدرجة، بلا افتراض نطاق:
+ * `teamId` ← `teamSlug` (من الرابط) ← النطاق الجذري. كل محاولة: الاسم
+ * المباشر ثم القائمة. عند الفشل تُعلَن الأسماء المتاحة (أسماء لا أسرار).
+ * @param {{ token: string, name: string, teamId?: string, teamSlug?: string, fetchImpl: typeof fetch }} opts
  * @returns {Promise<{ ok: boolean, reason: string, projectId: string, repoId: string, teamId: string, available?: string[] }>}
  */
 export async function resolveProject(opts) {
   const { token, name, fetchImpl } = opts;
-  const teamQuery = opts.teamId ? `?teamId=${encodeURIComponent(opts.teamId)}` : '';
-  const direct = await fetchImpl(`${API}/v9/projects/${encodeURIComponent(name)}${teamQuery}`, {
-    headers: authHeaders(token),
-  });
-  if (direct.ok) {
-    const project = await direct.json().catch(() => null);
-    const link = readProjectLink(project);
-    const teamId =
-      (project && typeof project.accountId === 'string' && project.accountId) || opts.teamId || '';
-    return {
+  const scopes = [];
+  if (opts.teamId) scopes.push({ teamId: opts.teamId, teamSlug: '' });
+  if (opts.teamSlug) scopes.push({ teamId: '', teamSlug: opts.teamSlug });
+  scopes.push({ teamId: '', teamSlug: '' });
+
+  let last = { ok: false, reason: 'project-not-found', projectId: '', repoId: '', teamId: '', available: [] };
+  for (const scope of scopes) {
+    const q = [];
+    if (scope.teamId) q.push(`teamId=${encodeURIComponent(scope.teamId)}`);
+    if (scope.teamSlug) q.push(`slug=${encodeURIComponent(scope.teamSlug)}`);
+    const query = q.length ? `?${q.join('&')}` : '';
+
+    const direct = await fetchImpl(`${API}/v9/projects/${encodeURIComponent(name)}${query}`, {
+      headers: authHeaders(token),
+    });
+    if (direct.ok) {
+      const project = await direct.json().catch(() => null);
+      const link = readProjectLink(project);
+      const resolvedTeam =
+        (project && typeof project.accountId === 'string' && project.accountId) || scope.teamId || '';
+      const result = {
+        ok: link.ok,
+        reason: link.ok ? 'direct' : link.reason,
+        projectId: (project && typeof project.id === 'string' && project.id) || '',
+        repoId: link.repoId,
+        teamId: resolvedTeam,
+      };
+      if (link.ok) return result;
+      last = result;
+      continue;
+    }
+
+    const listQuery = `?limit=100${query ? `&${query.slice(1)}` : ''}`;
+    const listed = await fetchImpl(`${API}/v9/projects${listQuery}`, { headers: authHeaders(token) });
+    if (!listed.ok) {
+      last = { ok: false, reason: `project-list-http-${listed.status}`, projectId: '', repoId: '', teamId: '', available: [] };
+      continue;
+    }
+    const body = await listed.json().catch(() => null);
+    const projects = Array.isArray(body?.projects) ? body.projects : [];
+    const available = projects.map((p) => String(p?.name ?? '')).filter(Boolean);
+    const exact =
+      projects.find((p) => p?.name === name) ?? projects.find((p) => String(p?.name ?? '').startsWith(name));
+    if (!exact) {
+      last = { ok: false, reason: 'project-not-found', projectId: '', repoId: '', teamId: '', available };
+      continue;
+    }
+    const link = readProjectLink(exact);
+    const result = {
       ok: link.ok,
-      reason: link.ok ? 'direct' : link.reason,
-      projectId: (project && typeof project.id === 'string' && project.id) || '',
+      reason: link.ok ? 'via-list' : link.reason,
+      projectId: typeof exact.id === 'string' ? exact.id : '',
       repoId: link.repoId,
-      teamId,
+      teamId: typeof exact.accountId === 'string' ? exact.accountId : scope.teamId,
+      available,
     };
+    if (link.ok) return result;
+    last = result;
   }
-
-  // الاسم المباشر فشل (404/403 لسبب نطاق). نقرأ القائمة ونطابق بأنفسنا.
-  const listQuery = `?limit=100${opts.teamId ? `&teamId=${encodeURIComponent(opts.teamId)}` : ''}`;
-  const listed = await fetchImpl(`${API}/v9/projects${listQuery}`, { headers: authHeaders(token) });
-  if (!listed.ok) return { ok: false, reason: `project-list-http-${listed.status}`, projectId: '', repoId: '', teamId: '' };
-  const body = await listed.json().catch(() => null);
-  const projects = Array.isArray(body?.projects) ? body.projects : [];
-  const available = projects.map((p) => String(p?.name ?? '')).filter(Boolean);
-  const exact = projects.find((p) => p?.name === name) ?? projects.find((p) => String(p?.name ?? '').startsWith(name));
-  if (!exact) return { ok: false, reason: 'project-not-found', projectId: '', repoId: '', teamId: '', available };
-
-  const link = readProjectLink(exact);
-  return {
-    ok: link.ok,
-    reason: link.ok ? 'via-list' : link.reason,
-    projectId: typeof exact.id === 'string' ? exact.id : '',
-    repoId: link.repoId,
-    teamId: typeof exact.accountId === 'string' ? exact.accountId : opts.teamId ?? '',
-    available,
-  };
+  return last;
 }
 
 /**
@@ -241,7 +263,8 @@ function parseArgs(argv) {
   const args = {
     sha: '',
     dryRun: false,
-    project: PROJECT,
+    // '' لا PROJECT: قيمة افتراضية هنا تسبق VERCEL_PROJECT_ID في البيئة.
+    project: '',
     deadlineMs: DEFAULT_DEADLINE_MS,
     pollMs: DEFAULT_POLL_MS,
     waitMs: 0,
@@ -251,7 +274,7 @@ function parseArgs(argv) {
   for (let i = 0; i < argv.length; i += 1) {
     if (argv[i] === '--sha') args.sha = (argv[++i] ?? '').trim();
     else if (argv[i] === '--dry-run') args.dryRun = true;
-    else if (argv[i] === '--project') args.project = (argv[++i] ?? PROJECT).trim();
+    else if (argv[i] === '--project') args.project = (argv[++i] ?? '').trim();
     else if (argv[i] === '--wait-ms') args.waitMs = Number(argv[++i] ?? 0) || 0;
     else if (argv[i] === '--branch') args.branch = (argv[++i] ?? 'main').trim();
     else if (argv[i] === '--team') args.teamId = (argv[++i] ?? '').trim();
@@ -301,12 +324,17 @@ export async function runDeploy(args, deps = {}) {
 
   // repoId إلزامي: يُقرأ من المشروع نفسه، لا من ثابت في الشيفرة. والاسم وحده
   // لا يكفي — قد يكون المشروع في نطاق فريق لا يُحلّ بالاسم المجرد.
-  const projectName = args.project ?? PROJECT;
+  // قد يكون الاسم أو معرّف prj_… — وكلاهما صالح في مسار Vercel.
+  const projectName = args.project || process.env.VERCEL_PROJECT_ID || PROJECT;
   // parseArgs يعيد '' لا undefined؛ الفارغ يجب أن يسقط على البيئة.
-  const teamId = args.teamId || process.env.VERCEL_TEAM_ID || '';
-  log(teamId ? `team scope: ${teamId}` : 'team scope: none (root scope)');
-  let target = await resolveProject({ token, name: projectName, teamId, fetchImpl });
-  if (!target.ok && !teamId) {
+  // VERCEL_TEAM_ID قد يحمل team_… أو الـslug؛ كلاهما مقبول.
+  const rawTeam = args.teamId || process.env.VERCEL_TEAM_ID || '';
+  const isTeamId = rawTeam.startsWith('team_');
+  const teamId = isTeamId ? rawTeam : '';
+  const teamSlug = isTeamId || !rawTeam ? '' : rawTeam;
+  log(rawTeam ? `team scope: ${rawTeam}` : 'team scope: none (root scope)');
+  let target = await resolveProject({ token, name: projectName, teamId, teamSlug, fetchImpl });
+  if (!target.ok && !rawTeam) {
     // محاولة أخيرة: الفريق الافتراضي للمستخدم المصادق.
     const fallbackTeam = await defaultTeamId({ token, fetchImpl });
     if (fallbackTeam) {
