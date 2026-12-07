@@ -37,10 +37,35 @@ export function authHeaders(token) {
 
 /**
  * يبني جسم طلب إنشاء النشر: نفس المشروع، نفس الـSHA، إنتاج صريح.
+ * `repoId` إلزامي في gitSource (Vercel يردّ 400 "missing gitSource.repoId"
+ * بدونه)، ويُقرأ من `link.repoId` في مشروع Vercel — لا يُخمَّن ولا يُثبَّت هنا.
+ * `ref` هو الفرع، و`sha` هو الالتزام المطلوب تحديثه؛ الفصل ضروري: تمرير SHA
+ * في `ref` وحده يجعل Vercel يبحث عن فرع بهذا الاسم فلا يجده.
  * @param {string} sha
+ * @param {string} repoId
+ * @param {string} [branch]
  */
-export function deployBody(sha) {
-  return { name: PROJECT, project: PROJECT, target: 'production', gitSource: { type: 'github', ref: sha } };
+export function deployBody(sha, repoId, branch = 'main') {
+  return {
+    name: PROJECT,
+    project: PROJECT,
+    target: 'production',
+    gitSource: { type: 'github', repoId, ref: branch, sha },
+  };
+}
+
+/**
+ * يقرأ `link.repoId` و`link.type` من استجابة مشروع Vercel، ويرفض أي رابط
+ * غير GitHub. يعيد سبباً صريحاً بدل تمرير قيمة ناقصة إلى طلب النشر.
+ * @param {unknown} project استجابة /v9/projects/{name}
+ */
+export function readProjectLink(project) {
+  const link = /** @type {Record<string, any>} */ (project ?? {}).link ?? {};
+  const repoId = typeof link.repoId === 'number' ? String(link.repoId) : typeof link.repoId === 'string' ? link.repoId : '';
+  const type = typeof link.type === 'string' ? link.type : '';
+  if (!repoId) return { ok: false, reason: 'project-without-git-link', repoId: '', type };
+  if (type && type !== 'github') return { ok: false, reason: `unsupported-git-provider:${type}`, repoId, type };
+  return { ok: true, reason: 'github', repoId, type };
 }
 
 /**
@@ -95,12 +120,14 @@ function parseArgs(argv) {
     deadlineMs: DEFAULT_DEADLINE_MS,
     pollMs: DEFAULT_POLL_MS,
     waitMs: 0,
+    branch: 'main',
   };
   for (let i = 0; i < argv.length; i += 1) {
     if (argv[i] === '--sha') args.sha = (argv[++i] ?? '').trim();
     else if (argv[i] === '--dry-run') args.dryRun = true;
     else if (argv[i] === '--project') args.project = (argv[++i] ?? PROJECT).trim();
     else if (argv[i] === '--wait-ms') args.waitMs = Number(argv[++i] ?? 0) || 0;
+    else if (argv[i] === '--branch') args.branch = (argv[++i] ?? 'main').trim();
   }
   return args;
 }
@@ -121,7 +148,7 @@ export async function runDeploy(args, deps = {}) {
 
   if (!GIT_SHA_RE.test(args.sha)) return { code: 1, reason: 'invalid-sha' };
   if (args.dryRun) {
-    log(`dry-run: would POST ${API}/v13/deployments with ${JSON.stringify({ ...deployBody(args.sha), project: args.project ?? PROJECT })}`);
+    log(`dry-run: would GET ${API}/v9/projects/${args.project ?? PROJECT} then POST ${API}/v13/deployments with gitSource {type:github, repoId:<link.repoId>, ref:${args.branch ?? 'main'}, sha:${args.sha}}`);
     return { code: 0, reason: 'dry-run' };
   }
   if (!token) {
@@ -145,10 +172,25 @@ export async function runDeploy(args, deps = {}) {
     await sleep(Math.min(args.pollMs ?? DEFAULT_POLL_MS, Math.max(0, waitUntil - now())));
   }
 
+  // repoId إلزامي: يُقرأ من المشروع نفسه، لا من ثابت في الشيفرة.
+  const projectName = args.project ?? PROJECT;
+  const projectRes = await fetchImpl(`${API}/v9/projects/${encodeURIComponent(projectName)}`, {
+    headers: authHeaders(token),
+  });
+  if (!projectRes.ok) {
+    log(`project lookup failed: HTTP ${projectRes.status}`);
+    return { code: 1, reason: `project-http-${projectRes.status}` };
+  }
+  const link = readProjectLink(await projectRes.json().catch(() => null));
+  if (!link.ok) {
+    log(`project ${projectName} is not linked to a GitHub repo (${link.reason})`);
+    return { code: 1, reason: link.reason };
+  }
+
   const created = await fetchImpl(`${API}/v13/deployments?forceNew=1`, {
     method: 'POST',
     headers: authHeaders(token),
-    body: JSON.stringify({ ...deployBody(args.sha), project: args.project ?? PROJECT }),
+    body: JSON.stringify({ ...deployBody(args.sha, link.repoId, args.branch ?? 'main'), project: projectName }),
   });
   if (!created.ok) {
     const text = (await created.text().catch(() => '')).slice(0, 300);

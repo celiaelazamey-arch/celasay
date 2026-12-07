@@ -4,11 +4,21 @@ export declare const DEFAULT_POLL_MS: number;
 export declare const TERMINAL_STATES: string[];
 
 export declare function authHeaders(token: string): { authorization: string; 'content-type': string };
-export declare function deployBody(sha: string): {
+export declare function deployBody(
+  sha: string,
+  repoId: string,
+  branch?: string
+): {
   name: string;
   project: string;
   target: string;
-  gitSource: { type: string; ref: string };
+  gitSource: { type: string; repoId: string; ref: string; sha: string };
+};
+export declare function readProjectLink(project: unknown): {
+  ok: boolean;
+  reason: string;
+  repoId: string;
+  type: string;
 };
 export declare function parseDeployment(json: unknown): { id: string; state: string; url: string };
 export declare function deploymentVerdict(deployment: { state: string }): {
@@ -28,6 +38,7 @@ export interface DeployArgs {
   deadlineMs?: number;
   pollMs?: number;
   waitMs?: number;
+  branch?: string;
 }
 
 export declare function writeGithubOutput(

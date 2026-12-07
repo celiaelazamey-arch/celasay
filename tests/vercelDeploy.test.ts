@@ -5,6 +5,7 @@ import {
   deploymentVerdict,
   healthServesSha,
   parseDeployment,
+  readProjectLink,
   runDeploy,
 } from '../tools/vercelDeploy.mjs';
 
@@ -14,13 +15,21 @@ const OLD_SHA = 'c5a0ff61';
 type Call = { url: string; init?: RequestInit };
 
 /** خادم Vercel مزيّف: إنشاء → حالات متتالية → صحة الإنتاج بعد READY. */
-function fakeVercel(opts: { states: string[]; servingFirst: string; servingAfterReady: string }) {
+function fakeVercel(opts: {
+  states: string[];
+  servingFirst: string;
+  servingAfterReady: string;
+  link?: Record<string, unknown> | null;
+}) {
   const calls: Call[] = [];
   let stateIndex = 0;
   let ready = false;
   const fetchImpl = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
     calls.push({ url, init });
+    if (url.includes('/v9/projects/')) {
+      return Response.json(opts.link === null ? {} : { link: opts.link ?? { type: 'github', repoId: 1482187308 } });
+    }
     if (url.includes('/api/health')) {
       return Response.json({ ok: true, commitSha: ready ? opts.servingAfterReady : opts.servingFirst });
     }
@@ -39,10 +48,27 @@ function fakeVercel(opts: { states: string[]; servingFirst: string; servingAfter
 }
 
 describe('vercelDeploy — منطق نقي', () => {
-  it('يبني جسم نشر إنتاج صريحاً للـSHA المطلوب داخل المشروع نفسه', () => {
-    const body = deployBody(SHA);
+  it('يبني جسم نشر إنتاج صريحاً: repoId من المشروع، ref الفرع، sha الالتزام', () => {
+    const body = deployBody(SHA, '1482187308');
     expect(body).toMatchObject({ project: 'celasay', target: 'production' });
-    expect(body.gitSource).toEqual({ type: 'github', ref: SHA });
+    // الشكل الذي يرفضه Vercel 400 لو نقص repoId أو خُلط ref بـsha.
+    expect(body.gitSource).toEqual({ type: 'github', repoId: '1482187308', ref: 'main', sha: SHA });
+  });
+
+  it('يقرأ link.repoId من المشروع ويرفض غير GitHub أو غير المرتبط', () => {
+    expect(readProjectLink({ link: { type: 'github', repoId: 1482187308 } })).toEqual({
+      ok: true,
+      reason: 'github',
+      repoId: '1482187308',
+      type: 'github',
+    });
+    expect(readProjectLink({ link: { type: 'github', repoId: '123' } }).repoId).toBe('123');
+    expect(readProjectLink({ link: null })).toMatchObject({ ok: false, reason: 'project-without-git-link' });
+    expect(readProjectLink({}).ok).toBe(false);
+    expect(readProjectLink({ link: { type: 'gitlab', repoId: 7 } })).toMatchObject({
+      ok: false,
+      reason: 'unsupported-git-provider:gitlab',
+    });
   });
 
   it('لا يضع التوكن في أي مكان غير رأس المصادقة', () => {
@@ -158,6 +184,18 @@ describe('vercelDeploy — الحلقة الكاملة بلا شبكة', () => {
     expect(result).toEqual({ code: 1, reason: 'build-error', id: 'dpl_test' });
   });
 
+  it('مشروع غير مرتبط بـGit ⇒ 1 قبل أي نشر (لا طلب ناقص)', async () => {
+    const { fetchImpl, calls } = fakeVercel({
+      states: ['READY'],
+      servingFirst: OLD_SHA,
+      servingAfterReady: SHA,
+      link: null,
+    });
+    const result = await runDeploy({ sha: SHA, dryRun: false, pollMs: 0 }, deps(fetchImpl));
+    expect(result).toEqual({ code: 1, reason: 'project-without-git-link' });
+    expect(calls.some((c) => c.init?.method === 'POST')).toBe(false);
+  });
+
   it('نفاد المهلة أثناء البناء ⇒ 2 مع المعرّف', async () => {
     let t = 0;
     const { fetchImpl } = fakeVercel({
@@ -189,7 +227,9 @@ describe('vercelDeploy — الحلقة الكاملة بلا شبكة', () => {
 
   it('رفض Vercel (HTTP 429) ⇒ 1 برمز واضح', async () => {
     const fetchImpl = (async (input: RequestInfo | URL) => {
-      if (String(input).includes('/api/health')) return Response.json({ ok: true, commitSha: OLD_SHA });
+      const url = String(input);
+      if (url.includes('/api/health')) return Response.json({ ok: true, commitSha: OLD_SHA });
+      if (url.includes('/v9/projects/')) return Response.json({ link: { type: 'github', repoId: 1 } });
       return new Response('rate limited', { status: 429 });
     }) as typeof fetch;
     const lines: string[] = [];
