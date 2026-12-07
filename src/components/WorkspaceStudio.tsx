@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { Language, WorkspaceFile, WorkspaceTab } from '@/types/arena';
 import { UI_STRINGS } from '@/data/arenaData';
+import { getVercelRepoAction } from '@/lib/vercelStatus';
 import {
   bundlePreviewHtml,
   PREVIEW_HANDOFF_CHANNEL,
@@ -462,16 +463,19 @@ export default function WorkspaceStudio({
                 <span className="text-xs font-mono px-2.5 py-1 rounded-lg bg-indigo-500/15 text-indigo-400">
                   {githubInfo?.defaultBranch || 'main'}
                 </span>
-                <a
-                  href={`https://vercel.com/new/import?s=${encodeURIComponent(
-                    `https://github.com/${repoName}`
-                  )}&project-name=celasay&framework=nextjs`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="px-3 py-1 rounded-lg bg-zinc-900 dark:bg-white text-white dark:text-zinc-950 text-xs font-semibold hover:opacity-90 transition"
-                >
-                  ▲ Deploy on Vercel
-                </a>
+                {(() => {
+                  const vercelAction = getVercelRepoAction(repoName, lang);
+                  return (
+                    <a
+                      href={vercelAction.href}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="px-3 py-1 rounded-lg bg-zinc-900 dark:bg-white text-white dark:text-zinc-950 text-xs font-semibold hover:opacity-90 transition"
+                    >
+                      {vercelAction.label}
+                    </a>
+                  );
+                })()}
               </div>
             </div>
 

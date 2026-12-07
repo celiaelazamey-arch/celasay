@@ -249,15 +249,36 @@ describe('queue drain scheduler (GitHub Actions, never Vercel cron)', () => {
 });
 
 describe('Vercel build-quota guard', () => {
-  it('disables preview deployments and keeps production on main only', () => {
+  it('suppresses all non-main branches (including slash branches) with globstar and keeps production on main only', () => {
     const cfg = JSON.parse(read('vercel.json')) as {
+      framework?: string;
+      buildCommand?: string;
+      installCommand?: string;
       git?: { deploymentEnabled?: Record<string, boolean> };
     };
+    expect(cfg.framework).toBe('nextjs');
+    expect(cfg.buildCommand).toBe('npm run build');
+    expect(cfg.installCommand).toBe('npm ci');
+
     const enabled = cfg.git?.deploymentEnabled;
     expect(enabled).toBeTruthy();
+    // Per Vercel git-configuration docs, unspecified branches default to true,
+    // and single-star `*` does not match `/` in branch names such as `arena/*`.
+    expect(enabled?.['**']).toBe(false);
+    expect(enabled?.['*']).toBeUndefined();
     expect(enabled?.main).toBe(true);
-    // Anything not listed stays disabled — no per-branch preview builds.
-    expect(Object.keys(enabled ?? {})).toEqual(['main']);
+    // Reject any additional non-main branch rule set to true.
+    expect(Object.keys(enabled ?? {}).sort()).toEqual(['**', 'main']);
+  });
+
+  it('keeps /api/vercel deploy commands aligned with vercel.json', () => {
+    const cfg = JSON.parse(read('vercel.json')) as {
+      buildCommand?: string;
+      installCommand?: string;
+    };
+    const route = read('src/app/api/vercel/route.ts');
+    expect(route).toContain(`buildCommand: '${cfg.buildCommand}'`);
+    expect(route).toContain(`installCommand: '${cfg.installCommand}'`);
   });
 });
 

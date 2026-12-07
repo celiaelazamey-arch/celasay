@@ -5,6 +5,7 @@
   "installCommand": "npm ci",
   "git": {
     "deploymentEnabled": {
+      "**": false,
       "main": true
     }
   }

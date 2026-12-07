@@ -368,6 +368,28 @@ describe('ConnectorsModal — read-only actions and notices', () => {
     );
   });
 
+  it('surfaces Vercel diagnostic detail, duplicate project warning, and re-checks on click', async () => {
+    const calls = installFetch({
+      '/api/vercel': {
+        configured: false,
+        error: 'scope-access-denied',
+        duplicateProjects: ['celasay-m63k'],
+      },
+    });
+    renderModal();
+    await waitFor(() => {
+      const text = screen.getByRole('dialog').textContent!;
+      expect(text).toContain('VERCEL_TEAM_ID');
+      expect(text).toContain('celasay-m63k');
+    });
+
+    const before = calls.filter((c) => c.url === '/api/vercel').length;
+    fireEvent.click(screen.getByRole('button', { name: 'Re-check Vercel' }));
+    await waitFor(() =>
+      expect(calls.filter((c) => c.url === '/api/vercel').length).toBe(before + 1)
+    );
+  });
+
   it('clears a parent notice when the clear control is pressed', async () => {
     installFetch();
     const onClearNotice = vi.fn();
