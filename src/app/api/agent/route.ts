@@ -9,6 +9,15 @@ import {
   type HistoryTurn,
 } from '@/lib/agentEngine';
 import { clientKey, enforceRateLimit } from '@/lib/rateLimit';
+import {
+  buildPromptHash,
+  isCacheEligible,
+  lookupCachedResponse,
+  resolveResponseCacheEnv,
+  storeCachedResponse,
+  type CachedResponse,
+} from '@/lib/responseCache';
+import { CACHE_SIMILARITY_THRESHOLD } from '@/lib/semanticMemory';
 import { AgentMode, ApiSettings, BattleCandidate, Language, WorkspaceFile } from '@/types/arena';
 import { languageForPath, sanitizeWorkspacePath } from '@/lib/workspace';
 import { requireUser } from '@/lib/requireAuth';
@@ -135,6 +144,30 @@ function rehydratePayload<T extends AgentPayload>(payload: T, vault: PiiVault): 
       content: rh(c.content),
       thinking: rh(c.thinking),
     })) as T['battleCandidates'],
+  };
+}
+
+/**
+ * حمولة إجابة مسترجعة من الذاكرة الدلالية — بنفس عقد AgentTurnResult، مع سطر
+ * تتبع صريح يحمل التشابه الفعلي حتى لا يبدو الرد كأنه من النموذج لحظياً.
+ */
+function buildCachedResult(hit: CachedResponse, lang: Language): AgentPayload {
+  return {
+    thinking:
+      lang === 'ar'
+        ? 'سؤال مطابق دلالياً سبق الإجابة عنه — استُرجعت الإجابة المخزّنة.'
+        : 'A semantically equivalent prompt was answered before — served from the stored response.',
+    thinkingDurationMs: 0,
+    toolCalls: [],
+    content: hit.responseText,
+    modelLabel: `${hit.model} · semantic-cache`,
+    simulated: false,
+    updatedFiles: [],
+    terminalOutput: [
+      `$ semantic-memory hit · cosine ${hit.similarity.toFixed(3)} ≥ ${CACHE_SIMILARITY_THRESHOLD}`,
+    ],
+    suggestions: [],
+    traceId: crypto.randomUUID(),
   };
 }
 
@@ -526,6 +559,32 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    // الذاكرة الدلالية: تُفحص قبل النموذج، ولا تُستخدم إلا لطلب بسيط خالٍ من
+    // البيانات الشخصية والسياق المعقّد والبثّ (انظر isCacheEligible).
+    const cacheEligible = isCacheEligible({
+      mode,
+      piiRedactions: piiVault.total,
+      historyTurns: history.length,
+      fileCount: currentFiles.length,
+      connectorCount: enabledConnectors.length,
+      prompt,
+      provider: apiSettings.provider,
+      streaming: false,
+      usesStatefulTools: enabledConnectors.length > 0,
+    });
+    const cacheEnv = cacheEligible ? resolveResponseCacheEnv() : null;
+    const cacheHash = cacheEligible ? await buildPromptHash(prompt, modelId, lang) : '';
+    if (cacheEligible) {
+      const hit = await lookupCachedResponse(cacheEnv, {
+        userId: auth.user.id,
+        promptHash: cacheHash,
+        prompt,
+      });
+      if (hit) {
+        return withCookies(NextResponse.json(rehydratePayload(buildCachedResult(hit, lang), piiVault)));
+      }
+    }
+
     let fallbackReason: string | undefined;
     if (apiSettings.provider !== 'builtin') {
       try {
@@ -543,6 +602,17 @@ export async function POST(req: NextRequest) {
                 signal: req.signal,
               });
         if (externalResult) {
+          // حفظ في الخلفية المنطقية: لا نؤخّر الرد أكثر من مهلة الكاش القصيرة،
+          // وفشل الحفظ لا يؤثر على الإجابة إطلاقاً (best-effort).
+          if (cacheEligible && externalResult.content.trim()) {
+            await storeCachedResponse(cacheEnv, {
+              userId: auth.user.id,
+              promptHash: cacheHash,
+              prompt,
+              responseText: externalResult.content,
+              model: externalResult.modelLabel,
+            });
+          }
           return withCookies(NextResponse.json(rehydratePayload(externalResult, piiVault)));
         }
         fallbackReason = 'no-api-key-configured';

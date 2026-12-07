@@ -261,8 +261,8 @@ describe('documentation matches the real suite', () => {
     const migrations = execFileSync('sh', ['-c', 'ls supabase/migrations/*.sql | wc -l'], {
       encoding: 'utf8',
     }).trim();
-    expect(readme).toContain('عشرة ملفات ترحيل');
-    expect(Number(migrations)).toBe(10);
+    expect(readme).toContain('أحد عشر ملف ترحيل');
+    expect(Number(migrations)).toBe(11);
   });
 
   it('one-pager quotes a measured number, and never a number we know is stale', () => {
