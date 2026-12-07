@@ -454,7 +454,7 @@ def check_fingerprints(root: Path = ROOT) -> dict:
     health = (root / "src/app/api/health/route.ts").read_text(encoding="utf-8")
     next_cfg = (root / "next.config.mjs").read_text(encoding="utf-8")
     return {
-        "title_in_layout": "celasay.pro · Arena Agent Mode | Autonomous AI Workspace" in layout,
+        "title_in_layout": "celasay.pro · AI Workspace | Chat, Code & Preview" in layout,
         "gate_in_authmodal": "هذا التطبيق خاص. سجّل الدخول للمتابعة." in auth,
         "gateway_calls_sync_owned_only": (
             "rpc/sync_owned_session" in route and "rpc/sync_agent_session" not in route

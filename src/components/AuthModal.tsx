@@ -181,7 +181,7 @@ export default function AuthModal({
             <ShieldCheck className="w-4 h-4 text-indigo-500" />
             <span>
               {isPage
-                ? 'celasay.pro · Arena'
+                ? 'celasay.pro · AI Workspace'
                 : lang === 'ar'
                 ? 'حساب Supabase'
                 : 'Supabase Account'}

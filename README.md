@@ -1,6 +1,6 @@
-# celasay · Arena Agent Mode
+# Celasay · AI Workspace
 
-**Self-hosted agent workspace: chat with 2027 LLMs, edit files in a live sandboxed preview, and keep every session across devices.**
+**A private AI workspace for chat, coding, sandboxed previews, and cloud session sync.**
 
 [![CI](https://github.com/celiaelazamey-arch/celasay/actions/workflows/ci.yml/badge.svg)](https://github.com/celiaelazamey-arch/celasay/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/celiaelazamey-arch/celasay/actions/workflows/codeql.yml/badge.svg)](https://github.com/celiaelazamey-arch/celasay/actions/workflows/codeql.yml)
@@ -30,7 +30,7 @@ Stack: **Next.js 16.5 (Turbopack) · React 19.3 · TypeScript 6.0 (strict) · Ta
 
 | | Signal | Measured | Evidence |
 |---|---|---|---|
-| ✅ | اختبارات معلنة (ثابتة بلا حلقات) | 601 / 250 | `57 ملفات في tests/` |
+| ✅ | اختبارات معلنة (ثابتة بلا حلقات) | 603 / 250 | `58 ملفات في tests/` |
 | ✅ | مسارات API محمية بـ requireUser | 100% | `27/27 مسار (+6 سطح مصادقة مستثنى صراحةً)` |
 | ✅ | بوابات CI مفعّلة | 6 / 6 | `.github/workflows/ci.yml` |
 | ✅ | actions مثبّتة بـ SHA | 100% | `14/14 مرجع في 5 ملف` |
@@ -218,4 +218,4 @@ src/
 
 ## English summary
 
-An Arena-style agent workspace upgraded for **2027**: Next.js 16.5 (Turbopack), React 19.3, Tailwind 4.3, ESLint 10 flat, Vitest 5.1, TypeScript 6.0, Node 24/26. **Real:** mandatory Supabase sign-in on every API route; 2027 models (`gpt-6-luna`, `gemini-3.6-flash`, `claude-sonnet-4-6`/`5-5`) wired end-to-end with conversation history and bounded workspace context; real upstream SSE streaming and `AbortController` stop; true 2-distinct-model Battle when ≥2 providers are configured; atomic `sync_owned_session` Supabase RPC + cross-device cloud restore; opaque-origin zero-network preview (including `/preview-tab` instead of same-origin `blob:`); Upstash Redis distributed rate limiting; DNS-aware SSRF protection with `redirect: 'error'`; strict path/ZIP traversal rejection; zero `npm audit` vulnerabilities. **Clearly labeled Demo:** built-in scripted engine (with visible fallback reasons), static leaderboard snapshot, simulated terminal, and link-only cloud connectors.
+A Celasay AI workspace built with: Next.js 16.5 (Turbopack), React 19.3, Tailwind 4.3, ESLint 10 flat, Vitest 5.1, TypeScript 6.0, Node 24/26. **Real:** mandatory Supabase sign-in on every API route; 2027 models (`gpt-6-luna`, `gemini-3.6-flash`, `claude-sonnet-4-6`/`5-5`) wired end-to-end with conversation history and bounded workspace context; real upstream SSE streaming and `AbortController` stop; true 2-distinct-model Battle when ≥2 providers are configured; atomic `sync_owned_session` Supabase RPC + cross-device cloud restore; opaque-origin zero-network preview (including `/preview-tab` instead of same-origin `blob:`); Upstash Redis distributed rate limiting; DNS-aware SSRF protection with `redirect: 'error'`; strict path/ZIP traversal rejection; zero `npm audit` vulnerabilities. **Clearly labeled Demo:** built-in scripted engine (with visible fallback reasons), static leaderboard snapshot, simulated terminal, and link-only cloud connectors.

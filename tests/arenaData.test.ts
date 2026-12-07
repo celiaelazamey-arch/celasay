@@ -78,7 +78,7 @@ describe('arenaData · createInitialWorkspaceFiles (seed for live preview)', () 
   it('documents the real repo and branch in the seeded README', () => {
     const readme = files.find((f) => f.path === 'README.md')?.content ?? '';
     expect(readme).toContain(DEFAULT_REPO);
-    expect(readme).toContain('Arena Agent');
+    expect(readme).toContain('AI Workspace');
     // الفرع الافتراضي عقد واجهة: أي تغيير صامت فيه يغيّر ما يعرضه المستخدم.
     expect(DEFAULT_BRANCH).toBe('main');
   });

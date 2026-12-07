@@ -689,7 +689,7 @@ export default function ConnectorsModal({
                 </div>
                 <div className="text-xs text-zinc-600 dark:text-zinc-400 font-mono">
                   {driveData?.connected
-                    ? `${driveData.accountEmail || 'Google account'} · ${driveData.files?.length ?? 0} file(s) in Celasay Arena Workspace`
+                    ? `${driveData.accountEmail || 'Google account'} · ${driveData.files?.length ?? 0} file(s) in workspace folder`
                     : driveData?.configured === false
                     ? lang === 'ar'
                       ? 'غير مهيأ على الخادم: أضف GOOGLE_CLIENT_ID وGOOGLE_CLIENT_SECRET وTOKEN_ENCRYPTION_KEY في Vercel'
