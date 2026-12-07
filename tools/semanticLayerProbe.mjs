@@ -244,13 +244,25 @@ function compareBaseline(actual, expected) {
   return diffs;
 }
 
+// وضع البوابة = طُلب خط أساس ولم يُطلب إعادة توليده.
+// خطأ حقيقي وقع هنا وأصلحه CI: كان «انسداد» البوابة يُستنتج من وجود الملف،
+// فتمرير مسار غير موجود يجعل المسبار صامتاً تماماً ويعيد 2 (رمز الثقب) بدل
+// أن يقول «لا خط أساس». الآن: مسار صريح بلا ملف = فشل صريح. لا نجاح صامت.
+const gateRequested = process.argv.some((a) => a === '--baseline' || a.startsWith('--baseline='));
+const baselineText = readFileSyncSafe(args.baseline);
+const gateMode = gateRequested && !args.write;
+if (gateMode && !baselineText) {
+  console.error(`BASELINE MISSING — لا يوجد خط أساس في ${args.baseline}.`);
+  console.error('أنشئه: npm run probe:semantic -- --write-baseline');
+  process.exit(1);
+}
 const current = baselineView(report);
 
 if (args.write) {
   writeFileSync(args.baseline, JSON.stringify(current, null, 2) + '\n');
   console.log(`baseline written: ${args.baseline.replace(ROOT + '/', '')}`);
-} else if (readFileSyncSafe(args.baseline)) {
-  const expected = JSON.parse(readFileSyncSafe(args.baseline));
+} else if (baselineText) {
+  const expected = JSON.parse(baselineText);
   const diffs = compareBaseline(current, expected);
   if (diffs.length) {
     console.error(`REGRESSION GATE FAILED — ${diffs.length} فرقاً عن خط الأساس:`);
@@ -269,7 +281,7 @@ if (args.write) {
 
 if (args.json) {
   console.log(JSON.stringify(report, null, 2));
-  process.exit(process.exitCode ?? (falsePasses.length > 0 ? 2 : 0));
+  process.exit(process.exitCode ?? (gateMode ? 0 : falsePasses.length > 0 ? 2 : 0));
 }
 
 const pct = (n) => `${(n * 100).toFixed(1)}%`;
@@ -312,6 +324,10 @@ if (guardLostEquivalents.length) {
 }
 console.log('');
 console.log('الحدّ: القياس على مجموعة مكتوبة يدوياً (ليست رسائل مستخدمين)؛ الدرجات حتمية وتُعاد بنفس النتيجة.');
-// رمز الخروج 2 = «ثقب معروف ما زال قائماً»، لا «انحدار». البوابة (process.exitCode)
-// هي التي تفشل على أي تغيير عن خط الأساس. الاثنان منفصلان عن قصد.
+// رمزا الخروج منفصلان عن قصد:
+//   0 = البوابة مطابقة لخط الأساس (وإن كان الثقب المعروف قائماً)
+//   1 = انحدار عن خط الأساس
+//   2 = فحص تشخيصي يدوي بلا خط أساس، والثقب المعروف قائم
+// الخلط بينهما كان يجعل CI أحمر دائماً على حالة مقيسة ومقصودة.
+if (gateMode) process.exit(process.exitCode ?? 0);
 process.exit(process.exitCode ?? (falsePasses.length > 0 ? 2 : 0));

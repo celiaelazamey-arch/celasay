@@ -13,7 +13,7 @@
 ```bash
 git clone https://github.com/celiaelazamey-arch/celasay && cd celasay
 npm ci
-npm test            # المتوقع: 1011/1011 حالة في 78 ملفًا (892 اختباراً معلناً)
+npm test            # المتوقع: 1016/1016 حالة في 79 ملفًا (897 اختباراً معلناً)
 npm run proof:retry # المتوقع: PASS — 2 passed, 0 failed
 git diff --exit-code docs/evidence/retry-proof.json && echo "الدليل حتمي"
 ```
