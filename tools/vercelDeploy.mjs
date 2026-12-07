@@ -132,6 +132,19 @@ export async function resolveProject(opts) {
   };
 }
 
+/**
+ * الفريق الافتراضي للمستخدم المصادق — آخر محاولة قبل الحكم بالفشل.
+ * بعض التوكنات لا ترى القائمة بلا `teamId` مع أنه معلن في `/v2/user`.
+ * يعيد '' بصدق عند أي فشل بدل إخفاء السبب.
+ * @param {{ token: string, fetchImpl: typeof fetch }} opts
+ */
+export async function defaultTeamId(opts) {
+  const res = await opts.fetchImpl(`${API}/v2/user`, { headers: authHeaders(opts.token) });
+  if (!res.ok) return '';
+  const body = await res.json().catch(() => null);
+  return (body && typeof body.defaultTeamId === 'string' && body.defaultTeamId) || '';
+}
+
 /** الحالات النهائية التي تعني «لا مزيد من الانتظار». */
 export const TERMINAL_STATES = ['READY', 'ERROR', 'CANCELED'];
 
@@ -227,11 +240,26 @@ export async function runDeploy(args, deps = {}) {
   // لا يكفي — قد يكون المشروع في نطاق فريق لا يُحلّ بالاسم المجرد.
   const projectName = args.project ?? PROJECT;
   const teamId = args.teamId ?? process.env.VERCEL_TEAM_ID ?? '';
-  const target = await resolveProject({ token, name: projectName, teamId, fetchImpl });
+  let target = await resolveProject({ token, name: projectName, teamId, fetchImpl });
+  if (!target.ok && !teamId) {
+    // محاولة أخيرة: الفريق الافتراضي للمستخدم المصادق.
+    const fallbackTeam = await defaultTeamId({ token, fetchImpl });
+    if (fallbackTeam) {
+      log(`retrying project resolution within default team ${fallbackTeam}`);
+      target = await resolveProject({ token, name: projectName, teamId: fallbackTeam, fetchImpl });
+    }
+  }
   if (!target.ok) {
     const names = (target.available ?? []).join(',') || 'none';
-    log(`project resolution failed: ${target.reason} (available: ${names})`);
-    return { code: 1, reason: target.reason === 'project-not-found' ? `project-not-found:[${names}]` : target.reason };
+    const hint =
+      names === 'none'
+        ? 'token sees no projects — it lacks access to the team that owns the project'
+        : 'project name not visible to this token scope';
+    log(`project resolution failed: ${target.reason} (available: ${names}) — ${hint}`);
+    return {
+      code: 1,
+      reason: target.reason === 'project-not-found' ? `project-not-found:[${names}]` : target.reason,
+    };
   }
   log(`project resolved (${target.reason}) id=${target.projectId || 'n/a'} team=${target.teamId || 'n/a'}`);
 

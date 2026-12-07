@@ -4,6 +4,7 @@ import {
   deployBody,
   deploymentVerdict,
   healthServesSha,
+  defaultTeamId,
   parseDeployment,
   readProjectLink,
   resolveProject,
@@ -28,6 +29,10 @@ function fakeVercel(opts: {
   const fetchImpl = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
     calls.push({ url, init });
+    if (url.includes('/v2/user')) {
+      // لا فريق افتراضي في هذا المزيّف: يُعلن الفشل بصدق بدل إسقاط الاختبار.
+      return Response.json({});
+    }
     if (url.includes('/v9/projects/')) {
       return Response.json(opts.link === null ? {} : { link: opts.link ?? { type: 'github', repoId: 1482187308 } });
     }
@@ -163,6 +168,24 @@ describe('vercelDeploy — حل المشروع بلا نطاق مفترض', () =
       }),
     });
     expect(seen.every((u) => u.includes('teamId=team_x'))).toBe(true);
+  });
+});
+
+describe('vercelDeploy — الفريق الافتراضي كملاذ أخير', () => {
+  const fetchOf = (handler: (url: string) => Response) => (async (input: RequestInfo | URL) =>
+    handler(String(input))) as typeof fetch;
+
+  it('يقرأ defaultTeamId من /v2/user', async () => {
+    const id = await defaultTeamId({
+      token: 't',
+      fetchImpl: fetchOf(() => Response.json({ defaultTeamId: 'team_abc' })),
+    });
+    expect(id).toBe('team_abc');
+  });
+
+  it('يعيد نصاً فارغاً عند الفشل بدل إخفاء السبب', async () => {
+    expect(await defaultTeamId({ token: 't', fetchImpl: fetchOf(() => new Response('no', { status: 403 })) })).toBe('');
+    expect(await defaultTeamId({ token: 't', fetchImpl: fetchOf(() => Response.json({})) })).toBe('');
   });
 });
 
