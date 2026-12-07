@@ -24,6 +24,7 @@ export interface ToolCallStep {
     | 'web_search'
     | 'list_connector_tools'
     | 'call_connector_tool'
+    | 'cell_tool'
     | 'start_process';
   title: string;
   status: 'running' | 'completed' | 'error';

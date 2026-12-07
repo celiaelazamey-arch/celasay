@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import {
+  runAgentLoop,
   runBuiltinAgent,
   runExternalLLM,
   sanitizeFallbackReason,
@@ -461,17 +462,29 @@ export async function POST(req: NextRequest) {
               }
             }
 
-            // Agent mode (or SSE fallback): tool-capable JSON call so file edits
-            // are validated atomically, then reveal the answer progressively.
+            // Agent mode (or SSE fallback): the tool loop (plan → execute →
+            // verify) produces the envelope, then reveal it progressively.
             try {
               emit('status', { phase: 'generating', simulated: false, modelId });
-              const external = await runExternalLLM(
+              const external = await runAgentLoop(
                 prompt,
                 lang,
-                mode,
                 apiSettings,
                 currentFiles,
-                { modelId, history, signal }
+                {
+                  modelId,
+                  history,
+                  signal,
+                  onStep: (s) =>
+                    emit('status', {
+                      phase: 'tool',
+                      simulated: false,
+                      modelId,
+                      step: s.step,
+                      tool: s.tool,
+                      ok: s.ok,
+                    }),
+                }
               );
               if (external) {
                 const words = external.content.split(/(\s+)/);
@@ -516,14 +529,19 @@ export async function POST(req: NextRequest) {
     let fallbackReason: string | undefined;
     if (apiSettings.provider !== 'builtin') {
       try {
-        const externalResult = await runExternalLLM(
-          prompt,
-          lang,
-          mode,
-          apiSettings,
-          currentFiles,
-          { modelId, history, signal: req.signal }
-        );
+        // الوضع agent يمر عبر حلقة الأدوات؛ direct يبقى استدعاءً واحداً مباشراً.
+        const externalResult =
+          mode === 'agent'
+            ? await runAgentLoop(prompt, lang, apiSettings, currentFiles, {
+                modelId,
+                history,
+                signal: req.signal,
+              })
+            : await runExternalLLM(prompt, lang, mode, apiSettings, currentFiles, {
+                modelId,
+                history,
+                signal: req.signal,
+              });
         if (externalResult) {
           return withCookies(NextResponse.json(rehydratePayload(externalResult, piiVault)));
         }
