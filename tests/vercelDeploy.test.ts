@@ -6,6 +6,7 @@ import {
   healthServesSha,
   defaultTeamId,
   diagnoseToken,
+  gha,
   parseDeployment,
   readProjectLink,
   resolveProject,
@@ -238,6 +239,34 @@ describe('vercelDeploy — تشخيص التوكن بلا كشف أسرار', ()
     expect(denied.user.status).toBe(403);
     expect(denied.projects.status).toBe(403);
     expect(denied.projects.names).toEqual([]);
+  });
+});
+
+describe('vercelDeploy — أمر annotation مقروء', () => {
+  it('يطبع سطراً واحداً بلا أسطر جديدة حتى لا يُقطع الأمر', () => {
+    const lines: string[] = [];
+    const original = console.log;
+    console.log = (l: string) => lines.push(String(l));
+    try {
+      gha('error', 'first\nsecond\r\nthird');
+    } finally {
+      console.log = original;
+    }
+    expect(lines).toHaveLength(1);
+    expect(lines[0].startsWith('::error::')).toBe(true);
+    expect(lines[0]).not.toContain('\n');
+  });
+
+  it('يقيّد الطول حتى لا تتجاوزه حدود الـannotation', () => {
+    const lines: string[] = [];
+    const original = console.log;
+    console.log = (l: string) => lines.push(String(l));
+    try {
+      gha('warning', 'x'.repeat(2000));
+    } finally {
+      console.log = original;
+    }
+    expect(lines[0].length).toBeLessThanOrEqual(920);
   });
 });
 

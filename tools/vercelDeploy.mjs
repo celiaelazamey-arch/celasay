@@ -222,6 +222,17 @@ export function healthServesSha(health, sha) {
   return matches ? { ok: true, reason: 'sha-match' } : { ok: false, reason: `serving-${actual.slice(0, 7)}` };
 }
 
+/**
+ * يطبع أمر GitHub Actions annotation. ضروري لأن سجلات التشغيل غير قابلة
+ * للقراءة من بعض البيئات، والـannotation يبقى مقروءاً عبر API.
+ * @param {'warning'|'error'|'notice'} level
+ * @param {string} message
+ */
+export function gha(level, message) {
+  const oneLine = String(message).replace(/[\r\n]+/g, ' ').slice(0, 900);
+  console.log(`::${level}::${oneLine}`);
+}
+
 function parseArgs(argv) {
   const args = {
     sha: '',
@@ -305,7 +316,10 @@ export async function runDeploy(args, deps = {}) {
         : 'project name not visible to this token scope';
     log(`project resolution failed: ${target.reason} (available: ${names}) — ${hint}`);
     const diagnosis = await diagnoseToken({ token, fetchImpl, projectName });
-    log(`token diagnosis: ${JSON.stringify(diagnosis)}`);
+    const compact = JSON.stringify(diagnosis);
+    log(`token diagnosis: ${compact}`);
+    // الـannotation هو القناة الوحيدة المقروءة خارج سجل التشغيل.
+    gha('error', `token diagnosis: ${compact}`);
     return {
       code: 1,
       reason: target.reason === 'project-not-found' ? `project-not-found:[${names}]` : target.reason,

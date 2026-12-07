@@ -52,6 +52,8 @@ export declare function diagnoseToken(opts: {
   looksLike: string;
 }>;
 
+export declare function gha(level: 'warning' | 'error' | 'notice', message: string): void;
+
 export declare function deploymentVerdict(deployment: { state: string }): {
   done: boolean;
   ok: boolean;
