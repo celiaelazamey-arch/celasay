@@ -1,6 +1,6 @@
 {
   "generated_by": "tools/verify_real.py (v2 / 2027)",
-  "generated_at": "2026-12-07T12:58:14Z",
+  "generated_at": "2026-12-07T13:24:38Z",
   "evidence_bundle": "tools/evidence/real-verification-2026-12-06.json",
   "live": {
     "probes": {
@@ -66,26 +66,26 @@
   "local_suite": {
     "lint": {
       "ok": true,
-      "tail": "> celasay-ai-workspace@1.0.0 lint\n> eslint .\n[elapsed 10.6s]"
+      "tail": "> celasay-ai-workspace@1.0.0 lint\n> eslint .\n[elapsed 11.8s]"
     },
     "typecheck": {
       "ok": true,
-      "tail": "> celasay-ai-workspace@1.0.0 typecheck\n> tsc --noEmit\n[elapsed 8.1s]"
+      "tail": "> celasay-ai-workspace@1.0.0 typecheck\n> tsc --noEmit\n[elapsed 3.5s]"
     },
     "vitest": {
       "ok": true,
-      "files_passed": 72,
-      "tests_passed": 902,
+      "files_passed": 73,
+      "tests_passed": 913,
       "failed": 0,
-      "tail": "ا يُخزَّن في الطابور (يعود للمحرك المدمج)\n\u001b[22m\u001b[39mExternal LLM call failed, using builtin demo engine: upstream-http-429\n\n\u001b[90mstderr\u001b[2m | tests/offlineQueueRoute.test.ts\u001b[2m > \u001b[22m\u001b[2m/api/agent — الحفظ التلقائي عند نفاد الحصة\u001b[2m > \u001b[22m\u001b[2mالبثّ الحي لا يُؤجَّل، وإلغاء المستخدم يمنع الحفظ صراحةً\n\u001b[22m\u001b[39mExternal LLM call failed, using builtin demo engine: upstream-http-429\n[elapsed 31.9s]"
+      "tail": "ا يُخزَّن في الطابور (يعود للمحرك المدمج)\n\u001b[22m\u001b[39mExternal LLM call failed, using builtin demo engine: upstream-http-429\n\n\u001b[90mstderr\u001b[2m | tests/offlineQueueRoute.test.ts\u001b[2m > \u001b[22m\u001b[2m/api/agent — الحفظ التلقائي عند نفاد الحصة\u001b[2m > \u001b[22m\u001b[2mالبثّ الحي لا يُؤجَّل، وإلغاء المستخدم يمنع الحفظ صراحةً\n\u001b[22m\u001b[39mExternal LLM call failed, using builtin demo engine: upstream-http-429\n[elapsed 36.5s]"
     },
     "readiness_tests": {
       "ok": true,
-      "tail": " row pass/fail honestly\n      ---\n      duration_ms: 5.768438\n      type: 'test'\n      ...\n    1..2\nok 5 - renderMarkdown block\n  ---\n  duration_ms: 12.305424\n  type: 'suite'\n  ...\n1..5\n# tests 12\n# suites 5\n# pass 12\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 88.337372\n[elapsed 0.1s]"
+      "tail": " row pass/fail honestly\n      ---\n      duration_ms: 6.212041\n      type: 'test'\n      ...\n    1..2\nok 5 - renderMarkdown block\n  ---\n  duration_ms: 13.160254\n  type: 'suite'\n  ...\n1..5\n# tests 12\n# suites 5\n# pass 12\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 92.473257\n[elapsed 0.1s]"
     },
     "build": {
       "ok": true,
-      "tail": "\n├ ƒ /api/connectors/linear/issues\n├ ƒ /api/connectors/linear/status\n├ ƒ /api/connectors/notion/callback\n├ ƒ /api/connectors/notion/connect\n├ ƒ /api/connectors/notion/disconnect\n├ ƒ /api/connectors/notion/status\n├ ƒ /api/github\n├ ƒ /api/health\n├ ƒ /api/health/subsystems\n├ ƒ /api/supabase\n├ ƒ /api/vercel\n└ ƒ /preview-tab\n\n\nƒ Proxy (Middleware)\n\nƒ  (Dynamic)  server-rendered on demand\n[elapsed 5.4s]"
+      "tail": "\n├ ƒ /api/connectors/linear/issues\n├ ƒ /api/connectors/linear/status\n├ ƒ /api/connectors/notion/callback\n├ ƒ /api/connectors/notion/connect\n├ ƒ /api/connectors/notion/disconnect\n├ ƒ /api/connectors/notion/status\n├ ƒ /api/github\n├ ƒ /api/health\n├ ƒ /api/health/subsystems\n├ ƒ /api/supabase\n├ ƒ /api/vercel\n└ ƒ /preview-tab\n\n\nƒ Proxy (Middleware)\n\nƒ  (Dynamic)  server-rendered on demand\n[elapsed 8.8s]"
     },
     "npm_audit": {
       "ok": true,
@@ -117,7 +117,7 @@
     },
     "workflows": {
       "ok": true,
-      "workflow_files": 5,
+      "workflow_files": 6,
       "total_uses": 14,
       "unpinned": [],
       "untrusted_publishers": [],
@@ -158,7 +158,7 @@
       "id": "L1",
       "claim": "بوابات الجودة المحلية: lint + typecheck + Vitest + readiness + build + npm audit",
       "status": "verified",
-      "evidence": "lint=True · typecheck=True · vitest=902/72f · readiness=True · build=True · audit=True"
+      "evidence": "lint=True · typecheck=True · vitest=913/73f · readiness=True · build=True · audit=True"
     },
     {
       "id": "S1",

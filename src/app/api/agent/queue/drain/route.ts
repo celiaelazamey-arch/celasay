@@ -8,6 +8,7 @@ import {
   resolveQueueEnv,
   type OfflineJob,
 } from '@/lib/offlineQueue';
+import { probeQueueTable } from '@/lib/queueStats';
 import { clientKey, enforceRateLimit } from '@/lib/rateLimit';
 import { requireUser } from '@/lib/requireAuth';
 import { languageForPath } from '@/lib/workspace';
@@ -109,6 +110,10 @@ export async function POST(req: NextRequest) {
   }
 
   try {
+    // حالة الجدول تُعلَن في كل استجابة: `claimed: 0` وحدها لا تفرّق بين
+    // «طابور فارغ» و«الترحيل 12 غير مطبَّق» — والمجدول يعمل كل 10 دقائق،
+    // فالصفر الصامت كان سيبدو نجاحاً إلى الأبد.
+    const queueState = await probeQueueTable(env);
     const summary = await drainOfflineQueue(env, {
       limit: batchSize(req),
       userId: scopeUserId,
@@ -118,6 +123,7 @@ export async function POST(req: NextRequest) {
       NextResponse.json({
         ok: true,
         scope: scopeUserId ? 'user' : 'global',
+        queueState,
         ...summary,
       })
     );

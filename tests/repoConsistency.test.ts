@@ -213,6 +213,41 @@ describe('Actions quota hygiene', () => {
   });
 });
 
+describe('queue drain scheduler (GitHub Actions, never Vercel cron)', () => {
+  // السبب الهندسي: خطة Vercel Hobby ترفض أي تعبير أكثر من مرة يومياً وتُفشل
+  // النشر. المجدول هنا هو المسار الوحيد الذي يُبقي vercel.json نظيفاً ويحقق $0.
+  const drain = read('.github/workflows/queue-drain.yml');
+
+  it('uses zero GitHub Actions (curl only) — no supply-chain surface at all', () => {
+    expect(drain).not.toMatch(/^\s*-?\s*uses:/m);
+  });
+
+  it('schedules the drain every 10 minutes and can be run by hand', () => {
+    expect(drain).toContain("cron: '*/10 * * * *'");
+    expect(drain).toContain('workflow_dispatch:');
+    expect(drain).toContain('/api/agent/queue/drain');
+    expect(drain).toContain('timeout-minutes:');
+  });
+
+  it('keeps vercel.json free of crons so a Hobby deploy cannot be rejected', () => {
+    const cfg = JSON.parse(read('vercel.json')) as { crons?: unknown };
+    expect(cfg.crons).toBeUndefined();
+  });
+
+  it('passes the secret through env, never through the run body', () => {
+    expect(drain).toMatch(/env:\n\s+SENTINEL_SECRET: \$\{\{ secrets\.SENTINEL_SECRET \}\}/);
+    // لا استيفاء سري داخل أوامر الصدفة (لا حقن أوامر من قيمة اعتماد).
+    const runBlocks = drain.split(/\n\s*-?\s*run:\s*\|/).slice(1).join('\n');
+    expect(runBlocks).not.toContain('${{ secrets.');
+  });
+
+  it('stays an honest no-op when no secret exists, and names a rejected secret', () => {
+    expect(drain).toContain('skipped: neither CRON_SECRET nor SENTINEL_SECRET is configured (honest no-op)');
+    expect(drain).toContain('does not match CRON_SECRET/SENTINEL_SECRET on Vercel');
+    expect(drain).toContain('exit 1');
+  });
+});
+
 describe('Vercel build-quota guard', () => {
   it('disables preview deployments and keeps production on main only', () => {
     const cfg = JSON.parse(read('vercel.json')) as {
