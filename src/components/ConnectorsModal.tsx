@@ -22,7 +22,11 @@ import {
 } from 'lucide-react';
 import { ChatSession, ConnectorApp, Language } from '@/types/arena';
 import { DEFAULT_REPO } from '@/data/arenaData';
-import { resolveVercelStatus, type VercelStatusResponse } from '@/lib/vercelStatus';
+import {
+  resolveVercelStatus,
+  VERCEL_DOMAINS_SETTINGS_URL,
+  type VercelStatusResponse,
+} from '@/lib/vercelStatus';
 import { trapDialogFocus } from '@/lib/focusTrap';
 import { syncSessionToCloud } from '@/lib/cloudSync';
 
@@ -107,6 +111,7 @@ export default function ConnectorsModal({
   const [selectedSlug, setSelectedSlug] = useState<string | null>('supabase');
   const [ghData, setGhData] = useState<GithubData | null>(null);
   const [vercelData, setVercelData] = useState<VercelStatusResponse | null>(null);
+  const [vercelBusy, setVercelBusy] = useState(false);
   const [sbData, setSbData] = useState<SupabaseData | null>(null);
   const [driveData, setDriveData] = useState<GoogleDriveData | null>(null);
   const [syncingDb, setSyncingDb] = useState(false);
@@ -243,6 +248,23 @@ export default function ConnectorsModal({
       cancelled = true;
     };
   }, [open, ownerToken, authUserId]);
+
+  const refreshVercelStatus = async () => {
+    setVercelBusy(true);
+    try {
+      const r = await fetch('/api/vercel', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'status' }),
+      });
+      const d = (await r.json()) as VercelStatusResponse;
+      setVercelData(d);
+    } catch {
+      setVercelData({ configured: false, error: 'network-error' });
+    } finally {
+      setVercelBusy(false);
+    }
+  };
 
   if (!open) return null;
 
@@ -506,27 +528,25 @@ export default function ConnectorsModal({
         {/* Scrollable Content */}
         <div className="flex-1 overflow-y-auto p-6 space-y-4">
           {/* 1. Live Vercel + Speed Insights + Domain Banner */}
+          {(() => {
+            const vercelStatus = resolveVercelStatus(vercelData, lang);
+            return (
           <div className="rounded-2xl border border-indigo-500/35 bg-gradient-to-r from-indigo-500/10 via-zinc-900/5 to-emerald-500/10 p-4 flex flex-wrap items-center justify-between gap-4">
             <div className="space-y-1">
-              {(() => {
-                const vercelStatus = resolveVercelStatus(vercelData, lang);
-                return (
-                  <div
-                    className={`flex flex-wrap items-center gap-2 text-xs font-bold ${
-                      vercelStatus.isLive ? 'text-emerald-500' : 'text-amber-500'
-                    }`}
-                  >
-                    <GitBranch className="w-3.5 h-3.5" />
-                    <span>{vercelStatus.label}</span>
-                    {vercelStatus.isLive && (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-indigo-500/15 text-indigo-400 text-[10px]">
-                        <Gauge className="w-3 h-3" />
-                        Speed Insights Enabled
-                      </span>
-                    )}
-                  </div>
-                );
-              })()}
+              <div
+                className={`flex flex-wrap items-center gap-2 text-xs font-bold ${
+                  vercelStatus.isLive ? 'text-emerald-500' : 'text-amber-500'
+                }`}
+              >
+                <GitBranch className="w-3.5 h-3.5" />
+                <span>{vercelStatus.label}</span>
+                {vercelStatus.isLive && (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-indigo-500/15 text-indigo-400 text-[10px]">
+                    <Gauge className="w-3 h-3" />
+                    Speed Insights Enabled
+                  </span>
+                )}
+              </div>
               <div className="text-xs text-zinc-700 dark:text-zinc-200">
                 {ghData && ghData.synced === false ? (
                   <span className="text-amber-500">
@@ -546,28 +566,44 @@ export default function ConnectorsModal({
                   </>
                 )}
               </div>
+              {vercelStatus.detail && (
+                <div className="text-[11px] text-zinc-600 dark:text-zinc-400 max-w-xl leading-relaxed">
+                  {vercelStatus.detail}
+                </div>
+              )}
+              {vercelStatus.warning && (
+                <div role="status" className="text-[11px] text-amber-600 dark:text-amber-400 max-w-xl leading-relaxed">
+                  ⚠ {vercelStatus.warning}
+                </div>
+              )}
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              {(() => {
-                const vercelStatus = resolveVercelStatus(vercelData, lang);
-                if (!vercelStatus.isLive || !vercelStatus.url) return null;
-                return (
-                  <a
-                    href={vercelStatus.url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition shadow-sm"
-                  >
-                    <Rocket className="w-3.5 h-3.5" />
-                    <span>{lang === 'ar' ? 'فتح الموقع الحي' : 'Open Live App'}</span>
-                    <ExternalLink className="w-3 h-3" />
-                  </a>
-                );
-              })()}
+              {vercelStatus.isLive && vercelStatus.url && (
+                <a
+                  href={vercelStatus.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition shadow-sm"
+                >
+                  <Rocket className="w-3.5 h-3.5" />
+                  <span>{lang === 'ar' ? 'فتح الموقع الحي' : 'Open Live App'}</span>
+                  <ExternalLink className="w-3 h-3" />
+                </a>
+              )}
+
+              <button
+                type="button"
+                onClick={refreshVercelStatus}
+                disabled={vercelBusy}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-zinc-300 dark:border-zinc-700 bg-white/70 dark:bg-zinc-900/70 hover:bg-zinc-100 dark:hover:bg-zinc-800 disabled:opacity-60 text-xs font-semibold transition"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${vercelBusy ? 'animate-spin' : ''}`} />
+                <span>{lang === 'ar' ? 'إعادة فحص Vercel' : 'Re-check Vercel'}</span>
+              </button>
 
               <a
-                href="https://vercel.com/httpsgithubcomceliaelazamey-archcelapro2/celasay/settings/domains"
+                href={VERCEL_DOMAINS_SETTINGS_URL}
                 target="_blank"
                 rel="noreferrer"
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-zinc-900 dark:bg-zinc-800 hover:bg-zinc-700 text-white text-xs font-semibold transition"
@@ -577,6 +613,8 @@ export default function ConnectorsModal({
               </a>
             </div>
           </div>
+            );
+          })()}
 
           {/* 2. Supabase PostgreSQL Cloud Persistence Card (honest status) */}
           <div className={`rounded-2xl border ${supabaseStatus.border} ${supabaseStatus.bg} p-4 flex flex-wrap items-center justify-between gap-4`}>

@@ -21,6 +21,9 @@ function makeJsonRequest(url: string, body: unknown, ip = '10.0.0.1'): NextReque
 describe('API Routes Integration (signed-in user)', () => {
   beforeEach(() => {
     vi.stubEnv('VERCEL_TOKEN', '');
+    vi.stubEnv('VERCEL_TEAM_ID', '');
+    vi.stubEnv('VERCEL_TEAM_SLUG', '');
+    vi.stubEnv('VERCEL_PROJECT_ID', '');
     vi.stubEnv('ADMIN_USER_IDS', '');
     vi.stubEnv('OPENAI_API_KEY', '');
     vi.stubEnv('OPENROUTER_API_KEY', '');
@@ -139,6 +142,258 @@ describe('API Routes Integration (signed-in user)', () => {
       expect(data.state).toBe('READY');
       expect(data.url).toBe('https://celasay.vercel.app');
       expect(resolveVercelStatus(data, 'en').isLive).toBe(true);
+    });
+
+    it('rejects invalid teamId or projectId scope parameters with 400', async () => {
+      const scopeUser = { ...TEST_USER, id: '00000000-0000-4000-8000-000000000101' };
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async () => Response.json(scopeUser))
+      );
+      const badTeam = await vercelPost(
+        makeJsonRequest(
+          'http://localhost/api/vercel',
+          { action: 'status', teamId: 'team/../evil?x=1' },
+          '10.0.0.11'
+        )
+      );
+      expect(badTeam.status).toBe(400);
+      expect((await badTeam.json()).error).toBe('invalid-scope-param');
+
+      const badProj = await vercelPost(
+        makeJsonRequest(
+          'http://localhost/api/vercel',
+          { action: 'status', projectId: 'prj bad!' },
+          '10.0.0.12'
+        )
+      );
+      expect(badProj.status).toBe(400);
+      expect((await badProj.json()).error).toBe('invalid-scope-param');
+    });
+
+    it('scopes requests by teamId/slug, filters production deployments to celasay, and detects duplicate projects', async () => {
+      const adminUser = { ...TEST_USER, id: '00000000-0000-4000-8000-000000000102' };
+      vi.stubEnv('VERCEL_TOKEN', 'srv-vercel-secret');
+      vi.stubEnv('VERCEL_TEAM_ID', 'httpsgithubcomceliaelazamey-archcelapro2');
+      vi.stubEnv('ADMIN_USER_IDS', adminUser.id);
+      const requestedUrls: string[] = [];
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async (input: RequestInfo | URL) => {
+          const url = String(input);
+          requestedUrls.push(url);
+          if (url.includes('/auth/v1/user')) return Response.json(adminUser);
+          if (url.includes('/v2/user')) return Response.json({ user: { username: 'cela', limited: false } });
+          if (url.includes('/v9/projects')) {
+            return Response.json({
+              projects: [
+                { id: 'prj_primary', name: 'celasay', framework: 'nextjs', link: { repoId: 1482187308 } },
+                { id: 'prj_dup', name: 'celasay-m63k', framework: 'nextjs', link: { repoId: '1482187308' } },
+              ],
+            });
+          }
+          if (url.includes('/v6/deployments')) {
+            return Response.json({
+              deployments: [
+                {
+                  uid: 'd_prod',
+                  name: 'celasay',
+                  url: 'celasay.vercel.app',
+                  readyState: 'READY',
+                  target: 'production',
+                  meta: { githubCommitSha: '5C48CE68DF3FEE7EE2AD3ED21FB95C54AFEE6D2F' },
+                  created: 1700000000,
+                },
+              ],
+            });
+          }
+          return new Response('', { status: 404 });
+        })
+      );
+
+      const res = await vercelPost(
+        makeJsonRequest('http://localhost/api/vercel', { action: 'status' }, '10.0.0.13')
+      );
+      expect(res.status).toBe(200);
+      const data = await res.json();
+      expect(data.projectId).toBe('prj_primary');
+      expect(data.duplicateProjects).toEqual(['celasay-m63k']);
+      expect(data.commitSha).toBe('5c48ce68df3fee7ee2ad3ed21fb95c54afee6d2f');
+      expect(data.state).toBe('READY');
+
+      const projUrl = requestedUrls.find((u) => u.includes('/v9/projects'))!;
+      expect(projUrl).toContain('slug=httpsgithubcomceliaelazamey-archcelapro2');
+      const depUrl = requestedUrls.find((u) => u.includes('/v6/deployments'))!;
+      expect(depUrl).toContain('projectId=prj_primary');
+      expect(depUrl).toContain('target=production');
+      expect(depUrl).toContain('slug=httpsgithubcomceliaelazamey-archcelapro2');
+    });
+
+    it('surfaces honest errors for scope-access-denied, limited empty projects, project-not-found, and no-deployments', async () => {
+      const errUser = { ...TEST_USER, id: '00000000-0000-4000-8000-000000000103' };
+      vi.stubEnv('VERCEL_TOKEN', 'srv-vercel-secret');
+      vi.stubEnv('ADMIN_USER_IDS', errUser.id);
+
+      // 1) 403 on /v9/projects
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async (input: RequestInfo | URL) => {
+          const url = String(input);
+          if (url.includes('/auth/v1/user')) return Response.json(errUser);
+          if (url.includes('/v2/user')) return Response.json({ user: { username: 'cela', limited: true } });
+          if (url.includes('/v9/projects')) return new Response('forbidden', { status: 403 });
+          return new Response('', { status: 404 });
+        })
+      );
+      const denied = await (
+        await vercelPost(makeJsonRequest('http://localhost/api/vercel', { action: 'status' }, '10.0.0.14'))
+      ).json();
+      expect(denied.configured).toBe(false);
+      expect(denied.error).toBe('scope-access-denied');
+      expect(denied.limited).toBe(true);
+
+      // 2) empty projects list (limited token)
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async (input: RequestInfo | URL) => {
+          const url = String(input);
+          if (url.includes('/auth/v1/user')) return Response.json(errUser);
+          if (url.includes('/v2/user')) return Response.json({ user: { username: 'cela', limited: true } });
+          if (url.includes('/v9/projects')) return Response.json({ projects: [] });
+          throw new Error(`Should not fetch deployments when no project matched: ${url}`);
+        })
+      );
+      const empty = await (
+        await vercelPost(makeJsonRequest('http://localhost/api/vercel', { action: 'status' }, '10.0.0.15'))
+      ).json();
+      expect(empty.configured).toBe(false);
+      expect(empty.error).toBe('no-accessible-projects');
+
+      // 3) projects exist, none matching celasay / repoId
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async (input: RequestInfo | URL) => {
+          const url = String(input);
+          if (url.includes('/auth/v1/user')) return Response.json(errUser);
+          if (url.includes('/v2/user')) return Response.json({ user: { username: 'cela' } });
+          if (url.includes('/v9/projects')) return Response.json({ projects: [{ id: 'p_other', name: 'other-app', framework: 'vite' }] });
+          throw new Error(`Unexpected fetch: ${url}`);
+        })
+      );
+      const notFound = await (
+        await vercelPost(makeJsonRequest('http://localhost/api/vercel', { action: 'status' }, '10.0.0.16'))
+      ).json();
+      expect(notFound.error).toBe('project-not-found');
+
+      // 4) project exists, 403 on /v6/deployments
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async (input: RequestInfo | URL) => {
+          const url = String(input);
+          if (url.includes('/auth/v1/user')) return Response.json(errUser);
+          if (url.includes('/v2/user')) return Response.json({ user: { username: 'cela' } });
+          if (url.includes('/v9/projects')) return Response.json({ projects: [{ id: 'p1', name: 'celasay', framework: 'nextjs' }] });
+          if (url.includes('/v6/deployments')) return new Response('forbidden', { status: 403 });
+          return new Response('', { status: 404 });
+        })
+      );
+      const depDenied = await (
+        await vercelPost(makeJsonRequest('http://localhost/api/vercel', { action: 'status' }, '10.0.0.17'))
+      ).json();
+      expect(depDenied.configured).toBe(false);
+      expect(depDenied.error).toBe('scope-access-denied');
+
+      // 5) project exists, zero production deployments
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async (input: RequestInfo | URL) => {
+          const url = String(input);
+          if (url.includes('/auth/v1/user')) return Response.json(errUser);
+          if (url.includes('/v2/user')) return Response.json({ user: { username: 'cela' } });
+          if (url.includes('/v9/projects')) return Response.json({ projects: [{ id: 'p1', name: 'celasay', framework: 'nextjs' }] });
+          if (url.includes('/v6/deployments')) return Response.json({ deployments: [] });
+          return new Response('', { status: 404 });
+        })
+      );
+      const noDeps = await (
+        await vercelPost(makeJsonRequest('http://localhost/api/vercel', { action: 'status' }, '10.0.0.18'))
+      ).json();
+      expect(noDeps.configured).toBe(true);
+      expect(noDeps.error).toBe('no-deployments');
+    });
+
+    it('sends vercel.json-aligned build/install commands, teamId, and project when deploying', async () => {
+      const deployUser = { ...TEST_USER, id: '00000000-0000-4000-8000-000000000104' };
+      let capturedUrl = '';
+      let capturedBody: Record<string, unknown> = {};
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+          const url = String(input);
+          if (url.includes('/auth/v1/user')) return Response.json(deployUser);
+          if (url.includes('/v13/deployments')) {
+            capturedUrl = url;
+            capturedBody = JSON.parse(String(init?.body || '{}')) as Record<string, unknown>;
+            return Response.json({ id: 'dpl_123', url: 'celasay-abc.vercel.app', readyState: 'QUEUED' });
+          }
+          return new Response('', { status: 404 });
+        })
+      );
+
+      const res = await vercelPost(
+        makeJsonRequest(
+          'http://localhost/api/vercel',
+          {
+            action: 'deploy',
+            token: 'user-transient-token',
+            teamId: 'team_abc123',
+            projectId: 'prj_UDgGto9dV7Fmfv3qNt3V0sbTCwVR',
+          },
+          '10.0.0.19'
+        )
+      );
+      expect(res.status).toBe(200);
+      const data = await res.json();
+      expect(data.deployed).toBe(true);
+      expect(data.url).toBe('https://celasay-abc.vercel.app');
+      expect(capturedUrl).toContain('teamId=team_abc123');
+      expect(capturedBody.project).toBe('prj_UDgGto9dV7Fmfv3qNt3V0sbTCwVR');
+      expect(capturedBody.projectSettings).toEqual({
+        framework: 'nextjs',
+        buildCommand: 'npm run build',
+        installCommand: 'npm ci',
+      });
+    });
+
+    it('returns 401 when Vercel rejects the token and 502 on network failure', async () => {
+      const authErrUser = { ...TEST_USER, id: '00000000-0000-4000-8000-000000000105' };
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async (input: RequestInfo | URL) => {
+          const url = String(input);
+          if (url.includes('/auth/v1/user')) return Response.json(authErrUser);
+          return Response.json({ error: { message: 'Invalid token' } }, { status: 401 });
+        })
+      );
+      const unauth = await vercelPost(
+        makeJsonRequest('http://localhost/api/vercel', { action: 'status', token: 'bad' }, '10.0.0.20')
+      );
+      expect(unauth.status).toBe(401);
+      expect((await unauth.json()).connected).toBe(false);
+
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async (input: RequestInfo | URL) => {
+          const url = String(input);
+          if (url.includes('/auth/v1/user')) return Response.json(authErrUser);
+          throw new Error('ECONNRESET');
+        })
+      );
+      const netErr = await vercelPost(
+        makeJsonRequest('http://localhost/api/vercel', { action: 'status', token: 'tok' }, '10.0.0.21')
+      );
+      expect(netErr.status).toBe(502);
+      expect((await netErr.json()).error).toBe('vercel-unreachable');
     });
   });
 

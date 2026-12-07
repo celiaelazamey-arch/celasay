@@ -4,10 +4,16 @@ import { enforceRateLimit } from '@/lib/rateLimit';
 import { requireUser } from '@/lib/requireAuth';
 
 // GitHub numeric repository id of celiaelazamey-arch/celasay (used for the
-// Vercel deploy API gitSource). Update if the project is moved/renamed.
+// Vercel deploy API gitSource and duplicate-project detection). Update if the
+// repository is moved/renamed.
 const GITHUB_REPO_ID = 1482187308;
-
+const DEFAULT_PROJECT_NAME = 'celasay';
+const VERCEL_API_ORIGIN = 'https://api.vercel.com';
 const UPSTREAM_TIMEOUT_MS = 8000;
+
+// Strict allowlist for Vercel team IDs (`team_...`), team slugs, and project IDs/names.
+const SCOPE_ID_RE = /^[a-zA-Z0-9_-]{1,128}$/;
+const GIT_SHA_RE = /^[0-9a-f]{7,40}$/i;
 
 function isAdminUser(userId: string): boolean {
   const raw = (process.env.ADMIN_USER_IDS || '').trim();
@@ -19,15 +25,62 @@ function isAdminUser(userId: string): boolean {
     .includes(userId);
 }
 
+/**
+ * Builds a Vercel REST API URL pinned to `https://api.vercel.com` with optional
+ * team scoping (`teamId` for `team_...` identifiers, `slug` for URL slugs).
+ */
+function buildVercelApiUrl(
+  path: string,
+  params: Record<string, string | number | undefined>,
+  teamScope: string
+): string {
+  const url = new URL(path, VERCEL_API_ORIGIN);
+  for (const [k, v] of Object.entries(params)) {
+    if (v !== undefined && v !== '') {
+      url.searchParams.set(k, String(v));
+    }
+  }
+  if (teamScope) {
+    if (teamScope.startsWith('team_')) {
+      url.searchParams.set('teamId', teamScope);
+    } else {
+      url.searchParams.set('slug', teamScope);
+    }
+  }
+  return url.toString();
+}
+
+function readGitRepoId(project: Record<string, unknown>): number | null {
+  const link = project.link;
+  if (!link || typeof link !== 'object') return null;
+  const raw = (link as Record<string, unknown>).repoId;
+  if (typeof raw === 'number' && Number.isFinite(raw)) return raw;
+  if (typeof raw === 'string' && /^\d+$/.test(raw)) return Number(raw);
+  return null;
+}
+
+function readCommitSha(deployment: Record<string, unknown>): string | null {
+  const meta = deployment.meta;
+  if (!meta || typeof meta !== 'object') return null;
+  const raw = (meta as Record<string, unknown>).githubCommitSha;
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  return GIT_SHA_RE.test(trimmed) ? trimmed.toLowerCase() : null;
+}
+
 export async function POST(req: NextRequest) {
   const auth = await requireUser(req);
   if (!auth.ok) return auth.response;
+  const respond = auth.applyCookies ?? (<T extends Response>(res: T): T => res);
+
   const key = auth.user.id;
   const limit = await enforceRateLimit(`vercel:${key}`, 10, 60_000);
   if (!limit.ok) {
-    return NextResponse.json(
-      { error: 'rate-limited', retryAfterSec: limit.retryAfterSec },
-      { status: 429, headers: { 'Retry-After': String(limit.retryAfterSec) } }
+    return respond(
+      NextResponse.json(
+        { error: 'rate-limited', retryAfterSec: limit.retryAfterSec },
+        { status: 429, headers: { 'Retry-After': String(limit.retryAfterSec) } }
+      )
     );
   }
 
@@ -44,21 +97,40 @@ export async function POST(req: NextRequest) {
   const serverToken = (process.env.VERCEL_TOKEN || '').trim();
   const action = body?.action === 'deploy' ? 'deploy' : 'status';
 
+  const bodyTeamId = typeof body?.teamId === 'string' ? body.teamId.trim() : '';
+  const bodyProjectId = typeof body?.projectId === 'string' ? body.projectId.trim() : '';
+
+  if ((bodyTeamId && !SCOPE_ID_RE.test(bodyTeamId)) || (bodyProjectId && !SCOPE_ID_RE.test(bodyProjectId))) {
+    return respond(
+      NextResponse.json(
+        {
+          ok: false,
+          connected: false,
+          configured: false,
+          error: 'invalid-scope-param',
+        },
+        { status: 400 }
+      )
+    );
+  }
+
   const importUrl = `https://vercel.com/new/import?s=${encodeURIComponent(
     `https://github.com/${DEFAULT_REPO}`
-  )}&project-name=celasay&framework=nextjs`;
+  )}&project-name=${DEFAULT_PROJECT_NAME}&framework=nextjs`;
 
   if (!userToken && serverToken && !isAdminUser(auth.user.id)) {
-    return NextResponse.json(
-      {
-        ok: false,
-        connected: false,
-        configured: false,
-        error: 'forbidden',
-        detail: 'Admin privileges (ADMIN_USER_IDS) are required to use the server VERCEL_TOKEN.',
-        importUrl,
-      },
-      { status: 403 }
+    return respond(
+      NextResponse.json(
+        {
+          ok: false,
+          connected: false,
+          configured: false,
+          error: 'forbidden',
+          detail: 'Admin privileges (ADMIN_USER_IDS) are required to use the server VERCEL_TOKEN.',
+          importUrl,
+        },
+        { status: 403 }
+      )
     );
   }
 
@@ -67,20 +139,29 @@ export async function POST(req: NextRequest) {
   if (!token) {
     // Honest state: the API is NOT connected without a token. We surface the
     // one-click import link instead of pretending to be linked.
-    return NextResponse.json({
-      connected: false,
-      configured: false,
-      mode: 'github-link',
-      repo: DEFAULT_REPO,
-      repoId: GITHUB_REPO_ID,
-      branch: 'main',
-      importUrl,
-      projects: [],
-      deployments: [],
-      message:
-        'Not connected to the Vercel API. Use the one-click GitHub import link, or add a Vercel token (server env VERCEL_TOKEN for admins, or request body) for direct API deployments.',
-    });
+    return respond(
+      NextResponse.json({
+        connected: false,
+        configured: false,
+        error: 'missing-token',
+        mode: 'github-link',
+        repo: DEFAULT_REPO,
+        repoId: GITHUB_REPO_ID,
+        branch: 'main',
+        importUrl,
+        projects: [],
+        deployments: [],
+        message:
+          'Not connected to the Vercel API. Use the one-click GitHub import link, or add a Vercel token (server env VERCEL_TOKEN for admins, or request body) for direct API deployments.',
+      })
+    );
   }
+
+  const envTeamScope = (process.env.VERCEL_TEAM_ID || process.env.VERCEL_TEAM_SLUG || '').trim();
+  const envProjectId = (process.env.VERCEL_PROJECT_ID || '').trim();
+  const teamScope = bodyTeamId || (SCOPE_ID_RE.test(envTeamScope) ? envTeamScope : '');
+  const configuredProjectId =
+    bodyProjectId || (SCOPE_ID_RE.test(envProjectId) ? envProjectId : '');
 
   const headers = {
     Authorization: `Bearer ${token}`,
@@ -91,74 +172,84 @@ export async function POST(req: NextRequest) {
     // Extra strict limit for state-changing production deploys.
     const deployLimit = await enforceRateLimit(`vercel-deploy:${key}`, 3, 60 * 60_000);
     if (!deployLimit.ok) {
-      return NextResponse.json(
-        { error: 'deploy-rate-limited', retryAfterSec: deployLimit.retryAfterSec },
-        { status: 429, headers: { 'Retry-After': String(deployLimit.retryAfterSec) } }
+      return respond(
+        NextResponse.json(
+          { error: 'deploy-rate-limited', retryAfterSec: deployLimit.retryAfterSec },
+          { status: 429, headers: { 'Retry-After': String(deployLimit.retryAfterSec) } }
+        )
       );
     }
 
     try {
-      const deployRes = await fetch('https://api.vercel.com/v13/deployments', {
+      const deployUrl = buildVercelApiUrl('/v13/deployments', {}, teamScope);
+      const deployPayload: Record<string, unknown> = {
+        name: DEFAULT_PROJECT_NAME,
+        target: 'production',
+        gitSource: {
+          type: 'github',
+          repoId: GITHUB_REPO_ID,
+          ref: 'main',
+        },
+        // Keep aligned with vercel.json so API deploys match Git deploys.
+        projectSettings: {
+          framework: 'nextjs',
+          buildCommand: 'npm run build',
+          installCommand: 'npm ci',
+        },
+      };
+      if (configuredProjectId) {
+        deployPayload.project = configuredProjectId;
+      }
+
+      const deployRes = await fetch(deployUrl, {
         method: 'POST',
         headers,
-        body: JSON.stringify({
-          name: 'celasay',
-          target: 'production',
-          gitSource: {
-            type: 'github',
-            repoId: GITHUB_REPO_ID,
-            ref: 'main',
-          },
-          projectSettings: {
-            framework: 'nextjs',
-            buildCommand: 'next build',
-            installCommand: 'npm install',
-          },
-        }),
+        body: JSON.stringify(deployPayload),
         signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
         redirect: 'error',
       });
 
       const deployData = await deployRes.json().catch(() => ({}));
       if (!deployRes.ok) {
-        return NextResponse.json(
-          {
-            error:
-              deployData?.error?.message || `Vercel API returned ${deployRes.status}`,
-            importUrl,
-          },
-          { status: deployRes.status >= 400 && deployRes.status < 600 ? deployRes.status : 502 }
+        return respond(
+          NextResponse.json(
+            {
+              error:
+                deployData?.error?.message || `Vercel API returned ${deployRes.status}`,
+              importUrl,
+            },
+            { status: deployRes.status >= 400 && deployRes.status < 600 ? deployRes.status : 502 }
+          )
         );
       }
 
-      return NextResponse.json({
-        deployed: true,
-        id: deployData.id,
-        url: deployData.url ? `https://${deployData.url}` : '',
-        readyState: deployData.readyState || 'QUEUED',
-        importUrl,
-      });
+      return respond(
+        NextResponse.json({
+          deployed: true,
+          id: deployData.id,
+          url: deployData.url ? `https://${deployData.url}` : '',
+          readyState: deployData.readyState || 'QUEUED',
+          importUrl,
+        })
+      );
     } catch {
-      return NextResponse.json(
-        { error: 'vercel-unreachable', detail: 'Network error or timeout.' },
-        { status: 502 }
+      return respond(
+        NextResponse.json(
+          { error: 'vercel-unreachable', detail: 'Network error or timeout.' },
+          { status: 502 }
+        )
       );
     }
   }
 
   try {
-    const [userRes, projRes, depRes] = await Promise.all([
-      fetch('https://api.vercel.com/v2/user', {
+    const [userRes, projRes] = await Promise.all([
+      fetch(buildVercelApiUrl('/v2/user', {}, ''), {
         headers,
         signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
         redirect: 'error',
       }),
-      fetch('https://api.vercel.com/v9/projects?limit=10', {
-        headers,
-        signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
-        redirect: 'error',
-      }),
-      fetch('https://api.vercel.com/v6/deployments?limit=5', {
+      fetch(buildVercelApiUrl('/v9/projects', { limit: 20 }, teamScope), {
         headers,
         signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
         redirect: 'error',
@@ -168,57 +259,198 @@ export async function POST(req: NextRequest) {
     if (!userRes.ok) {
       // Do not claim "connected" when the token was rejected.
       const errData = await userRes.json().catch(() => ({}));
-      return NextResponse.json(
-        {
-          connected: false,
-          configured: false,
-          error: errData?.error?.message || `Vercel API returned ${userRes.status}`,
-          importUrl,
-        },
-        { status: userRes.status === 401 ? 401 : 502 }
+      return respond(
+        NextResponse.json(
+          {
+            connected: false,
+            configured: false,
+            error: errData?.error?.message || `Vercel API returned ${userRes.status}`,
+            importUrl,
+          },
+          { status: userRes.status === 401 ? 401 : 502 }
+        )
       );
     }
 
-    const userData = await userRes.json();
-    const projData = projRes.ok ? await projRes.json().catch(() => ({ projects: [] })) : { projects: [] };
-    const depData = depRes.ok ? await depRes.json().catch(() => ({ deployments: [] })) : { deployments: [] };
+    const userData = (await userRes.json().catch(() => ({}))) as {
+      user?: { username?: string; limited?: boolean };
+    };
+    const limited = Boolean(userData?.user?.limited);
+    const account = typeof userData?.user?.username === 'string' ? userData.user.username : '';
+
+    if (!projRes.ok) {
+      const scopeError =
+        projRes.status === 401 || projRes.status === 403
+          ? 'scope-access-denied'
+          : 'projects-fetch-failed';
+      return respond(
+        NextResponse.json({
+          connected: true,
+          configured: false,
+          limited,
+          error: scopeError,
+          upstreamStatus: projRes.status,
+          state: '',
+          url: '',
+          commitSha: null,
+          mode: 'live-api',
+          account,
+          repo: DEFAULT_REPO,
+          repoId: GITHUB_REPO_ID,
+          branch: 'main',
+          importUrl,
+          projects: [],
+          duplicateProjects: [],
+          deployments: [],
+        })
+      );
+    }
+
+    const projData = (await projRes.json().catch(() => ({ projects: [] }))) as {
+      projects?: unknown[];
+    };
+    const rawProjects = (projData.projects || []).filter(
+      (p: unknown): p is Record<string, unknown> => typeof p === 'object' && p !== null
+    );
+    const projects = rawProjects.map((p) => ({
+      id: typeof p.id === 'string' ? p.id : '',
+      name: typeof p.name === 'string' ? p.name : '',
+      framework: typeof p.framework === 'string' ? p.framework : null,
+      repoId: readGitRepoId(p),
+    }));
+
+    const targetProject = configuredProjectId
+      ? projects.find((p) => p.id === configuredProjectId || p.name === configuredProjectId)
+      : projects.find((p) => p.name === DEFAULT_PROJECT_NAME) ||
+        projects.find((p) => p.repoId === GITHUB_REPO_ID);
+
+    const duplicateProjects = projects
+      .filter(
+        (p) =>
+          p.repoId === GITHUB_REPO_ID &&
+          p.name !== '' &&
+          (!targetProject || p.id !== targetProject.id)
+      )
+      .map((p) => p.name);
+
+    const projectFilterId = configuredProjectId || targetProject?.id || '';
+
+    if (!projectFilterId) {
+      return respond(
+        NextResponse.json({
+          connected: true,
+          configured: false,
+          limited,
+          error: projects.length === 0 ? 'no-accessible-projects' : 'project-not-found',
+          state: '',
+          url: '',
+          commitSha: null,
+          mode: 'live-api',
+          account,
+          repo: DEFAULT_REPO,
+          repoId: GITHUB_REPO_ID,
+          branch: 'main',
+          importUrl,
+          projects: projects.map(({ id, name, framework }) => ({ id, name, framework })),
+          duplicateProjects,
+          deployments: [],
+        })
+      );
+    }
+
+    // Scope deployments to the target project's production environment so
+    // preview builds or duplicate projects (e.g. celasay-m63k) never mask it.
+    const depRes = await fetch(
+      buildVercelApiUrl(
+        '/v6/deployments',
+        { projectId: projectFilterId, target: 'production', limit: 5 },
+        teamScope
+      ),
+      {
+        headers,
+        signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+        redirect: 'error',
+      }
+    );
+
+    if (!depRes.ok) {
+      const depError =
+        depRes.status === 401 || depRes.status === 403
+          ? 'scope-access-denied'
+          : 'deployments-fetch-failed';
+      return respond(
+        NextResponse.json({
+          connected: true,
+          configured: false,
+          limited,
+          error: depError,
+          upstreamStatus: depRes.status,
+          state: '',
+          url: '',
+          commitSha: null,
+          projectId: projectFilterId,
+          projectName: targetProject?.name || DEFAULT_PROJECT_NAME,
+          mode: 'live-api',
+          account,
+          repo: DEFAULT_REPO,
+          repoId: GITHUB_REPO_ID,
+          branch: 'main',
+          importUrl,
+          projects: projects.map(({ id, name, framework }) => ({ id, name, framework })),
+          duplicateProjects,
+          deployments: [],
+        })
+      );
+    }
+
+    const depData = (await depRes.json().catch(() => ({ deployments: [] }))) as {
+      deployments?: unknown[];
+    };
     const deployments = (depData.deployments || [])
       .filter((d: unknown): d is Record<string, unknown> => typeof d === 'object' && d !== null)
-      .map((d: Record<string, unknown>) => ({
-        uid: d.uid,
-        name: d.name,
-        url: d.url ? `https://${d.url}` : '',
-        state: typeof d.state === 'string' ? d.state : '',
-        created: d.created,
-      }));
+      .map((d) => {
+        const readyState = typeof d.readyState === 'string' && d.readyState ? d.readyState : '';
+        const fallbackState = typeof d.state === 'string' ? d.state : '';
+        return {
+          uid: d.uid,
+          name: d.name,
+          url: typeof d.url === 'string' && d.url ? `https://${d.url}` : '',
+          state: readyState || fallbackState,
+          target: typeof d.target === 'string' ? d.target : 'production',
+          commitSha: readCommitSha(d),
+          created: d.created,
+        };
+      });
     const latest = deployments[0];
 
-    return (auth.applyCookies ?? ((r) => r))(
+    return respond(
       NextResponse.json({
         connected: true,
         configured: true,
+        limited,
+        ...(latest ? {} : { error: 'no-deployments' }),
         state: latest?.state || '',
         url: latest?.url || '',
+        commitSha: latest?.commitSha || null,
+        projectId: projectFilterId,
+        projectName: targetProject?.name || DEFAULT_PROJECT_NAME,
         mode: 'live-api',
-        account: userData?.user?.username || '',
+        account,
         repo: DEFAULT_REPO,
         repoId: GITHUB_REPO_ID,
         branch: 'main',
         importUrl,
-        projects: (projData.projects || [])
-          .filter((p: unknown) => typeof p === 'object' && p !== null)
-          .map((p: Record<string, unknown>) => ({
-            id: p.id,
-            name: p.name,
-            framework: p.framework,
-          })),
+        projects: projects.map(({ id, name, framework }) => ({ id, name, framework })),
+        duplicateProjects,
         deployments,
       })
     );
   } catch {
-    return NextResponse.json(
-      { error: 'vercel-unreachable', detail: 'Network error or timeout.' },
-      { status: 502 }
+    return respond(
+      NextResponse.json(
+        { error: 'vercel-unreachable', detail: 'Network error or timeout.' },
+        { status: 502 }
+      )
     );
   }
 }
