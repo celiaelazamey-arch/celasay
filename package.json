@@ -1,9 +1,9 @@
 {
-  "name": "celasay-arena-agent",
+  "name": "celasay-ai-workspace",
   "version": "1.0.0",
   "private": true,
   "license": "SEE LICENSE IN LICENSE.md",
-  "description": "Autonomous AI Agent Workspace & Arena Clone integrated with celiaelazamey-arch/celasay",
+  "description": "Private AI workspace for chat, coding, sandboxed previews, and cloud session sync",
   "scripts": {
     "dev": "next dev -H 0.0.0.0 -p 3000",
     "build": "next build",

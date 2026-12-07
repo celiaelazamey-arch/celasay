@@ -12,7 +12,7 @@ interface OrganizerItem {
 
 const DRIVE_ITEMS: OrganizerItem[] = [
   { title: '01_Engineering / celasay.pro-Architecture-v2.pdf', sub: 'تم النقل من الجذر · 4.2 MB', tag: 'هندسة البرمجيات' },
-  { title: '02_Design_Assets / Arena-UI-Kit.fig', sub: 'تم التصنيف تلقائياً · 18.6 MB', tag: 'تصميم الواجهات' },
+  { title: '02_Design_Assets / Celasay-UI-Kit.fig', sub: 'تم التصنيف تلقائياً · 18.6 MB', tag: 'تصميم الواجهات' },
   { title: '03_Database / Supabase-Migration-Plan.docx', sub: 'مرتبط مع مستودع GitHub · 840 KB', tag: 'قواعد البيانات' },
   { title: '04_Reports / Q4-Product-Roadmap.xlsx', sub: 'جداول Google Sheets · محدث اليوم', tag: 'إدارة المنتج' },
 ];

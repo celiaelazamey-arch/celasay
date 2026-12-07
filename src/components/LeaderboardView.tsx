@@ -25,7 +25,7 @@ export default function LeaderboardView({
   const categories: { key: CategoryKey; labelAr: string; labelEn: string }[] = [
     { key: 'agent', labelAr: 'الوكلاء المستقلون (Agent)', labelEn: 'Agentic Coding' },
     { key: 'coding', labelAr: 'البرمجة (Coding)', labelEn: 'WebDev & Coding' },
-    { key: 'overall', labelAr: 'التصنيف العام', labelEn: 'Overall Arena' },
+    { key: 'overall', labelAr: 'التصنيف العام', labelEn: 'Overall Ranking' },
     { key: 'arabic', labelAr: 'اللغة العربية', labelEn: 'Arabic' },
     { key: 'vision', labelAr: 'الرؤية البصرية', labelEn: 'Vision' },
   ];
@@ -46,7 +46,7 @@ export default function LeaderboardView({
           <div>
             <div className="inline-flex items-center gap-2 text-xs font-semibold text-amber-500 mb-1">
               <Trophy className="w-4 h-4" />
-              <span>ARENA FRONTIER LEADERBOARD</span>
+              <span>CELASAY MODEL LEADERBOARD</span>
               <span className="px-2 py-0.5 rounded-full bg-zinc-200/70 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400 text-[10px] font-medium">
                 {lang === 'ar'
                   ? 'لقطة بيانات تجريبية ثابتة'
@@ -56,7 +56,7 @@ export default function LeaderboardView({
             <h1 className="text-2xl md:text-3xl font-extrabold">
               {lang === 'ar'
                 ? 'لوحة صدارة نماذج الذكاء الاصطناعي'
-                : 'AI Model Arena Leaderboard'}
+                : 'AI Model Leaderboard'}
             </h1>
           </div>
 
@@ -123,7 +123,7 @@ export default function LeaderboardView({
                   <th className="py-3 px-4 text-start">
                     {lang === 'ar' ? 'المزود' : 'Organization'}
                   </th>
-                  <th className="py-3 px-4 text-start">Arena Score (Elo)</th>
+                  <th className="py-3 px-4 text-start">Model Score (Elo)</th>
                   <th className="py-3 px-4 text-start">95% CI</th>
                   <th className="py-3 px-4 text-start">
                     {lang === 'ar' ? 'الأصوات' : 'Votes'}

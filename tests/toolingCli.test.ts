@@ -288,6 +288,20 @@ describe('CLI exit codes (process level)', () => {
     expect(run.stderr).toContain('refusing to send');
   });
 
+  it('strict readiness CLI exits 1 for unconfigured connectors and preserves default behavior', async () => {
+    const srv = await withServer(() => ({ status: 200, body: healthyBody(SHA_NEW) }));
+    try {
+      const args = ['--url', `${srv.base}/api/health`, '--attempts', '1'];
+      const standard = await runCli('tools/postDeployVerify.mjs', args);
+      expect(standard.code).toBe(0);
+      const strict = await runCli('tools/postDeployVerify.mjs', [...args, '--require-configured']);
+      expect(strict.code).toBe(1);
+      expect(JSON.parse(strict.stdout).failures).toContain('required-unconfigured:githubConnectorConfigured');
+    } finally {
+      await srv.close();
+    }
+  });
+
   it('postDeployVerify exits 1 on an unreachable health endpoint', async () => {
     const run = await runCli('tools/postDeployVerify.mjs', [
       '--url', 'http://127.0.0.1:9/api/health',

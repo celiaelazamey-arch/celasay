@@ -413,7 +413,7 @@ export default function AgentChatPanel({
                         <Bot className="w-3.5 h-3.5" />
                       </div>
                       <span className="text-xs font-bold text-zinc-900 dark:text-zinc-100">
-                        {msg.modelLabel || 'Arena Agent'}
+                        {msg.modelLabel || 'Celasay Agent'}
                       </span>
                       {msg.simulated === true ? (
                         <span

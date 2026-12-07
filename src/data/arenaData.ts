@@ -72,8 +72,8 @@ export const INITIAL_CONNECTORS: ConnectorApp[] = [
     name: 'Linear',
     nameAr: 'لينير (Linear)',
     category: 'dev',
-    description: 'Demo connector · Team "celia-s" resources: Project "Celasay Arena Agent" & Issue CEL-12.',
-    descriptionAr: 'وصلة توضيحية · موارد فريق "celia-s": مشروع Celasay Arena Agent والمهمة CEL-12.',
+    description: 'Demo connector · Team "celia-s" resources and Issue CEL-12.',
+    descriptionAr: 'وصلة توضيحية · موارد فريق "celia-s" والمهمة CEL-12.',
     enabled: true,
     connected: false,
     badgeColor: '#5e6ad2',
@@ -90,7 +90,7 @@ export const INITIAL_CONNECTORS: ConnectorApp[] = [
     name: 'Google Drive',
     nameAr: 'جوجل درايف',
     category: 'cloud',
-    description: 'Incremental-consent Google Drive integration (`drive.file` scope only) synced to "Celasay Arena Workspace".',
+    description: 'Incremental-consent Google Drive integration (`drive.file` scope only) for workspace file sync.',
     descriptionAr: 'تكامل Google Drive بالموافقة التدريجية (صلاحية `drive.file` فقط) لمزامنة ملفات مساحة العمل.',
     enabled: true,
     connected: false,
@@ -99,7 +99,7 @@ export const INITIAL_CONNECTORS: ConnectorApp[] = [
     liveResourceUrl: 'https://drive.google.com/drive/my-drive',
     liveResourceLabel: 'Google Drive (drive.file)',
     tools: [
-      { name: 'list_workspace_files', description: 'List files in Celasay Arena Workspace folder' },
+      { name: 'list_workspace_files', description: 'List files in the workspace folder' },
       { name: 'sync_workspace', description: 'Upload & update workspace files via drive.file scope' },
     ],
   },
@@ -144,8 +144,8 @@ export const INITIAL_CONNECTORS: ConnectorApp[] = [
     name: 'Notion',
     nameAr: 'نوشن (Notion)',
     category: 'productivity',
-    description: 'Demo connector · Documentation hub page "Celasay · Arena Agent Hub" (link only).',
-    descriptionAr: 'وصلة توضيحية · صفحة التوثيق المركزية "Celasay · Arena Agent Hub" (رابط فقط).',
+    description: 'Demo connector · Celasay documentation hub page (link only).',
+    descriptionAr: 'وصلة توضيحية · صفحة توثيق Celasay المركزية (رابط فقط).',
     enabled: true,
     connected: false,
     badgeColor: '#e4e4e7',
@@ -195,8 +195,8 @@ export const INITIAL_CONNECTORS: ConnectorApp[] = [
     name: 'Google Sheets',
     nameAr: 'جداول جوجل',
     category: 'productivity',
-    description: 'Demo connector · Tracker sheet "Celasay · Arena Leaderboard & Cloud Tracker" (link only).',
-    descriptionAr: 'وصلة توضيحية · جدول "Celasay · Arena Leaderboard & Cloud Tracker" (رابط فقط).',
+    description: 'Demo connector · Celasay tracker sheet (link only).',
+    descriptionAr: 'وصلة توضيحية · جدول متابعة Celasay (رابط فقط).',
     enabled: true,
     connected: false,
     badgeColor: '#0f9d58',
@@ -552,9 +552,9 @@ if (themeBtn) {
   });
 }`;
 
-  const readmeMd = `# celasay.pro · Arena Agent
+  const readmeMd = `# celasay.pro · AI Workspace
 
-نسخة متكاملة من **Arena Agent Mode** متزامنة مع المستودع \`celiaelazamey-arch/celasay\`.
+مساحة عمل ذكاء اصطناعي متزامنة مع المستودع \`celiaelazamey-arch/celasay\`.
 
 ## المميزات الأساسية
 - وكيل ذكاء اصطناعي مستقل (Agent Mode) مع خطوات التفكير واستدعاء الأدوات.
@@ -607,7 +607,7 @@ export const UI_STRINGS = {
     account: 'الحساب',
     heroTitle: 'اختبر آفاق الذكاء الاصطناعي المستقل',
     heroSubtitle:
-      'نسختك الكاملة من Arena Agent متزامنة مع مستودع celiaelazamey-arch/celasay — خطط، اكتب الكود، اربط تطبيقاتك، وعاين النتائج مباشرة.',
+      'مساحة عمل Celasay متزامنة مع مستودع celiaelazamey-arch/celasay — خطط، اكتب الكود، اربط تطبيقاتك، وعاين النتائج مباشرة.',
     composerPlaceholder:
       'اطلب من الوكيل بناء تطبيق، تطوير مستودعك، أو تنفيذ مهمة عبر تطبيقاتك المتصلة...',
     send: 'إرسال',
@@ -663,7 +663,7 @@ export const UI_STRINGS = {
     account: 'Account',
     heroTitle: 'Experience the frontier',
     heroSubtitle:
-      'Your complete Arena Agent workspace synced with celiaelazamey-arch/celasay — plan, code, connect your tools, and preview live.',
+      'Your Celasay AI workspace synced with celiaelazamey-arch/celasay — plan, code, connect your tools, and preview live.',
     composerPlaceholder:
       'Ask the agent to build an app, improve your repo, or automate tasks across your connected apps...',
     send: 'Send',

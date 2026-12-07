@@ -13,7 +13,7 @@ export const SELECTABLE_MODELS: SelectableModel[] = [
   {
     id: 'auto',
     name: 'Auto (2027 Router)',
-    provider: 'Arena Router',
+    provider: 'Celasay Router',
     badge: 'Recommended',
     elo: 1412,
     speed: 'Balanced',
