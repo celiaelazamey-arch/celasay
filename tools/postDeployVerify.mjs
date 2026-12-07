@@ -10,7 +10,8 @@
  *   - `configured:false` = «غير مهيأ» بصدق — ملاحظة وليست فشلاً.
  *
  * الاستخدام:
- *   node tools/postDeployVerify.mjs [--url URL] [--attempts N] [--delay-ms M]
+ *   node tools/postDeployVerify.mjs [--url URL] [--attempts N] [--delay-ms M] [--require-configured]
+ *   --require-configured يجعل كل بتّات الإعداد إلزامية، لكنه لا يختبر الاتصال الفعلي.
  *
  * الخروج: 0 عند نجاح الفحص، 1 عند الفشل بعد كل المحاولات.
  */
@@ -38,7 +39,7 @@ const GIT_SHA_RE = /^[0-9a-f]{7,40}$/i;
 /**
  * منطق نقّي قابل للاختبار: يقيّم صحة استجابة /api/health.
  * @param {unknown} json جسم الاستجابة
- * @param {{ requiredBits?: string[], expectedSha?: string, requireSha?: boolean }} [opts]
+ * @param {{ requiredBits?: string[], expectedSha?: string, requireSha?: boolean, requireConfigured?: boolean }} [opts]
  * @returns {{ ok: boolean, failures: string[], notes: string[] }}
  */
 export function evaluateHealth(json, opts = {}) {
@@ -94,8 +95,9 @@ export function evaluateHealth(json, opts = {}) {
     if (typeof value !== 'boolean') {
       failures.push(`bit-missing-or-not-boolean:${bit}`);
     } else if (value === false) {
-      // «غير مهيأ» بصدق = حالة صحيحة، تُسجَّل ملاحظة فقط.
-      notes.push(`unconfigured-honest:${bit}`);
+      // فحص العقد يبقى متوافقًا؛ بوابة الإصدار الصارمة اختيارية.
+      if (opts.requireConfigured) failures.push(`required-unconfigured:${bit}`);
+      else notes.push(`unconfigured-honest:${bit}`);
     }
   }
 
@@ -108,13 +110,14 @@ export function evaluateHealth(json, opts = {}) {
 }
 
 function parseArgs(argv) {
-  const args = { url: DEFAULT_URL, attempts: 8, delayMs: 20_000, expectedSha: '', requireSha: false };
+  const args = { url: DEFAULT_URL, attempts: 8, delayMs: 20_000, expectedSha: '', requireSha: false, requireConfigured: false };
   for (let i = 0; i < argv.length; i += 1) {
     if (argv[i] === '--url') args.url = argv[++i];
     else if (argv[i] === '--attempts') args.attempts = Number(argv[++i]);
     else if (argv[i] === '--delay-ms') args.delayMs = Number(argv[++i]);
     else if (argv[i] === '--expected-sha') args.expectedSha = argv[++i] ?? '';
     else if (argv[i] === '--require-sha') args.requireSha = true;
+    else if (argv[i] === '--require-configured') args.requireConfigured = true;
   }
   return args;
 }
@@ -122,7 +125,7 @@ function parseArgs(argv) {
 /**
  * حلقة التحقق نفسها، مفصولة عن CLI لتُقاس مباشرة في الاختبارات (وبدون
  * عمليّة فرعيّة لا تُحتسب تغطيتها). الحقن عبر deps يجعلها حتميّة تمامًا.
- * @param {{ url: string, attempts: number, delayMs: number, expectedSha: string, requireSha: boolean }} args
+ * @param {{ url: string, attempts: number, delayMs: number, expectedSha: string, requireSha: boolean, requireConfigured?: boolean }} args
  * @param {{ fetchImpl?: typeof fetch, sleep?: (ms: number) => Promise<unknown>, log?: (line: string) => void }} [deps]
  * @returns {Promise<{ ok: boolean, failures: string[], notes: string[] }>}
  */
@@ -142,6 +145,7 @@ export async function runVerification(args, deps = {}) {
         last = evaluateHealth(await res.json(), {
           expectedSha: args.expectedSha,
           requireSha: args.requireSha,
+          requireConfigured: args.requireConfigured,
         });
       }
     } catch (err) {

@@ -245,7 +245,9 @@
       "session_op_idempotency": 0,
       "auth_users": 1
     },
-    "pending_repo_migrations": [],
+    "pending_repo_migrations": [
+      "20261209000000_purge_user_data.sql"
+    ],
     "pending_repo_migrations_note": "مُفرَّغ 2026-12-06 بعد تطبيق ترحيل الاحتفاظ حيًا (retention_policy · 20261206185216) وتحقق آثاره بالاستعلام عن pg_proc وcron.job_run_details.",
     "retention_live": {
       "functions": [

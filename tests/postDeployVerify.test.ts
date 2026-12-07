@@ -32,6 +32,20 @@ describe('postDeployVerify — evaluateHealth (pure)', () => {
     expect(result.notes).toContain('unconfigured-honest:linearConnectorConfigured');
   });
 
+  it('strict readiness fails on each unconfigured required service, without claiming live connectivity', () => {
+    const result = evaluateHealth(healthyBody(), { requireConfigured: true });
+    expect(result.ok).toBe(false);
+    expect(result.failures).toEqual([
+      'required-unconfigured:githubConnectorConfigured',
+      'required-unconfigured:notionConnectorConfigured',
+      'required-unconfigured:linearConnectorConfigured',
+      'required-unconfigured:dropboxConnectorConfigured',
+    ]);
+    const body = healthyBody();
+    for (const bit of REQUIRED_HEALTH_BITS) (body.checks as Record<string, unknown>)[bit] = true;
+    expect(evaluateHealth(body, { requireConfigured: true }).ok).toBe(true);
+  });
+
   it('fails when ok is not true or status drifts', () => {
     expect(evaluateHealth(healthyBody({ ok: false })).failures).toContain('ok-not-true');
     expect(evaluateHealth(healthyBody({ status: 'degraded' })).failures).toContain('status-not-healthy');

@@ -30,7 +30,7 @@ Stack: **Next.js 16.5 (Turbopack) · React 19.3 · TypeScript 6.0 (strict) · Ta
 
 | | Signal | Measured | Evidence |
 |---|---|---|---|
-| ✅ | اختبارات معلنة (ثابتة بلا حلقات) | 591 / 250 | `55 ملفات في tests/` |
+| ✅ | اختبارات معلنة (ثابتة بلا حلقات) | 601 / 250 | `57 ملفات في tests/` |
 | ✅ | مسارات API محمية بـ requireUser | 100% | `27/27 مسار (+6 سطح مصادقة مستثنى صراحةً)` |
 | ✅ | بوابات CI مفعّلة | 6 / 6 | `.github/workflows/ci.yml` |
 | ✅ | actions مثبّتة بـ SHA | 100% | `14/14 مرجع في 5 ملف` |
@@ -132,7 +132,7 @@ npm run dev                  # http://localhost:3000
 
 ### تهيئة Supabase
 
-تحتوي `supabase/migrations/` على **تسعة ملفات ترحيل**، وكلها **مطبّقة على المشروع الحي** `yqzhgogmtscoqejuxplv` (Auth/DB/REST سليمة): `claim_idempotency` منذ 2026-12-06 بجدول `session_op_idempotency` (RLS مرفوض افتراضيًا) وتوقيع `sync_owned_session` ذي 8 معاملات، وآخرها `retention_policy` (`20261206185216` من `20261208000000_retention.sql`) الذي أضاف `purge_expired_data` و`purge_owner_data` بصلاحية `service_role` وحدها، وفعّل مهمة `pg_cron` اليومية `celasay-retention-daily` (03:15 UTC). التفاصيل والدليل الحيّ: [`docs/DATA-RETENTION.md`](docs/DATA-RETENTION.md). لمشروع جديد طبّق ملفات الترحيل بالترتيب عبر `npx supabase db push` أو SQL Editor.
+تحتوي `supabase/migrations/` على **عشرة ملفات ترحيل**؛ الترحيلات التسعة الأولى موثّقة بأنها **مطبّقة على المشروع الحي** `yqzhgogmtscoqejuxplv` (Auth/DB/REST سليمة): `claim_idempotency` منذ 2026-12-06 بجدول `session_op_idempotency` (RLS مرفوض افتراضيًا) وتوقيع `sync_owned_session` ذي 8 معاملات، وآخرها `retention_policy` (`20261206185216` من `20261208000000_retention.sql`) الذي أضاف `purge_expired_data` و`purge_owner_data` بصلاحية `service_role` وحدها، وفعّل مهمة `pg_cron` اليومية `celasay-retention-daily` (03:15 UTC). الترحيل العاشر `20261209000000_purge_user_data.sql` موجود في الفرع فقط ولم يُطبّق أو يُتحقق منه حيًا؛ لا يوفّر زر حذف بمفرده. التفاصيل والدليل الحيّ: [`docs/DATA-RETENTION.md`](docs/DATA-RETENTION.md). لمشروع جديد طبّق ملفات الترحيل بالترتيب عبر `npx supabase db push` أو SQL Editor.
 
 ### تهيئة Upstash Redis
 
