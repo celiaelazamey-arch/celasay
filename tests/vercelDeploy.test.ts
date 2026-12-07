@@ -398,6 +398,24 @@ describe('vercelDeploy — الحلقة الكاملة بلا شبكة', () => {
     expect(calls.some((c) => c.url.includes('/v9/projects'))).toBe(true);
   });
 
+  it('يسقط على VERCEL_TEAM_ID من البيئة عندما لا يُمرَّر teamId', async () => {
+    const { fetchImpl, calls } = fakeVercel({
+      states: ['QUEUED', 'READY'],
+      servingFirst: OLD_SHA,
+      servingAfterReady: SHA,
+    });
+    const previous = process.env.VERCEL_TEAM_ID;
+    process.env.VERCEL_TEAM_ID = 'team_from_env';
+    try {
+      const result = await runDeploy({ sha: SHA, dryRun: false, pollMs: 0, teamId: '' }, deps(fetchImpl));
+      expect(result).toMatchObject({ code: 0, reason: 'serving' });
+    } finally {
+      if (previous === undefined) delete process.env.VERCEL_TEAM_ID;
+      else process.env.VERCEL_TEAM_ID = previous;
+    }
+    expect(calls.some((c) => c.url.includes('teamId=team_from_env'))).toBe(true);
+  });
+
   it('نفاد المهلة أثناء البناء ⇒ 2 مع المعرّف', async () => {
     let t = 0;
     const { fetchImpl } = fakeVercel({

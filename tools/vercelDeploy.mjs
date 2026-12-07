@@ -302,7 +302,9 @@ export async function runDeploy(args, deps = {}) {
   // repoId إلزامي: يُقرأ من المشروع نفسه، لا من ثابت في الشيفرة. والاسم وحده
   // لا يكفي — قد يكون المشروع في نطاق فريق لا يُحلّ بالاسم المجرد.
   const projectName = args.project ?? PROJECT;
-  const teamId = args.teamId ?? process.env.VERCEL_TEAM_ID ?? '';
+  // parseArgs يعيد '' لا undefined؛ الفارغ يجب أن يسقط على البيئة.
+  const teamId = args.teamId || process.env.VERCEL_TEAM_ID || '';
+  log(teamId ? `team scope: ${teamId}` : 'team scope: none (root scope)');
   let target = await resolveProject({ token, name: projectName, teamId, fetchImpl });
   if (!target.ok && !teamId) {
     // محاولة أخيرة: الفريق الافتراضي للمستخدم المصادق.
