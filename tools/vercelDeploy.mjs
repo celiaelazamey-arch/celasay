@@ -145,6 +145,54 @@ export async function defaultTeamId(opts) {
   return (body && typeof body.defaultTeamId === 'string' && body.defaultTeamId) || '';
 }
 
+/**
+ * تشخيص صلاحيات التوكن: أي نداء ناجح وأيها مرفوض، وما الأسماء المرئية.
+ * لا يطبع التوكن ولا أي سر — رموز حالة وأسماء فقط. الهدف أن يُحدَّد هل
+ * المشكلة في المصادقة أم في نطاق الفريق، بدل ثلاث محاولات تخمين.
+ * @param {{ token: string, fetchImpl: typeof fetch, projectName?: string }} opts
+ */
+export async function diagnoseToken(opts) {
+  const { token, fetchImpl } = opts;
+  const name = opts.projectName ?? PROJECT;
+  const probe = async (path) => {
+    try {
+      const res = await fetchImpl(`${API}${path}`, { headers: authHeaders(token) });
+      const body = await res.json().catch(() => null);
+      return { path, status: res.status, body };
+    } catch (error) {
+      return { path, status: 0, body: null, error: String(error).slice(0, 80) };
+    }
+  };
+
+  const user = await probe('/v2/user');
+  const teams = await probe('/v2/teams');
+  const projects = await probe('/v9/projects?limit=100');
+
+  const teamNames = Array.isArray(teams.body?.teams)
+    ? teams.body.teams.map((t) => `${t?.slug ?? t?.name ?? '?'}`).filter(Boolean)
+    : [];
+  const projectNames = Array.isArray(projects.body?.projects)
+    ? projects.body.projects.map((p) => String(p?.name ?? '')).filter(Boolean)
+    : [];
+
+  return {
+    // أسماء ورموز فقط — قابلة للنشر في سجل عام بلا خطر.
+    user: {
+      status: user.status,
+      username: typeof user.body?.username === 'string' ? user.body.username : '',
+      defaultTeamId: typeof user.body?.defaultTeamId === 'string' ? user.body.defaultTeamId : '',
+    },
+    teams: { status: teams.status, names: teamNames },
+    projects: { status: projects.status, names: projectNames },
+    wantsProject: name,
+    looksLike: projectNames.includes(name)
+      ? 'project-visible-at-root'
+      : projectNames.length === 0
+        ? 'token-sees-no-projects'
+        : 'project-name-differs',
+  };
+}
+
 /** الحالات النهائية التي تعني «لا مزيد من الانتظار». */
 export const TERMINAL_STATES = ['READY', 'ERROR', 'CANCELED'];
 
@@ -256,6 +304,8 @@ export async function runDeploy(args, deps = {}) {
         ? 'token sees no projects — it lacks access to the team that owns the project'
         : 'project name not visible to this token scope';
     log(`project resolution failed: ${target.reason} (available: ${names}) — ${hint}`);
+    const diagnosis = await diagnoseToken({ token, fetchImpl, projectName });
+    log(`token diagnosis: ${JSON.stringify(diagnosis)}`);
     return {
       code: 1,
       reason: target.reason === 'project-not-found' ? `project-not-found:[${names}]` : target.reason,

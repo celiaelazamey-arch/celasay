@@ -40,6 +40,18 @@ export declare function defaultTeamId(opts: {
   fetchImpl: typeof fetch;
 }): Promise<string>;
 
+export declare function diagnoseToken(opts: {
+  token: string;
+  fetchImpl: typeof fetch;
+  projectName?: string;
+}): Promise<{
+  user: { status: number; username: string; defaultTeamId: string };
+  teams: { status: number; names: string[] };
+  projects: { status: number; names: string[] };
+  wantsProject: string;
+  looksLike: string;
+}>;
+
 export declare function deploymentVerdict(deployment: { state: string }): {
   done: boolean;
   ok: boolean;

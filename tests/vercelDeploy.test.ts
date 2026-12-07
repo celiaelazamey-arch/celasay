@@ -5,6 +5,7 @@ import {
   deploymentVerdict,
   healthServesSha,
   defaultTeamId,
+  diagnoseToken,
   parseDeployment,
   readProjectLink,
   resolveProject,
@@ -186,6 +187,57 @@ describe('vercelDeploy — الفريق الافتراضي كملاذ أخير',
   it('يعيد نصاً فارغاً عند الفشل بدل إخفاء السبب', async () => {
     expect(await defaultTeamId({ token: 't', fetchImpl: fetchOf(() => new Response('no', { status: 403 })) })).toBe('');
     expect(await defaultTeamId({ token: 't', fetchImpl: fetchOf(() => Response.json({})) })).toBe('');
+  });
+});
+
+describe('vercelDeploy — تشخيص التوكن بلا كشف أسرار', () => {
+  const fetchOf = (handler: (url: string) => Response) => (async (input: RequestInfo | URL) =>
+    handler(String(input))) as typeof fetch;
+
+  it('يميز «التوكن لا يرى أي مشروع» من «اسم مختلف»', async () => {
+    const empty = await diagnoseToken({
+      token: 't',
+      fetchImpl: fetchOf((url) =>
+        url.includes('/v2/user')
+          ? Response.json({ username: 'cela', defaultTeamId: '' })
+          : url.includes('/v2/teams')
+            ? Response.json({ teams: [] })
+            : Response.json({ projects: [] })
+      ),
+    });
+    expect(empty.looksLike).toBe('token-sees-no-projects');
+    expect(empty.user.username).toBe('cela');
+
+    const differs = await diagnoseToken({
+      token: 't',
+      fetchImpl: fetchOf((url) =>
+        url.includes('/v2/user')
+          ? Response.json({ username: 'cela' })
+          : url.includes('/v2/teams')
+            ? Response.json({ teams: [{ slug: 'team-a' }] })
+            : Response.json({ projects: [{ name: 'other-app' }] })
+      ),
+    });
+    expect(differs.looksLike).toBe('project-name-differs');
+    expect(differs.teams.names).toEqual(['team-a']);
+  });
+
+  it('لا يضمّن التوكن في نتيجة التشخيص', async () => {
+    const result = await diagnoseToken({
+      token: 'super-secret-token',
+      fetchImpl: fetchOf(() => Response.json({ projects: [] })),
+    });
+    expect(JSON.stringify(result)).not.toContain('super-secret-token');
+  });
+
+  it('يسجل رموز الحالة عند الرفض بدل انفجار', async () => {
+    const denied = await diagnoseToken({
+      token: 't',
+      fetchImpl: fetchOf(() => new Response('forbidden', { status: 403 })),
+    });
+    expect(denied.user.status).toBe(403);
+    expect(denied.projects.status).toBe(403);
+    expect(denied.projects.names).toEqual([]);
   });
 });
 
