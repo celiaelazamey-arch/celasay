@@ -21,6 +21,20 @@ export declare function readProjectLink(project: unknown): {
   type: string;
 };
 export declare function parseDeployment(json: unknown): { id: string; state: string; url: string };
+export declare function resolveProject(opts: {
+  token: string;
+  name: string;
+  teamId?: string;
+  fetchImpl: typeof fetch;
+}): Promise<{
+  ok: boolean;
+  reason: string;
+  projectId: string;
+  repoId: string;
+  teamId: string;
+  available?: string[];
+}>;
+
 export declare function deploymentVerdict(deployment: { state: string }): {
   done: boolean;
   ok: boolean;
@@ -39,6 +53,7 @@ export interface DeployArgs {
   pollMs?: number;
   waitMs?: number;
   branch?: string;
+  teamId?: string;
 }
 
 export declare function writeGithubOutput(

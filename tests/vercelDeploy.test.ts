@@ -6,6 +6,7 @@ import {
   healthServesSha,
   parseDeployment,
   readProjectLink,
+  resolveProject,
   runDeploy,
 } from '../tools/vercelDeploy.mjs';
 
@@ -103,6 +104,65 @@ describe('vercelDeploy — منطق نقي', () => {
     expect(healthServesSha({ commitSha: OLD_SHA }, SHA)).toMatchObject({ ok: false });
     expect(healthServesSha({}, SHA)).toEqual({ ok: false, reason: 'sha-missing' });
     expect(healthServesSha({ commitSha: SHA }, 'not-a-sha')).toEqual({ ok: false, reason: 'sha-missing' });
+  });
+});
+
+describe('vercelDeploy — حل المشروع بلا نطاق مفترض', () => {
+  const fetchOf = (handler: (url: string) => Response) => (async (input: RequestInfo | URL) =>
+    handler(String(input))) as typeof fetch;
+
+  it('يحلّ بالاسم المباشر ويعيد repoId و teamId من المشروع', async () => {
+    const result = await resolveProject({
+      token: 't',
+      name: 'celasay',
+      fetchImpl: fetchOf(() =>
+        Response.json({ id: 'prj_1', accountId: 'team_1', link: { type: 'github', repoId: 42 } })
+      ),
+    });
+    expect(result).toMatchObject({ ok: true, reason: 'direct', projectId: 'prj_1', repoId: '42', teamId: 'team_1' });
+  });
+
+  it('ينتقل للقائمة عند 404 ويطابق الاسم بدقة', async () => {
+    const seen: string[] = [];
+    const fetchImpl = fetchOf((url) => {
+      seen.push(url);
+      if (url.includes('/v9/projects/celasay')) return new Response('not found', { status: 404 });
+      return Response.json({
+        projects: [
+          { name: 'other', id: 'prj_0', link: { type: 'github', repoId: 1 } },
+          { name: 'celasay', id: 'prj_1', accountId: 'team_9', link: { type: 'github', repoId: 42 } },
+        ],
+      });
+    });
+    const result = await resolveProject({ token: 't', name: 'celasay', fetchImpl });
+    expect(result).toMatchObject({ ok: true, reason: 'via-list', projectId: 'prj_1', teamId: 'team_9' });
+    expect(seen.some((u) => u.includes('limit=100'))).toBe(true);
+  });
+
+  it('يعلن الأسماء المتاحة عند غياب المشروع (سبب مقروء لا تخمين)', async () => {
+    const fetchImpl = fetchOf((url) =>
+      url.includes('/v9/projects/celasay')
+        ? new Response('nf', { status: 404 })
+        : Response.json({ projects: [{ name: 'a' }, { name: 'b' }] })
+    );
+    const result = await resolveProject({ token: 't', name: 'celasay', fetchImpl });
+    expect(result).toMatchObject({ ok: false, reason: 'project-not-found', available: ['a', 'b'] });
+  });
+
+  it('يمرر teamId في الطلبين عند تحديده', async () => {
+    const seen: string[] = [];
+    await resolveProject({
+      token: 't',
+      name: 'celasay',
+      teamId: 'team_x',
+      fetchImpl: fetchOf((url) => {
+        seen.push(url);
+        return url.includes('/v9/projects/celasay')
+          ? new Response('nf', { status: 403 })
+          : Response.json({ projects: [{ name: 'celasay', id: 'p', link: { type: 'github', repoId: 5 } }] });
+      }),
+    });
+    expect(seen.every((u) => u.includes('teamId=team_x'))).toBe(true);
   });
 });
 
