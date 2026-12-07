@@ -99,11 +99,13 @@ class DeployGateTests(unittest.TestCase):
             "buildCommand": "npm run build",
             "installCommand": "npm ci",
             "crons": [],
-            "git": {"deploymentEnabled": {"*": False, "main": True}},
+            "git": {"deploymentEnabled": {"**": False, "main": True}},
         }
         errs = dg.evaluate_vercel_config(bad_cfg)
         self.assertTrue(any("crons" in e for e in errs))
-        self.assertTrue(any("deploymentEnabled" in e for e in errs))
+        self.assertTrue(any("ignoreCommand" in e for e in errs))
+        self.assertTrue(any("forbidden-catchall:**" in e for e in errs))
+        self.assertTrue(any("missing-prefix:arena/**" in e for e in errs))
 
     def test_compute_quota_window_go_and_wait(self) -> None:
         now = dt.datetime(2026, 12, 7, 17, 15, 0, tzinfo=dt.timezone.utc)

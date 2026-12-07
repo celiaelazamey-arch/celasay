@@ -70,20 +70,33 @@ CodeQL). الفشل من **حصة بناء Vercel المجانية** التي ا
 
 ```json
 {
+  "ignoreCommand": "if [ \"$VERCEL_GIT_COMMIT_REF\" = \"main\" ]; then exit 1; else exit 0; fi",
   "git": {
     "deploymentEnabled": {
-      "**": false,
-      "main": true
+      "main": true,
+      "arena/**": false,
+      "feat/**": false,
+      "fix/**": false,
+      "chore/**": false,
+      "docs/**": false,
+      "test/**": false,
+      "ci/**": false,
+      "refactor/**": false,
+      "hotfix/**": false,
+      "release/**": false,
+      "dependabot/**": false,
+      "copilot/**": false,
+      "claude/**": false,
+      "codex/**": false
     }
   }
 }
 ```
 
-> **[تصحيح 2026-12-07]:** الصيغة السابقة `{"main": true}` وحدها لم توقف بناء الفروع،
-> لأن Vercel يضبط **أي فرع غير مذكور على `true` افتراضيًا** (مرجع `git-configuration`)،
-> والشرطة المائلة في أسماء الفروع (`arena/*`, `dependabot/*`) لا يطابقها `*` في `minimatch`.
-> إضافة `"**": false` مع `"main": true` (حيث تغلب قاعدة `true` عند تعدد التطابق) تُوقف
-> إنشاء نشرات المعاينة قبل احتسابها على الحصة اليومية مع إبقاء الإنتاج التلقائي على `main`.
+> **[تصحيح 2026-12-07 — مُثبَت عمليًا على الإنتاج]:**
+> 1. الصيغة `{"main": true}` وحدها لم توقف بناء الفروع لأن Vercel يضبط الفروع غير المذكورة على `true` افتراضيًا.
+> 2. الصيغة `{"**": false, "main": true}` التي دُمجت في `9dfa1f2f` (PR #125) **أوقفت نشر `main` نفسه بصمت** (`0` حالات Vercel)، رغم أن توثيق Vercel يقول إن قاعدة `true` تغلب عند التداخل.
+> 3. لذلك استُبدلت بقواعد بادئات غير متداخلة (`arena/**`, `feat/**`, `fix/**`, `dependabot/**`, … → `false`) مع `"main": true` (بلا أي قاعدة تتقاطع مع `main`) + حارس `ignoreCommand` كخط دفاع ثانٍ لأي فرع غير مدرج.
 
 معناه: **صفر بناء Vercel** لأي فرع آخر أو أي دفعة داخل PR؛ الإنتاج يُبنى مرة واحدة عند
 الدمج إلى `main`. أثر مباشر: تُستعاد الحصة، ويتوقف «الفشل الأحمر» الذي لا علاقة له

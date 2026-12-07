@@ -249,26 +249,43 @@ describe('queue drain scheduler (GitHub Actions, never Vercel cron)', () => {
 });
 
 describe('Vercel build-quota guard', () => {
-  it('suppresses all non-main branches (including slash branches) with globstar and keeps production on main only', () => {
+  it('suppresses non-main prefix branches without overlapping main and enforces main-only ignoreCommand', () => {
     const cfg = JSON.parse(read('vercel.json')) as {
       framework?: string;
       buildCommand?: string;
       installCommand?: string;
+      ignoreCommand?: string;
       git?: { deploymentEnabled?: Record<string, boolean> };
     };
     expect(cfg.framework).toBe('nextjs');
     expect(cfg.buildCommand).toBe('npm run build');
     expect(cfg.installCommand).toBe('npm ci');
+    // Defense-in-depth for any unlisted single-word branch (exit 1 = build main, exit 0 = skip).
+    expect(cfg.ignoreCommand).toBe(
+      'if [ "$VERCEL_GIT_COMMIT_REF" = "main" ]; then exit 1; else exit 0; fi'
+    );
 
     const enabled = cfg.git?.deploymentEnabled;
     expect(enabled).toBeTruthy();
-    // Per Vercel git-configuration docs, unspecified branches default to true,
-    // and single-star `*` does not match `/` in branch names such as `arena/*`.
-    expect(enabled?.['**']).toBe(false);
-    expect(enabled?.['*']).toBeUndefined();
+    // Empirical fix (2026-12-07, merge 9dfa1f2f): despite Vercel docs saying any
+    // matching `true` wins, catch-all `"**": false` silently blocks `main` deploys
+    // on Vercel's Git integration, and `"!main": false` is unreliable across dual
+    // projects. Use explicit non-overlapping prefix globs instead.
     expect(enabled?.main).toBe(true);
-    // Reject any additional non-main branch rule set to true.
-    expect(Object.keys(enabled ?? {}).sort()).toEqual(['**', 'main']);
+    expect(enabled?.['**']).toBeUndefined();
+    expect(enabled?.['*']).toBeUndefined();
+    expect(enabled?.['!main']).toBeUndefined();
+    expect(enabled?.['arena/**']).toBe(false);
+    expect(enabled?.['dependabot/**']).toBe(false);
+    // Reject any non-main rule set to true or any rule without a slash prefix that could overlap `main`.
+    for (const [pattern, allow] of Object.entries(enabled ?? {})) {
+      if (pattern === 'main') {
+        expect(allow).toBe(true);
+      } else {
+        expect(allow).toBe(false);
+        expect(pattern.endsWith('/**')).toBe(true);
+      }
+    }
   });
 
   it('keeps /api/vercel deploy commands aligned with vercel.json', () => {

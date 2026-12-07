@@ -50,7 +50,16 @@ REQUIRED_TRUE_BITS: tuple[str, ...] = (
     "vercelApiConfigured",
     "googleDriveConnectorConfigured",
 )
-EXPECTED_DEPLOYMENT_ENABLED: dict[str, bool] = {"**": False, "main": True}
+EXPECTED_IGNORE_COMMAND = 'if [ "$VERCEL_GIT_COMMIT_REF" = "main" ]; then exit 1; else exit 0; fi'
+REQUIRED_DISABLED_PREFIXES: tuple[str, ...] = (
+    "arena/**",
+    "feat/**",
+    "fix/**",
+    "chore/**",
+    "docs/**",
+    "dependabot/**",
+)
+FORBIDDEN_CATCHALL_KEYS: tuple[str, ...] = ("**", "*", "!main")
 LIVE_PROBES: tuple[tuple[str, str, int], ...] = (
     ("GET", "/api/vercel", 405),
     ("POST", "/api/vercel", 401),
@@ -179,12 +188,28 @@ def evaluate_vercel_config(cfg: Any) -> list[str]:
         errors.append(f"buildCommand-mismatch:{cfg.get('buildCommand')}")
     if cfg.get("installCommand") != "npm ci":
         errors.append(f"installCommand-mismatch:{cfg.get('installCommand')}")
+    if cfg.get("ignoreCommand") != EXPECTED_IGNORE_COMMAND:
+        errors.append("ignoreCommand-mismatch")
     if "crons" in cfg:
         errors.append("crons-must-not-be-present-on-hobby")
     git_cfg = cfg.get("git")
     dep_map = git_cfg.get("deploymentEnabled") if isinstance(git_cfg, dict) else None
-    if dep_map != EXPECTED_DEPLOYMENT_ENABLED:
-        errors.append(f"deploymentEnabled-drift:{dep_map}")
+    if not isinstance(dep_map, dict):
+        errors.append("deploymentEnabled-missing")
+        return errors
+    if dep_map.get("main") is not True:
+        errors.append(f"deploymentEnabled-main-not-true:{dep_map.get('main')}")
+    for bad_key in FORBIDDEN_CATCHALL_KEYS:
+        if bad_key in dep_map:
+            errors.append(f"deploymentEnabled-forbidden-catchall:{bad_key}")
+    for prefix in REQUIRED_DISABLED_PREFIXES:
+        if dep_map.get(prefix) is not False:
+            errors.append(f"deploymentEnabled-missing-prefix:{prefix}")
+    for key, val in dep_map.items():
+        if key == "main":
+            continue
+        if val is not False or not key.endswith("/**"):
+            errors.append(f"deploymentEnabled-invalid-rule:{key}={val}")
     return errors
 
 
