@@ -200,8 +200,9 @@ SECTIONS: list[Section] = [
              [P("src/components/LeaderboardView.tsx"),
               P("evals/agentTasks.json", r"\"tasks\"")]),
         Item("وكيل مراقبة استباقي (webhooks)", "P2", OK,
-             "Sentinel: فحص /api/health كل 6 ساعات عبر GitHub Actions + إشعار webhook بلا أسرار مع حارس «خالٍ من الأسرار» + فتح Issue عند الفشل + تحقق بعد كل نشر.",
-             [P(".github/workflows/sentinel.yml", r"cron"),
+             "Sentinel: فحص /api/health كل 6 ساعات عبر GitHub Actions + قراءة /api/health/subsystems برمز الخدمة لرصد تراكم المهام الفاشلة (>=5) أو العالقة (>=5 أقدم من 10 دقائق) وتصنيف أسبابها، مع إشعار webhook بلا أسرار وحارس «خالٍ من الأسرار» وفتح/تحديث Issue عند الفشل وتحقق بعد كل نشر.",
+             [P(".github/workflows/sentinel.yml", r"health/subsystems"),
+              P("tools/sentinelSubsystems.mjs", r"evaluateSubsystems"),
               P("tools/sentinelNotify.mjs", r"payloadLooksSecretFree"),
               P("tools/postDeployVerify.mjs")]),
         Item("وضع غير متصل: طابور مهام", "P1", OK,
@@ -220,7 +221,7 @@ SECTIONS: list[Section] = [
     ]),
     Section("5. الأمان والحوكمة", [
         Item("صلاحيات + موافقات بشرية + سجل تدقيق", "P1", PARTIAL,
-             "مصادقة إلزامية fail-closed على كل المسارات (27/27) + موافقات OAuth بشرية — لكن سجل التدقيق مخطط مرجعي لخلية D1 فقط (events.sql) وغير مفعّل في قاعدة الإنتاج.",
+             "مصادقة إلزامية fail-closed على كل المسارات (29/29) + موافقات OAuth بشرية — لكن سجل التدقيق مخطط مرجعي لخلية D1 فقط (events.sql) وغير مفعّل في قاعدة الإنتاج.",
              [P("src/lib/requireAuth.ts"),
               P("src/lib/cells/events.sql", r"events"),
               P("tools/readinessScore.mjs")]),
@@ -268,11 +269,17 @@ SECTIONS: list[Section] = [
               P("tests/agentLoop.test.ts", r"كاشف الحلقات")]),
     ]),
     Section("6. التقييم والمراقبة", [
+        # المراقبة (اتجاه أ، 2026-12-07): صار قياس التشغيل حقيقياً — نسبة إصابة
+        # الكاش، نسبة استئناف الطابور، وتوزيع أسباب الفشل — لكن يبقى البند جزئياً
+        # بصدق: لا عداد توكنات/تكلفة محسوب من usage الفعلي لكل مهمة.
         Item("تقييم مستمر: اختبارات + مقاييس تكلفة وجودة", "P1", PARTIAL,
-             "603 اختباراً معلناً في CI (lint/typecheck/vitest/build/audit + node:test) + بوابة تقييم وكيل حتمية؛ لا مقاييس تكلفة/جودة لاستدعاءات LLM الحية (لا عداد توكنات).",
+             "902 اختباراً ناجحاً في 72 ملفاً داخل CI (lint/typecheck/vitest/build/audit + node:test) + بوابة تقييم وكيل حتمية + مقاييس تشغيل فعلية: نسبة إصابة/تفويت الكاش (getCacheStats، عدّاد ذاكرة + نافذة Redis 7 أيام)، نسبة استئناف الطابور وتوزيع حالاته، وكلها في /api/health؛ يبقى الناقص عدّاد تكلفة/جودة محسوب من usage الفعلي لكل مهمة.",
              [P(".github/workflows/ci.yml", r"matrix"),
               P("tests/agentEval.test.ts"),
-              P("package.json", r"eval:agent")]),
+              P("package.json", r"eval:agent"),
+              P("src/lib/agentMetrics.ts", r"getCacheStats"),
+              P("src/lib/queueStats.ts", r"getQueueStats"),
+              P("src/app/api/health/subsystems/route.ts", r"getSubsystemReport")]),
         Item("تتبع كامل (tracing) وإعادة تشغيل", "P1", PARTIAL,
              "traceId لكل دورة حلقة يربط خطوات الأدوات في خط زمني (toolCalls بمدد وحالات) + traceId في عقد الخلايا + إثبات إعادة تشغيل حتمي (proof:retry بمطابقة SHA-256)؛ لا تتبع موزع كامل لكل طلب.",
              [P("src/lib/agentEngine.ts", r"traceId"),
@@ -297,8 +304,11 @@ SECTIONS: list[Section] = [
              [P("docs/compliance/README.md"),
               P("tools/readinessScore.mjs", r"readiness")]),
         Item("تحليل أسباب الفشل وتصنيفها", "P2", OK,
-             "تصنيف حتمي للفشل إلى رموز آمنة محدودة (sanitizeFallbackReason) يُعرض للمستخدم، وتصنيف فشل الإنتاج في Sentinel، وتحليل موثق للأنماط.",
+             "ثلاث طبقات: تصنيف حتمي للرموز الآمنة (sanitizeFallbackReason) يُعرض للمستخدم؛ تصنيف مهام الطابور الفاشلة إلى سبع فئات مغلقة (quota/timeout/no-server-provider/empty-result/auth/network/other) بلا كشف نصوص الأخطاء؛ وتصنيف فشل الإنتاج في Sentinel (probe + subsystems) مع تحليل موثق للأنماط.",
              [P("src/lib/agentEngine.ts", r"sanitizeFallbackReason"),
+              P("src/lib/queueStats.ts", r"classifyQueueFailure"),
+              P("src/lib/subsystemAlerts.ts", r"queue-quota-pressure"),
+              P("tools/sentinelSubsystems.mjs", r"evaluateSubsystems"),
               P("tests/agentStreamPayload.test.ts")]),
         Item("تصحيح ذاتي من فشل الاختبارات", "P2", OK,
              "التصحيح الذاتي مغلق على مستوى فشل الأدوات والتحقق الدلالي: أي فشل (معامل خاطئ، معامل ناقص، نوع غير مطابق، مسار غير موجود، نتيجة فارغة) يعيد للنموذج تغذية راجعة منظمة تحمل سبب الفشل + المخطط الصحيح، مع محاولة تصحيح واحدة لكل خطوة تُسجَّل بحالة repaired. حدّ صريح: تشغيل حزمة الاختبارات (npm test) داخل الحلقة ليس ضمن النطاق — الإصلاح يقوم على فشل الأداة/التحقق لا على تشغيل اختبارات المشروع.",
@@ -435,7 +445,7 @@ def main() -> int:
     lines.append("### قراءة سريعة")
     lines.append("- **نقاط القوة (✅):** مخرجات JSON مقيّدة مع تحقق، إخفاء PII قبل النماذج مع استعادة محلية (piiGuard)، كاشف حلقات ببصمة canonical، خزنة اعتماد OAuth بصلاحيات ضيقة، دفاع حقن تعليمات متعدد الطبقات، حدود موارد صارمة، مترجم نية عربي حتمي، مهارات خلوية مُصدَّرة، ذاكرة قصيرة/طويلة/ملفات، مزامنة أجهزة، مراقبة استباقية Sentinel، اختبارات ذهبية، تصنيف فشل، عزل مستأجرين، سجل قرار مقروء.")
     lines.append("- **الفجوات الحرجة (❌ P1):** لا شيء — صفر فجوة P1 قابلة للتنفيذ في بيئة Serverless تحت قيد $0 (البند المعماري الوحيد موسوم ➖ مع سبب صريح).")
-    lines.append("- **أكبر خطوة تالية:** تطبيق الترحيلين 11 و12 حيًا (pgvector + طابور المهام) وجدولة معالج التصريف في Cron، ثم قياس نسبة إصابة الكاش ونسبة استئناف المهام فعلياً.")
+    lines.append("- **أكبر خطوة تالية:** تطبيق الترحيلين 11 و12 حيًا (pgvector + طابور المهام) وجدولة معالج التصريف في Cron؛ القياس جاهز سلفاً (getCacheStats/getQueueStats + /api/health/subsystems + Sentinel) وسيقرأ أرقاماً حقيقية فور التطبيق بلا تعديل كود.")
 
     report = "\n".join(lines) + "\n"
 

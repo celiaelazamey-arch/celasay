@@ -588,3 +588,61 @@ describe('unified connector badge state source', () => {
     }
   });
 });
+
+/**
+ * حرس المراقبة (اتجاه «Observability & Hardening»، 2026-12-07).
+ *
+ * القاعدة التي يحميها: كل رقم تشغيلي يُقرأ من **مصدر واحد** ويُعلن صراحةً حين
+ * لا يكون مقيساً. أي إعادة لـ«صفر كاذب» أو لعتبة مكرّرة في مكانين يجب أن تُسقط
+ * هذه البوابة، لا أن تُكتشف في الإنتاج.
+ */
+describe('observability contract (queue + cache metrics)', () => {
+  const health = read('src/app/api/health/route.ts');
+  const subsystemsRoute = read('src/app/api/health/subsystems/route.ts');
+  const alerts = read('src/lib/subsystemAlerts.ts');
+  const queueStats = read('src/lib/queueStats.ts');
+  const sentinel = read('.github/workflows/sentinel.yml');
+
+  it('the public probe reports states only, never counts or alerts', () => {
+    expect(health).toContain('getSubsystemStates');
+    expect(health).toContain('subsystems,');
+    // الأعداد والتنبيهات لا تظهر إلا داخل فرع deep المحصور بالمسؤول.
+    const publicBranch = health.slice(health.indexOf("providers.push('openai')"));
+    expect(publicBranch).not.toContain('report.cache');
+    expect(publicBranch).not.toContain('report.alerts');
+  });
+
+  it('thresholds live in one module and are quoted by the docs', () => {
+    for (const constant of [
+      'QUEUE_FAILED_CRITICAL',
+      'QUEUE_STALE_CRITICAL',
+      'QUEUE_BACKLOG_WARN',
+      'CACHE_LOW_HIT_RATE',
+    ]) {
+      expect(alerts).toContain(`export const ${constant}`);
+    }
+    // الحرس ضد انحراف التوثيق: README يعلن العتبات نفسها التي يفرضها الكود.
+    const readme = read('README.md');
+    expect(readme).toContain('src/lib/subsystemAlerts.ts');
+    expect(readme).toContain('≥ 5');
+  });
+
+  it('nothing is alerted before the migrations exist (no false alarm)', () => {
+    expect(alerts).toMatch(/state === 'active' && queue\.measured/);
+    expect(queueStats).toContain("'pending-migration'");
+    expect(subsystemsRoute).toContain('getSubsystemReport');
+    expect(subsystemsRoute).toContain("requireUser");
+    expect(subsystemsRoute).toContain('safeEquals');
+  });
+
+  it('sentinel reads the subsystems report and skips honestly without a secret', () => {
+    expect(sentinel).toContain('/api/health/subsystems');
+    expect(sentinel).toContain('tools/sentinelSubsystems.mjs');
+    expect(sentinel).toContain('skipped: no SENTINEL_SECRET configured (honest no-op)');
+    // الحمولة تبقى دون أسرار: المقارنة الثابتة الزمن ولا تطبع السر.
+    expect(sentinel).not.toMatch(/echo\s+"?\$SENTINEL_SECRET/);
+    const envExample = read('.env.example');
+    expect(envExample).toMatch(/^CRON_SECRET=/m);
+    expect(envExample).toMatch(/^SENTINEL_SECRET=/m);
+  });
+});

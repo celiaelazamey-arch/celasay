@@ -57,19 +57,56 @@ jobs:
           if [ "$CODE" -eq 0 ]; then echo "status=pass" >> "$GITHUB_OUTPUT"; else echo "status=fail" >> "$GITHUB_OUTPUT"; fi
           exit 0
 
+      - name: Subsystems report (queue/cache observability)
+        id: subsystems
+        shell: bash
+        env:
+          SENTINEL_SECRET: ${{ secrets.SENTINEL_SECRET }}
+        run: |
+          set +e
+          if [ -z "$SENTINEL_SECRET" ]; then
+            # غياب السر = no-op معلن، لا نجاح وهمي ولا فشل كاذب.
+            echo "skipped: no SENTINEL_SECRET configured (honest no-op)"
+            echo "status=skipped" >> "$GITHUB_OUTPUT"
+            echo "failures=" >> "$GITHUB_OUTPUT"
+            echo "notes=" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          CODE="$(curl -sS -o /tmp/subsystems.json -w '%{http_code}' \
+            -H "x-cron-secret: $SENTINEL_SECRET" \
+            'https://celasay.vercel.app/api/health/subsystems' 2>/dev/null)"
+          if [ "$CODE" != "200" ]; then
+            echo "status=fail" >> "$GITHUB_OUTPUT"
+            echo "failures=subsystems-http-$CODE" >> "$GITHUB_OUTPUT"
+            echo "notes=" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          OUT="$(node tools/sentinelSubsystems.mjs --file /tmp/subsystems.json 2>&1)"
+          RC=$?
+          echo "$OUT"
+          FAILURES="$(node -e "try{const j=JSON.parse(require('fs').readFileSync('/tmp/subsystems.json','utf8'));const f=(j.alerts&&j.alerts.alerts)||[];console.log(f.map(a=>a.severity+':'+a.code).join(','))}catch{console.log('subsystems-report-unparsable')}" 2>/dev/null)"
+          NOTES="$(node -e "try{const j=JSON.parse(require('fs').readFileSync('/tmp/subsystems.json','utf8'));const q=j.metrics&&j.metrics.queue;const c=j.metrics&&j.metrics.cache;console.log(['queue-failed='+((q&&q.counts&&q.counts.failed)||0),'queue-queued='+((q&&q.counts&&q.counts.queued)||0),'cache-source='+((c&&c.source)||'n/a')].join(','))}catch{console.log('')}" 2>/dev/null)"
+          echo "failures=$FAILURES" >> "$GITHUB_OUTPUT"
+          echo "notes=$NOTES" >> "$GITHUB_OUTPUT"
+          if [ "$RC" -eq 0 ]; then echo "status=pass" >> "$GITHUB_OUTPUT"; else echo "status=fail" >> "$GITHUB_OUTPUT"; fi
+          exit 0
+
       - name: Open or update a labelled incident issue on failure
-        if: steps.probe.outputs.status == 'fail'
+        if: steps.probe.outputs.status == 'fail' || steps.subsystems.outputs.status == 'fail'
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
-          FAILURES: ${{ steps.probe.outputs.failures }}
+          FAILURES: ${{ steps.probe.outputs.failures }},${{ steps.subsystems.outputs.failures }}
+          NOTES: ${{ steps.subsystems.outputs.notes }}
         with:
           script: |
-            const failures = process.env.FAILURES || 'unknown';
+            const failures = (process.env.FAILURES || 'unknown').replace(/^,|,$/g, '');
+            const notes = (process.env.NOTES || '').replace(/^,|,$/g, '');
             const title = 'sentinel: production health check failing';
             const body = [
               '`/api/health` لم يطابق عقد البتّات في آخر فحص مجدول.',
               '',
               '**failures:** `' + failures + '`',
+              ...(notes ? ['**queue/cache:** `' + notes + '`'] : []),
               '**workflow run:** ' + `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`,
               '',
               '> يُحدَّث هذا الـ Issue تلقائيًا عند تكرار الفشل. أغلقه بعد الإصلاح؛ وسيُعاد فتحه إذا عاد الفشل.',
@@ -106,10 +143,16 @@ jobs:
           SENTINEL_WEBHOOK_URL: ${{ secrets.SENTINEL_WEBHOOK_URL }}
           PROBE_STATUS: ${{ steps.probe.outputs.status }}
           PROBE_FAILURES: ${{ steps.probe.outputs.failures }}
+          SUBSYSTEMS_STATUS: ${{ steps.subsystems.outputs.status }}
+          SUBSYSTEMS_FAILURES: ${{ steps.subsystems.outputs.failures }}
+          SUBSYSTEMS_NOTES: ${{ steps.subsystems.outputs.notes }}
         run: |
-          STATUS="$PROBE_STATUS"
-          [ "$STATUS" = "pass" ] && STATUS=recovered || STATUS=fail
+          STATUS=fail
+          if [ "$PROBE_STATUS" = "pass" ] && [ "$SUBSYSTEMS_STATUS" != "fail" ]; then
+            STATUS=recovered
+          fi
           node tools/sentinelNotify.mjs \
             --webhook "$SENTINEL_WEBHOOK_URL" \
             --status "$STATUS" \
-            --failures "$PROBE_FAILURES"
+            --failures "$PROBE_FAILURES,$SUBSYSTEMS_FAILURES" \
+            --notes "$SUBSYSTEMS_NOTES"

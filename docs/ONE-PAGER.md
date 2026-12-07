@@ -24,10 +24,10 @@
 
 | الإشارة | القيمة | الأمر / الدليل |
 |---|---|---|
-| اختبارات ناجحة | **718 / 718** في 67 ملفًا (+20 `node:test` +41 `unittest`) | `npm test` |
+| اختبارات ناجحة | **902 / 902** في 72 ملفًا (+20 `node:test` +41 `unittest`) | `npm test` |
 | ترحيلات Postgres مختبرة على PGlite | **12** (ترحيلا الذاكرة الدلالية وطابور المهام جاهزان ولم يُطبَّقا حيًا؛ ترحيل حذف المستخدم طُبّق حيًا) | `tests/supabaseAtomic.test.ts` · `tests/claimIdempotency.test.ts` |
 | إعادة محاولة عبر الـ route الحقيقي بلا كتابة مكررة | مثبَتة (النقل محاكى) | `tests/claimRetryThroughRoute.test.ts` |
-| مسارات API محمية بالمصادقة | **27 / 27** (+6 مسارات مصادقة مستثناة صراحةً) | `tools/readinessScore.mjs` |
+| مسارات API محمية بالمصادقة | **29 / 29** (+6 مسارات مصادقة مستثناة صراحةً) | `tools/readinessScore.mjs` |
 | موصّلات بعقد `status` موحّد | **5 / 5** (GitHub · Google Drive · Notion · Linear · Dropbox) | `src/app/api/connectors/*/status/route.ts` |
 | بوابات CI | **6 / 6** على Node 24 و26 + CodeQL + e2e | `.github/workflows/ci.yml` |
 | ثغرات الاعتماديات (high/critical) | **0** | `npm audit --audit-level=high` |

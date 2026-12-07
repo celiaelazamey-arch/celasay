@@ -8,6 +8,7 @@ import { isDropboxConfigured } from '@/lib/connectors/dropbox';
 import { requireUser } from '@/lib/requireAuth';
 import { getRedis, isRedisConfigured } from '@/lib/redis';
 import { isTokenEncryptionConfigured } from '@/lib/tokenEncryption';
+import { getSubsystemReport, getSubsystemStates } from '@/lib/subsystemStatus';
 
 export const dynamic = 'force-dynamic';
 
@@ -101,7 +102,11 @@ export async function GET(req: NextRequest) {
         { status: 403 }
       );
     }
-    const [supabase, redis] = await Promise.all([probeSupabase(), probeRedis()]);
+    const [supabase, redis, report] = await Promise.all([
+      probeSupabase(),
+      probeRedis(),
+      getSubsystemReport(),
+    ]);
     const driveCfg = getGoogleDriveConfig();
     const notionCfg = getNotionConfig();
     return NextResponse.json(
@@ -126,6 +131,14 @@ export async function GET(req: NextRequest) {
             dropboxConfigured: isDropboxConfigured(),
           },
         },
+        // لوحة الأنظمة الفرعية: حالات + مقاييس + تنبيهات. أعداد فقط — لا نصوص
+        // أخطاء ولا معرّفات، والمسار كله محصور بالمسؤول (ADMIN_USER_IDS).
+        subsystems: report.states,
+        metrics: {
+          cache: report.cache,
+          queue: report.queue,
+        },
+        alerts: report.alerts,
       },
       { headers: { 'Cache-Control': 'no-store' } }
     );
@@ -135,6 +148,10 @@ export async function GET(req: NextRequest) {
   if ((process.env.OPENAI_API_KEY || '').trim()) providers.push('openai');
   if ((process.env.GEMINI_API_KEY || '').trim()) providers.push('gemini');
   if ((process.env.OPENROUTER_API_KEY || '').trim()) providers.push('openrouter');
+
+  // حالات فقط (بلا أعداد): الفحص العام يبقى بلا تسريب، والذاكرة 60 ثانية في
+  // getSubsystemStates تُبقيه رخيصاً أمام مراقبي الجاهزية.
+  const subsystems = await getSubsystemStates();
 
   return NextResponse.json(
     {
@@ -158,6 +175,7 @@ export async function GET(req: NextRequest) {
         dropboxConnectorConfigured: isDropboxConfigured(),
         liveLlmProviders: providers,
       },
+      subsystems,
     },
     { headers: { 'Cache-Control': 'no-store' } }
   );
