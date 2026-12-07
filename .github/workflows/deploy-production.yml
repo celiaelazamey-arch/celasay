@@ -46,6 +46,10 @@ jobs:
           # أيضاً team_… عبر VERCEL_TEAM_ID إن كان الفريق معروفاً.
           VERCEL_TEAM_ID: httpsgithubcomceliaelazamey-archcelapro2
           VERCEL_PROJECT_ID: prj_UDgGto9dV7Fmfv3qNt3V0sbTCwVR
+          # مسار بديل لا يحتاج توكن: انسخ رابط Deploy Hook من
+          # Vercel → celasay → Settings → Git → Deploy Hooks إلى السرّ
+          # VERCEL_DEPLOY_HOOK_URL. الأداة تتحقق من الـSHA بعد البناء.
+          VERCEL_DEPLOY_HOOK_URL: ${{ secrets.VERCEL_DEPLOY_HOOK_URL }}
           TARGET_SHA: ${{ github.sha }}
         run: node tools/vercelDeploy.mjs --sha "$TARGET_SHA" --wait-ms 300000
 

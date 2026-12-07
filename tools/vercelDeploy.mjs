@@ -219,6 +219,40 @@ export async function diagnoseToken(opts) {
   };
 }
 
+/**
+ * مسار بديل لا يحتاج توكن: Deploy Hook أنشأه المالك في لوحة Vercel.
+ * الـhook يبني أحدث التزام في الفرع المحدد — لا يستطيع استهداف SHA بعينه،
+ * لذلك نتحقق من الصحة بعد البناء بدل الادّعاء المسبق.
+ * @param {{ hookUrl: string, fetchImpl: typeof fetch, ref?: string, log?: (line: string) => void }} opts
+ * @returns {Promise<{ ok: boolean, reason: string, status: number, jobId: string }>}
+ */
+export async function triggerDeployHook(opts) {
+  const log = opts.log ?? (() => {});
+  let parsed;
+  try {
+    parsed = new URL(opts.hookUrl);
+  } catch {
+    return { ok: false, reason: 'deploy-hook-malformed', status: 0, jobId: '' };
+  }
+  // لا نرسل طلباً إلى مضيف غير Vercel ولا نطبع الرابط (يحتوي سراً).
+  if (!/(^|\.)vercel\.com$/.test(parsed.hostname)) {
+    return { ok: false, reason: 'deploy-hook-not-vercel-host', status: 0, jobId: '' };
+  }
+  const res = await opts.fetchImpl(opts.hookUrl, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ ref: opts.ref ?? 'main' }),
+  }).catch((error) => {
+    log(`deploy hook request failed: ${String(error).slice(0, 80)}`);
+    return null;
+  });
+  if (!res) return { ok: false, reason: 'deploy-hook-network', status: 0, jobId: '' };
+  const body = await res.json().catch(() => null);
+  const jobId = body && typeof body.job === 'object' && body.job !== null && typeof body.job.id === 'string' ? body.job.id : '';
+  if (!res.ok) return { ok: false, reason: `deploy-hook-http-${res.status}`, status: res.status, jobId };
+  return { ok: true, reason: 'deploy-hook-triggered', status: res.status, jobId };
+}
+
 /** الحالات النهائية التي تعني «لا مزيد من الانتظار». */
 export const TERMINAL_STATES = ['READY', 'ERROR', 'CANCELED'];
 
@@ -270,6 +304,7 @@ function parseArgs(argv) {
     waitMs: 0,
     branch: 'main',
     teamId: '',
+    hookUrl: '',
   };
   for (let i = 0; i < argv.length; i += 1) {
     if (argv[i] === '--sha') args.sha = (argv[++i] ?? '').trim();
@@ -278,13 +313,43 @@ function parseArgs(argv) {
     else if (argv[i] === '--wait-ms') args.waitMs = Number(argv[++i] ?? 0) || 0;
     else if (argv[i] === '--branch') args.branch = (argv[++i] ?? 'main').trim();
     else if (argv[i] === '--team') args.teamId = (argv[++i] ?? '').trim();
+    else if (argv[i] === '--hook') args.hookUrl = (argv[++i] ?? '').trim();
   }
   return args;
 }
 
 /**
+ * ينشر عبر Deploy Hook ثم يعيد التحقق من الصحة العامة. لا يدّعي نجاحاً
+ * قبل أن يخدم الإنتاج الـSHA المطلوب فعلاً.
+ * @param {{ hookUrl: string, sha: string, fetchImpl: typeof fetch, log: (line: string) => void, branch: string }} opts
+ * @returns {Promise<{ code: number, reason: string, id?: string }>}
+ */
+async function deployViaHook(opts) {
+  const hook = await triggerDeployHook({ ...opts, ref: opts.branch });
+  if (!hook.ok) {
+    opts.log(`deploy hook failed: ${hook.reason}`);
+    return { code: 1, reason: hook.reason };
+  }
+  opts.log(`deploy hook accepted (http ${hook.status}, job ${hook.jobId || 'unknown'})`);
+  const sleep = opts.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms)));
+  for (let attempt = 0; attempt < 40; attempt += 1) {
+    await sleep(15_000);
+    const res = await opts.fetchImpl(`${HEALTH_URL}?cb=${Date.now()}`, { cache: 'no-store' }).catch(() => null);
+    if (res && res.ok) {
+      const body = await res.json().catch(() => null);
+      if (healthServesSha(body, opts.sha).ok) {
+        opts.log(`production now serves ${opts.sha.slice(0, 7)} via deploy hook`);
+        return { code: 0, reason: 'serving', id: hook.jobId || undefined };
+      }
+    }
+  }
+  opts.log('deploy hook fired but production still serves another SHA after 10 minutes');
+  return { code: 2, reason: 'deploy-hook-no-sha', id: hook.jobId || undefined };
+}
+
+/**
  * النشر الفعلي. الحقن عبر deps يجعل الحلقة حتمية في الاختبارات بلا شبكة.
- * @param {{ sha: string, dryRun: boolean, project?: string, deadlineMs?: number, pollMs?: number, waitMs?: number, branch?: string, teamId?: string }} args
+ * @param {{ sha: string, dryRun: boolean, project?: string, deadlineMs?: number, pollMs?: number, waitMs?: number, branch?: string, teamId?: string, hookUrl?: string }} args
  * @param {{ token?: string, fetchImpl?: typeof fetch, sleep?: (ms: number) => Promise<unknown>, now?: () => number, log?: (line: string) => void, healthUrl?: string }} [deps]
  * @returns {Promise<{ code: number, reason: string, id?: string }>}
  */
@@ -301,8 +366,13 @@ export async function runDeploy(args, deps = {}) {
     log(`dry-run: would GET ${API}/v9/projects/${args.project ?? PROJECT} then POST ${API}/v13/deployments with gitSource {type:github, repoId:<link.repoId>, ref:${args.branch ?? 'main'}, sha:${args.sha}}`);
     return { code: 0, reason: 'dry-run' };
   }
+  const hookUrl = args.hookUrl || process.env.VERCEL_DEPLOY_HOOK_URL || '';
   if (!token) {
-    log('skipped: VERCEL_TOKEN is not configured (honest no-op, no deployment attempted)');
+    if (hookUrl) {
+      log('no token — falling back to the Vercel Deploy Hook (owner-provided, token-free)');
+      return deployViaHook({ hookUrl, sha: args.sha, fetchImpl, log, sleep, branch: args.branch ?? 'main' });
+    }
+    log('skipped: no VERCEL_TOKEN and no VERCEL_DEPLOY_HOOK_URL (honest no-op, no deployment attempted)');
     return { code: 0, reason: 'no-token' };
   }
 
@@ -354,6 +424,11 @@ export async function runDeploy(args, deps = {}) {
     log(`token diagnosis: ${compact}`);
     // الـannotation هو القناة الوحيدة المقروءة خارج سجل التشغيل.
     gha('error', `token diagnosis: ${compact}`);
+    if (hookUrl) {
+      log('token cannot reach the project — falling back to the Deploy Hook');
+      const hook = await deployViaHook({ hookUrl, sha: args.sha, fetchImpl, log, sleep, branch: args.branch ?? 'main' });
+      if (hook.code === 0) return hook;
+    }
     return {
       code: 1,
       reason: target.reason === 'project-not-found' ? `project-not-found:[${names}]` : target.reason,
