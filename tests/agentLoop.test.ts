@@ -5,8 +5,10 @@ import {
   canonicalJson,
   LOOP_BUDGET_MS,
   LOOP_MAX_STEPS,
+  MAX_RETRIES_PER_STEP,
   loopPromptBudget,
   runAgentLoop,
+  validateToolArgs,
 } from '@/lib/agentEngine';
 import { POST as agentPost } from '@/app/api/agent/route';
 import * as requireAuth from '@/lib/requireAuth';
@@ -118,13 +120,14 @@ describe('runAgentLoop — حلقة الوكيل (المرحلة 1)', () => {
     expect(result!.content).toBe('أجبت بما لدي');
   });
 
-  it('سقف الخطوات: 5 استدعاءات كحد أقصى ثم إجابة قسرية', async () => {
+  it('سقف الخطوات: 5 استدعاءات ناجحة كحد أقصى ثم إجابة قسرية', async () => {
+    // خطوات ناجحة (أداة محلية حتمية) — كي يقيس الاختبار السقف لا مسار التصحيح.
     let n = 0;
     const { mock } = queueFetch(
       Array.from({ length: LOOP_MAX_STEPS + 1 }, () => () => {
         n += 1;
         return n <= LOOP_MAX_STEPS
-          ? envelope({ action: 'tool_call', tool: 'read_file', args: { path: `f${n}.js` } })
+          ? envelope({ action: 'tool_call', tool: 'arabic_intent', args: { text: `طلب ${n}` } })
           : envelope(finalEnv('إجابة نهائية بعد السقف'));
       })
     );
@@ -133,9 +136,9 @@ describe('runAgentLoop — حلقة الوكيل (المرحلة 1)', () => {
 
     expect(mock).toHaveBeenCalledTimes(LOOP_MAX_STEPS + 1);
     expect(result!.toolCalls).toHaveLength(LOOP_MAX_STEPS);
+    expect(result!.toolCalls.every((step) => step.state === 'ok')).toBe(true);
     expect(result!.terminalOutput!.join('\n')).toContain('loop-step-cap');
     expect(result!.content).toBe('إجابة نهائية بعد السقف');
-    // رسالة الإجبار أُرسلت فعلاً للنموذج في المحاولة الأخيرة:
   });
 
   it('الميزانية الزمنية: budgetMs=0 يرمي loop-budget-exceeded بلا أي استدعاء', async () => {
@@ -274,6 +277,15 @@ function systemPrompt(body: string): string {
   return parsed.messages.find((m) => m.role === 'system')?.content ?? '';
 }
 
+/** آخر تغذية راجعة منظمة (tool_feedback) في الطلب، مفكوكة ككائن. */
+function lastFeedback(body: string): Record<string, unknown> {
+  const parsed = JSON.parse(body) as { messages: { role: string; content: string }[] };
+  const raw = parsed.messages
+    .filter((m) => m.role === 'user' && m.content.includes('tool_feedback'))
+    .pop()?.content;
+  return (JSON.parse(raw ?? '{}') as { tool_feedback?: Record<string, unknown> }).tool_feedback ?? {};
+}
+
 /** كل ما يراه النموذج في الطلب: رسالة النظام + الرسائل + نتائج الأدوات. */
 function modelContext(body: string): string {
   const parsed = JSON.parse(body) as { messages: { content: string }[] };
@@ -376,5 +388,114 @@ describe('runAgentLoop — المرحلة 2: التحميل الكسول للأ�
     // الطلب الأول بلا مخطط، والثالث بعده صار يحمل مخطط read_file:
     expect(systemPrompt(bodies[0])).not.toContain('"required"');
     expect(systemPrompt(bodies[2])).toContain('"required":["path"]');
+  });
+});
+
+describe('runAgentLoop — المرحلة 3: Verify ← Fix (التصحيح الذاتي)', () => {
+  it('معامل باسم خاطئ: فشل تحقق قبل التنفيذ ثم تصحيح ناجح في المحاولة الثانية', async () => {
+    const { bodies } = queueFetch([
+      // معامل خاطئ (paths بدل path) — يُرفض قبل أي تنفيذ:
+      () => envelope({ action: 'tool_call', tool: 'read_file', args: { paths: 'app.js' } }),
+      // المحاولة التصحيحية بالمخطط الصحيح:
+      () => envelope({ action: 'tool_call', tool: 'read_file', args: { path: 'app.js' } }),
+      () => envelope(finalEnv('قرأت الملف بعد التصحيح')),
+    ]);
+
+    const files = [makeFile('app.js', 'console.log(7)')];
+    const result = await runAgentLoop('راجع app.js', 'ar', SETTINGS, files);
+
+    // التغذية الراجعة منظمة وتحمل سبب الفشل + المخطط الصحيح:
+    const feedback = lastFeedback(bodies[1]);
+    expect(feedback.problem).toContain('unknown-arg');
+    expect(feedback.retry_allowed).toBe(true);
+    expect(feedback.phase).toBe('args');
+    expect((feedback.parameters as { required: string[] }).required).toEqual(['path']);
+
+    // التنفيذ لم يحدث في المحاولة الفاشلة، وحدث فعلاً بعد التصحيح:
+    expect(result!.toolCalls).toHaveLength(2);
+    expect(result!.toolCalls.map((s) => s.state)).toEqual(['failed', 'repaired']);
+    expect(result!.toolCalls[0].status).toBe('error');
+    expect(result!.toolCalls[1].status).toBe('completed');
+    expect(bodies[2]).toContain('console.log(7)');
+    // الخطوة المنطقية واحدة (المحاولة التصحيحية لا تستهلك خطوة):
+    expect(result!.terminalOutput![0]).toContain('agent loop · 1 step(s)');
+    expect(result!.terminalOutput![0]).toContain('0 ok · 1 repaired · 1 failed');
+    expect(result!.content).toContain('بعد التصحيح');
+  });
+
+  it('معامل ناقص: missing-arg مع اسم الحقل المطلوب', async () => {
+    const { bodies } = queueFetch([
+      () => envelope({ action: 'tool_call', tool: 'arabic_intent', args: {} }),
+      () => envelope(finalEnv('فهمت المطلوب')),
+    ]);
+
+    await runAgentLoop('صنّف', 'ar', SETTINGS, []);
+    const feedback = lastFeedback(bodies[1]);
+    expect(feedback.problem).toContain('missing-arg');
+    expect(feedback.problem).toContain('"text"');
+    expect((feedback.parameters as { required: string[] }).required).not.toContain('items');
+  });
+
+  it('خطأ تنفيذ (مسار غير موجود) يُعاد للمخطط ثم ينجح بعد التصحيح', async () => {
+    const { bodies } = queueFetch([
+      () => envelope({ action: 'tool_call', tool: 'read_file', args: { path: 'ghost.js' } }),
+      () => envelope({ action: 'tool_call', tool: 'read_file', args: { path: 'real.js' } }),
+      () => envelope(finalEnv('قرأت real.js')),
+    ]);
+
+    const result = await runAgentLoop('اقرأ', 'ar', SETTINGS, [makeFile('real.js', 'ok-content')]);
+
+    const feedback = lastFeedback(bodies[1]);
+    expect(feedback.phase).toBe('exec');
+    expect(feedback.problem).toBe('file-not-found');
+    expect(feedback.tool_output).toContain('real.js'); // قائمة المتاح داخل التغذية الراجعة
+    expect(result!.toolCalls.map((s) => s.state)).toEqual(['failed', 'repaired']);
+    expect(bodies[2]).toContain('ok-content');
+  });
+
+  it('سقف المحاولة الواحدة: محاولتان فاشلتان ثم منع صريح لأي ثالثة', async () => {
+    const { bodies } = queueFetch([
+      () => envelope({ action: 'tool_call', tool: 'read_file', args: { paths: 'a.js' } }),
+      () => envelope({ action: 'tool_call', tool: 'read_file', args: { pat: 'a.js' } }),
+      () => envelope(finalEnv('توقفت بعد محاولتين')),
+    ]);
+
+    const result = await runAgentLoop('اقرأ', 'ar', SETTINGS, [makeFile('a.js', 'x')]);
+
+    expect(MAX_RETRIES_PER_STEP).toBe(1);
+    // محاولتان فقط نفّذتا (كلاهما فشل تحقق)، والثالثة مُنعت صراحةً:
+    expect(result!.toolCalls).toHaveLength(2);
+    expect(result!.toolCalls.every((s) => s.state === 'failed')).toBe(true);
+    const lastFeedbackMsg = lastFeedback(bodies[2]);
+    expect(lastFeedbackMsg.retry_allowed).toBe(false);
+    expect(lastFeedbackMsg.instruction).toContain('Repair budget for this step is exhausted');
+    expect(result!.terminalOutput![0]).toContain('2 failed');
+    expect(result!.content).toContain('توقفت');
+  });
+
+  it('تحقق المعاملات حتمي: unknown-arg / missing-arg / bad-type / maxItems', () => {
+    const readFile = {
+      type: 'object' as const,
+      properties: { path: { type: 'string' as const, description: 'p' } },
+      required: ['path'],
+      additionalProperties: false as const,
+    };
+    expect(validateToolArgs(readFile, { path: 'a.js' })).toBeNull();
+    expect(validateToolArgs(readFile, {})).toContain('missing-arg');
+    expect(validateToolArgs(readFile, { paths: 'a.js' })).toContain('unknown-arg');
+    expect(validateToolArgs(readFile, { path: 42 })).toContain('bad-type');
+
+    const rank = {
+      type: 'object' as const,
+      properties: {
+        items: { type: 'array' as const, items: { type: 'string' as const }, maxItems: 2, description: 'i' },
+        query: { type: 'string' as const, description: 'q' },
+      },
+      required: ['items', 'query'],
+      additionalProperties: false as const,
+    };
+    expect(validateToolArgs(rank, { items: ['a'], query: 'q' })).toBeNull();
+    expect(validateToolArgs(rank, { items: ['a', 'b', 'c'], query: 'q' })).toContain('too-many-items');
+    expect(validateToolArgs(rank, { items: ['a', 1], query: 'q' })).toContain('bad-type');
   });
 });
