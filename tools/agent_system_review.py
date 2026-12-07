@@ -69,10 +69,11 @@ SECTIONS: list[Section] = [
               P("src/lib/models.ts", r"RETIRED_MODEL_MAP"),
               P("src/lib/models.ts", r"PROVIDER_ENDPOINTS")]),
         Item("حلقة وكيل: تخطيط ← تنفيذ ← تحقق ← تصحيح", "P1", PARTIAL,
-             "دورة واحدة: نية ← توليد ← تحقق حتمي (verifyGeneratedFiles + OutputVerification) مع رفض المسارات الخطرة؛ لا توجد خطوة «تصحيح» تعيد المحاولة مع النموذج بعد فشل التحقق.",
-             [P("src/lib/agentEngine.ts", r"verifyGeneratedFiles"),
-              P("src/lib/agentEngine.ts", r"OutputVerification"),
-              P("src/lib/agentEngine.ts", r"detectIntent")]),
+             "حلقة أدوات حقيقية (runAgentLoop): النموذج يخطط (tool_call) ← تنفيذ أدوات قراءة محلياً ← مغلّف final يمر عبر التحقق الحتمي — بسقف 5 خطوات وميزانية 45s وقائية. خطوة التصحيح الذاتي الكاملة (Fix بعد فشل Verify) في المرحلة 3.",
+             [P("src/lib/agentEngine.ts", r"runAgentLoop"),
+              P("src/lib/agentEngine.ts", r"LOOP_MAX_STEPS"),
+              P("src/app/api/agent/route.ts", r"runAgentLoop"),
+              P("tests/agentLoop.test.ts")]),
         Item("مخطط بنفس النموذج مع تقدير تكلفة", "P2", MISSING,
              "لا يوجد مخطط (planner) ولا تقدير تكلفة قبل التنفيذ.", []),
         Item("تنفيذ دائم: نقاط حفظ واستئناف", "P1", PARTIAL,
@@ -230,9 +231,11 @@ SECTIONS: list[Section] = [
               P("src/lib/cells/contract.ts", r"costCap")]),
         Item("مراقب انحراف الهدف", "P2", MISSING,
              "غير موجود.", []),
-        Item("كاشف حلقات وتكرار", "P1", PARTIAL,
-             "كشف تكرار المسارات في مخرجات النموذج (duplicatePaths مع dedup) وقصّ السجل؛ لا كاشف حلقات سلوكية لأن التنفيذ دورة واحدة أصلاً (لا حلقة مستقلة تُكشف).",
-             [P("src/lib/agentEngine.ts", r"duplicatePaths")]),
+        Item("كاشف حلقات وتكرار", "P1", OK,
+             "كاشف حلقات ببصمة canonical JSON (ترتيب مفاتيح ثابت متكرر) يكسر الاستدعاء المتكرر المتتالي قبل تنفيذه + سقف 5 خطوات + ميزانية 45s + كشف duplicatePaths في المخرجات — كل حد يُعلن برمز صادق (loop-detected/loop-step-cap/loop-budget-exceeded).",
+             [P("src/lib/agentEngine.ts", r"canonicalJson"),
+              P("src/lib/agentEngine.ts", r"loop-detected"),
+              P("tests/agentLoop.test.ts", r"كاشف الحلقات")]),
     ]),
     Section("6. التقييم والمراقبة", [
         Item("تقييم مستمر: اختبارات + مقاييس تكلفة وجودة", "P1", PARTIAL,
@@ -241,8 +244,9 @@ SECTIONS: list[Section] = [
               P("tests/agentEval.test.ts"),
               P("package.json", r"eval:agent")]),
         Item("تتبع كامل (tracing) وإعادة تشغيل", "P1", PARTIAL,
-             "traceId في عقد الخلايا + سجل أحداث مرجعي + إثبات إعادة تشغيل حتمي (proof:retry بمطابقة SHA-256)؛ لا تتبع موزع كامل لكل طلب.",
-             [P("src/lib/cells/contract.ts", r"traceId"),
+             "traceId لكل دورة حلقة يربط خطوات الأدوات في خط زمني (toolCalls بمدد وحالات) + traceId في عقد الخلايا + إثبات إعادة تشغيل حتمي (proof:retry بمطابقة SHA-256)؛ لا تتبع موزع كامل لكل طلب.",
+             [P("src/lib/agentEngine.ts", r"traceId"),
+              P("src/lib/cells/contract.ts", r"traceId"),
               P("tools/proofRetry.mjs"),
               P("docs/evidence/retry-proof.json")]),
         Item("مجموعة اختبارات ذهبية", "P1", OK,
@@ -381,9 +385,9 @@ def main() -> int:
     lines.append(f"- الناقص P1: {len(p1_missing)}" + (f" ({'، '.join(p1_missing)})" if p1_missing else ""))
     lines.append("")
     lines.append("### قراءة سريعة")
-    lines.append("- **نقاط القوة (✅):** مخرجات JSON مقيّدة مع تحقق، إخفاء PII قبل النماذج مع استعادة محلية (piiGuard)، خزنة اعتماد OAuth بصلاحيات ضيقة، دفاع حقن تعليمات متعدد الطبقات، حدود موارد صارمة، مترجم نية عربي حتمي، مهارات خلوية مُصدَّرة، ذاكرة قصيرة/طويلة/ملفات، مزامنة أجهزة، مراقبة استباقية Sentinel، اختبارات ذهبية، تصنيف فشل، عزل مستأجرين، سجل قرار مقروء.")
-    lines.append("- **الفجوات الحرجة (❌ P1):** تحكم المتصفح عبر DOM، تحميل الأدوات الكسول (مرتبط بغياب حلقة Tool Calling)، الذاكرة الدلالية للاستجابات، وطابور الوضع غير المتصل.")
-    lines.append("- **أكبر خطوة تالية:** حلقة أدوات حقيقية (plan→execute→verify→fix) — تُفعِّل دفعة كاملة من البنود 🟡/❌ دفعة واحدة (التصحيح الذاتي، الأدوات الكسولة، كاشف الحلقات، التتبع الكامل).")
+    lines.append("- **نقاط القوة (✅):** مخرجات JSON مقيّدة مع تحقق، إخفاء PII قبل النماذج مع استعادة محلية (piiGuard)، كاشف حلقات ببصمة canonical، خزنة اعتماد OAuth بصلاحيات ضيقة، دفاع حقن تعليمات متعدد الطبقات، حدود موارد صارمة، مترجم نية عربي حتمي، مهارات خلوية مُصدَّرة، ذاكرة قصيرة/طويلة/ملفات، مزامنة أجهزة، مراقبة استباقية Sentinel، اختبارات ذهبية، تصنيف فشل، عزل مستأجرين، سجل قرار مقروء.")
+    lines.append("- **الفجوات الحرجة (❌ P1):** تحكم المتصفح عبر DOM، تحميل الأدوات الكسول (فهرس خفيف موجود في الحلقة — الإغلاق الكامل في المرحلة 2)، الذاكرة الدلالية للاستجابات، وطابور الوضع غير المتصل.")
+    lines.append("- **أكبر خطوة تالية:** المرحلتان 2–3 من حلقة الأدوات: تحميل الأدوات الكسول (جلب Schema عند الطلب) ثم التصحيح الذاتي (Fix بعد فشل Verify) — تُكملان بنود حلقة الوكيل والأدوات الكسولة والتصحيح الذاتي.")
 
     report = "\n".join(lines) + "\n"
 
