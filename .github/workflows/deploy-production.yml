@@ -41,6 +41,9 @@ jobs:
         id: deploy
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          # معرّف الفريق ليس سراً (يظهر في روابط لوحة Vercel). توكن Vercel
+          # المقيّد بفريق لا يرى شيئاً بلا هذا المعامل.
+          VERCEL_TEAM_ID: team_ubevSn7SuqnPhhBKARvtDqtQ
           TARGET_SHA: ${{ github.sha }}
         run: node tools/vercelDeploy.mjs --sha "$TARGET_SHA" --wait-ms 300000
 

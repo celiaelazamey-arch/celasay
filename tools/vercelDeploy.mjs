@@ -187,9 +187,13 @@ export async function diagnoseToken(opts) {
     wantsProject: name,
     looksLike: projectNames.includes(name)
       ? 'project-visible-at-root'
-      : projectNames.length === 0
-        ? 'token-sees-no-projects'
-        : 'project-name-differs',
+      : // بصمة توكن مقيّد بفريق: يقرأ المستخدم والمشاريع (فارغة) ويُرفض
+        // له سرد الفرق. الحل ليس صلاحية جديدة بل تمرير teamId صراحةً.
+        projectNames.length === 0 && teams.status === 403 && user.status === 200
+        ? 'team-scoped-token-needs-team-id'
+        : projectNames.length === 0
+          ? 'token-sees-no-projects'
+          : 'project-name-differs',
   };
 }
 
@@ -257,7 +261,7 @@ function parseArgs(argv) {
 
 /**
  * النشر الفعلي. الحقن عبر deps يجعل الحلقة حتمية في الاختبارات بلا شبكة.
- * @param {{ sha: string, dryRun: boolean, project?: string, deadlineMs?: number, pollMs?: number }} args
+ * @param {{ sha: string, dryRun: boolean, project?: string, deadlineMs?: number, pollMs?: number, waitMs?: number, branch?: string, teamId?: string }} args
  * @param {{ token?: string, fetchImpl?: typeof fetch, sleep?: (ms: number) => Promise<unknown>, now?: () => number, log?: (line: string) => void, healthUrl?: string }} [deps]
  * @returns {Promise<{ code: number, reason: string, id?: string }>}
  */
@@ -312,7 +316,7 @@ export async function runDeploy(args, deps = {}) {
     const names = (target.available ?? []).join(',') || 'none';
     const hint =
       names === 'none'
-        ? 'token sees no projects — it lacks access to the team that owns the project'
+        ? 'no projects visible in default scope — if the token is team-scoped, pass VERCEL_TEAM_ID (team_…)'
         : 'project name not visible to this token scope';
     log(`project resolution failed: ${target.reason} (available: ${names}) — ${hint}`);
     const diagnosis = await diagnoseToken({ token, fetchImpl, projectName });
