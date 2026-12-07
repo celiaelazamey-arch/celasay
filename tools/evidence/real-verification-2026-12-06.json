@@ -154,7 +154,8 @@
       "realtime": "ACTIVE_HEALTHY",
       "storage": "ACTIVE_HEALTHY"
     },
-    "applied_repo_migrations": 9,
+    "applied_repo_migrations": 10,
+    "applied_repo_migrations_observed_at": "2026-12-07; purge_user_data migration 20261207092035 applied and privileges verified",
     "latest_migration": {
       "version": "20261206185216",
       "name": "retention_policy",
@@ -245,10 +246,8 @@
       "session_op_idempotency": 0,
       "auth_users": 1
     },
-    "pending_repo_migrations": [
-      "20261209000000_purge_user_data.sql"
-    ],
-    "pending_repo_migrations_note": "مُفرَّغ 2026-12-06 بعد تطبيق ترحيل الاحتفاظ حيًا (retention_policy · 20261206185216) وتحقق آثاره بالاستعلام عن pg_proc وcron.job_run_details.",
+    "pending_repo_migrations": [],
+    "pending_repo_migrations_note": "مُحدَّث 2026-12-07 بعد تطبيق purge_user_data (20261207092035) والتحقق من صلاحيات التنفيذ. بقية الأدلة في هذا الملف تاريخية كما هي.",
     "retention_live": {
       "functions": [
         "purge_expired_data(int, int)",
