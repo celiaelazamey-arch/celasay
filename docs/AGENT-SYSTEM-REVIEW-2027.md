@@ -1,0 +1,113 @@
+# قائمة مراجعة مكونات نظام الوكلاء (2027) — معبّأة آلياً
+
+تم توليدها بواسطة `tools/agent_system_review.py` بتاريخ **2026-12-07** على فرع `arena/541e39a1-celasay`: كل حالة ✅/🟡 مدعومة بمجسّات دليل آلية (ملف + نمط) فُحصت ضد الشجرة، وأي دليل غائب يُسقط البند إلى ❌ (لا نجاح صامت).
+
+الحالة: ✅ موجود | 🟡 جزئي | ❌ غير موجود | ➖ غير مطلوب
+
+الأولوية تحت قيد $0: P1 عالية، P2 متوسطة، P3 منخفضة.
+
+## 1. النواة
+| المكوّن | الحالة | الأولوية | ملاحظات |
+|---|---|---|---|
+| موجّه نماذج (رخيص/قوي) | 🟡 | P1 | توجيه حتمي بين OpenAI/Gemini/OpenRouter مع وضع auto وترتيب مزودين وخريطة نماذج متقاعدة؛ لكن الاختيار بتوفر المفتاح لا بمعادلة رخيص/قوي حسب المهمة، ولا قياس تكلفة فعلي يُغذّي القرار.<br>الدليل: `src/lib/models.ts` |
+| حلقة وكيل: تخطيط ← تنفيذ ← تحقق ← تصحيح | 🟡 | P1 | دورة واحدة: نية ← توليد ← تحقق حتمي (verifyGeneratedFiles + OutputVerification) مع رفض المسارات الخطرة؛ لا توجد خطوة «تصحيح» تعيد المحاولة مع النموذج بعد فشل التحقق.<br>الدليل: `src/lib/agentEngine.ts` |
+| مخطط بنفس النموذج مع تقدير تكلفة | ❌ | P2 | لا يوجد مخطط (planner) ولا تقدير تكلفة قبل التنفيذ. |
+| تنفيذ دائم: نقاط حفظ واستئناف | 🟡 | P1 | استئناف جلسة كامل عبر الأجهزة (sync_owned_session الذرّي) + مفاتيح idempotency لعملية claim تعيد النتيجة المسجلة عند إعادة المحاولة؛ لكن لا نقاط حفظ داخل تنفيذ دورة الوكيل نفسها.<br>الدليل: `src/lib/cloudSync.ts`، `supabase/migrations/20261204000000_atomic_session_sync.sql`، `supabase/migrations/20261207000000_claim_idempotency.sql` |
+| مخرجات مقيّدة بمخطط JSON مع تحقق | ✅ | P1 | response_format: json_object + مُنقّح حتمي (parseModelOutputWithReport) مع تحقق: مسارات، حدود حجم، JSON داخلي، أصول خارجية — وعلم verification.passed.<br>الدليل: `src/lib/agentEngine.ts` |
+| مترجم نية: طلب طبيعي ← سير عمل منظم | ✅ | P2 | مترجم نية قاعدي حتمي بلا LLM: detectIntent في المحرك (7 نوايا عربي/إنجليزي) + خلايا cells/intent بمعجم لهجات (MSA/مصري/خليجي/شامي) — النية تسوق سير عمل قوالب منظم.<br>الدليل: `src/lib/agentEngine.ts`، `src/lib/cells/intent.ts`، `src/lib/cells/lexicon.ts` |
+| محرك سياسات يفصل القرار عن النموذج | 🟡 | P2 | القرارات الحساسة مفروضة في الكود خارج النموذج (requireUser، حدود معدل، حارس SSRF، تنقية مسارات، رفض أصول خارجية) — لكنها موزعة وليست محرك سياسات مستقلاً بقواعد معلنة.<br>الدليل: `src/lib/rateLimit.ts`، `src/lib/requireAuth.ts`، `src/lib/ssrfGuard.ts` |
+
+## 2. التنفيذ والأدوات
+| المكوّن | الحالة | الأولوية | ملاحظات |
+|---|---|---|---|
+| بيئة تنفيذ معزولة (shell، ملفات، متصفح) | 🟡 | P1 | معاينة معزولة فقط: iframe بأصل معتم (بلا allow-same-origin) + CSP تمنع كل الشبكات (connect-src 'none') + مسار /preview-tab لمرة واحدة. لا shell ولا متصفح وكيل ولا تنفيذ كود مولّد.<br>الدليل: `src/app/preview-tab/page.tsx`، `src/lib/previewBundle.ts` |
+| أدوات عبر MCP | 🟡 | P1 | سطح أدوات بهيئة MCP (5 أدوات: normalize/intent/number/amount/rank) مع inputSchema وannotations ودليل أمان MCP — بلا خادم MCP فعلي أو SDK.<br>الدليل: `docs/mcp-security-guidelines.md`، `src/lib/cells/mcp.ts` |
+| تحكم بالشاشة (رؤية، نقر، كتابة) | ❌ | P3 | غير موجود (مؤجَّل P3 بوعي). |
+| تحكم بالمتصفح عبر DOM / accessibility tree | ❌ | P1 | Playwright موجود لاختبارات e2e للتطبيق نفسه فقط — لا يوجد تحكم وكيل بمتصفح. |
+| تحميل الأدوات عند الحاجة (lazy) | ❌ | P1 | لا توجد حلقة استدعاء أدوات للنموذج أصلاً ليُحمَّل تعريفها كسولاً؛ التحميل الكسول القائم بنيوي فقط (Redis lazy singleton، فحص موصلات عند الطلب). |
+| أدوات تُولَّد عند الطلب وتُختبر وتُسجَّل | ❌ | P3 | غير موجود (مؤجَّل P3). |
+| مكتبة playbooks من تنفيذ بشري | 🟡 | P2 | 5 قوالب playbook مصنوعة بشرياً (repo health، cloud organizer، kanban، landing، analytics) تُنتقى بالنية؛ ليست مستخرجة آلياً من تنفيذات بشرية مسجلة.<br>الدليل: `src/lib/templates/analyticsDashboard.ts`، `src/lib/templates/cloudOrganizer.ts`، `src/lib/templates/kanbanBoard.ts`، `src/lib/templates/landingPage.ts`، `src/lib/templates/repoHealth.ts` |
+| مهارات قابلة للتركيب والإصدار | ✅ | P2 | عقد Cell موحد (id + version + costCap + timeoutMs + health) مع VERSION وCHANGELOG وحدود موثقة — خلايا عربية قابلة للتركيب (v0.2.0).<br>الدليل: `src/lib/cells/CHANGELOG.md`، `src/lib/cells/cell.ts`، `src/lib/cells/contract.ts` |
+| سوق مهارات داخلي بتقييمات | ❌ | P3 | غير موجود (مؤجَّل P3). |
+
+## 3. الذاكرة والسياق
+| المكوّن | الحالة | الأولوية | ملاحظات |
+|---|---|---|---|
+| ذاكرة قصيرة + طويلة + ملفات | ✅ | P1 | قصيرة: سجل محادثة (16 دورة × 4k) — طويلة: جلسات/رسائل Supabase بترتيب position — ملفات: workspace_files مع استرجاع بالصلة.<br>الدليل: `src/lib/agentEngine.ts`، `supabase/migrations/20261203000000_init_schema.sql`، `supabase/migrations/20261205000000_message_ordering.sql` |
+| هندسة السياق: ضغط، تلخيص، تخزين مؤقت | 🟡 | P1 | ميزانيات صريحة + قصّ + ترتيب بالصلة المعجمية (repoRetrieval: تطبيع وجذور عربية)؛ لا تلخيص للمحادثات الطويلة ولا تخزين مؤقت دلالي للأوامر.<br>الدليل: `src/lib/agentEngine.ts`، `src/lib/repoRetrieval.ts` |
+| ذاكرة رسومية: كيانات وعلاقات | ❌ | P3 | غير موجودة (مؤجَّلة P3). |
+| ذاكرة تخزين دلالية للاستجابات | ❌ | P1 | لا يوجد تخزين دلالي/embeddings للاستجابات؛ Redis مخصص لحدود المعدل فقط. |
+| ملف تفضيلات قابل للعرض والتعديل والحذف | ✅ | P2 | إعدادات قابلة للعرض/التعديل (مزود، مفتاح BYOK، temperature، topP، seed) + حذف فعلي عبر purge_user_data وسياسة احتفاظ موثقة.<br>الدليل: `docs/DATA-RETENTION.md`، `src/components/SettingsModal.tsx`، `supabase/migrations/20261209000000_purge_user_data.sql` |
+| بريد وتقويم ومستندات كسياق دائم | 🟡 | P3 | موصلات OAuth حقيقية مشفرة (Google Drive، Dropbox، Notion، Linear، GitHub) بعقد status موحد؛ Gmail/التقويم واجهات توضيحية موسومة Demo بصدق.<br>الدليل: `src/app/api/connectors/dropbox/connect/route.ts`، `src/app/api/connectors/google-drive/connect/route.ts`، `src/app/api/connectors/linear/connect/route.ts`، `src/app/api/connectors/notion/connect/route.ts` |
+| مزامنة حالة عبر الأجهزة | ✅ | P3 | مزامنة سحابية ثنائية: رفع بمعاملة ذرّية + استعادة تلقائية للجلسات والرسائل والملفات عند الدخول من جهاز جديد + claim للجلسات المجهولة مع idempotency.<br>الدليل: `src/app/api/supabase/route.ts`، `src/lib/cloudSync.ts` |
+| مخزن artifacts بإصدارات وروابط مشاركة | 🟡 | P3 | تخزين ملفات لكل جلسة مع updated_at + تصدير ZIP آمن المسارات؛ بلا إصدارات ولا روابط مشاركة.<br>الدليل: `src/lib/workspace.ts`، `src/lib/zipExport.ts` |
+
+## 4. الوكلاء والتنسيق
+| المكوّن | الحالة | الأولوية | ملاحظات |
+|---|---|---|---|
+| وكلاء فرعيون بالتوازي | 🟡 | P2 | توازٍ حقيقي لاستدعاءين بنموذجين مختلفين في وضع Battle (Promise.allSettled مع إجهاض مترابط)؛ ليسا وكيلين فرعيين مفوَّضين بمهام.<br>الدليل: `src/app/api/agent/route.ts` |
+| بروتوكول وكيل↔وكيل (A2A) | ❌ | P2 | غير موجود. |
+| نموذج مُقيِّم مستقل | 🟡 | P2 | التقييم بشري عبر تصويت Battle الأعمى + تقييمات حتمية بلا شبكة؛ لا يوجد نموذج مُقيِّم مستقل للمخرجات.<br>الدليل: `evals/agentTasks.json`، `src/components/LeaderboardView.tsx` |
+| وكيل مراقبة استباقي (webhooks) | ✅ | P2 | Sentinel: فحص /api/health كل 6 ساعات عبر GitHub Actions + إشعار webhook بلا أسرار مع حارس «خالٍ من الأسرار» + فتح Issue عند الفشل + تحقق بعد كل نشر.<br>الدليل: `.github/workflows/sentinel.yml`، `tools/postDeployVerify.mjs`، `tools/sentinelNotify.mjs` |
+| وضع غير متصل: طابور مهام | ❌ | P1 | عند انقطاع السحابة يستمر العمل محلياً بصدق، لكن لا يوجد طابور مهام يُستأنف عند عودة الاتصال. |
+| تعدد المستأجرين وعزل البيانات | ✅ | P3 | عزل لكل user_id: RLS مرفوض افتراضياً (صفر سياسات عامة)، كتابات عبر service_role بمعاملة تفحص الملكية، حدود معدل لكل مستخدم، وحذف كامل بـ purge_user_data.<br>الدليل: `src/lib/requireAuth.ts`، `supabase/migrations/20261203000001_add_user_id_auth.sql`، `tests/postgres-isolation.mjs` |
+
+## 5. الأمان والحوكمة
+| المكوّن | الحالة | الأولوية | ملاحظات |
+|---|---|---|---|
+| صلاحيات + موافقات بشرية + سجل تدقيق | 🟡 | P1 | مصادقة إلزامية fail-closed على كل المسارات (27/27) + موافقات OAuth بشرية — لكن سجل التدقيق مخطط مرجعي لخلية D1 فقط (events.sql) وغير مفعّل في قاعدة الإنتاج.<br>الدليل: `src/lib/cells/events.sql`، `src/lib/requireAuth.ts`، `tools/readinessScore.mjs` |
+| خزنة اعتماد + OAuth بصلاحيات ضيقة | ✅ | P1 | AES-256-GCM لرموز الموصلات في user_connectors (RLS)، نطاقات ضيقة (drive.file، read:user، read، account_info.read)، PKCE S256، وإبطال فعلي عند الفصل.<br>الدليل: `src/lib/connectorAuth.ts`، `src/lib/tokenEncryption.ts`، `supabase/migrations/20261206000000_user_connectors.sql` |
+| دفاع من حقن التعليمات | ✅ | P1 | حدود ثقة صريحة: وسم untrusted_workspace_files مع هروب المحددات، تعليمة عزل في system prompt، حارس SSRF واعي بـ DNS مع redirect:'error'، تنقية مسارات، واختبارات أمنية مخصصة + CodeQL أسبوعي.<br>الدليل: `.github/workflows/codeql.yml`، `src/lib/agentEngine.ts`، `src/lib/ssrfGuard.ts`، `tests/security2027.test.ts` |
+| إخفاء PII قبل إرسالها للنماذج | ✅ | P1 | piiGuard يخفي (بريد/هواتف مصرية ودولية/رقم قومي بتاريخ صالح/بطاقات Luhn/أسرار معروفة البادئات) برموز [KIND_n] قبل أي استدعاء خارجي في /api/agent — بما فيه history والملفات — ويستعيدها محلياً في الرد (بثٌّ آمن عبر حدود المقاطع) مع سطر إفصاح بلا قيم؛ الـ vault لا يغادر الطلب.<br>الدليل: `src/app/api/agent/route.ts`، `src/lib/piiGuard.ts`، `tests/piiGuard.test.ts` |
+| محاكاة تنفيذ (dry-run) قبل الإجراء المدمّر | ❌ | P2 | غير موجود؛ الإجراءات المدمرة الوحيدة (فصل موصل، حذف جلسة) بقرار المستخدم المباشر بلا محاكاة مسبقة. |
+| تراجع (rollback) للإجراءات الخارجية | 🟡 | P2 | تراجع ذرّي داخل قاعدة البيانات (معاملة واحدة، rollback كامل عند التعارض) + originalContent لكل ملف يسمح بالاسترجاع في الواجهة؛ لا تراجع لإجراءات خارجية (الموصلات قراءة فقط أصلاً).<br>الدليل: `src/app/api/agent/route.ts`، `supabase/migrations/20261204000000_atomic_session_sync.sql` |
+| تحويل ذكي للبشر عند عدم اليقين | 🟡 | P2 | عدم اليقين يُكشف بصدق للإنسان: علم simulated + fallbackReason مصنف يظهر أعلى الرد + شارات Demo؛ لا يوجد مسار تصعيد منظم لمراجعة بشرية.<br>الدليل: `src/lib/agentEngine.ts` |
+| حدود موارد لكل وكيل (وقت، خطوات، استدعاءات) | ✅ | P1 | مهلة 60s + maxDuration، سقوف أحرف/ملفات/بايتات بث صريحة، حد معدل 15/دقيقة لكل مستخدم موزع عبر Upstash، وعقد Cell بـ costCap/timeoutMs.<br>الدليل: `src/app/api/agent/route.ts`، `src/lib/agentEngine.ts`، `src/lib/cells/contract.ts` |
+| مراقب انحراف الهدف | ❌ | P2 | غير موجود. |
+| كاشف حلقات وتكرار | 🟡 | P1 | كشف تكرار المسارات في مخرجات النموذج (duplicatePaths مع dedup) وقصّ السجل؛ لا كاشف حلقات سلوكية لأن التنفيذ دورة واحدة أصلاً (لا حلقة مستقلة تُكشف).<br>الدليل: `src/lib/agentEngine.ts` |
+
+## 6. التقييم والمراقبة
+| المكوّن | الحالة | الأولوية | ملاحظات |
+|---|---|---|---|
+| تقييم مستمر: اختبارات + مقاييس تكلفة وجودة | 🟡 | P1 | 603 اختباراً معلناً في CI (lint/typecheck/vitest/build/audit + node:test) + بوابة تقييم وكيل حتمية؛ لا مقاييس تكلفة/جودة لاستدعاءات LLM الحية (لا عداد توكنات).<br>الدليل: `.github/workflows/ci.yml`، `package.json`، `tests/agentEval.test.ts` |
+| تتبع كامل (tracing) وإعادة تشغيل | 🟡 | P1 | traceId في عقد الخلايا + سجل أحداث مرجعي + إثبات إعادة تشغيل حتمي (proof:retry بمطابقة SHA-256)؛ لا تتبع موزع كامل لكل طلب.<br>الدليل: `docs/evidence/retry-proof.json`، `src/lib/cells/contract.ts`، `tools/proofRetry.mjs` |
+| مجموعة اختبارات ذهبية | ✅ | P1 | مجموعة ذهبية صريحة للخلايا العربية (نوايا/أرقام/تطبيع) + 24 مهمة تقييم وكيل حتمية + baseline للمقارنة، تعمل في CI.<br>الدليل: `evals/agentTasks.json`، `src/lib/cells/evals/baseline.ts`، `src/lib/cells/evals/golden.ts` |
+| بيئة محاكاة لاختبار الوكلاء | 🟡 | P3 | المحرك التجريبي المدمج محاكاة حتمية قابلة للاختبار (يميّز نفسه بصدق simulated:true) + بيئات jsdom/pgLite؛ ليست بيئة محاكاة عامة لتجارب وكلاء.<br>الدليل: `src/lib/agentEngine.ts`، `tests/postgres-isolation.mjs` |
+| تفسير القرار: سجل مقروء | ✅ | P2 | كل دورة تعرض: ملخص تفكير، خط زمني لاستدعاءات الأدوات بحالاتها، مخرجات طرفية، وسبب الرجوع المصنف عند الفشل — سجل مقروء في الواجهة.<br>الدليل: `src/components/AgentChatPanel.tsx`، `src/lib/agentEngine.ts` |
+| تحقق من المصادر: ادعاء ← دليل | 🟡 | P2 | للادعاءات عن المستودع نفسه: سجل compliance (ادعاء ← ملف ← أمر إعادة إنتاج) وreadinessScore يستخرج الأرقام من الشجرة؛ لا تحقق مصادر لإجابات LLM الواقعية.<br>الدليل: `docs/compliance/README.md`، `tools/readinessScore.mjs` |
+| تحليل أسباب الفشل وتصنيفها | ✅ | P2 | تصنيف حتمي للفشل إلى رموز آمنة محدودة (sanitizeFallbackReason) يُعرض للمستخدم، وتصنيف فشل الإنتاج في Sentinel، وتحليل موثق للأنماط.<br>الدليل: `src/lib/agentEngine.ts`، `tests/agentStreamPayload.test.ts` |
+| تصحيح ذاتي من فشل الاختبارات | ❌ | P2 | غير موجود — لا حلقة تصليح تلقائية. |
+| قياس العائد: وقت موفَّر مقابل تكلفة | ❌ | P3 | غير موجود (مؤجَّل P3). |
+
+## 7. التكلفة والنماذج
+| المكوّن | الحالة | الأولوية | ملاحظات |
+|---|---|---|---|
+| عدّاد تكلفة لكل مهمة بسقف صارم | 🟡 | P1 | سقوف صارمة ثابتة (max_tokens 8192، مهلة 60s، حد معدل) وcostCap في عقد الخلية؛ لا عدّاد تكلفة محسوب لكل مهمة من usage الفعلي.<br>الدليل: `src/lib/agentEngine.ts`، `src/lib/cells/contract.ts` |
+| جدولة واعية بالحصص بين المزودين المجانيين | 🟡 | P1 | الموجّه يجرب المزودين بترتيب (مفتاح المستخدم ثم OpenAI ← Gemini ← OpenRouter) ويرتدع عند 429 بحدود المعدل؛ لا جدولة واعية بحصص مجانية متبقية.<br>الدليل: `src/lib/models.ts`، `src/lib/rateLimit.ts` |
+| نموذج محلي صغير للمهام الخاصة | 🟡 | P2 | خلايا عربية محلية 100% (تطبيع/جذور/نية/أرقام/ترتيب) بتكلفة صفر وبلا شبكة — «نموذج قاعدي» صغير للمهام الخاصة؛ لا نموذج لغوي محلي، وbaseUrl المخصص يمنع العناوين الخاصة عمداً (SSRF).<br>الدليل: `src/lib/cells/cell.ts`، `tools/arabic_cell.py` |
+| نماذج صغيرة مخصصة (LoRA) للمهام المتكررة | ❌ | P3 | غير موجود (مؤجَّل P3). |
+
+## 8. التحسين الذاتي
+| المكوّن | الحالة | الأولوية | ملاحظات |
+|---|---|---|---|
+| استخراج مهارات من سجلات النجاح | ❌ | P3 | خطة موثقة فقط (capability-extraction-plan) لاستخراج قدرات من مستودعات شقيقة؛ لا استخراج آلياً من سجلات النجاح. |
+| حلقة تغذية راجعة: تقييم المستخدم ← تحسين | 🟡 | P3 | تصويت Battle في الواجهة + لوحة صدارة (لقطة ثابتة موسومة Demo)؛ التقييم لا يُغذّى راجعةً إلى أي تحسين آلي.<br>الدليل: `src/components/AgentChatPanel.tsx`، `src/components/LeaderboardView.tsx` |
+| وكيل تحسين كود عبر PR بموافقة بشرية | ❌ | P3 | غير موجود (مؤجَّل P3). |
+
+## 9. الواجهة
+| المكوّن | الحالة | الأولوية | ملاحظات |
+|---|---|---|---|
+| مهام خلفية وجدولة + واجهة دردشة | 🟡 | P1 | واجهة دردشة كاملة (بث SSE، إيقاف فعلي، مرفقات، عربي/إنجليزي) + مهام خلفية خارجية مجدولة (Sentinel/post-deploy عبر Actions)؛ لا جدولة مهام خلفية داخل التطبيق نفسه.<br>الدليل: `.github/workflows/sentinel.yml`، `src/app/api/agent/route.ts`، `src/components/AgentChatPanel.tsx` |
+| واجهة صوتية ومتعددة الوسائط | ❌ | P3 | غير موجودة (مؤجَّلة P3). |
+
+## الخلاصة
+- عدد المكونات: 58
+- الموجود: 15
+- الجزئي: 25
+- غير الموجود: 18
+- الناقص P1: 4 (تحكم بالمتصفح عبر DOM / accessibility tree، تحميل الأدوات عند الحاجة (lazy)، ذاكرة تخزين دلالية للاستجابات، وضع غير متصل: طابور مهام)
+
+### قراءة سريعة
+- **نقاط القوة (✅):** مخرجات JSON مقيّدة مع تحقق، إخفاء PII قبل النماذج مع استعادة محلية (piiGuard)، خزنة اعتماد OAuth بصلاحيات ضيقة، دفاع حقن تعليمات متعدد الطبقات، حدود موارد صارمة، مترجم نية عربي حتمي، مهارات خلوية مُصدَّرة، ذاكرة قصيرة/طويلة/ملفات، مزامنة أجهزة، مراقبة استباقية Sentinel، اختبارات ذهبية، تصنيف فشل، عزل مستأجرين، سجل قرار مقروء.
+- **الفجوات الحرجة (❌ P1):** تحكم المتصفح عبر DOM، تحميل الأدوات الكسول (مرتبط بغياب حلقة Tool Calling)، الذاكرة الدلالية للاستجابات، وطابور الوضع غير المتصل.
+- **أكبر خطوة تالية:** حلقة أدوات حقيقية (plan→execute→verify→fix) — تُفعِّل دفعة كاملة من البنود 🟡/❌ دفعة واحدة (التصحيح الذاتي، الأدوات الكسولة، كاشف الحلقات، التتبع الكامل).
