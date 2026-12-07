@@ -246,8 +246,8 @@
       "session_op_idempotency": 0,
       "auth_users": 1
     },
-    "pending_repo_migrations": ["20261210000000_response_cache.sql"],
-    "pending_repo_migrations_note": "مُحدَّث 2026-12-07 بعد تطبيق purge_user_data (20261207092035) والتحقق من صلاحيات التنفيذ. الترحيل الحادي عشر 20261210000000_response_cache.sql (ذاكرة دلالية بـ pgvector) مُعلَن صراحةً هنا كغير مطبَّق حيًا بعد: يُطبَّق بـ npx supabase db push أو SQL Editor، ويحتاج إضافة vector المتاحة في Supabase. بقية الأدلة في هذا الملف تاريخية كما هي.",
+    "pending_repo_migrations": ["20261210000000_response_cache.sql", "20261211000000_offline_queue.sql"],
+    "pending_repo_migrations_note": "مُحدَّث 2026-12-07 بعد تطبيق purge_user_data (20261207092035) والتحقق من صلاحيات التنفيذ. الترحيل الحادي عشر 20261210000000_response_cache.sql (ذاكرة دلالية بـ pgvector) مُعلَن صراحةً هنا كغير مطبَّق حيًا بعد: يُطبَّق بـ npx supabase db push أو SQL Editor، ويحتاج إضافة vector المتاحة في Supabase. الترحيل الثاني عشر 20261211000000_offline_queue.sql (طابور المهام غير المتصل) مُعلَن كذلك كغير مطبَّق حيًا. بقية الأدلة في هذا الملف تاريخية كما هي.",
     "retention_live": {
       "functions": [
         "purge_expired_data(int, int)",

@@ -1,6 +1,6 @@
 {
   "generated_by": "tools/verify_real.py (v2 / 2027)",
-  "generated_at": "2026-12-07T12:22:12Z",
+  "generated_at": "2026-12-07T12:32:59Z",
   "evidence_bundle": "tools/evidence/real-verification-2026-12-06.json",
   "live": {
     "probes": {
@@ -66,26 +66,26 @@
   "local_suite": {
     "lint": {
       "ok": true,
-      "tail": "> celasay-ai-workspace@1.0.0 lint\n> eslint .\n[elapsed 9.0s]"
+      "tail": "> celasay-ai-workspace@1.0.0 lint\n> eslint .\n[elapsed 9.9s]"
     },
     "typecheck": {
       "ok": true,
-      "tail": "> celasay-ai-workspace@1.0.0 typecheck\n> tsc --noEmit\n[elapsed 2.9s]"
+      "tail": "> celasay-ai-workspace@1.0.0 typecheck\n> tsc --noEmit\n[elapsed 3.0s]"
     },
     "vitest": {
       "ok": true,
-      "files_passed": 64,
-      "tests_passed": 780,
+      "files_passed": 67,
+      "tests_passed": 817,
       "failed": 0,
-      "tail": "9mExternal SSE unavailable: upstream-timeout\n\n\u001b[90mstderr\u001b[2m | tests/agentGuardrails.test.ts\u001b[2m > \u001b[22m\u001b[2mPOST /api/agent route coverage & guardrails\u001b[2m > \u001b[22m\u001b[2maborts sibling battle request immediately when one provider fails and supports requested pair\n\u001b[22m\u001b[39mBattle external call incomplete: { codeA: \u001b[32m'upstream-http-500'\u001b[39m, codeB: \u001b[32m'external-llm-error'\u001b[39m }\n[elapsed 28.4s]"
+      "tail": "ا يُخزَّن في الطابور (يعود للمحرك المدمج)\n\u001b[22m\u001b[39mExternal LLM call failed, using builtin demo engine: upstream-http-429\n\n\u001b[90mstderr\u001b[2m | tests/offlineQueueRoute.test.ts\u001b[2m > \u001b[22m\u001b[2m/api/agent — الحفظ التلقائي عند نفاد الحصة\u001b[2m > \u001b[22m\u001b[2mالبثّ الحي لا يُؤجَّل، وإلغاء المستخدم يمنع الحفظ صراحةً\n\u001b[22m\u001b[39mExternal LLM call failed, using builtin demo engine: upstream-http-429\n[elapsed 34.6s]"
     },
     "readiness_tests": {
       "ok": true,
-      "tail": "ch row pass/fail honestly\n      ---\n      duration_ms: 5.301132\n      type: 'test'\n      ...\n    1..2\nok 5 - renderMarkdown block\n  ---\n  duration_ms: 11.631537\n  type: 'suite'\n  ...\n1..5\n# tests 12\n# suites 5\n# pass 12\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 87.4613\n[elapsed 0.1s]"
+      "tail": " row pass/fail honestly\n      ---\n      duration_ms: 7.329087\n      type: 'test'\n      ...\n    1..2\nok 5 - renderMarkdown block\n  ---\n  duration_ms: 14.862955\n  type: 'suite'\n  ...\n1..5\n# tests 12\n# suites 5\n# pass 12\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 99.525961\n[elapsed 0.1s]"
     },
     "build": {
       "ok": true,
-      "tail": "onnectors/linear/disconnect\n├ ƒ /api/connectors/linear/issues\n├ ƒ /api/connectors/linear/status\n├ ƒ /api/connectors/notion/callback\n├ ƒ /api/connectors/notion/connect\n├ ƒ /api/connectors/notion/disconnect\n├ ƒ /api/connectors/notion/status\n├ ƒ /api/github\n├ ƒ /api/health\n├ ƒ /api/supabase\n├ ƒ /api/vercel\n└ ƒ /preview-tab\n\n\nƒ Proxy (Middleware)\n\nƒ  (Dynamic)  server-rendered on demand\n[elapsed 6.6s]"
+      "tail": "nnectors/linear/disconnect\n├ ƒ /api/connectors/linear/issues\n├ ƒ /api/connectors/linear/status\n├ ƒ /api/connectors/notion/callback\n├ ƒ /api/connectors/notion/connect\n├ ƒ /api/connectors/notion/disconnect\n├ ƒ /api/connectors/notion/status\n├ ƒ /api/github\n├ ƒ /api/health\n├ ƒ /api/supabase\n├ ƒ /api/vercel\n└ ƒ /preview-tab\n\n\nƒ Proxy (Middleware)\n\nƒ  (Dynamic)  server-rendered on demand\n[elapsed 22.0s]"
     },
     "npm_audit": {
       "ok": true,
@@ -96,7 +96,7 @@
     "ok": true,
     "api_routes": {
       "ok": true,
-      "total_routes": 33,
+      "total_routes": 34,
       "auth_surface_count": 6,
       "missing_auth": [],
       "missing_rate_limit": [],
@@ -132,10 +132,11 @@
     },
     "migrations": {
       "ok": true,
-      "repo_migrations": 11,
+      "repo_migrations": 12,
       "live_applied_migrations": 10,
       "pending_repo_migrations": [
-        "20261210000000_response_cache.sql"
+        "20261210000000_response_cache.sql",
+        "20261211000000_offline_queue.sql"
       ],
       "pending_not_declared": false,
       "live_tables_count": 5,
@@ -157,13 +158,13 @@
       "id": "L1",
       "claim": "بوابات الجودة المحلية: lint + typecheck + Vitest + readiness + build + npm audit",
       "status": "verified",
-      "evidence": "lint=True · typecheck=True · vitest=780/64f · readiness=True · build=True · audit=True"
+      "evidence": "lint=True · typecheck=True · vitest=817/67f · readiness=True · build=True · audit=True"
     },
     {
       "id": "S1",
       "claim": "المسح الأمني الثابت وسلسلة التوريد (API auth+rateLimit، 0 أسرار، 100% SHA pinning)",
       "status": "verified",
-      "evidence": "routes=33 missing_auth=0 missing_rl=0 · patterns=0 · secrets=0 · uses=14 (unpinned=0)"
+      "evidence": "routes=34 missing_auth=0 missing_rl=0 · patterns=0 · secrets=0 · uses=14 (unpinned=0)"
     },
     {
       "id": "C1",
@@ -194,7 +195,7 @@
       "id": "C5",
       "claim": "Supabase ذرّي + RLS مرفوض افتراضياً + idempotency للـ claim مطبّق حياً (8/8 ترحيلات)",
       "status": "verified",
-      "evidence": "project=yqzhgogmtscoqejuxplv · migrations=10/11 · tables=5 (RLS=true, 0 policies, 0 anon/auth grants) · sync_owned_session(nargs=8, service_role only)"
+      "evidence": "project=yqzhgogmtscoqejuxplv · migrations=10/12 · tables=5 (RLS=true, 0 policies, 0 anon/auth grants) · sync_owned_session(nargs=8, service_role only)"
     },
     {
       "id": "C6",

@@ -18,6 +18,15 @@ import {
   type CachedResponse,
 } from '@/lib/responseCache';
 import { CACHE_SIMILARITY_THRESHOLD } from '@/lib/semanticMemory';
+import {
+  deriveIdempotencyKey,
+  enqueueOfflineJob,
+  isDeferrableFailure,
+  isQueueEligible,
+  payloadByteSize,
+  resolveQueueEnv,
+  type OfflineJobPayload,
+} from '@/lib/offlineQueue';
 import { AgentMode, ApiSettings, BattleCandidate, Language, WorkspaceFile } from '@/types/arena';
 import { languageForPath, sanitizeWorkspacePath } from '@/lib/workspace';
 import { requireUser } from '@/lib/requireAuth';
@@ -169,6 +178,58 @@ function buildCachedResult(hit: CachedResponse, lang: Language): AgentPayload {
     suggestions: [],
     traceId: crypto.randomUUID(),
   };
+}
+
+/**
+ * يحاول حفظ الطلب كمهمة مؤجلة عند نفاد الحصة/انقطاع الشبكة.
+ * يعيد {id, deduplicated} عند النجاح، أو null حين لا يجوز التأجيل أصلاً.
+ * لا يُخزَّن أي مفتاح API في الحمولة، ولا أي طلب فيه بيانات شخصية محجوبة.
+ */
+async function tryEnqueueOfflineJob(params: {
+  userId: string;
+  prompt: string;
+  lang: Language;
+  mode: AgentMode;
+  modelId: string;
+  files: WorkspaceFile[];
+  piiRedactions: number;
+  wantsStream: boolean;
+  optedOut: boolean;
+  reason: string;
+}): Promise<{ id: string; deduplicated: boolean } | null> {
+  const payload: OfflineJobPayload = {
+    prompt: params.prompt.slice(0, MAX_PROMPT_LENGTH),
+    lang: params.lang,
+    mode: params.mode,
+    modelId: params.modelId,
+    ...(params.files.length > 0
+      ? {
+          files: params.files.slice(0, 20).map((f) => ({
+            path: f.path,
+            content: f.content.slice(0, 8_000),
+            language: f.language,
+          })),
+        }
+      : {}),
+  };
+  if (
+    !isQueueEligible({
+      wantsStream: params.wantsStream,
+      mode: params.mode,
+      piiRedactions: params.piiRedactions,
+      prompt: payload.prompt,
+      payloadBytes: payloadByteSize(payload),
+      optedOut: params.optedOut,
+    })
+  ) {
+    return null;
+  }
+  const idempotencyKey = await deriveIdempotencyKey(params.userId, payload);
+  return enqueueOfflineJob(resolveQueueEnv(), {
+    userId: params.userId,
+    idempotencyKey,
+    payload,
+  });
 }
 
 function sseResponse(
@@ -621,6 +682,41 @@ export async function POST(req: NextRequest) {
           return withCookies(NextResponse.json({ error: 'aborted' }, { status: 499 }));
         }
         fallbackReason = sanitizeFallbackReason(llmErr);
+
+        // نفاد حصة أو انقطاع شبكة ⟵ لا نرمي عمل المستخدم: مهمة مؤجلة (202).
+        if (isDeferrableFailure(fallbackReason)) {
+          const queued = await tryEnqueueOfflineJob({
+            userId: auth.user.id,
+            prompt,
+            lang,
+            mode,
+            modelId,
+            files: currentFiles,
+            piiRedactions: piiVault.total,
+            wantsStream: false,
+            optedOut: body?.queueOnQuotaExhausted === false,
+            reason: fallbackReason,
+          });
+          if (queued) {
+            return withCookies(
+              NextResponse.json(
+                {
+                  queued: true,
+                  jobId: queued.id,
+                  deduplicated: queued.deduplicated,
+                  status: 'queued',
+                  fallbackReason,
+                  message:
+                    lang === 'ar'
+                      ? 'نفدت حصة المزوّد الآن — حُفظ طلبك في الطابور وسيُنفَّذ تلقائياً.'
+                      : 'The provider quota is exhausted right now — your request was queued and will run automatically.',
+                },
+                { status: 202 }
+              )
+            );
+          }
+        }
+
         console.warn('External LLM call failed, using builtin demo engine:', fallbackReason);
       }
     }

@@ -1,0 +1,133 @@
+import { NextRequest, NextResponse } from 'next/server';
+
+import { runAgentLoop, runExternalLLM, sanitizeFallbackReason } from '@/lib/agentEngine';
+import { safeEquals } from '@/lib/connectorAuth';
+import {
+  QUEUE_DRAIN_BATCH,
+  drainOfflineQueue,
+  resolveQueueEnv,
+  type OfflineJob,
+} from '@/lib/offlineQueue';
+import { clientKey, enforceRateLimit } from '@/lib/rateLimit';
+import { requireUser } from '@/lib/requireAuth';
+import { languageForPath } from '@/lib/workspace';
+import type { AgentMode, ApiSettings, Language, WorkspaceFile } from '@/types/arena';
+
+/**
+ * معالج تصريف طابور الوضع غير المتصل.
+ *
+ * الهوية المزدوجة:
+ * 1) `Authorization: Bearer $CRON_SECRET` (أو `x-cron-secret`) — تصريف كل الطابور
+ *    (مهمة مجدولة/Sentinel). مقارنة ثابتة الزمن عبر safeEquals.
+ * 2) مستخدم موثَّق عبر requireUser — تصريف **مهامه هو فقط**، بحدّ معدل ضيق.
+ *
+ * الحدود: دفعة صغيرة (3 افتراضياً) احتراماً لمهلة 60s في Vercel، ومنفّذ واحد
+ * لكل مهمة يستخدم **مزوّدي الخادم فقط** — لا مفاتيح مستخدم مخزّنة إطلاقاً.
+ */
+
+export const maxDuration = 60;
+
+const DRAIN_RATE_LIMIT = 6; // تصريفات / دقيقة / مستخدم
+const DRAIN_RATE_WINDOW_MS = 60_000;
+const MAX_BATCH = 5;
+
+/** إعدادات النموذج للمهمة المؤجلة: مزوّدو الخادم فقط، بلا BYOK. */
+const SERVER_SETTINGS: ApiSettings = {
+  provider: 'auto',
+  apiKey: '',
+  baseUrl: '',
+  customModel: '',
+};
+
+function batchSize(req: NextRequest): number {
+  const raw = Number(req.nextUrl.searchParams.get('limit') ?? QUEUE_DRAIN_BATCH);
+  if (!Number.isFinite(raw)) return QUEUE_DRAIN_BATCH;
+  return Math.min(MAX_BATCH, Math.max(1, Math.floor(raw)));
+}
+
+/** ينفّذ مهمة واحدة ويعيد نص النتيجة — أو يرمي سبباً مقروءاً. */
+async function executeJob(job: OfflineJob): Promise<string> {
+  const payload = job.payload;
+  const lang: Language = payload.lang === 'en' ? 'en' : 'ar';
+  const mode: AgentMode = payload.mode === 'direct' ? 'direct' : 'agent';
+  const files: WorkspaceFile[] = Array.isArray(payload.files)
+    ? payload.files.slice(0, 50).map((f) => ({
+        path: f.path,
+        content: f.content,
+        originalContent: '',
+        language: languageForPath(f.path),
+        updatedAt: new Date().toISOString(),
+      }))
+    : [];
+
+  const optionsFor = { modelId: payload.modelId, signal: AbortSignal.timeout(45_000) };
+  const result =
+    mode === 'agent'
+      ? await runAgentLoop(payload.prompt, lang, SERVER_SETTINGS, files, optionsFor)
+      : await runExternalLLM(payload.prompt, lang, mode, SERVER_SETTINGS, files, optionsFor);
+
+  if (!result) throw new Error('no-server-provider');
+  return result.content;
+}
+
+export async function POST(req: NextRequest) {
+  const cronSecret = (process.env.CRON_SECRET || process.env.SENTINEL_SECRET || '').trim();
+  const presented =
+    (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '').trim() ||
+    (req.headers.get('x-cron-secret') || '').trim();
+
+  let scopeUserId: string | null = null;
+  let applyCookies = <T extends Response>(res: T): T => res;
+
+  if (cronSecret && presented && safeEquals(presented, cronSecret)) {
+    scopeUserId = null; // تصريف كامل
+  } else {
+    const auth = await requireUser(req);
+    if (!auth.ok) return auth.response;
+    applyCookies = auth.applyCookies ?? applyCookies;
+    const [userLimit, ipLimit] = await Promise.all([
+      enforceRateLimit(`drain:user:${auth.user.id}`, DRAIN_RATE_LIMIT, DRAIN_RATE_WINDOW_MS),
+      enforceRateLimit(`drain:ip:${clientKey(req)}`, DRAIN_RATE_LIMIT * 2, DRAIN_RATE_WINDOW_MS),
+    ]);
+    const limit = !userLimit.ok ? userLimit : ipLimit;
+    if (!limit.ok) {
+      return applyCookies(
+        NextResponse.json(
+          { error: 'rate-limited', retryAfterSec: limit.retryAfterSec },
+          { status: 429, headers: { 'Retry-After': String(limit.retryAfterSec) } }
+        )
+      );
+    }
+    scopeUserId = auth.user.id;
+  }
+
+  const env = resolveQueueEnv();
+  if (!env) {
+    return applyCookies(
+      NextResponse.json({ ok: false, error: 'queue-not-configured' }, { status: 503 })
+    );
+  }
+
+  try {
+    const summary = await drainOfflineQueue(env, {
+      limit: batchSize(req),
+      userId: scopeUserId,
+      run: executeJob,
+    });
+    return applyCookies(
+      NextResponse.json({
+        ok: true,
+        scope: scopeUserId ? 'user' : 'global',
+        ...summary,
+      })
+    );
+  } catch (error) {
+    // لا نكسر المعالج بسبب مهمة واحدة: أي فشل هنا يُبلَّغ برمز صادق.
+    return applyCookies(
+      NextResponse.json(
+        { ok: false, error: sanitizeFallbackReason(error) },
+        { status: 500 }
+      )
+    );
+  }
+}
