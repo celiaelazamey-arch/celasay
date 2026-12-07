@@ -78,6 +78,28 @@ export async function fetchMatchedPrompt(
   }
 }
 
+// ---------------------------------------------------------------------------
+// مصرف المهام المعلّقة
+// ---------------------------------------------------------------------------
+// مسار الكاش لا ينتظر القياس (وإلا دفع ثمن ثلاث نداءات شبكة على كل إصابة).
+// لكن «fire-and-forget» بلا مقبض غير قابل للاختبار: الاختبار يؤكد قبل انتهاء
+// العمل فيرى صفراً كاذباً. هذا المقبض يعطي انتظاراً حتمياً بلا أي كلفة على
+// مسار الإنتاج، ويمنع أيضاً وعداً معلقاً عند إغلاق العملية.
+let inFlight: Promise<unknown> | null = null;
+
+/** يسجّل مهمة قياس جارية. تُستدعى من المسار بدل `void`. */
+export function trackProbeTask<T>(task: Promise<T>): Promise<T> {
+  inFlight = task.catch(() => undefined);
+  return task;
+}
+
+/** ينتظر آخر مهمة مسجّلة (تُستخدم في الاختبارات وعند الإغلاق). */
+export async function drainProbeTasks(): Promise<void> {
+  const pending = inFlight;
+  inFlight = null;
+  if (pending) await pending;
+}
+
 export interface MaybeRecordInput {
   cacheEligible: boolean;
   similarity: number;

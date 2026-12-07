@@ -59,6 +59,11 @@ npm audit --audit-level=high
 3. **صدق العلامات:** «حقيقي» لا تُكتب إلا بعد إثبات حي؛ غير المهيأ يُوسم «غير مهيأ بعد».
 4. **كل `fetch` صادر** يمر بـ `redirect: 'error'` وحراسة SSRF عند العنوان المخصص.
 5. **التوثيق يتبع الكود** — إن غيّرت سلوكًا، حدّث المستند المقابل في نفس الـ PR.
+6. **ترحيل جديد يغيّر ما يملكه فقط.** لا تُعِد تعريف دالة أنشأها ترحيل سابق
+   (`purge_user_data`, `sync_owned_session`, `claim_offline_jobs`…) بنسخة منقوصة:
+   هذا يمحو سلوكاً أُضيف هناك بصمت. الحارس: `tests/migrationOwnership.test.ts`.
+   — نشأت هذه القاعدة من خطأ حقيقي: إعادة تعريف `purge_user_data` في ترحيل
+   `semantic_probe_samples` محت `delete from offline_agent_queue`.
 
 ## خامسًا: تنسيق الـ PR
 

@@ -18,7 +18,7 @@ import {
   type CachedResponse,
 } from '@/lib/responseCache';
 import { CACHE_SIMILARITY_THRESHOLD } from '@/lib/semanticMemory';
-import { maybeRecordProbe } from '@/lib/semanticProbeHook';
+import { maybeRecordProbe, trackProbeTask } from '@/lib/semanticProbeHook';
 import { resolveProbeEnv } from '@/lib/semanticProbe';
 import { recordCacheLookup } from '@/lib/agentMetrics';
 import {
@@ -652,12 +652,12 @@ export async function POST(req: NextRequest) {
       if (hit) {
         if (probeEnabled) {
           // بعد الاختيار، وقبل الرد: لا يرمي، ولا يؤخّر أكثر من مهلته القصيرة.
-          void maybeRecordProbe(cacheEnv, auth.user.id, {
+          trackProbeTask(maybeRecordProbe(cacheEnv, auth.user.id, {
             cacheEligible,
             similarity: hit.similarity,
             prompt,
             matchedPrompt: hit.matchedPrompt ?? null,
-          });
+          }));
         }
         // قياس الإصابة قبل الرد: عدّاد في الذاكرة + Redis اختياري، لا يؤخّر الرد.
         recordCacheLookup(hit.similarity === 1 ? 'hit-exact' : 'hit-semantic');
