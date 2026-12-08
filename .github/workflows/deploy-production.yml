@@ -152,35 +152,35 @@ jobs:
       - name: State plainly whether a deployment actually happened
         if: always()
         env:
-          REASON: ${{ steps.deploy.outputs.reason }}
           DEPLOYED: ${{ steps.deploy.outputs.deployed }}
-          HALTED: ${{ steps.halt.outputs.halted }}
-          ALLOWED: ${{ steps.source.outputs.allowed }}
+          REASON_OUT: ${{ steps.deploy.outputs.reason }}
+          HALTED_OUT: ${{ steps.halt.outputs.halted }}
+          ALLOWED_OUT: ${{ steps.source.outputs.allowed }}
         run: |
-          if [ "$ALLOWED" = "false" ]; then
+          if [ "$ALLOWED_OUT" = "false" ]; then
             echo "production deploy refused: this run did not originate from refs/heads/main — no deployment was requested"
             exit 0
           fi
-          if [ "$HALTED" = "true" ]; then
+          if [ "$HALTED_OUT" = "true" ]; then
             # الإيقاف ليس فشلاً ولا نجاحًا: لا نشر طُلب أصلاً. قوله صراحةً يمنع
             # قراءة التشغيل الأخضر كأنه نشر.
             echo "production deploy stopped by the operator halt (VERCEL_DEPLOY_HALTED) — no deployment was requested"
             exit 0
           fi
           if [ "$DEPLOYED" = "true" ]; then
-            echo "production is serving $GITHUB_SHA (reason=$REASON)"
+            echo "production is serving $GITHUB_SHA (reason=$REASON_OUT)"
           else
             # السبب يذهب إلى ملخّص التشغيل المرئي، لا إلى سجل لا يُقرأ.
             {
               echo "### لم يُنفَّذ نشر إنتاجي"
               echo ""
-              echo "\`reason=${REASON:-unknown}\` — راجع سجل الخطوة السابقة لسطر \`token diagnosis\`."
+              echo "\`reason=${REASON_OUT:-unknown}\` — راجع سجل الخطوة السابقة لسطر \`token diagnosis\`."
               echo ""
               # المسارَان يُسمّيان صراحةً: القارئ يحتاج أن يعرف أيّهما غاب،
               # لا أن يقرأ نصيحة عامة عن صلاحيات قد تكون حاضرة أصلًا.
               echo "السبب أعلاه يسمّي آخر فشل فعلي (توكن أو hook). المسارَان: توكن Vercel بصلاحية \`read\` على المشاريع و\`deploy\` داخل الفريق المالك — أو \`VERCEL_DEPLOY_HOOK_URL\` الذي لا يحتاج توكنًا ولا رؤية للمشروع."
             } >> "$GITHUB_STEP_SUMMARY"
-            echo "::warning::no production deployment was made (reason=${REASON:-unknown}) — see the token diagnosis line in the deploy step log and the job summary"
+            echo "::warning::no production deployment was made (reason=${REASON_OUT:-unknown}) — see the token diagnosis line in the deploy step log and the job summary"
           fi
 
       # لا نثق ببادئة SHA في الرد وحده: البوابة تعيد فحص عقد الصحة كاملاً.
@@ -217,6 +217,12 @@ jobs:
             echo "::warning::could not read $URL from this runner — readiness UNVERIFIED (not assumed)"
             exit 0
           fi
+          # الحقول هنا هي **عقد المسار العام فعلًا** (src/app/api/health/route.ts):
+          #   checks.distributedRateLimit  ← isDistributedRateLimitConfigured()
+          #   checks.supabaseSyncConfigured, checks.authConfigured
+          #   commitSha
+          # ولا يوجد أي حقل باسم `runtime-readiness`؛ نسخة سابقة من هذه الخطوة
+          # قرأته فكانت تطبع «غير مهيّأ» دائمًا — حارس لا يمكن أن ينجح.
           python3 - "$body" <<'PY' >> "$GITHUB_STEP_SUMMARY"
           import json, sys
           try:
@@ -224,22 +230,24 @@ jobs:
           except Exception:
               print("### تهيئة الإنتاج: تعذّر قراءة الرد كـJSON — غير متحققة\n")
               sys.exit(0)
-          rt = (d.get("checks") or {}).get("runtime-readiness") or d.get("runtime-readiness") or {}
-          configured = rt.get("configured")
-          backend = rt.get("backend") or rt.get("redis")
+          checks = d.get("checks") or {}
+          redis_ok = checks.get("distributedRateLimit")
           sha = d.get("commitSha")
+          has_field = "distributedRateLimit" in checks
           print("### تهيئة الإنتاج (قراءة فقط)\n")
           print("| البند | القيمة |")
           print("|---|---|")
           print(f"| `ok` | `{d.get('ok')}` |")
           print(f"| `commitSha` | `{(sha or '<none>')[:7]}` |")
-          print(f"| Upstash مهيّأ في بيئة التطبيق | `{configured}` |")
-          print(f"| خلفية حدّ المعدل | `{backend}` |")
+          print(f"| `checks.distributedRateLimit` | `{redis_ok}` |")
+          print(f"| `checks.supabaseSyncConfigured` | `{checks.get('supabaseSyncConfigured')}` |")
           print("")
-          if configured is True and str(backend) == "upstash":
-              print("**الخلاصة:** المخزن المشترك مهيّأ في الإنتاج.")
+          if not has_field:
+              print("**الخلاصة:** الحقل غير موجود في الرد — العقد تغيّر، والنتيجة **غير متحققة** ولا تُفسَّر كنجاح.")
+          elif redis_ok is True:
+              print("**الخلاصة:** Redis/Upstash مهيّأ في بيئة التطبيق ← المخزن المشترك متاح للاستهلاك الذري.")
           else:
-              print("**الخلاصة:** Upstash غير مهيّأ في بيئة التطبيق. الأثر المتوقع: "
-                    "الاستهلاك في ذاكرة النسخة، أو **رفض مغلق** (`no-shared-store`) "
-                    "إن كان `DEPLOY_CONSENT_STORE=shared`. لا يُفعَّل مخزن مشترك تلقائيًا.")
+              print("**الخلاصة:** Redis غير مهيّأ في بيئة التطبيق. الأثر: الاستهلاك في ذاكرة "
+                    "النسخة، و**رفض مغلق** (`no-shared-store`) إن كان `DEPLOY_CONSENT_STORE=shared`. "
+                    "لا يُفعَّل مخزن مشترك تلقائيًا.")
           PY

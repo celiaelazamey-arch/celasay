@@ -147,9 +147,79 @@ describe('بنية deploy-production.yml', () => {
     expect(readiness).not.toMatch(/--method\s+POST/i);
   });
 
+  /**
+   * الربط بالعقد الحقيقي، لا باسم حقل تخيّلته.
+   *
+   * النسخة الأولى من الخطوة قرأت `runtime-readiness`، وهو غير موجود في رد
+   * `/api/health` العام — فكانت تطبع «غير مهيّأ» دائمًا: حارس لا يمكن أن ينجح.
+   * الاختبار يقرأ الـroute نفسه ويشترط أن كل حقل تقرؤه الخطوة موجود فيه.
+   */
+  it('حقول التهيئة التي تقرؤها الخطوة موجودة فعلًا في /api/health', () => {
+    const route = readFileSync('src/app/api/health/route.ts', 'utf8');
+    const readiness = jobs.readiness;
+    const fields = [...readiness.matchAll(/checks(?:\)|\.get\()\s*\(?\s*"([a-zA-Z]+)"|checks\.([a-zA-Z]+)/g)]
+      .map((m) => m[1] || m[2])
+      .filter(Boolean);
+    const expected = [...new Set([...fields, 'distributedRateLimit'])];
+    for (const field of expected) {
+      expect(route, `route does not expose checks.${field}`).toContain(field);
+    }
+    // والحقل الذي تخيّلته النسخة السابقة يجب ألا يعود **كقراءة**؛
+    // ذكره في تعليق توضيحي ليس قراءة.
+    const codeOnly = (text: string) =>
+      text
+        .split('\n')
+        .filter((l) => !/^\s*#/.test(l) && !/^\s*\*/.test(l) && !/^\s*\/\//.test(l))
+        .join('\n');
+    expect(codeOnly(readiness)).not.toContain('runtime-readiness');
+    expect(route).not.toContain('runtime-readiness');
+  });
+
   it('job التهيئة تقرير لا بوّابة: لا يفشل التشغيل إن تعذّر الوصول', () => {
     expect(jobs.readiness).toContain('readiness UNVERIFIED');
     expect(jobs.readiness).toContain('--max-time');
+  });
+
+  /**
+   * خطوة «State plainly» كانت تستخدم `$HALTED`/`$ALLOWED` بينما بيئتها تعرّف
+   * `HALTED`/`ALLOWED` — لكن المتغيّر الذي يصل من Actions يُسمّى بالمفتاح في
+   * `env:`، والأسماء كانت غير متطابقة في نسخة سابقة. النتيجة: عند الإيقاف كانت
+   * الخطوة تقع في فرع «لم يُنفَّذ نشر» وتطبع تحذيرًا مضلّلًا `reason=unknown`.
+   * الاختبار ينفّذ الخطوة في الحالات الثلاث ويقيس عدد التحذيرات.
+   */
+  it('حالة التشغيل: الإيقاف والرفض بلا تحذير مضلّل، والفشل الحقيقي بتحذير واحد', () => {
+    const lines = readFileSync(WORKFLOW, 'utf8').split('\n');
+    const startIdx = lines.findIndex((l) => l.includes('name: State plainly whether a deployment actually happened'));
+    expect(startIdx).toBeGreaterThan(0);
+    const runAt = lines.findIndex((l, i) => i > startIdx && /^\s+run: \|\s*$/.test(l));
+    const indent = lines[runAt].search(/run:/);
+    const body: string[] = [];
+    for (let i = runAt + 1; i < lines.length; i += 1) {
+      const line = lines[i];
+      if (line.trim() === '') { body.push(''); continue; }
+      const lead = line.length - line.trimStart().length;
+      if (lead <= indent) break;
+      body.push(line.slice(indent));
+    }
+    const script = body.join('\n');
+
+    // الحالة 1: الإيقاف مفعّل.
+    const halted = runStep(script, { HALTED_OUT: 'true', ALLOWED_OUT: 'true', DEPLOYED: '', REASON_OUT: '' });
+    expect(halted.status).toBe(0);
+    expect(halted.stdout).toContain('stopped by the operator halt');
+    expect(halted.stdout).not.toContain('::warning::');
+    expect(halted.stdout).not.toContain('reason=unknown');
+
+    // الحالة 2: مصدر غير main.
+    const refused = runStep(script, { HALTED_OUT: 'false', ALLOWED_OUT: 'false' });
+    expect(refused.status).toBe(0);
+    expect(refused.stdout).toContain('refused');
+    expect(refused.stdout).not.toContain('::warning::');
+
+    // الحالة 3: لم يُنفَّذ نشر لسبب حقيقي (لا توكن).
+    const noToken = runStep(script, { HALTED_OUT: 'false', ALLOWED_OUT: 'true', DEPLOYED: 'false', REASON_OUT: 'no-token' });
+    expect(noToken.stdout).toContain('::warning::no production deployment was made');
+    expect(noToken.stdout).toContain('reason=no-token');
   });
 
   it('كل خطوة في job النشر بإزاحة 6 مسافات', () => {
