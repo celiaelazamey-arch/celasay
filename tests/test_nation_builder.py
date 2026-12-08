@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import importlib.util
 import re
+import xml.etree.ElementTree as ET
 import subprocess
 import sys
 import unittest
@@ -24,6 +25,7 @@ ROOT = Path(__file__).resolve().parent.parent
 BUILDER = ROOT / "tools" / "nation_builder.py"
 DOC = ROOT / "docs" / "STATE-DOSSIER-AR.md"
 MAP = ROOT / "docs" / "assets" / "nation-map.svg"
+FLOW = ROOT / "docs" / "assets" / "request-flow.svg"
 
 
 def load_builder():
@@ -98,11 +100,8 @@ class CountingIsDeterministicTest(unittest.TestCase):
         self.assertIsNotNone(tracked, "git غير متاح في هذه البيئة")
         counted = {str(p.relative_to(ROOT)) for p in self.builder.walk_files()}
         # المخرجات المولَّدة مستثناة من العدّ عن قصد (وإلا غيّرت نفسها).
-        self.assertEqual(
-            counted,
-            {name for name in tracked or set()
-             if name not in {"docs/STATE-DOSSIER-AR.md", "docs/assets/nation-map.svg"}},
-        )
+        outputs = {str(p.relative_to(ROOT)) for p in self.builder.OUTPUTS}
+        self.assertEqual(counted, {name for name in tracked or set() if name not in outputs})
 
     def test_nested_region_is_subtracted_from_parent(self) -> None:
         regions = {path: count for path, _, count in self.builder.survey()["regions"]}
@@ -111,6 +110,78 @@ class CountingIsDeterministicTest(unittest.TestCase):
         self.assertEqual(regions["src/lib/cells"], len(cells))
         self.assertEqual(regions["src/lib"], len(on_disk) - len(cells))
         self.assertEqual(regions["src/lib"] + regions["src/lib/cells"], len(on_disk))
+
+
+class FlowMapTest(unittest.TestCase):
+    """خريطة التدفّق: الترتيب مشتقّ، والفروع مفصولة، والهندسة لا تتراكم."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.builder = load_builder()
+        cls.stations, cls.edges = cls.builder.derive_flow()
+        cls.spine, cls.branches = cls.builder.flow_spine(cls.stations, cls.edges)
+        cls.titles = {sid: title for sid, title, *_ in cls.stations}
+
+    def test_flow_map_is_committed(self) -> None:
+        self.assertTrue(FLOW.exists(), "خريطة التدفّق غير ملتزمة")
+
+    def test_spine_matches_the_real_request_path(self) -> None:
+        """الترتيب المشتقّ = الترتيب الحقيقي في src/app/api/agent/route.ts.
+
+        هذا هو الادعاء الجوهري للخريطة: الجمرك قبل الحدّ، والتنقية قبل الكاش،
+        والحرس قبل النقل. لو تبدّل أي منهما في الشيفرة، سقط هذا الاختبار.
+        """
+        self.assertEqual(self.spine, [
+            "client", "proxy", "auth", "rate", "route", "pii",
+            "cache", "engine", "ssrf", "transport", "provider",
+        ])
+
+    def test_fallbacks_are_branches_not_steps(self) -> None:
+        """الردّ المحلي والطابور والاستعادة طرق رجوع، لا خطوات في المسار."""
+        self.assertEqual(
+            sorted(self.branches), sorted(["builtin", "queue", "rehydrate"])
+        )
+
+    def test_cycle_in_edges_is_rejected(self) -> None:
+        stations = [("a", "أ", "x.ts", "m"), ("b", "ب", "x.ts", "m"), ("c", "ج", "x.ts", "m")]
+        edges = [("a", "b", "س"), ("b", "c", "س"), ("c", "a", "س")]
+        with self.assertRaises(SystemExit):
+            self.builder.flow_spine(stations, edges)
+
+    def test_missing_marker_fails_instead_of_drawing(self) -> None:
+        """اختبار سلبي: علامة غائبة تُفشل الاشتقاق، لا تُرسم حافة كاذبة."""
+        original = self.builder.FLOW_EDGES
+        try:
+            self.builder.FLOW_EDGES = [
+                ("client", "proxy", "اختبار", "src/proxy.ts", "علامة-غير-موجودة-إطلاقًا")
+            ]
+            with self.assertRaises(SystemExit):
+                self.builder.derive_flow()
+        finally:
+            self.builder.FLOW_EDGES = original
+
+    def test_svg_geometry_has_no_overlap_and_stays_in_frame(self) -> None:
+        ns = "{http://www.w3.org/2000/svg}"
+        root = ET.parse(FLOW).getroot()
+        _, _, vw, vh = (float(v) for v in (root.get("viewBox") or "").split())
+        boxes = [
+            (float(e.get("x")), float(e.get("y")), float(e.get("width")), float(e.get("height")))
+            for e in root.findall(f".//{ns}rect")
+            if e.get("x") is not None
+        ]
+        self.assertEqual(len(boxes), len(self.stations), "عدد الصناديق ≠ عدد المحطات")
+
+        def overlap(a, b):
+            return not (
+                a[0] + a[2] <= b[0] or b[0] + b[2] <= a[0]
+                or a[1] + a[3] <= b[1] or b[1] + b[3] <= a[1]
+            )
+
+        for i, first in enumerate(boxes):
+            for second in boxes[i + 1:]:
+                self.assertFalse(overlap(first, second), f"صندوقان متراكبان: {first} / {second}")
+            self.assertLessEqual(first[0] + first[2], vw)
+            self.assertLessEqual(first[1] + first[3], vh)
 
 
 if __name__ == "__main__":
