@@ -50,7 +50,12 @@ REQUIRED_TRUE_BITS: tuple[str, ...] = (
     "vercelApiConfigured",
     "googleDriveConnectorConfigured",
 )
-EXPECTED_IGNORE_COMMAND = 'if [ "$VERCEL_GIT_COMMIT_REF" = "main" ]; then exit 1; else exit 0; fi'
+# العقد مقلوب: exit 0 = تخطَّ، exit 1 = ابنِ. فالصياغة القديمة كانت تتخطّى
+# عند *غياب* VERCEL_GIT_COMMIT_REF (`"" = "main"` خاطئة ⇒ else ⇒ 0)، أي تخطّياً
+# صامتاً لبناء واجب. القاعدة الآن: لا تخطَّ إلا عند إثبات أنك لست main.
+EXPECTED_IGNORE_COMMAND = (
+    'if [ -n "$VERCEL_GIT_COMMIT_REF" ] && [ "$VERCEL_GIT_COMMIT_REF" != "main" ]; then exit 0; else exit 1; fi'
+)
 REQUIRED_DISABLED_PREFIXES: tuple[str, ...] = (
     "arena/**",
     "feat/**",

@@ -293,9 +293,12 @@ describe('Vercel build-quota guard', () => {
     expect(cfg.framework).toBe('nextjs');
     expect(cfg.buildCommand).toBe('npm run build');
     expect(cfg.installCommand).toBe('npm ci');
-    // Defense-in-depth for any unlisted single-word branch (exit 1 = build main, exit 0 = skip).
+    // Defense-in-depth for any unlisted single-word branch (exit 1 = build, exit 0 = skip).
+    // The literal is pinned so the command cannot be swapped silently; the
+    // *behaviour* — including the absent-ref case that green tests used to miss —
+    // is pinned separately by 'the ignoreCommand can never silently skip'.
     expect(cfg.ignoreCommand).toBe(
-      'if [ "$VERCEL_GIT_COMMIT_REF" = "main" ]; then exit 1; else exit 0; fi'
+      'if [ -n "$VERCEL_GIT_COMMIT_REF" ] && [ "$VERCEL_GIT_COMMIT_REF" != "main" ]; then exit 0; else exit 1; fi'
     );
 
     const enabled = cfg.git?.deploymentEnabled;
@@ -319,6 +322,42 @@ describe('Vercel build-quota guard', () => {
         expect(pattern.endsWith('/**')).toBe(true);
       }
     }
+  });
+
+  it('the ignoreCommand can never silently skip the build a deploy hook triggers', () => {
+    // عقد Vercel المقيس (kb + docs، 2026-12-07): exit 0 = skip، exit 1 = build.
+    // والحقل `VERCEL_GIT_COMMIT_REF` قد يصل فارغاً لأي سبب (متغيّر بيئة لم
+    // يُحقن، تغيير في طريقة الحقن). حينها المقارنة `"" = "main"` تكون خاطئة،
+    // فيخرج الأمر 0 — أي **تخطّي صامت** لبناء كان يجب أن يحدث، ويبقى الإنتاج
+    // على SHA قديم بينما يبدو كل شيء سليماً. هذا بالضبط العيب الذي وقع فيه
+    // آخرون (docs: "a script written under normal Unix conventions will skip
+    // every commit"). القاعدة هنا: لا يتخطّى إلا عند **إثبات** أنه ليس main.
+    const cfg = JSON.parse(read('vercel.json')) as { ignoreCommand?: string };
+    const cmd = cfg.ignoreCommand ?? '';
+    expect(cmd).not.toBe('');
+
+    const run = (env: Record<string, string | undefined>): number => {
+      const e = Object.fromEntries(Object.entries(env).filter(([, v]) => v !== undefined)) as Record<string, string>;
+      try {
+        execFileSync('sh', ['-c', cmd], { env: { ...process.env, ...e } });
+        return 0;
+      } catch (error) {
+        return (error as { status?: number }).status ?? -1;
+      }
+    };
+
+    // 1 = build. أي شيء آخر يعني تخطّياً أو خطأً لا نثق به.
+    expect(run({ VERCEL_GIT_COMMIT_REF: 'main' }), 'main must build').toBe(1);
+    expect(run({ VERCEL_GIT_COMMIT_REF: 'arena/a3dad4a7-celasay' }), 'arena must skip').toBe(0);
+    expect(run({ VERCEL_GIT_COMMIT_REF: 'dependabot/npm/x' }), 'dependabot must skip').toBe(0);
+
+    // العقد الجوهري: الغياب يعني «ابنِ» لا «تخطَّ». الفشل هنا هو الأدقّ في
+    // هذا الملف كله، لأنه يمنع فشلاً لا يظهر في أي سجل.
+    expect(run({ VERCEL_GIT_COMMIT_REF: undefined }), 'an absent ref must fail safe (build)').toBe(1);
+
+    // لماذا لا يوجد شرط لـ"main " (بمسافة): اسم فرع بمسافة زائدة لا وجود له في
+    // Git، وتحقيقه كان سيدفع إلى تطبيع نصّي داخل الأمر لا يقيه شيء واقعي.
+    // الشرط الحقيقي هو الغياب، وقد اختُبر أعلاه.
   });
 
   it('keeps /api/vercel deploy commands aligned with vercel.json', () => {
