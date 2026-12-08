@@ -126,6 +126,29 @@ export async function POST(req: NextRequest) {
     `https://github.com/${DEFAULT_REPO}`
   )}&project-name=${DEFAULT_PROJECT_NAME}&framework=nextjs`;
 
+  /**
+   * T3: التفويض يُفحص **قبل** الموافقة، ولكل نشر لا لحالة توكن الخادم وحدها.
+   *
+   * العيب الأصلي كما وقع: `!userToken && serverToken` قصرَ فحص admin على مسار
+   * توكن الخادم، فمرّ المستخدم العادي بتوكنه الخاص. والقياس أثبته بعد إضافة
+   * الموافقة النصية: `confirm` قيمة ثابتة يستطيع أي مستدعٍ إرسالها، فهي
+   * **بوابة شكلية** لا تفويض. لذلك يأتي هذا الشرط أولاً، فلا يستطيع نصٌّ أن
+   * يعوّض غياب الصلاحية.
+   */
+  if (action === 'deploy' && !isAdminUser(auth.user.id)) {
+    return respond(
+      NextResponse.json(
+        {
+          ok: false,
+          connected: false,
+          error: 'forbidden',
+          detail: 'Deploying to production is restricted to admin users (ADMIN_USER_IDS).',
+        },
+        { status: 403 }
+      )
+    );
+  }
+
   if (!userToken && serverToken && !isAdminUser(auth.user.id)) {
     return respond(
       NextResponse.json(

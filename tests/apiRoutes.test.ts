@@ -80,7 +80,7 @@ describe('API Routes Integration (signed-in user)', () => {
   });
 
   describe('/api/vercel', () => {
-    it('POST deploy بلا موافقة صريحة ⟵ 403 approval-required (حتى بلا توكن)', async () => {
+    it('POST deploy من مستخدم عادي ⟵ 403 forbidden (التفويض يسبق الموافقة)', async () => {
       // العقد تغيّر بقصد: النشر الإنتاجي لا يُنفَّذ بلا موافقة بشرية في الطلب،
       // والموافقة تُفحص **قبل** وجود أي توكن. الحالة القديمة (200 مع
       // configured:false) كانت تعني أن طلب نشرٍ مرّ بلا اعتراض.
@@ -88,10 +88,11 @@ describe('API Routes Integration (signed-in user)', () => {
       const res = await vercelPost(req);
       expect(res.status).toBe(403);
       const data = await res.json();
-      expect(data.error).toBe('approval-required');
+      expect(data.error).toBe('forbidden');
     });
 
-    it('POST deploy بموافقة وبلا توكن ⟵ 200 configured:false (الحالة الصادقة)', async () => {
+    it('مشرف + موافقة، بلا توكن ⟵ 200 configured:false (الحالة الصادقة)', async () => {
+      vi.stubEnv('ADMIN_USER_IDS', TEST_USER.id);
       const req = makeJsonRequest(
         'http://localhost/api/vercel',
         { action: 'deploy', confirm: 'deploy-to-production' },
@@ -353,6 +354,7 @@ describe('API Routes Integration (signed-in user)', () => {
 
     it('sends vercel.json-aligned build/install commands, teamId, and project when deploying', async () => {
       const deployUser = { ...TEST_USER, id: '00000000-0000-4000-8000-000000000104' };
+      vi.stubEnv('ADMIN_USER_IDS', deployUser.id);
       let capturedUrl = '';
       let capturedBody: Record<string, unknown> = {};
       vi.stubGlobal(
