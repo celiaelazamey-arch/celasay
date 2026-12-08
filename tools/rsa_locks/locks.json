@@ -1,0 +1,53 @@
+{
+  "source": "فيديو نواة — يوم Q (https://www.youtube.com/watch?v=zS-S3KqLfJk)",
+  "locks": [
+    {
+      "id": "lock1",
+      "digits": 4,
+      "bits": 14,
+      "status": "SOLVED_AND_VERIFIED",
+      "n": 8633,
+      "e": 17,
+      "c": 3369,
+      "p": 89,
+      "q": 97,
+      "m": 1977,
+      "note": "القفل الأول من الفيديو. محلول ومتحقَّق: 1977^17 mod 8633 = 3369.",
+      "algorithm_needed": "trial division (n tiny)"
+    },
+    {
+      "id": "lock2",
+      "digits": 40,
+      "bits": 131,
+      "status": "NOT_SOLVED_HERE",
+      "n": 2203260272502467459535356847788523612757,
+      "e": 65537,
+      "c": 2029106049943667546674016121786632325155,
+      "claimed_sha256": "246bb90608acf934a5707cdea39cb0edf12cdf8e27a2b66675ae98437b15ca2c",
+      "sha256_matches_ciphertext": false,
+      "algorithm_needed": "ECM / MPQS (no 1e6-smooth factor; p-1 failed; rho needs ~1.1e10 steps)",
+      "evidence": {
+        "trial_division_to_1e6": "no factor",
+        "pollard_p1_B1_1e5": "no factor",
+        "fermat_20M_iters": "no factor",
+        "pollard_rho_10M_steps": "no factor, 62.9s",
+        "brent_rho_4.2M_steps": "4.2M of ~1.1e10 needed = 0.04%, 2.3s",
+        "gnu_factor_100s": "timed out"
+      },
+      "note": "الأرقام من وصف الفيديو. الشكل متسق (131 بت، c<n، n غير أولي) لكن الفتح يحتاج ECM/MPQS — PCMag أشار إلى ثوانٍ على هاتف بأدوات مُترجَمة."
+    },
+    {
+      "id": "lock3",
+      "digits": 100,
+      "bits": 330,
+      "status": "EXTERNAL_BENCHMARK",
+      "n": 1343862931121625388225445493346125000961360184801479508526134451632796108757365835901672857759091093,
+      "e": 65537,
+      "c": 1065922795357673849845347954381208216109754826757938367900616799823322360113172741339532512179873270,
+      "claimed_sha256": "caaa78b6040a8767eafe79019044ab1a7a46e5911caf64e0c17c9bea06f3e7e3",
+      "sha256_matches_ciphertext": false,
+      "algorithm_needed": "SIQS / GNFS (YAFU / CADO-NFS / msieve)",
+      "note": "يُثبَّت كـ benchmark خارجي. لا محاولة تحليل هنا: خارج نطاق أي أداة بايثون بيْثون بفارق سحيق."
+    }
+  ]
+}

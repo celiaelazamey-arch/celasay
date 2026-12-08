@@ -41,6 +41,9 @@ __all__ = [
     "ciphertext_fingerprint",
     "is_probable_prime",
     "generate_key",
+    "audit_modulus",
+    "verify_with_factors",
+    "fingerprint_note",
 ]
 
 
@@ -335,6 +338,75 @@ def ciphertext_fingerprint(text: str) -> str:
     """
     canonical = " ".join(str(int(tok)) for tok in text.split()) + "\n"
     return hashlib.sha256(canonical.encode("ascii")).hexdigest()
+
+
+# ------------------------------------------------------------ audit / verify
+
+
+def audit_modulus(n: int, e: int, c: int, claimed_digits: int | None = None) -> dict:
+    """يفحص **الشكل** فقط: هل هذه المعطيات معطى RSA صالح؟
+
+    ما يثبته هذا الفحص: الحجم، العلاقة c<n، أن n ليس أوليًا، وأن e متوافق
+    مع n. ما **لا** يثبته: أن p,q موجودان بالبنية المفترضة، ولا أي شيء عن
+    الجواب. الفرق بين «البيانات متسقة» و«القفل حُلّ» هو الفرق الذي يمنع
+    إعلان نجاح كاذب.
+    """
+    return {
+        "digits": len(str(n)),
+        "claimed_digits_match": claimed_digits is None or len(str(n)) == claimed_digits,
+        "bits": n.bit_length(),
+        "c_less_than_n": c < n,
+        "n_odd": n % 2 == 1,
+        "gcd_e_n_is_one": math.gcd(e, n) == 1,
+        "n_not_prime": not is_probable_prime(n),
+        "small_factor": trial_divide(n, 1_000_000),
+        "solvable_by_this_tool": factorize(n) is not None,
+    }
+
+
+def verify_with_factors(n: int, e: int, c: int, p: int, q: int) -> dict:
+    """يفتح القفل **فقط** عند توفّر العاملين p,q.
+
+    هذه هي البوابة التي يصحّ بناؤها قبل توفّر p,q: تقبل العوامل وتتحقق منها،
+    وترفض أي زوج لا يعيد c. لا مسار آخر: بلا p,q لا يوجد d، وبلا d لا يوجد
+    إثبات. أي «تحقق» آخر (مثل البصمة) لا يمسّ الرسالة أصلًا.
+    """
+    if p <= 1 or q <= 1:
+        raise ValueError("factors must be greater than 1")
+    if p * q != n:
+        raise ValueError(f"p*q != n ({p}×{q} = {p * q}, not {n})")
+    if not (is_probable_prime(p) and is_probable_prime(q)):
+        raise ValueError("both factors must be prime")
+    key = build_key(n, e)
+    if (key.p, key.q) not in ((p, q), (q, p)):
+        # هذا مستحيل رياضيا إن كان p*q=n وأوليين — لكن التحقق الرخيص يمنع
+        # الاعتماد على «مستحيل» كضمان.
+        raise ValueError("recovered factors disagree with the factorization")
+    m = decrypt_int(c, key)
+    return {
+        "p": p, "q": q, "phi": (p - 1) * (q - 1), "d": key.d,
+        "m": m, "verified": encrypt_int(m, key) == c,
+    }
+
+
+def fingerprint_note(ciphertext: str, claimed_sha256: str) -> dict:
+    """هل البصمة المعلنة = بصمة النص المشفّر كما نكتبه؟
+
+    إن لم تكن، فالأرجح أنها بصمة **النص الصريح** (الجواب) — تصميم تحقّق
+    يُثبت الحل دون كشفه. في هذه الحالة البصمة **لا تُغني عن العوامل**: لا
+    توجد طريقة لاستنتاج m من بصمة m دون عكس SHA-256.
+    """
+    actual = ciphertext_fingerprint(ciphertext)
+    return {
+        "claimed": claimed_sha256.lower(),
+        "actual_ciphertext_sha256": actual,
+        "matches_ciphertext": actual == claimed_sha256.lower(),
+        "verdict": (
+            "البصمة تطابق النص المشفّر: يمكن التحقق دون فكّ."
+            if actual == claimed_sha256.lower()
+            else "البصمة لا تطابق النص المشفّر؛ الأرجح أنها للنص الصريح — وتحتاج العوامل للتحقق."
+        ),
+    }
 
 
 def generate_key(bits: int = 1024) -> RsaKey:

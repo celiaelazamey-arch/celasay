@@ -34,6 +34,40 @@ def _fail(msg: str, code: int = 2) -> int:
     return code
 
 
+def cmd_audit(args: argparse.Namespace) -> int:
+    """يفحص الشكل ويقول صراحةً ما لا يثبته."""
+    info = rsa_lab.audit_modulus(args.n, args.e, args.c, args.digits)
+    print(f"n: {args.n}")
+    print(f"  الخانات: {info['digits']}" + ("" if info["claimed_digits_match"] else " ❌ لا يطابق المُعلن"))
+    print(f"  البتات:  {info['bits']}")
+    print(f"  c < n:   {info['c_less_than_n']}")
+    print(f"  n أولي؟  {not info['n_not_prime']} (يجب False)")
+    print(f"  عامل صغير: {info['small_factor'] or 'لا يوجد تحت 1e6'}")
+    print(f"  قابل للفتح بهذه الأداة: {'نعم' if info['solvable_by_this_tool'] else 'لا — يحتاج ECM/QS/GNFS'}")
+    print()
+    print("⚠️ الشكل المتسق ليس فتحًا. التحقق يحتاج العاملين p,q.")
+    if args.json:
+        print(json.dumps(info, ensure_ascii=False))
+    return 0
+
+
+def cmd_verify(args: argparse.Namespace) -> int:
+    """البوابة التي تُستخدم عند توفّر العوامل."""
+    try:
+        res = rsa_lab.verify_with_factors(args.n, args.e, args.c, args.p, args.q)
+    except ValueError as exc:
+        return _fail(str(exc), 1)
+    print(f"p = {res['p']} · q = {res['q']} · φ = {res['phi']} · d = {res['d']}")
+    print(f"m = {res['m']}")
+    ok = res["verified"]
+    print(f"تحقق m^e mod n = c: {'✅' if ok else '❌'}")
+    if not ok:
+        return _fail("التحقق فشل — النتيجة غير مقبولة", 1)
+    if args.json:
+        print(json.dumps(res, ensure_ascii=False))
+    return 0
+
+
 def cmd_solve(args: argparse.Namespace) -> int:
     try:
         key = rsa_lab.build_key(args.n, args.e)
@@ -127,6 +161,23 @@ def main(argv: list[str] | None = None) -> int:
         prog="rsa_cli", description="أدوات RSA للدرس — بلا شبكة، بلا اعتماديات"
     )
     sub = parser.add_subparsers(dest="cmd", required=True)
+
+    p_audit = sub.add_parser("audit", help="يفحص شكل معطيات قفل بلا فكّ")
+    p_audit.add_argument("--n", type=int, required=True)
+    p_audit.add_argument("--e", type=int, required=True)
+    p_audit.add_argument("--c", type=int, required=True)
+    p_audit.add_argument("--digits", type=int, default=None)
+    p_audit.add_argument("--json", action="store_true")
+    p_audit.set_defaults(func=cmd_audit)
+
+    p_verify = sub.add_parser("verify", help="يفتح القفل عند توفّر p,q ويتحقق")
+    p_verify.add_argument("--n", type=int, required=True)
+    p_verify.add_argument("--e", type=int, required=True)
+    p_verify.add_argument("--c", type=int, required=True)
+    p_verify.add_argument("--p", type=int, required=True)
+    p_verify.add_argument("--q", type=int, required=True)
+    p_verify.add_argument("--json", action="store_true")
+    p_verify.set_defaults(func=cmd_verify)
 
     p_solve = sub.add_parser("solve", help="يفكّ قفلًا من (n, e, c) ويعرض الخطوات")
     p_solve.add_argument("--n", type=int, required=True)

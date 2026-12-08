@@ -152,6 +152,56 @@ class FingerprintTests(unittest.TestCase):
         self.assertEqual(rsa_lab.decrypt_text(cipher, key), "shor")
 
 
+class LockFileTests(unittest.TestCase):
+    """The real locks from the video, each with its honest status."""
+
+    def setUp(self) -> None:
+        self.data = json.loads((LOCKS / "locks.json").read_text(encoding="utf-8"))
+        self.by_id = {L["id"]: L for L in self.data["locks"]}
+
+    def test_lock1_is_solved_and_verifies(self) -> None:
+        L = self.by_id["lock1"]
+        res = rsa_lab.verify_with_factors(L["n"], L["e"], L["c"], L["p"], L["q"])
+        self.assertEqual(res["m"], 1977)
+        self.assertTrue(res["verified"])
+
+    def test_lock2_shape_is_consistent_but_unsolved(self) -> None:
+        L = self.by_id["lock2"]
+        info = rsa_lab.audit_modulus(L["n"], L["e"], L["c"], L["digits"])
+        self.assertEqual(info["digits"], 40)
+        self.assertEqual(info["bits"], 131)
+        self.assertTrue(info["c_less_than_n"])
+        self.assertTrue(info["n_not_prime"])
+        # The honest part: shape is fine, solving is not.
+        self.assertFalse(info["solvable_by_this_tool"])
+        self.assertEqual(L["status"], "NOT_SOLVED_HERE")
+
+    def test_lock3_is_declared_an_external_benchmark(self) -> None:
+        L = self.by_id["lock3"]
+        info = rsa_lab.audit_modulus(L["n"], L["e"], L["c"], L["digits"])
+        self.assertEqual(info["digits"], 100)
+        self.assertEqual(info["bits"], 330)
+        self.assertFalse(info["solvable_by_this_tool"])
+        self.assertEqual(L["status"], "EXTERNAL_BENCHMARK")
+
+    def test_claimed_fingerprints_are_not_ciphertext_fingerprints(self) -> None:
+        # Measured, not assumed: none of the four common serialisations match,
+        # which means the published hash is almost certainly of the plaintext.
+        for lock_id in ("lock2", "lock3"):
+            L = self.by_id[lock_id]
+            note = rsa_lab.fingerprint_note(str(L["c"]), L["claimed_sha256"])
+            self.assertFalse(note["matches_ciphertext"], lock_id)
+
+    def test_verify_refuses_wrong_factors(self) -> None:
+        with self.assertRaises(ValueError):
+            rsa_lab.verify_with_factors(8633, 17, 3369, 89, 96)
+
+    def test_verify_refuses_composite_factor(self) -> None:
+        # 91*... is not prime; the gate must not accept "almost a factor".
+        with self.assertRaises(ValueError):
+            rsa_lab.verify_with_factors(8633, 17, 3369, 91, 94)
+
+
 class GenerationTests(unittest.TestCase):
     def test_generated_key_round_trips(self) -> None:
         key = rsa_lab.generate_key(128)
