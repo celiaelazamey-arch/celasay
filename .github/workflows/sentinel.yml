@@ -86,6 +86,30 @@ jobs:
           echo "$OUT"
           FAILURES="$(node -e "try{const j=JSON.parse(require('fs').readFileSync('/tmp/subsystems.json','utf8'));const f=(j.alerts&&j.alerts.alerts)||[];console.log(f.map(a=>a.severity+':'+a.code).join(','))}catch{console.log('subsystems-report-unparsable')}" 2>/dev/null)"
           NOTES="$(node -e "try{const j=JSON.parse(require('fs').readFileSync('/tmp/subsystems.json','utf8'));const q=j.metrics&&j.metrics.queue;const c=j.metrics&&j.metrics.cache;console.log(['queue-failed='+((q&&q.counts&&q.counts.failed)||0),'queue-queued='+((q&&q.counts&&q.counts.queued)||0),'cache-source='+((c&&c.source)||'n/a')].join(','))}catch{console.log('')}" 2>/dev/null)"
+          # الحالات تُكتب في ملخّص التشغيل، لا في السجل وحده: السجل يُحمَّل من
+          # results-receiver وهو محجوب في بعض البيئات، بينما الملخّص يُقرأ عبر
+          # API التشغيل مباشرة. فالمعلومة يجب أن تعيش حيث يستطيع من يفحص قراءتها.
+          node -e "try{
+            const j=JSON.parse(require('fs').readFileSync('/tmp/subsystems.json','utf8'));
+            const st=j.subsystems||{};
+            const keys=Object.keys(st);
+            const lines=['### حالات الأنظمة الفرعية','','| النظام | الحالة |','|---|---|'];
+            for(const k of keys) lines.push('| '+k+' | '+st[k]+' |');
+            lines.push('','**counts:** '+keys.length+' subsystems');
+            const q=j.metrics&&j.metrics.queue, c=j.metrics&&j.metrics.cache;
+            if(q) lines.push('**queue:** state='+q.state+' failed='+((q.counts&&q.counts.failed)||0));
+            if(c) lines.push('**cache:** source='+c.source);
+            const al=(j.alerts&&j.alerts.alerts)||[];
+            lines.push('**alerts:** '+(al.length?al.map(a=>a.severity+':'+a.code).join(', '):'none'));
+            // الملخّص نفسه لا يُعرض عبر REST API للخطوات (الحقول: name/number/status/
+            // conclusion/times فقط)، وكتابته في السجل لا تُقرأ حيث السجل محجوب.
+            // الـannotation هو القناة الوحيدة المُثبتة عبر check-runs API، فيُكتب
+            // فيه ملخّص سطر واحد + الملخّص الكامل لصفحة التشغيل.
+            const oneLine = 'subsystems: ' + keys.map(k => k+'='+st[k]).join(' ');
+            console.log('::notice title=subsystems states::' + oneLine.replace(/[\r\n]+/g,' ').slice(0, 900));
+            require('fs').appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join('\n')+'\n');
+            console.log('subsystems states: '+JSON.stringify(st));
+          }catch(e){console.log('subsystems states: unparsable')}" 2>/dev/null
           echo "failures=$FAILURES" >> "$GITHUB_OUTPUT"
           echo "notes=$NOTES" >> "$GITHUB_OUTPUT"
           if [ "$RC" -eq 0 ]; then echo "status=pass" >> "$GITHUB_OUTPUT"; else echo "status=fail" >> "$GITHUB_OUTPUT"; fi
@@ -135,6 +159,52 @@ jobs:
                 body,
                 labels: ['sentinel'],
               });
+            }
+
+      # إشارة كاذبة أُغلقت: إذا تعافى الفحص وبقي Issue مفتوح، فهو يخبر القارئ
+      # بعطل لا وجود له. الإغلاق التلقائي مع رابط التشغيل يجعل الـIssue صادقًا
+      # بدل أن يبقى أثرًا تاريخيًا يُقرأ كحالة راهنة.
+      - name: Close the incident issue when the checks recover
+        if: steps.probe.outputs.status == 'pass' && steps.subsystems.outputs.status != 'fail'
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const title = 'sentinel: production health check failing';
+            const open = await github.rest.issues.listForRepo({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              state: 'open',
+              labels: 'sentinel',
+              per_page: 20,
+            });
+            const hits = open.data.filter((i) => i.title === title);
+            if (hits.length === 0) {
+              core.info('no open sentinel issue — nothing to close');
+              return;
+            }
+            const runUrl = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+            for (const issue of hits) {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: issue.number,
+                body: [
+                  '### تعافى الفحص المجدول',
+                  '',
+                  '`/api/health` طابق عقده وأعادت لقطة الأنظمة الفرعية `200`.',
+                  '',
+                  '**workflow run:** ' + runUrl,
+                  '',
+                  '> أُغلق تلقائيًا. سيُعاد فتحه إذا عاد الفشل.',
+                ].join('\n'),
+              });
+              await github.rest.issues.update({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: issue.number,
+                state: 'closed',
+              });
+              core.info(`closed issue #${issue.number} with the recovery run attached`);
             }
 
       - name: Notify webhook (optional, secret-free payload)
