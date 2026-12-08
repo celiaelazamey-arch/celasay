@@ -80,8 +80,23 @@ describe('API Routes Integration (signed-in user)', () => {
   });
 
   describe('/api/vercel', () => {
-    it('returns configured: false when VERCEL_TOKEN is missing on POST deploy', async () => {
+    it('POST deploy بلا موافقة صريحة ⟵ 403 approval-required (حتى بلا توكن)', async () => {
+      // العقد تغيّر بقصد: النشر الإنتاجي لا يُنفَّذ بلا موافقة بشرية في الطلب،
+      // والموافقة تُفحص **قبل** وجود أي توكن. الحالة القديمة (200 مع
+      // configured:false) كانت تعني أن طلب نشرٍ مرّ بلا اعتراض.
       const req = makeJsonRequest('http://localhost/api/vercel', { action: 'deploy' }, '10.0.0.5');
+      const res = await vercelPost(req);
+      expect(res.status).toBe(403);
+      const data = await res.json();
+      expect(data.error).toBe('approval-required');
+    });
+
+    it('POST deploy بموافقة وبلا توكن ⟵ 200 configured:false (الحالة الصادقة)', async () => {
+      const req = makeJsonRequest(
+        'http://localhost/api/vercel',
+        { action: 'deploy', confirm: 'deploy-to-production' },
+        '10.0.0.6'
+      );
       const res = await vercelPost(req);
       expect(res.status).toBe(200);
       const data = await res.json();
@@ -101,7 +116,11 @@ describe('API Routes Integration (signed-in user)', () => {
       vi.stubGlobal('fetch', fetchMock);
 
       const deployRes = await vercelPost(
-        makeJsonRequest('http://localhost/api/vercel', { action: 'deploy' }, '10.0.0.6')
+        makeJsonRequest(
+          'http://localhost/api/vercel',
+          { action: 'deploy', confirm: 'deploy-to-production' },
+          '10.0.0.6'
+        )
       );
       expect(deployRes.status).toBe(403);
       expect((await deployRes.json()).error).toBe('forbidden');
@@ -355,6 +374,7 @@ describe('API Routes Integration (signed-in user)', () => {
           'http://localhost/api/vercel',
           {
             action: 'deploy',
+            confirm: 'deploy-to-production',
             token: 'user-transient-token',
             teamId: 'team_abc123',
             projectId: 'prj_UDgGto9dV7Fmfv3qNt3V0sbTCwVR',

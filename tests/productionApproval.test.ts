@@ -1,0 +1,159 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { NextRequest } from 'next/server';
+
+import { POST as vercelPost } from '@/app/api/vercel/route';
+import { resetRateLimits } from '@/lib/rateLimit';
+import { TEST_ACCESS_TOKEN, TEST_USER, stubFetchWithAuth } from './helpers/authStub';
+
+/**
+ * T1/T2 — الموافقة البشرية على النشر إلى Production.
+ *
+ * القياس الذي وُلد منه الاختبار: `userToken` من جسم الطلب يمرّ **بلا** فحص
+ * `isAdminUser`، بينما توكن الخادم يُفحص. فأي مستخدم مسجَّل يملك توكن Vercel
+ * كان ينشر إلى `target: production` / `ref: main` — بلا موافقة.
+ *
+ * الاختبار يقيس **السلوك عبر المسار**، لا وجود نص في الملف: طلب يُرسَل،
+ * والاستجابة تُقاس، وطلبات Vercel الصادرة تُحصى.
+ */
+
+const DEPLOY_URL = 'https://celasay.test/api/vercel';
+
+type Sent = { url: string; method: string; body: string };
+
+function stubUpstream(authOutcome: 'valid' | 'rejected' = 'valid') {
+  const sent: Sent[] = [];
+  const fetchMock = stubFetchWithAuth(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input);
+    const method = (init?.method ?? 'GET').toUpperCase();
+    const body = typeof init?.body === 'string' ? init.body : '';
+    sent.push({ url, method, body });
+    // لم نعد نسمح بأي استدعاء حقيقي: كل ما لا يعرفه الاختبار يُسقطه.
+    if (url.endsWith('/v13/deployments') && method === 'POST') {
+      return Response.json({ id: 'dpl_1', url: 'celasay-abc.vercel.app', readyState: 'QUEUED' }, { status: 200 });
+    }
+    if (url.includes('/v13/deployments/')) {
+      return Response.json({ id: 'dpl_1', readyState: 'READY', url: 'celasay-abc.vercel.app' }, { status: 200 });
+    }
+    return Response.json({ ok: true }, { status: 200 });
+  }, authOutcome);
+  return { sent, fetchMock };
+}
+
+const deployRequests = (sent: Sent[]) =>
+  sent.filter((s) => s.method === 'POST' && s.url.includes('/v13/deployments'));
+
+/**
+ * كل حالة تحصل على دلو حدّ معدل **خاص بها**.
+ *
+ * سبب ذلك مقيس: حدّ النشر 3/ساعة لكل مستخدم، والدلاء تعيش على مستوى الوحدة
+ * فلا تُصفَّر بين الاختبارات. نتيجة أولية: الحالة الخامسة والسادسة عادتا 429
+ * بدل الحكم الذي تقيسه — أي أن الاختبار كان يقيس دلو اختبار سابق لا السلوك.
+ * عنوان IP مشتق من اسم الحالة يعزل الدلاء بلا تعديل الإنتاج.
+ */
+function request(
+  body: Record<string, unknown>,
+  token = TEST_ACCESS_TOKEN,
+  bucket = 'default'
+): NextRequest {
+  let h = 0;
+  for (const ch of bucket) h = (h * 31 + ch.charCodeAt(0)) % 2000;
+  return new NextRequest(DEPLOY_URL, {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      authorization: `Bearer ${token}`,
+      'x-forwarded-for': `10.10.${String(1 + Math.floor(h / 250))}.${(h % 250) + 1}`,
+    },
+    body: JSON.stringify(body),
+  });
+}
+
+beforeEach(() => {
+  resetRateLimits();
+  // requireUser يعيد 503 بلا مفتاح عام — لا لأنه رفض، بل لأنه لم يُهيَّأ.
+  vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://probe.supabase.co');
+  vi.stubEnv('NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY', 'sb_publishable_test');
+  vi.stubEnv('ADMIN_USER_IDS', '');
+  vi.stubEnv('VERCEL_TOKEN', '');
+  vi.stubEnv('UPSTASH_REDIS_REST_URL', '');
+  vi.stubEnv('UPSTASH_REDIS_REST_TOKEN', '');
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+  vi.restoreAllMocks();
+});
+
+describe('T1 — النشر الإنتاجي يُرفض افتراضيًا بلا موافقة', () => {
+  it('طلب deploy بتوكن المستخدم وحده ⟵ 403 ولا استدعاء نشر إطلاقًا', async () => {
+    const { sent } = stubUpstream();
+
+    const res = await vercelPost(request({ action: 'deploy', token: 'user-vercel-token' }, TEST_ACCESS_TOKEN, 't1-no-confirm'));
+
+    expect(res.status).toBe(403);
+    const data = await res.json();
+    expect(data.error).toBe('approval-required');
+    // الدليل الحاسم: لا طلب نشر خرج إلى Vercel.
+    expect(deployRequests(sent)).toHaveLength(0);
+  });
+
+  it('status بلا موافقة يظل يعمل — القاعدة على النشر لا على كل الاستخدام', async () => {
+    stubUpstream();
+    const res = await vercelPost(request({ action: 'status', token: 'user-vercel-token' }, TEST_ACCESS_TOKEN, 't1-status'));
+    expect(res.status).toBe(200);
+  });
+
+  it('الموافقة بقيمة غير صريحة لا تكفي', async () => {
+    const { sent } = stubUpstream();
+    for (const bad of [true, 'yes', '1', 1, {}, 'approve']) {
+      const res = await vercelPost(
+        request({ action: 'deploy', token: 'user-vercel-token', confirm: bad }, TEST_ACCESS_TOKEN, `t1-bad-${String(bad)}`)
+      );
+      expect(res.status).toBe(403);
+    }
+    expect(deployRequests(sent)).toHaveLength(0);
+  });
+
+  it('الموافقة النصية الصريحة وحدها تسمح بالنشر', async () => {
+    const { sent } = stubUpstream();
+    const res = await vercelPost(
+      request({ action: 'deploy', token: 'user-vercel-token', confirm: 'deploy-to-production' }, TEST_ACCESS_TOKEN, 't1-good')
+    );
+    expect(res.status).not.toBe(403);
+    expect(deployRequests(sent)).toHaveLength(1);
+  });
+});
+
+describe('T2 — الموافقة مرتبطة بهوية مخوّلة ومحددة بالطلب', () => {
+  it('مستخدم غير مسجَّل ⟵ 401 حتى مع موافقة صريحة', async () => {
+    const { sent } = stubUpstream('rejected');
+    const res = await vercelPost(
+      request({ action: 'deploy', token: 'user-vercel-token', confirm: 'deploy-to-production' }, TEST_ACCESS_TOKEN, 't2-anon')
+    );
+    expect(res.status).toBe(401);
+    expect(deployRequests(sent)).toHaveLength(0);
+  });
+
+  it('توكن الخادم يبقى admin-only كما كان — الموافقة لا تتجاوز ذلك', async () => {
+    vi.stubEnv('VERCEL_TOKEN', 'server-vercel-token');
+    vi.stubEnv('ADMIN_USER_IDS', '');
+    const { sent } = stubUpstream();
+    const res = await vercelPost(
+      request({ action: 'deploy', confirm: 'deploy-to-production' }, TEST_ACCESS_TOKEN, 't2-server-token') // بلا توكن مستخدم
+    );
+    expect(res.status).toBe(403);
+    const data = await res.json();
+    expect(data.error).toBe('forbidden');
+    expect(deployRequests(sent)).toHaveLength(0);
+  });
+
+  it('المشرف بتوكن الخادم + الموافقة ⟵ يُنشر', async () => {
+    vi.stubEnv('VERCEL_TOKEN', 'server-vercel-token');
+    vi.stubEnv('ADMIN_USER_IDS', TEST_USER.id);
+    const { sent } = stubUpstream();
+    const res = await vercelPost(request({ action: 'deploy', confirm: 'deploy-to-production' }, TEST_ACCESS_TOKEN, 't2-admin'));
+    expect(res.status).not.toBe(403);
+    expect(deployRequests(sent)).toHaveLength(1);
+  });
+});

@@ -29,3 +29,32 @@ export function stubSupabaseAuth(outcome: AuthOutcome = 'valid') {
   vi.stubGlobal('fetch', fetchMock);
   return fetchMock;
 }
+
+/**
+ * مسار واحد للشبكة: `/auth/v1/user` يعود مستخدماً، وأي عنوان آخر يمرّ إلى
+ * `otherwise`. سببه أن `vi.stubGlobal('fetch')` **يستبدل** لا يُركّب: اختبار
+ * يزيّف المصادقة ثم يزيّف Vercel يفقد المزيّف الأول ويصبح 401 زائفاً.
+ */
+export function stubFetchWithAuth(
+  otherwise: (url: string, init?: RequestInit) => Response | Promise<Response>,
+  outcome: AuthOutcome = 'valid'
+) {
+  const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input);
+    if (url.endsWith('/auth/v1/user')) {
+      if (outcome === 'network-error') throw new TypeError('fetch failed');
+      if (outcome === 'server-error') return new Response('upstream down', { status: 502 });
+      const sent = new Headers(init?.headers).get('authorization');
+      if (outcome === 'rejected' || sent !== `Bearer ${TEST_ACCESS_TOKEN}`) {
+        return new Response(JSON.stringify({ msg: 'invalid JWT' }), { status: 401 });
+      }
+      return new Response(JSON.stringify(TEST_USER), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
+    return otherwise(url, init);
+  });
+  vi.stubGlobal('fetch', fetchMock);
+  return fetchMock;
+}

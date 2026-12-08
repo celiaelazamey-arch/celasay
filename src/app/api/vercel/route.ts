@@ -13,6 +13,14 @@ const UPSTREAM_TIMEOUT_MS = 8000;
 
 // Strict allowlist for Vercel team IDs (`team_...`), team slugs, and project IDs/names.
 const SCOPE_ID_RE = /^[a-zA-Z0-9_-]{1,128}$/;
+/**
+ * القيمة الحرفية المطلوبة للموافقة على نشر إنتاجي.
+ *
+ * ثابت مُصدَّر كي يقيسه الاختبار من نفس المصدر بدل تكرار النص: حارس يقرأ
+ * نسخة ثانية من القيمة لا يحرس الحقيقة.
+ */
+export const DEPLOY_CONFIRMATION = 'deploy-to-production';
+
 const GIT_SHA_RE = /^[0-9a-f]{7,40}$/i;
 
 function isAdminUser(userId: string): boolean {
@@ -134,6 +142,38 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  /**
+   * T1: النشر إلى `production` يتطلب موافقة صريحة **في الطلب نفسه**.
+   *
+   * القياس الذي أوجب هذا: `userToken` من الجسم يمرّ بلا فحص `isAdminUser`،
+   * بينما توكن الخادم يُفحص. فأي مستخدم مسجَّل يملك توكن Vercel كان ينشر إلى
+   * `ref: main` / `target: production` بهوية المستخدم — أي إجراء إنتاجي بلا
+   * موافقة بشرية صريحة.
+   *
+   * ولماذا قيمة نصية لا `true`؟ لأن `true` تصل من واجهة تُرسل الحقل تلقائياً،
+   * فتصير الموافقة أثراً جانبياً لا قراراً. القيمة الحرفية لا تُنتج إلا بقصد.
+   */
+  if (action === 'deploy' && body?.confirm !== DEPLOY_CONFIRMATION) {
+    return respond(
+      NextResponse.json(
+        {
+          ok: false,
+          connected: false,
+          error: 'approval-required',
+          detail: `Deploying to production requires an explicit human confirmation: send "confirm": "${DEPLOY_CONFIRMATION}" in the request body.`,
+        },
+        { status: 403 }
+      )
+    );
+  }
+
+  /*
+   * T2: هوية المستخدم **مفحوصة قبل** أي إجراء إنتاجي، لا بعده.
+   *
+   * الموافقة ليست عضواً بديلاً عن المصادقة: مستخدم غير مسجَّل يصل إلى `deploy`
+   * بموافقته لا ينشر. ولهذا يأتي هذا الشرط بعد `requireUser` (أعلى الدالة)
+   * وبعد فحص admin لتوكن الخادم، فيبقى كل من الشرطين قائماً بأنفه.
+   */
   const token = userToken || serverToken;
 
   if (!token) {
