@@ -364,6 +364,57 @@ describe('vercelDeploy — مسار Deploy Hook (بلا توكن)', () => {
     expect(healthCalls).toBeGreaterThanOrEqual(3);
   });
 
+  it('التوكن موجود لكنه أعمى والمشروع غير مرئي ⇒ يسقط إلى الـhook وينجح', async () => {
+    // هذا هو الوضع الفعلي على main: VERCEL_TOKEN مصادَق (200) لكنه لا يرى
+    // الفريق (403) ولا أي مشروع، والـhook حاضر. قبل الإصلاح كان هذا الفرع
+    // يُرجع code 1 ويرمي الـhook الناجح أرضاً — أي أن السرّ الجديد لا يكفي.
+    let hookCalls = 0;
+    let healthCalls = 0;
+    const fetchImpl = (async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/v2/user')) return Response.json({ user: { id: 'u', username: 'x' } });
+      if (url.includes('/v2/teams')) return new Response('forbidden', { status: 403 });
+      if (url.includes('/v1/integrations/deploy/')) {
+        hookCalls += 1;
+        return Response.json({ job: { id: 'job_fb' } });
+      }
+      if (url.includes('/v9/projects')) return Response.json({ projects: [] });
+      // الإنتاج يخدم نسخة قديمة حتى ينشر الـhook — وإلا خرج المسار
+      // «already-serving» قبل أن يجرّب الـhook أصلًا، فلا يُختبر شيء.
+      healthCalls += 1;
+      return Response.json({ ok: true, commitSha: healthCalls >= 3 ? SHA : OLD_SHA });
+    }) as typeof fetch;
+
+    const result = await runDeploy(
+      { sha: SHA, dryRun: false, hookUrl, pollMs: 0 },
+      { token: 'blind-token', fetchImpl, sleep: async () => {}, log: () => {} }
+    );
+
+    expect(hookCalls).toBe(1);
+    expect(result).toMatchObject({ code: 0, reason: 'serving' });
+  });
+
+  it('الـhook فشل بعد توكن أعمى ⇒ السبب من الـhook لا من التوكن', async () => {
+    // لا نُخفي فشل الـhook خلف سبب التوكن: التشخيص يجب أن يسمّي آخر فشل فعلي،
+    // وإلا ظنّ القارئ أن المشكلة ما زالت في الصلاحيات.
+    const fetchImpl = (async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/v2/user')) return Response.json({ user: { id: 'u', username: 'x' } });
+      if (url.includes('/v2/teams')) return new Response('forbidden', { status: 403 });
+      if (url.includes('/v1/integrations/deploy/')) return new Response('gone', { status: 410 });
+      if (url.includes('/v9/projects')) return Response.json({ projects: [] });
+      return Response.json({ ok: true, commitSha: OLD_SHA });
+    }) as typeof fetch;
+
+    const result = await runDeploy(
+      { sha: SHA, dryRun: false, hookUrl, pollMs: 0 },
+      { token: 'blind-token', fetchImpl, sleep: async () => {}, log: () => {} }
+    );
+
+    expect(result.code).toBe(1);
+    expect(result.reason).toBe('deploy-hook-http-410');
+  });
+
   it('hook نُفِّذ لكن الإنتاج بقي على SHA آخر ⇒ 2 لا نجاح كاذب', async () => {
     const fetchImpl = (async (input: RequestInfo | URL) => {
       const url = String(input);

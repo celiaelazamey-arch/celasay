@@ -427,7 +427,14 @@ export async function runDeploy(args, deps = {}) {
     if (hookUrl) {
       log('token cannot reach the project — falling back to the Deploy Hook');
       const hook = await deployViaHook({ hookUrl, sha: args.sha, fetchImpl, log, sleep, branch: args.branch ?? 'main' });
+      // نُعيد نتيجة الـhook كما هي في الحالات الثلاث، لا نطويها.
+      // cause يبقى في السجل: «لماذا جرّبنا الـhook» معلومة تشخيصية، لكن
+      // السبب المُعلَن يجب أن يكون آخر ما حدث فعلًا. قبل هذا كان code 2
+      // (hook طُلب لكن الإنتاج لم يخدم الـSHA) وcode 1 (hook رُفض) يُستبدلان
+      // بـproject-not-found — فيبدو أن السرّ الجديد لا يعمل وهو يعمل، ويضيع
+      // سبب الفشل الحقيقي.
       if (hook.code === 0) return hook;
+      return { ...hook, cause: target.reason === 'project-not-found' ? `project-not-found:[${names}]` : target.reason };
     }
     return {
       code: 1,
