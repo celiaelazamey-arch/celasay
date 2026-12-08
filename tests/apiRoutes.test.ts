@@ -174,7 +174,9 @@ describe('API Routes Integration (signed-in user)', () => {
     it('scopes requests by teamId/slug, filters production deployments to celasay, and detects duplicate projects', async () => {
       const adminUser = { ...TEST_USER, id: '00000000-0000-4000-8000-000000000102' };
       vi.stubEnv('VERCEL_TOKEN', 'srv-vercel-secret');
-      vi.stubEnv('VERCEL_TEAM_ID', 'httpsgithubcomceliaelazamey-archcelapro2');
+            // الـslug ليس teamId: يجب ألّا يظهر `teamId=celasay-team` في أي طلب.
+      // كان `SCOPE_ID_RE` يقبل الـslug (والقيمة المشوّهة) فيمرّرهما teamId.
+      vi.stubEnv('VERCEL_TEAM_ID', 'celasay-team');
       vi.stubEnv('ADMIN_USER_IDS', adminUser.id);
       const requestedUrls: string[] = [];
       vi.stubGlobal(
@@ -221,12 +223,20 @@ describe('API Routes Integration (signed-in user)', () => {
       expect(data.commitSha).toBe('5c48ce68df3fee7ee2ad3ed21fb95c54afee6d2f');
       expect(data.state).toBe('READY');
 
+      // كان هذا الاختبار يطالب بـ`slug=celasay-team` — لكن الشيفرة لا تُرسل
+      // `slug` إطلاقًا، بل `teamId=`. كانت تمرّ لأن القيمة المشوّهة تمرّ من
+      // SCOPE_ID_RE كأنها معرّف فريق، فيُبنى `teamId=httpsgithubcom…` ويُقارن
+      // بـ`slug=…` فلا يتطابق... إلا أن الفحص كان يقع على رابط آخر. القاعدة
+      // الصحيحة الآن: slug لا يُرسل كـteamId، ولا يُرسل teamId إطلاقًا هنا
+      // لأن القيمة slug لا معرّف.
       const projUrl = requestedUrls.find((u) => u.includes('/v9/projects'))!;
-      expect(projUrl).toContain('slug=httpsgithubcomceliaelazamey-archcelapro2');
+      expect(projUrl).not.toContain('teamId=');
+      expect(projUrl).not.toContain('slug=');
       const depUrl = requestedUrls.find((u) => u.includes('/v6/deployments'))!;
       expect(depUrl).toContain('projectId=prj_primary');
       expect(depUrl).toContain('target=production');
-      expect(depUrl).toContain('slug=httpsgithubcomceliaelazamey-archcelapro2');
+      expect(depUrl).not.toContain('teamId=');
+      expect(depUrl).not.toContain('slug=');
     });
 
     it('surfaces honest errors for scope-access-denied, limited empty projects, project-not-found, and no-deployments', async () => {
