@@ -120,6 +120,23 @@ describe('resolveVercelStatus', () => {
     expect(en.warning).toContain('celasay-m63k');
   });
 
+  it('the dashboard URL is a real Vercel path, never a mangled link', () => {
+    // الحارس الذي كان غائبًا: القيمة القديمة كانت رابط GitHub أُزيلت منه `:` و`/`
+    // و`.`، فمرّت من كل الفحوص لأن أحدًا لم يسأل عن *شكل* الرابط. القاعدة الآن:
+    // الرابط يجب أن يطابق بنية اللوحة `/<seg1>/<seg2>`، وأن يكون الجزء الثاني
+    // هو اسم المشروع نفسه — وهو ما يكشف `celapro2` بلا معرفة مسبقة بالحساب.
+    expect(VERCEL_PROJECT_DASHBOARD_URL).toMatch(/^https:\/\/vercel\.com\/[a-zA-Z0-9_-]+\/celasay$/);
+    expect(VERCEL_PROJECT_DASHBOARD_URL).not.toContain('httpsgithubcom');
+    expect(VERCEL_PROJECT_DASHBOARD_URL).not.toContain('undefined');
+    expect(VERCEL_PROJECT_DASHBOARD_URL).not.toContain('null');
+    // `://` بعد المخطط يعني أن رابطًا لُصق داخل الرابط.
+    expect(VERCEL_PROJECT_DASHBOARD_URL.slice('https://'.length)).not.toContain('://');
+
+    // ولا نقطة في المقطع الأول: الـslug اسم حساب/فريق، لا نطاق.
+    const segment = VERCEL_PROJECT_DASHBOARD_URL.split('/')[3];
+    expect(segment).not.toContain('.');
+  });
+
   it('links the default celasay repo to its existing dashboard instead of creating a duplicate import', () => {
     const defAr = getVercelRepoAction(DEFAULT_REPO, 'ar');
     expect(defAr.href).toBe(VERCEL_PROJECT_DASHBOARD_URL);

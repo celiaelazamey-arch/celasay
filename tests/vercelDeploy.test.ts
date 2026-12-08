@@ -159,7 +159,7 @@ describe('vercelDeploy — حل المشروع بلا نطاق مفترض', () =
 
   it('يجرّب الـslug عندما يكون teamId غير معروف (الفريق من رابط اللوحة)', async () => {
     const seen: string[] = [];
-    const slug = 'httpsgithubcomceliaelazamey-archcelapro2';
+    const slug = 'celasay-team';
     const result = await resolveProject({
       token: 't',
       name: 'celasay',
@@ -599,7 +599,7 @@ describe('vercelDeploy — الحلقة الكاملة بلا شبكة', () => {
       servingAfterReady: SHA,
     });
     const previous = process.env.VERCEL_TEAM_ID;
-    process.env.VERCEL_TEAM_ID = 'httpsgithubcomceliaelazamey-archcelapro2';
+    process.env.VERCEL_TEAM_ID = 'celasay-team';
     try {
       const result = await runDeploy({ sha: SHA, dryRun: false, pollMs: 0 }, deps(fetchImpl));
       expect(result).toMatchObject({ code: 0, reason: 'serving' });
@@ -607,7 +607,7 @@ describe('vercelDeploy — الحلقة الكاملة بلا شبكة', () => {
       if (previous === undefined) delete process.env.VERCEL_TEAM_ID;
       else process.env.VERCEL_TEAM_ID = previous;
     }
-    expect(calls.some((c) => c.url.includes('slug=httpsgithubcomceliaelazamey-archcelapro2'))).toBe(true);
+    expect(calls.some((c) => c.url.includes('slug=celasay-team'))).toBe(true);
   });
 
   it('يسقط على VERCEL_TEAM_ID من البيئة عندما لا يُمرَّر teamId', async () => {

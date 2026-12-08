@@ -1,7 +1,19 @@
 import { DEFAULT_REPO } from '@/data/arenaData';
 import type { Language } from '@/types/arena';
 
-export const VERCEL_TEAM_SLUG = 'httpsgithubcomceliaelazamey-archcelapro2';
+// الـslug هنا هو اسم الحساب/الفريق في مسار لوحة Vercel — لا `team_…` ولا رابط.
+//
+// القيمة السابقة كانت `httpsgithubcomceliaelazamey-archcelapro2`: رابط GitHub
+// أُزيلت منه `:` و`/` و`.` من تعليق `vercel[bot]` مفكوك base64. وليست رابط
+// **هذا** المستودع: جزؤها الثاني `celapro2` هو اسم مشروع Vercel، لا مستودع —
+// وهذا يكشفها: بنية رابط اللوحة هي `/<account-slug>/<project-name>`، والمشروع
+// هنا اسمه `celasay`. فالشكل وحده يثبت أن القيمة لا تصلح لهذا المشروع، بلا
+// حاجة إلى أي معرفة مسبقة بالحساب.
+export const VERCEL_TEAM_SLUG = (
+  process.env.NEXT_PUBLIC_VERCEL_TEAM_SLUG || 'celiaelazamey-arch'
+)
+  .trim()
+  .replace(/^\/+|\/+$/g, '');
 export const VERCEL_PROJECT_DASHBOARD_URL = `https://vercel.com/${VERCEL_TEAM_SLUG}/celasay`;
 export const VERCEL_DOMAINS_SETTINGS_URL = `${VERCEL_PROJECT_DASHBOARD_URL}/settings/domains`;
 

@@ -159,7 +159,17 @@ export async function POST(req: NextRequest) {
 
   const envTeamScope = (process.env.VERCEL_TEAM_ID || process.env.VERCEL_TEAM_SLUG || '').trim();
   const envProjectId = (process.env.VERCEL_PROJECT_ID || '').trim();
-  const teamScope = bodyTeamId || (SCOPE_ID_RE.test(envTeamScope) ? envTeamScope : '');
+  // SCOPE_ID_RE وحدها تضلّ: النمط `[a-zA-Z0-9_-]` يقبل أي سلسلة بلا محارف URL،
+  // فمرّت منه القيمة المشوّهة `httpsgithubcom…celapro2` (رابط أُزيلت منه `:` و`/`
+  // و`.`) واعتُبرت معرّف نطاق، فأُرسلت `teamId=<رابط مشوّه>`. وكانت سترسل أيضًا
+  // slugًا حقيقيًا كأنه `teamId`، وهما شيئان مختلفان في Vercel.
+  // الشكل هنا يفصل بينهما: `team_…` معرّف، وما عداه slug — و`teamId` لا يُرسل
+  // إلا للمعرّف.
+  // لا يُرسل `teamId` إلا لمعرّف `team_…`. والـslug لا يُمرّر هنا لأن هذه
+  // المسارات (`/v9/projects`, `/v7/deployments`) تقبل `teamId` فقط؛ تمريره
+  // كـ`teamId` كان يُنتج `scope-access-denied` ويوهم بأن التوكن معطوب.
+  const teamScope =
+    bodyTeamId || (envTeamScope.startsWith('team_') && SCOPE_ID_RE.test(envTeamScope) ? envTeamScope : '');
   const configuredProjectId =
     bodyProjectId || (SCOPE_ID_RE.test(envProjectId) ? envProjectId : '');
 
