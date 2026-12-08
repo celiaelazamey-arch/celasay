@@ -24,6 +24,7 @@ import argparse
 import json
 import os
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -48,13 +49,46 @@ SKIP_DIRS = {
 # ---------------------------------------------------------------------------
 
 
+IGNORED_CACHE: set[Path] = set()
+
+
+def git_tracked() -> set[str] | None:
+    """قائمة الملفات التي **يراها git** (متتبَّعة + غير متجاهَلة).
+
+    المشي على القرص وحده يحصي `tests/__pycache__/*.pyc` فيتغيّر عدد سكان
+    الدولة حسب من شغّل `unittest` قبلك — رقم يتغيّر بحسب الجهاز ليس قياسًا.
+    عند غياب git (أرشيف مضغوط) نعود إلى المشي مع تجاهل مخازن البايت-كود،
+    وهذا الرجوع مُعلَن في `--check` كي لا يمرّ صامتًا.
+    """
+    global IGNORED_CACHE
+    try:
+        out = subprocess.run(
+            ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
+            cwd=ROOT, capture_output=True, check=True,
+        ).stdout.decode("utf-8")
+    except (OSError, subprocess.CalledProcessError):
+        IGNORED_CACHE = {ROOT / "__pycache__"}
+        return None
+    return {name for name in out.split("\0") if name}
+
+
 def walk_files() -> list[Path]:
+    tracked = git_tracked()
+    if tracked is not None:
+        files = []
+        for name in sorted(tracked):
+            path = (ROOT / name).resolve()
+            if path in OUTPUTS or not path.is_file():
+                continue
+            files.append(ROOT / name)
+        return files
+
     files: list[Path] = []
     for dirpath, dirnames, filenames in os.walk(ROOT):
         dirnames[:] = sorted(d for d in dirnames if d not in SKIP_DIRS)
         for name in sorted(filenames):
             path = (Path(dirpath) / name).resolve()
-            if path in OUTPUTS:
+            if path in OUTPUTS or path.suffix == ".pyc":
                 continue
             files.append(Path(dirpath) / name)
     return files
@@ -136,24 +170,68 @@ def survey() -> dict:
     pkg = json.loads(read(ROOT / "package.json") or "{}")
 
     vitest = read(ROOT / "vitest.config.mts")
-    thresholds = {}
+    thresholds: dict[str, str] = {}
     for key in ("statements", "branches", "functions", "lines"):
         m = re.search(rf"{key}:\s*([0-9.]+)", vitest)
-        if m:
-            thresholds[key] = m.group(1)
+        if not m:
+            raise SystemExit(f"تعذّر القياس: عتبة التغطية «{key}» غير موجودة في vitest.config.mts")
+        thresholds[key] = m.group(1)
 
     models = re.findall(r"id: '([a-z0-9.\-]+)'", read(ROOT / "src/lib/models.ts"))
 
+    # كل استخراج نصّي هنا **يفشل بصوت عالٍ** إن تغيّرت صيغة المصدر، بدل أن يعود
+    # بـ «?» يتسلل إلى المستند كأنه قياس. البديل الهادئ كان أسوأ عيب في الأدوات
+    # من هذا النوع: تقرأ «?» فتظن أنها قياس، أو تنشرها فتصير وثيقة رسمية.
     status_txt = read(ROOT / "docs/STATUS-REPORT-AR.md")
+
+    def req(pattern: str, text: str, group: int, label: str) -> str:
+        match = re.search(pattern, text)
+        if not match:
+            raise SystemExit(f"تعذّر القياس: لم أجد «{label}» في مصدره. "
+                             "الصيغة تغيّرت — صحّح النمط أو المستند، ولا تُكمل بصدق مزعوم.")
+        return match.group(group)
+
+    def nonempty(value: str, label: str) -> str:
+        if not value:
+            raise SystemExit(f"تعذّر القياس: «{label}» فارغ. لا يُنشر حقل بمحتوى غائب.")
+        return value
+
     status = {
-        "done_pct": (re.search(r"مكتمل ✅ \| (\d+) \| \*\*([\d.]+)%\*\*", status_txt) or [None, "?", "?"])[2],
-        "partial_pct": (re.search(r"لم يكتمل 🟡 \| (\d+) \| \*\*([\d.]+)%\*\*", status_txt) or [None, "?", "?"])[2],
-        "none_pct": (re.search(r"لم يبدأ ❌ \| (\d+) \| \*\*([\d.]+)%\*\*", status_txt) or [None, "?", "?"])[2],
-        "weighted_pct": (re.search(r"\*\*([\d.]+)%\*\*؛", status_txt) or [None, "?"])[1],
-        "date": (re.search(r"تاريخ القياس: \*\*([\d-]+)\*\*", status_txt) or [None, "?"])[1],
+        "done_pct": req(r"مكتمل ✅ \| (\d+) \| \*\*([\d.]+)%\*\*", status_txt, 2, "نسبة المكتمل"),
+        "partial_pct": req(r"لم يكتمل 🟡 \| (\d+) \| \*\*([\d.]+)%\*\*", status_txt, 2, "نسبة الجزئي"),
+        "none_pct": req(r"لم يبدأ ❌ \| (\d+) \| \*\*([\d.]+)%\*\*", status_txt, 2, "نسبة غير المبدوء"),
+        "weighted_pct": req(r"\*\*([\d.]+)%\*\*؛", status_txt, 1, "النسبة الموزونة"),
+        "date": req(r"تاريخ القياس: \*\*([\d-]+)\*\*", status_txt, 1, "تاريخ القياس"),
     }
 
     doc_files = sorted(under("docs", (".md",)))
+
+    region_paths = [
+        ("src/app/api", "ميناء البوابات"),
+        ("src/lib/cells", "محافظة المعجم"),
+        ("src/lib", "وزارات العاصمة"),
+        ("src/components", "أحياء الواجهة"),
+        ("tests", "القيادة العامة"),
+        ("tools", "هيئة المساحة"),
+        ("docs", "المكتبة الوطنية"),
+        ("supabase/migrations", "السجل الدستوري"),
+        (".github/workflows", "الحرس الجمهوري"),
+    ]
+    paths_only = [path for path, _ in region_paths]
+    regions: list[tuple[str, str, int]] = []
+    for path, label in region_paths:
+        owned = [
+            f for f in files
+            if str(f.relative_to(ROOT)) == path
+            or str(f.relative_to(ROOT)).startswith(path + "/")
+        ]
+        nested = [q for q in paths_only if q != path and q.startswith(path + "/")]
+        unique = [
+            f for f in owned
+            if not any(str(f.relative_to(ROOT)).startswith(q + "/") for q in nested)
+        ]
+        regions.append((path, label, len(unique)))
+    by_path = {path: count for path, _, count in regions}
 
     facts = {
         "files_total": fmt(len(files)),
@@ -201,22 +279,22 @@ def survey() -> dict:
         "md_lines": fmt(count_lines(md)),
         "yml_files": str(len(yml)),
         "migrations": str(len(migrations)),
-        "migration_first": migrations[0].stem[:8] if migrations else "?",
-        "migration_last": migrations[-1].stem[:8] if migrations else "?",
+        "migration_first": nonempty(migrations[0].stem[:8] if migrations else "", "أول ترحيل"),
+        "migration_last": nonempty(migrations[-1].stem[:8] if migrations else "", "آخر ترحيل"),
         "workflows": str(len(workflows)),
         "actions_refs": str(len(uses_lines)),
         "actions_pinned": str(len(pinned)),
         "actions_files": str(len(workflows)),
         "env_keys": str(len(env_keys)),
-        "th_statements": thresholds.get("statements", "?"),
-        "th_branches": thresholds.get("branches", "?"),
-        "th_functions": thresholds.get("functions", "?"),
-        "th_lines": thresholds.get("lines", "?"),
+        "th_statements": thresholds["statements"],
+        "th_branches": thresholds["branches"],
+        "th_functions": thresholds["functions"],
+        "th_lines": thresholds["lines"],
         "models": " · ".join(f"`{m}`" for m in models),
         "models_count": str(len(models)),
-        "node_engine": pkg.get("engines", {}).get("node", "?"),
-        "next_version": pkg.get("dependencies", {}).get("next", "?"),
-        "react_version": pkg.get("dependencies", {}).get("react", "?"),
+        "node_engine": nonempty(pkg.get("engines", {}).get("node", ""), "إصدار Node"),
+        "next_version": nonempty(pkg.get("dependencies", {}).get("next", ""), "إصدار Next"),
+        "react_version": nonempty(pkg.get("dependencies", {}).get("react", ""), "إصدار React"),
         "deps": str(len(pkg.get("dependencies", {}))),
         "dev_deps": str(len(pkg.get("devDependencies", {}))),
         "connectors": str(len([d for d in (ROOT / "src/app/api/connectors").glob("*") if d.is_dir()])),
@@ -226,20 +304,17 @@ def survey() -> dict:
         "status_none": status["none_pct"],
         "status_weighted": status["weighted_pct"],
         "status_date": status["date"],
+        # أعداد الأقاليم كما ترسمها الخريطة تمامًا: مصدر واحد لجدول المستند والخريطة.
+        "reg_api": str(by_path["src/app/api"]),
+        "reg_cells": str(by_path["src/lib/cells"]),
+        "reg_lib": str(by_path["src/lib"]),
+        "reg_components": str(by_path["src/components"]),
+        "reg_tests": str(by_path["tests"]),
+        "reg_tools": str(by_path["tools"]),
+        "reg_docs": str(by_path["docs"]),
+        "reg_migrations": str(by_path["supabase/migrations"]),
+        "reg_workflows": str(by_path[".github/workflows"]),
     }
-
-    # أقاليم الخريطة: (المسار، الاسم، الدور)
-    regions = [
-        ("src/app/api", "ميناء البوابات", len(api_routes)),
-        ("src/lib/cells", "محافظة المعجم", len(under("src/lib/cells"))),
-        ("src/lib", "وزارات العاصمة", len(under("src/lib"))),
-        ("src/components", "أحياء الواجهة", len(under("src/components"))),
-        ("tests", "القيادة العامة", len(tests_all)),
-        ("tools", "هيئة المساحة", len(under("tools"))),
-        ("docs", "المكتبة الوطنية", len(doc_files)),
-        ("supabase/migrations", "السجل الدستوري", len(migrations)),
-        (".github/workflows", "الحرس الجمهوري", len(workflows)),
-    ]
 
     return {"facts": facts, "regions": regions, "rel_paths": {str(p) for p in rel}}
 
@@ -280,6 +355,14 @@ PREAMBLE = """<!-- هذا الملف مُولَّد. لا تحرّره بيدك:
 | المدن الحدودية (`src/app/api`) | <<api_routes>> بوابة، منها <<auth_routes>> بوابة هوية و<<protected_routes>> محروسة بجمارك الدخول (**<<protected_pct>>%**) |
 | الوثائق الدستورية (`supabase/migrations`) | <<migrations>> تعديلًا دستوريًا |
 | الحرس الجمهوري (`.github/workflows`) | <<workflows>> كتيبة · <<actions_pinned>>/<<actions_refs>> سلاحًا مثبَّتًا بعتاده (SHA كامل) |
+
+> **حدّان مُعلنان في هذا الجدول، لا مخفيان:**
+> 1. **هذا المستند والخريطة لا يُحصَيان في سكان الدولة.** لو حُسِبا لَغيّرت كتابتُهما
+>    الأرقامَ التي يحسبانها، فينحرف الملف عن نفسه في التشغيل التالي. الاستثناء مُعلَن
+>    في `OUTPUTS` داخل الأداة، ومفروض في `tests/test_nation_builder.py`.
+> 2. **العدّ مصدره `git ls-files`، لا المشي على القرص.** المشي كان يحصي
+>    `tests/__pycache__/*.pyc`، فيزيد «السكان» كلما شغّل أحدٌ `unittest` قبلك.
+>    رقم يتغيّر بحسب الجهاز ليس قياسًا، بل ضجيجًا يُلبَس ثوب الدليل.
 """
 
 BODY = """
@@ -338,16 +421,16 @@ BODY = """
 |---|---|---|---:|
 | **العاصمة** | `src/` | مقرّ الحكم والواجهة | <<src_files>> |
 | ├─ الحرم الحكومي | `src/app` | الصفحات والقصر (<<app_pages>> صفحات) | — |
-| ├─ **ميناء البوابات** | `src/app/api` | كل تجارة الدولة الخارجية تمر من هنا | <<api_routes>> |
-| ├─ **وزارات العاصمة** | `src/lib` | الوزارات السيادية: الأمن، المال، الذاكرة، الترجمة | <<lib_files>> |
-| ├─ **محافظة المعجم** | `src/lib/cells` | إقليم ذو حكم ذاتي لغوي (عربي حتمي) | <<cells_files>> |
-| ├─ **أحياء الواجهة** | `src/components` | سكن الموظفين ونوافذهم على العالم | <<components_files>> |
+| ├─ **ميناء البوابات** | `src/app/api` | كل تجارة الدولة الخارجية تمر من هنا | <<reg_api>> |
+| ├─ **وزارات العاصمة** | `src/lib` | الوزارات السيادية: الأمن، المال، الذاكرة، الترجمة | <<reg_lib>> |
+| ├─ **محافظة المعجم** | `src/lib/cells` | إقليم ذو حكم ذاتي لغوي (عربي حتمي) | <<reg_cells>> |
+| ├─ **أحياء الواجهة** | `src/components` | سكن الموظفين ونوافذهم على العالم | <<reg_components>> |
 | └─ دار الإحصاء | `src/data` | أرشيف الأرقام والعروض التوضيحية | <<data_files>> |
-| **القيادة العامة للدفاع** | `tests/` | الجيش الدائم — لا يُسرّح جنديًا | <<tests_files>> |
-| **المكتبة الوطنية** | `docs/` | <<docs_files>> مستندًا، فيها قاعة «الحقائق المؤلمة» | <<docs_files>> |
-| **هيئة المساحة والاستخبارات** | `tools/` | مسّاحون بلا شبكة (بايثون قياسي) | <<tools_files>> |
-| **السجل الدستوري** | `supabase/migrations` | <<migrations>> وثيقة تعديل دستوري، لا تُلغى بل تُضاف | <<migrations>> |
-| **الحرس الجمهوري** | `.github/workflows` | <<workflows>> كتيبة تحرس الحدود كل دفع | <<workflows>> |
+| **القيادة العامة للدفاع** | `tests/` | الجيش الدائم — لا يُسرّح جنديًا | <<reg_tests>> |
+| **المكتبة الوطنية** | `docs/` | <<docs_files>> مستندًا + الخريطة، وفيها قاعة «الحقائق المؤلمة» | <<reg_docs>> |
+| **هيئة المساحة والاستخبارات** | `tools/` | مسّاحون بلا شبكة (بايثون قياسي) | <<reg_tools>> |
+| **السجل الدستوري** | `supabase/migrations` | <<migrations>> وثيقة تعديل دستوري، لا تُلغى بل تُضاف | <<reg_migrations>> |
+| **الحرس الجمهوري** | `.github/workflows` | <<workflows>> كتيبة تحرس الحدود كل دفع | <<reg_workflows>> |
 
 ### 2.2 وصف المدن
 
@@ -714,6 +797,9 @@ def main() -> int:
         return 0
 
     if args.check:
+        if git_tracked() is None:
+            print("تنبيه: git غير متاح — العدّ مبني على المشي على القرص لا على الملفات المتتبَّعة.",
+                  file=sys.stderr)
         drift = []
         current = read(DOC_PATH) if DOC_PATH.exists() else ""
         if current != doc:

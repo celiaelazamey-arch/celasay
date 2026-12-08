@@ -78,5 +78,40 @@ class NationDossierTest(unittest.TestCase):
         self.assertIn(f"{real_total:,}", facts["files_total"])
 
 
+class CountingIsDeterministicTest(unittest.TestCase):
+    """العدّ لا يتغيّر حسب من شغّل `unittest` قبلك.
+
+    المشي على القرص كان يحصي `tests/__pycache__/*.pyc`، فيزيد «سكان الدولة»
+    بكل تشغيل. الآن المصدر هو `git ls-files`، وهذا الملف يفرضه.
+    """
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.builder = load_builder()
+
+    def test_pycache_artifacts_are_never_counted(self) -> None:
+        pyc = [p for p in self.builder.walk_files() if p.suffix == ".pyc"]
+        self.assertEqual(pyc, [], "ملفات .pyc تسللت إلى سكان الدولة — عدّ غير حتمي")
+
+    def test_counted_files_are_exactly_the_git_visible_ones(self) -> None:
+        tracked = self.builder.git_tracked()
+        self.assertIsNotNone(tracked, "git غير متاح في هذه البيئة")
+        counted = {str(p.relative_to(ROOT)) for p in self.builder.walk_files()}
+        # المخرجات المولَّدة مستثناة من العدّ عن قصد (وإلا غيّرت نفسها).
+        self.assertEqual(
+            counted,
+            {name for name in tracked or set()
+             if name not in {"docs/STATE-DOSSIER-AR.md", "docs/assets/nation-map.svg"}},
+        )
+
+    def test_nested_region_is_subtracted_from_parent(self) -> None:
+        regions = {path: count for path, _, count in self.builder.survey()["regions"]}
+        on_disk = [p for p in self.builder.walk_files() if "src/lib/" in str(p)]
+        cells = [p for p in on_disk if "/src/lib/cells/" in str(p)]
+        self.assertEqual(regions["src/lib/cells"], len(cells))
+        self.assertEqual(regions["src/lib"], len(on_disk) - len(cells))
+        self.assertEqual(regions["src/lib"] + regions["src/lib/cells"], len(on_disk))
+
+
 if __name__ == "__main__":
     unittest.main()
