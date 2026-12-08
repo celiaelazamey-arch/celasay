@@ -140,6 +140,53 @@ class StatusReportNumbersTests(unittest.TestCase):
         source = (ROOT / "tools" / "agent_system_review.py").read_text(encoding="utf-8")
         self.assertIn("مُقيَّمة يدوياً", source)
 
+    def test_production_lag_is_derivable_from_git(self) -> None:
+        """«20 commit» صار قابلًا للحساب بعد `git fetch --unshallow`.
+
+        قبل ذلك كان في المستودع shallow clone (25 التزامًا)، و`gh api` يعطي
+        404 لكل SHA — بما فيها SHA دفعه هذا الفرع ونجح عليه CI. الاختبار
+        الضابط يثبت العطل. الحارس اليوم يحسب الرقم من Git نفسه، ويفشل إن
+        قال المستند رقمًا آخر.
+
+        إن عاد الاستنساخ shallow (CI يفعل ذلك افتراضيًا!) يتخطى الاختبار
+        بدل أن يدّعي فشلًا لا يملك دليله — وهذا هو الفرق بين «غير مقيس»
+        و«خاطئ».
+        """
+        import subprocess
+
+        shallow = subprocess.run(
+            ["git", "rev-parse", "--is-shallow-repository"],
+            cwd=ROOT, capture_output=True, text=True, check=True
+        ).stdout.strip()
+        if shallow == "true":
+            self.skipTest("استنساخ shallow: الرقم غير قابل للحساب من هنا")
+
+        def count(rev_range: str) -> str:
+            return subprocess.run(
+                ["git", "rev-list", "--count", rev_range],
+                cwd=ROOT, capture_output=True, text=True, check=True
+            ).stdout.strip()
+
+        # الالتزامان مذكوران في المستند: المنشور والمطلوب.
+        published = "c5a0ff61"
+        wanted = "9224eae"
+        for sha in (published, wanted):
+            subprocess.run(["git", "cat-file", "-e", sha], cwd=ROOT, check=True)
+
+        measured = count(f"{published}..{wanted}")
+
+        # الرقم المنشور يُقرأ من المستند ويُقارن بالمحسوب — لا يُثبَّت رقم
+        # في الاختبار أيضًا، وإلا صار للحقيقة نسختان تتباعدان.
+        hits = re.findall(r"\*\*(\d+) commit\*\*", self.doc)
+        self.assertTrue(hits, "لم أجد عدد الالتزامات في المستند")
+        published_lag = {int(h) for h in hits}
+        self.assertEqual(
+            published_lag, {int(measured)},
+            f"المستند يقول {sorted(published_lag)} والقياس {measured}",
+        )
+        # والوسم بأنه متحقَّق موجود، لا الرقم وحده.
+        self.assertIn("مُتحقَّق (2026-12-07)", self.doc)
+
     def test_unverifiable_claim_is_marked_as_such(self) -> None:
         """الرقم الوحيد في المستند الذي لا يمكن التحقق منه من هذه البيئة.
 
