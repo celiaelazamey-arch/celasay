@@ -23,6 +23,8 @@ import { buildCloudOrganizerTemplates } from '@/lib/templates/cloudOrganizer';
 import { buildKanbanTemplates } from '@/lib/templates/kanbanBoard';
 import { buildLandingTemplates } from '@/lib/templates/landingPage';
 import { buildAnalyticsTemplates } from '@/lib/templates/analyticsDashboard';
+import { buildMotionStudioTemplates } from '@/lib/templates/motionStudio';
+import { MOTION_MAX_MS, MOTION_MIN_MS } from '@/lib/motionPresets';
 
 export interface OutputVerification {
   /** True when the upstream completion parsed as a JSON object envelope. */
@@ -71,6 +73,7 @@ export type AgentIntent =
   | 'drive'
   | 'email'
   | 'kanban'
+  | 'motion'
   | 'landing'
   | 'dashboard'
   | 'custom';
@@ -131,6 +134,16 @@ export function detectIntent(prompt: string): AgentIntent {
     q.includes('مهام')
   ) {
     return 'kanban';
+  }
+  if (
+    q.includes('animation') ||
+    q.includes('animate') ||
+    q.includes('motion') ||
+    q.includes('كارت') ||
+    /انيميشن|أنيميشن|حركه|حركة|موشن|انتقال/.test(prompt) ||
+    q.includes('transition')
+  ) {
+    return 'motion';
   }
   if (
     q.includes('landing') ||
@@ -1546,6 +1559,46 @@ I inspected the repository and built a live **Repo Health Monitor** in the previ
         lang === 'ar'
           ? ['صدّر الملخص إلى صفحة Notion', 'ابنِ لوحة مهام Kanban من هذه العناصر']
           : ['Sync summary to Notion', 'Turn action items into a Kanban board'],
+    };
+  }
+
+  if (intent === 'motion') {
+    const { html, css, js, template } = buildMotionStudioTemplates(prompt);
+    const preset = template.preset;
+
+    return {
+      thinking:
+        lang === 'ar'
+          ? `مطابقة الطلب على كتالوج الموشن: «${preset.nameAr}» (${preset.id}) بمدة ${preset.durationMs} مللي ثانية وتخفيف ${preset.easing}، مع بديل ${preset.reduced} لتقليل الحركة.`
+          : `Matching the request against the motion catalog: “${preset.nameAr}” (${preset.id}) at ${preset.durationMs}ms, easing ${preset.easing}, reduced-motion fallback ${preset.reduced}.`,
+      thinkingDurationMs: 880,
+      modelLabel: modelObj.name,
+      simulated: true,
+      toolCalls: [
+        {
+          id: uid('tc'),
+          tool: 'write_file',
+          title: 'write_file · index.html, styles.css, app.js',
+          status: 'completed',
+          durationMs: 260,
+          input: JSON.stringify({ template: template.id, preset: preset.id }),
+          output: `Wrote a ${preset.nameAr} scene from the motion catalog`,
+          fileTarget: 'index.html',
+        },
+      ],
+      updatedFiles: [
+        { path: 'index.html', language: 'html', content: html },
+        { path: 'styles.css', language: 'css', content: css },
+        { path: 'app.js', language: 'javascript', content: js },
+      ],
+      content:
+        lang === 'ar'
+          ? `### قالب الموشن جاهز: ${preset.nameAr}\n\nاخترتُ القالب من كتالوج من عشر حركات لا من وصف حر: **${preset.id}** — ${preset.movesAr}\n\n- المدة: **${preset.durationMs} مللي ثانية** (داخل النطاق ${MOTION_MIN_MS}–${MOTION_MAX_MS}).\n- التخفيف: \`${preset.easing}\`.\n- بديل \`prefers-reduced-motion\`: **${preset.reduced}** — الحركة تُحذف والمحتوى يبقى.\n\nالحركة **تعمل داخل المعاينة المعزولة** بلا شبكة. ليست فيديو ولا تُصدّر MP4، ولا تعرف شيئًا عن الصوت (librosa) أو المشاهد ثلاثية الأبعاد (Rapier/Blender) — تلك مسارات غير مبنية بعد.\n\n> ⚠️ هذا الرد من **المحرك التجريبي المدمج** (قوالب حتمية، بلا اتصال بنموذج LLM خارجي).`
+          : `### Motion template ready: ${preset.nameAr}\n\nPicked from a ten-preset catalog rather than free-form description: **${preset.id}** — ${preset.movesAr}\n\n- Duration: **${preset.durationMs}ms** (within ${MOTION_MIN_MS}–${MOTION_MAX_MS}).\n- Easing: \`${preset.easing}\`.\n- \`prefers-reduced-motion\` fallback: **${preset.reduced}** — motion removed, content kept.\n\nThe animation **runs inside the sandboxed preview** with zero network. It is not video and exports no MP4, and knows nothing about audio (librosa) or 3D scenes (Rapier/Blender) — those paths are not built.\n\n> ⚠️ This reply comes from the **built-in demo engine** (deterministic templates; no external LLM was contacted).`,
+      suggestions:
+        lang === 'ar'
+          ? ['جرّب قالب «عدّ تصاعدي» بدل هذا', 'أضف بديلًا ثابتًا لكل عنصر متحرك']
+          : ['Try the count-up preset instead', 'Add a static fallback to every animated element'],
     };
   }
 
