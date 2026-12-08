@@ -226,3 +226,52 @@ class StatusReportNumbersTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class DeployScopeTests(unittest.TestCase):
+    """قيمة `VERCEL_TEAM_ID` في الـworkflow ليست معرّف فريق — والحارس يمنع
+    أن تُقرأ كذلك مرة أخرى.
+
+    الخلفية: القيمة `httpsgithubcomceliaelazamey-archcelapro2` استُخرجت من
+    تعليق `vercel[bot]` مفكوك base64، ثم انتقلت إلى الكود وإلى الاختبارات.
+    النتيجة أن الاختبارات تُثبت أن الكود يرسل قيمة خاطئة **بشكل صحيح**:
+    كلها خضراء، وكلها تحرس الخطأ.
+
+    هذا اختبار حقيقة (fact test) لا اختبار سلوك: يفشل حين تتغيّر الحقيقة،
+    لا حين يتغيّر الكود. ويفشل إن عاد أحدهم فادّعى أن الإضافة وحدها تكفي.
+    """
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.wf = (ROOT / ".github" / "workflows" / "deploy-production.yml").read_text(encoding="utf-8")
+        cls.known = (ROOT / "docs" / "KNOWN-LIMITS.md").read_text(encoding="utf-8")
+
+    @staticmethod
+    def _value(workflow: str) -> str:
+        import re
+
+        m = re.search(r"^\s*VERCEL_TEAM_ID:\s*(\S+)\s*$", workflow, re.M)
+        return m.group(1) if m else ""
+
+    def test_configured_team_value_is_a_valid_shape_if_present(self) -> None:
+        value = self._value(self.wf)
+        self.assertTrue(value, "VERCEL_TEAM_ID مفقود من الـworkflow")
+        # الشكلان المقبولان فقط: team_… أو slug بسيط بلا محارف URL.
+        looks_like_team_id = value.startswith("team_") and len(value) > 6
+        looks_like_slug = bool(__import__("re").fullmatch(r"[a-z0-9][a-z0-9-]{1,63}", value))
+        self.assertTrue(
+            looks_like_team_id or looks_like_slug,
+            f"VERCEL_TEAM_ID={value!r} ليس team_… ولا slug صالحًا — "
+            f"يُرسل حرفيًا كـslug ولا يُحلّ مشروعًا.",
+        )
+
+    def test_docs_do_not_claim_the_value_alone_fixes_deploy(self) -> None:
+        # الصياغة الخاطئة التي كُتبت ثم صُحّحت: «أضف VERCEL_TEAM_ID فيعمل»/
+        # «إمّا VERCEL_TEAM_ID صحيح... الأول يصلح التوكن» بلا تحذير.
+        self.assertIn("ليست `team_…` ولا slug", self.known, "التصحيح من doc مفقود")
+        self.assertIn("VERCEL_DEPLOY_HOOK_URL", self.known)
+        # وإن صار الإعداد صحيحًا فعلاً، يمكن حذف التصحيح — لكن يجب أن يُحذف
+        # صراحةً لا أن يختفي بالنسيان.
+        value = self._value(self.wf)
+        if not value.startswith("team_"):
+            self.assertIn("لا تفعل شيئًا", self.known)

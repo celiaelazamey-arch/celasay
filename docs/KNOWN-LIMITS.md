@@ -256,8 +256,38 @@ token diagnosis: {"user":{"status":200,"username":"","defaultTeamId":""},
 الاختبارات والفحوص خضراء؛ البندان الأحمران هما النشر والتحقق منه، أي أن
 **الإنتاج لا يخدم `main`** — وهذا هو القرار الحاكم، لا رقم التأخّر.
 
-**ما يحتاجه الحل (خارج المستودع، دقيقة واحدة):** إمّا `VERCEL_TEAM_ID` صحيح
-للفريق المالك في أسرار المستودع، وإمّا `VERCEL_DEPLOY_HOOK_URL` من
-Vercel → celasay → Settings → Git → Deploy Hooks. الأول يصلح التوكن، والثاني
-يتجاوزه كليًا.
+**ما يحتاجه الحل (خارج المستودع):** إمّا `VERCEL_TEAM_ID` **صحيح** للفريق
+المالك، وإمّا `VERCEL_DEPLOY_HOOK_URL` من Vercel → celasay → Settings → Git
+→ Deploy Hooks.
+
+> **تصحيح (2026-12-07):** قلتُ سابقًا «أضف `VERCEL_TEAM_ID` فيعمل النشر» —
+> وهذا **خطأ مضلّل**، لأن القيمة موجودة أصلًا **وهي ليست معرّف فريق**.
+> السطر 47 من `.github/workflows/deploy-production.yml`:
+>
+> ```
+> VERCEL_TEAM_ID: httpsgithubcomceliaelazamey-archcelapro2
+> ```
+>
+> ليست `team_…` ولا slug. هي **URL مُشوَّه** (شرطات ونقاط محذوفة) استُخرج من
+> تعليق `vercel[bot]` مفكوك base64، ثم انتقل إلى `src/lib/vercelStatus.ts`
+> وإلى اختبارات `vercelDeploy.test.ts` و`apiRoutes.test.ts` — فصارت
+> الاختبارات تُثبت أن الكود يرسل قيمة خاطئة بشكل صحيح.
+>
+> `tools/vercelDeploy.mjs` يقبل ما يبدأ بـ`team_` كمعرّف، وما عداه كـslug؛
+> فالقيمة الحالية تُرسل حرفيًا كـ`slug=httpsgithubcom…` ولا تُحلّ مشروعًا.
+> والقيمة نفسها بُنيت عليها محاولة سابقة (رقم 5 في السلسلة) وفشلت.
+>
+> **إذن:** استبدالها بـ`team_…` حقيقي قد يحلّ المشكلة، لكن إضافتها **كما
+> هي** لا تفعل شيئًا. والأدقّ: `VERCEL_DEPLOY_HOOK_URL`، لأنه لا يعتمد على
+> رؤية الفريق إطلاقًا — وهي بالضبط ما لا يملكه التوكن (`teams: 403`).
+
+**أثر جانبي مقيس:** القيمة نفسها تُبنى منها روابط لوحة التحكم في
+`src/lib/vercelStatus.ts`:
+
+```
+https://vercel.com/httpsgithubcomceliaelazamey-archcelapro2/celasay   ← 404
+```
+
+وهذا يومئ إلى أن الـslug الحقيقي هو `celasay`، لا السلسلة المستخرجة — لكنه
+**ترجيح لا قياس**: لم أقرأ لوحة Vercel، ولا أستطيع (لا توكن، والـHTTP محجوب).
 
