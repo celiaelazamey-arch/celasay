@@ -82,7 +82,7 @@ function stubUpstream(authOutcome: 'valid' | 'rejected' = 'valid', opts: StubOpt
     const url = String(input);
     const method = (init?.method ?? 'GET').toUpperCase();
     const body = typeof init?.body === 'string' ? init.body : '';
-    if (url.includes('upstash.io')) {
+    if (isStoreUrl(url)) {
       // لا يُحتسب طلب المخزن ضمن طلبات Vercel، لكنه يُحصى هنا كي لا يمرّ مجهولًا.
       // ونفرّق بين استهلاك `jti` (`SET … NX`) ومحاولات حدّ المعدل (`EVAL`).
       sent.push({ url, method, body: /"nx"/i.test(body) ? 'consent-consume' : 'ratelimit' });
@@ -107,6 +107,22 @@ function stubUpstream(authOutcome: 'valid' | 'rejected' = 'valid', opts: StubOpt
 
 const deployRequests = (sent: Sent[]) =>
   sent.filter((s) => s.method === 'POST' && s.url.includes('/v13/deployments'));
+
+/**
+ * هل هذا الطلب متّجه إلى مخزن الاختبار؟
+ *
+ * مقارنة **المضيف بالكامل** لا احتواء نص: `url.includes('upstash.io')` تصنيف
+ * خاطئ منطقيًا (`https://evil.test/?u=upstash.io` يمرّ منه)، وقد رُصد فعليًا
+ * كتنبيه أمني (`js/incomplete-url-substring-sanitization`) على هذا السطر.
+ */
+const STORE_HOST = 'shared-consent.upstash.io';
+function isStoreUrl(raw: string): boolean {
+  try {
+    return new URL(raw).hostname === STORE_HOST;
+  } catch {
+    return false;
+  }
+}
 
 /** يفعّل المخزن المشترك على مستوى العملية، مع اعتماديات صالحة. */
 function useSharedStore() {
@@ -563,7 +579,7 @@ describe('T1b — الاستهلاك قبل النشر، وعبر مخزن مش�
     vi.stubGlobal(
       'fetch',
       stubFetchWithAuth(async (input: RequestInfo | URL) => {
-        if (String(input).includes('upstash.io')) {
+        if (isStoreUrl(String(input))) {
           return new Response(JSON.stringify({ error: 'unavailable' }), { status: 500 });
         }
         sent.push({ url: String(input), method: 'POST', body: '' });
