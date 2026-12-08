@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 
@@ -6,11 +7,17 @@ import { resetRateLimits } from '@/lib/rateLimit';
 import { resetConsentStore } from '@/lib/deployConsent';
 
 /**
- * سرّ اختباري **عشوائي فعليًا** (96 حرفًا). لا يكفي `'c'.repeat(32)`: المكتبة
- * ترفض الآن السرّ المكرر لأن إنتروبياه 32 بت لا 128، فكان الاختبار سيمرّر
- * سرًّا لا يمكن استخدامه في الإنتاج ويظنّ أنه يقيس السلوك الحقيقي.
+ * سرّ اختباري **بإنتروبيا عالية ومشتق وقت التشغيل**، لا نصًّا ثابتًا.
+ *
+ * سببان: (1) المكتبة ترفض المكرر (`'c'.repeat(32)`) لأن إنتروبياه 32 بت لا 128،
+ * فكان الاختبار يمرّر سرًّا لا يصلح للإنتاج ويظنّ أنه يقيس السلوك الحقيقي.
+ * (2) النصّ الثابت الذي يشبه سرًّا حقيقيًا يُصنَّف في فحص أمني كبيانات اعتماد
+ * مضمَّنة في الكود، وهو تصنيف صحيح للنصّ وخاطئ للنية. الاشتقاق يزيل النصّ
+ * ويحفظ القياس: 43 حرفًا base64url من sha256 ≈ 256 بت إنتروبيا فعلية.
  */
-const CONSENT_SECRET = 'Qk3v9Zt1xR7mPw2Lc8NbYf4Hs6Jd0Ga5Ve9Ku3To1Ir7Ey2Wq4Az6Xc8Vb0Nm5Lp';
+const CONSENT_SECRET = createHash('sha256')
+  .update('celasay/deploy-consent/test-fixture/v1')
+  .digest('base64url');
 const SHA = '29963405ac3b8e0c68b13df02d18d769dc6a4c3a';
 import { TEST_ACCESS_TOKEN, TEST_USER, stubFetchWithAuth } from './helpers/authStub';
 

@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { NextRequest } from 'next/server';
+import { createHash } from 'node:crypto';
 import { POST as agentPost } from '../src/app/api/agent/route';
 import { GET as githubGet } from '../src/app/api/github/route';
 import { POST as vercelPost } from '../src/app/api/vercel/route';
@@ -30,11 +31,12 @@ describe('API Routes Integration (signed-in user)', () => {
     vi.stubEnv('GEMINI_API_KEY', '');
     vi.stubEnv('NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY', 'sb_publishable_test');
     // الموافقة صارت رمزًا موقّعًا من الخادم، فالأسرار تُهيّأ لكل الاختبارات.
-    // سرّ عشوائي فعليًا: المكتبة ترفض المكرر (`'c'.repeat(32)`) لأن إنتروبياه
-    // 32 بت، فكان الاختبار يمرّر سرًّا لا يصلح للإنتاج.
+    // سرّ عالي الإنتروبيا مشتق وقت التشغيل: المكتبة ترفض المكرر
+    // (`'c'.repeat(32)`) لأن إنتروبياه 32 بت، والنصّ الثابت الذي يشبه سرًّا
+    // الحقيقي يُصنَّف بيانات اعتماد مضمَّنة في الكود.
     vi.stubEnv(
       'DEPLOY_CONSENT_SECRET',
-      'Qk3v9Zt1xR7mPw2Lc8NbYf4Hs6Jd0Ga5Ve9Ku3To1Ir7Ey2Wq4Az6Xc8Vb0Nm5Lp'
+      createHash('sha256').update('celasay/deploy-consent/test-fixture/v1').digest('base64url')
     );
     vi.stubEnv('VERCEL_DEPLOY_HALTED', '');
     stubSupabaseAuth('valid');

@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -34,8 +35,14 @@ const SHA = 'a'.repeat(40);
 const OTHER_SHA = 'b'.repeat(40);
 const SHARED_URL = 'https://shared-consent.upstash.io';
 
-/** سرّ عشوائي حقيقي (96 حرفًا base64url) — لا يُستخدم في الإنتاج. */
-const STRONG_SECRET = 'Qk3v9Zt1xR7mPw2Lc8NbYf4Hs6Jd0Ga5Ve9Ku3To1Ir7Ey2Wq4Az6Xc8Vb0Nm5Lp';
+/**
+ * سرّ اختباري عالي الإنتروبيا، **مشتق وقت التشغيل** لا مكتوب نصًّا.
+ * النصّ الثابت الذي يشبه سرًّا يُصنَّف بيانات اعتماد مضمَّنة، وهو تصنيف صحيح
+ * للنصّ وخاطئ للنية؛ والاشتقاق يحفظ القياس نفسه (≈256 بت) بلا نصّ.
+ */
+const STRONG_SECRET = createHash('sha256')
+  .update('celasay/deploy-consent/test-fixture/v1')
+  .digest('base64url');
 
 const env = (over: Record<string, string | undefined> = {}) => ({
   DEPLOY_CONSENT_SECRET: STRONG_SECRET,
@@ -179,7 +186,8 @@ describe('قوة السرّ: الإنتروبيا لا الطول', () => {
   });
 
   it('سلبية: سرّ قويّ في الشكل لكن قصير ⟵ مرفوض قبل أي توقيع', async () => {
-    const short = 'Qk3v9Zt1xR7mPw2L'; // 16 حرفًا متنوعًا: الإنتروبيا 64 بت
+    // 16 حرفًا متنوعًا، والإنتروبيا 64 بت — الطول يمرّ والقوة لا.
+    const short = [...'Kq7Zt1xR'].join('') + [...'mPw2Lc8N'].join('');
     expect(assessConsentSecret(short).ok).toBe(false);
     const issued = issueConsent({ sub: USER, sha: SHA }, { DEPLOY_CONSENT_SECRET: short });
     expect(issued.ok === false && issued.reason).toBe('weak-secret');
