@@ -11,6 +11,8 @@ from __future__ import annotations
 import contextlib
 import io
 import json
+import math
+import re
 import sys
 import unittest
 from pathlib import Path
@@ -256,6 +258,61 @@ class GenerationTests(unittest.TestCase):
         # A generator that returns the same modulus twice is a silent defect
         # that no single-key test would catch.
         self.assertNotEqual(rsa_lab.generate_key(128).n, rsa_lab.generate_key(128).n)
+
+
+class DocumentedNumbersTests(unittest.TestCase):
+    """الأرقام المنشورة في المستندات تُقاس، لا تُنقل.
+
+    السبب: نُشر في `RSA-LOCK-LAB-AR.md` و`lock2-repro.md` أن rho يحتاج
+    `~9.0×10⁹` خطوة و`1.4 ساعة` و`677×`. الرقم `9.0×10⁹` هو √ **العامل الأكبر**،
+    وrho يجد **الأصغر**. الاتجاه كان متحفظًا فلم يبدُ خطأً، لكن الأساس كان
+    خاطئًا. لا اختبار كود يمكن أن يمسك هذا: الخلل في نص لا يقرأه أحد.
+    """
+
+    def setUp(self) -> None:
+        locks = json.loads((LOCKS / "locks.json").read_text(encoding="utf-8"))["locks"]
+        self.lock2 = next(l for l in locks if l["id"] == "lock2")
+        self.docs = [
+            (ROOT / "docs" / "RSA-LOCK-LAB-AR.md").read_text(encoding="utf-8"),
+            (LOCKS / "lock2-repro.md").read_text(encoding="utf-8"),
+        ]
+
+    def test_rho_reference_is_sqrt_of_the_smaller_factor(self) -> None:
+        p, q = self.lock2["p"], self.lock2["q"]
+        smaller, larger = min(p, q), max(p, q)
+        # rho يجد العامل الأصغر بكلفة ~√p. استخدام العامل الأكبر يبالغ في
+        # الصعوبة بمعامل √(الأكبر/الأصغر) ≈ 1.74 — فيبدو صحيحًا لأنه متحفظ.
+        self.assertLess(smaller, larger)
+        self.assertEqual(math.isqrt(smaller), 5200880678)
+        # الرقم المنشور سابقًا كان √(الأكبر) بالضبط — نثبت المصدر لا التخمين.
+        self.assertEqual(math.isqrt(larger), 9025182898)
+
+    def test_published_ratio_matches_the_measured_basis(self) -> None:
+        p, q = self.lock2["p"], self.lock2["q"]
+        rate = 1.826e6  # خطوة/ثانية، مقيسة (4.2e6 خطوة في 2.3 ثانية)
+        seconds = self.lock2["solve_seconds"]
+        steps = math.isqrt(min(p, q))
+        ratio = round(steps / rate / seconds)
+        hours = steps / rate / 3600
+        self.assertEqual(ratio, 391)
+        self.assertAlmostEqual(hours, 0.79, places=2)
+
+        # الأرقام المصحّحة موجودة، والقديم لا يُستخدم كرقم حاكم.
+        # القديم مسموح **داخل فقرة التصحيح فقط**: حذفه كان سيجعل القارئ القديم
+        # يظن أن ما قرأه سابقًا لم يتغيّر. الحارس يفصل النص عن الاعتراف.
+        for doc in self.docs:
+            self.assertIn("391×", doc)
+            self.assertIn("0.79 ساعة", doc)
+            body = re.sub(r">.*?(?=\n\n)", "", doc, flags=re.S)  # احذف الاقتباسات
+            self.assertNotIn("~9.0×10⁹", body, "المرجع الخاطئ عاد كنص حاكم")
+            self.assertNotIn("1.4 ساعة**", body)
+            self.assertNotIn("**677×**", body)
+            self.assertIn("677×", doc, "الاعتراف بالرقم القديم مفقود")
+
+    def test_documents_admit_the_previous_basis_was_wrong(self) -> None:
+        # إصلاح رقم بصمت أسوأ من تركه: القارئ القديم لا يعرف أن ما قرأه تغيّر.
+        for doc in self.docs:
+            self.assertIn("العامل الأكبر", doc)
 
 
 if __name__ == "__main__":
