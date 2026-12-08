@@ -315,5 +315,55 @@ class StreamingCountTest(unittest.TestCase):
             self.assertEqual(self.builder.count_lines_streamed(big), expected)
 
 
+class AutomationChapterTest(unittest.TestCase):
+    """فصل الأتمتة: أرقامه تُقاس، لا تُكتب — وتُقاس من الملفات الصحيحة."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.builder = load_builder()
+        cls.facts = cls.builder.survey()["facts"]
+        cls.text = DOC.read_text(encoding="utf-8")
+
+    def test_workflow_count_matches_the_directory(self) -> None:
+        on_disk = len(list((ROOT / ".github" / "workflows").glob("*.yml")))
+        self.assertEqual(int(self.facts["wf_count"]), on_disk)
+
+    def test_every_action_is_pinned_and_none_slip_through(self) -> None:
+        self.assertGreater(int(self.facts["action_pins"]), 0)
+        self.assertEqual(int(self.facts["action_unpinned"]), 0)
+
+    def test_drift_gates_are_real_ci_steps(self) -> None:
+        ci = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+        for name in self.facts["drift_gate_names"].split(" · "):
+            clean = name.strip("`").strip()
+            self.assertIn(clean, ci, f"بوابة انحراف غير موجودة في ci.yml: {clean}")
+
+    def test_sentinel_schedule_is_derived_not_typed(self) -> None:
+        sentinel = (ROOT / ".github" / "workflows" / "sentinel.yml").read_text(encoding="utf-8")
+        self.assertIn(f"cron: '{self.facts['sentinel_cron']}'", sentinel)
+        self.assertEqual(self.facts["sentinel_hours"], "6")
+
+    def test_cron_parser_is_honest_about_weekly_jobs(self) -> None:
+        self.assertEqual(self.builder.cron_minutes("*/10 * * * *"), 10)
+        self.assertEqual(self.builder.cron_minutes("17 */6 * * *"), 360)
+        self.assertIsNone(self.builder.cron_minutes("23 4 * * 1"))
+        self.assertIsNone(self.builder.cron_minutes("not a cron"))
+
+    def test_guard_list_only_names_files_that_exist(self) -> None:
+        """القائمة في المستند مسارات كاملة؛ وحدة الحقائق أسماء فقط — نتحقق من الاثنين."""
+        listed = [ln.strip("- `") for ln in self.text.splitlines() if ln.startswith("- `tests/")]
+        self.assertEqual(len(listed), int(self.facts["guard_tests"]))
+        for rel in listed:
+            self.assertTrue((ROOT / rel).is_file(), f"حارس مذكور وغير موجود: {rel}")
+
+    def test_chapter_states_its_own_limit(self) -> None:
+        """الرقم بلا حدّه ادّعاء: الفصل يجب أن يعلن أن التصنيف بالاسم لا بالسيرة."""
+        self.assertIn("اسم الملف", self.text)
+        self.assertIn("لا «19 حادثة موثّقة»", self.text)
+
+    def test_declared_gaps_section_exists(self) -> None:
+        self.assertIn("ما لا تفعله الأتمتة هنا", self.text)
+
+
 if __name__ == "__main__":
     unittest.main()

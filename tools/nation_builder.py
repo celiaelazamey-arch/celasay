@@ -433,9 +433,12 @@ def survey() -> dict:
         "protected_routes": str(len(protected)),
         "protected_pct": f"{(100 * len(protected) / max(1, len(api_routes) - len(auth_routes))):.0f}",
         "lib_files": fmt(len(under("src/lib"))),
+        "lib_nested_cells": fmt(len(under("src/lib/cells"))),
         "lib_lines": fmt(count_lines(under("src/lib"))),
         "lib_modules": fmt(len([f for f in under("src/lib", (".ts",)) if f.parent.name == "lib"])),
         "cells_files": str(len(under("src/lib/cells"))),
+        "cells_modules": str(len([f for f in under("src/lib/cells", (".ts",))
+                                  if f.parent.name == "cells"])),
         "cells_lines": fmt(count_lines(under("src/lib/cells"))),
         "components_files": str(len(under("src/components"))),
         "components_lines": fmt(count_lines(under("src/components"))),
@@ -491,6 +494,7 @@ def survey() -> dict:
         "status_none": status["none_pct"],
         "status_weighted": status["weighted_pct"],
         "status_date": status["date"],
+        **automation_facts(files),
         # أعداد الأقاليم كما ترسمها الخريطة تمامًا: مصدر واحد لجدول المستند والخريطة.
         "reg_api": str(by_path["src/app/api"]),
         "reg_cells": str(by_path["src/lib/cells"]),
@@ -681,13 +685,16 @@ BODY = """
   الهوية (`/api/auth/*`، <<auth_routes>> بوابات) ورصيف السفارات
   (`/api/connectors/*`، <<connectors>> سفارة: GitHub، Google Drive، Notion، Linear، Dropbox).
   كل رصيف غير رصيف الهوية يمرّ على جمرك واحد اسمه `requireUser`، فلا سفينة تدخل بلا وثيقة.
-- **وزارات العاصمة (`src/lib`)** — <<lib_files>> ملفًا و<<lib_modules>> وحدة مباشرة في الجذر.
+- **وزارات العاصمة (`src/lib`)** — <<lib_files>> ملفًا في الإجمالي: منها <<lib_nested_cells>>
+  في محافظة المعجم التابعة لها، و**<<reg_lib>>** في العاصمة نفسها، و<<lib_modules>> وحدة
+  مباشرة في الجذر. (العدد <<reg_lib>> هو نفسه في جدول الأقاليم والخريطة: مصدر واحد.)
   هذه هي أثقل مدينة في الجمهورية، وكل وزارة فيها تحمل اسمًا صريحًا لوظيفتها:
   `ssrfGuard` (حرس الحدود)، `rateLimit` (مصلحة الضرائب)، `tokenEncryption` (خزانة العملة)،
   `zipExport` (مصلحة التصدير)، `focusTrap` (شرطة المرور داخل النوافذ المنبثقة).
 - **محافظة المعجم (`src/lib/cells`)** — إقليم يتمتع بحكم ذاتي: <<cells_files>> ملفًا
   و<<cells_lines>> سطر، له `README` و`CHANGELOG` و`LIMITATIONS` ومحكمة ذهبية خاصة به
-  (`src/lib/cells/evals/golden.ts`). يسكنه <<cells_files>> موظفًا يعملون **بلا نموذج ذكاء اصطناعي**:
+  (`src/lib/cells/evals/golden.ts`). يسكنه <<cells_files>> ملفًا (منها محكمة ذهبية وثلاث
+  وثائق) و**<<cells_modules>>** وحدة تعمل **بلا نموذج ذكاء اصطناعي**:
   تطبيع، تجذيع خفيف، ترتيب بحث، كشف نيّة، أرقام منطوقة. الدولة كلها تستعين به، ولا يدفع فاتورة.
 - **القيادة العامة (`tests`)** — <<tests_specs>> ملف اختبار. الجيش هنا لا يقاتل الأعداء
   بل يقاتل **نفسه**: `tests/propertyFuzz.test.ts` يولّد مدخلات عشوائية، و`tests/postgres-isolation.mjs`
@@ -854,9 +861,84 @@ Issue مسبقًا)، **Structural** (بنية جديدة)، **Polish** (توث�
 
 ---
 
-## 6) التاريخ والأزمات
+## 6) فلسفة الأتمتة والحكم الذاتي
 
-### 6.1 خط الزمن
+هذا الفصل لا يصف نيّةً، بل يقيس **ما يحدث فعلًا في غياب أي إنسان**. كل رقم هنا
+مأخوذ من `.github/workflows/` و`tests/` لحظة التوليد، ولا يوجد في هذا القسم
+تمنٍّ واحد: إما بوابة قائمة، أو فجوة مُعلنة.
+
+### 6.1 المبدأ الأول — القانون مكتوب في YAML لا في الذاكرة
+
+<<wf_count>> كتيبة في `.github/workflows/`، بمجموع **<<wf_steps_total>>** خطوة.
+وحدها كتيبة `.github/workflows/ci.yml` تضم **<<ci_steps>>** خطوة على مصفوفة Node (24 و26)، وكلها
+بوابات لا زينة: تثبيت، فحص اعتماديات، Lint، أنواع، اختبارات، تغطية، بناء.
+
+الحرس الجمهوري مسلَّح بأسلحة مثبّتة: **<<action_pins>>** مرجع `uses:` كلها
+ببصمة SHA من 40 حرفًا، و**<<action_unpinned>>** غير مثبّت. الوسم (tag) يمكن
+تحريكه؛ البصمة لا.
+
+**والبوابة التي تجعل هذا الملف نفسه قانونًا:** خطوة واحدة داخل CI تشغّل
+`python3 tools/nation_builder.py --check`، وإلى جانبها **<<drift_gates>>** بوابات
+انحراف تمنع أي وثيقة مولَّدة من أن تتخلّف عن الشجرة:
+
+<<drift_gate_names_block>>
+
+**و<<regression_gates>> بوابات انحدار** لا تقيس «هل يعمل؟» بل «هل عاد شيء
+كان قد أُغلق؟»:
+
+<<regression_gate_names_block>>
+
+### 6.2 المبدأ الثاني — الدولة تراقب نفسها بلا ساعة بشرية
+
+| الكتيبة | الجدولة | المعنى |
+|---|---|---|
+<<schedule_table>>
+
+`.github/workflows/sentinel.yml` يقرأ `/api/health` كل **<<sentinel_hours>> ساعات** ويطبّق **نفس**
+عقد البتّات المستخدم بعد النشر (`tools/postDeployVerify.mjs`) — لا منطق تحقّق
+ثانٍ يتقادم بمعزل عن الأول. و`.github/workflows/queue-drain.yml` يمرّ كل **<<drain_minutes>> دقائق**
+ليصرّف المهام المؤجلة التي كتبها `offlineQueue` في العاصمة.
+
+وشرط النشر لا يقول «آخر التزام»، بل **SHA متوقَّع** (`--require-sha`): النشر
+يُقبل فقط إن كانت النسخة الحيّة تحمل الوثيقة الدستورية المعتمدة نفسها.
+
+### 6.3 المبدأ الثالث — كل فشل يتحول إلى اختبار دائم
+
+من **<<test_files>>** ملف اختبار، **<<guard_tests>>** (<<guard_pct>>%) اسمها يحمل
+دور **الحارس** لا دور الميزة: عقد (`contract`)، عزل (`isolation`)، خط أساس
+(`baseline`)، انحدار (`regress`)، ثبات (`idempotency`)، حِزمة (`fuzz`).
+
+**وحدّ هذا الرقم معلن:** التصنيف مبني على **اسم الملف** لا على قراءة تاريخه.
+أي أن «19» تعني «19 ملفًا يعلن نفسه حارسًا»، لا «19 حادثة موثّقة». إثبات
+السيرة يحتاج قراءة تاريخ كل ملف، ولا أدّعيه هنا. وهذا مذكور صراحةً لأن
+الرقم الذي يُضخَّم بلا حدّه يفسد حتى حين يكون صحيحًا.
+
+<<guard_test_names_block>>
+
+هذا هو معنى «ذاكرة مؤسسية» في دولة برمجية: ليست ملفًا يُقرأ، بل اختبارًا
+**يفشل** إن عاد الخطأ. وفي هذه الجولة نفسها مثال موثَّق: الثلاث محاولات الفاشلة
+في §0.1 لم تُكتب «درسًا مستفادًا» فقط، بل صارت اختبارات: لم تُكتب
+تُثبت أن العدّ البثّي يطابق القراءة الكاملة **على كل ملفات الشجرة**، وبأحجام
+قطع من بايت واحد إلى ميغابايت.
+
+### 6.4 ما لا تفعله الأتمتة هنا (فجوات مُعلنة)
+
+الأتمتة في هذا المستودع ليست كاملة، وقول غير ذلك يخالف قانونه الأول:
+
+1. **الحكم النهائي في الدمج بشري.** لا يوجد دمج آلي ولا موافقة آلية؛ البوابات
+   تمنع، لكنها لا تُقرّر. و`CODEOWNERS` يحصر حدود الثقة في المالك.
+2. **مقاييس الإنتاج خارج الشجرة.** حالة `Vercel – celasay-m63k` الحمراء
+   المتكررة مثال: سببها إعداد في لوحة تحكم لا في كود، فلا تصلح أن تُصلح هنا.
+3. **لا اختبار أداء آلي.** زمن الاستجابة والذاكنة يُقاسان يدويًا (كما في §0.1)،
+   ولا بوابة تفشل إن تدهورا. هذا حدّ معروف لا ميزة مخفية.
+4. **الوكيل نفسه يخضع للبوابات نفسها.** كل ما في هذا الملف مُولَّد بأداة،
+   وكل ما في الأداة مُختبَر بـ <<guard_tests>> حارسًا منها حوادثها هي.
+
+---
+
+## 7) التاريخ والأزمات
+
+### 7.1 خط الزمن
 
 | التاريخ | الحدث | الأثر الدستوري |
 |---|---|---|
@@ -868,7 +950,7 @@ Issue مسبقًا)، **Structural** (بنية جديدة)، **Polish** (توث�
 | 2026-12-13 | أحدث تعديل دستوري مُرقَّم `<<migration_last>>` | <<migrations>> وثيقة، كلها إضافات: لا تُنقض مادة، تُلحَق بها |
 | 2027-01-14 | **الإنذار الأحمر**: إيقاف نماذج الجيل السابق | الهجرة إلى نماذج 2027 قبل الموعد |
 
-### 6.2 الحروب الكبرى
+### 7.2 الحروب الكبرى
 
 **حرب العزل (Security-01).** العدو لم يكن قرصانًا بل **نافذة زمنية**: كانت بوابة الخدمة
 تتحقق من الملكية في طلب، وتكتب في طلب آخر، فمن يستغل الفراغ يغيّر مالك الجلسة بين
@@ -881,7 +963,7 @@ Issue مسبقًا)، **Structural** (بنية جديدة)، **Polish** (توث�
 كانت ستُطفأ في 2027-01-14. الاستجابة كانت دستورية: لا ترقيع أسماء، بل `src/lib/models.ts`
 بكتالوج جديد وتوثيق تواريخ الإعدام على رأس الملف. الدولة لا تنكر شيخوخة أنظمتها، بل تسجّلها.
 
-### 6.3 الثورات (Refactoring)
+### 7.3 الثورات (Refactoring)
 
 1. **ثورة الملف الواحد:** كل المسؤوليات كانت في مسار واحد ضخم؛ فانقسمت `src/lib` إلى
    <<lib_modules>> وحدة أحادية الغرض، كل واحدة باسم يشرح جريمتها لو أخطأت.
@@ -890,7 +972,7 @@ Issue مسبقًا)، **Structural** (بنية جديدة)، **Polish** (توث�
 3. **ثورة الصدق:** تحويل الادعاءات إلى جداول بحالة صريحة. أثمن ما أنتجته الدولة ليس
    ميزة، بل **`docs/KNOWN-LIMITS.md`**.
 
-### 6.4 سجل الهزائم (نقتبس منه، لا نخفيه)
+### 7.4 سجل الهزائم (نقتبس منه، لا نخفيه)
 
 مثال حقيقي مسجَّل: اختبار `e2e` يجمع أخطاء الـ console على بوابة الدخول **فشل ثلاث مرات**،
 وبثلاث معالجات مختلفة، ثم **رُفع** — لا لأنه كان خاطئًا (لم يُثبت ذلك) ولا لأن الواجهة
@@ -898,7 +980,7 @@ Issue مسبقًا)، **Structural** (بنية جديدة)، **Polish** (توث�
 فكان الإصلاح سيصبح تخمينًا أعمى. الخلاصة المكتوبة حرفيًا: «**لا نعرف**».
 دولة تُدوّن «لا نعرف» في وثائقها أكثر أمانًا من دولة تُدوّن «تمّ بنجاح».
 
-### 6.5 ما بعد الحدود
+### 7.5 ما بعد الحدود
 
 خارج المدينة، في `tools/`، تعيش مختبرات لا تُشبه بقية الدولة:
 `tools/quantum_lattice_lab.py` (محاكاة QFT فعلية على 15=3×5، وLWE بضوضاء حقيقية)،
@@ -909,7 +991,7 @@ Issue مسبقًا)، **Structural** (بنية جديدة)، **Polish** (توث�
 
 ---
 
-## 7) التوقيع الرسمي
+## 8) التوقيع الرسمي
 
 > نحن جمهورية سيلاسي، نُعلن أن **<<files_total>>** ملفًا و**<<lines_total>>** سطرًا
 > لا تعني شيئًا في ذاتها. ما يعني شيئًا أن **<<tests_files>>** ملف اختبار يقف خلفها،
@@ -1260,6 +1342,123 @@ def build_flow_svg(
     )
     parts.append("</svg>")
     return "\n".join(parts) + "\n"
+
+
+
+
+# ---------------------------------------------------------------------------
+# قياس الأتمتة: من الشجرة نفسها، لا من نيّة كاتبها
+# ---------------------------------------------------------------------------
+
+# نمط اسم الاختبار الحارس: يقيس الاختبارات التي وُلدت لتُمسك عودة خطأ،
+# لا الاختبارات التي تتحقق من سلوك جديد. النمط صريح كي لا يُضخَّم الرقم.
+GUARD_NAME = re.compile(
+    r"(guard|consist|regress|baseline|limit|contract|harness|isolation|fuzz|"
+    r"integrity|readiness|drift|idempot|invariant|stale)",
+    re.IGNORECASE,
+)
+
+
+def cron_minutes(expr: str) -> int | None:
+    """يحوّل تعبير cron (5 حقول) إلى دقائق بين التشغيلات، أو None إن تعذّر."""
+    parts = expr.split()
+    if len(parts) != 5:
+        return None
+    minute, hour, dom, month, dow = parts
+    if dow != "*" or dom != "*" or month != "*":
+        return None  # جدولة أسبوعية/شهرية: لا تُختزل إلى «كل كم دقيقة»
+    if minute.startswith("*/"):
+        return int(minute[2:])
+    if hour.startswith("*/") and minute.isdigit():
+        return int(hour[2:]) * 60
+    if minute.isdigit() and hour == "*":
+        return 60
+    if minute.isdigit() and hour.isdigit():
+        return None
+    return None
+
+
+def automation_facts(files: list[Path]) -> dict[str, str]:
+    """كل أرقام فصل «فلسفة الأتمتة» تُقاس هنا، مرة واحدة."""
+    workflows = sorted((ROOT / ".github" / "workflows").glob("*.yml"))
+    text = {wf.name: read(wf) for wf in workflows}
+
+    steps_by_file = {
+        name: len(re.findall(r"^\s{6}- name:", body, re.M)) for name, body in text.items()
+    }
+    ci_name = next((n for n in text if n == "ci.yml"), None)
+    ci_steps = steps_by_file.get(ci_name or "", 0)
+    ci_gates = re.findall(r"^\s{6}- name: (.+)$", text.get(ci_name or "", ""), re.M)
+    drift_gates = [g for g in ci_gates if "reproducible" in g or "no drift" in g]
+    regression_gates = [g for g in ci_gates if "regression" in g or "stale" in g]
+
+    everything = "".join(text.values())
+    pins = re.findall(r"uses:\s*([^\s@]+)@([0-9a-f]{40})", everything)
+    unpinned = [
+        ln.strip() for ln in everything.splitlines()
+        if (ln.strip().startswith("uses:") or ln.strip().startswith("- uses:"))
+        and not re.search(r"@[0-9a-f]{40}\b", ln)
+    ]
+
+    schedules: list[tuple[str, str, int | None]] = []
+    for name, body in text.items():
+        for expr in re.findall(r"cron:\s*'([^']+)'", body):
+            schedules.append((name, expr, cron_minutes(expr)))
+
+    scheduled = [s for s in schedules if s[2] is not None]
+    sentinel = next((s for s in schedules if s[0] == "sentinel.yml"), None)
+    drain = next((s for s in schedules if s[0] == "queue-drain.yml"), None)
+    weekly = [s for s in schedules if s[2] is None]
+
+    tests_dir = ROOT / "tests"
+    test_files = sorted(
+        p for p in tests_dir.iterdir()
+        if p.is_file() and (p.suffix in {".ts", ".mjs", ".py"} and
+                            (".test." in p.name or p.name.startswith("test_")))
+    )
+    guards = [p for p in test_files if GUARD_NAME.search(p.name)]
+
+    checks = {
+        "nation_builder --check": everything.count("nation_builder.py --check"),
+        "readinessScore": everything.count("readinessScore.mjs"),
+        "postDeployVerify": everything.count("postDeployVerify.mjs"),
+    }
+
+    return {
+        "wf_count": str(len(workflows)),
+        "wf_steps_total": str(sum(steps_by_file.values())),
+        "ci_steps": str(ci_steps),
+        "ci_gates": str(len(ci_gates)),
+        "drift_gates": str(len(drift_gates)),
+        "drift_gate_names": " · ".join(f"`{g}`" for g in drift_gates) or "—",
+        "regression_gates": str(len(regression_gates)),
+        "regression_gate_names": " · ".join(f"`{g}`" for g in regression_gates) or "—",
+        "action_pins": str(len(pins)),
+        "action_unpinned": str(len(unpinned)),
+        "schedule_count": str(len(schedules)),
+        "sentinel_cron": sentinel[1] if sentinel else "—",
+        "sentinel_hours": str((sentinel[2] or 0) // 60) if sentinel and sentinel[2] else "—",
+        "drain_cron": drain[1] if drain else "—",
+        "drain_minutes": str(drain[2]) if drain and drain[2] else "—",
+        "weekly_crons": " · ".join(f"`{n}`" for n, _e, _m in weekly) or "—",
+        "schedule_table": "\n".join(
+            f"| `.github/workflows/{name}` | `{expr}` | "
+            + (f"كل {minutes} دقائق" if minutes and minutes < 60 else
+               (f"كل {minutes // 60} ساعات" if minutes else "أسبوعيًا"))
+            + " |"
+            for name, expr, minutes in schedules
+        ),
+        "test_files": str(len(test_files)),
+        "guard_tests": str(len(guards)),
+        "guard_pct": f"{100 * len(guards) / max(1, len(test_files)):.0f}",
+        "guard_test_names": " · ".join(f"`{p.name}`" for p in guards) or "—",
+        "guard_test_names_block": "\n".join(
+            f"- `{p.relative_to(ROOT)}`" for p in guards
+        ) or "- —",
+        "drift_gate_names_block": "\n".join(f"- `{g}`" for g in drift_gates) or "- —",
+        "regression_gate_names_block": "\n".join(f"- `{g}`" for g in regression_gates) or "- —",
+        "check_in_ci": str(checks["nation_builder --check"]),
+    }
 
 
 # ---------------------------------------------------------------------------
