@@ -30,13 +30,13 @@ Stack: **Next.js 16.5 (Turbopack) · React 19.3 · TypeScript 6.0 (strict) · Ta
 
 | | Signal | Measured | Evidence |
 |---|---|---|---|
-| ✅ | اختبارات معلنة (ثابتة بلا حلقات) | 1141 / 250 | `95 ملفات في tests/` |
+| ✅ | اختبارات معلنة (ثابتة بلا حلقات) | 1142 / 250 | `95 ملفات في tests/` |
 | ✅ | مسارات API محمية بـ requireUser | 100% | `29/29 مسار (+6 سطح مصادقة مستثنى صراحةً)` |
 | ✅ | بوابات CI مفعّلة | 9 / 9 | `.github/workflows/ci.yml` |
 | ✅ | actions مثبّتة بـ SHA | 100% | `17/17 مرجع في 7 ملف` |
 | ✅ | موصّلات بعقد status موحّد | 5 / 5 | `src/app/api/connectors/*/status/route.ts` |
 | ✅ | حدود موثقة صراحة | 3 / 1 | `docs/real-verification-2026-12-05.md §9` |
-| ✅ | مستندات + SECURITY + CONTRIBUTING | 42 / 10 | `docs/*.md + SECURITY.md + CONTRIBUTING.md` |
+| ✅ | مستندات + SECURITY + CONTRIBUTING | 43 / 10 | `docs/*.md + SECURITY.md + CONTRIBUTING.md` |
 | ✅ | مكوّنات تحمل وسوم صدق صريحة | 3 / 1 | `src/components/*.tsx` |
 
 > Counts declared tests and file-level discipline only. `npm test` remains the source of truth for passing tests (see CI).
@@ -181,7 +181,7 @@ npm run build        # بناء إنتاجي (Next 16 Turbopack)
 npm run start        # تشغيل البناء الإنتاجي
 npm run lint         # ESLint 10 flat config + قواعد React 19
 npm run typecheck    # tsc --noEmit (TypeScript 6.0)
-npm test             # Vitest 5.1 — 1141 اختباراً في 95 ملفاً (تشمل PGlite لترحيلات Postgres والـ RPC الذرية)
+npm test             # Vitest 5.1 — 1142 اختباراً في 95 ملفاً (تشمل PGlite لترحيلات Postgres والـ RPC الذرية)
                      # الحالات المنفَّذة فعلياً 1132 لأن `.each` يُعدّ كل حالة على حدة
                      # الرقمان ليسا تناقضاً: الأول عدد التصريحات الثابتة في الشجرة
                      # (`it(`/`test(` بلا حلقات) ويقرأه tools/readinessScore.mjs،
@@ -195,6 +195,7 @@ npm run test:postgres # اختياري: عزل Postgres حقيقي محلي (POS
 npm run proof:retry   # دليل واحد قابل للمشاركة: إعادة محاولة بعد ضياع الرد ⇒ لا كتابة ثانية (docs/evidence/retry-proof.json)
 npm run eval:agent    # تقييم حتمي لمخرجات الوكيل: 24 مهمة · 580 تحقّقًا · بلا شبكة (docs/evidence/agent-eval.json)
 npm run verify:python # مسح بايثون الثابت والأمني السريع (بلا اعتماديات، قراءة فقط)
+npm run deploy:plan   # وكيل نشر Vercel الحتمي ببايثون القياسية (plan/status/deploy): docs/DEPLOYMENT-AGENT-AR.md
 npm run probe:layers  # قياس طبقات الفهم الحتمية (L1–L5) على نص عربي حقيقي: docs/AI-COMPREHENSION-LAYERS-AR.md
 npm run probe:semantic # قياس عتبة الكاش الدلالي 0.92 على 42 زوجاً: docs/SEMANTIC-CACHE-THRESHOLD-AR.md
 python3 tools/verify_real.py  # سحر بايثون (v2): تحقق شامل + مسح أمني + --probe-local (صفر نجاح صامت)

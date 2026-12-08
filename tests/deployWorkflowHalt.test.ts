@@ -462,4 +462,35 @@ describe('مفتاح إيقاف مسار الدمج — تنفيذ فعلي لل
     expect(halt).toBeGreaterThan(0);
     expect(deploy).toBeGreaterThan(halt);
   });
+
+  it('خطوتا وكيل بايثون (plan + deploy) مشروطتان ببوّابتَي المصدر والإيقاف وبلا حقن أسرار في run:', () => {
+    const src = readFileSync(WORKFLOW, 'utf8');
+    const lines = src.split('\n');
+    const at = (n: string) => lines.findIndex((l) => l.includes(n));
+    const halt = at('id: halt');
+    const plan = at('id: agent_plan');
+    const deploy = at('id: deploy');
+    const pyAgent = at('id: py_agent');
+    expect(plan).toBeGreaterThan(halt);
+    expect(deploy).toBeGreaterThan(plan);
+    expect(pyAgent).toBeGreaterThan(deploy);
+
+    const gateAfter = (idx: number) => {
+      for (let i = idx; i < Math.min(idx + 8, lines.length); i += 1) {
+        if (/^\s+if: /.test(lines[i])) return lines[i].trim();
+      }
+      return '';
+    };
+    const expectedGate = "if: steps.source.outputs.allowed == 'true' && steps.halt.outputs.halted != 'true'";
+    expect(gateAfter(plan)).toBe(expectedGate);
+    expect(gateAfter(pyAgent)).toBe(expectedGate);
+
+    // لا أسرار تمرَّر في خطوة المعاينة (plan)، وكل الأسرار في py_agent تمرّ عبر env: فقط.
+    const planBlock = lines.slice(plan, deploy).join('\n');
+    expect(planBlock).not.toContain('secrets.');
+    const pyRun = stepScript('py_agent');
+    expect(pyRun).not.toContain('${{');
+    expect(pyRun).toContain('python3 tools/vercel_deploy_agent.py deploy');
+    expect(pyRun).toContain('--notify');
+  });
 });
