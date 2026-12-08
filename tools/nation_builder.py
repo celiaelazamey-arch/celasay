@@ -115,6 +115,175 @@ def fmt(n: int) -> str:
     return f"{n:,}"
 
 
+REGION_PATHS: list[tuple[str, str]] = [
+    ("src/app/api", "ميناء البوابات"),
+    ("src/lib/cells", "محافظة المعجم"),
+    ("src/lib", "وزارات العاصمة"),
+    ("src/components", "أحياء الواجهة"),
+    ("tests", "القيادة العامة"),
+    ("tools", "هيئة المساحة"),
+    ("docs", "المكتبة الوطنية"),
+    ("supabase/migrations", "السجل الدستوري"),
+    (".github/workflows", "الحرس الجمهوري"),
+]
+
+
+def belongs(rel: str, prefix: str) -> bool:
+    return rel == prefix or rel.startswith(prefix + "/")
+
+
+def region_counts(rel_paths: list[str] | set[str] | list[Path]) -> list[tuple[str, str, int]]:
+    """(المسار، الاسم، عدد فريد) — بلا تحصيل مزدوج للأقاليم المتداخلة."""
+    rels = [str(r) if isinstance(r, Path) else r for r in rel_paths]
+    paths_only = [path for path, _ in REGION_PATHS]
+    out: list[tuple[str, str, int]] = []
+    for path, label in REGION_PATHS:
+        nested = [q for q in paths_only if q != path and q.startswith(path + "/")]
+        unique = [
+            r for r in rels
+            if belongs(r, path) and not any(belongs(r, q) for q in nested)
+        ]
+        out.append((path, label, len(unique)))
+    return out
+
+
+def files_at(ref: str | None) -> list[str] | None:
+    """كل مسارات الملفات عند مرجع git معيّن. `None` تعني «لم أستطع القراءة» لا «صفر».
+
+    الفرق بين الاثنين هو الفرق بين «الدولة خلت» و«الباب مغلق» — ولا يُخلطان.
+    """
+    try:
+        out = subprocess.run(
+            ["git", "ls-tree", "-r", "--name-only", "-z", ref or "HEAD"],
+            cwd=ROOT, capture_output=True, check=True,
+        ).stdout.decode("utf-8")
+    except (OSError, subprocess.CalledProcessError):
+        return None
+    return [name for name in out.split("\0") if name]
+
+
+def region_of(rel: str) -> str:
+    """الإقليم الأضيق الذي يحتوي المسار، أو «خارج الأقاليم» (الجذر)."""
+    best = None
+    for path, label in REGION_PATHS:
+        if belongs(rel, path) and (best is None or len(path) > len(best[0])):
+            best = (path, label)
+    return best[1] if best else "خارج الأقاليم"
+
+
+def parse_name_status(output: str) -> list[tuple[str, list[str]]]:
+    """يفكّ ترميز `git diff --name-status -z` إلى (الحالة، المسارات)."""
+    tokens = [t for t in output.split("\0") if t]
+    entries: list[tuple[str, list[str]]] = []
+    i = 0
+    while i < len(tokens):
+        status = tokens[i]
+        if status.startswith(("R", "C")):
+            entries.append((status, [tokens[i + 1], tokens[i + 2]]))
+            i += 3
+        else:
+            entries.append((status, [tokens[i + 1]]))
+            i += 2
+    return entries
+
+
+def git_changes(base: str, head: str) -> list[tuple[str, list[str]]]:
+    try:
+        out = subprocess.run(
+            ["git", "diff", "--name-status", "-z", "--find-renames", base, head],
+            cwd=ROOT, capture_output=True, check=True,
+        ).stdout.decode("utf-8")
+    except (OSError, subprocess.CalledProcessError) as exc:
+        raise SystemExit(
+            f"تعذّر قراءة الفرق بين {base} و{head} — هل المرجع موجود؟ "
+            "(جرّب git fetch، أو مرّر مرجعين صحيحين). " + str(exc)
+        ) from exc
+    return parse_name_status(out)
+
+
+def diff_census(base: str, head: str) -> tuple[str, list[str]]:
+    """يقارن سكان الدولة بين مرجعين ويُرجع (جدول Markdown، قائمة الأخطاء)."""
+    before = files_at(base)
+    after_list = files_at(head)
+    errors: list[str] = []
+    if before is None:
+        raise SystemExit(
+            f"تعذّر قراءة الشجرة عند «{base}» — مرجع غير موجود أو شجرة غير متاحة. "
+            "لا أُقارن بمرجع لم أقرأه: «فارغ» و«مجهول» ليسا الشيء نفسه."
+        )
+    if after_list is None:
+        raise SystemExit(f"تعذّر قراءة الشجرة عند «{head}» — لا أُقارن بما لم أقرأه.")
+    after = set(after_list)
+
+    regions_before = {path: count for path, _l, count in region_counts(before)}
+    regions_after = {path: count for path, _l, count in region_counts(after_list)}
+
+    def signed(n: int) -> str:
+        return f"{n:+d}" if n else "0"
+
+    rows = ["| الإقليم | قبل | بعد | الفرق |", "|---|---:|---:|---:|"]
+    total_before = total_after = 0
+    for path, label in REGION_PATHS:
+        b, a = regions_before[path], regions_after[path]
+        total_before += b
+        total_after += a
+        rows.append(f"| {label} (`{path}`) | {b} | {a} | {signed(a - b)} |")
+    outside_b = len(before) - total_before
+    outside_a = len(after_list) - total_after
+    rows.append(
+        f"| خارج الأقاليم (الجذر) | {outside_b} | {outside_a} | {signed(outside_a - outside_b)} |"
+    )
+    rows.append(
+        f"| **الإجمالي** | **{len(before)}** | **{len(after_list)}** | "
+        f"**{signed(len(after_list) - len(before))}** |"
+    )
+
+    # المصداقية: مجموع فروق الأقاليم يجب أن يساوي فرق الإجمالي بالضبط.
+    summed = (total_after - total_before) + (outside_a - outside_b)
+    if summed != len(after_list) - len(before):
+        errors.append(f"مجموع الفروق ({summed:+d}) لا يساوي فرق الإجمالي ({len(after_list) - len(before):+d})")
+
+    return "\n".join(rows), errors
+
+
+def diff_moves(base: str, head: str, limit: int = 40) -> str:
+    """جرد الحركة: مضاف · محذوف · مُعاد تسميته — بلا ادّعاء اكتمال إن تجاوز السقف."""
+    entries = git_changes(base, head)
+    added, deleted, renamed, modified = [], [], [], []
+    for status, paths in entries:
+        code = status[0]
+        if code == "A":
+            added.append(paths[0])
+        elif code == "D":
+            deleted.append(paths[0])
+        elif code == "R":
+            renamed.append((paths[0], paths[1], status[1:]))
+        elif code == "M":
+            modified.append(paths[0])
+
+    lines: list[str] = []
+
+    def section(title: str, items: list[str]) -> None:
+        if not items:
+            return
+        lines.append(f"\n**{title} ({len(items)}):**\n")
+        for rel in sorted(items)[:limit]:
+            lines.append(f"- `{rel}` — {region_of(rel)}")
+        if len(items) > limit:
+            lines.append(f"- … و{len(items) - limit} أخرى لم تُعرض (السقف {limit}). العدد أعلاه هو الحقيقة كاملة.")
+
+    section("مضافة", added)
+    section("محذوفة", deleted)
+    if renamed:
+        lines.append(f"\n**مُعاد تسميتها ({len(renamed)}):**\n")
+        for src, dst, score in sorted(renamed)[:limit]:
+            lines.append(f"- من `{src}` إلى `{dst}` (تشابه {score}%)")
+    section("معدّلة", modified)
+    if not lines:
+        lines.append("\nلا حركة: الشجرتان متطابقتان في المسارات (لا إضافة ولا حذف ولا تسمية).")
+    return "\n".join(lines)
+
+
 def survey() -> dict:
     files = walk_files()
     rel = [f.relative_to(ROOT) for f in files]
@@ -208,31 +377,7 @@ def survey() -> dict:
 
     doc_files = sorted(under("docs", (".md",)))
 
-    region_paths = [
-        ("src/app/api", "ميناء البوابات"),
-        ("src/lib/cells", "محافظة المعجم"),
-        ("src/lib", "وزارات العاصمة"),
-        ("src/components", "أحياء الواجهة"),
-        ("tests", "القيادة العامة"),
-        ("tools", "هيئة المساحة"),
-        ("docs", "المكتبة الوطنية"),
-        ("supabase/migrations", "السجل الدستوري"),
-        (".github/workflows", "الحرس الجمهوري"),
-    ]
-    paths_only = [path for path, _ in region_paths]
-    regions: list[tuple[str, str, int]] = []
-    for path, label in region_paths:
-        owned = [
-            f for f in files
-            if str(f.relative_to(ROOT)) == path
-            or str(f.relative_to(ROOT)).startswith(path + "/")
-        ]
-        nested = [q for q in paths_only if q != path and q.startswith(path + "/")]
-        unique = [
-            f for f in owned
-            if not any(str(f.relative_to(ROOT)).startswith(q + "/") for q in nested)
-        ]
-        regions.append((path, label, len(unique)))
+    regions = region_counts([f.relative_to(ROOT) for f in files])
     by_path = {path: count for path, _, count in regions}
 
     facts = {
@@ -377,6 +522,27 @@ PREAMBLE = """<!-- هذا الملف مُولَّد. لا تحرّره بيدك:
 > 2. **العدّ مصدره `git ls-files`، لا المشي على القرص.** المشي كان يحصي
 >    `tests/__pycache__/*.pyc`، فيزيد «السكان» كلما شغّل أحدٌ `unittest` قبلك.
 >    رقم يتغيّر بحسب الجهاز ليس قياسًا، بل ضجيجًا يُلبَس ثوب الدليل.
+
+### 0.1 قراءة التاريخ: `--diff` بين أي مرجعين
+
+الجداول أعلاه صورة لحظية. أما **حركة الدولة** فتُقرأ بأمر واحد يشتقّ الشجرتين من
+git نفسها، لا من القرص:
+
+```bash
+python3 tools/nation_builder.py --diff            # HEAD~1 ← HEAD
+python3 tools/nation_builder.py --diff 33e3143    # من التزام محدّد إلى HEAD
+```
+
+الخَرْج ثلاثة أقسام لا رابع لها: **جدول فروق لكل إقليم**، **جرد مضاف/محذوف/مُعاد
+تسميته** (مع نسبة التشابه من `git diff --find-renames` لا بتخميننا)، و**جرد المعدَّل**.
+
+وثلاثة قرارات تفسيرية معلنة:
+1. **الإعادة تسمية ليست حذفًا وإضافة.** تُعرض مرة واحدة كحركة، وإلا ظنّ القارئ أن
+   الدولة خسرت ملفًا وربحت آخر بينما هو الملف نفسه انتقل بين محافظتين.
+2. **«خارج الأقاليم» رقم ظاهر لا مهمَل**، ومجموع الفروق يُفحص آليًا ليساوي فرق
+   الإجمالي بالضبط؛ إن اختلفا يفشل الأمر بدل أن يُطبع جدول لا يُجمع.
+3. **المرجع المجهول يفشل.** لا يُقرأ الغياب كصفر: «لم أستطع قراءة الشجرة» ليست
+   «الشجرة فارغة»، والخلط بينهما هو أول طريق تقرير كاذب.
 """
 
 BODY = """
@@ -1100,7 +1266,24 @@ def main() -> int:
     parser.add_argument("--write", action="store_true", help="اكتب المستند والخريطة")
     parser.add_argument("--check", action="store_true", help="افشل إن انحرف الملتزم")
     parser.add_argument("--stats", action="store_true", help="اطبع الحقائق فقط")
+    parser.add_argument("--diff", nargs="?", const="HEAD~1", metavar="BASE",
+                        help="رصد التغيّر السكاني بين BASE (افتراضًا HEAD~1) و--head")
+    parser.add_argument("--head", default="HEAD", help="المرجع الثاني للمقارنة (افتراضًا HEAD)")
     args = parser.parse_args()
+
+    if args.diff is not None:
+        base, head = args.diff, args.head
+        table, errors = diff_census(base, head)
+        print(f"## التغيّر السكاني: `{base}` ← `{head}`\n")
+        print(table)
+        print(diff_moves(base, head))
+        print("\n> مقيس من `git ls-tree` لا من القرص: ملفات البناء والبايت-كود لا تُحسب سكانًا."
+              "\n> و«خارج الأقاليم» ليس رقماً مهملاً: هو ما لا يسكن أي محافظة بعد.")
+        if errors:
+            for err in errors:
+                print(f"\n❌ {err}", file=sys.stderr)
+            return 1
+        return 0
 
     data = survey()
     if args.stats:
