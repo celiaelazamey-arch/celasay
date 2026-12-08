@@ -86,7 +86,10 @@ afterEach(() => {
 });
 
 describe('T1 — النشر الإنتاجي يُرفض افتراضيًا بلا موافقة', () => {
-  it('طلب deploy بتوكن المستخدم وحده ⟵ 403 ولا استدعاء نشر إطلاقًا', async () => {
+  it('مشرف يطلب deploy بلا confirm ⟵ 403 approval-required، صفر نشر', async () => {
+    // مشرف مقصود: كي يقيس الاختبار **الموافقة** لا التفويض. لو كان مستخدماً
+    // عادياً لسقط على شرط التصريح أولاً وظنّنا أن الموافقة هي التي رفضت.
+    vi.stubEnv('ADMIN_USER_IDS', TEST_USER.id);
     const { sent } = stubUpstream();
 
     const res = await vercelPost(request({ action: 'deploy', token: 'user-vercel-token' }, TEST_ACCESS_TOKEN, 't1-no-confirm'));
@@ -104,7 +107,8 @@ describe('T1 — النشر الإنتاجي يُرفض افتراضيًا بل�
     expect(res.status).toBe(200);
   });
 
-  it('الموافقة بقيمة غير صريحة لا تكفي', async () => {
+  it('الموافقة بقيمة غير صريحة لا تكفي (كمشرف)', async () => {
+    vi.stubEnv('ADMIN_USER_IDS', TEST_USER.id);
     const { sent } = stubUpstream();
     for (const bad of [true, 'yes', '1', 1, {}, 'approve']) {
       const res = await vercelPost(
@@ -115,13 +119,63 @@ describe('T1 — النشر الإنتاجي يُرفض افتراضيًا بل�
     expect(deployRequests(sent)).toHaveLength(0);
   });
 
-  it('الموافقة النصية الصريحة وحدها تسمح بالنشر', async () => {
+  it('مشرف + الموافقة الصريحة ⟵ يُنشر', async () => {
+    vi.stubEnv('ADMIN_USER_IDS', TEST_USER.id);
     const { sent } = stubUpstream();
     const res = await vercelPost(
       request({ action: 'deploy', token: 'user-vercel-token', confirm: 'deploy-to-production' }, TEST_ACCESS_TOKEN, 't1-good')
     );
     expect(res.status).not.toBe(403);
     expect(deployRequests(sent)).toHaveLength(1);
+  });
+});
+
+describe('T3 — السيناريو الأصلي: مستخدم مسجَّل عادي بتوكنه الخاص', () => {
+  /**
+   * هذا هو العيب كما وقع، لا كما لخّصته.
+   *
+   * `confirm` قيمة ثابتة يستطيع أي مستدعٍ إرسالها، فهي **بوابة شكلية** لا
+   * موافقة بشرية موثّقة. والاختبارات السابقة قاست غياب تسجيل الدخول وحالة
+   * توكن الخادم — لا الحالة التي وُلد منها العيب: مستخدم عادي بتوكنه.
+   */
+  it('مستخدم مسجَّل عادي + توكنه الخاص + confirm ⟵ يُرفض (التفويض لا النص)', async () => {
+    vi.stubEnv('ADMIN_USER_IDS', ''); // ليس مشرفاً
+    const { sent } = stubUpstream();
+    const res = await vercelPost(
+      request(
+        { action: 'deploy', token: 'ordinary-user-own-token', confirm: 'deploy-to-production' },
+        TEST_ACCESS_TOKEN,
+        't3-ordinary'
+      )
+    );
+    expect(res.status).toBe(403);
+    const data = await res.json();
+    // الرفض سببه **الهوية** لا غياب نص: القيمة الصحيحة أُرسلت ومع ذلك رُفض.
+    expect(data.error).toBe('forbidden');
+    expect(deployRequests(sent)).toHaveLength(0);
+  });
+
+  it('المشرف + توكنه الخاص + confirm ⟵ يُنشر (التفويض يمرّ)', async () => {
+    vi.stubEnv('ADMIN_USER_IDS', TEST_USER.id);
+    const { sent } = stubUpstream();
+    const res = await vercelPost(
+      request(
+        { action: 'deploy', token: 'admin-own-token', confirm: 'deploy-to-production' },
+        TEST_ACCESS_TOKEN,
+        't3-admin-own-token'
+      )
+    );
+    expect(res.status).not.toBe(403);
+    expect(deployRequests(sent)).toHaveLength(1);
+  });
+
+  it('مستخدم عادي يستطيع status بتوكنه — التقييد على النشر لا على القراءة', async () => {
+    vi.stubEnv('ADMIN_USER_IDS', '');
+    stubUpstream();
+    const res = await vercelPost(
+      request({ action: 'status', token: 'ordinary-user-own-token' }, TEST_ACCESS_TOKEN, 't3-status')
+    );
+    expect(res.status).toBe(200);
   });
 });
 
@@ -135,7 +189,7 @@ describe('T2 — الموافقة مرتبطة بهوية مخوّلة ومحد�
     expect(deployRequests(sent)).toHaveLength(0);
   });
 
-  it('توكن الخادم يبقى admin-only كما كان — الموافقة لا تتجاوز ذلك', async () => {
+  it('مستخدم غير مشرف لا ينشر حتى بتوكن الخادم — التفويض يسبق كل شيء', async () => {
     vi.stubEnv('VERCEL_TOKEN', 'server-vercel-token');
     vi.stubEnv('ADMIN_USER_IDS', '');
     const { sent } = stubUpstream();
