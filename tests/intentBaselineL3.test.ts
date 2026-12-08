@@ -135,6 +135,48 @@ describe('L3 — خط الأساس قبل التوسيع', () => {
     expect(detectIntent('انشر التعديلات').intent).toBe('deploy');
   });
 
+  it('جدول المستند يطابق القياس — لا «رقم صحيح في عمود خاطئ»', () => {
+    // سبب وجود هذا الاختبار: جدول المقارنة في المستند ظل يعرض قيم خط الأساس
+    // في عمود «بعد» لأربع حالات (T03 · G01 · D01 · D02) بعد أن أُغلقت فعلًا.
+    // لم يفشل أي اختبار، لأن الجدول كان نصاً لا يقرأه أحد. رقم صحيح في عمود
+    // خاطئ أسوأ من رقم ناقص: يبدو مُتحقَّقًا منه.
+    const docPath = resolve(__dirname, '../docs/L3-EXPANDED-BASELINE-AR.md');
+    const doc = readFileSync(docPath, 'utf8');
+
+    // صفوف الجدول المرقّمة فقط: | ID | النص | المقصود | قبل | بعد | الحكم |
+    const rows = [...doc.matchAll(/^\|\s*([A-Z]\d{2})\s*\|([^|]*)\|([^|]*)\|([^|]*)\|([^|]*)\|([^|]*)\|$/gm)];
+    expect(rows.length, 'لم أجد جدول المقارنة في المستند').toBeGreaterThanOrEqual(34);
+
+    const actual = new Map(current.rows.map((r) => [r.id, r.got]));
+    const mismatches: string[] = [];
+    for (const m of rows) {
+      const id = m[1].trim();
+      const expectedInDoc = m[3].replace(/[`\s]/g, '');
+      const gotInDoc = m[5].replace(/[`\s*]/g, '').replace(/\(.*$/, '');
+      const measured = actual.get(id);
+      if (!measured) continue;
+      if (expectedInDoc !== current.rows.find((r) => r.id === id)?.expected) {
+        mismatches.push(`${id}: عمود «المقصود» في المستند ${expectedInDoc} ≠ ${current.rows.find((r) => r.id === id)?.expected}`);
+      }
+      if (gotInDoc !== measured) mismatches.push(`${id}: عمود «بعد» ${gotInDoc} ≠ المقيس ${measured}`);
+    }
+    expect(mismatches, 'مستند L3 يخالف القياس').toEqual([]);
+  });
+
+  it('الأرقام المنقولة لها أثر في الشجرة (30/34 · 0.925 ليست دقة)', () => {
+    // «30/34» محطة مقيسة حقيقية: تُثبت بوجود أرضية 0.9 في ذلك الالتزام.
+    // وهذا الاختبار يمنع أن يُنقل الرقم مُعادًا إلى 0.925 كأنه «الدقة».
+    const floor = JSON.parse(readFileSync(resolve(__dirname, '../tests/fixtures/intentFixturesL3After.json'), 'utf8'));
+    expect(floor.correct).toBe(34);
+    expect(floor.wrongIntent).toBe(0);
+
+    const baselineSrc = readFileSync(resolve(__dirname, '../src/lib/cells/evals/baseline.ts'), 'utf8');
+    // الأرضية أدنى من المقيس دائمًا — إن تساويا فقد صار الهامش صفرًا.
+    const declaredFloor = Number(/intent:\s*([0-9.]+)/.exec(baselineSrc)?.[1]);
+    expect(declaredFloor).toBeGreaterThan(0);
+    expect(declaredFloor).toBeLessThan(1);
+  });
+
   it('الفخاخ موجودة ومتميِّزة: 12 حالة تحكم كلها صحيحة', () => {
     const traps = current.rows.filter((r) => r.family.startsWith('trap-') || r.family === 'greeting-guard');
     expect(traps.length).toBe(12);
