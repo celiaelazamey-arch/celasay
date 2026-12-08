@@ -80,6 +80,10 @@ as $$
   where collected_at >= date_trunc('day', now() at time zone 'utc');
 $$;
 
+-- نفس القاعدة: بلا هذا السطر يبقى EXECUTE ممنوحاً لكل مستخدم عبر PUBLIC.
+revoke all on function public.semantic_probe_rows_today() from public, anon, authenticated;
+grant execute on function public.semantic_probe_rows_today() to service_role;
+
 -- 5) عرض المؤشرات — كل ما يحتاجه تقرير 24 ساعة، بلا لمس النصوص -----------------
 -- المنطق في SQL لا في TypeScript: التجميع يجب أن يكون قابلاً للتحقق من psql.
 create or replace view public.semantic_probe_daily as
@@ -136,8 +140,40 @@ begin
 end;
 $$;
 
-revoke all on function public.purge_semantic_probe_samples(int) from anon, authenticated;
+-- `from anon, authenticated` وحدها لا تكفي: PostgreSQL يمنح EXECUTE لـ PUBLIC
+-- تلقائياً عند إنشاء الدالة، و`anon` يرث من PUBLIC. القياس الحي بعد التطبيق
+-- (2026-12-07) أثبت ذلك: `has_function_privilege('anon', ...)` = true.
+revoke all on function public.purge_semantic_probe_samples(int) from public, anon, authenticated;
 grant execute on function public.purge_semantic_probe_samples(int) to service_role;
+
+-- 6.5) الجدولة — نفس الترحيلة، محروسة، لأن «غير مجدول» ليس احتفاظاً -------------
+--    ملاحظة صدق: مهمة `celasay-retention-daily` أُنشئت يدوياً على المشروع الحي
+--    ولم تكن معلنة في المستودع. هذا القسم يجعل كل جدولة معلنة ومتكررة بأمانة.
+--    `cron.schedule` يرفض الاسم المكرر، فهو `if not exists` بطبيعته.
+do $$
+begin
+  if exists (select 1 from pg_extension where extname = 'pg_cron') then
+    perform cron.schedule(
+      'celasay-retention-daily',
+      '15 3 * * *',
+      'select public.purge_expired_data();'
+    );
+    -- جدولة تنظيف العينات بعد 30 يوماً (03:45 UTC، بعد مهمة الاحتفاظ العامة).
+    perform cron.schedule(
+      'celasay-semantic-probe-purge',
+      '45 3 * * *',
+      'select public.purge_semantic_probe_samples(30);'
+    );
+  else
+    raise notice 'pg_cron unavailable — retention jobs must be scheduled by the owner';
+  end if;
+exception
+  when others then
+    -- Extensions/plan differences must not block the data-protection migration:
+    -- the table and the function exist either way; only the timer is missing.
+    raise warning 'cron scheduling skipped: %', sqlerrm;
+end;
+$$;
 
 -- 7) الحذف الكامل (GDPR) — بلا إعادة تعريف purge_user_data --------------------
 --    الترحيلات السابقة تعرّفه بالفعل (آخرها 20261211000000_offline_queue.sql).

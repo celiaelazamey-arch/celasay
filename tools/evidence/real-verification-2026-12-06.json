@@ -154,13 +154,13 @@
       "realtime": "ACTIVE_HEALTHY",
       "storage": "ACTIVE_HEALTHY"
     },
-    "applied_repo_migrations": 12,
-    "applied_repo_migrations_observed_at": "2026-12-07؛ طُبّق الترحيلان 20261210000000_response_cache.sql و20261211000000_offline_queue.sql على المشروع الحي، وسُجّل الإصداران في supabase_migrations.schema_migrations، وتحقّقت الصلاحيات حيًا (RLS مفعّل، صفر سياسات، صفر منح لـ anon/authenticated، صفر دوال SECURITY DEFINER).",
+    "applied_repo_migrations": 14,
+    "applied_repo_migrations_observed_at": "2026-12-07 (تحديث حي): طُبّق 20261212000000_semantic_probe_samples.sql و20261213000000_function_public_execute.sql على المشروع الحي. القياس الحي كشف أن default privileges على public تمنح anon/authenticated EXECUTE على كل دالة جديدة، فبقيت semantic_probe_rows_today وmatch_response_cache مفتوحتين رغم السحب النصي؛ أُغلقتا بـ revoke من public, anon, authenticated، والقياس بعدهما: anon_exec=false وauth_exec=false وsvc_exec=true على الدوال الثلاث. كما جُدولت مهام pg_cron اثنتان.",
     "latest_migration": {
-      "version": "20261211000000",
-      "name": "offline_queue",
+      "version": "20261213000000",
+      "name": "function_public_execute",
       "applied_on": "2026-12-07",
-      "source_file": "supabase/migrations/20261211000000_offline_queue.sql"
+      "source_file": "supabase/migrations/20261213000000_function_public_execute.sql"
     },
     "tables": [
       {
@@ -182,6 +182,13 @@
         "name": "response_cache",
         "rls_enabled": true,
         "policies": 0
+      },
+      {
+        "name": "semantic_probe_samples",
+        "rls_enabled": true,
+        "policies": 0,
+        "columns_with_free_text": 0,
+        "note": "لا user_id ولا prompt_text؛ العمود النصي الوحيد language بقائمة مغلقة"
       },
       {
         "name": "session_op_idempotency",
@@ -227,10 +234,12 @@
         "nargs": 4,
         "security_definer": false,
         "search_path": "pg_catalog, public",
-        "anon_exec": true,
-        "auth_exec": true,
+        "anon_exec": false,
+        "auth_exec": false,
         "public_exec": false,
-        "service_exec": true
+        "service_exec": true,
+        "svc_exec": true,
+        "verified_live_at": "2026-12-07"
       },
       {
         "name": "claim_offline_jobs",
@@ -255,26 +264,26 @@
       {
         "name": "semantic_probe_rows_today",
         "nargs": 0,
-        "status": "ملتزمة في الشجرة، غير مطبّقة حياً بعد",
         "security_definer": false,
         "search_path": "pg_catalog, public",
         "anon_exec": false,
         "auth_exec": false,
         "public_exec": false,
         "service_exec": null,
-        "service_exec_note": "المنح يحدث داخل الترحيل عند التطبيق؛ لم يُطبَّق حياً بعد فلا قياس حيّ لـ service_role."
+        "svc_exec": true,
+        "verified_live_at": "2026-12-07"
       },
       {
         "name": "purge_semantic_probe_samples",
         "nargs": 1,
-        "status": "ملتزمة في الشجرة، غير مطبّقة حياً بعد",
         "security_definer": false,
         "search_path": "pg_catalog, public",
         "anon_exec": false,
         "auth_exec": false,
         "public_exec": false,
         "service_exec": null,
-        "service_exec_note": "غير مطبّقة حياً؛ التنفيذ سيُمنح لـ service_role فقط في الترحيل 20261212000000."
+        "svc_exec": true,
+        "verified_live_at": "2026-12-07"
       }
     ],
     "anon_authenticated_table_or_seq_grants": 0,
@@ -312,9 +321,7 @@
       "response_cache": 0,
       "offline_agent_queue": 0
     },
-    "pending_repo_migrations": [
-      "20261212000000_semantic_probe_samples.sql"
-    ],
+    "pending_repo_migrations": [],
     "pending_repo_migrations_note": "مُحدَّث 2026-12-07 (مساءً): الترحيل الثالث عشر 20261212000000_semantic_probe_samples.sql (عينات قياس الكاش الدلالي: أرقام وبصمات فقط، بلا نصوص ولا معرّف مستخدم؛ RLS مفعّل وصفر سياسات؛ عرض semantic_probe_daily + دالة purge_semantic_probe_samples باحتفاظ 30 يوماً) **مُلتَزم في الشجرة ولم يُطبَّق على المشروع الحي بعد** — يحتاج تطبيقاً يدوياً من المالك عبر Supabase ثم تحديث هذا الملف. الجدول والفهارس والدالة والقيود والعرض مُختبرة على PGlite في tests/semanticProbeSql.test.ts. حتى التطبيق، العدّ الحيّ يبقى 12/13 على هذا البند وحده — وهذا ما يجب أن يظهر، لا أن يُخفى.",
     "retention_live": {
       "functions": [
@@ -363,7 +370,21 @@
         "idempotency": 0
       }
     },
-    "functions_note": "مُصحَّح حيًا 2026-12-07 (استعلام pg_proc.proacl): match_response_cache يحمل صلاحية EXECUTE للدورين anon وauthenticated (ACL يتضمن =X/postgres أي PUBLIC) خلافاً لما ادّعاه سجل سابق؛ سحبها يقتضي ترحيلاً جديداً. بقية الدوال (sync_owned_session, claim_offline_jobs, requeue_stale_offline_jobs, purge_user_data, purge_expired_data, purge_owner_data) بلا منح لـ anon/authenticated."
+    "functions_note": "مُصحَّح حيًا 2026-12-07 (استعلام pg_proc.proacl): match_response_cache يحمل صلاحية EXECUTE للدورين anon وauthenticated (ACL يتضمن =X/postgres أي PUBLIC) خلافاً لما ادّعاه سجل سابق؛ سحبها يقتضي ترحيلاً جديداً. بقية الدوال (sync_owned_session, claim_offline_jobs, requeue_stale_offline_jobs, purge_user_data, purge_expired_data, purge_owner_data) بلا منح لـ anon/authenticated.",
+    "pg_cron_jobs": [
+      {
+        "jobname": "celasay-retention-daily",
+        "schedule": "15 3 * * *",
+        "command": "select public.purge_expired_data();",
+        "active": true
+      },
+      {
+        "jobname": "celasay-semantic-probe-purge",
+        "schedule": "45 3 * * *",
+        "command": "select public.purge_semantic_probe_samples(30);",
+        "active": true
+      }
+    ]
   },
   "live_production_at_main_head": {
     "source": "Arena fetch_page GET https://celasay.vercel.app/api/health — خارج الصندوق (urllib داخل الصندوق محجوب بـTLS)",

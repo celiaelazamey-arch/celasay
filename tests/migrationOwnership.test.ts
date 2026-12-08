@@ -246,3 +246,54 @@ describe('كل دالة مشتركة تُعرَّف مرة واحدة كمالك
     }
   });
 });
+
+describe('كل دالة محميّة من anon/authenticated', () => {
+  /**
+   * الجذر (مقيس حياً 2026-12-07): Supabase يضع default privileges على مخطط
+   * public تمنح anon وauthenticated EXECUTE على كل دالة جديدة **صراحةً**.
+   * لذلك لا تحمل الدالة الجديدة مدخل PUBLIC، و`revoke ... from public` وحده
+   * لا يفعل شيئاً — وهو ما أبقى semantic_probe_rows_today مكشوفة.
+   * القاعدة الصحيحة: السحب من الأدوار الثلاثة معاً.
+   *
+   * الشرط هنا: كل دالة تُنشأ في الشجرة لها revoke يستهدف public وanon
+   * وauthenticated (في أي ملف) — لا «سطر revoke» عابر.
+   */
+  const THREE_ROLES = /\bpublic\b[\s\S]*\banon\b[\s\S]*\bauthenticated\b/;
+
+  function scan() {
+    const created = new Map<string, string[]>();
+    const revokedAll = new Set<string>();
+    const grantedToAnon: string[] = [];
+    for (const file of migrationFiles()) {
+      const sql = readFileSync(resolve(MIGRATIONS_DIR, file), 'utf8');
+      for (const m of sql.matchAll(/create\s+(?:or\s+)?replace\s+function\s+(public\.\w+)/gi)) {
+        const n = m[1].toLowerCase();
+        created.set(n, [...(created.get(n) ?? []), file]);
+      }
+      for (const m of sql.matchAll(/revoke\s+all\s+on\s+function\s+(public\.\w+)\s*\([^)]*\)\s+from\s+([^;]+);/gi)) {
+        if (THREE_ROLES.test(m[2].toLowerCase())) revokedAll.add(m[1].toLowerCase());
+      }
+      for (const m of sql.matchAll(/grant\s+execute\s+on\s+function\s+(public\.\w+)\s*\([^)]*\)\s+to\s+([^;]+);/gi)) {
+        if (/\b(anon|authenticated)\b/.test(m[2].toLowerCase())) grantedToAnon.push(m[1].toLowerCase());
+      }
+    }
+    return { created, revokedAll, grantedToAnon };
+  }
+
+  it('كل دالة مسحوبة من public و anon و authenticated', () => {
+    const { created, revokedAll } = scan();
+    const unguarded = [...created.keys()].filter((name) => !revokedAll.has(name)).sort();
+    // اسم هنا = زائر بلا تسجيل ينفّذ الدالة عبر PostgREST.
+    expect(unguarded).toEqual([]);
+  });
+
+  it('لا GRANT EXECUTE لـ anon أو authenticated في أي ترحيل', () => {
+    expect(scan().grantedToAnon).toEqual([]);
+  });
+
+  it('ترحيل الإصلاح يتحقق من نفسه ويفشل إن بقي منفذ', () => {
+    const sql = readFileSync(resolve(MIGRATIONS_DIR, '20261213000000_function_public_execute.sql'), 'utf8');
+    expect(sql).toMatch(/has_function_privilege\('anon', p\.oid, 'execute'\)/);
+    expect(sql).toMatch(/raise exception 'function execute still granted to anon\/authenticated/);
+  });
+});

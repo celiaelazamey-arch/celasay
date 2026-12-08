@@ -1,5 +1,6 @@
 import { PGlite } from '@electric-sql/pglite';
 import { readdirSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 /**
@@ -239,5 +240,30 @@ describe('purge_user_data — الحذف الكامل لا يترك العينا
     expect(sql).not.toMatch(/create\s+or\s+replace\s+function\s+public\.purge_user_data/i);
     // والوظيفة المعلنة صراحةً: طبقة الخدمة تُفرّغ العينات عند الحذف الكامل.
     expect(sql).toContain('تُفرَّغ عند أي طلب حذف كامل');
+  });
+});
+
+describe('الجدولة — معلنة في المستودع لا في ذاكرة المشغّل', () => {
+  const sql = readFileSync(
+    resolve(__dirname, '../supabase/migrations/20261212000000_semantic_probe_samples.sql'),
+    'utf8'
+  );
+
+  it('تجدول التنظيف اليومي للعينات على pg_cron بعد 30 يوماً', () => {
+    expect(sql).toContain('cron.schedule(');
+    expect(sql).toContain("'celasay-semantic-probe-purge'");
+    expect(sql).toContain('select public.purge_semantic_probe_samples(30);');
+  });
+
+  it('تعلن مهمة الاحتفاظ العامة التي كانت حيّة بلا إعلان', () => {
+    // كانت تعمل على المشروع الحي ولا وجود لها في الشجرة: هذا الفرق بين
+    // «يعمل الآن» و«قابل لإعادة البناء». أُعلنت في نفس الترحيل.
+    expect(sql).toContain("'celasay-retention-daily'");
+    expect(sql).toContain('select public.purge_expired_data();');
+  });
+
+  it('غياب pg_cron أو فشل الجدولة لا يُسقط حماية البيانات', () => {
+    expect(sql).toMatch(/if exists \(select 1 from pg_extension where extname = 'pg_cron'\)/);
+    expect(sql).toMatch(/raise warning 'cron scheduling skipped/);
   });
 });
