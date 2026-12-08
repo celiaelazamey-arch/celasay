@@ -160,6 +160,18 @@ Console أو تخطيط بصري من هذه البيئة سيكون تخمين�
 موجود)، وخلط `isMissingRelationResponse` لأخطاء الصلاحيات (`42501` لا يُطابق نمطها)،
 وقدم ذاكرة مخطّط PostgREST (`NOTIFY pgrst, 'reload schema'` لم يُغيّر الحالة).
 
+**الجذر المقيس (تشغيل Sentinel `48070222081`):** الإنتاج لا يتكلّم مع
+`yqzhogmtscoqejuxplv`. الـannotation تعيد
+`cache[schema-cache http=404 code=PGRST205 ref=fjvwin]` و`queue[... ref=fjvwin]`،
+وبغياب وسم `non-supabase` يثبت `supabaseHost: true` — أي **مشروع Supabase حقيقي
+بمعرّف مختلف**، لا مضيفاً غريباً ولا رابطاً تالفاً. فـ`PGRST205` هناك صحيحة:
+الترحيلان 11 و12 غير مطبَّقين على ذلك المشروع. ويتوافق معه `docs/AUDIT_2027.md`
+§P0-5 الذي يسمّي `fjvwinhmqrgpegcpkwwb` و`yqzhogmtscoqejuxplv` بالاسم.
+
+**ما يبقى مجهولاً بعد كل هذا:** أي المشروعين يحمل صفوف المستخدمين. لا تُغيَّر
+`NEXT_PUBLIC_SUPABASE_URL` ولا تُطبَّق ترحيلات على `fjvwin` قبل الإجابة، لأن
+أحدهما يقطع بيانات المستخدمين والآخر يبني على مشروع خاطئ.
+
 **ما بُني على ذلك:** `/api/health/subsystems?diagnostics=1` يعيد لكل نظام فرعي
 تصنيف الفشل المغلق (`schema-cache` / `pg-undefined-table` / `auth` / `redirect` /
 `server` / `timeout` / `network` / `other`) + رمز HTTP + رمز PostgREST + **أول 6 أحرف
