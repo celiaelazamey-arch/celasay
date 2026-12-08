@@ -63,6 +63,11 @@ jobs:
       - name: Readiness logic tests (node:test, no network)
         run: node --test tests/readinessScore.test.mjs
 
+      # ملف الدولة سردي، لكن أرقامه مقيسة: هذه الخطوة تفشل إن لم يطابق
+      # المستندُ الشجرةَ (ملف جديد، سطر جديد، أو مسار مستشهد به غير موجود).
+      - name: State dossier is reproducible from the tree (no drift)
+        run: python3 tools/nation_builder.py --check
+
       - name: Python static security audit & harness tests (stdlib only)
         run: |
           python3 -m unittest discover -s tests -p 'test_*.py'
