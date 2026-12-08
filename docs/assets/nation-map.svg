@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 620" width="1000" height="620" role="img" aria-label="خريطة أقاليم جمهورية سيلاسي" font-family="Segoe UI, Tahoma, Arial, sans-serif">
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+<stop offset="0" stop-color="#0b1020"/><stop offset="1" stop-color="#131a2e"/>
+</linearGradient>
+<linearGradient id="bar" x1="0" y1="0" x2="1" y2="0">
+<stop offset="0" stop-color="#e2b04a"/><stop offset="1" stop-color="#7ad3a8"/>
+</linearGradient>
+</defs>
+<rect width="1000" height="620" fill="url(#bg)"/>
+<g stroke="#2a3552" stroke-width="1" opacity="0.55">
+<line x1="0" y1="0" x2="0" y2="620"/>
+<line x1="50" y1="0" x2="50" y2="620"/>
+<line x1="100" y1="0" x2="100" y2="620"/>
+<line x1="150" y1="0" x2="150" y2="620"/>
+<line x1="200" y1="0" x2="200" y2="620"/>
+<line x1="250" y1="0" x2="250" y2="620"/>
+<line x1="300" y1="0" x2="300" y2="620"/>
+<line x1="350" y1="0" x2="350" y2="620"/>
+<line x1="400" y1="0" x2="400" y2="620"/>
+<line x1="450" y1="0" x2="450" y2="620"/>
+<line x1="500" y1="0" x2="500" y2="620"/>
+<line x1="550" y1="0" x2="550" y2="620"/>
+<line x1="600" y1="0" x2="600" y2="620"/>
+<line x1="650" y1="0" x2="650" y2="620"/>
+<line x1="700" y1="0" x2="700" y2="620"/>
+<line x1="750" y1="0" x2="750" y2="620"/>
+<line x1="800" y1="0" x2="800" y2="620"/>
+<line x1="850" y1="0" x2="850" y2="620"/>
+<line x1="900" y1="0" x2="900" y2="620"/>
+<line x1="950" y1="0" x2="950" y2="620"/>
+<line x1="0" y1="0" x2="1000" y2="0"/>
+<line x1="0" y1="50" x2="1000" y2="50"/>
+<line x1="0" y1="100" x2="1000" y2="100"/>
+<line x1="0" y1="150" x2="1000" y2="150"/>
+<line x1="0" y1="200" x2="1000" y2="200"/>
+<line x1="0" y1="250" x2="1000" y2="250"/>
+<line x1="0" y1="300" x2="1000" y2="300"/>
+<line x1="0" y1="350" x2="1000" y2="350"/>
+<line x1="0" y1="400" x2="1000" y2="400"/>
+<line x1="0" y1="450" x2="1000" y2="450"/>
+<line x1="0" y1="500" x2="1000" y2="500"/>
+<line x1="0" y1="550" x2="1000" y2="550"/>
+<line x1="0" y1="600" x2="1000" y2="600"/>
+</g>
+<text x="960" y="52" text-anchor="end" fill="#e2b04a" font-size="26" font-weight="700">خريطة أقاليم جمهورية سيلاسي</text>
+<text x="960" y="76" text-anchor="end" fill="#8b97b5" font-size="14">كل مربّع إقليم · عرض الشريط = عدد ملفاته · مُولَّد من الشجرة</text>
+<g><rect x="18" y="96" width="300" height="120" rx="12" fill="#18203a" stroke="#33405f" stroke-width="1.2"/><text x="300" y="134" text-anchor="end" fill="#e8eefc" font-size="19" font-weight="700">ميناء البوابات</text><text x="300" y="158" text-anchor="end" fill="#7ad3a8" font-size="13" direction="ltr">src/app/api</text><rect x="34" y="176" width="76" height="10" rx="5" fill="url(#bar)"/><text x="120" y="186" fill="#c8d2ea" font-size="13" direction="ltr">35 files</text></g>
+<g><rect x="350" y="96" width="300" height="120" rx="12" fill="#18203a" stroke="#33405f" stroke-width="1.2"/><text x="632" y="134" text-anchor="end" fill="#e8eefc" font-size="19" font-weight="700">محافظة المعجم</text><text x="632" y="158" text-anchor="end" fill="#7ad3a8" font-size="13" direction="ltr">src/lib/cells</text><rect x="366" y="176" width="41" height="10" rx="5" fill="url(#bar)"/><text x="417" y="186" fill="#c8d2ea" font-size="13" direction="ltr">19 files</text></g>
+<g><rect x="682" y="96" width="300" height="120" rx="12" fill="#18203a" stroke="#33405f" stroke-width="1.2"/><text x="964" y="134" text-anchor="end" fill="#e8eefc" font-size="19" font-weight="700">وزارات العاصمة</text><text x="964" y="158" text-anchor="end" fill="#7ad3a8" font-size="13" direction="ltr">src/lib</text><rect x="698" y="176" width="107" height="10" rx="5" fill="url(#bar)"/><text x="815" y="186" fill="#c8d2ea" font-size="13" direction="ltr">49 files</text></g>
+<g><rect x="18" y="250" width="300" height="120" rx="12" fill="#18203a" stroke="#33405f" stroke-width="1.2"/><text x="300" y="288" text-anchor="end" fill="#e8eefc" font-size="19" font-weight="700">أحياء الواجهة</text><text x="300" y="312" text-anchor="end" fill="#7ad3a8" font-size="13" direction="ltr">src/components</text><rect x="34" y="330" width="21" height="10" rx="5" fill="url(#bar)"/><text x="65" y="340" fill="#c8d2ea" font-size="13" direction="ltr">10 files</text></g>
+<g><rect x="350" y="250" width="300" height="120" rx="12" fill="#18203a" stroke="#33405f" stroke-width="1.2"/><text x="632" y="288" text-anchor="end" fill="#e8eefc" font-size="19" font-weight="700">القيادة العامة</text><text x="632" y="312" text-anchor="end" fill="#7ad3a8" font-size="13" direction="ltr">tests</text><rect x="366" y="330" width="268" height="10" rx="5" fill="url(#bar)"/><text x="644" y="340" fill="#c8d2ea" font-size="13" direction="ltr">122 files</text></g>
+<g><rect x="682" y="250" width="300" height="120" rx="12" fill="#18203a" stroke="#33405f" stroke-width="1.2"/><text x="964" y="288" text-anchor="end" fill="#e8eefc" font-size="19" font-weight="700">هيئة المساحة</text><text x="964" y="312" text-anchor="end" fill="#7ad3a8" font-size="13" direction="ltr">tools</text><rect x="698" y="330" width="96" height="10" rx="5" fill="url(#bar)"/><text x="804" y="340" fill="#c8d2ea" font-size="13" direction="ltr">44 files</text></g>
+<g><rect x="18" y="404" width="300" height="120" rx="12" fill="#18203a" stroke="#33405f" stroke-width="1.2"/><text x="300" y="442" text-anchor="end" fill="#e8eefc" font-size="19" font-weight="700">المكتبة الوطنية</text><text x="300" y="466" text-anchor="end" fill="#7ad3a8" font-size="13" direction="ltr">docs</text><rect x="34" y="484" width="94" height="10" rx="5" fill="url(#bar)"/><text x="138" y="494" fill="#c8d2ea" font-size="13" direction="ltr">43 files</text></g>
+<g><rect x="350" y="404" width="300" height="120" rx="12" fill="#18203a" stroke="#33405f" stroke-width="1.2"/><text x="632" y="442" text-anchor="end" fill="#e8eefc" font-size="19" font-weight="700">السجل الدستوري</text><text x="632" y="466" text-anchor="end" fill="#7ad3a8" font-size="13" direction="ltr">supabase/migrations</text><rect x="366" y="484" width="30" height="10" rx="5" fill="url(#bar)"/><text x="406" y="494" fill="#c8d2ea" font-size="13" direction="ltr">14 files</text></g>
+<g><rect x="682" y="404" width="300" height="120" rx="12" fill="#18203a" stroke="#33405f" stroke-width="1.2"/><text x="964" y="442" text-anchor="end" fill="#e8eefc" font-size="19" font-weight="700">الحرس الجمهوري</text><text x="964" y="466" text-anchor="end" fill="#7ad3a8" font-size="13" direction="ltr">.github/workflows</text><rect x="698" y="484" width="15" height="10" rx="5" fill="url(#bar)"/><text x="723" y="494" fill="#c8d2ea" font-size="13" direction="ltr">7 files</text></g>
+<text x="300" y="592" text-anchor="end" fill="#8b97b5" font-size="13">العاصمة src/ · جيشها tests/ · مكتبتها docs/ · مسّاحوها tools/</text>
+</svg>

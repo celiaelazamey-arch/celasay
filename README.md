@@ -36,7 +36,7 @@ Stack: **Next.js 16.5 (Turbopack) · React 19.3 · TypeScript 6.0 (strict) · Ta
 | ✅ | actions مثبّتة بـ SHA | 100% | `17/17 مرجع في 7 ملف` |
 | ✅ | موصّلات بعقد status موحّد | 5 / 5 | `src/app/api/connectors/*/status/route.ts` |
 | ✅ | حدود موثقة صراحة | 3 / 1 | `docs/real-verification-2026-12-05.md §9` |
-| ✅ | مستندات + SECURITY + CONTRIBUTING | 43 / 10 | `docs/*.md + SECURITY.md + CONTRIBUTING.md` |
+| ✅ | مستندات + SECURITY + CONTRIBUTING | 44 / 10 | `docs/*.md + SECURITY.md + CONTRIBUTING.md` |
 | ✅ | مكوّنات تحمل وسوم صدق صريحة | 3 / 1 | `src/components/*.tsx` |
 
 > Counts declared tests and file-level discipline only. `npm test` remains the source of truth for passing tests (see CI).
@@ -48,6 +48,10 @@ Stack: **Next.js 16.5 (Turbopack) · React 19.3 · TypeScript 6.0 (strict) · Ta
 **صفحة توثيق مستقلة** ([`/manus-tour`](src/app/manus-tour/page.tsx)): جولة من مستند وصفي مرقّم (7 صفحات) إلى شاشة واحدة: ثلاث مناطق، وجرد مكوّنات كل صف فيه دليله، وما لم يرد نصياً يُعلن «غير متحقَّق» بدل حسابه. الأرقام تُولَّد بأداة بايثون قياسية من الملف نفسه، واختبار Vitest يعيد تشغيل نفس الأمر ويفشل إن انحرف التقرير الملتزم عن المستند الـPDF الملتزم: `python3 tools/manus_pdf_inventory.py --pdf public/docs/manus-interface-tour-2026-12-07.pdf --out src/data/manusPdfReport.json`.
 
 توزيع العمل على ثلاث حالات (مكتمل / لم يكتمل / لم يبدأ) بنِسَب مئوية وأدلة حيّة: [`docs/STATUS-REPORT-AR.md`](docs/STATUS-REPORT-AR.md).
+
+**ملف الدولة (سردي):** [`docs/STATE-DOSSIER-AR.md`](docs/STATE-DOSSIER-AR.md) — المستودع كدولة مستقلة:
+جغرافيا، دستور، عملة، سكان، وتاريخ أزمات. كل رقم فيه مقيس من الشجرة، ويتولّد بـ
+`python3 tools/nation_builder.py --write`؛ بوابة `--check` تفشل إن انحرف الملف أو استُشير فيه إلى مسار غير موجود.
 تقرير الجاهزية التفصيلي قبل الإصلاحات (54/100) وخطة المعالجة: [`docs/AUDIT_2027.md`](docs/AUDIT_2027.md).
 تقارير التحقق الحقيقي: [`docs/real-verification-2026-12-06.md`](docs/real-verification-2026-12-06.md) (الأحدث — 6 ديسمبر 2026) و[`docs/real-verification-2026-12-05.md`](docs/real-verification-2026-12-05.md)، وأداة التحقق الذاتية [`tools/verify_real.py`](tools/verify_real.py).
 
