@@ -1,7 +1,10 @@
 #!/usr/bin/env node
 /**
  * `npm run verify:owner-settings` — read-only check of the four owner-only
- * settings. Prints PASS/FAIL per item and exits non-zero while any is missing.
+ * settings. Prints PASS/FAIL/UNVERIFIED per item and exits:
+ *   0 = every readable item passes and nothing was skipped
+ *   1 = an owner setting is genuinely missing
+ *   2 = at least one item could not be measured ("not read" is not "fine").
  *
  * It never writes. This tool exists so the owner does not have to trust a
  * claim — the same principle as the rest of the repo.
@@ -19,6 +22,7 @@
  * difference is 'we could not look' versus 'a human must look'.
  */
 import { execFileSync } from 'node:child_process';
+import { pathToFileURL } from 'node:url';
 
 const REPO = 'celiaelazamey-arch/celasay';
 
@@ -128,17 +132,50 @@ const checks = [];
   }
 }
 
-let failed = 0;
+/**
+ * القرار من الحصيلة — دالة نقية، لأن الحارس يجب أن يستطيع الفشل.
+ *
+ * ثلاثة نتائج لا نتيجتان:
+ * - `0` كل ما أمكن قراءته سليم، ولا بند غير مقروء.
+ * - `1` إعداد مالك ناقص فعلاً (FAIL مقيس).
+ * - `2` **لم يُقس** بند واحد على الأقل.
+ *
+ * ولماذا `2` وليس `0`؟ لأن «لم أستطع أن أنظر» ليست «سليم». إعلانها نجاحاً
+ * يجعل البوابة تُطمئن المالك على بند لم يُفحص قط — وهو بالضبط العيب الذي
+ * وُجدت هذه الأداة لتمنعه. ورمز `2` يظل صالحاً في `sh`: المشغّل يخفق.
+ */
+export function summarize(checks) {
+  const failed = checks.filter((c) => c.pass === false).length;
+  const unverified = checks.filter((c) => c.pass === null || c.pass === undefined).length;
+
+  let line;
+  if (failed > 0) {
+    line = `${failed} owner setting(s) still missing — the repo is not ready for a public link.`;
+    if (unverified > 0) line += ` (${unverified} could not be read)`;
+  } else if (unverified > 0) {
+    // لا نقول «كل ما يُقرأ سليم» ثم نصمت عن أنه لم يُقرأ. الجملة تسمّي الاثنين.
+    line = `no failures among readable checks, but ${unverified} could not be read — not a clean pass.`;
+  } else {
+    line = 'All readable checks pass.';
+  }
+
+  const code = failed > 0 ? 1 : unverified > 0 ? 2 : 0;
+  return { failed, unverified, line, code };
+}
+
+function main() {
 for (const c of checks) {
   const mark = c.pass === true ? 'PASS' : c.pass === false ? 'FAIL' : 'UNVERIFIED';
-  if (c.pass === false) failed += 1;
   console.log(`[${mark}] ${c.name} — ${c.detail}`);
   if (c.pass !== true) console.log(`        fix: ${c.fix}`);
 }
 
-console.log(
-  failed === 0
-    ? '\nAll readable checks pass.'
-    : `\n${failed} owner setting(s) still missing — the repo is not ready for a public link.`
-);
-process.exit(failed === 0 ? 0 : 1);
+const verdict = summarize(checks);
+console.log(`\n${verdict.line}`);
+return verdict.code;
+}
+
+// يُشغَّل كأمر فقط عند الاستدعاء المباشر: الاختبارات تستورد `summarize` وحدها.
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+  process.exit(main());
+}
