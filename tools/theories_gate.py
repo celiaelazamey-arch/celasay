@@ -388,12 +388,18 @@ def summary(rows: list[dict]) -> dict:
     applied = sum(1 for r in rows if r["state"] == STATE_APPLIED)
     partial = sum(1 for r in rows if r["state"] == STATE_PARTIAL)
     missing = sum(1 for r in rows if r["state"] == STATE_MISSING)
+    # مقامٌ ثانٍ لا يُخلط بالأول: `total` هو ما دخل القياس، `corpus_total` هو
+    # ما ورد في المصدر (33). النسبة إلى 33 تُحسب هنا لا تُكتب بيد، لأن الرقم
+    # المكتوب بيد يتقادم بصمت — وهو بالضبط ما وُجدت هذه الأداة لمنعه.
+    corpus_total = 33
     return {
         "total": len(rows),
+        "corpus_total": corpus_total,
         "applied": applied,
         "partial": partial,
         "missing": missing,
         "measured_ratio": round(applied / len(rows), 4) if rows else 0.0,
+        "corpus_ratio": round(applied / corpus_total, 4),
         # المبادئ المخطَّطة لا تُدرج في القياس أصلًا — يُذكر العدد للتذكير فقط.
         "not_measured": ",".join(
             str(n) for n in (3, 28) if all(r["n"] != n for r in rows)
@@ -408,7 +414,8 @@ def render_table(rows: list[dict]) -> str:
         "",
         "> هذا الجدول **مولَّد** بـ`python3 tools/theories_gate.py --write` ولا يُحرَّر بيد.",
         f"> المقيس: **{stats['applied']} مطبَّق** · {stats['partial']} جزئي · "
-        f"{stats['missing']} غائب — من {stats['total']} مبدأً مُدخلًا في القياس.",
+        f"{stats['missing']} غائب — من **{stats['total']}** مبدأً مُدخلًا في القياس، "
+        f"أي **{stats['corpus_ratio']}** من {stats['corpus_total']} الواردة في المصدر.",
         "> المبدآن **3** (تبسيط آلي يبقي الاختبارات خضراء) و**28** (موجّه النماذج) "
         "غير مطبَّقين، فلا يُدرجان: لا تُعدّ الدولة ما تنوي بناءه.",
         "",

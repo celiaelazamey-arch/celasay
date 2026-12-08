@@ -121,6 +121,29 @@ export default function PurgeDataSection({ lang }: PurgeDataSectionProps) {
               : 'This deletion is permanent: your sessions, messages, workspace files and connector tokens are removed. There is no undo and no backup restores it from here.'}
           </p>
 
+          {/*
+            نطاق الحذف مكتوب **قبل** الزر لا بعده: المستخدم يجب أن يعرف ما لن
+            يُحذف بأكثر مما يعرف ما سيُحذف، لأن المتوقع خطأً («حذف حسابي») هو
+            مصدر الندم الأول. القائمة هنا مرآة `docs/DATA-RETENTION.md` §3-ب.
+          */}
+          <ul className="mt-2 space-y-1 leading-relaxed text-zinc-600 dark:text-zinc-400">
+            <li>
+              {ar
+                ? '• يبقى حساب الدخول نفسه (Supabase Auth): تستطيع تسجيل الدخول مجددًا بعد الحذف.'
+                : '• Your sign-in account itself stays (Supabase Auth): you can sign in again afterwards.'}
+            </li>
+            <li>
+              {ar
+                ? '• لا يُلغى تفويض Google أو Notion أو GitHub أو غيرها؛ لإلغائه اذهب إلى إعدادات المزوّد نفسه.'
+                : '• Authorisations at Google, Notion, GitHub and others are NOT revoked; revoke them in that provider’s settings.'}
+            </li>
+            <li>
+              {ar
+                ? '• بيانات هذا المتصفح (localStorage) لا تُمسح عن بُعد.'
+                : '• Data in this browser (localStorage) is not cleared remotely.'}
+            </li>
+          </ul>
+
           <label htmlFor="purge-confirm-input" className="mt-3 block font-semibold">
             {ar ? `اكتب «${CONFIRM_WORD}» للتأكيد` : `Type “${CONFIRM_WORD}” to confirm`}
           </label>

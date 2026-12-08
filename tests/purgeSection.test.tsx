@@ -51,6 +51,23 @@ describe('PurgeDataSection', () => {
     expect(button.disabled).toBe(false);
   });
 
+  it('يعلن نطاق الحذف قبل الزر: ما لن يُحذف أيضًا', async () => {
+    // الاحتكاك الإيجابي ليس تحذيرًا عامًّا: المستخدم يجب أن يعرف ما **لن**
+    // يُحذف بأكثر مما يعرف ما سيُحذف، لأن التوقع الخاطئ («حذف حسابي») هو
+    // مصدر الندم الأول. القائمة مرآة `docs/DATA-RETENTION.md` §3-ب.
+    stubFetch(() => ({ status: 200, json: { ok: true, confirmToken: 't' } }));
+    render(<PurgeDataSection lang="ar" />);
+    const scope = document.querySelector('ul')?.textContent ?? '';
+    expect(scope).toContain('يبقى حساب الدخول');
+    expect(scope).toContain('لا يُلغى تفويض');
+    expect(scope).toContain('localStorage');
+    // النطاق يظهر قبل الزر في ترتيب DOM لا بعده.
+    const button = screen.getByRole('button', { name: /متابعة إلى التأكيد الأخير/ });
+    const list = document.querySelector('ul');
+    expect(list).toBeTruthy();
+    expect(list!.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it('ينفّذ خطوتين: طلب رمز ثم تأكيد نهائي منفصل', async () => {
     const calls = stubFetch((body) =>
       body.step === 'commit'

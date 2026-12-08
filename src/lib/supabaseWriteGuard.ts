@@ -34,6 +34,10 @@ const CSRF_MESSAGES = {
     error: 'csrf-origin-mismatch',
     hint: 'أصل الطلب لا يطابق التطبيق. لا يُنفَّذ حذف من أصل آخر، ولو كان الحساب صحيحًا.',
   },
+  'origin-null-with-cookie-session': {
+    error: 'csrf-origin-forbidden',
+    hint: 'طلب بجلسة كوكي أصلُه «null» — أي سياق معزول. لا يُنفَّذ من هناك؛ افتح التطبيق مباشرة.',
+  },
   'missing-origin-with-cookie-session': {
     error: 'csrf-origin-required',
     hint: 'طلب بجلسة كوكي بلا ترويسة Origin. أرسل الطلب من الواجهة أو استخدم توكن Authorization.',

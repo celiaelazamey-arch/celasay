@@ -42,6 +42,21 @@ describe('guardWriteRequest — الترتيب والحدود', () => {
     expect(deps.rateLimit).not.toHaveBeenCalled();
   });
 
+  it('يرفض Origin: null مع كوكي بـ403 origin-forbidden', async () => {
+    const deps = okDeps();
+    const res = await guardWriteRequest(
+      req({ origin: 'null', Cookie: 'sb-abc-auth-token=xyz' }),
+      deps as never,
+      { rateLimit: 2, windowMs: 3_600_000 }
+    );
+    expect(res.ok).toBe(false);
+    if (res.ok) throw new Error('unreachable');
+    expect(res.response.status).toBe(403);
+    const body = await res.response.json();
+    expect(body.error).toBe('csrf-origin-forbidden');
+    expect(deps.rateLimit).not.toHaveBeenCalled();
+  });
+
   it('يرفض أصلًا أجنبيًّا ولا يستهلك الحدّ', async () => {
     const deps = okDeps();
     const res = await guardWriteRequest(

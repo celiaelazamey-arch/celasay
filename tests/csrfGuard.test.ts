@@ -62,6 +62,19 @@ describe('checkSameOrigin — الحارس الثلاثي', () => {
     expect(checkSameOrigin(req(), { cookieSession: false })).toEqual({ ok: true });
   });
 
+  it('يرفض Origin: null مع جلسة كوكي (سياق معزول)', () => {
+    // القيمة `null` ليست «لا أصل»: هي أصل مجهول الهوية يصل من iframe معزول أو
+    // مستند data: — قبولها مع كوكي يفتح باب طلب حذف من صفحة خارجية.
+    expect(checkSameOrigin(req({ origin: 'null' }), { cookieSession: true })).toEqual({
+      ok: false,
+      reason: 'origin-null-with-cookie-session',
+    });
+  });
+
+  it('يقبل Origin: null مع توكن Authorization (لا كوكي = لا خطر CSRF)', () => {
+    expect(checkSameOrigin(req({ origin: 'null' }), { cookieSession: false })).toEqual({ ok: true });
+  });
+
   it('لا يعتبر أصلًا غير صالح شكلًا مطابقًا', () => {
     expect(
       checkSameOrigin(req({ origin: 'not a url' }), { cookieSession: false })
