@@ -36,9 +36,42 @@ jobs:
         with:
           node-version: 24
 
+      # ---------------------------------------------------------------------
+      # مفتاح الإيقاف على مسار الدمج نفسه.
+      #
+      # `VERCEL_DEPLOY_HALTED` داخل `/api/vercel` يحمي المسار البرمجي وحده. أما
+      # نشر الدمج فيبدأ من هنا، فكان يحتاج مفتاحًا يقرأه هو نفسه. وهو **إيقاف
+      # صريح**: لا يُفعَّل إلا بقيمة معروفة، وغيابه لا يمنع النشر — لأن قلبه
+      # (مفتاح معكوس) يجعل خطأ إعداد واحد يوقف النشر دائمًا بلا سبب ظاهر.
+      #
+      # يُقرأ من مستودعِ المتغيّرات في **نفس** الـjob، ثم يُصدَّر في نظرة
+      # المشغّل: إيقافٌ لا يظهر في الواجهة لا يمكن الاعتماد عليه.
+      # ---------------------------------------------------------------------
+      - name: Honour the operator halt (VERCEL_DEPLOY_HALTED)
+        id: halt
+        env:
+          OPERATOR_HALT: ${{ vars.VERCEL_DEPLOY_HALTED }}
+        run: |
+          raw="$(printf '%s' "${OPERATOR_HALT:-}" | tr '[:upper:]' '[:lower:]' | tr -d '[:space:]')"
+          case "$raw" in
+            1|true|yes)
+              echo "halted=true" >> "$GITHUB_OUTPUT"
+              {
+                echo "### النشر الإنتاجي موقوف بمفتاح المشغّل"
+                echo ""
+                echo "\`VERCEL_DEPLOY_HALTED=${raw}\` — لم يُرسل أي طلب نشر. أعِد المتغيّر إلى \`0\` أو احذفه لاستئناف النشر."
+              } >> "$GITHUB_STEP_SUMMARY"
+              echo "::warning::production deploy skipped: operator halt is on (VERCEL_DEPLOY_HALTED=${raw})"
+              ;;
+            *)
+              echo "halted=false" >> "$GITHUB_OUTPUT"
+              ;;
+          esac
+
       # exit 0 = لا توكن (no-op صادق) أو نجاح؛ exit 1 = فشل نشر؛ exit 2 = لم يكتمل.
       - name: Deploy the merged SHA to production
         id: deploy
+        if: steps.halt.outputs.halted != 'true'
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           # معرّف الفريق الحقيقي، مقيس من Vercel (2026-12-07)، لا مستخرجًا من
@@ -66,7 +99,14 @@ jobs:
         env:
           REASON: ${{ steps.deploy.outputs.reason }}
           DEPLOYED: ${{ steps.deploy.outputs.deployed }}
+          HALTED: ${{ steps.halt.outputs.halted }}
         run: |
+          if [ "$HALTED" = "true" ]; then
+            # الإيقاف ليس فشلاً ولا نجاحًا: لا نشر طُلب أصلاً. قوله صراحةً يمنع
+            # قراءة التشغيل الأخضر كأنه نشر.
+            echo "production deploy stopped by the operator halt (VERCEL_DEPLOY_HALTED) — no deployment was requested"
+            exit 0
+          fi
           if [ "$DEPLOYED" = "true" ]; then
             echo "production is serving $GITHUB_SHA (reason=$REASON)"
           else
@@ -85,5 +125,5 @@ jobs:
 
       # لا نثق ببادئة SHA في الرد وحده: البوابة تعيد فحص عقد الصحة كاملاً.
       - name: Re-verify the health contract after deploy
-        if: always()
+        if: always() && steps.halt.outputs.halted != 'true'
         run: node tools/postDeployVerify.mjs --url 'https://celasay.vercel.app/api/health' --attempts 3 --delay-ms 10000 --expected-sha "${{ github.sha }}" --require-sha

@@ -5,7 +5,12 @@ import { POST as vercelPost } from '@/app/api/vercel/route';
 import { resetRateLimits } from '@/lib/rateLimit';
 import { resetConsentStore } from '@/lib/deployConsent';
 
-const CONSENT_SECRET = 'c'.repeat(32);
+/**
+ * سرّ اختباري **عشوائي فعليًا** (96 حرفًا). لا يكفي `'c'.repeat(32)`: المكتبة
+ * ترفض الآن السرّ المكرر لأن إنتروبياه 32 بت لا 128، فكان الاختبار سيمرّر
+ * سرًّا لا يمكن استخدامه في الإنتاج ويظنّ أنه يقيس السلوك الحقيقي.
+ */
+const CONSENT_SECRET = 'Qk3v9Zt1xR7mPw2Lc8NbYf4Hs6Jd0Ga5Ve9Ku3To1Ir7Ey2Wq4Az6Xc8Vb0Nm5Lp';
 const SHA = '29963405ac3b8e0c68b13df02d18d769dc6a4c3a';
 import { TEST_ACCESS_TOKEN, TEST_USER, stubFetchWithAuth } from './helpers/authStub';
 
@@ -24,15 +29,65 @@ const DEPLOY_URL = 'https://celasay.test/api/vercel';
 
 type Sent = { url: string; method: string; body: string };
 
-function stubUpstream(authOutcome: 'valid' | 'rejected' = 'valid') {
+/**
+ * Redis مزيّف يخدم **المسار كله**: الاستهلاك الذري (`SET NX` ⟵ `OK` مرة واحدة
+ * ثم `null`) وأي أمر آخر يُعاد إليه ردّ محايد فيسقط حدّ المعدل إلى الحارس
+ * المحلي بحكم الكود نفسه — لا fail-open.
+ */
+function fakeUpstashStore() {
+  const keys = new Map<string, number>();
+  const sets: unknown[][] = [];
+  const reply = (init?: RequestInit) => {
+    const parsed = JSON.parse(String(init?.body ?? '[]'));
+    const cmds = Array.isArray(parsed) ? parsed : [parsed];
+    const now = Date.now();
+    const results = cmds.map((cmd: unknown[]) => {
+      const op = String((cmd as unknown[])[0]).toUpperCase();
+      if (op !== 'SET') {
+        // المزيّف لا يحاكي سكربت النافذة المنزلقة لحدّ المعدل (EVAL). الرمي
+        // مقصود: `enforceRateLimit` يلتقط الخطأ ويسقط إلى الحارس المحلي
+        // **المُنفِّذ**، وهو ما نريد قياسه في هذه الحالات (الاستهلاك، لا الحدّ).
+        // أي أن السكوت هنا كان سيُنتج 429 زائفًا يقيس شيئًا آخر.
+        throw new Error(`fake-store: only SET is modelled (got ${op})`);
+      }
+      const c = cmd as unknown[];
+      sets.push(c);
+      const key = String(c[1]);
+      const ttl = Number(c[c.length - 1] ?? 0);
+      const alive = keys.get(key);
+      if (alive !== undefined && alive > now) return { result: null };
+      keys.set(key, now + (Number.isFinite(ttl) ? ttl : 0));
+      return { result: 'OK' };
+    });
+    return Response.json(Array.isArray(parsed) ? results : results[0], { status: 200 });
+  };
+  return { keys, sets, reply };
+}
+
+interface StubOptions {
+  deployStatus?: number;
+  store?: ReturnType<typeof fakeUpstashStore>;
+}
+
+function stubUpstream(authOutcome: 'valid' | 'rejected' = 'valid', opts: StubOptions = {}) {
   const sent: Sent[] = [];
   const fetchMock = stubFetchWithAuth(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
     const method = (init?.method ?? 'GET').toUpperCase();
     const body = typeof init?.body === 'string' ? init.body : '';
+    if (url.includes('upstash.io')) {
+      // لا يُحتسب طلب المخزن ضمن طلبات Vercel، لكنه يُحصى هنا كي لا يمرّ مجهولًا.
+      // ونفرّق بين استهلاك `jti` (`SET … NX`) ومحاولات حدّ المعدل (`EVAL`).
+      sent.push({ url, method, body: /"nx"/i.test(body) ? 'consent-consume' : 'ratelimit' });
+      if (!opts.store) throw new Error(`Unexpected Redis call: ${url}`);
+      return opts.store.reply(init);
+    }
     sent.push({ url, method, body });
     // لم نعد نسمح بأي استدعاء حقيقي: كل ما لا يعرفه الاختبار يُسقطه.
     if (url.endsWith('/v13/deployments') && method === 'POST') {
+      if (opts.deployStatus && opts.deployStatus >= 400) {
+        return Response.json({ error: { message: 'upstream rejected' } }, { status: opts.deployStatus });
+      }
       return Response.json({ id: 'dpl_1', url: 'celasay-abc.vercel.app', readyState: 'QUEUED' }, { status: 200 });
     }
     if (url.includes('/v13/deployments/')) {
@@ -45,6 +100,13 @@ function stubUpstream(authOutcome: 'valid' | 'rejected' = 'valid') {
 
 const deployRequests = (sent: Sent[]) =>
   sent.filter((s) => s.method === 'POST' && s.url.includes('/v13/deployments'));
+
+/** يفعّل المخزن المشترك على مستوى العملية، مع اعتماديات صالحة. */
+function useSharedStore() {
+  vi.stubEnv('DEPLOY_CONSENT_STORE', 'shared');
+  vi.stubEnv('UPSTASH_REDIS_REST_URL', 'https://shared-consent.upstash.io');
+  vi.stubEnv('UPSTASH_REDIS_REST_TOKEN', 'shared-token');
+}
 
 /**
  * كل حالة تحصل على دلو حدّ معدل **خاص بها**.
@@ -334,5 +396,205 @@ describe('سجل المحاولات — بلا أسرار', () => {
     expect(logged).not.toContain(consent);
     expect(logged).not.toContain(CONSENT_SECRET);
     spy.mockRestore();
+  });
+
+  it('يسجّل فشل النشر ونجاحه — بلا توكن ولا رمز موافقة', async () => {
+    const lines: string[] = [];
+    const spy = vi.spyOn(console, 'log').mockImplementation((m: unknown) => {
+      lines.push(String(m));
+    });
+    vi.stubEnv('ADMIN_USER_IDS', TEST_USER.id);
+
+    // فشل من Vercel: المحاولة تُسجَّل `failed`، والرمز لا يعود صالحًا.
+    const failing = stubUpstream('valid', { deployStatus: 500 });
+    const consentA = await issueConsentViaRoute('audit-fail-consent');
+    await vercelPost(
+      request({ action: 'deploy', token: 'SECRET-USER-TOKEN', sha: SHA, consent: consentA }, TEST_ACCESS_TOKEN, 'audit-fail-1')
+    );
+    expect(failing.sent.filter((s) => s.url.includes('/v13/deployments'))).toHaveLength(1);
+
+    // نجاح.
+    const ok = stubUpstream();
+    const consentB = await issueConsentViaRoute('audit-ok-consent');
+    await vercelPost(
+      request({ action: 'deploy', token: 'SECRET-USER-TOKEN', sha: SHA, consent: consentB }, TEST_ACCESS_TOKEN, 'audit-ok-1')
+    );
+    expect(deployRequests(ok.sent)).toHaveLength(1);
+
+    const logged = lines.join('\n');
+    expect(logged).toContain('"outcome":"failed"');
+    expect(logged).toContain('"reason":"upstream-500"');
+    expect(logged).toContain('"outcome":"authorized"');
+    expect(logged).toContain('"outcome":"deployed"');
+    expect(logged).not.toContain('SECRET-USER-TOKEN');
+    expect(logged).not.toContain(consentA);
+    expect(logged).not.toContain(consentB);
+    expect(logged).not.toContain(CONSENT_SECRET);
+    spy.mockRestore();
+  });
+});
+
+describe('T1b — الاستهلاك قبل النشر، وعبر مخزن مشترك', () => {
+  it('الاستهلاك يسبق طلب النشر، والنشر يحمل الالتزام الموقّع لا رأس الفرع', async () => {
+    vi.stubEnv('ADMIN_USER_IDS', TEST_USER.id);
+    const store = fakeUpstashStore();
+    useSharedStore();
+    const { sent } = stubUpstream('valid', { store });
+    const consent = await issueConsentViaRoute('t1b-order-consent');
+    const res = await vercelPost(
+      request({ action: 'deploy', token: 'user-vercel-token', sha: SHA, consent }, TEST_ACCESS_TOKEN, 't1b-order')
+    );
+    expect(res.status).toBe(200);
+
+    // الترتيب مقيس بالترتيب الفعلي للطلبات: استهلاك `jti` وقع **قبل** نشر.
+    // محاولات حدّ المعدل تُستثنى: هي ليست القرار المقيس هنا (وسقوطها إلى الحارس
+    // المحلي جزء من التصميم، وقد جعلها 429 زائفًا في محاولة سابقة).
+    const order = sent
+      .flatMap((s) =>
+        s.body === 'consent-consume' ? ['consume'] : s.url.includes('/v13/deployments') ? ['deploy'] : []
+      );
+    expect(order).toEqual(['consume', 'deploy']);
+
+    const [deploy] = deployRequests(sent);
+    const payload = JSON.parse(deploy.body) as { gitSource: { sha?: string; ref: string } };
+    expect(payload.gitSource.sha).toBe(SHA);
+    expect(payload.gitSource.ref).toBe('main');
+    expect((await res.json()).sha).toBe(SHA);
+  });
+
+  it('سلبية: فشل النشر لا يعيد الرمز صالحًا ⟵ المحاولة الثانية consent-already-used', async () => {
+    vi.stubEnv('ADMIN_USER_IDS', TEST_USER.id);
+    const store = fakeUpstashStore();
+    useSharedStore();
+    const { sent } = stubUpstream('valid', { store, deployStatus: 500 });
+    const consent = await issueConsentViaRoute('t1b-fail-consent');
+
+    const first = await vercelPost(
+      request({ action: 'deploy', token: 'user-vercel-token', sha: SHA, consent }, TEST_ACCESS_TOKEN, 't1b-fail-a')
+    );
+    expect(first.status).toBe(500);
+    expect(deployRequests(sent)).toHaveLength(1);
+
+    const second = await vercelPost(
+      request({ action: 'deploy', token: 'user-vercel-token', sha: SHA, consent }, TEST_ACCESS_TOKEN, 't1b-fail-b')
+    );
+    expect(second.status).toBe(403);
+    expect((await second.json()).error).toBe('consent-already-used');
+    // لا نشر ثانٍ: الرمز لم يُعد صالحًا لأن محاولة أولى فشلت.
+    expect(deployRequests(sent)).toHaveLength(1);
+
+    // والبديل المعلن: رمز جديد يعمل.
+    const fresh = await issueConsentViaRoute('t1b-fail-consent-2');
+    const third = await vercelPost(
+      request({ action: 'deploy', token: 'user-vercel-token', sha: SHA, consent: fresh }, TEST_ACCESS_TOKEN, 't1b-fail-c')
+    );
+    expect(third.status).toBe(500); // الفشل من Vercel لا من الموافقة
+    expect(deployRequests(sent)).toHaveLength(2);
+  });
+
+  it('سلبية: رمز واحد عبر نسختين متوازيتين ⟵ نشر واحد فقط', async () => {
+    vi.stubEnv('ADMIN_USER_IDS', TEST_USER.id);
+    const store = fakeUpstashStore();
+    useSharedStore();
+    const { sent } = stubUpstream('valid', { store });
+    const consent = await issueConsentViaRoute('t1b-race-consent');
+
+    // «نسختان»: نداءان مستقلان للمسار، كلٌّ منهما يمرّ بكل الفحوص بنفسه،
+    // ولا يشتركان إلا في المخزن — لا في أي حالة داخلية.
+    const responses = await Promise.all([
+      vercelPost(request({ action: 'deploy', token: 'user-vercel-token', sha: SHA, consent }, TEST_ACCESS_TOKEN, 't1b-race-a')),
+      vercelPost(request({ action: 'deploy', token: 'user-vercel-token', sha: SHA, consent }, TEST_ACCESS_TOKEN, 't1b-race-b')),
+    ]);
+
+    const ok = responses.filter((r) => r.status === 200);
+    const rejected = responses.filter((r) => r.status !== 200);
+    expect(ok).toHaveLength(1);
+    expect(rejected).toHaveLength(1);
+    expect((await rejected[0].json()).error).toBe('consent-already-used');
+    expect(deployRequests(sent)).toHaveLength(1);
+    expect(store.keys.size).toBe(1);
+  });
+
+  it('سلبية: مخزن مشترك مطلوب بلا اعتماديات ⟵ 500 consent-no-shared-store، صفر نشر', async () => {
+    vi.stubEnv('ADMIN_USER_IDS', TEST_USER.id);
+    vi.stubEnv('DEPLOY_CONSENT_STORE', 'shared');
+    const { sent } = stubUpstream();
+    const res = await vercelPost(
+      request({ action: 'consent', sha: SHA }, TEST_ACCESS_TOKEN, 't1b-nostore')
+    );
+    expect(res.status).toBe(500);
+    expect((await res.json()).error).toBe('consent-no-shared-store');
+    expect(deployRequests(sent)).toHaveLength(0);
+  });
+
+  it('سلبية: سرّ ضعيف (مكرر) ⟵ 500 consent-weak-secret، ولا يمرّ نشر بأي نص', async () => {
+    vi.stubEnv('ADMIN_USER_IDS', TEST_USER.id);
+    vi.stubEnv('DEPLOY_CONSENT_SECRET', 'c'.repeat(32));
+    const { sent } = stubUpstream();
+    const res = await vercelPost(
+      request({ action: 'consent', sha: SHA }, TEST_ACCESS_TOKEN, 't1b-weak')
+    );
+    expect(res.status).toBe(500);
+    expect((await res.json()).error).toBe('consent-weak-secret');
+
+    const deploy = await vercelPost(
+      request({ action: 'deploy', token: 'user-vercel-token', sha: SHA, consent: 'x.y' }, TEST_ACCESS_TOKEN, 't1b-weak-2')
+    );
+    expect(deploy.status).toBe(500);
+    expect((await deploy.json()).error).toBe('consent-weak-secret');
+    expect(deployRequests(sent)).toHaveLength(0);
+  });
+
+  it('سلبية: عطل المخزن ⟵ 503 consent-store-error، صفر نشر', async () => {
+    vi.stubEnv('ADMIN_USER_IDS', TEST_USER.id);
+    useSharedStore();
+    const store = fakeUpstashStore();
+    const { sent } = stubUpstream('valid', { store });
+    const consent = await issueConsentViaRoute('t1b-store-error-consent');
+
+    // المخزن يبدأ بالفشل بعد الإصدار: الاستهلاك لا يستطيع أن يُثبت شيئًا.
+    vi.stubGlobal(
+      'fetch',
+      stubFetchWithAuth(async (input: RequestInfo | URL) => {
+        if (String(input).includes('upstash.io')) {
+          return new Response(JSON.stringify({ error: 'unavailable' }), { status: 500 });
+        }
+        sent.push({ url: String(input), method: 'POST', body: '' });
+        return Response.json({ id: 'dpl_x', readyState: 'QUEUED', url: 'x.vercel.app' }, { status: 200 });
+      })
+    );
+
+    const res = await vercelPost(
+      request({ action: 'deploy', token: 'user-vercel-token', sha: SHA, consent }, TEST_ACCESS_TOKEN, 't1b-store-error')
+    );
+    expect(res.status).toBe(503);
+    expect((await res.json()).error).toBe('consent-store-error');
+    expect(deployRequests(sent)).toHaveLength(0);
+  });
+
+  it('سلبية: مفتاح الإيقاف يمنع الإصدار أيضًا ⟵ 503 deploy-halted، صفر نشر', async () => {
+    vi.stubEnv('ADMIN_USER_IDS', TEST_USER.id);
+    vi.stubEnv('VERCEL_DEPLOY_HALTED', '1');
+    const { sent } = stubUpstream();
+    const res = await vercelPost(
+      request({ action: 'consent', sha: SHA }, TEST_ACCESS_TOKEN, 't1b-halt-consent')
+    );
+    expect(res.status).toBe(503);
+    expect((await res.json()).error).toBe('deploy-halted');
+    expect(deployRequests(sent)).toHaveLength(0);
+  });
+
+  it('الاستجابة تعرض المخزن والإنتروبيا — أرقام توصيفية لا سرّ', async () => {
+    vi.stubEnv('ADMIN_USER_IDS', TEST_USER.id);
+    const store = fakeUpstashStore();
+    useSharedStore();
+    stubUpstream('valid', { store });
+    const res = await vercelPost(
+      request({ action: 'consent', sha: SHA }, TEST_ACCESS_TOKEN, 't1b-meta')
+    );
+    const data = await res.json();
+    expect(data.store).toBe('shared');
+    expect(data.secretBits).toBeGreaterThanOrEqual(128);
+    expect(JSON.stringify(data)).not.toContain(CONSENT_SECRET);
   });
 });

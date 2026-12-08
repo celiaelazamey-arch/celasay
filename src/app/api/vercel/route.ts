@@ -105,6 +105,13 @@ export async function POST(req: NextRequest) {
   };
 
   /**
+   * الالتزام الذي وافقت عليه الموافقة. يُملأ **فقط** من الحمولة الموقّعة،
+   * ويُستخدم في جسم طلب Vercel: `ref` يبقى الفرع، و`sha` يحدّد الالتزام، فلا
+   * يصبح ما وُوفق عليه شيئًا وما يُنشر شيئًا آخر بين الطلب والتنفيذ.
+   */
+  let deploySha: string | null = null;
+
+  /**
    * مفتاح الإيقاف: قبل حدّ المعدل وقبل أي إجراء. مساره في المكتبة أيضًا
    * (`issueConsent` / `verifyAndConsume`) كي لا يستطيع مسار جديد نسيانه.
    */
@@ -137,7 +144,9 @@ export async function POST(req: NextRequest) {
 
   // A token may come from the user's own request body (transient, never
   // stored/logged) or from the server env VERCEL_TOKEN (admin users only).
-  const userToken = typeof body?.token === 'string' ? body.token.trim() : '';
+  // اسمه `credential` لأن `token` محجوز في هذا الملف لرمز الموافقة؛ خلط
+  // الاسمين هو نفسه الخلط الذي فتح الثغرة في نسخة سابقة (`userToken` مقابل `confirm`).
+  const credential = typeof body?.token === 'string' ? body.token.trim() : '';
   const serverToken = (process.env.VERCEL_TOKEN || '').trim();
   // `consent` إجراء ثالث صريح: إصدار موافقة لا تنفيذ نشر.
   const rawAction = body?.action;
@@ -189,16 +198,36 @@ export async function POST(req: NextRequest) {
     }
     const sha = typeof body?.sha === 'string' ? body.sha.trim() : '';
     const issued = issueConsent({ sub: auth.user.id, sha });
-    audit('consent', issued.ok ? 'issued' : 'denied', issued.ok ? { sha: issued.sha.slice(0, 7) } : { reason: issued.reason });
+    audit(
+      'consent',
+      issued.ok ? 'issued' : 'denied',
+      issued.ok
+        ? { sha: issued.sha.slice(0, 7), store: issued.store, secretBits: issued.secretBits }
+        : { reason: issued.reason }
+    );
     if (!issued.ok) {
-      const status = issued.reason === 'invalid-sha' ? 400 : issued.reason === 'kill-switch' ? 503 : 500;
+      const status =
+        issued.reason === 'invalid-sha'
+          ? 400
+          : issued.reason === 'kill-switch'
+            ? 503
+            : 500;
       return respond(
         NextResponse.json({ ok: false, error: `consent-${issued.reason}` }, { status })
       );
     }
+    // لا سرّ ولا جزء منه في الاستجابة: `secretBits` رقم يصف القوة لا المفتاح.
     return respond(
       NextResponse.json(
-        { ok: true, consent: issued.token, expiresAt: issued.expiresAt, sha: issued.sha, env: DEPLOY_ENV },
+        {
+          ok: true,
+          consent: issued.token,
+          expiresAt: issued.expiresAt,
+          sha: issued.sha,
+          env: DEPLOY_ENV,
+          store: issued.store,
+          secretBits: issued.secretBits,
+        },
         { headers: { 'Cache-Control': 'no-store' } }
       )
     );
@@ -219,7 +248,7 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  if (!userToken && serverToken && !isAdminUser(auth.user.id)) {
+  if (!credential && serverToken && !isAdminUser(auth.user.id)) {
     return respond(
       NextResponse.json(
         {
@@ -271,10 +300,24 @@ export async function POST(req: NextRequest) {
         )
       );
     }
-    const verdict = verifyAndConsume({ token, sub: auth.user.id, sha });
+    // الاستهلاك ذري في المخزن المشترك، **وينتظر قبل أي طلب نشر**: لا يُتاح
+    // التنفيذ إلا بعد أن يسجّل المخزن أن هذا `jti` استُهلك الآن. وفشل النشر بعد
+    // ذلك لا يعيد الرمز صالحًا — يُطلب رمز جديد، لأن الإعادة كانت ستجعل
+    // «مرة واحدة» تعني «مرة واحدة ناجحة» لا «مرة واحدة».
+    const verdict = await verifyAndConsume({ token, sub: auth.user.id, sha });
     if (!verdict.ok) {
       audit('deploy', 'denied', { reason: `consent-${verdict.reason}` });
-      const status = verdict.reason === 'no-secret' ? 500 : 403;
+      // 500 لفشل التهيئة (سرّ/مخزن/عطل)، 403 لقرار يخصّ الطلب، 503 للسجل غير المتاح.
+      const status =
+        verdict.reason === 'store-error'
+          ? 503
+          : verdict.reason === 'kill-switch'
+            ? 503
+            : verdict.reason === 'no-secret' ||
+                verdict.reason === 'weak-secret' ||
+                verdict.reason === 'no-shared-store'
+              ? 500
+              : 403;
       return respond(
         NextResponse.json(
           { ok: false, connected: false, error: `consent-${verdict.reason}` },
@@ -282,6 +325,9 @@ export async function POST(req: NextRequest) {
         )
       );
     }
+    audit('deploy', 'authorized', { sha: sha.slice(0, 7), store: verdict.store });
+    // النشر مربوط بالالتزام الموقّع، لا برأس الفرع: الرمز يضمن *أي* SHA يُنشر.
+    deploySha = verdict.payload.sha;
   }
 
   /*
@@ -291,7 +337,7 @@ export async function POST(req: NextRequest) {
    * بموافقته لا ينشر. ولهذا يأتي هذا الشرط بعد `requireUser` (أعلى الدالة)
    * وبعد فحص admin لتوكن الخادم، فيبقى كل من الشرطين قائماً بأنفه.
    */
-  const token = userToken || serverToken;
+  const token = credential || serverToken;
 
   if (!token) {
     // Honest state: the API is NOT connected without a token. We surface the
@@ -347,6 +393,15 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    if (!deploySha) {
+      // لا يحدث عمليًا: الوصول إلى هنا يستلزم موافقة استُهلكت. وجوده شرط صريح
+      // كي لا يُنشر رأس `main` عندما لا تحمل الموافقة التزامًا.
+      audit('deploy', 'denied', { reason: 'no-consented-sha' });
+      return respond(
+        NextResponse.json({ ok: false, connected: false, error: 'consent-wrong-sha' }, { status: 403 })
+      );
+    }
+
     try {
       const deployUrl = buildVercelApiUrl('/v13/deployments', {}, teamScope);
       const deployPayload: Record<string, unknown> = {
@@ -356,6 +411,8 @@ export async function POST(req: NextRequest) {
           type: 'github',
           repoId: GITHUB_REPO_ID,
           ref: 'main',
+          // الالتزام نفسه الذي وُقّع، لا رأس الفرع المتحرك.
+          sha: deploySha,
         },
         // Keep aligned with vercel.json so API deploys match Git deploys.
         projectSettings: {
@@ -378,6 +435,8 @@ export async function POST(req: NextRequest) {
 
       const deployData = await deployRes.json().catch(() => ({}));
       if (!deployRes.ok) {
+        // المحاولة تُسجَّل بنتيجتها: رمزها الحالة فقط، ولا توكن ولا رمز موافقة.
+        audit('deploy', 'failed', { reason: `upstream-${deployRes.status}` });
         return respond(
           NextResponse.json(
             {
@@ -390,9 +449,11 @@ export async function POST(req: NextRequest) {
         );
       }
 
+      audit('deploy', 'deployed', { id: typeof deployData.id === 'string' ? deployData.id : '', sha: deploySha.slice(0, 7) });
       return respond(
         NextResponse.json({
           deployed: true,
+          sha: deploySha,
           id: deployData.id,
           url: deployData.url ? `https://${deployData.url}` : '',
           readyState: deployData.readyState || 'QUEUED',
@@ -400,6 +461,7 @@ export async function POST(req: NextRequest) {
         })
       );
     } catch {
+      audit('deploy', 'failed', { reason: 'unreachable' });
       return respond(
         NextResponse.json(
           { error: 'vercel-unreachable', detail: 'Network error or timeout.' },
