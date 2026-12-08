@@ -68,6 +68,15 @@ jobs:
       - name: State dossier is reproducible from the tree (no drift)
         run: python3 tools/nation_builder.py --check
 
+      # المبادئ الـ33 ليست بيان نوايا: كل صف في `docs/AI-THEORY-TO-SYSTEM-AR.md`
+      # مربوط بملف وعلامة نصّية، وهذه الخطوة تُسقط الـPR إن حُذف الملف أو غابت
+      # العلامة. التوثيق الذي لا يسقط عند الانحراف توثيق زينة.
+      - name: Engineering principles are anchored to real files (theories gate)
+        run: |
+          python3 tools/theories_gate.py --check
+          python3 tools/theories_gate.py --write
+          git diff --exit-code docs/AI-THEORY-TO-SYSTEM-AR.md
+
       - name: Python static security audit & harness tests (stdlib only)
         run: |
           python3 -m unittest discover -s tests -p 'test_*.py'

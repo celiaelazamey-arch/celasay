@@ -9,6 +9,8 @@
 
 **Evaluating this repo?** Start with [`docs/compliance/README.md`](docs/compliance/README.md): claim → file → reproduction command → limit, plus `npm run proof:retry`. Licensing: [`LICENSE.md`](LICENSE.md) §3.
 
+**الخريطة النظرية:** [`docs/AI-THEORY-TO-SYSTEM-AR.md`](docs/AI-THEORY-TO-SYSTEM-AR.md) — 33 مبدأً هندسيًا من 1950 إلى 2027، منها **31 مربوطًا بملف وعلامة نصّية** في هذه الشجرة (يُتحقَّق منها بـ`python3 tools/theories_gate.py --check`)، والمبدآن 3 و28 معلنان **غير مطبَّقين** لا مخفيان.
+
 **Arabic cell suite (v0.2.0):** deterministic Arabic NLP cells (normalize, rank, intent, spoken numbers) live in [`src/lib/cells/`](src/lib/cells/README.md) with their own README, `LIMITATIONS.md`, and golden-eval gate — pure functions, zero new dependencies, mirrored in stdlib Python under `tools/arabic_*.py`.
 
 ```bash
@@ -36,7 +38,7 @@ Stack: **Next.js 16.5 (Turbopack) · React 19.3 · TypeScript 6.0 (strict) · Ta
 | ✅ | actions مثبّتة بـ SHA | 100% | `17/17 مرجع في 7 ملف` |
 | ✅ | موصّلات بعقد status موحّد | 5 / 5 | `src/app/api/connectors/*/status/route.ts` |
 | ✅ | حدود موثقة صراحة | 3 / 1 | `docs/real-verification-2026-12-05.md §9` |
-| ✅ | مستندات + SECURITY + CONTRIBUTING | 44 / 10 | `docs/*.md + SECURITY.md + CONTRIBUTING.md` |
+| ✅ | مستندات + SECURITY + CONTRIBUTING | 45 / 10 | `docs/*.md + SECURITY.md + CONTRIBUTING.md` |
 | ✅ | مكوّنات تحمل وسوم صدق صريحة | 3 / 1 | `src/components/*.tsx` |
 
 > Counts declared tests and file-level discipline only. `npm test` remains the source of truth for passing tests (see CI).
