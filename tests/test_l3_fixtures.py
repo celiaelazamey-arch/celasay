@@ -23,9 +23,14 @@ from arabic_suite import detect_intent  # noqa: E402
 
 FIXTURE = ROOT / "tests" / "fixtures" / "intentFixturesL3.json"
 BASELINE = ROOT / "tests" / "fixtures" / "intentFixturesL3Baseline.json"
+AFTER = ROOT / "tests" / "fixtures" / "intentFixturesL3After.json"
 
-# خط الأساس المقيس بالكود الحقيقي (tests/intentBaselineL3.test.ts).
+# خط الأساس **قبل** تعديل الأولوية والنفي (2026-12-07). لا يُحدَّث إلا بقرار
+# صريح بعد مراجعة أثر كل حالة — والاختبار أدناه يثبت أننا تحسّنّا عليه.
 BASELINE_COUNTS = {"total": 34, "correct": 19, "unknown": 7, "wrong_intent": 8}
+
+# بعد تعديل الأولوية + حارس النفي (الدفعة الأولى). أرقام مقيسة لا مُقدَّرة.
+EXPECTED_AFTER = {"correct": 25, "unknown": 7, "wrong_intent": 2}
 
 
 def load_cases() -> list[dict]:
@@ -49,23 +54,23 @@ class L3FixtureMirror(unittest.TestCase):
             self.assertIn("why", c, f"{c['id']} بلا تفسير — تصبح حالة مجهولة المصدر")
             self.assertIn("family", c)
 
-    def test_python_mirror_matches_recorded_baseline(self) -> None:
+    def test_improved_over_baseline_and_not_worse_in_any_direction(self) -> None:
+        """المرآة بعد التعديل: صحيح أعلى، وخطأ أقل — لا مقايضة."""
         cases = load_cases()
         counts = {"correct": 0, "unknown": 0, "wrong-intent": 0}
         for c in cases:
             counts[outcome(c["text"], c["expected"])] += 1
-        self.assertEqual(counts["correct"], BASELINE_COUNTS["correct"])
-        self.assertEqual(counts["unknown"], BASELINE_COUNTS["unknown"])
-        self.assertEqual(counts["wrong-intent"], BASELINE_COUNTS["wrong_intent"])
+        self.assertEqual(counts["correct"], EXPECTED_AFTER["correct"])
+        self.assertEqual(counts["unknown"], EXPECTED_AFTER["unknown"])
+        self.assertEqual(counts["wrong-intent"], EXPECTED_AFTER["wrong_intent"])
+        # لا زيادة في الخطر الحقيقي مقابل أي مكسب
+        self.assertLessEqual(counts["wrong-intent"], BASELINE_COUNTS["wrong_intent"])
+        self.assertGreater(counts["correct"], BASELINE_COUNTS["correct"])
 
-    def test_typescript_baseline_file_agrees_with_python(self) -> None:
-        """الملف المحفوظ هو الحكم: نسختان بلا مرجع مشترك تنحرفان بصمت."""
-        recorded = json.loads(BASELINE.read_text(encoding="utf-8"))
+    def test_typescript_and_python_agree_on_every_case(self) -> None:
+        """نسختان بلا مرجع مشترك تنحرفان بصمت: صف بصف، لا مجاميع."""
+        recorded = json.loads(AFTER.read_text(encoding="utf-8"))
         self.assertEqual(recorded["total"], BASELINE_COUNTS["total"])
-        self.assertEqual(recorded["correct"], BASELINE_COUNTS["correct"])
-        self.assertEqual(recorded["unknown"], BASELINE_COUNTS["unknown"])
-        self.assertEqual(recorded["wrongIntent"], BASELINE_COUNTS["wrong_intent"])
-
         for row in recorded["rows"]:
             py = outcome(row["text"], row["expected"])
             self.assertEqual(
@@ -73,6 +78,15 @@ class L3FixtureMirror(unittest.TestCase):
                 row["outcome"],
                 f"{row['id']}: بايثون {py} ≠ TypeScript {row['outcome']} — النسختان انحرفتا",
             )
+
+    def test_baseline_file_still_records_the_pre_change_measurement(self) -> None:
+        """الملف المحفوظ أرشيف القياس الأول، لا صورة الحاضر.
+
+        لو كُتب فوقه بعد التعديل، لصار «قبل» و«بعد» رقماً واحداً واختفى الدليل.
+        """
+        recorded = json.loads(BASELINE.read_text(encoding="utf-8"))
+        self.assertEqual(recorded["correct"], BASELINE_COUNTS["correct"])
+        self.assertEqual(recorded["wrongIntent"], BASELINE_COUNTS["wrong_intent"])
 
     def test_traps_are_not_all_passing(self) -> None:
         """لو صارت كل الفخاخ صحيحة بلا تغيير مقصود، فالمجموعة لم تعد تقيس شيئاً."""

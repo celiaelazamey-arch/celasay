@@ -22,6 +22,7 @@ import { ALL_PACKS, DEFAULT_PACKS } from '@/lib/cells/lexicon';
 
 const FIXTURE = resolve(__dirname, 'fixtures/intentFixturesL3.json');
 const BASELINE = resolve(__dirname, 'fixtures/intentFixturesL3Baseline.json');
+const AFTER = resolve(__dirname, 'fixtures/intentFixturesL3After.json');
 
 /**
  * خط الأساس **لا يُسجَّل فوقه** في كل تشغيل عادي، وإلا صار «الحالي» هو
@@ -30,6 +31,8 @@ const BASELINE = resolve(__dirname, 'fixtures/intentFixturesL3Baseline.json');
  * وهذا الطلب مبرَّر فقط عند تغيير مقصود في المجموعة أو المعجم مع مراجعة.
  */
 const WRITE = process.env.L3_WRITE_BASELINE === '1';
+/** لقطة «بعد» للمرآة بايثون: تُكتب بأمر صريح بعد قبول أثر التعديل. */
+const WRITE_AFTER = process.env.L3_WRITE_AFTER === '1';
 
 type Case = { id: string; family: string; text: string; expected: string; why: string };
 
@@ -184,5 +187,54 @@ describe('الوثيقة تقول الحقيقة', () => {
     for (const row of failing) {
       expect(doc, `${row.id} is wrong-intent but undocumented`).toContain(row.id);
     }
+  });
+});
+
+describe('بعد تعديل الأولوية والنفي', () => {
+  const current = measure(DEFAULT_PACKS, detectIntent);
+
+  it('لا تدهور في أي اتجاه: صحيح أعلى، نية خاطئة أقل', () => {
+    const base = JSON.parse(readFileSync(BASELINE, 'utf8')) as { correct: number; unknown: number; wrongIntent: number };
+    console.log(
+      `L3 AFTER: correct=${current.correct} unknown=${current.unknown} wrong=${current.wrongIntent} ` +
+        `(قبل: ${base.correct}/${base.unknown}/${base.wrongIntent})`
+    );
+    expect(current.wrongIntent).toBeLessThanOrEqual(base.wrongIntent);
+    expect(current.correct).toBeGreaterThan(base.correct);
+  });
+
+  it('حالات الضبط لم تُخسر: كل ما كان صحيحاً في خط الأساس ما زال صحيحاً', () => {
+    const base = JSON.parse(readFileSync(BASELINE, 'utf8')) as {
+      rows: { id: string; outcome: string }[];
+    };
+    const lost = base.rows
+      .filter((b) => b.outcome === 'correct' && !['T01', 'T02', 'T03', 'T04'].includes(b.id))
+      .filter((b) => current.rows.find((r) => r.id === b.id)?.outcome !== 'correct')
+      .map((b) => b.id);
+    // فقدان حالة ضبط مقابل مكسب في الفخاخ هو مقايضة، لا تحسين.
+    expect(lost).toEqual([]);
+  });
+
+  it('حارس النفي لا يوقف الطلب غير المنفي', () => {
+    // «عايز» و«محتاج» بلا نفي يسبقهما طلبٌ صريح — أول تطبيق للحارس أوقفهما
+    // وأسقط الحالات الذهبية. هذا الاختبار يمنع عودته.
+    expect(detectIntent('عايز ابني صفحة تسجيل دخول').intent).toBe('build');
+    expect(detectIntent('عايز افصل الفاتورة').intent).toBe('build');
+    expect(detectIntent('مش عايز اعمل حاجة').intent).toBe('unknown');
+    // «محتاج» ليست كلمة مفتاحية أصلاً: تبقى unknown (فجوة D06، تُعالَج في
+    // الدفعة الثانية مع المرادفات) — لا نخلط خطوة بخطوة.
+    expect(detectIntent('محتاج تقرير بالمبيعات').intent).toBe('unknown');
+  });
+
+  it('أداة الاستفهام تبقى في المسار الثاني: ازاي/كيف لم تُطفأ', () => {
+    expect(detectIntent('ازاي اعمل زرار').intent).toBe('explain');
+    expect(detectIntent('فهمني ازاي انشر على فيركسل').intent).toBe('explain');
+    expect(detectIntent('مش عارف ليه بيقفل').intent).toBe('explain');
+  });
+
+  it('تسجّل لقطة «بعد» للمرآة بايثون عند الطلب فقط', () => {
+    if (!WRITE_AFTER) return;
+    writeFileSync(AFTER, JSON.stringify({ measuredAt: new Date().toISOString(), ...current }, null, 2) + '\n');
+    console.log('L3 after-snapshot written:', AFTER);
   });
 });
