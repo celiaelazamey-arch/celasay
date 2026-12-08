@@ -191,12 +191,44 @@ def create_intent_detector(packs: list[dict]):
                 return {"intent": intent, "matched": keyword, "pack": pack_id}
         return None
 
+    def _starts_with_greeting(n: str) -> bool:
+        """مطابقة **العبارة** لا الكلمة: «السلام عليكم» و«صباح الخير» تحيتان من
+        كلمتين. مطابقة كل تحية على كلمة واحدة كانت تُسقطهما تماماً."""
+        w = _words(n)
+
+        def bare(word: str) -> str:
+            if word[:1] in ("و", "ف"):
+                word = word[1:]
+            if word.startswith("ال"):
+                word = word[2:]
+            return word
+
+        for keyword, _pack_id, _pattern in greet:
+            g = _words(_n(keyword))
+            if not g or len(g) > len(w) or len(g) > _SUMMON:
+                continue
+            if all(bare(w[i]) == bare(g[i]) for i in range(len(g))):
+                return True
+        return False
+
+    def greeting_guard(n: str) -> str | None:
+        """`greeting` لتحية قصيرة، `suppress` لتحية أطول (لا تخمين)، وإلا None."""
+        if not _starts_with_greeting(n):
+            return None
+        return "greeting" if len(_words(n)) <= _SUMMON else "suppress"
+
     def detect(text: str) -> dict:
         n = _n(text)
-        if len(_words(n)) <= 4:
+        # سؤال المقارنة يسبق مسار الأفعال: `راجع` فيه تابع للسؤال لا رأس له.
+        if any(_n(m) in n for m in _COMPARISON_MARKERS):
+            return {"intent": "explain", "matched": "الفرق بين", "pack": None, "why": "comparison-question"}
+        guard = greeting_guard(n)
+        if guard == "greeting":
             for keyword, pack_id, pattern in greet:
                 if pattern.search(n):
                     return {"intent": "greeting", "matched": keyword, "pack": pack_id}
+        if guard == "suppress":
+            return {"intent": "unknown", "matched": None, "pack": None}
         return (
             try_pass(n, verb_pass)
             or try_pass(n, full_pass)
@@ -205,6 +237,10 @@ def create_intent_detector(packs: list[dict]):
 
     return detect
 
+
+_SUMMON = 4
+# مرآة COMPARISON_MARKERS في intent.ts — نفس السبب، نفس الأثر.
+_COMPARISON_MARKERS = ["الفرق بين", "بين الحاجتين", "فرق بين", "قارن", "المقارنة", "مقارنه"]
 
 detect_intent = create_intent_detector(DEFAULT_PACKS)
 

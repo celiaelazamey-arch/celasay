@@ -17,6 +17,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 
 import layers  # noqa: E402
+from arabic_suite import detect_intent  # noqa: E402
 
 
 class Layer1Tests(unittest.TestCase):
@@ -56,9 +57,12 @@ class Layer3Tests(unittest.TestCase):
         self.assertEqual((report["golden_correct"], report["golden_total"]), (12, 12))
 
     def test_paraphrase_without_keyword_reports_unknown(self) -> None:
-        # الحد المعلن: إعادة الصياغة بلا كلمة مفتاحية لا تُصنَّف.
+        # كان هذا الحدّ «إعادة الصياغة بلا كلمة مفتاحية تُبقى unknown».
+        # بعد إضافة عبارتين مركبتين (`بتفتح فاضية` · `مش بيتحمل`) صار هذا
+        # النص مصنَّفاً — والحدّ الصحيح هو أن **ما لا كلمة له فعلاً** يبقى unknown.
         by_text = {row["text"]: row["got"] for row in layers.layer3_intent()["paraphrases"]}
-        self.assertEqual(by_text["الصفحة بتفتح فاضية"], "unknown")
+        self.assertEqual(by_text["الصفحة بتفتح فاضية"], "fix")
+        self.assertEqual(detect_intent("طقس اليوم جميل")["intent"], "unknown")
 
 
 class Layer4Tests(unittest.TestCase):

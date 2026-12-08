@@ -1,16 +1,16 @@
 {
-  "measuredAt": "2026-12-08T00:25:06.411Z",
+  "measuredAt": "2026-12-08T00:43:41.281Z",
   "packs": [
     "msa",
     "egyptian"
   ],
   "total": 34,
-  "correct": 30,
-  "unknown": 2,
-  "wrongIntent": 2,
-  "unknownRate": 0.059,
-  "wrongRate": 0.059,
-  "recall": 0.941,
+  "correct": 34,
+  "unknown": 0,
+  "wrongIntent": 0,
+  "unknownRate": 0,
+  "wrongRate": 0,
+  "recall": 1,
   "byFamily": {
     "ambiguous": {
       "total": 4,
@@ -20,9 +20,9 @@
     },
     "greeting-guard": {
       "total": 3,
-      "correct": 2,
+      "correct": 3,
       "unknown": 0,
-      "wrongIntent": 1
+      "wrongIntent": 0
     },
     "latin-mixed": {
       "total": 4,
@@ -44,14 +44,14 @@
     },
     "trap-priority": {
       "total": 4,
-      "correct": 3,
+      "correct": 4,
       "unknown": 0,
-      "wrongIntent": 1
+      "wrongIntent": 0
     },
     "unknown-gap": {
       "total": 9,
-      "correct": 7,
-      "unknown": 2,
+      "correct": 9,
+      "unknown": 0,
       "wrongIntent": 0
     }
   },
@@ -61,20 +61,20 @@
       "family": "unknown-gap",
       "text": "الشاشة بتفتح فاضية",
       "expected": "fix",
-      "got": "unknown",
-      "matched": null,
-      "pack": null,
-      "outcome": "unknown"
+      "got": "fix",
+      "matched": "بتفتح فاضية",
+      "pack": "egyptian",
+      "outcome": "correct"
     },
     {
       "id": "D02",
       "family": "unknown-gap",
       "text": "الملف ده مش بيتحمل خالص",
       "expected": "fix",
-      "got": "unknown",
-      "matched": null,
-      "pack": null,
-      "outcome": "unknown"
+      "got": "fix",
+      "matched": "مش بيتحمل",
+      "pack": "egyptian",
+      "outcome": "correct"
     },
     {
       "id": "D03",
@@ -221,10 +221,10 @@
       "family": "trap-priority",
       "text": "راجع معايا الفرق بين الحاجتين",
       "expected": "explain",
-      "got": "review",
-      "matched": "راجع",
-      "pack": "msa",
-      "outcome": "wrong-intent"
+      "got": "explain",
+      "matched": "الفرق بين",
+      "pack": null,
+      "outcome": "correct"
     },
     {
       "id": "T04",
@@ -291,10 +291,10 @@
       "family": "greeting-guard",
       "text": "مرحبا كيف حالك اليوم يا صديقي",
       "expected": "unknown",
-      "got": "explain",
-      "matched": "كيف",
-      "pack": "msa",
-      "outcome": "wrong-intent"
+      "got": "unknown",
+      "matched": null,
+      "pack": null,
+      "outcome": "correct"
     },
     {
       "id": "G02",

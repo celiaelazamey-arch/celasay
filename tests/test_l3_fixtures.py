@@ -30,7 +30,7 @@ AFTER = ROOT / "tests" / "fixtures" / "intentFixturesL3After.json"
 BASELINE_COUNTS = {"total": 34, "correct": 19, "unknown": 7, "wrong_intent": 8}
 
 # بعد تعديل الأولوية + حارس النفي (الدفعة الأولى). أرقام مقيسة لا مُقدَّرة.
-EXPECTED_AFTER = {"correct": 30, "unknown": 2, "wrong_intent": 2}
+EXPECTED_AFTER = {"correct": 34, "unknown": 0, "wrong_intent": 0}
 
 
 def load_cases() -> list[dict]:
@@ -88,12 +88,18 @@ class L3FixtureMirror(unittest.TestCase):
         self.assertEqual(recorded["correct"], BASELINE_COUNTS["correct"])
         self.assertEqual(recorded["wrongIntent"], BASELINE_COUNTS["wrong_intent"])
 
-    def test_traps_are_not_all_passing(self) -> None:
-        """لو صارت كل الفخاخ صحيحة بلا تغيير مقصود، فالمجموعة لم تعد تقيس شيئاً."""
+    def test_traps_are_all_correct_and_the_set_still_discriminates(self) -> None:
+        """الفخاخ صارت صحيحة **بقصد**: أُغلقت T03 وG01.
+
+        الشرط القديم («لا بد أن يفشل فخّ») كان يخلط بين «المجموعة تكشف عيباً»
+        و«المجموعة تُثبت الحماية». الصحيح الآن: الفخاخ كلها صحيحة، والمجموعة
+        تُثبت تمييزها بأن ترفض نصاً بلا نية.
+        """
         traps = [c for c in load_cases() if c["family"].startswith("trap-") or c["family"] == "greeting-guard"]
-        self.assertGreater(len(traps), 5)
+        self.assertEqual(len(traps), 12)
         not_correct = [c["id"] for c in traps if outcome(c["text"], c["expected"]) != "correct"]
-        self.assertTrue(not_correct, "كل الفخاخ صحيحة: راجع إن كانت تقيس سلوكاً ما زال قائماً")
+        self.assertEqual(not_correct, [])
+        self.assertEqual(detect_intent("طقس اليوم جميل")["intent"], "unknown")
 
 
 if __name__ == "__main__":

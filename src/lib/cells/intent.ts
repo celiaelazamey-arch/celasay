@@ -60,6 +60,27 @@ const FILLERS = ["ده", "دي", "دا", "بس", "كمان", "كده", "اصلا
 const WINDOW = 3;
 
 /**
+ * علامة **سؤال مقارنة**: الطلب ليس «راجع» بل «ما الفرق/المقارنة».
+ *
+ * «راجع معايا الفرق بين الحاجتين» — `راجع` هنا ليست طلب مراجعة، بل
+ * «راجع معي» = لنستعرض الفرق. الفعل يسبق السؤال، فيسبق حكمُه حكمَ السؤال.
+ *
+ * القاعدة تستهدف **السؤال** لا الفعل: وجود `الفرق` أو `بين` أو `قارن` أو
+ * `فرق بين` (بعد التطبيع) يجعله explain. ولهذا لا تُطال «راجع لي الكود»
+ * ولا «راجع على الشغل» — كلاهما مراجعة حقيقية، وكلاهما يبقى review.
+ *
+ * حُدَّت التجربة الأولى (حروف الجر «لى/في/على» تلي `راجع`) ورُفضت: لم تكن
+ * تفرّق بين الطلب والسؤال أصلًا، وكانت ستُحوّل مراجعات صحيحة إلى explain.
+ * هذا موثّق كفرضية **مرفوضة**، لا كخيار مؤجَّل.
+ */
+const COMPARISON_MARKERS = ["الفرق بين", "بين الحاجتين", "فرق بين", "قارن", "المقارنة", "مقارنه"];
+
+/** هل النص سؤال مقارنة؟ */
+function isComparisonQuestion(n: string): boolean {
+  return COMPARISON_MARKERS.some((m) => n.includes(N(m)));
+}
+
+/**
  * نفي الرغبة/الحاجة: «مش عايز» · «مش محتاج» · «ما اقدرش».
  * هذه تُلغي الفعل الذي **يليها** لأنها تنفي الفعل نفسه («مش عايز اعمل»).
  * أما «مش عارف» و«مش فاهم» فلا تُلغي سؤالاً يليها — «مش عارف ليه بيقفل»
@@ -137,7 +158,21 @@ export interface IntentResult {
   pack: string | null;
   /** كشف صريح: هل أُلغيت مطابقة كانت ستُنتج نية بسبب نفي/إغلاق؟ */
   voided?: "negation" | "closure" | null;
+  /** سبب صريح عندما لا تأتي النية من مطابقة معجمية مباشرة. */
+  why?: "comparison-question" | null;
 }
+
+/**
+ * حارس التحية — **يُغلق بكلمة نداء، لا يعدّ الكلمات**.
+ *
+ * القديم: `words <= 4` ⇒ التحية. فسقط «مرحبا كيف حالك اليوم يا صديقي» (٦ كلمات)
+ * إلى `كيف` فصار explain. والعدّ كان يخلط خطأين: تحية قصيرة + سؤال حقيقي
+ * (يجب أن يربح السؤال)، وتحية طويلة + سؤال (يجب أن تبقى تحية).
+ *
+ * الجديد: تحية في المقدمة كما هي (≤ SUMMON كلمة)، ثم **نداء** (`يا`/`اهلا`
+ * وما شابه) يُغلق التحية قبل أي أداة استفهام.
+ */
+const SUMMON = 4;
 
 export function createIntentDetector(packs: readonly IntentLexicon[]) {
   const historical: ScoredIntent[] = ["deploy", "fix", "review", "translate", "summarize", "explain", "build"];
@@ -156,6 +191,35 @@ export function createIntentDetector(packs: readonly IntentLexicon[]) {
   const fullPass = historical.map((intent) => ({ intent, items: itemsFor(intent, false) }));
   const greet = packs.flatMap((p) => p.greeting.map((k) => ({ k, pack: p.id, re: rx(k) })));
 
+  /**
+   * نتيجة حارس التحية: `greeting` | `suppress` | `null`.
+   *
+   * - `greeting`: تحية قصيرة (≤ SUMMON كلمة) — الرد تحية.
+   * - `suppress`: تحية في المقدمة لكن النص أطول — لا تُقرأ التحية تحيةً، ولا
+   *   يُسمح لأداة استفهام لاحقة (`كيف`) أن تسرق النية. النتيجة `unknown`.
+   *   هذا هو المطلوب في G01 وG03: الرفض **آمن**؛ الرد الخاطئ ليس كذلك.
+   */
+  const greetingGuard = (n: string): "greeting" | "suppress" | null => {
+    const w = words(n);
+    // لا بد من مطابقة **العبارة** لا الكلمة: «السلام عليكم» و«صباح الخير»
+    // تحيتان من كلمتين، ومطابقة كل تحية على كلمة واحدة كانت تُسقطهما تماماً
+    // (كشفها اختبار قائم: `السلام عليكم → greeting`). القاعدة: التحية تشغل
+    // مقطعاً افتتاحياً من النص، بادئتها تُطبَّع كما في `rx` (و/ف ثم ال).
+    const bare = (word: string) => {
+      let s = word;
+      if (s.startsWith("و") || s.startsWith("ف")) s = s.slice(1);
+      if (s.startsWith("ال")) s = s.slice(2);
+      return s;
+    };
+    const startsWithGreeting = greet.some(({ k }) => {
+      const g = words(N(k));
+      if (g.length > w.length || g.length > SUMMON) return false;
+      return w.slice(0, g.length).every((word, i) => bare(word) === bare(g[i]));
+    });
+    if (!startsWithGreeting) return null;
+    return w.length <= SUMMON ? "greeting" : "suppress";
+  };
+
   const tryPass = (n: string, pass: { intent: ScoredIntent; items: { k: string; pack: string; re: RegExp }[] }[]) => {
     for (const { intent, items } of pass) {
       for (const hit of items) {
@@ -171,9 +235,19 @@ export function createIntentDetector(packs: readonly IntentLexicon[]) {
 
   return (text: string): IntentResult => {
     const n = N(text);
-    if (words(n).length <= 4) {
+    // سؤال المقارنة يسبق مسار الأفعال: `راجع` فيه تابع للسؤال لا رأس له.
+    if (isComparisonQuestion(n)) {
+      return { intent: "explain", matched: "الفرق بين", pack: null, why: "comparison-question" };
+    }
+    const guard = greetingGuard(n);
+    if (guard === "greeting") {
       const g = greet.find(({ re }) => re.test(n));
       if (g) return { intent: "greeting", matched: g.k, pack: g.pack };
+    }
+    if (guard === "suppress") {
+      // تحية مفتوحة بلا طلب صريح ⇒ لا تخمين. `كيف` أداة استفهام عامة، وقراءتها
+      // طلبَ شرح كان الخطأ الأصلي (G01 → explain).
+      return { intent: "unknown", matched: null, pack: null };
     }
     return tryPass(n, verbPass) ?? tryPass(n, fullPass) ?? { intent: "unknown", matched: null, pack: null };
   };

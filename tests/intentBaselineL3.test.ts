@@ -125,20 +125,22 @@ describe('L3 — خط الأساس قبل التوسيع', () => {
     expect([...regressions, ...flipped], 'L3 regression vs stored baseline').toEqual([]);
   });
 
-  it('التخطيط ليس صفراً: المجموعة تقيس فعلاً شيئاً', () => {
-    // اختبار يمرّ لأن كل شيء unknown كذبة أخرى؛ نثبّت وجود إشارة.
+  it('المجموعة تقيس فعلاً شيئاً — التمييز لا الفشل', () => {
+    // كان هذا الاختبار يطلب unknown>0 و wrongIntent>0 «لإثبات وجود إشارة».
+    // بعد إغلاق الحالات صار صفراً، والمطلب كان خاطئاً من أصله: قياس جيّد
+    // يُثبت تمييزه بأن **يرفض** نصاً لا نية له، لا بأن يفشل في نص له نية.
     expect(current.correct).toBeGreaterThan(0);
-    expect(current.unknown).toBeGreaterThan(0);
-    expect(current.wrongIntent).toBeGreaterThan(0);
+    const probe = detectIntent('طقس اليوم جميل');
+    expect(probe.intent).toBe('unknown');
+    expect(detectIntent('انشر التعديلات').intent).toBe('deploy');
   });
 
-  it('الفخاخ ليست نظرية: كل فخّ مسجَّل يُنتج خطأ فعلياً أو فشلاً آمناً بالأرقام', () => {
+  it('الفخاخ موجودة ومتميِّزة: 12 حالة تحكم كلها صحيحة', () => {
     const traps = current.rows.filter((r) => r.family.startsWith('trap-') || r.family === 'greeting-guard');
-    expect(traps.length).toBeGreaterThan(5);
-    const nonCorrect = traps.filter((r) => r.outcome !== 'correct');
-    // هذه هي الحجة لوجود المجموعة: الفخاخ تكشف سلوكاً غير مرغوب الآن.
-    expect(nonCorrect.length).toBeGreaterThan(0);
-    console.log('L3 traps not correct:', nonCorrect.map((r) => `${r.id}:${r.outcome}`).join(' '));
+    expect(traps.length).toBe(12);
+    // كان يشترط فشلاً واحداً على الأقل. الشرط كان يخلط «المجموعة تكشف عيباً»
+    // بـ«المجموعة تُثبت الحماية» — والثاني هو المطلوب بعد الإغلاق.
+    expect(traps.filter((r) => r.outcome !== 'correct')).toEqual([]);
   });
 
   it('توسيع الحزم إلى الخليج والشام لا يُغيّر التصنيف — قياس لا افتراض', () => {
@@ -169,8 +171,8 @@ describe('الوثيقة تقول الحقيقة', () => {
     };
     const after = JSON.parse(readFileSync(AFTER, 'utf8')) as { correct: number; wrongIntent: number };
     // «قبل» و«بعد» معاً: رقم واحد يجعل المقارنة ادّعاءً بلا مرجع.
-    expect(doc).toContain(`19 → **${after.correct}** صحيحاً`);
-    expect(doc).toContain(`8 → **${after.wrongIntent}** نية خاطئة`);
+    expect(doc).toContain(`${before.correct} → **${after.correct}** صحيحاً`);
+    expect(doc).toContain(`${before.wrongIntent} → **${after.wrongIntent}** نية خاطئة`);
     expect(doc).toContain(`${before.correct} (0.559)`);
   });
 
@@ -208,11 +210,13 @@ describe('الوثيقة تقول الحقيقة', () => {
 describe('بعد تعديل الأولوية والنفي', () => {
   const current = measure(DEFAULT_PACKS, detectIntent);
 
-  it('النتيجة النهائية: 30 صحيح · 2 unknown · 2 نية خاطئة', () => {
-    // أرقام مقيسة بعد الدفعتين، مثبّتة بالاسم: أي انحراف يظهر فوراً.
-    expect(current.correct).toBe(30);
-    expect(current.unknown).toBe(2);
-    expect(current.wrongIntent).toBe(2);
+  it('النتيجة النهائية: 34 صحيح · 0 unknown · 0 نية خاطئة', () => {
+    // أرقام مقيسة، مثبّتة بالاسم: أي انحراف يظهر فوراً.
+    // 30/2/2 بعد الدفعتين الأوليين، ثم أغلق T03 (سؤال المقارنة) وG01 (حارس
+    // التحية) وD01/D02 (عبارتان مركبتان بدل كلمتين مفردتين).
+    expect(current.correct).toBe(34);
+    expect(current.unknown).toBe(0);
+    expect(current.wrongIntent).toBe(0);
   });
 
   it('لا تدهور في أي اتجاه: صحيح أعلى، نية خاطئة أقل', () => {
