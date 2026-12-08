@@ -265,6 +265,12 @@ class DeployScopeTests(unittest.TestCase):
             f"يُرسل حرفيًا كـslug ولا يُحلّ مشروعًا.",
         )
 
+    def test_workflow_carries_the_measured_team_id(self) -> None:
+        # صُحّحت القيمة (2026-12-08) من الـURL المشوّه إلى المعرّف المقيس.
+        # هذا يغيّر الفرع الذي يسلكه الكود (teamId بدل slug)، فهو تغيير سلوك
+        # لا تجميل — ولهذا يُثبَّت صراحةً بدل أن يمرّ صامتًا.
+        self.assertEqual(self._value(self.wf), "team_ubevSn7SuqnPhhBKARvtDqtQ")
+
     def test_docs_do_not_claim_the_value_alone_fixes_deploy(self) -> None:
         # الصياغة الخاطئة التي كُتبت ثم صُحّحت: «أضف VERCEL_TEAM_ID فيعمل»/
         # «إمّا VERCEL_TEAM_ID صحيح... الأول يصلح التوكن» بلا تحذير.
