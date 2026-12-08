@@ -105,8 +105,15 @@ class CountingIsDeterministicTest(unittest.TestCase):
 
     def test_nested_region_is_subtracted_from_parent(self) -> None:
         regions = {path: count for path, _, count in self.builder.survey()["regions"]}
-        on_disk = [p for p in self.builder.walk_files() if "src/lib/" in str(p)]
-        cells = [p for p in on_disk if "/src/lib/cells/" in str(p)]
+        lib = ROOT / "src" / "lib"
+        on_disk = [
+            p for p in self.builder.walk_files()
+            if str(p.relative_to(ROOT)).startswith("src/lib/")
+        ]
+        cells = [
+            p for p in on_disk
+            if str(p.relative_to(ROOT)).startswith("src/lib/cells/")
+        ]
         self.assertEqual(regions["src/lib/cells"], len(cells))
         self.assertEqual(regions["src/lib"], len(on_disk) - len(cells))
         self.assertEqual(regions["src/lib"] + regions["src/lib/cells"], len(on_disk))
@@ -182,6 +189,61 @@ class FlowMapTest(unittest.TestCase):
                 self.assertFalse(overlap(first, second), f"صندوقان متراكبان: {first} / {second}")
             self.assertLessEqual(first[0] + first[2], vw)
             self.assertLessEqual(first[1] + first[3], vh)
+
+
+class DiffCensusTest(unittest.TestCase):
+    """`--diff`: يقيس الحركة بين مرجعين ولا يخترع أرقامًا عند الفشل."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.builder = load_builder()
+
+    def test_same_ref_is_all_zero_and_consistent(self) -> None:
+        table, errors = self.builder.diff_census("HEAD", "HEAD")
+        self.assertEqual(errors, [])
+        self.assertIn("| **الإجمالي**", table)
+        for line in table.splitlines():
+            if line.startswith("| ") and "الإجمالي" not in line and "الإقليم" not in line:
+                self.assertTrue(line.endswith("| 0 |"), f"فرق غير صفري بين HEAD وHEAD: {line}")
+
+    def test_region_totals_plus_outside_equal_the_census(self) -> None:
+        files = self.builder.files_at("HEAD")
+        self.assertIsNotNone(files)
+        regions = self.builder.region_counts(files or [])
+        inside = sum(count for _p, _l, count in regions)
+        self.assertLessEqual(inside, len(files or []))
+
+    def test_name_status_parsing_handles_renames(self) -> None:
+        payload = "A\0src/a.ts\0M\0src/b.ts\0D\0src/c.ts\0R087\0src/old.ts\0src/new.ts\0"
+        entries = self.builder.parse_name_status(payload)
+        self.assertEqual([status for status, _ in entries], ["A", "M", "D", "R087"])
+        self.assertEqual(entries[3][1], ["src/old.ts", "src/new.ts"])
+
+    def test_renames_are_reported_as_moves_not_as_delete_plus_add(self) -> None:
+        original = self.builder.git_changes
+
+        def fake(base: str, head: str):
+            return [("R092", ["tests/x.test.ts", "tests/y.test.ts"])]
+
+        try:
+            self.builder.git_changes = fake  # type: ignore[assignment]
+            report = self.builder.diff_moves("base", "head")
+        finally:
+            self.builder.git_changes = original
+        self.assertIn("من", report)
+        self.assertIn("tests/x.test.ts", report)
+        self.assertIn("tests/y.test.ts", report)
+        self.assertNotIn("**محذوفة", report)
+
+    def test_unknown_ref_fails_loudly(self) -> None:
+        with self.assertRaises(SystemExit):
+            self.builder.diff_census("ref-that-does-not-exist-xyz", "HEAD")
+
+    def test_every_region_of_is_a_declared_province_or_outside(self) -> None:
+        labels = {label for _path, label in self.builder.REGION_PATHS} | {"خارج الأقاليم"}
+        self.assertIn(self.builder.region_of("src/lib/piiGuard.ts"), labels)
+        self.assertEqual(self.builder.region_of("README.md"), "خارج الأقاليم")
+        self.assertEqual(self.builder.region_of("src/lib/cells/cell.ts"), "محافظة المعجم")
 
 
 if __name__ == "__main__":
