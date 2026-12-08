@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; connect-src 'none'; form-action 'none'; frame-src 'none'; object-src 'none'; worker-src 'none'; manifest-src 'none'; base-uri 'none'">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>تتابع البطاقات · استوديو الموشن</title>
+  <style>
+/* تتابع البطاقات · تتابع البطاقات (stagger-cards) · 520ms */
+:root{--bg:#080a10;--card:#12151f;--line:#242c3d;--ink:#f4f6fb;--dim:#93a0b8;--accent:#818cf8}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(1200px 600px at 50% -10%,#1b2340 0%,var(--bg) 60%);color:var(--ink);font-family:system-ui,'Segoe UI',Tahoma,sans-serif;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:28px}
+.scene{width:100%;max-width:860px}
+.eyebrow{font-size:.72rem;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);margin:0 0 10px}
+h1{font-size:clamp(1.4rem,3.2vw,2.1rem);margin:0 0 6px;line-height:1.25}
+.sub{margin:0 0 26px;color:var(--dim);font-size:.9rem}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px}
+.num{font-variant-numeric:tabular-nums;font-size:clamp(2.6rem,9vw,4.4rem);font-weight:800;letter-spacing:-.02em;margin:0}
+.caption{color:var(--dim);font-size:.82rem;margin:8px 0 0}
+.replay{margin-top:22px;background:var(--accent);color:#0b0d14;border:0;border-radius:10px;padding:10px 16px;font-weight:700;cursor:pointer;font-family:inherit}
+.replay:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.stack{display:grid;gap:12px}
+.row{display:flex;align-items:center;gap:14px;font-size:.86rem}
+.bar{flex:1;height:8px;border-radius:99px;background:linear-gradient(90deg,var(--accent),#38bdf8);max-width:var(--w,60%)}
+/* تتابع البطاقات · stagger-cards · 520ms · static under prefers-reduced-motion */
+[data-motion]{
+  animation: stagger-cards-anim 520ms cubic-bezier(.22,.61,.36,1) both;
+}
+@keyframes stagger-cards-anim{
+  from{opacity:0;transform:translateY(16px) scale(.98)} to{opacity:1;transform:none}
+}
+@media (prefers-reduced-motion: reduce){
+  [data-motion]{
+    animation: none;
+    opacity:1;transform:none;
+  }
+}
+</style>
+</head>
+<body>
+  <main class="scene">
+    <p class="eyebrow">Motion Studio · stagger-cards</p>
+    <h1>تتابع البطاقات</h1>
+    <p class="sub">تدخل البطاقات واحدة بعد أخرى بفارق 80 مللي ثانية.</p>
+    <div class="grid">
+      <article class="card" data-motion style="animation-delay:0ms">
+        <strong>التخطيط</strong>
+        <p class="caption">مسار واحد واضح بدل خيارات مفتوحة.</p>
+      </article>
+      <article class="card" data-motion style="animation-delay:80ms">
+        <strong>التنفيذ</strong>
+        <p class="caption">كل حركة من كتالوج مقيس، لا من وصف عام.</p>
+      </article>
+      <article class="card" data-motion style="animation-delay:160ms">
+        <strong>التحقق</strong>
+        <p class="caption">المدة والتخفيف وبديل تقليل الحركة.</p>
+      </article>
+    </div>
+    <button class="replay" data-replay type="button">أعد التشغيل</button>
+  </main>
+  <script>
+(function () {
+  var reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+  // العدّاد: القيمة النهائية من data-to، والمدة من data-duration (أو 900ms).
+  var counter = document.querySelector('[data-count]');
+  function runCounter() {
+    if (!counter) return;
+    var to = Number(counter.getAttribute('data-to') || '0');
+    var duration = Number(counter.getAttribute('data-duration') || '900');
+    if (!isFinite(to)) return;
+    if (reduced.matches) { counter.textContent = String(to); return; }
+    var start = performance.now();
+    function frame(now) {
+      var t = Math.min(1, (now - start) / duration);
+      counter.textContent = String(Math.round(to * t));
+      if (t < 1) requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  }
+
+  var replay = document.querySelector('[data-replay]');
+  if (replay) {
+    replay.addEventListener('click', function () {
+      var targets = document.querySelectorAll('[data-motion]');
+      if (reduced.matches) {
+        // الحركة رفاهية والمحتوى حق: في وضع التقليل نُظهر ولا نحرّك.
+        targets.forEach(function (el) { el.style.opacity = '1'; });
+        runCounter();
+        return;
+      }
+      targets.forEach(function (el) {
+        el.style.animation = 'none';
+        void el.offsetWidth; // إجبار المتصفح على إعادة حساب التنسيق
+        el.style.animation = '';
+      });
+      runCounter();
+    });
+  }
+
+  runCounter();
+})();
+</script>
+</body>
+</html>
