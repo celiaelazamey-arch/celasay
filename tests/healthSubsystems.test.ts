@@ -252,3 +252,68 @@ describe('GET /api/health/subsystems — المسار المحمي الذي يق
     expect(raw).not.toContain('sb_secret_probe_fixture');
   });
 });
+
+describe('GET /api/health/subsystems — التشخيص محصور بطلب صريح', () => {
+  function subsystemsRequest(url: string, secret?: string): NextRequest {
+    return new NextRequest(url, {
+      method: 'GET',
+      headers: secret ? { 'x-cron-secret': secret } : {},
+    });
+  }
+
+  const BASE = 'https://celasay.vercel.app/api/health/subsystems';
+
+  // الحدّ الأعلى مُهيّأ هنا: الحارس الذي يقيس «هل يُقرأ التشخيص بلا سر؟» يجب أن
+  // يعمل وسرٌّ موجود، وإلا صار 401 نتيجة غياب السر لا نتيجة الحارس.
+  beforeEach(() => {
+    vi.stubEnv('CRON_SECRET', CRON_SECRET);
+  });
+
+  it('بلا diagnostics: الاستجابة كما كانت — لا مفتاح diagnostics إطلاقاً', async () => {
+    stubFetch({ cacheTable: 'missing', queueTable: 'missing' });
+    const res = await subsystemsGet(subsystemsRequest(BASE, CRON_SECRET));
+    const data = await res.json();
+    expect(res.status).toBe(200);
+    expect(data.diagnostics).toBeUndefined();
+    expect(data.subsystems.semanticMemory).toBe('pending-migration');
+  });
+
+  it('بـ diagnostics=1 من حامل السر: التشخيص موجود ويصنّف ذاكرة المخطّط', async () => {
+    stubFetch({ cacheTable: 'missing', queueTable: 'missing' });
+    const res = await subsystemsGet(
+      subsystemsRequest(`${BASE}?diagnostics=1`, CRON_SECRET)
+    );
+    const data = await res.json();
+    expect(res.status).toBe(200);
+    expect(data.diagnostics.cache).toMatchObject({
+      table: 'response_cache',
+      status: 404,
+      kind: 'schema-cache',
+      code: 'PGRST205',
+    });
+    expect(data.diagnostics.queue).toMatchObject({
+      table: 'offline_agent_queue',
+      kind: 'schema-cache',
+    });
+  });
+
+  it('الرابط العام بلا سر: 401 ولا تسريب تشخيص', async () => {
+    stubFetch({ cacheTable: 'missing', queueTable: 'missing' });
+    const res = await subsystemsGet(subsystemsRequest(`${BASE}?diagnostics=1`));
+    expect(res.status).toBe(401);
+    const raw = await res.text();
+    expect(raw).not.toContain('diagnostics');
+    expect(raw).not.toContain('PGRST');
+  });
+
+  it('التشخيص لا يحمل رابطاً ولا مفتاحاً حتى في حالة النجاح', async () => {
+    stubFetch({ cacheTable: 'error', queueTable: 'error' });
+    const res = await subsystemsGet(
+      subsystemsRequest(`${BASE}?diagnostics=1`, CRON_SECRET)
+    );
+    const raw = await res.text();
+    expect(raw).not.toContain('sb_secret_probe_fixture');
+    expect(raw).not.toContain('supabase.co');
+    expect(raw).not.toContain('probe.supabase.co/rest');
+  });
+});

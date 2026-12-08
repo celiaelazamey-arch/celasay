@@ -74,7 +74,7 @@ jobs:
           fi
           CODE="$(curl -sS -o /tmp/subsystems.json -w '%{http_code}' \
             -H "x-cron-secret: $SENTINEL_SECRET" \
-            'https://celasay.vercel.app/api/health/subsystems' 2>/dev/null)"
+            'https://celasay.vercel.app/api/health/subsystems?diagnostics=1' 2>/dev/null)"
           if [ "$CODE" != "200" ]; then
             echo "status=fail" >> "$GITHUB_OUTPUT"
             echo "failures=subsystems-http-$CODE" >> "$GITHUB_OUTPUT"
@@ -106,7 +106,21 @@ jobs:
             // الـannotation هو القناة الوحيدة المُثبتة عبر check-runs API، فيُكتب
             // فيه ملخّص سطر واحد + الملخّص الكامل لصفحة التشغيل.
             const oneLine = 'subsystems: ' + keys.map(k => k+'='+st[k]).join(' ');
-            console.log('::notice title=subsystems states::' + oneLine.replace(/[\r\n]+/g,' ').slice(0, 900));
+            // التشخيص يُلحق بالـannotation فقط عند وجود فشل: التصنيف + رمز HTTP +
+            // رمز PostgREST + بصمة 6 أحرف من المشروع. لا جسم استجابة، ولا مفتاح،
+            // ولا رابط — فالمعلومة تصل كاملة والسرّ لا يغادر مزوّده.
+            const dg = j.diagnostics || {};
+            const fmt = (n, d) => d ? (n + '[' + (d.kind||'?') + ' http=' + (d.status??'?') +
+              ' code=' + (d.code||'-') + ' ref=' + (d.hostRef||'-') +
+              (d.supabaseHost?'':' non-supabase') + ']') : null;
+            const diagBits = ['cache','queue'].map(n => {
+              const stt = n === 'cache' ? (j.subsystems && j.subsystems.semanticMemory)
+                                        : (j.subsystems && j.subsystems.offlineQueue);
+              // لا نُثقل السطر حين يكون النظام سليماً.
+              return (stt === 'active') ? null : fmt(n, dg[n]);
+            }).filter(Boolean);
+            const line = diagBits.length ? oneLine + ' | ' + diagBits.join(' ') : oneLine;
+            console.log('::notice title=subsystems states::' + line.replace(/[\r\n]+/g,' ').slice(0, 900));
             require('fs').appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join('\n')+'\n');
             console.log('subsystems states: '+JSON.stringify(st));
           }catch(e){console.log('subsystems states: unparsable')}" 2>/dev/null

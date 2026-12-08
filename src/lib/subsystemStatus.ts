@@ -1,9 +1,20 @@
 import { getCacheStats, type CacheStats } from '@/lib/agentMetrics';
-import { getQueueStats, probeQueueTable, type QueueStats, type QueueTableState } from '@/lib/queueStats';
 import {
+  QUEUE_TABLE,
+  getQueueStats,
+  probeQueueTable,
+  type QueueStats,
+  type QueueTableState,
+} from '@/lib/queueStats';
+import {
+  RESPONSE_CACHE_TABLE,
   probeResponseCacheTable,
   resolveResponseCacheEnv,
 } from '@/lib/responseCache';
+import {
+  probeTableWithDiagnostic,
+  type ProbeDiagnostic,
+} from '@/lib/postgrestProbe';
 import { isRedisConfigured } from '@/lib/redis';
 import { resolveServiceEnv } from '@/lib/supabaseServiceEnv';
 import { evaluateSubsystemAlerts, type AlertReport } from '@/lib/subsystemAlerts';
@@ -38,6 +49,32 @@ export interface SubsystemReport {
   cache: CacheStats;
   queue: QueueStats;
   alerts: AlertReport;
+}
+
+/**
+ * تشخيص فشل القياس لكل نظام فرعي — **للقراءة المحمية فقط**.
+ *
+ * لماذا منفصل عن `getSubsystemReport`؟ لأن التقرير يُقرأ في كل تشغيل مراقبة،
+ * والتشخيص يضيف طلباً واحداً لكل جدول. فصله يعني: المراقبة الروتينية تدفع
+ * كلفتها الحالية بالضبط، والتشخيص يُطلب عند الحاجة.
+ *
+ * المحتوى: تصنيف + رمز HTTP + رمز PostgREST + بصمة 6 أحرف من المشروع.
+ * **لا نصوص استجابات، ولا مفاتيح، ولا رابط كامل** — القرار البشري يحتاج
+ * «أي نوع من الفشل وأي مشروع»، لا نص رد المزوّد.
+ */
+export interface SubsystemDiagnostics {
+  cache: ProbeDiagnostic | null;
+  queue: ProbeDiagnostic | null;
+}
+
+export async function getSubsystemDiagnostics(): Promise<SubsystemDiagnostics> {
+  const [cacheProbe, queueProbe] = await Promise.all([
+    probeTableWithDiagnostic(resolveResponseCacheEnv(), RESPONSE_CACHE_TABLE, {
+      diagnostic: true,
+    }),
+    probeTableWithDiagnostic(resolveServiceEnv(), QUEUE_TABLE, { diagnostic: true }),
+  ]);
+  return { cache: cacheProbe.diagnostic, queue: queueProbe.diagnostic };
 }
 
 /** صلاحية ذاكرة الحالات — تُبقي الفحص العام رخيصاً أثناء ذروة المراقبة. */
