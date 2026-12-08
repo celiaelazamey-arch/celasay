@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getPublicSupabaseConfig } from '@/lib/supabaseBrowserAuth';
 import { createSupabaseRouteClient } from '@/lib/supabaseServerAuth';
 import { clientKey, enforceRateLimit } from '@/lib/rateLimit';
+import { safeAuthCode } from '@/lib/authErrorCodes';
 
 export async function POST(req: NextRequest) {
   const { configured } = getPublicSupabaseConfig();
@@ -35,7 +36,7 @@ export async function POST(req: NextRequest) {
   const password = typeof body.password === 'string' ? body.password : '';
   if (!email || !password) {
     return NextResponse.json(
-      { ok: false, error: 'Email and password are required.' },
+      { ok: false, error: 'email-and-password-required' },
       { status: 400 }
     );
   }
@@ -44,14 +45,10 @@ export async function POST(req: NextRequest) {
     const { supabase, applyCookies } = createSupabaseRouteClient(req);
     const { data, error } = await supabase.auth.signInWithPassword({ email, password });
     if (error || !data.user || !data.session) {
-      const status = (error as { status?: number } | null)?.status;
-      if (typeof status === 'number' && status >= 500) {
-        return NextResponse.json({ ok: false, error: 'auth-unavailable' }, { status: 503 });
-      }
-      return NextResponse.json(
-        { ok: false, error: error?.message || 'Invalid email or password' },
-        { status: 401 }
-      );
+      // Fail securely: يُترجم الخطأ إلى رمز ثابت، ولا يخرج نص المزوّد أبدًا.
+      // «Invalid login credentials» تكشف للمهاجم أن البريد مسجّل (تعداد حسابات).
+      const code = safeAuthCode(error as { status?: number; message?: string } | null, 'signin');
+      return NextResponse.json({ ok: false, error: code }, { status: code === 'auth-unavailable' ? 503 : 401 });
     }
 
     const res = NextResponse.json(

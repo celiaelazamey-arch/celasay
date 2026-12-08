@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getPublicSupabaseConfig } from '@/lib/supabaseBrowserAuth';
 import { createSupabaseRouteClient } from '@/lib/supabaseServerAuth';
 import { clientKey, enforceRateLimit } from '@/lib/rateLimit';
+import { safeAuthCode } from '@/lib/authErrorCodes';
 
 export async function POST(req: NextRequest) {
   const { configured } = getPublicSupabaseConfig();
@@ -35,7 +36,7 @@ export async function POST(req: NextRequest) {
   const password = typeof body.password === 'string' ? body.password : '';
   if (!email || password.length < 6) {
     return NextResponse.json(
-      { ok: false, error: 'Valid email and password (min 6 characters) are required.' },
+      { ok: false, error: 'weak-password' },
       { status: 400 }
     );
   }
@@ -50,13 +51,13 @@ export async function POST(req: NextRequest) {
       },
     });
     if (error) {
-      const status = (error as { status?: number }).status;
-      if (typeof status === 'number' && status >= 500) {
-        return NextResponse.json({ ok: false, error: 'auth-unavailable' }, { status: 503 });
-      }
+      // Fail securely: رمز ثابت واحد لكل حالات فشل التسجيل.
+      // «User already registered» كانت تُسرَّب حرفيًا، وهي تعداد حسابات مباشر:
+      // يُجرّب المهاجم بريدًا ويقرأ من الرد هل هو مسجّل أصلًا.
+      const code = safeAuthCode(error as { status?: number; message?: string }, 'signup');
       return NextResponse.json(
-        { ok: false, error: error.message || 'Sign up failed' },
-        { status: 400 }
+        { ok: false, error: code },
+        { status: code === 'auth-unavailable' ? 503 : 400 }
       );
     }
 

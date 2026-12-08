@@ -443,11 +443,16 @@ describe('cookie auth helpers (/api/auth/*)', () => {
       'fetch',
       vi.fn(async () => new Response(JSON.stringify({ error: 'Wrong password' }), { status: 401 }))
     );
-    await expect(signInWithEmailCookie('x@example.com', 'bad')).rejects.toThrow('Wrong password');
+    // بعد إصلاح الفشل الآمن: نص المزوّد لا يصل إلى المتصفح، بل رمز ثابت.
+    // هذا هو ما يغلق تعداد الحسابات: «Wrong password» و«User not found» يصيران
+    // الردّ نفسه، فلا يعرف المهاجم أيّهما صحيح.
+    await expect(signInWithEmailCookie('x@example.com', 'bad')).rejects.toThrow(
+      'invalid-credentials'
+    );
 
     vi.stubGlobal('fetch', vi.fn(async () => new Response('not-json', { status: 500 })));
     await expect(signInWithEmailCookie('x@example.com', 'bad')).rejects.toThrow(
-      'Invalid email or password'
+      'invalid-credentials'
     );
 
     vi.stubGlobal(
@@ -455,7 +460,7 @@ describe('cookie auth helpers (/api/auth/*)', () => {
       vi.fn(async () => new Response(JSON.stringify({ ok: true, user: {} }), { status: 200 }))
     );
     await expect(signInWithEmailCookie('x@example.com', 'bad')).rejects.toThrow(
-      'Invalid email or password'
+      'invalid-credentials'
     );
   });
 
@@ -496,13 +501,15 @@ describe('cookie auth helpers (/api/auth/*)', () => {
       'fetch',
       vi.fn(async () => new Response(JSON.stringify({ error: 'Signups disabled' }), { status: 403 }))
     );
+    // نفس المبدأ: «Signups disabled» تكشف إعداد الخادم، و«User already
+    // registered» تكشف وجود الحساب. رمز واحد للجميع.
     await expect(signUpWithEmailCookie('new@example.com', 'password123')).rejects.toThrow(
-      'Signups disabled'
+      'signup-failed'
     );
 
     vi.stubGlobal('fetch', vi.fn(async () => new Response('bad-gateway', { status: 502 })));
     await expect(signUpWithEmailCookie('new@example.com', 'password123')).rejects.toThrow(
-      'Sign up failed'
+      'signup-failed'
     );
   });
 

@@ -1,4 +1,5 @@
 import { DEFAULT_SUPABASE_URL } from '@/lib/supabaseConfig';
+import { isSafeAuthError } from '@/lib/authErrorCodes';
 
 export interface BrowserAuthUser {
   id: string;
@@ -78,6 +79,19 @@ export async function fetchCookieAuthSession(): Promise<{
   return { user: { id: data.user.id, email: data.user.email } };
 }
 
+/**
+ * خطأ عرض يحمل **رمزًا** لا نصًا داخليًا. الرسالة النهائية يبنيها المكوّن
+ * بحسب اللغة (`AuthModal`)، والرمز يبقى متاحًا لمن يريد التصرف برمجيًا.
+ */
+export class AuthDisplayError extends Error {
+  readonly code: string;
+  constructor(code: string) {
+    super(code);
+    this.code = code;
+    this.name = 'AuthDisplayError';
+  }
+}
+
 export async function signInWithEmailCookie(
   email: string,
   password: string
@@ -93,7 +107,14 @@ export async function signInWithEmailCookie(
     error?: string;
   } | null;
   if (!res.ok || !data?.ok || !data.user?.id) {
-    throw new Error(data?.error || 'Invalid email or password');
+    // الرمز القادم من الخادم آمن عمدًا (بلا نص مزوّد). التحويل إلى رسالة عرض
+    // يحدث هنا، في طبقة تعرف ما يكفي — ولا يُعاد أي تفصيل داخلي.
+    // الدفاع في العمق (الطبقة الثانية): حتى لو عاد الخادم بنص قديم أو أُدخل
+    // وسيط نصًا في الرد، لا يُعرض إلا رمز معروف. البديل هو ما كان يحدث قبل
+    // الإصلاح: نص المزوّد («User already registered») يظهر للمستخدم كما هو.
+    throw new AuthDisplayError(
+      isSafeAuthError(data?.error) ? data.error : 'invalid-credentials'
+    );
   }
   scrubLegacyAuthStorage();
   return { id: data.user.id, email: data.user.email };
@@ -115,7 +136,9 @@ export async function signUpWithEmailCookie(
     error?: string;
   } | null;
   if (!res.ok || !data?.ok) {
-    throw new Error(data?.error || 'Sign up failed');
+    throw new AuthDisplayError(
+      isSafeAuthError(data?.error) ? data.error : 'signup-failed'
+    );
   }
   scrubLegacyAuthStorage();
   return {

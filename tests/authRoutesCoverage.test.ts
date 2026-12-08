@@ -713,7 +713,11 @@ describe('POST /api/auth/signin & /api/auth/signup full branch coverage', () => 
       })
     );
     expect(r400.status).toBe(400);
-    expect((await r400.json()).error).toContain('Signups not allowed');
+    // كان هذا التوقّع يطلب التسريب نفسه: نص المزوّد حرفيًا في رد الـ API.
+    // الآن الرمز ثابت، وأي تفصيل يكشف وجود الحساب أو إعداد الخادم يبقى داخليًا.
+    const body400 = await r400.json();
+    expect(body400.error).toBe('signup-failed');
+    expect(JSON.stringify(body400)).not.toContain('Signups not allowed');
 
     vi.restoreAllMocks();
     const { applyCookiesSpy } = mockRouteClient({
