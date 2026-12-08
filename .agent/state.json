@@ -1,0 +1,48 @@
+{
+  "video_url": "https://youtu.be/2QPdPBk51B4",
+  "duration_sec": 0,
+  "phase": "P0",
+  "gates": {"P0": "fail", "P1": null, "P2": null, "P3": null, "P4": null, "P5": null, "P6": null, "P7": null, "P8": null},
+  "open_questions": [
+    {
+      "id": "Q1",
+      "blocking_phase": "P0",
+      "question": "How do I obtain the video content? Network egress is blocked (see failures.F1). Options: (a) drop the mp4 into the repo and tell me the path; (b) paste the official captions/.srt/VTT text, or a transcript file path; (c) give a URL on a host I can reach - only github.com, codeload.github.com, api.github.com, registry.npmjs.org, pypi.org, files.pythonhosted.org are reachable; (d) confirm the video is private/DRM and this task cannot proceed."
+    }
+  ],
+  "failures": [
+    {
+      "id": "F1",
+      "phase": "P0",
+      "gate": "P0",
+      "symptom": "yt-dlp: ERROR [youtube] 2QPdPBk51B4: SSLZeroReturnError 'TLS/SSL connection has been closed (EOF)'",
+      "root_cause": "Sandbox network egress allowlist. Verified independently of yt-dlp: raw TLS handshake to www.youtube.com and youtu.be on :443 is closed by the peer, while the control host pypi.org completes TLS in the same process. DNS resolves (IPv6 AAAA returned). This is NOT a private/DRM/geo block from the video owner - it is a local network restriction.",
+      "evidence": [
+        "curl https://www.youtube.com -> 000",
+        "curl https://youtu.be/2QPdPBk51B4 -> 000",
+        "curl https://pypi.org/simple/yt-dlp/ -> 200",
+        "python ssl handshake: www.youtube.com FAILED SSLZeroReturnError",
+        "python ssl handshake: youtu.be FAILED SSLZeroReturnError",
+        "python ssl handshake: pypi.org OK (control)",
+        "yt-dlp 2026.12.06 installed in /tmp/ytv/bin and attempted directly"
+      ],
+      "fix_attempted": "Installed yt-dlp 2026.12.06 in an isolated venv (/tmp/ytv, no system changes) and called it on the real URL. Also probed raw TLS with Python to separate a tool bug from a network block.",
+      "resolution": "UNRESOLVED - requires the user to supply the media or transcript (Q1)."
+    },
+    {
+      "id": "F2",
+      "phase": "P0",
+      "gate": "P0",
+      "symptom": "Required toolchain absent: ffmpeg, tesseract, faster-whisper, easyocr",
+      "root_cause": "The base image ships python3 and pip only. yt-dlp was installable from pypi (reachable). ffmpeg/tesseract are OS packages, not on pypi, so they cannot be installed here.",
+      "evidence": [
+        "command -v ffmpeg -> ABSENT",
+        "command -v tesseract -> ABSENT",
+        "python3 -c 'import faster_whisper' -> ModuleNotFoundError",
+        "python3 -c 'import easyocr' -> ModuleNotFoundError"
+      ],
+      "fix_attempted": "None yet - moot while F1 blocks ingestion entirely.",
+      "resolution": "Deferred. If the media is supplied, faster-whisper/easyocr can be pip-installed (pypi reachable). ffmpeg frame extraction and tesseract OCR cannot run here without an OS package; the plan for that case is in Q1 follow-up."
+    }
+  ]
+}

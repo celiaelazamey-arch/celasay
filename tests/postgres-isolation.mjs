@@ -2,14 +2,37 @@
 // cluster; no external URL, credentials, or production database is accepted.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
 
 const bin = process.env.POSTGRES_BIN;
-if (!bin) throw new Error('Set POSTGRES_BIN to a local PostgreSQL bin directory; no remote databases are supported.');
+if (!bin) {
+  // اختياري صراحةً، فغيابه ليس فشلاً — لكنه ليس نجاحاً أيضاً.
+  //
+  // كان هذا السطر `throw`، فالاختياري ينفجر بـStack Trace ورمز 1: قارئه لا
+  // يستطيع التمييز بين «لم يُقس» و«قاس وفشل». والتمييز بين الاثنين هو عقد
+  // المستودع نفسه: 2 = لم يُقس، 1 = فشل تحقّق.
+  //
+  // ولا يُصدَّق `POSTGRES_BIN` وحده: متغير يشير إلى مسار غير موجود يعطي
+  // `ENOENT` غامضاً بعد إعداد بيانات مؤقتة. فنتحقق من `pg_ctl` قبل أي عمل.
+  console.log(
+    'SKIPPED (exit 2): POSTGRES_BIN is not set - no local PostgreSQL bin directory.\n' +
+      '  This is an opt-in integration test; it is NOT a pass and NOT a failure.\n' +
+      '  To run it: POSTGRES_BIN=/path/to/postgresql/bin npm run test:postgres'
+  );
+  process.exit(2);
+}
+// مسار مضبوط لكن لا `pg_ctl` فيه: خطأ تشخيصي، لا سقوط غامض.
+if (!existsSync(join(bin, 'pg_ctl'))) {
+  console.error(
+    `FAILED (exit 1): POSTGRES_BIN="${bin}" has no pg_ctl.\n` +
+      '  Point it at the bin/ directory of a local PostgreSQL install (not the server URL).'
+  );
+  process.exit(1);
+}
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const tmp = mkdtempSync(join(tmpdir(), 'celasay-security-01-'));
 const data = join(tmp, 'data');
