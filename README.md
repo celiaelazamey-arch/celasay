@@ -9,6 +9,8 @@
 
 **Evaluating this repo?** Start with [`docs/compliance/README.md`](docs/compliance/README.md): claim → file → reproduction command → limit, plus `npm run proof:retry`. Licensing: [`LICENSE.md`](LICENSE.md) §3.
 
+**الخريطة النظرية:** [`docs/AI-THEORY-TO-SYSTEM-AR.md`](docs/AI-THEORY-TO-SYSTEM-AR.md) — 33 مبدأً هندسيًا من 1950 إلى 2027، منها **31 مربوطًا بملف وعلامة نصّية** في هذه الشجرة (يُتحقَّق منها بـ`python3 tools/theories_gate.py --check`)، والمبدآن 3 و28 معلنان **غير مطبَّقين** لا مخفيان.
+
 **Arabic cell suite (v0.2.0):** deterministic Arabic NLP cells (normalize, rank, intent, spoken numbers) live in [`src/lib/cells/`](src/lib/cells/README.md) with their own README, `LIMITATIONS.md`, and golden-eval gate — pure functions, zero new dependencies, mirrored in stdlib Python under `tools/arabic_*.py`.
 
 ```bash
@@ -30,13 +32,13 @@ Stack: **Next.js 16.5 (Turbopack) · React 19.3 · TypeScript 6.0 (strict) · Ta
 
 | | Signal | Measured | Evidence |
 |---|---|---|---|
-| ✅ | اختبارات معلنة (ثابتة بلا حلقات) | 1142 / 250 | `95 ملفات في tests/` |
-| ✅ | مسارات API محمية بـ requireUser | 100% | `29/29 مسار (+6 سطح مصادقة مستثنى صراحةً)` |
+| ✅ | اختبارات معلنة (ثابتة بلا حلقات) | 1190 / 250 | `101 ملفات في tests/` |
+| ✅ | مسارات API محمية بـ requireUser | 100% | `30/30 مسار (+6 سطح مصادقة مستثنى صراحةً)` |
 | ✅ | بوابات CI مفعّلة | 9 / 9 | `.github/workflows/ci.yml` |
 | ✅ | actions مثبّتة بـ SHA | 100% | `17/17 مرجع في 7 ملف` |
 | ✅ | موصّلات بعقد status موحّد | 5 / 5 | `src/app/api/connectors/*/status/route.ts` |
 | ✅ | حدود موثقة صراحة | 3 / 1 | `docs/real-verification-2026-12-05.md §9` |
-| ✅ | مستندات + SECURITY + CONTRIBUTING | 44 / 10 | `docs/*.md + SECURITY.md + CONTRIBUTING.md` |
+| ✅ | مستندات + SECURITY + CONTRIBUTING | 45 / 10 | `docs/*.md + SECURITY.md + CONTRIBUTING.md` |
 | ✅ | مكوّنات تحمل وسوم صدق صريحة | 3 / 1 | `src/components/*.tsx` |
 
 > Counts declared tests and file-level discipline only. `npm test` remains the source of truth for passing tests (see CI).
@@ -150,7 +152,12 @@ npm run dev                  # http://localhost:3000
 
 الترحيل الثالث عشر `20261212000000_semantic_probe_samples.sql` (عينات قياس الكاش الدلالي: أرقام وبصمات فقط، بلا نصوص ولا معرّف مستخدم) طُبّق حيًا 2026-12-07، وجدولته `celasay-semantic-probe-purge` (03:45 UTC) تُفرّغ ما تجاوز 30 يومًا. الترحيل الرابع عشر `20261213000000_function_public_execute.sql` أغلق ثقبًا حقيقيًا كشفه القياس الحي: **default privileges في Supabase تمنح `anon` و`authenticated` صلاحية `EXECUTE` على كل دالة جديدة في `public`**، فبقيت `semantic_probe_rows_today` و`match_response_cache` قابلتين للاستدعاء رغم أن الترحيل السابق «سحب» الصلاحية (من الدور الخطأ). بعد الإصلاح: `anon_exec = false` و`auth_exec = false` و`svc_exec = true` على الدوال الثلاث (مُقاس). لم يكن هناك تسريب — الجداول محميّة بـ `revoke` + RLS بصفر سياسات، ونداء `anon` يفشل بـ `42501` — لكن الصلاحية التي لم نمنحها لا يجوز أن تبقى مفتوحة. الحارس الدائم: `tests/migrationOwnership.test.ts`.
 
-تنبيه تشغيلي عند إعادة التطبيق من نسخة عمل جديدة: نفّذ `supabase link --project-ref <ref>` أولاً، وإلا استهدف CLI قاعدة Docker المحلية (`Target: local stack`) وأظهر نجاحاً دون لمس السحابة. لم يُستدعَ الحذف على بيانات فعلية، ولا توجد واجهة أو API للحذف بعد. التفاصيل والدليل الحيّ: [`docs/DATA-RETENTION.md`](docs/DATA-RETENTION.md). لمشروع جديد طبّق ملفات الترحيل بالترتيب عبر `npx supabase db push` أو SQL Editor.
+تنبيه تشغيلي عند إعادة التطبيق من نسخة عمل جديدة: نفّذ `supabase link --project-ref <ref>` أولاً، وإلا استهدف CLI قاعدة Docker المحلية (`Target: local stack`) وأظهر نجاحاً دون لمس السحابة. **حذف بيانات المستخدم («احذف بياناتي»):** مسار `POST /api/supabase/purge` خلف `requireUser`،
+بخطوتين (رمز تأكيد موقّع بمهلة 60 ثانية ثم تنفيذ)، وبحدّ **2 محاولات/ساعة/مستخدم**، وبفحص
+نفس-الأصل (CSRF) قبل الحدّ. الزرّ في الإعدادات معطّل حتى يُكتب فعل الحذف بيد المستخدم.
+التفاصيل والحدود الصريحة (لا يحذف حساب Auth ولا بيانات المتصفح ولا يُبطل OAuth لدى المزوّد):
+[`docs/DATA-RETENTION.md`](docs/DATA-RETENTION.md) §3-ب. **لم يُستدعَ الحذف على بيانات إنتاج
+فعلية بعد** — الدليل المختبَر محلي على PGlite عبر `tests/purgeUserData.test.ts`. لمشروع جديد طبّق ملفات الترحيل بالترتيب عبر `npx supabase db push` أو SQL Editor.
 
 ### تهيئة Upstash Redis
 
@@ -190,8 +197,8 @@ npm run build        # بناء إنتاجي (Next 16 Turbopack)
 npm run start        # تشغيل البناء الإنتاجي
 npm run lint         # ESLint 10 flat config + قواعد React 19
 npm run typecheck    # tsc --noEmit (TypeScript 6.0)
-npm test             # Vitest 5.1 — 1142 اختباراً في 95 ملفاً (تشمل PGlite لترحيلات Postgres والـ RPC الذرية)
-                     # الحالات المنفَّذة فعلياً 1132 لأن `.each` يُعدّ كل حالة على حدة
+npm test             # Vitest 5.1 — 1190 اختباراً في 101 ملفاً (تشمل PGlite لترحيلات Postgres والـ RPC الذرية)
+                     # الحالات المنفَّذة فعلياً 1315 لأن `.each` يُعدّ كل حالة على حدة
                      # الرقمان ليسا تناقضاً: الأول عدد التصريحات الثابتة في الشجرة
                      # (`it(`/`test(` بلا حلقات) ويقرأه tools/readinessScore.mjs،
                      # والثاني ما تطبعه Vitest. الفرق 125 حالة من `it.each` في
