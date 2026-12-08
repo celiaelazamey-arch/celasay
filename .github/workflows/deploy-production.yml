@@ -69,7 +69,9 @@ jobs:
               echo ""
               echo "\`reason=${REASON:-unknown}\` — راجع سجل الخطوة السابقة لسطر \`token diagnosis\`."
               echo ""
-              echo "يلزم توكن Vercel بصلاحية \`read\` على المشاريع و\`deploy\` داخل الفريق الذي يملك المشروع."
+              # المسارَان يُسمّيان صراحةً: القارئ يحتاج أن يعرف أيّهما غاب،
+              # لا أن يقرأ نصيحة عامة عن صلاحيات قد تكون حاضرة أصلًا.
+              echo "السبب أعلاه يسمّي آخر فشل فعلي (توكن أو hook). المسارَان: توكن Vercel بصلاحية \`read\` على المشاريع و\`deploy\` داخل الفريق المالك — أو \`VERCEL_DEPLOY_HOOK_URL\` الذي لا يحتاج توكنًا ولا رؤية للمشروع."
             } >> "$GITHUB_STEP_SUMMARY"
             echo "::warning::no production deployment was made (reason=${REASON:-unknown}) — see the token diagnosis line in the deploy step log and the job summary"
           fi

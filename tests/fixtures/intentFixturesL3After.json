@@ -1,0 +1,400 @@
+{
+  "measuredAt": "2026-12-08T00:43:41.281Z",
+  "packs": [
+    "msa",
+    "egyptian"
+  ],
+  "total": 34,
+  "correct": 34,
+  "unknown": 0,
+  "wrongIntent": 0,
+  "unknownRate": 0,
+  "wrongRate": 0,
+  "recall": 1,
+  "byFamily": {
+    "ambiguous": {
+      "total": 4,
+      "correct": 4,
+      "unknown": 0,
+      "wrongIntent": 0
+    },
+    "greeting-guard": {
+      "total": 3,
+      "correct": 3,
+      "unknown": 0,
+      "wrongIntent": 0
+    },
+    "latin-mixed": {
+      "total": 4,
+      "correct": 4,
+      "unknown": 0,
+      "wrongIntent": 0
+    },
+    "same-intent": {
+      "total": 5,
+      "correct": 5,
+      "unknown": 0,
+      "wrongIntent": 0
+    },
+    "trap-negation": {
+      "total": 5,
+      "correct": 5,
+      "unknown": 0,
+      "wrongIntent": 0
+    },
+    "trap-priority": {
+      "total": 4,
+      "correct": 4,
+      "unknown": 0,
+      "wrongIntent": 0
+    },
+    "unknown-gap": {
+      "total": 9,
+      "correct": 9,
+      "unknown": 0,
+      "wrongIntent": 0
+    }
+  },
+  "rows": [
+    {
+      "id": "D01",
+      "family": "unknown-gap",
+      "text": "الشاشة بتفتح فاضية",
+      "expected": "fix",
+      "got": "fix",
+      "matched": "بتفتح فاضية",
+      "pack": "egyptian",
+      "outcome": "correct"
+    },
+    {
+      "id": "D02",
+      "family": "unknown-gap",
+      "text": "الملف ده مش بيتحمل خالص",
+      "expected": "fix",
+      "got": "fix",
+      "matched": "مش بيتحمل",
+      "pack": "egyptian",
+      "outcome": "correct"
+    },
+    {
+      "id": "D03",
+      "family": "unknown-gap",
+      "text": "الموقع واقع من امبارح",
+      "expected": "fix",
+      "got": "fix",
+      "matched": "واقع",
+      "pack": "msa",
+      "outcome": "correct"
+    },
+    {
+      "id": "D04",
+      "family": "unknown-gap",
+      "text": "بص على الكود",
+      "expected": "review",
+      "got": "review",
+      "matched": "بص",
+      "pack": "msa",
+      "outcome": "correct"
+    },
+    {
+      "id": "D05",
+      "family": "unknown-gap",
+      "text": "حط التغييرات على السيرفر",
+      "expected": "deploy",
+      "got": "deploy",
+      "matched": "حط",
+      "pack": "msa",
+      "outcome": "correct"
+    },
+    {
+      "id": "D06",
+      "family": "unknown-gap",
+      "text": "محتاج تقرير بالمبيعات",
+      "expected": "build",
+      "got": "build",
+      "matched": "محتاج",
+      "pack": "msa",
+      "outcome": "correct"
+    },
+    {
+      "id": "D07",
+      "family": "unknown-gap",
+      "text": "بص على الجدول",
+      "expected": "review",
+      "got": "review",
+      "matched": "بص",
+      "pack": "msa",
+      "outcome": "correct"
+    },
+    {
+      "id": "D08",
+      "family": "unknown-gap",
+      "text": "الزرار بقى شغال بعد التعديل",
+      "expected": "unknown",
+      "got": "unknown",
+      "matched": null,
+      "pack": null,
+      "outcome": "correct"
+    },
+    {
+      "id": "D09",
+      "family": "unknown-gap",
+      "text": "لخص وابعت",
+      "expected": "summarize",
+      "got": "summarize",
+      "matched": "لخص",
+      "pack": "msa",
+      "outcome": "correct"
+    },
+    {
+      "id": "K01",
+      "family": "same-intent",
+      "text": "ازاي اعمل زرار",
+      "expected": "explain",
+      "got": "explain",
+      "matched": "ازاي",
+      "pack": "egyptian",
+      "outcome": "correct"
+    },
+    {
+      "id": "K02",
+      "family": "same-intent",
+      "text": "عايز افصل الفاتورة",
+      "expected": "build",
+      "got": "build",
+      "matched": "عايز",
+      "pack": "egyptian",
+      "outcome": "correct"
+    },
+    {
+      "id": "K03",
+      "family": "same-intent",
+      "text": "مش عارف ليه بيقفل",
+      "expected": "explain",
+      "got": "explain",
+      "matched": "ليه",
+      "pack": "egyptian",
+      "outcome": "correct"
+    },
+    {
+      "id": "K04",
+      "family": "same-intent",
+      "text": "ترجم وابعت",
+      "expected": "translate",
+      "got": "translate",
+      "matched": "ترجم",
+      "pack": "msa",
+      "outcome": "correct"
+    },
+    {
+      "id": "K05",
+      "family": "same-intent",
+      "text": "افحص الاداء واشرحه",
+      "expected": "review",
+      "got": "review",
+      "matched": "افحص",
+      "pack": "msa",
+      "outcome": "correct"
+    },
+    {
+      "id": "T01",
+      "family": "trap-priority",
+      "text": "اشرح المشكلة دي",
+      "expected": "explain",
+      "got": "explain",
+      "matched": "اشرح",
+      "pack": "msa",
+      "outcome": "correct"
+    },
+    {
+      "id": "T02",
+      "family": "trap-priority",
+      "text": "لخص المشكلة",
+      "expected": "summarize",
+      "got": "summarize",
+      "matched": "لخص",
+      "pack": "msa",
+      "outcome": "correct"
+    },
+    {
+      "id": "T03",
+      "family": "trap-priority",
+      "text": "راجع معايا الفرق بين الحاجتين",
+      "expected": "explain",
+      "got": "explain",
+      "matched": "الفرق بين",
+      "pack": null,
+      "outcome": "correct"
+    },
+    {
+      "id": "T04",
+      "family": "trap-priority",
+      "text": "فهمني ازاي انشر على فيركسل",
+      "expected": "explain",
+      "got": "explain",
+      "matched": "فهمني",
+      "pack": "egyptian",
+      "outcome": "correct"
+    },
+    {
+      "id": "N01",
+      "family": "trap-negation",
+      "text": "متنشرش التعديلات دلوقتي",
+      "expected": "unknown",
+      "got": "unknown",
+      "matched": null,
+      "pack": null,
+      "outcome": "correct"
+    },
+    {
+      "id": "N02",
+      "family": "trap-negation",
+      "text": "مش عايز اعمل حاجة",
+      "expected": "unknown",
+      "got": "unknown",
+      "matched": null,
+      "pack": null,
+      "outcome": "correct"
+    },
+    {
+      "id": "N03",
+      "family": "trap-negation",
+      "text": "الخطأ اتحل خلاص",
+      "expected": "unknown",
+      "got": "unknown",
+      "matched": null,
+      "pack": null,
+      "outcome": "correct"
+    },
+    {
+      "id": "N04",
+      "family": "trap-negation",
+      "text": "مش محتاج ابني حاجة جديدة",
+      "expected": "unknown",
+      "got": "unknown",
+      "matched": null,
+      "pack": null,
+      "outcome": "correct"
+    },
+    {
+      "id": "N05",
+      "family": "trap-negation",
+      "text": "مش عارف ازاي اعمل ده",
+      "expected": "explain",
+      "got": "explain",
+      "matched": "ازاي",
+      "pack": "egyptian",
+      "outcome": "correct"
+    },
+    {
+      "id": "G01",
+      "family": "greeting-guard",
+      "text": "مرحبا كيف حالك اليوم يا صديقي",
+      "expected": "unknown",
+      "got": "unknown",
+      "matched": null,
+      "pack": null,
+      "outcome": "correct"
+    },
+    {
+      "id": "G02",
+      "family": "greeting-guard",
+      "text": "اهلا",
+      "expected": "greeting",
+      "got": "greeting",
+      "matched": "اهلا",
+      "pack": "msa",
+      "outcome": "correct"
+    },
+    {
+      "id": "G03",
+      "family": "greeting-guard",
+      "text": "هلا وغلا فيك وبكل الاخوة الكرام هنا",
+      "expected": "unknown",
+      "got": "unknown",
+      "matched": null,
+      "pack": null,
+      "outcome": "correct"
+    },
+    {
+      "id": "X01",
+      "family": "latin-mixed",
+      "text": "plz deploy the fix now",
+      "expected": "deploy",
+      "got": "deploy",
+      "matched": "deploy",
+      "pack": "msa",
+      "outcome": "correct"
+    },
+    {
+      "id": "X02",
+      "family": "latin-mixed",
+      "text": "DEBUg this error",
+      "expected": "fix",
+      "got": "fix",
+      "matched": "error",
+      "pack": "msa",
+      "outcome": "correct"
+    },
+    {
+      "id": "X03",
+      "family": "latin-mixed",
+      "text": "ábní نموذج",
+      "expected": "unknown",
+      "got": "unknown",
+      "matched": null,
+      "pack": null,
+      "outcome": "correct"
+    },
+    {
+      "id": "X04",
+      "family": "latin-mixed",
+      "text": "اعمل build ونشر",
+      "expected": "deploy",
+      "got": "deploy",
+      "matched": "نشر",
+      "pack": "msa",
+      "outcome": "correct"
+    },
+    {
+      "id": "A01",
+      "family": "ambiguous",
+      "text": "صلح الباجات وابعت",
+      "expected": "fix",
+      "got": "fix",
+      "matched": "صلح",
+      "pack": "egyptian",
+      "outcome": "correct"
+    },
+    {
+      "id": "A02",
+      "family": "ambiguous",
+      "text": "hold",
+      "expected": "unknown",
+      "got": "unknown",
+      "matched": null,
+      "pack": null,
+      "outcome": "correct"
+    },
+    {
+      "id": "A03",
+      "family": "ambiguous",
+      "text": "test",
+      "expected": "unknown",
+      "got": "unknown",
+      "matched": null,
+      "pack": null,
+      "outcome": "correct"
+    },
+    {
+      "id": "A04",
+      "family": "ambiguous",
+      "text": "create then translate",
+      "expected": "translate",
+      "got": "translate",
+      "matched": "translate",
+      "pack": "msa",
+      "outcome": "correct"
+    }
+  ]
+}

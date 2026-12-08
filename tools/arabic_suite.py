@@ -78,48 +78,169 @@ def _n(text: str) -> str:
     return normalize_arabic(text).lower()
 
 
-# Priority order. Rules-first, deterministic, no LLM.
-_ORDER = ["deploy", "fix", "review", "translate", "summarize", "explain", "build"]
+# ترتيب الأولوية — مطابق لـ src/lib/cells/intent.ts. أي فرق بينهما يفشل
+# tests/test_l3_fixtures.py بالحالة بالاسم.
+_VERB_FIRST = ["translate", "summarize", "review", "explain"]
+_HISTORICAL = ["deploy", "fix", "review", "translate", "summarize", "explain", "build"]
+
+# أفعال الطلب فقط. أدوات الاستفهام (كيف/ازاي/ليه) ليست أفعال طلب، وتبقى في
+# المسار التاريخي كما كانت.
+_REQUEST_VERBS = {
+    _n(w)
+    for w in [
+        "اشرح", "شرح", "وضح", "فهمني", "فسر",
+        "لخص", "تلخيص", "ملخص", "اختصر",
+        "راجع", "مراجعه", "افحص", "فحص", "تحقق",
+        "ترجم", "ترجمه",
+        "explain", "summarize", "review", "translate",
+    ]
+}
+
+_NEGATORS = {"مش", "ما", "لا", "مت", "غير", "بلا", "not", "dont", "don't", "never", "no"}
+_NEGATED_DESIRE = {"عايز", "عاوز", "محتاج", "محتاجه", "قادر", "طايق", "عندي وقت"}
+_CLOSURE = ["اتحل", "انحل", "خلص", "تم", "اتعمل", "اتصلح", "بقى شغال", "شغال بعد"]
+_FILLERS = {"ده", "دي", "دا", "بس", "كمان", "كده", "اصلا", "خالص"}
+_WINDOW = 3
 
 
-def _rx(keyword: str) -> re.Pattern[str]:
+def _words(n: str) -> list[str]:
+    return [w for w in n.split(" ") if w]
+
+
+def _keyword_rx(keyword: str) -> re.Pattern[str]:
     return re.compile(r"(^|\s)(و|ف)?(ال)?" + re.escape(_n(keyword)) + r"(\s|$)")
 
 
+def _position_of(n: str, keyword: str) -> int:
+    """موضع الكلمة مع بادئات (و/ف) و(ال) التي تسمح بها الأنماط."""
+    k = _n(keyword)
+    for index, word in enumerate(_words(n)):
+        s = word
+        if s[:1] in ("و", "ف") and len(s) > 1:
+            s = s[1:]
+        if s.startswith("ال") and len(s) > 2:
+            s = s[2:]
+        if s == k:
+            return index
+    return -1
+
+
+def _voided_by(n: str, keyword: str, at: int) -> str | None:
+    w = _words(n)
+    k = _n(keyword)
+
+    word_at = w[at] if at < len(w) else ""
+    if word_at.startswith("مت") and word_at.endswith("ش"):
+        return "negation"
+
+    prev = w[at - 1] if at > 0 else ""
+    if prev in _NEGATORS:
+        return "negation"
+
+    # النفي يلتصق بأقرب محمول، لا بأي كلمة في النافذة:
+    # «الملف ده مش بيتحمل» ⇒ حشو فقط بينهما ⇒ نفي.
+    # «مش عارف ليه بيقفل» ⇒ `عارف` بينهما ⇒ النفي يخصّه والطلب في `ليه` قائم.
+    for j in range(max(0, at - _WINDOW), at):
+        if w[j] in _NEGATORS and all(word in _FILLERS for word in w[j + 1 : at]):
+            return "negation"
+
+    window = w[max(0, at - _WINDOW) : at]
+    for index, word in enumerate(window):
+        if word in _NEGATED_DESIRE and index > 0 and window[index - 1] in _NEGATORS:
+            return "negation"
+
+    nearby = " ".join(w[max(0, at - _WINDOW) : min(len(w), at + _WINDOW + 1)])
+    if any(_n(c) in nearby for c in _CLOSURE) and k not in _REQUEST_VERBS:
+        return "closure"
+
+    return None
+
+
 def create_intent_detector(packs: list[dict]):
-    """Build a detector from lexicon packs (see arabic_lexicon.py). The
-    returned function maps text → {"intent", "matched", "pack"}."""
-    rules = [
-        (
-            intent,
-            [
-                (keyword, pack["id"], _rx(keyword))
-                for pack in packs
-                for keyword in pack["intents"].get(intent, [])
-            ],
-        )
-        for intent in _ORDER
-    ]
+    """Build a detector from lexicon packs (see arabic_lexicon.py).
+
+    مساران: أفعال الطلب أولاً، ثم المعجم كاملاً بالترتيب التاريخي. الخلط بينهما
+    يُطفئ `ازاي`/`كيف` من المسار الثاني أيضاً، فيتحول «ازاي اعمل زرار» إلى build.
+    """
+
+    def items_for(intent: str, only_verbs: bool) -> list[tuple[str, str, re.Pattern[str]]]:
+        return [
+            (keyword, pack["id"], _keyword_rx(keyword))
+            for pack in packs
+            for keyword in pack["intents"].get(intent, [])
+            if (not only_verbs) or _n(keyword) in _REQUEST_VERBS
+        ]
+
+    verb_pass = [(intent, items_for(intent, True)) for intent in _VERB_FIRST]
+    full_pass = [(intent, items_for(intent, False)) for intent in _HISTORICAL]
     greet = [
-        (keyword, pack["id"], _rx(keyword))
+        (keyword, pack["id"], _keyword_rx(keyword))
         for pack in packs
         for keyword in pack["greeting"]
     ]
 
+    def try_pass(n: str, rules: list) -> dict | None:
+        for intent, items in rules:
+            for keyword, pack_id, pattern in items:
+                if not pattern.search(n):
+                    continue
+                at = _position_of(n, keyword)
+                voided = _voided_by(n, keyword, at) if at >= 0 else None
+                if voided:
+                    return {"intent": "unknown", "matched": None, "pack": None, "voided": voided}
+                return {"intent": intent, "matched": keyword, "pack": pack_id}
+        return None
+
+    def _starts_with_greeting(n: str) -> bool:
+        """مطابقة **العبارة** لا الكلمة: «السلام عليكم» و«صباح الخير» تحيتان من
+        كلمتين. مطابقة كل تحية على كلمة واحدة كانت تُسقطهما تماماً."""
+        w = _words(n)
+
+        def bare(word: str) -> str:
+            if word[:1] in ("و", "ف"):
+                word = word[1:]
+            if word.startswith("ال"):
+                word = word[2:]
+            return word
+
+        for keyword, _pack_id, _pattern in greet:
+            g = _words(_n(keyword))
+            if not g or len(g) > len(w) or len(g) > _SUMMON:
+                continue
+            if all(bare(w[i]) == bare(g[i]) for i in range(len(g))):
+                return True
+        return False
+
+    def greeting_guard(n: str) -> str | None:
+        """`greeting` لتحية قصيرة، `suppress` لتحية أطول (لا تخمين)، وإلا None."""
+        if not _starts_with_greeting(n):
+            return None
+        return "greeting" if len(_words(n)) <= _SUMMON else "suppress"
+
     def detect(text: str) -> dict:
         n = _n(text)
-        if len([token for token in n.split(" ") if token]) <= 4:
+        # سؤال المقارنة يسبق مسار الأفعال: `راجع` فيه تابع للسؤال لا رأس له.
+        if any(_n(m) in n for m in _COMPARISON_MARKERS):
+            return {"intent": "explain", "matched": "الفرق بين", "pack": None, "why": "comparison-question"}
+        guard = greeting_guard(n)
+        if guard == "greeting":
             for keyword, pack_id, pattern in greet:
                 if pattern.search(n):
                     return {"intent": "greeting", "matched": keyword, "pack": pack_id}
-        for intent, items in rules:
-            for keyword, pack_id, pattern in items:
-                if pattern.search(n):
-                    return {"intent": intent, "matched": keyword, "pack": pack_id}
-        return {"intent": "unknown", "matched": None, "pack": None}
+        if guard == "suppress":
+            return {"intent": "unknown", "matched": None, "pack": None}
+        return (
+            try_pass(n, verb_pass)
+            or try_pass(n, full_pass)
+            or {"intent": "unknown", "matched": None, "pack": None}
+        )
 
     return detect
 
+
+_SUMMON = 4
+# مرآة COMPARISON_MARKERS في intent.ts — نفس السبب، نفس الأثر.
+_COMPARISON_MARKERS = ["الفرق بين", "بين الحاجتين", "فرق بين", "قارن", "المقارنة", "مقارنه"]
 
 detect_intent = create_intent_detector(DEFAULT_PACKS)
 

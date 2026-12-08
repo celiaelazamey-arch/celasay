@@ -1,0 +1,253 @@
+{
+  "note": "مجموعة حالات L3 الموسّعة — قياس خط أساس قبل أي تعديل على المعجم. كل نص هنا مكتوب يدوياً (ليست رسائل مستخدمين حقيقية). لهجات وتراكيب واختصارات، مع أزواج فخّ مقيسة: النص المتوقع ليس تخميناً بل سلوك حقيقي للقواعد الحالية أو خلل مُثبَّت (see /tmp probe in docs).",
+  "purpose": "قياس نسبة unknown ومعدل التصنيف الخاطئ قبل/بعد توسيع الجذوع والمرادفات. لا يُعدَّل أي نص بعد القياس الأول أو يتحوّل الفخّ إلى حالة مُرضية بصمت.",
+  "priorityOrder": [
+    "deploy",
+    "fix",
+    "review",
+    "translate",
+    "summarize",
+    "explain",
+    "build"
+  ],
+  "cases": [
+    {
+      "id": "D01",
+      "family": "unknown-gap",
+      "text": "الشاشة بتفتح فاضية",
+      "expected": "fix",
+      "why": "وصف عرض لا لفظ خطأ: لا كلمة مفتاحية"
+    },
+    {
+      "id": "D02",
+      "family": "unknown-gap",
+      "text": "الملف ده مش بيتحمل خالص",
+      "expected": "fix",
+      "why": "لفظ عامي للفشل: 'مش بيتحمل' غير موجود في الحزم"
+    },
+    {
+      "id": "D03",
+      "family": "unknown-gap",
+      "text": "الموقع واقع من امبارح",
+      "expected": "fix",
+      "why": "استعارة عامية عن التعطّل"
+    },
+    {
+      "id": "D04",
+      "family": "unknown-gap",
+      "text": "بص على الكود",
+      "expected": "review",
+      "why": "طلب مراجعة عامي بلا 'راجع/افحص'"
+    },
+    {
+      "id": "D05",
+      "family": "unknown-gap",
+      "text": "حط التغييرات على السيرفر",
+      "expected": "deploy",
+      "why": "نشر بغير لفظ 'انشر'"
+    },
+    {
+      "id": "D06",
+      "family": "unknown-gap",
+      "text": "محتاج تقرير بالمبيعات",
+      "expected": "build",
+      "why": "'محتاج' لا 'عايز/اريد'"
+    },
+    {
+      "id": "D07",
+      "family": "unknown-gap",
+      "text": "بص على الجدول",
+      "expected": "review",
+      "why": "نفس D04 بموضوع مختلف"
+    },
+    {
+      "id": "D08",
+      "family": "unknown-gap",
+      "text": "الزرار بقى شغال بعد التعديل",
+      "expected": "unknown",
+      "why": "جملة حالة لا طلب — يجب ألا تُصنَّف"
+    },
+    {
+      "id": "D09",
+      "family": "unknown-gap",
+      "text": "لخص وابعت",
+      "expected": "summarize",
+      "why": "أمران: الأولوية تحسم لصالح summarize (قبل build لا قبله)"
+    },
+    {
+      "id": "K01",
+      "family": "same-intent",
+      "text": "ازاي اعمل زرار",
+      "expected": "explain",
+      "why": "قاعدة معلنة: explain يسبق build لأن الطلب معرفي"
+    },
+    {
+      "id": "K02",
+      "family": "same-intent",
+      "text": "عايز افصل الفاتورة",
+      "expected": "build",
+      "why": "الدور: 'عايز' حتى لو الفعل اخترق دلالياً"
+    },
+    {
+      "id": "K03",
+      "family": "same-intent",
+      "text": "مش عارف ليه بيقفل",
+      "expected": "explain",
+      "why": "'ليه' يسبق أي إشارة الى تعطّل"
+    },
+    {
+      "id": "K04",
+      "family": "same-intent",
+      "text": "ترجم وابعت",
+      "expected": "translate",
+      "why": "أمران: translate أعلى أولوية من deploy"
+    },
+    {
+      "id": "K05",
+      "family": "same-intent",
+      "text": "افحص الاداء واشرحه",
+      "expected": "review",
+      "why": "review يسبق explain في الترتيب"
+    },
+    {
+      "id": "T01",
+      "family": "trap-priority",
+      "text": "اشرح المشكلة دي",
+      "expected": "explain",
+      "why": "فخّ قائم: 'مشكله' كلمة fix تسبق explain ⇒ fix خاطئ"
+    },
+    {
+      "id": "T02",
+      "family": "trap-priority",
+      "text": "لخص المشكلة",
+      "expected": "summarize",
+      "why": "فخّ قائم: fix يسبق summarize ⇒ fix خاطئ"
+    },
+    {
+      "id": "T03",
+      "family": "trap-priority",
+      "text": "راجع معايا الفرق بين الحاجتين",
+      "expected": "explain",
+      "why": "فخّ قائم: 'راجع' تطلق review بينما الطلب شرح"
+    },
+    {
+      "id": "T04",
+      "family": "trap-priority",
+      "text": "فهمني ازاي انشر على فيركسل",
+      "expected": "explain",
+      "why": "فخّ قائم: 'انشر' تطلق deploy قبل explain"
+    },
+    {
+      "id": "N01",
+      "family": "trap-negation",
+      "text": "متنشرش التعديلات دلوقتي",
+      "expected": "unknown",
+      "why": "نهي: لا يجوز أن يُقرأ نشراً"
+    },
+    {
+      "id": "N02",
+      "family": "trap-negation",
+      "text": "مش عايز اعمل حاجة",
+      "expected": "unknown",
+      "why": "نفي الرغبة: 'عايز' تطلق build رغم النفي"
+    },
+    {
+      "id": "N03",
+      "family": "trap-negation",
+      "text": "الخطأ اتحل خلاص",
+      "expected": "unknown",
+      "why": "حكاية عن ماضٍ لا طلب إصلاح"
+    },
+    {
+      "id": "N04",
+      "family": "trap-negation",
+      "text": "مش محتاج ابني حاجة جديدة",
+      "expected": "unknown",
+      "why": "نفي واضح: 'ابني' تطلق build"
+    },
+    {
+      "id": "N05",
+      "family": "trap-negation",
+      "text": "مش عارف ازاي اعمل ده",
+      "expected": "explain",
+      "why": "نفي المعرفة ليس نفي الطلب: الطلب شرح"
+    },
+    {
+      "id": "G01",
+      "family": "greeting-guard",
+      "text": "مرحبا كيف حالك اليوم يا صديقي",
+      "expected": "unknown",
+      "why": "فخّ من خطوتين: حارس التحية يسقط عند >4 كلمات، ثم 'كيف' تلتقطها explain. الصواب المرجوّ unknown (فشل آمن) لا explain"
+    },
+    {
+      "id": "G02",
+      "family": "greeting-guard",
+      "text": "اهلا",
+      "expected": "greeting",
+      "why": "تحية قصيرة تعمل"
+    },
+    {
+      "id": "G03",
+      "family": "greeting-guard",
+      "text": "هلا وغلا فيك وبكل الاخوة الكرام هنا",
+      "expected": "unknown",
+      "why": "نفس الحارس: تحية طويلة لا تُصنَّف"
+    },
+    {
+      "id": "X01",
+      "family": "latin-mixed",
+      "text": "plz deploy the fix now",
+      "expected": "deploy",
+      "why": "لاتيني مختلط: deploy يسبق fix"
+    },
+    {
+      "id": "X02",
+      "family": "latin-mixed",
+      "text": "DEBUg this error",
+      "expected": "fix",
+      "why": "حالة الأحرف تُطبَّع"
+    },
+    {
+      "id": "X03",
+      "family": "latin-mixed",
+      "text": "ábní نموذج",
+      "expected": "unknown",
+      "why": "تشكيل لاتيني مع عربي: 'ábní' ليست 'ابني'"
+    },
+    {
+      "id": "X04",
+      "family": "latin-mixed",
+      "text": "اعمل build ونشر",
+      "expected": "deploy",
+      "why": "deploy يسبق build"
+    },
+    {
+      "id": "A01",
+      "family": "ambiguous",
+      "text": "صلح الباجات وابعت",
+      "expected": "fix",
+      "why": "fix قبل deploy"
+    },
+    {
+      "id": "A02",
+      "family": "ambiguous",
+      "text": "hold",
+      "expected": "unknown",
+      "why": "كلمة لاتينية لا تطابق 'هولد' بعد التطبيع"
+    },
+    {
+      "id": "A03",
+      "family": "ambiguous",
+      "text": "test",
+      "expected": "unknown",
+      "why": "اختبار: ليست كلمة مفتاحية لأي نية"
+    },
+    {
+      "id": "A04",
+      "family": "ambiguous",
+      "text": "create then translate",
+      "expected": "translate",
+      "why": "translate يسبق build"
+    }
+  ]
+}

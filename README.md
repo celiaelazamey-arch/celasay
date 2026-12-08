@@ -30,13 +30,13 @@ Stack: **Next.js 16.5 (Turbopack) · React 19.3 · TypeScript 6.0 (strict) · Ta
 
 | | Signal | Measured | Evidence |
 |---|---|---|---|
-| ✅ | اختبارات معلنة (ثابتة بلا حلقات) | 879 / 250 | `76 ملفات في tests/` |
+| ✅ | اختبارات معلنة (ثابتة بلا حلقات) | 1013 / 250 | `87 ملفات في tests/` |
 | ✅ | مسارات API محمية بـ requireUser | 100% | `29/29 مسار (+6 سطح مصادقة مستثنى صراحةً)` |
-| ✅ | بوابات CI مفعّلة | 7 / 7 | `.github/workflows/ci.yml` |
+| ✅ | بوابات CI مفعّلة | 9 / 9 | `.github/workflows/ci.yml` |
 | ✅ | actions مثبّتة بـ SHA | 100% | `16/16 مرجع في 7 ملف` |
 | ✅ | موصّلات بعقد status موحّد | 5 / 5 | `src/app/api/connectors/*/status/route.ts` |
 | ✅ | حدود موثقة صراحة | 3 / 1 | `docs/real-verification-2026-12-05.md §9` |
-| ✅ | مستندات + SECURITY + CONTRIBUTING | 33 / 10 | `docs/*.md + SECURITY.md + CONTRIBUTING.md` |
+| ✅ | مستندات + SECURITY + CONTRIBUTING | 42 / 10 | `docs/*.md + SECURITY.md + CONTRIBUTING.md` |
 | ✅ | مكوّنات تحمل وسوم صدق صريحة | 3 / 1 | `src/components/*.tsx` |
 
 > Counts declared tests and file-level discipline only. `npm test` remains the source of truth for passing tests (see CI).
@@ -137,7 +137,11 @@ npm run dev                  # http://localhost:3000
 
 ### تهيئة Supabase
 
-تحتوي `supabase/migrations/` على **اثنا عشر ملف ترحيل**؛ الترحيلات التسعة الأولى موثّقة بأنها **مطبّقة على المشروع الحي** `yqzhgogmtscoqejuxplv` (Auth/DB/REST سليمة): `claim_idempotency` منذ 2026-12-06 بجدول `session_op_idempotency` (RLS مرفوض افتراضيًا) وتوقيع `sync_owned_session` ذي 8 معاملات، ثم `retention_policy` (`20261206185216` من `20261208000000_retention.sql`) الذي أضاف `purge_expired_data` و`purge_owner_data` بصلاحية `service_role` وحدها، وفعّل مهمة `pg_cron` اليومية `celasay-retention-daily` (03:15 UTC). طُبّق الترحيل العاشر `20261209000000_purge_user_data.sql` على الإنتاج باسم `purge_user_data` والإصدار `20261207092035`؛ وأثبت فحص الصلاحيات الحي أن التنفيذ محصور في `service_role`. الترحيل الحادي عشر `20261210000000_response_cache.sql` (الذاكرة الدلالية: `vector(128)` + فهرس HNSW + دالة `match_response_cache` بعتبة 0.92، وبدون صلاحية على الجدول لـ `anon`/`authenticated`) **مطبَّق على المشروع الحي** والإصدار `20261210000000` مُسجَّل في `supabase_migrations.schema_migrations`. الترحيل الثاني عشر `20261211000000_offline_queue.sql` (طابور المهام غير المتصل: `offline_agent_queue` + سحب ذرّي `claim_offline_jobs` + `requeue_stale_offline_jobs`) **مطبَّق حيًا** كذلك. تحقّق حي بعد التطبيق (2026-12-07): الإصداران موجودان، `vector` مثبّتة، الجدولان بدور `rls_enabled = true` و`policies = 0` و**صفر منح** لـ `anon`/`authenticated`، والدوال الثلاث `SECURITY INVOKER`، و`match_response_cache` وحدها ما زالت تحمل `EXECUTE` للدورين `anon`/`authenticated` (ACL افتراضي للدالة) حتى يُطبَّق ترحيل سحبها، و`purge_user_data` بقي يُرجع `jsonb` بنفس العقد. حزمة الأدلة تُعلن `pending_repo_migrations: []`. تنبيه تشغيلي عند إعادة التطبيق من نسخة عمل جديدة: نفّذ `supabase link --project-ref <ref>` أولاً، وإلا استهدف CLI قاعدة Docker المحلية (`Target: local stack`) وأظهر نجاحاً دون لمس السحابة. لم يُستدعَ الحذف على بيانات فعلية، ولا توجد واجهة أو API للحذف بعد. التفاصيل والدليل الحيّ: [`docs/DATA-RETENTION.md`](docs/DATA-RETENTION.md). لمشروع جديد طبّق ملفات الترحيل بالترتيب عبر `npx supabase db push` أو SQL Editor.
+تحتوي `supabase/migrations/` على **أربعة عشر ملف ترحيل**، وكلها **مطبَّقة على المشروع الحي** `yqzhgogmtscoqejuxplv` (Auth/DB/REST سليمة). الترحيلات التسعة الأولى موثّقة: `claim_idempotency` منذ 2026-12-06 بجدول `session_op_idempotency` وتوقيع `sync_owned_session` ذي 8 معاملات، ثم `retention_policy` (`20261206185216`) الذي أضاف `purge_expired_data` و`purge_owner_data` بصلاحية `service_role` وحدها، ثم `purge_user_data` (`20261207092035`). العاشر إلى الثاني عشر: `response_cache` (الذاكرة الدلالية `vector(128)` + فهرس HNSW + `match_response_cache` بعتبة 0.92)، ثم `offline_agent_queue` (سحب ذرّي + إعادة جدولة)، وكلها `SECURITY INVOKER` بجدولين `rls_enabled = true` و`policies = 0` و**صفر منح** لـ `anon`/`authenticated`.
+
+الترحيل الثالث عشر `20261212000000_semantic_probe_samples.sql` (عينات قياس الكاش الدلالي: أرقام وبصمات فقط، بلا نصوص ولا معرّف مستخدم) طُبّق حيًا 2026-12-07، وجدولته `celasay-semantic-probe-purge` (03:45 UTC) تُفرّغ ما تجاوز 30 يومًا. الترحيل الرابع عشر `20261213000000_function_public_execute.sql` أغلق ثقبًا حقيقيًا كشفه القياس الحي: **default privileges في Supabase تمنح `anon` و`authenticated` صلاحية `EXECUTE` على كل دالة جديدة في `public`**، فبقيت `semantic_probe_rows_today` و`match_response_cache` قابلتين للاستدعاء رغم أن الترحيل السابق «سحب» الصلاحية (من الدور الخطأ). بعد الإصلاح: `anon_exec = false` و`auth_exec = false` و`svc_exec = true` على الدوال الثلاث (مُقاس). لم يكن هناك تسريب — الجداول محميّة بـ `revoke` + RLS بصفر سياسات، ونداء `anon` يفشل بـ `42501` — لكن الصلاحية التي لم نمنحها لا يجوز أن تبقى مفتوحة. الحارس الدائم: `tests/migrationOwnership.test.ts`.
+
+تنبيه تشغيلي عند إعادة التطبيق من نسخة عمل جديدة: نفّذ `supabase link --project-ref <ref>` أولاً، وإلا استهدف CLI قاعدة Docker المحلية (`Target: local stack`) وأظهر نجاحاً دون لمس السحابة. لم يُستدعَ الحذف على بيانات فعلية، ولا توجد واجهة أو API للحذف بعد. التفاصيل والدليل الحيّ: [`docs/DATA-RETENTION.md`](docs/DATA-RETENTION.md). لمشروع جديد طبّق ملفات الترحيل بالترتيب عبر `npx supabase db push` أو SQL Editor.
 
 ### تهيئة Upstash Redis
 
@@ -177,14 +181,22 @@ npm run build        # بناء إنتاجي (Next 16 Turbopack)
 npm run start        # تشغيل البناء الإنتاجي
 npm run lint         # ESLint 10 flat config + قواعد React 19
 npm run typecheck    # tsc --noEmit (TypeScript 6.0)
-npm test             # Vitest 5.1 — 879 اختباراً في 76 ملفاً (تشمل PGlite لترحيلات Postgres والـ RPC الذرية)
-                     # الحالات المنفَّذة 998 لأن `.each` يُعدّ كل حالة على حدة
+npm test             # Vitest 5.1 — 1013 اختباراً في 87 ملفاً (تشمل PGlite لترحيلات Postgres والـ RPC الذرية)
+                     # الحالات المنفَّذة فعلياً 1132 لأن `.each` يُعدّ كل حالة على حدة
+                     # الرقمان ليسا تناقضاً: الأول عدد التصريحات الثابتة في الشجرة
+                     # (`it(`/`test(` بلا حلقات) ويقرأه tools/readinessScore.mjs،
+                     # والثاني ما تطبعه Vitest. الفرق 125 حالة من `it.each` في
+                     # repoConsistency (+13) وarabicSuite وauthRoutesCoverage (+6)
+                     # وغيرها. لا يُستبدل أحدهما بالآخر: نقل الرقم المنفَّذ في خانة
+                     # المصرَّح يجعل الحارس يمرّ برقم لا يقيسه هو.
 npm run test:coverage # تغطية Vitest (v8) بعتبات حاجبة صريحة: statements 78 · branches 65 · functions 69 · lines 80
 npm run test:e2e     # Playwright (Chromium سطح مكتب + جوال، 20 اختباراً): ترويسات الأمان، بوابة الدخول، احتواء XSS في المعاينة
 npm run test:postgres # اختياري: عزل Postgres حقيقي محلي (يتطلب POSTGRES_BIN)
 npm run proof:retry   # دليل واحد قابل للمشاركة: إعادة محاولة بعد ضياع الرد ⇒ لا كتابة ثانية (docs/evidence/retry-proof.json)
 npm run eval:agent    # تقييم حتمي لمخرجات الوكيل: 24 مهمة · 580 تحقّقًا · بلا شبكة (docs/evidence/agent-eval.json)
 npm run verify:python # مسح بايثون الثابت والأمني السريع (بلا اعتماديات، قراءة فقط)
+npm run probe:layers  # قياس طبقات الفهم الحتمية (L1–L5) على نص عربي حقيقي: docs/AI-COMPREHENSION-LAYERS-AR.md
+npm run probe:semantic # قياس عتبة الكاش الدلالي 0.92 على 42 زوجاً: docs/SEMANTIC-CACHE-THRESHOLD-AR.md
 python3 tools/verify_real.py  # سحر بايثون (v2): تحقق شامل + مسح أمني + --probe-local (صفر نجاح صامت)
 node tools/distributedRateLimitProbe.mjs --url https://celasay.vercel.app \
   --path /api/auth/signin --requests 30 --concurrency 5 --expect-limit 20 --yes
@@ -192,7 +204,7 @@ node tools/distributedRateLimitProbe.mjs --url https://celasay.vercel.app \
 ```
 
 **CI** (`.github/workflows/ci.yml`):
-- مهمة `verify` على مصفوفة **Node 24 و26**: `npm ci` → `npm audit --audit-level=high` (حالياً **0 ثغرات**) → lint → typecheck → 998 اختباراً (وعتبات تغطية) → مسح بايثون الثابت + `unittest` → حارس تكرار تقرير جولة Manus → بناء إنتاجي بدون تمرير مفاتيح LLM لعملية البناء.
+- مهمة `verify` على مصفوفة **Node 24 و26**: `npm ci` → `npm audit --audit-level=high` (حالياً **0 ثغرات**) → lint → typecheck → 1106 اختباراً (وعتبات تغطية) → مسح بايثون الثابت + `unittest` → حارس تكرار تقرير جولة Manus → بناء إنتاجي بدون تمرير مفاتيح LLM لعملية البناء.
 - مهمة `e2e` على Node 24: تثبيت Chromium وتشغيل اختبارات Playwright.
 
 ---

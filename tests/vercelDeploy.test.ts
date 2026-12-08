@@ -322,6 +322,51 @@ describe('vercelDeploy — مسار Deploy Hook (بلا توكن)', () => {
     expect(result).toMatchObject({ ok: false, reason: 'deploy-hook-malformed' });
   });
 
+  it('مضيف Vercel وحده لا يكفي: الموقع العاري ليس hook', async () => {
+    // `https://vercel.com` يمرّ من فحص المضيف ويُعيد صفحة HTML بحالة 200.
+    // قبل الإصلاح كان يُعلَن "deploy-hook-triggered" ولا ينشر شيئاً — أسوأ من
+    // الفشل، لأنه يملأ ملخّص التشغيل بنجاح ثم يورّط القارئ في البحث عن سببه.
+    const seen: string[] = [];
+    for (const bad of ['https://vercel.com', 'https://vercel.com/', 'https://www.vercel.com/x']) {
+      const result = await triggerDeployHook({
+        hookUrl: bad,
+        fetchImpl: (async (input: RequestInfo | URL) => {
+          seen.push(String(input));
+          return new Response('<html>site</html>', { status: 200 });
+        }) as typeof fetch,
+      });
+      expect(result).toMatchObject({ ok: false, reason: 'deploy-hook-not-a-hook-path' });
+    }
+    expect(seen, 'لا طلب يُرسل إلى ما ليس hook').toHaveLength(0);
+  });
+
+  it('يقبل مسار الـhook الحقيقي تحت /v1/integrations/deploy/', async () => {
+    const result = await triggerDeployHook({
+      hookUrl: 'https://api.vercel.com/v1/integrations/deploy/prj_1/abc',
+      fetchImpl: (async () => Response.json({ job: { id: 'j' } })) as typeof fetch,
+    });
+    expect(result).toMatchObject({ ok: true, reason: 'deploy-hook-triggered' });
+  });
+
+  it('لا يطبع رابط الـhook عند فشل الشبكة — الرابط هو السرّ', async () => {
+    // undici يضع الرابط الكامل في رسالة الخطأ. الاقتطاع عند 80 حرفاً كان
+    // ينجو على رابط طويل ويسرّب على قصير؛ فالمطلوب ألّا يعتمد على الطول.
+    const SECRET = 'https://api.vercel.com/v1/deploy/prj_x/TK_9f3ac2e1';
+    const lines: string[] = [];
+    const result = await triggerDeployHook({
+      hookUrl: SECRET,
+      log: (l: string) => lines.push(l),
+      fetchImpl: (async (input: RequestInfo | URL) => {
+        throw new Error(`fetch failed: ${String(input)}`);
+      }) as typeof fetch,
+    });
+    expect(result).toMatchObject({ ok: false, reason: 'deploy-hook-network' });
+    const printed = lines.join('\n');
+    expect(printed).not.toContain('TK_9f3ac2e1');
+    expect(printed).not.toContain('deploy/prj_x');
+    expect(printed).toContain('url withheld');
+  });
+
   it('يدفع POST إلى الـhook ويعيد معرّف المهمة', async () => {
     let method = '';
     let body: unknown = null;
@@ -362,6 +407,57 @@ describe('vercelDeploy — مسار Deploy Hook (بلا توكن)', () => {
     );
     expect(result).toMatchObject({ code: 0, reason: 'serving' });
     expect(healthCalls).toBeGreaterThanOrEqual(3);
+  });
+
+  it('التوكن موجود لكنه أعمى والمشروع غير مرئي ⇒ يسقط إلى الـhook وينجح', async () => {
+    // هذا هو الوضع الفعلي على main: VERCEL_TOKEN مصادَق (200) لكنه لا يرى
+    // الفريق (403) ولا أي مشروع، والـhook حاضر. قبل الإصلاح كان هذا الفرع
+    // يُرجع code 1 ويرمي الـhook الناجح أرضاً — أي أن السرّ الجديد لا يكفي.
+    let hookCalls = 0;
+    let healthCalls = 0;
+    const fetchImpl = (async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/v2/user')) return Response.json({ user: { id: 'u', username: 'x' } });
+      if (url.includes('/v2/teams')) return new Response('forbidden', { status: 403 });
+      if (url.includes('/v1/integrations/deploy/')) {
+        hookCalls += 1;
+        return Response.json({ job: { id: 'job_fb' } });
+      }
+      if (url.includes('/v9/projects')) return Response.json({ projects: [] });
+      // الإنتاج يخدم نسخة قديمة حتى ينشر الـhook — وإلا خرج المسار
+      // «already-serving» قبل أن يجرّب الـhook أصلًا، فلا يُختبر شيء.
+      healthCalls += 1;
+      return Response.json({ ok: true, commitSha: healthCalls >= 3 ? SHA : OLD_SHA });
+    }) as typeof fetch;
+
+    const result = await runDeploy(
+      { sha: SHA, dryRun: false, hookUrl, pollMs: 0 },
+      { token: 'blind-token', fetchImpl, sleep: async () => {}, log: () => {} }
+    );
+
+    expect(hookCalls).toBe(1);
+    expect(result).toMatchObject({ code: 0, reason: 'serving' });
+  });
+
+  it('الـhook فشل بعد توكن أعمى ⇒ السبب من الـhook لا من التوكن', async () => {
+    // لا نُخفي فشل الـhook خلف سبب التوكن: التشخيص يجب أن يسمّي آخر فشل فعلي،
+    // وإلا ظنّ القارئ أن المشكلة ما زالت في الصلاحيات.
+    const fetchImpl = (async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/v2/user')) return Response.json({ user: { id: 'u', username: 'x' } });
+      if (url.includes('/v2/teams')) return new Response('forbidden', { status: 403 });
+      if (url.includes('/v1/integrations/deploy/')) return new Response('gone', { status: 410 });
+      if (url.includes('/v9/projects')) return Response.json({ projects: [] });
+      return Response.json({ ok: true, commitSha: OLD_SHA });
+    }) as typeof fetch;
+
+    const result = await runDeploy(
+      { sha: SHA, dryRun: false, hookUrl, pollMs: 0 },
+      { token: 'blind-token', fetchImpl, sleep: async () => {}, log: () => {} }
+    );
+
+    expect(result.code).toBe(1);
+    expect(result.reason).toBe('deploy-hook-http-410');
   });
 
   it('hook نُفِّذ لكن الإنتاج بقي على SHA آخر ⇒ 2 لا نجاح كاذب', async () => {

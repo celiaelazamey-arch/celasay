@@ -18,6 +18,11 @@
     "eval:agent": "AGENT_EVAL_WRITE=1 vitest run tests/agentEval.test.ts",
     "verify:owner-settings": "node tools/ownerSettingsCheck.mjs",
     "verify:python": "python3 tools/verify_real.py --static-only --no-write",
+    "probe:layers": "python3 tools/layers.py",
+    "probe:l3": "node tools/l3Baseline.mjs",
+    "probe:semantic": "node tools/semanticLayerProbe.mjs",
+    "gate:semantic": "node tools/semanticLayerProbe.mjs --baseline tests/fixtures/semanticLayerBaseline.json",
+    "probe:report": "node tools/semanticProbeReport.mjs",
     "test:e2e": "playwright test"
   },
   "dependencies": {

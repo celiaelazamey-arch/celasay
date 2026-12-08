@@ -238,12 +238,21 @@ export async function triggerDeployHook(opts) {
   if (!/(^|\.)vercel\.com$/.test(parsed.hostname)) {
     return { ok: false, reason: 'deploy-hook-not-vercel-host', status: 0, jobId: '' };
   }
+  // المضيف وحده لا يكفي: `https://vercel.com` عارية تمرّ من الفحص أعلاه، وترد
+  // صفحة HTML بحالة 200 — فكانت تُعلَن `deploy-hook-triggered` ولا تنشر شيئاً.
+  // رابط الـhook الحقيقي مسارٌ تحت /v1/integrations/deploy/ (أو /v1/deploy/).
+  if (!/\/v1\/(integrations\/)?deploy\//.test(parsed.pathname)) {
+    return { ok: false, reason: 'deploy-hook-not-a-hook-path', status: 0, jobId: '' };
+  }
   const res = await opts.fetchImpl(opts.hookUrl, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ ref: opts.ref ?? 'main' }),
   }).catch((error) => {
-    log(`deploy hook request failed: ${String(error).slice(0, 80)}`);
+    // لا نطبع نص الخطأ كما هو: undici يضع الرابط الكامل في رسالته، والرابط هو
+    // السرّ نفسه. الاقتطاع عند 80 حرفاً كان ينجو بالمصادفة على رابط طويل،
+    // ويسرّب على قصير — قِيس ذلك وأُثبت. نطبع نوع الفشل فقط.
+    log(`deploy hook request failed (${errorName(error)}) — url withheld: it is the secret`);
     return null;
   });
   if (!res) return { ok: false, reason: 'deploy-hook-network', status: 0, jobId: '' };
@@ -251,6 +260,12 @@ export async function triggerDeployHook(opts) {
   const jobId = body && typeof body.job === 'object' && body.job !== null && typeof body.job.id === 'string' ? body.job.id : '';
   if (!res.ok) return { ok: false, reason: `deploy-hook-http-${res.status}`, status: res.status, jobId };
   return { ok: true, reason: 'deploy-hook-triggered', status: res.status, jobId };
+}
+
+/** اسم نوع الخطأ وحده — بلا رسالة ولا رابط، فكلاهما قد يحمل السرّ. */
+function errorName(error) {
+  if (error && typeof error === 'object' && 'name' in error && typeof error.name === 'string') return error.name;
+  return 'unknown-error';
 }
 
 /** الحالات النهائية التي تعني «لا مزيد من الانتظار». */
@@ -427,7 +442,14 @@ export async function runDeploy(args, deps = {}) {
     if (hookUrl) {
       log('token cannot reach the project — falling back to the Deploy Hook');
       const hook = await deployViaHook({ hookUrl, sha: args.sha, fetchImpl, log, sleep, branch: args.branch ?? 'main' });
+      // نُعيد نتيجة الـhook كما هي في الحالات الثلاث، لا نطويها.
+      // cause يبقى في السجل: «لماذا جرّبنا الـhook» معلومة تشخيصية، لكن
+      // السبب المُعلَن يجب أن يكون آخر ما حدث فعلًا. قبل هذا كان code 2
+      // (hook طُلب لكن الإنتاج لم يخدم الـSHA) وcode 1 (hook رُفض) يُستبدلان
+      // بـproject-not-found — فيبدو أن السرّ الجديد لا يعمل وهو يعمل، ويضيع
+      // سبب الفشل الحقيقي.
       if (hook.code === 0) return hook;
+      return { ...hook, cause: target.reason === 'project-not-found' ? `project-not-found:[${names}]` : target.reason };
     }
     return {
       code: 1,

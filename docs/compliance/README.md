@@ -13,7 +13,7 @@
 ```bash
 git clone https://github.com/celiaelazamey-arch/celasay && cd celasay
 npm ci
-npm test            # المتوقع: 543/543 في 45 ملفًا
+npm test            # المتوقع: 1106/1106 حالة في 85 ملفًا (981 اختباراً معلناً)
 npm run proof:retry # المتوقع: PASS — 2 passed, 0 failed
 git diff --exit-code docs/evidence/retry-proof.json && echo "الدليل حتمي"
 ```
@@ -28,10 +28,11 @@ git diff --exit-code docs/evidence/retry-proof.json && echo "الدليل حتم
 | 2 | **إعادة المحاولة بعد ضياع الـ HTTP لا تكتب مرتين** (`claim`) | `tests/claimRetryThroughRoute.test.ts` · `docs/evidence/retry-proof.json` | `npm run proof:retry` | **النقل الشبكي محاكى**؛ لا TLS ولا وسيط |
 | 3 | المفتاح **مقيّد بالفاعل**، وبصمة مختلفة ⇒ خطأ صريح لا نتيجة قديمة | `supabase/migrations/20261207000000_claim_idempotency.sql` · `tests/claimIdempotency.test.ts` | `npx vitest run tests/claimIdempotency.test.ts` | PGlite؛ لا سياسة احتياج/انتهاء للمفاتيح |
 | 4 | عزل المستخدمين: **RLS مفعّل وصفر policies** على الجداول الحساسة | `tests/claimIdempotency.test.ts` (§ hardening) · `supabase/migrations/*` | `npx vitest run tests/claimIdempotency.test.ts` | يفحص المخطط المُنشأ محليًا؛ قد تختلف grants في نشر قائم |
-| 5 | **كل مسار API محمي** بـ `requireUser` عدا سطح المصادقة | `src/app/api/**/route.ts` | `node tools/readinessScore.mjs` | 27/27 مسارًا + 6 مستثناة صراحةً |
+| 5 | **كل مسار API محمي** بـ `requireUser` عدا سطح المصادقة | `src/app/api/**/route.ts` | `node tools/readinessScore.mjs` | 29/29 مسارًا + 6 مستثناة صراحةً |
 | 6 | **فشل مغلق**: لا مسار بديل صامت عند تعطّل الخدمة الخارجية | `src/app/api/supabase/route.ts` · `tests/supabaseIsolation.test.ts` | `npx vitest run tests/supabaseIsolation.test.ts` | HTTP وauth مُستبدلان؛ لا يثبت عدم commit |
 | 7 | **عقد موصّلات موحّد** عبر 5 موصّلات | `src/app/api/connectors/*/status/route.ts` | `find src/app/api/connectors -name route.ts` | 3 موصّلات «غير مهيأة» حتى تُضاف مفاتيحها |
 | 8 | **مفاتيح المزودين من بيئة الخادم** (تُقرأ من env، لا من العميل) | `src/lib/models.ts:141-144` · `AUDIT_2027` P0-3 | مراجعة الكود | `disable_signup=true` مُتحقَّق منه حيًا (2026-12-06) + تنظيف `uri_allow_list`؛ تحقق دوريًا عبر `npm run verify:owner-settings` |
+| 9 | **عتبة الكاش الدلالي مقيسة** ومعروفة الثقب: فخّان متضادان يمرّان عند 0.92، وبوابة CI تمنع أي انحدار صامت | `tools/semanticLayerProbe.mjs` · `tests/fixtures/semanticLayerBaseline.json` · `docs/SEMANTIC-CACHE-THRESHOLD-AR.md` | `npm run gate:semantic` | 42 زوجاً مكتوبة يدوياً؛ لا رسائل مستخدمين حقيقية، ولا معدل خطأ إنتاجي |
 
 ## 3. ما لا تثبته هذه الحزمة — بصراحة
 

@@ -27,6 +27,8 @@ export type AuthErrorKey =
   | 'provider-disabled'
   | 'rate-limited'
   | 'network'
+  | 'bad-request'
+  | 'signup-failed'
   | 'unknown';
 
 const RULES: ReadonlyArray<{ key: AuthErrorKey; needles: readonly string[] }> = [
@@ -52,7 +54,23 @@ const RULES: ReadonlyArray<{ key: AuthErrorKey; needles: readonly string[] }> = 
   },
   {
     key: 'invalid-credentials',
-    needles: ['invalid login credentials', 'invalid credentials', 'wrong password'],
+    needles: [
+      'invalid login credentials',
+      'invalid credentials',
+      'wrong password',
+      // رموز الخادم بعد إصلاح الفشل الآمن — تُطابق أولًا، فهي ثابتة.
+      'invalid-credentials',
+    ],
+  },
+  {
+    // رمز واحد لكل فشل تسجيل، عن قصد: التفريق بين «البريد مسجّل» و«كلمة المرور
+    // ضعيفة» هو تعداد حسابات. الرسالة هنا عامة لأن الخادم لا يسمح بغيرها.
+    key: 'signup-failed',
+    needles: ['signup-failed'],
+  },
+  {
+    key: 'bad-request',
+    needles: ['invalid-json', 'email-and-password-required', 'weak-password'],
   },
   {
     key: 'email-not-confirmed',
@@ -88,6 +106,8 @@ const MESSAGES: Record<Language, Record<AuthErrorKey, string>> = {
     'provider-disabled': 'هذا المزوّد غير مفعّل. جرّب مزوّدًا آخر أو الدخول بالبريد.',
     'rate-limited': 'محاولات كثيرة في وقت قصير. انتظر دقيقة ثم أعد المحاولة.',
     network: 'تعذّر الوصول إلى الخادم. تحقّق من الاتصال ثم أعد المحاولة.',
+    'bad-request': 'تحقّق من البريد وكلمة المرور: كلمة المرور ٦ أحرف على الأقل.',
+    'signup-failed': 'لم يكتمل إنشاء الحساب. تحقّق من البيانات، أو سجّل الدخول إن كان لديك حساب.',
     unknown: 'تعذّر إتمام الدخول.',
   },
   en: {
@@ -100,6 +120,8 @@ const MESSAGES: Record<Language, Record<AuthErrorKey, string>> = {
     'provider-disabled': 'That provider is not enabled. Try another one, or sign in with email.',
     'rate-limited': 'Too many attempts. Wait a minute, then try again.',
     network: 'Could not reach the server. Check your connection, then try again.',
+    'bad-request': 'Check the email and password: a password needs at least 6 characters.',
+    'signup-failed': 'The account could not be created. Check the details, or sign in if you already have an account.',
     unknown: 'Sign-in could not be completed.',
   },
 };
@@ -133,6 +155,8 @@ const ALLOWED_CODES: ReadonlySet<string> = new Set<AuthErrorKey>([
   'rate-limited',
   'network',
   'not-configured',
+  'bad-request',
+  'signup-failed',
   'unknown',
 ]);
 

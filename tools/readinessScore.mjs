@@ -79,9 +79,12 @@ export function isShaPinned(ref) {
 
 /**
  * الحساب الكامل. نقي بالنسبة لشجرة الملفات المقروءة (لا شبكة، لا وقت).
+ * @param {{ extraCiGates?: RegExp[] }} [options] بوابات إضافية تُقاس مع الأساس
+ *   (تسمح لاختبار أن يثبت سلوك الحساب دون ربط التقرير الملتزم بملف CI الوقت الحالي).
  * @returns {{ items: Array<{id:string,label:string,value:number,target:number,unit:string,evidence:string,pass:boolean}>, total:number, max:number }}
  */
-export function computeReadiness() {
+export function computeReadiness(options = {}) {
+  const { extraCiGates } = options;
   // `.tsx` as well as `.ts`: the readiness line said 557 tests / 53 files while
   // the suite ran 658 across 54, and the difference was exactly the component
   // tests this pattern did not match. A measure that cannot see a whole class
@@ -95,15 +98,21 @@ export function computeReadiness() {
   const protectedRoutes = gatedRoutes.filter((f) => read(f).includes('requireUser')).length;
 
   const ci = read('.github/workflows/ci.yml');
-  const ciGates = [
+  // بوابات CI = الأساس السبع + أي بوابة إضافية يمرّرها المستدعي/الاختبار.
+  const ciGatePatterns = [
     /npm run lint/,
+    /npm (run )?proof:retry/,
     /tsc --noEmit|npm run typecheck/,
     /npm (run )?test/,
     /npm run build/,
     /npm audit/,
     /manus_pdf_inventory\.py/,
+    /npm (run )?gate:semantic/,
     /concurrency:/,
-  ].filter((re) => re.test(ci)).length;
+    ...(extraCiGates ?? []),
+  ];
+  const ciGateTarget = ciGatePatterns.length;
+  const ciGates = ciGatePatterns.filter((re) => re.test(ci)).length;
 
   const workflows = walk('.github/workflows', (n) => n.endsWith('.yml'));
   const allRefs = workflows.flatMap((f) => parseActionRefs(read(f)));
@@ -150,10 +159,10 @@ export function computeReadiness() {
       id: 'ciGates',
       label: 'بوابات CI مفعّلة',
       value: ciGates,
-      target: 7,
+      target: ciGateTarget,
       unit: 'gate',
       evidence: '.github/workflows/ci.yml',
-      pass: ciGates === 7,
+      pass: ciGates === ciGateTarget,
     },
     {
       id: 'supplyChain',
