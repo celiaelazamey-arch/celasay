@@ -2,6 +2,12 @@ import { NextRequest, NextResponse } from 'next/server';
 import { DEFAULT_REPO } from '@/data/arenaData';
 import { enforceRateLimit } from '@/lib/rateLimit';
 import { requireUser } from '@/lib/requireAuth';
+import {
+  DEPLOY_ENV,
+  isDeployHalted,
+  issueConsent,
+  verifyAndConsume,
+} from '@/lib/deployConsent';
 
 // GitHub numeric repository id of celiaelazamey-arch/celasay (used for the
 // Vercel deploy API gitSource and duplicate-project detection). Update if the
@@ -13,14 +19,6 @@ const UPSTREAM_TIMEOUT_MS = 8000;
 
 // Strict allowlist for Vercel team IDs (`team_...`), team slugs, and project IDs/names.
 const SCOPE_ID_RE = /^[a-zA-Z0-9_-]{1,128}$/;
-/**
- * القيمة الحرفية المطلوبة للموافقة على نشر إنتاجي.
- *
- * ثابت مُصدَّر كي يقيسه الاختبار من نفس المصدر بدل تكرار النص: حارس يقرأ
- * نسخة ثانية من القيمة لا يحرس الحقيقة.
- */
-export const DEPLOY_CONFIRMATION = 'deploy-to-production';
-
 const GIT_SHA_RE = /^[0-9a-f]{7,40}$/i;
 
 function isAdminUser(userId: string): boolean {
@@ -82,6 +80,44 @@ export async function POST(req: NextRequest) {
   const respond = auth.applyCookies ?? (<T extends Response>(res: T): T => res);
 
   const key = auth.user.id;
+
+  /**
+   * سجل محاولات النشر — **بلا أسرار**.
+   *
+   * المحتوى المسموح: الحدث، ومعرّف المستخدم، والنتيجة، والسبب. ومحظور قطعًا:
+   * التوكن، والرمز الموقّع نفسه، وأي ترويسة. ويُسجَّل **بعد** اتخاذ القرار لا
+   * قبله، فالسجل يحكي ما حدث لا ما نُوي.
+   */
+  const audit = (event: string, outcome: string, extra: Record<string, unknown> = {}) => {
+    try {
+      console.log(
+        JSON.stringify({
+          at: new Date().toISOString(),
+          event,
+          user: key.slice(0, 8), // بادئة معرّف فقط: يكفي للتمييز ولا يكفي للانتحال
+          outcome,
+          ...extra,
+        })
+      );
+    } catch {
+      /* السجل لا يُسقط الطلب */
+    }
+  };
+
+  /**
+   * مفتاح الإيقاف: قبل حدّ المعدل وقبل أي إجراء. مساره في المكتبة أيضًا
+   * (`issueConsent` / `verifyAndConsume`) كي لا يستطيع مسار جديد نسيانه.
+   */
+  if (isDeployHalted()) {
+    audit('deploy', 'denied', { reason: 'halted' });
+    return respond(
+      NextResponse.json(
+        { ok: false, connected: false, error: 'deploy-halted', detail: 'Production deploys are halted by the operator (VERCEL_DEPLOY_HALTED).' },
+        { status: 503 }
+      )
+    );
+  }
+
   const limit = await enforceRateLimit(`vercel:${key}`, 10, 60_000);
   if (!limit.ok) {
     return respond(
@@ -103,7 +139,10 @@ export async function POST(req: NextRequest) {
   // stored/logged) or from the server env VERCEL_TOKEN (admin users only).
   const userToken = typeof body?.token === 'string' ? body.token.trim() : '';
   const serverToken = (process.env.VERCEL_TOKEN || '').trim();
-  const action = body?.action === 'deploy' ? 'deploy' : 'status';
+  // `consent` إجراء ثالث صريح: إصدار موافقة لا تنفيذ نشر.
+  const rawAction = body?.action;
+  const action: 'deploy' | 'consent' | 'status' =
+    rawAction === 'deploy' ? 'deploy' : rawAction === 'consent' ? 'consent' : 'status';
 
   const bodyTeamId = typeof body?.teamId === 'string' ? body.teamId.trim() : '';
   const bodyProjectId = typeof body?.projectId === 'string' ? body.projectId.trim() : '';
@@ -135,7 +174,38 @@ export async function POST(req: NextRequest) {
    * **بوابة شكلية** لا تفويض. لذلك يأتي هذا الشرط أولاً، فلا يستطيع نصٌّ أن
    * يعوّض غياب الصلاحية.
    */
+  /**
+   * إصدار موافقة: يُصدرها **الخادم** بعد التحقق من الهوية، وتُقيَّد بالمستخدم
+   * وبالبيئة وبالالتزام المطلوب. لا تُقبل موافقة صادرة من العميل.
+   */
+  if (action === 'consent') {
+    if (!isAdminUser(auth.user.id)) {
+      return respond(
+        NextResponse.json(
+          { ok: false, error: 'forbidden', detail: 'Only admin users may request a deploy consent token.' },
+          { status: 403 }
+        )
+      );
+    }
+    const sha = typeof body?.sha === 'string' ? body.sha.trim() : '';
+    const issued = issueConsent({ sub: auth.user.id, sha });
+    audit('consent', issued.ok ? 'issued' : 'denied', issued.ok ? { sha: issued.sha.slice(0, 7) } : { reason: issued.reason });
+    if (!issued.ok) {
+      const status = issued.reason === 'invalid-sha' ? 400 : issued.reason === 'kill-switch' ? 503 : 500;
+      return respond(
+        NextResponse.json({ ok: false, error: `consent-${issued.reason}` }, { status })
+      );
+    }
+    return respond(
+      NextResponse.json(
+        { ok: true, consent: issued.token, expiresAt: issued.expiresAt, sha: issued.sha, env: DEPLOY_ENV },
+        { headers: { 'Cache-Control': 'no-store' } }
+      )
+    );
+  }
+
   if (action === 'deploy' && !isAdminUser(auth.user.id)) {
+    audit('deploy', 'denied', { reason: 'not-admin' });
     return respond(
       NextResponse.json(
         {
@@ -176,18 +246,42 @@ export async function POST(req: NextRequest) {
    * ولماذا قيمة نصية لا `true`؟ لأن `true` تصل من واجهة تُرسل الحقل تلقائياً،
    * فتصير الموافقة أثراً جانبياً لا قراراً. القيمة الحرفية لا تُنتج إلا بقصد.
    */
-  if (action === 'deploy' && body?.confirm !== DEPLOY_CONFIRMATION) {
-    return respond(
-      NextResponse.json(
-        {
-          ok: false,
-          connected: false,
-          error: 'approval-required',
-          detail: `Deploying to production requires an explicit human confirmation: send "confirm": "${DEPLOY_CONFIRMATION}" in the request body.`,
-        },
-        { status: 403 }
-      )
-    );
+  /**
+   * الموافقة: رمز موقّع من الخادم، مربوط بهذا المستخدم وهذا الالتزام، ويُستهلك
+   * مرة واحدة. الرفض افتراضي: غياب الرمز أو غياب السرّ أو انتهاء المهلة = رفض.
+   *
+   * وهذا يستبدل `confirm` النصّية، التي أثبت القياس أنها لا تثبت هوية: مستخدم
+   * مسجَّل عادي كان ينشر إلى الإنتاج بنفس النص.
+   */
+  if (action === 'deploy') {
+    const token = typeof body?.consent === 'string' ? body.consent : '';
+    const sha = typeof body?.sha === 'string' ? body.sha.trim() : '';
+    if (!token) {
+      audit('deploy', 'denied', { reason: 'no-consent' });
+      return respond(
+        NextResponse.json(
+          {
+            ok: false,
+            connected: false,
+            error: 'approval-required',
+            detail:
+              'Production deploys require a server-issued consent token: POST { action: "consent", sha } first, then send { action: "deploy", sha, consent }.',
+          },
+          { status: 403 }
+        )
+      );
+    }
+    const verdict = verifyAndConsume({ token, sub: auth.user.id, sha });
+    if (!verdict.ok) {
+      audit('deploy', 'denied', { reason: `consent-${verdict.reason}` });
+      const status = verdict.reason === 'no-secret' ? 500 : 403;
+      return respond(
+        NextResponse.json(
+          { ok: false, connected: false, error: `consent-${verdict.reason}` },
+          { status }
+        )
+      );
+    }
   }
 
   /*

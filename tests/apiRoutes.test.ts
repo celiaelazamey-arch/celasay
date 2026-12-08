@@ -29,6 +29,9 @@ describe('API Routes Integration (signed-in user)', () => {
     vi.stubEnv('OPENROUTER_API_KEY', '');
     vi.stubEnv('GEMINI_API_KEY', '');
     vi.stubEnv('NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY', 'sb_publishable_test');
+    // الموافقة صارت رمزًا موقّعًا من الخادم، فالأسرار تُهيّأ لكل الاختبارات.
+    vi.stubEnv('DEPLOY_CONSENT_SECRET', 'c'.repeat(32));
+    vi.stubEnv('VERCEL_DEPLOY_HALTED', '');
     stubSupabaseAuth('valid');
   });
 
@@ -91,11 +94,16 @@ describe('API Routes Integration (signed-in user)', () => {
       expect(data.error).toBe('forbidden');
     });
 
-    it('مشرف + موافقة، بلا توكن ⟵ 200 configured:false (الحالة الصادقة)', async () => {
+    it('مشرف + موافقة موقّعة، بلا توكن ⟵ 200 configured:false (الحالة الصادقة)', async () => {
       vi.stubEnv('ADMIN_USER_IDS', TEST_USER.id);
+      const sha = 'a'.repeat(40);
+      const consentRes = await vercelPost(
+        makeJsonRequest('http://localhost/api/vercel', { action: 'consent', sha }, '10.0.0.60')
+      );
+      const { consent } = await consentRes.json();
       const req = makeJsonRequest(
         'http://localhost/api/vercel',
-        { action: 'deploy', confirm: 'deploy-to-production' },
+        { action: 'deploy', sha, consent },
         '10.0.0.6'
       );
       const res = await vercelPost(req);
@@ -371,12 +379,18 @@ describe('API Routes Integration (signed-in user)', () => {
         })
       );
 
+      const sha = 'b'.repeat(40);
+      const consentRes = await vercelPost(
+        makeJsonRequest('http://localhost/api/vercel', { action: 'consent', sha }, '10.0.0.180')
+      );
+      const { consent } = await consentRes.json();
       const res = await vercelPost(
         makeJsonRequest(
           'http://localhost/api/vercel',
           {
             action: 'deploy',
-            confirm: 'deploy-to-production',
+            sha,
+            consent,
             token: 'user-transient-token',
             teamId: 'team_abc123',
             projectId: 'prj_UDgGto9dV7Fmfv3qNt3V0sbTCwVR',
