@@ -1,0 +1,31 @@
+{
+  "video_url": "https://youtu.be/H4J-NUOQ2xc",
+  "source_kind": "video_description",
+  "source_note": "The video body is unreachable (all YouTube hosts blocked). These anchors come ONLY from the description text the user pasted. They are NOT audio or screen content, and they are NOT requirements - they are chapter titles and three stated claims. The pipeline's source_type enum is audio|screen|both and has no value for 'description', which is recorded here as a schema gap rather than silently forced into 'screen'.",
+  "extractable": {
+    "chapters": [
+      {"ts": "0:00", "seconds": 0, "title": "Intro", "content_known": false},
+      {"ts": "1:28", "seconds": 88, "title": "AI Concepts", "content_known": false},
+      {"ts": "10:39", "seconds": 639, "title": "Why Learn AI Automation?", "content_known": false},
+      {"ts": "14:01", "seconds": 841, "title": "What Is AI Automation?", "content_known": false},
+      {"ts": "19:06", "seconds": 1146, "title": "AI Automation Landscape", "content_known": false},
+      {"ts": "22:34", "seconds": 1354, "title": "AI Automation Anatomy", "content_known": false},
+      {"ts": "33:23", "seconds": 2003, "title": "Key Concepts", "content_known": false},
+      {"ts": "43:00", "seconds": 2580, "title": "Foundational Recap", "content_known": false},
+      {"ts": "44:33", "seconds": 2673, "title": "Live Building", "content_known": false},
+      {"ts": "1:26:27", "seconds": 5187, "title": "Monetization", "content_known": false},
+      {"ts": "1:47:00", "seconds": 6420, "title": "The End", "content_known": false}
+    ],
+    "stated_claims": [
+      {"text": "the course covers automation basics: what automation is, what AI is, why learn it", "source": "description prose", "type": "audio|screen: UNKNOWN"},
+      {"text": "a real automation is built together, hands-on", "source": "description prose", "type": "audio|screen: UNKNOWN"},
+      {"text": "the field is covered by advantages, pricing and competition", "source": "description prose", "type": "audio|screen: UNKNOWN"}
+    ],
+    "structural_fact": "Of the ~107 minutes, the chapter named 'Live Building' spans 44:33 to 1:26:27 = 41m54s, i.e. the single largest block and ~39% of the runtime. Every other chapter is a title with unknown content."
+  },
+  "not_extractable": {
+    "reason": "The description gives chapter titles only. Nothing states what 'AI Automation Anatomy', 'Key Concepts', or the live build actually contain: no tool names, no node/step list, no data contracts, no numbers shown on screen.",
+    "consequence": "No requirement can be produced with a real source_ts + source_type of audio|screen. Producing one would be fabrication, which the pipeline rules forbid.",
+    "blocked_hosts": ["ghawy.ai", "drive.google.com", "platform.openai.com", "www.hostinger.com", "refer.cal.com", "www.make.com", "www.instagram.com"]
+  }
+}

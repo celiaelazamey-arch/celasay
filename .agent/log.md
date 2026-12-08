@@ -52,3 +52,65 @@ and faster-whisper/easyocr are pip-installable (pypi reachable). ffmpeg
 and tesseract are OS packages and cannot be installed in this sandbox.
 If media is supplied, frame extraction and OCR need a different route —
 recorded now so it is not discovered late.
+
+---
+
+## P0 Ingest — attempt 2 (new video) — FAIL
+
+**Attempted:** 2026-12-08. Target: https://youtu.be/H4J-NUOQ2xc
+
+### Gate result
+| Gate condition | Result |
+|---|---|
+| transcript.json exists, last segment ends within 2s of duration | **NOT MEASURED** |
+| 0 gaps > 10s without a recorded reason | **NOT MEASURED** |
+| every frame has OCR text or `no_text` | **NOT MEASURED** |
+
+Gate verdict: **fail**. Nothing was ingested.
+
+### Root cause
+Egress to YouTube's infrastructure is blocked in this sandbox.
+
+I did **not** carry over attempt 1's conclusion. The measurement was
+repeated for this URL, and widened from 2 hosts to 6, because "the last
+video failed" is not evidence about this one:
+
+```
+yt-dlp 2026.12.06 → https://youtu.be/H4J-NUOQ2xc
+  ERROR: [youtube] H4J-NUOQ2xc: SSLZeroReturnError (TLS closed, EOF)
+```
+
+Host sweep, raw TLS on :443, one process, same moment:
+
+| host | result |
+|---|---|
+| `youtu.be` | FAILED |
+| `www.youtube.com` | FAILED |
+| `youtube.com` | FAILED |
+| `i.ytimg.com` | FAILED |
+| `img.youtube.com` | FAILED |
+| `m.youtube.com` | FAILED |
+| `pypi.org` | **OK** (control) |
+| `github.com` | **OK** (control) |
+
+**7/7 YouTube hosts fail; 2/2 allowlisted hosts succeed.** A single blocked
+host could be a CDN quirk. Six blocked hosts plus two working controls in
+the same process is a network-path block, not a per-video or per-host issue.
+
+### What this is NOT
+Not private, not login-gated, not DRM, not "the owner disabled embedding".
+All of those happen *after* TCP/TLS succeeds and return an auth/format error.
+Here the TLS handshake is torn down before any HTTP request exists. The
+failure is in this sandbox, not in the video.
+
+### Why P0 cannot be reached by another route
+`tesseract` and `ffmpeg` are OS packages and are absent; pypi is reachable
+but does not carry them. So even with the media in hand, **screen OCR and
+scene-change frame extraction cannot run here**. Transcript could
+(faster-whisper installs from pypi). That is recorded now, so it is not
+discovered after the user spends effort delivering a file.
+
+### Resolution
+**UNRESOLVED.** Blocked on user input (Q1). Guessing the content is
+forbidden; no phase may advance past a failed gate. State and this log are
+the only artifacts produced — no code, no fabricate-d requirement.
