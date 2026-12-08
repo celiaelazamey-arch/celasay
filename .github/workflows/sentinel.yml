@@ -101,6 +101,12 @@ jobs:
             if(c) lines.push('**cache:** source='+c.source);
             const al=(j.alerts&&j.alerts.alerts)||[];
             lines.push('**alerts:** '+(al.length?al.map(a=>a.severity+':'+a.code).join(', '):'none'));
+            // الملخّص نفسه لا يُعرض عبر REST API للخطوات (الحقول: name/number/status/
+            // conclusion/times فقط)، وكتابته في السجل لا تُقرأ حيث السجل محجوب.
+            // الـannotation هو القناة الوحيدة المُثبتة عبر check-runs API، فيُكتب
+            // فيه ملخّص سطر واحد + الملخّص الكامل لصفحة التشغيل.
+            const oneLine = 'subsystems: ' + keys.map(k => k+'='+st[k]).join(' ');
+            console.log('::notice title=subsystems states::' + oneLine.replace(/[\r\n]+/g,' ').slice(0, 900));
             require('fs').appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join('\n')+'\n');
             console.log('subsystems states: '+JSON.stringify(st));
           }catch(e){console.log('subsystems states: unparsable')}" 2>/dev/null
