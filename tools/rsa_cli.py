@@ -1,0 +1,157 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""rsa_cli.py — واجهة سطر أوامر لأدوات rsa_lab.
+
+الاستخدام
+---------
+  # القفل الأول: حل كامل بورقة وقلم، مع كل خطوة وتحقق نهائي
+  python3 tools/rsa_cli.py solve --n 8633 --e 17 --c 3369
+
+  # قفل ملف: فك تشفير نص والتحقق من بصمة SHA-256
+  python3 tools/rsa_cli.py decrypt --n 8633 --e 17 --file lock.txt --expect-sha256 <hash>
+
+  # توليد مفتاح تعليمي + نص مشفّر للتجربة
+  python3 tools/rsa_cli.py generate --bits 512 --text "hello"
+
+كل الأوامر تعمل بلا شبكة. `solve` و`decrypt` يخرجان بـ 1 إذا فشل التحقق —
+نجاح بلا تحقق ليس نجاحًا.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import rsa_lab  # noqa: E402
+
+
+def _fail(msg: str, code: int = 2) -> int:
+    print(f"خطأ: {msg}", file=sys.stderr)
+    return code
+
+
+def cmd_solve(args: argparse.Namespace) -> int:
+    try:
+        key = rsa_lab.build_key(args.n, args.e)
+    except ValueError as exc:
+        return _fail(str(exc))
+
+    print(f"المفتاح العام: n={args.n} · e={args.e}")
+    assert key.p and key.q
+    print(f"١) التحليل:      n = {key.p} × {key.q}")
+    phi = (key.p - 1) * (key.q - 1)
+    print(f"٢) φ(n):         ({key.p}-1)({key.q}-1) = {phi}")
+    print(f"٣) المفتاح d:    d = {key.d}   (e·d mod φ = {(args.e * key.d) % phi})")
+
+    steps = rsa_lab.solve_crt_residues(args.n, args.e, args.c, key.p, key.q, want_k=True)
+    print(f"٤) بواقي CRT:    c^d mod {key.p} = {steps['r1']} · c^d mod {key.q} = {steps['r2']}")
+    print(f"   الدمج:        m = {key.q}×{steps['k']} + {steps['r2']} = {steps['m']}")
+    print(f"   (تحقق مباشر: c^d mod n = {steps['direct']})")
+
+    ok = steps["verified"]
+    print(f"٥) التحقق:       m^e mod n = {pow(steps['m'], args.e, args.n)} · c = {args.c} · {'✅ مطابق' if ok else '❌ غير مطابق'}")
+    if not ok:
+        return _fail("النتيجة لم تجتز التحقق — لا تُعتدّ بها", 1)
+
+    if args.json:
+        print(json.dumps(
+            {
+                "n": args.n, "e": args.e, "c": args.c,
+                "p": key.p, "q": key.q, "phi": phi, "d": key.d,
+                "r1": steps["r1"], "r2": steps["r2"], "k": steps["k"],
+                "m": steps["m"], "verified": ok,
+            },
+            ensure_ascii=False,
+        ))
+    return 0
+
+
+def cmd_decrypt(args: argparse.Namespace) -> int:
+    path = Path(args.file)
+    if not path.exists():
+        return _fail(f"الملف غير موجود: {path}")
+    ciphertext = path.read_text(encoding="utf-8").strip()
+
+    try:
+        key = rsa_lab.build_key(args.n, args.e)
+        plaintext = rsa_lab.decrypt_text(ciphertext, key)
+    except ValueError as exc:
+        return _fail(str(exc))
+
+    print(f"النص بعد الفك: {plaintext}")
+
+    if args.expect_sha256:
+        actual = rsa_lab.ciphertext_fingerprint(ciphertext)
+        wanted = args.expect_sha256.strip().lower()
+        match = actual == wanted
+        print(f"بصمة النص المشفّر: {actual}")
+        print(f"المتوقّعة:          {wanted}")
+        if not match:
+            # البصمة لا تُفكّ ولا تُوصَف: عدم التطابق يعني أن الملف تغيّر أو
+            # أن الرقم المطبع مع التحدي ليس له. رسالة صادقة أهم من رقم أنيق.
+            return _fail("البصمة لا تطابق — الملف ليس الذي تعتقد", 1)
+        print("✅ البصمة مطابقة")
+
+    if args.json:
+        print(json.dumps(
+            {"plaintext": plaintext, "n": args.n, "e": args.e}, ensure_ascii=False
+        ))
+    return 0
+
+
+def cmd_generate(args: argparse.Namespace) -> int:
+    key = rsa_lab.generate_key(args.bits)
+    print(key.describe())
+    if args.text:
+        message = args.text.encode("utf-8")
+        if any(b >= key.n for b in message):
+            return _fail("الرسالة أكبر من n؛ اختر مفتاحًا أكبر")
+        cipher = " ".join(str(pow(b, key.e, key.n)) for b in message)
+        print(f"النص المشفّر: {cipher}")
+        print(f"بصمة:        {rsa_lab.ciphertext_fingerprint(cipher)}")
+        back = rsa_lab.decrypt_text(cipher, key)
+        print(f"رجوع:        {back!r} · {'✅' if back == args.text else '❌'}")
+        if back != args.text:
+            return 1
+    if args.json:
+        print(json.dumps({"n": key.n, "e": key.e, "bits": args.bits}, ensure_ascii=False))
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        prog="rsa_cli", description="أدوات RSA للدرس — بلا شبكة، بلا اعتماديات"
+    )
+    sub = parser.add_subparsers(dest="cmd", required=True)
+
+    p_solve = sub.add_parser("solve", help="يفكّ قفلًا من (n, e, c) ويعرض الخطوات")
+    p_solve.add_argument("--n", type=int, required=True)
+    p_solve.add_argument("--e", type=int, required=True)
+    p_solve.add_argument("--c", type=int, required=True)
+    p_solve.add_argument("--json", action="store_true")
+    p_solve.set_defaults(func=cmd_solve)
+
+    p_dec = sub.add_parser("decrypt", help="يفكّ ملف نص مشفّر ويتحقق من بصمته")
+    p_dec.add_argument("--n", type=int, required=True)
+    p_dec.add_argument("--e", type=int, required=True)
+    p_dec.add_argument("--file", required=True)
+    p_dec.add_argument("--expect-sha256", dest="expect_sha256", default=None)
+    p_dec.add_argument("--json", action="store_true")
+    p_dec.set_defaults(func=cmd_decrypt)
+
+    p_gen = sub.add_parser("generate", help="يولّد مفتاحًا تعليميًا ويشفّر نصًّا")
+    p_gen.add_argument("--bits", type=int, default=512)
+    p_gen.add_argument("--text", default=None)
+    p_gen.add_argument("--json", action="store_true")
+    p_gen.set_defaults(func=cmd_generate)
+
+    args = parser.parse_args(argv)
+    return int(args.func(args))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
