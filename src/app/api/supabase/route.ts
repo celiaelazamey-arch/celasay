@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireUser } from '@/lib/requireAuth';
 import { enforceRateLimit } from '@/lib/rateLimit';
+import { guardWriteRequest } from '@/lib/supabaseWriteGuard';
 import { languageForPath, sanitizeWorkspacePath } from '@/lib/workspace';
 import {
   DEFAULT_SUPABASE_URL,
@@ -115,6 +116,7 @@ export async function GET(req: NextRequest) {
   const auth = await requireUser(req);
   if (!auth.ok) return auth.response;
   const userId = auth.user.id;
+  const applyCookies = auth.applyCookies ?? ((r: NextResponse) => r);
 
   const limit = await enforceRateLimit(`supabase-read:${userId}`, 120, 60_000);
   if (!limit.ok) {
@@ -192,7 +194,7 @@ export async function GET(req: NextRequest) {
         .filter((f): f is NonNullable<typeof f> => f !== null);
 
       const s = rows[0];
-      return (auth.applyCookies ?? ((r) => r))(
+      return applyCookies(
         NextResponse.json({
           ok: true,
           projectRef: cfg.projectRef,
@@ -229,7 +231,7 @@ export async function GET(req: NextRequest) {
     );
     if (!res.ok) return upstreamErrorResponse(cfg.projectRef, res.status, 'postgrest-error');
     const sessions = await res.json();
-    return (auth.applyCookies ?? ((r) => r))(
+    return applyCookies(
       NextResponse.json({
         connected: true,
         liveReachable: true,
@@ -246,17 +248,21 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  const auth = await requireUser(req);
-  if (!auth.ok) return auth.response;
-  const userId = auth.user.id;
-
-  const limit = await enforceRateLimit(`supabase-write:${userId}`, SYNC_RATE_LIMIT, 60_000);
-  if (!limit.ok) {
-    return NextResponse.json(
-      { ok: false, error: 'rate-limited', retryAfterSec: limit.retryAfterSec },
-      { status: 429, headers: { 'Retry-After': String(limit.retryAfterSec) } }
-    );
-  }
+  const guard = await guardWriteRequest(
+    req,
+    {
+      verifyUser: async (r) => {
+        const auth = await requireUser(r);
+        return auth.ok
+          ? { ok: true as const, userId: auth.user.id, applyCookies: auth.applyCookies }
+          : { ok: false as const, response: auth.response };
+      },
+      rateLimit: (key, limit, windowMs) => enforceRateLimit(key, limit, windowMs),
+    },
+    { rateLimit: SYNC_RATE_LIMIT, windowMs: 60_000 }
+  );
+  if (!guard.ok) return guard.response;
+  const { userId, applyCookies } = guard;
 
   const cfg = getConfig();
   if (!cfg.configured) return notConfiguredResponse(cfg.projectRef);
@@ -383,7 +389,7 @@ export async function POST(req: NextRequest) {
     if (result?.ok !== true) {
       return NextResponse.json({ ok: false, error: 'supabase-invalid-response' }, { status: 502 });
     }
-    return (auth.applyCookies ?? ((r) => r))(
+    return applyCookies(
       NextResponse.json({
         ...result,
         sessionId,

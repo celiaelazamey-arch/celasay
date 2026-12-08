@@ -67,8 +67,13 @@ node tools/rateLimitBackendProbe.mjs --yes
 
 ### 1-أ · «احذف بياناتي» من داخل التطبيق (فوري، بلا انتظار 90 يومًا)
 
-**الحالة الآن:** الدالة `public.purge_owner_data(text)` موجودة حيًّا، لكن **لا مسار API ولا زر**
-يستدعيها — الحذف الفوري يحتاج SQL بيد المالك. هذا آخر حدّ معلن في `docs/DATA-RETENTION.md` §3.
+**الحالة الآن (8 ديسمبر 2026): منفَّذة.** `POST /api/supabase/purge` + قسم «احذف بياناتي» في
+الإعدادات + رمز تأكيد موقّع + حدّ 2/ساعة/مستخدم، موثّقة في `docs/DATA-RETENTION.md` §3-ب.
+
+**انحراف واحد عن الخطة، مقصود:** بُني المسار كملف مستقل `src/app/api/supabase/purge/route.ts`
+لا كـ`action: 'purge'` داخل `POST /api/supabase`. السبب: المزامنة تُنفَّذ 60 مرة/دقيقة
+والحذف لا رجعة فيه؛ سقف واحد للاثنين إما واسع جدًا أو ضيّق جدًا. الملف أدناه محفوظ كما
+كُتب أصلًا، مع تصحيح مسار الخطوة 2 و3 إلى الملف الفعلي.
 
 **لماذا `user_id` لا `owner_token`:** بعد الـclaim يصبح `owner_token = ''` والمالك هو `user_id`؛
 الحذف من داخل التطبيق يجب أن يستهدف **المستخدم المتحقق**، لا مفتاح متصفح قابل للسرقة.
@@ -76,9 +81,9 @@ node tools/rateLimitBackendProbe.mjs --yes
 | الخطوة | الملف / الأمر | معيار القبول |
 |---|---|---|
 | 1. **مطبّق ومتحقّق من صلاحياته حيًا:** `purge_user_data(p_user_id uuid)` — `service_role` وحده، Cascade إلى الرسائل والملفات، رفض `null` | `supabase/migrations/20261209000000_purge_user_data.sql` | اختبار PGlite: يحذف جلستين لمستخدم ويترك مستخدمًا آخر سليمًا |
-| 2. مسار `POST /api/supabase` بـ`action: 'purge'` خلف `requireUser` + حدّ **2/ساعة/مستخدم** | `src/app/api/supabase/route.ts` | اختبار مسار: بلا توكن ⇒ 401/503، بحدّ ⇒ 429 بعد طلبين |
-| 3. تحقق نفس-الأصل (CSRF) على المسار: `origin` مطابق أو غياب `origin` مع `sameSite` | `src/lib/requireAuth.ts` أو مساعد جديد | اختبار: `origin: https://evil.example` ⇒ 403 |
-| 4. زر في الإعدادات: تأكيد كتابي (`احذف`) + نص صريح «لا رجعة» | `src/components/SettingsModal.tsx` | اختبار مكوّن: الزر معطّل حتى تُكتب الكلمة |
+| 2. مسار `POST /api/supabase/purge` (خطوتان: confirm ثم commit) خلف `requireUser` + حدّ **2/ساعة/مستخدم** | `src/app/api/supabase/purge/route.ts` | اختبار مسار: بلا توكن ⇒ 401/503، بحدّ ⇒ 429 بعد طلبين |
+| 3. تحقق نفس-الأصل (CSRF) على المسار: `origin` مطابق أو غياب `origin` مع `sameSite` | `src/lib/csrfGuard.ts` + `src/lib/supabaseWriteGuard.ts` | اختبار: `origin: https://evil.example` ⇒ 403 |
+| 4. زر في الإعدادات: تأكيد كتابي (`احذف`) + نص صريح «لا رجعة» | `src/components/PurgeDataSection.tsx` (داخل `src/components/SettingsModal.tsx`) | اختبار مكوّن: الزر معطّل حتى تُكتب الكلمة |
 | 5. تسجيل العملية في سجل مراقبة (بلا محتوى): عدد الصفوف المحذوفة | `src/lib/sentryNotify`-style أو `console.info` منظّم | يظهر `purgedSessions=N` في سجل Vercel |
 | 6. تحديث `docs/DATA-RETENTION.md` §3 و§6 + حزمة الأدلة | المستند + `tools/evidence/…json` | الحدّ المحذوف يُزال من §3، لا يُترك مزدوجًا |
 

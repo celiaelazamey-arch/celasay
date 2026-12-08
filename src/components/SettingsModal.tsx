@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { X, KeyRound, Check, ShieldAlert } from 'lucide-react';
 import { ApiSettings, Language } from '@/types/arena';
 import { trapDialogFocus } from '@/lib/focusTrap';
+import PurgeDataSection from '@/components/PurgeDataSection';
 
 interface SettingsModalProps {
   open: boolean;
@@ -250,6 +251,9 @@ function SettingsDialog({
             </>
           )}
         </form>
+        <div className="px-6">
+          <PurgeDataSection lang={lang} />
+        </div>
         <div className="px-6 pb-5 pt-1 flex justify-end gap-2">
           <button
             type="button"
