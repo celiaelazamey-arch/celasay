@@ -281,6 +281,39 @@ token diagnosis: {"user":{"status":200,"username":"","defaultTeamId":""},
 > هي** لا تفعل شيئًا. والأدقّ: `VERCEL_DEPLOY_HOOK_URL`، لأنه لا يعتمد على
 > رؤية الفريق إطلاقًا — وهي بالضبط ما لا يملكه التوكن (`teams: 403`).
 
+### قياس مباشر عبر موصّل Vercel (2026-12-07)
+
+قِيس ما سبق **من داخل الحساب نفسه**، لا من سجل CI:
+
+| النداء | النتيجة |
+|---|---|
+| `get_authenticated_user` | `id 3yHPTNgSz3qiu8Pb7Z6TASDY` · `username celiaelazamey-7132` · **`limited: true`** |
+| `defaultTeamId` (من نفس الرد) | **`team_ubevSn7SuqnPhhBKARvtDqtQ`** |
+| `list_teams` | **مرفوض** — `Access denied` |
+| `get_project prj_UDgGto9…` (بلا نطاق) | **404** |
+| `get_project prj_UDgGto9…` مع `team_ubevSn7…` | **404** |
+| `list_projects search=celasay` | `{"projects":[],"has_next_page":false}` |
+| `list_projects` داخل `team_ubevSn7…` | `{"projects":[]}` |
+
+**ثلاث نتائج لا لبس فيها:**
+
+1. القيمة في الـworkflow (`httpsgithubcom…`) **ليست** `defaultTeamId`. المعرّف
+   الحقيقي `team_ubevSn7SuqnPhhBKARvtDqtQ` (وهو ما افترضه التزام `8127210`
+   ثم استُبدل بالـslug المستخرج). فرضية «الفريق الخطأ» **مدحوضة** — الجذر
+   والفريق الصريح كلاهما 404.
+2. `limited: true` صفة **مثبتة على حساب الموصّل نفسه**، لا على التوكن وحده.
+   وهذا يفسّر `teams: 403` و`projects: []` بلا حاجة إلى تفسير آخر.
+3. القائمة فارغة **حتى داخل الفريق الصحيح** — أي أن الحساب لا يرى المشروع من
+   أي نطاق. فلا معرّف يُصلح هذا.
+
+**أثر على التوصية:** `VERCEL_TEAM_ID` صحيح (أو حتى القيمة الحقيقية) **لا
+يكفي** — لأن المشكلة رؤية لا معرّف. يبقى `VERCEL_DEPLOY_HOOK_URL` المسار
+الوحيد الذي لا يمرّ عبر رؤية الحساب للمشروع.
+
+**ما لا يُستنتج من هذا:** أن المشروع غير موجود، أو أن الحساب لا يملكه. الحساب
+**محدود**، والـ404 هي نتيجة الحدّ لا نتيجة الغياب. الفرق جوهري — وهو نفس فرق
+`UNREACHABLE` مقابل «الخادم يرفض» الذي وُثّق في `TLS-PQ-PROBE-AR.md`.
+
 **أثر جانبي مقيس:** القيمة نفسها تُبنى منها روابط لوحة التحكم في
 `src/lib/vercelStatus.ts`:
 

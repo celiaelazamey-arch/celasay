@@ -275,3 +275,48 @@ class DeployScopeTests(unittest.TestCase):
         value = self._value(self.wf)
         if not value.startswith("team_"):
             self.assertIn("لا تفعل شيئًا", self.known)
+
+
+class VercelScopeFactsTests(unittest.TestCase):
+    """حقائق مقيسة من داخل حساب Vercel، لا من سجل CI.
+
+    كل نداء هنا مُوثَّق بنتيجته في `docs/KNOWN-LIMITS.md` §8. الاختبار لا
+    يستدعي Vercel (شبكة ممنوعة في الاختبارات)؛ بل يمنع أن يعود المستند إلى
+    الفرضية المدحوضة: «المعرّف الخاطئ هو المشكلة».
+    """
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.known = (ROOT / "docs" / "KNOWN-LIMITS.md").read_text(encoding="utf-8")
+
+    def test_the_real_default_team_id_is_recorded(self) -> None:
+        # muqāran: القيمة في الـworkflow ليست team_… ولا تساوي هذا المعرّف.
+        self.assertIn("team_ubevSn7SuqnPhhBKARvtDqtQ", self.known)
+
+    def test_account_is_recorded_as_limited(self) -> None:
+        # `limited: true` صفة مثبتة على الحساب؛ بدونها يبدو 404 كأنه غياب مشروع.
+        self.assertIn("limited: true", self.known)
+        self.assertIn("celiaelazamey-7132", self.known)
+
+    def test_the_wrong_hypothesis_is_marked_refuted(self) -> None:
+        # «الفريق الخطأ» كانت المحاولة 5. القياس يدحضها: 404 مع الفريق الصحيح.
+        self.assertIn("مدحوضة", self.known)
+        # العبارة ملتفّة على سطرين في المستند، فتُطبَّع قبل البحث.
+        flat = " ".join(self.known.split())
+        self.assertIn("لا يكفي", flat)
+
+    def test_absence_is_not_inferred_from_a_404(self) -> None:
+        self.assertIn("لا يُستنتج", self.known)
+        self.assertIn("نتيجة الحدّ لا نتيجة الغياب", self.known)
+
+    def test_every_measured_call_is_tabulated(self) -> None:
+        # الجدول يجب أن يذكر كل نداء ونتيجته، وإلا صار ملخصًا لا دليلًا.
+        for call in (
+            "get_authenticated_user",
+            "list_teams",
+            "get_project",
+            "list_projects",
+        ):
+            self.assertIn(call, self.known, f"نداء غير موثّق: {call}")
+        self.assertIn("Access denied", self.known)
+        self.assertIn("404", self.known)
