@@ -41,10 +41,17 @@ jobs:
         id: deploy
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-          # الـslug هو ما يظهر في رابط لوحة المشروع (src/lib/vercelStatus.ts).
-          # توكن Vercel المقيّد بفريق لا يرى شيئاً بلا نطاق صريح. ويُقبل
-          # أيضاً team_… عبر VERCEL_TEAM_ID إن كان الفريق معروفاً.
-          VERCEL_TEAM_ID: httpsgithubcomceliaelazamey-archcelapro2
+          # معرّف الفريق الحقيقي، مقيس من Vercel (2026-12-07)، لا مستخرجًا من
+          # رابط لوحة. القيمة السابقة `httpsgithubcomceliaelazamey-archcelapro2`
+          # كانت URL مشوّهًا (شرطات ونقاط محذوفة) من تعليق `vercel[bot]` مفكوك
+          # base64؛ و`vercelDeploy.mjs` يرسل أي قيمة لا تبدأ بـ`team_` كـslug،
+          # فكانت تُرسل حرفيًا كـ`slug=httpsgithubcom…` ولا تُحلّ مشروعًا.
+          #
+          # وهذا مهم لتوكن "Full Account": توثيق Vercel (2026-11-14) ينصّ أن
+          # التوكن الشامل يستهدف الفريق الافتراضي، ويحتاج `teamId` صريحًا
+          # لاستهداف فريق آخر — والقيمة المشوّهة كانت تسقط إلى فرع الـslug،
+          # فلا يصل أي `teamId` إطلاقًا. أي أن توكنًا جديدًا كان سيفشل أيضًا.
+          VERCEL_TEAM_ID: team_ubevSn7SuqnPhhBKARvtDqtQ
           VERCEL_PROJECT_ID: prj_UDgGto9dV7Fmfv3qNt3V0sbTCwVR
           # مسار بديل لا يحتاج توكن: انسخ رابط Deploy Hook من
           # Vercel → celasay → Settings → Git → Deploy Hooks إلى السرّ
