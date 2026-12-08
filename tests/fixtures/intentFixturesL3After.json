@@ -1,16 +1,16 @@
 {
-  "measuredAt": "2026-12-08T00:22:21.191Z",
+  "measuredAt": "2026-12-08T00:25:06.411Z",
   "packs": [
     "msa",
     "egyptian"
   ],
   "total": 34,
-  "correct": 25,
-  "unknown": 7,
+  "correct": 30,
+  "unknown": 2,
   "wrongIntent": 2,
-  "unknownRate": 0.206,
+  "unknownRate": 0.059,
   "wrongRate": 0.059,
-  "recall": 0.794,
+  "recall": 0.941,
   "byFamily": {
     "ambiguous": {
       "total": 4,
@@ -50,8 +50,8 @@
     },
     "unknown-gap": {
       "total": 9,
-      "correct": 2,
-      "unknown": 7,
+      "correct": 7,
+      "unknown": 2,
       "wrongIntent": 0
     }
   },
@@ -81,50 +81,50 @@
       "family": "unknown-gap",
       "text": "الموقع واقع من امبارح",
       "expected": "fix",
-      "got": "unknown",
-      "matched": null,
-      "pack": null,
-      "outcome": "unknown"
+      "got": "fix",
+      "matched": "واقع",
+      "pack": "msa",
+      "outcome": "correct"
     },
     {
       "id": "D04",
       "family": "unknown-gap",
       "text": "بص على الكود",
       "expected": "review",
-      "got": "unknown",
-      "matched": null,
-      "pack": null,
-      "outcome": "unknown"
+      "got": "review",
+      "matched": "بص",
+      "pack": "msa",
+      "outcome": "correct"
     },
     {
       "id": "D05",
       "family": "unknown-gap",
       "text": "حط التغييرات على السيرفر",
       "expected": "deploy",
-      "got": "unknown",
-      "matched": null,
-      "pack": null,
-      "outcome": "unknown"
+      "got": "deploy",
+      "matched": "حط",
+      "pack": "msa",
+      "outcome": "correct"
     },
     {
       "id": "D06",
       "family": "unknown-gap",
       "text": "محتاج تقرير بالمبيعات",
       "expected": "build",
-      "got": "unknown",
-      "matched": null,
-      "pack": null,
-      "outcome": "unknown"
+      "got": "build",
+      "matched": "محتاج",
+      "pack": "msa",
+      "outcome": "correct"
     },
     {
       "id": "D07",
       "family": "unknown-gap",
       "text": "بص على الجدول",
       "expected": "review",
-      "got": "unknown",
-      "matched": null,
-      "pack": null,
-      "outcome": "unknown"
+      "got": "review",
+      "matched": "بص",
+      "pack": "msa",
+      "outcome": "correct"
     },
     {
       "id": "D08",

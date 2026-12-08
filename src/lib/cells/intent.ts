@@ -54,6 +54,9 @@ const NEGATORS = ["مش", "ما", "لا", "مت", "غير", "بلا", "not", "do
  */
 const CLOSURE = ["اتحل", "انحل", "خلص", "تم", "اتعمل", "اتصلح", "بقى شغال", "شغال بعد"];
 
+/** كلمات حشو لا تفصل النفي عن محموله: «الملف ده مش بيتحمل». */
+const FILLERS = ["ده", "دي", "دا", "بس", "كمان", "كده", "اصلا", "خالص"];
+
 const WINDOW = 3;
 
 /**
@@ -97,9 +100,19 @@ function voidedBy(n: string, keyword: string, at: number): "negation" | "closure
   const wordAt = w[at] ?? "";
   if (/^مت/.test(wordAt) && /ش$/.test(wordAt)) return "negation";
 
-  // 2) نفي مباشر ملاصق للكلمة: «مش ابني» / «ما انشر».
+  // 2) نفي ملاصق للكلمة: «مش ابني» / «ما انشر».
   const prev = at > 0 ? w[at - 1] : "";
   if (prev && NEGATORS.includes(prev)) return "negation";
+
+  // 2ب) النفي يلتصق بأقرب محمول بعده، لا بأي كلمة في النافذة.
+  //     «الملف ده مش بيتحمل» → بين `مش` و`بيتحمل` كلمة حشو واحدة ⇒ نفي.
+  //     «مش عارف ليه بيقفل» → بين `مش` و`ليه` فعل `عارف` ⇒ النفي يخصّه،
+  //     والطلب في `ليه` قائم. هذا بالضبط الأثر الجانبي المرفوض على صيغ «ازاي/ليه».
+  for (let j = Math.max(0, at - WINDOW); j < at; j++) {
+    if (!NEGATORS.includes(w[j])) continue;
+    const between = w.slice(j + 1, at);
+    if (between.every((word) => FILLERS.includes(word))) return "negation";
+  }
 
   // 3) نفي الرغبة/الحاجة: «مش عايز اعمل». الشرط نفيٌ **يسبق** كلمة الرغبة
   // نفسها، لا مجرد وجودها في النافذة — وإلا صار «عايز ابني صفحة» نفياً،

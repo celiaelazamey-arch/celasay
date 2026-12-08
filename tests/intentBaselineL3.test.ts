@@ -159,6 +159,21 @@ describe('L3 — خط الأساس قبل التوسيع', () => {
 describe('الوثيقة تقول الحقيقة', () => {
   const DOC = resolve(__dirname, '../docs/L3-EXPANDED-BASELINE-AR.md');
 
+  it('المستند يحمل الرقمين: قبل (أرشيف) وبعد (النتيجة)', () => {
+    const doc = readFileSync(DOC, 'utf8');
+    const before = JSON.parse(readFileSync(BASELINE, 'utf8')) as {
+      total: number;
+      correct: number;
+      unknown: number;
+      wrongIntent: number;
+    };
+    const after = JSON.parse(readFileSync(AFTER, 'utf8')) as { correct: number; wrongIntent: number };
+    // «قبل» و«بعد» معاً: رقم واحد يجعل المقارنة ادّعاءً بلا مرجع.
+    expect(doc).toContain(`19 → **${after.correct}** صحيحاً`);
+    expect(doc).toContain(`8 → **${after.wrongIntent}** نية خاطئة`);
+    expect(doc).toContain(`${before.correct} (0.559)`);
+  });
+
   it('أرقام المستند تطابق القياس المحفوظ', () => {
     // وثيقة تصف رقماً قديماً أسوأ من وثيقة صامتة: تعطي ثقة بلا أساس.
     const doc = readFileSync(DOC, 'utf8');
@@ -193,6 +208,13 @@ describe('الوثيقة تقول الحقيقة', () => {
 describe('بعد تعديل الأولوية والنفي', () => {
   const current = measure(DEFAULT_PACKS, detectIntent);
 
+  it('النتيجة النهائية: 30 صحيح · 2 unknown · 2 نية خاطئة', () => {
+    // أرقام مقيسة بعد الدفعتين، مثبّتة بالاسم: أي انحراف يظهر فوراً.
+    expect(current.correct).toBe(30);
+    expect(current.unknown).toBe(2);
+    expect(current.wrongIntent).toBe(2);
+  });
+
   it('لا تدهور في أي اتجاه: صحيح أعلى، نية خاطئة أقل', () => {
     const base = JSON.parse(readFileSync(BASELINE, 'utf8')) as { correct: number; unknown: number; wrongIntent: number };
     console.log(
@@ -221,9 +243,9 @@ describe('بعد تعديل الأولوية والنفي', () => {
     expect(detectIntent('عايز ابني صفحة تسجيل دخول').intent).toBe('build');
     expect(detectIntent('عايز افصل الفاتورة').intent).toBe('build');
     expect(detectIntent('مش عايز اعمل حاجة').intent).toBe('unknown');
-    // «محتاج» ليست كلمة مفتاحية أصلاً: تبقى unknown (فجوة D06، تُعالَج في
-    // الدفعة الثانية مع المرادفات) — لا نخلط خطوة بخطوة.
-    expect(detectIntent('محتاج تقرير بالمبيعات').intent).toBe('unknown');
+    // «محتاج» صارت كلمة مفتاحية في الدفعة الثانية (D06)، وبلا نفي تبقى طلباً.
+    expect(detectIntent('محتاج تقرير بالمبيعات').intent).toBe('build');
+    expect(detectIntent('مش محتاج ابني حاجة جديدة').intent).toBe('unknown');
   });
 
   it('أداة الاستفهام تبقى في المسار الثاني: ازاي/كيف لم تُطفأ', () => {

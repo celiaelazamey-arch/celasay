@@ -8,7 +8,9 @@
 from __future__ import annotations
 
 # Regression floor. Raise it deliberately; never lower it to make CI pass.
-BASELINE = {"intent": 0.85, "numbers": 1, "normalize": 1}
+# intent: رُفع من 0.85 إلى 0.9 بعد إصلاح أولوية أفعال الطلب وحارس النفي.
+# المقيس 0.925؛ الرقم هنا أدنى بهامش حالة واحدة، ولا يجوز خفضه.
+BASELINE = {"intent": 0.9, "numbers": 1, "normalize": 1}
 
 INTENT_CASES: list[tuple[str, str]] = [
     ("عايز ابني صفحة تسجيل دخول", "build"), ("اعمللي زرار للدفع", "build"), ("اكتب لي دالة للتحقق من الايميل", "build"),

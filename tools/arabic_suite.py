@@ -99,6 +99,7 @@ _REQUEST_VERBS = {
 _NEGATORS = {"مش", "ما", "لا", "مت", "غير", "بلا", "not", "dont", "don't", "never", "no"}
 _NEGATED_DESIRE = {"عايز", "عاوز", "محتاج", "محتاجه", "قادر", "طايق", "عندي وقت"}
 _CLOSURE = ["اتحل", "انحل", "خلص", "تم", "اتعمل", "اتصلح", "بقى شغال", "شغال بعد"]
+_FILLERS = {"ده", "دي", "دا", "بس", "كمان", "كده", "اصلا", "خالص"}
 _WINDOW = 3
 
 
@@ -135,6 +136,13 @@ def _voided_by(n: str, keyword: str, at: int) -> str | None:
     prev = w[at - 1] if at > 0 else ""
     if prev in _NEGATORS:
         return "negation"
+
+    # النفي يلتصق بأقرب محمول، لا بأي كلمة في النافذة:
+    # «الملف ده مش بيتحمل» ⇒ حشو فقط بينهما ⇒ نفي.
+    # «مش عارف ليه بيقفل» ⇒ `عارف` بينهما ⇒ النفي يخصّه والطلب في `ليه` قائم.
+    for j in range(max(0, at - _WINDOW), at):
+        if w[j] in _NEGATORS and all(word in _FILLERS for word in w[j + 1 : at]):
+            return "negation"
 
     window = w[max(0, at - _WINDOW) : at]
     for index, word in enumerate(window):

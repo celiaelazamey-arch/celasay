@@ -30,7 +30,7 @@ AFTER = ROOT / "tests" / "fixtures" / "intentFixturesL3After.json"
 BASELINE_COUNTS = {"total": 34, "correct": 19, "unknown": 7, "wrong_intent": 8}
 
 # بعد تعديل الأولوية + حارس النفي (الدفعة الأولى). أرقام مقيسة لا مُقدَّرة.
-EXPECTED_AFTER = {"correct": 25, "unknown": 7, "wrong_intent": 2}
+EXPECTED_AFTER = {"correct": 30, "unknown": 2, "wrong_intent": 2}
 
 
 def load_cases() -> list[dict]:
