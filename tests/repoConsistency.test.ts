@@ -561,6 +561,10 @@ describe('documentation matches the real suite', () => {
     // 'we could not look' and 'a human must look' are different facts.
     expect(tool).toContain('UNVERIFIED');
     expect(tool).not.toContain("? 'MANUAL'");
+    // وجود الكلمة لا يكفي: الحارس السابق مرّ بينما البوابة تخرج `0` عن بند لم
+    // يُقرأ. المنطق الآن دالة نقية، وtests/ownerSettingsVerdict.test.ts يقيسها.
+    expect(tool).toContain('export function summarize');
+    expect(tool).toContain('unverified > 0 ? 2 : 0');
     // Supabase signup is read from the public endpoint, not assumed manual.
     expect(tool).toContain('/auth/v1/settings');
     expect(tool).toContain('disable_signup');
