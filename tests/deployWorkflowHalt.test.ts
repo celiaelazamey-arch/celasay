@@ -103,6 +103,63 @@ afterEach(() => {
   /* لا شيء عالمي — كل نداء يعمل في مجلد مؤقت خاص به */
 });
 
+/**
+ * بنية الملف: كل خطوة جديدة تُضاف تحت `steps:` في الـjob الصحيح.
+ *
+ * الخطوة تُدرَج بإزاحة 6 مسافات؛ إدراجها في عمق خاطئ يجعل YAML خطأً أو يضعها
+ * خارج الـjob بلا أثر — ولا يكشف ذلك أي `grep`. هذا فحص بنيوي بسيط (مسافات
+ * وموضع المفاتيح) لأن لا محلّل YAML في الاعتماديات.
+ */
+function jobBlocks(src: string): Record<string, string> {
+  const lines = src.split('\n');
+  const out: Record<string, string[]> = {};
+  let current: string | null = null;
+  for (const line of lines) {
+    const m = line.match(/^  ([a-zA-Z_-]+):\s*$/);
+    if (m) {
+      current = m[1];
+      out[current] = [];
+      continue;
+    }
+    if (current) out[current].push(line);
+  }
+  return Object.fromEntries(Object.entries(out).map(([k, v]) => [k, v.join('\n')]));
+}
+
+describe('بنية deploy-production.yml', () => {
+  const src = readFileSync(WORKFLOW, 'utf8');
+  const jobs = jobBlocks(src);
+
+  it('يحتوي job النشر وjob التهيئة — لا ثالث (المفاتيح العليا ليست jobs)', () => {
+    // `on:` يضم `push:` و`workflow_dispatch:` بإزاحة مشابهة، فتُستبعد صراحةً.
+    const ignored = new Set(['push', 'workflow_dispatch']);
+    const jobNames = Object.keys(jobs).filter((k) => !ignored.has(k)).sort();
+    expect(jobNames).toEqual(['deploy', 'readiness']);
+  });
+
+  it('job التهيئة لا ينشر ولا يقرأ أي سرّ', () => {
+    const readiness = jobs.readiness;
+    expect(readiness).toBeTruthy();
+    expect(readiness).not.toContain('secrets.');
+    expect(readiness).not.toContain('vercelDeploy.mjs');
+    expect(readiness).not.toContain('VERCEL_TOKEN');
+    expect(readiness).toContain('/api/health');
+    expect(readiness).not.toMatch(/--method\s+POST/i);
+  });
+
+  it('job التهيئة تقرير لا بوّابة: لا يفشل التشغيل إن تعذّر الوصول', () => {
+    expect(jobs.readiness).toContain('readiness UNVERIFIED');
+    expect(jobs.readiness).toContain('--max-time');
+  });
+
+  it('كل خطوة في job النشر بإزاحة 6 مسافات', () => {
+    const badIndent = jobs.deploy
+      .split('\n')
+      .filter((l) => /^ {1,5}- /.test(l) || /^ {7,}- /.test(l));
+    expect(badIndent).toEqual([]);
+  });
+});
+
 describe('مفتاح إيقاف مسار الدمج — تنفيذ فعلي للخطوة', () => {
   it('القيم المعروفة توقف النشر وتُعلن السبب', () => {
     for (const v of ['1', 'true', 'TRUE', ' yes ', 'YES']) {

@@ -187,3 +187,59 @@ jobs:
       - name: Re-verify the health contract after deploy
         if: always() && steps.source.outputs.allowed == 'true' && steps.halt.outputs.halted != 'true'
         run: node tools/postDeployVerify.mjs --url 'https://celasay.vercel.app/api/health' --attempts 3 --delay-ms 10000 --expected-sha "${{ github.sha }}" --require-sha
+
+  # ---------------------------------------------------------------------------
+  # فحص تهيئة — **لا ينشر شيئًا ولا يقرأ أي سرّ**.
+  #
+  # سؤال مطروح: هل اعتماديات Upstash موجودة في البيئة التي يعمل فيها التطبيق
+  # (Vercel)، لا في GitHub؟ وجودها كأسرار GitHub لا يمرّرها إلى Vercel.
+  #
+  # `runtime-readiness` في /api/health يُرجع `configured: true/false` و
+  # `backend: upstash|memory` — مسمّيات وحالات، بلا قيم وبلا توكنات — وهو نفس
+  # العقد المستخدم في tools/postDeployVerify.mjs. نقرأه فقط ونعلن الخلاصة:
+  #   configured && backend=upstash ⟵ المخزن المشترك فعّال في الإنتاج
+  #   وإلا ⟵ الاستهلاك في ذاكرة النسخة، أو رفض مغلق عند DEPLOY_CONSENT_STORE=shared
+  #
+  # لا يفشل التشغيل في حال تعذّر الوصول: هذا تقرير لا بوّابة.
+  # ---------------------------------------------------------------------------
+  readiness:
+    name: runtime readiness (read-only, no deploy)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Report whether the deployed app has shared Redis configured
+        env:
+          URL: https://celasay.vercel.app/api/health
+        run: |
+          set -u
+          body=$(curl -sS --max-time 20 "$URL" 2>/dev/null || true)
+          if [ -z "$body" ]; then
+            echo "::warning::could not read $URL from this runner — readiness UNVERIFIED (not assumed)"
+            exit 0
+          fi
+          python3 - "$body" <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import json, sys
+          try:
+              d = json.loads(sys.argv[1])
+          except Exception:
+              print("### تهيئة الإنتاج: تعذّر قراءة الرد كـJSON — غير متحققة\n")
+              sys.exit(0)
+          rt = (d.get("checks") or {}).get("runtime-readiness") or d.get("runtime-readiness") or {}
+          configured = rt.get("configured")
+          backend = rt.get("backend") or rt.get("redis")
+          sha = d.get("commitSha")
+          print("### تهيئة الإنتاج (قراءة فقط)\n")
+          print("| البند | القيمة |")
+          print("|---|---|")
+          print(f"| `ok` | `{d.get('ok')}` |")
+          print(f"| `commitSha` | `{(sha or '<none>')[:7]}` |")
+          print(f"| Upstash مهيّأ في بيئة التطبيق | `{configured}` |")
+          print(f"| خلفية حدّ المعدل | `{backend}` |")
+          print("")
+          if configured is True and str(backend) == "upstash":
+              print("**الخلاصة:** المخزن المشترك مهيّأ في الإنتاج.")
+          else:
+              print("**الخلاصة:** Upstash غير مهيّأ في بيئة التطبيق. الأثر المتوقع: "
+                    "الاستهلاك في ذاكرة النسخة، أو **رفض مغلق** (`no-shared-store`) "
+                    "إن كان `DEPLOY_CONSENT_STORE=shared`. لا يُفعَّل مخزن مشترك تلقائيًا.")
+          PY
