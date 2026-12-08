@@ -322,6 +322,51 @@ describe('vercelDeploy — مسار Deploy Hook (بلا توكن)', () => {
     expect(result).toMatchObject({ ok: false, reason: 'deploy-hook-malformed' });
   });
 
+  it('مضيف Vercel وحده لا يكفي: الموقع العاري ليس hook', async () => {
+    // `https://vercel.com` يمرّ من فحص المضيف ويُعيد صفحة HTML بحالة 200.
+    // قبل الإصلاح كان يُعلَن "deploy-hook-triggered" ولا ينشر شيئاً — أسوأ من
+    // الفشل، لأنه يملأ ملخّص التشغيل بنجاح ثم يورّط القارئ في البحث عن سببه.
+    const seen: string[] = [];
+    for (const bad of ['https://vercel.com', 'https://vercel.com/', 'https://www.vercel.com/x']) {
+      const result = await triggerDeployHook({
+        hookUrl: bad,
+        fetchImpl: (async (input: RequestInfo | URL) => {
+          seen.push(String(input));
+          return new Response('<html>site</html>', { status: 200 });
+        }) as typeof fetch,
+      });
+      expect(result).toMatchObject({ ok: false, reason: 'deploy-hook-not-a-hook-path' });
+    }
+    expect(seen, 'لا طلب يُرسل إلى ما ليس hook').toHaveLength(0);
+  });
+
+  it('يقبل مسار الـhook الحقيقي تحت /v1/integrations/deploy/', async () => {
+    const result = await triggerDeployHook({
+      hookUrl: 'https://api.vercel.com/v1/integrations/deploy/prj_1/abc',
+      fetchImpl: (async () => Response.json({ job: { id: 'j' } })) as typeof fetch,
+    });
+    expect(result).toMatchObject({ ok: true, reason: 'deploy-hook-triggered' });
+  });
+
+  it('لا يطبع رابط الـhook عند فشل الشبكة — الرابط هو السرّ', async () => {
+    // undici يضع الرابط الكامل في رسالة الخطأ. الاقتطاع عند 80 حرفاً كان
+    // ينجو على رابط طويل ويسرّب على قصير؛ فالمطلوب ألّا يعتمد على الطول.
+    const SECRET = 'https://api.vercel.com/v1/deploy/prj_x/TK_9f3ac2e1';
+    const lines: string[] = [];
+    const result = await triggerDeployHook({
+      hookUrl: SECRET,
+      log: (l: string) => lines.push(l),
+      fetchImpl: (async (input: RequestInfo | URL) => {
+        throw new Error(`fetch failed: ${String(input)}`);
+      }) as typeof fetch,
+    });
+    expect(result).toMatchObject({ ok: false, reason: 'deploy-hook-network' });
+    const printed = lines.join('\n');
+    expect(printed).not.toContain('TK_9f3ac2e1');
+    expect(printed).not.toContain('deploy/prj_x');
+    expect(printed).toContain('url withheld');
+  });
+
   it('يدفع POST إلى الـhook ويعيد معرّف المهمة', async () => {
     let method = '';
     let body: unknown = null;
