@@ -88,9 +88,15 @@ function runStep(script: string, extra: Record<string, string> = {}) {
   return { status: res.status, stdout: res.stdout, stderr: res.stderr, out, summary: summaryText };
 }
 
-/** يشغّل خطوة الإيقاف بقيمة المتغيّر المعطاة (كما تُمرّرها Actions). */
-function runHalt(value: string | undefined) {
-  return runStep(stepScript('halt'), value === undefined ? {} : { OPERATOR_HALT: value });
+/**
+ * يشغّل خطوة الإيقاف كما تُمرّرها Actions: `OPERATOR_HALT` من **vars.**،
+ * و`HALT_SECRET_ELSEWHERE` من **secrets.** — مخزنان مختلفان بقصد.
+ */
+function runHalt(value: string | undefined, secretElsewhere?: string) {
+  const extra: Record<string, string> = {};
+  if (value !== undefined) extra.OPERATOR_HALT = value;
+  if (secretElsewhere !== undefined) extra.HALT_SECRET_ELSEWHERE = secretElsewhere;
+  return runStep(stepScript('halt'), extra);
 }
 
 afterEach(() => {
@@ -108,15 +114,79 @@ describe('مفتاح إيقاف مسار الدمج — تنفيذ فعلي لل
     }
   });
 
+  /**
+   * «لا يوقف» لا يعني «لا يقول شيئًا».
+   *
+   * الحارس القديم كان يطلب صمتًا عند عدم الإيقاف — وهذا بالضبط ما أخفى الحالة
+   * الواقعية (اسم في المخزن الخطأ). الآن: القرار `halted=false`، ومع غياب
+   * المتغيّر **يجب** أن يظهر تحذير بأنه غير معرّف، وإلا مرّ النشر بلا أثر.
+   */
   it('ما عداها لا يوقف: غياب المتغيّر، 0، false، نص غريب', () => {
     for (const v of [undefined, '', '0', 'false', 'no', 'off', 'yes-please', '2']) {
       const r = runHalt(v);
       expect(r.status, `value=${v} stderr=${r.stderr}`).toBe(0);
       expect(r.out).toContain('halted=false');
       expect(r.out).not.toContain('halted=true');
-      // ولا تحذير كاذب في نظرة المشغّل عند عدم الإيقاف.
-      expect(r.stdout).not.toContain('::warning::');
+      // لا تحذير «موقوف» كاذب…
+      expect(r.stdout).not.toContain('production deploy skipped');
+      // …لكن الغياب نفسه يجب أن يُصرَّح به لا أن يمرّ صامتًا.
+      if (v === undefined || v === '') {
+        expect(r.stdout).toContain('::warning::VERCEL_DEPLOY_HALTED is not defined in Variables');
+      } else {
+        expect(r.stdout).toContain("::notice::vars.VERCEL_DEPLOY_HALTED='");
+      }
     }
+  });
+
+  /**
+   * الحالة التي وقعت فعلًا: الاسم موجود في **الأسرار** لا **المتغيّرات**.
+   *
+   * `secrets.X` لا يُحقن في `vars.X` أبدًا، فالملف يقرأ قيمة فارغة. الخطأ
+   * الإعدادي الصامت هذا هو أسوأ من غياب المفتاح، لأنه يوهم بأن هناك إيقافًا.
+   * القياس: تحذير صريح في التشغيل + `halted=false` (أي أن القرار لا يعتمد على
+   * وجود السرّ).
+   */
+  it('سلبية: الاسم في الأسرار لا المتغيّرات ⟵ تحذير صريح ومضيّ النشر', () => {
+    const r = runHalt(undefined, '1');
+    expect(r.status).toBe(0);
+    expect(r.out).toContain('halted=false');
+    expect(r.out).toContain('halted_secret_present=yes');
+    expect(r.stdout).toContain('::warning::VERCEL_DEPLOY_HALTED is set as a SECRET');
+    // ووجود السرّ لا يُفعّل الإيقاف من تلقاء نفسه.
+    expect(r.out).not.toContain('halted=true');
+    // والقيمة لا تُطبع.
+    expect(r.stdout).not.toContain("'1'");
+  });
+
+  it('سلبية: غير معرّف في أي مخزن ⟵ تحذير "not defined"', () => {
+    const r = runHalt(undefined, undefined);
+    expect(r.out).toContain('halted=false');
+    expect(r.out).toContain('halted_secret_present=no');
+    expect(r.stdout).toContain('::warning::VERCEL_DEPLOY_HALTED is not defined in Variables');
+  });
+
+  it('إيجابية: المتغيّر في المخزن الصحيح ومفعّل ⟵ إيقاف بلا تحذير إعداد', () => {
+    const r = runHalt('1', undefined);
+    expect(r.out).toContain('halted=true');
+    expect(r.stdout).toContain('::warning::production deploy skipped');
+    expect(r.stdout).not.toContain('is set as a SECRET');
+    expect(r.stdout).not.toContain('is not defined');
+  });
+
+  it('إيجابية: معرّف بقيمة غير مفعّلة ⟵ ملاحظة لا تحذير', () => {
+    const r = runHalt('0', undefined);
+    expect(r.out).toContain('halted=false');
+    expect(r.stdout).toContain("::notice::vars.VERCEL_DEPLOY_HALTED='0'");
+    expect(r.stdout).not.toContain('is set as a SECRET');
+  });
+
+  it('الملخص يعرض المخزنين معًا — التشخيص لا يكون تخمينًا', () => {
+    const r = runHalt(undefined, '1');
+    expect(r.summary).toContain('vars.VERCEL_DEPLOY_HALTED');
+    expect(r.summary).toContain('لا يُقرأ');
+    // وفي حالة الإيقاف الفعلي يظهر السبب.
+    const on = runHalt('1');
+    expect(on.summary).toContain('النشر الإنتاجي موقوف بمفتاح المشغّل');
   });
 
   it('الإيقاف يُسجَّل تحذيرًا مرئيًا في Actions — لا صمت', () => {
