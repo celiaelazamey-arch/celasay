@@ -1,0 +1,86 @@
+#!/usr/bin/env python3
+"""mirror test — نفس مجموعة L3 تُقاس على مرآة بايثون وعلى كود الإنتاج.
+
+القيمة ليست في «اجتياز» الاختبار بل في **منع انحراف النسختين**: إن صحّح
+أحدهم `intent.ts` ونسي `arabic_suite.py` (أو العكس)، يفشل هذا الملف بالاسم
+والحالة. النسختان تحملان نفس المعجم حالياً، فالمتوقع أن تتطابق النتائج تماماً.
+
+الرقم المثبَّت هنا ليس «دقة» بل نقطة مرجعية للانحدار: خط الأساس المقيس
+2026-12-07 على 34 حالة هو 19 صحيح · 7 unknown · 8 نية خاطئة.
+"""
+
+from __future__ import annotations
+
+import json
+import sys
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "tools"))
+
+from arabic_suite import detect_intent  # noqa: E402
+
+FIXTURE = ROOT / "tests" / "fixtures" / "intentFixturesL3.json"
+BASELINE = ROOT / "tests" / "fixtures" / "intentFixturesL3Baseline.json"
+
+# خط الأساس المقيس بالكود الحقيقي (tests/intentBaselineL3.test.ts).
+BASELINE_COUNTS = {"total": 34, "correct": 19, "unknown": 7, "wrong_intent": 8}
+
+
+def load_cases() -> list[dict]:
+    return json.loads(FIXTURE.read_text(encoding="utf-8"))["cases"]
+
+
+def outcome(text: str, expected: str) -> str:
+    got = detect_intent(text)["intent"]
+    if got == expected:
+        return "correct"
+    return "unknown" if got == "unknown" else "wrong-intent"
+
+
+class L3FixtureMirror(unittest.TestCase):
+    def test_fixture_shape(self) -> None:
+        cases = load_cases()
+        self.assertEqual(len(cases), BASELINE_COUNTS["total"])
+        ids = [c["id"] for c in cases]
+        self.assertEqual(len(ids), len(set(ids)), "معرّفات مكرّرة تخلط القياس")
+        for c in cases:
+            self.assertIn("why", c, f"{c['id']} بلا تفسير — تصبح حالة مجهولة المصدر")
+            self.assertIn("family", c)
+
+    def test_python_mirror_matches_recorded_baseline(self) -> None:
+        cases = load_cases()
+        counts = {"correct": 0, "unknown": 0, "wrong-intent": 0}
+        for c in cases:
+            counts[outcome(c["text"], c["expected"])] += 1
+        self.assertEqual(counts["correct"], BASELINE_COUNTS["correct"])
+        self.assertEqual(counts["unknown"], BASELINE_COUNTS["unknown"])
+        self.assertEqual(counts["wrong-intent"], BASELINE_COUNTS["wrong_intent"])
+
+    def test_typescript_baseline_file_agrees_with_python(self) -> None:
+        """الملف المحفوظ هو الحكم: نسختان بلا مرجع مشترك تنحرفان بصمت."""
+        recorded = json.loads(BASELINE.read_text(encoding="utf-8"))
+        self.assertEqual(recorded["total"], BASELINE_COUNTS["total"])
+        self.assertEqual(recorded["correct"], BASELINE_COUNTS["correct"])
+        self.assertEqual(recorded["unknown"], BASELINE_COUNTS["unknown"])
+        self.assertEqual(recorded["wrongIntent"], BASELINE_COUNTS["wrong_intent"])
+
+        for row in recorded["rows"]:
+            py = outcome(row["text"], row["expected"])
+            self.assertEqual(
+                py,
+                row["outcome"],
+                f"{row['id']}: بايثون {py} ≠ TypeScript {row['outcome']} — النسختان انحرفتا",
+            )
+
+    def test_traps_are_not_all_passing(self) -> None:
+        """لو صارت كل الفخاخ صحيحة بلا تغيير مقصود، فالمجموعة لم تعد تقيس شيئاً."""
+        traps = [c for c in load_cases() if c["family"].startswith("trap-") or c["family"] == "greeting-guard"]
+        self.assertGreater(len(traps), 5)
+        not_correct = [c["id"] for c in traps if outcome(c["text"], c["expected"]) != "correct"]
+        self.assertTrue(not_correct, "كل الفخاخ صحيحة: راجع إن كانت تقيس سلوكاً ما زال قائماً")
+
+
+if __name__ == "__main__":
+    unittest.main()
