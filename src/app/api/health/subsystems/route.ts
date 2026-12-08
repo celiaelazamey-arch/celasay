@@ -3,7 +3,11 @@ import { NextRequest, NextResponse } from 'next/server';
 import { safeEquals } from '@/lib/connectorAuth';
 import { enforceRateLimit } from '@/lib/rateLimit';
 import { requireUser } from '@/lib/requireAuth';
-import { getSubsystemReport } from '@/lib/subsystemStatus';
+import {
+  getSubsystemDiagnostics,
+  getSubsystemReport,
+  type SubsystemDiagnostics,
+} from '@/lib/subsystemStatus';
 
 /**
  * لقطة أنظمة الوكيل الفرعية — المسار الذي يقرأه Sentinel.
@@ -86,6 +90,25 @@ export async function GET(req: NextRequest) {
   }
 
   const report = await getSubsystemReport();
+
+  /**
+   * التشخيص لمالك السر أو للمسؤول — أي **لحدّ الثقة نفسه** الذي يقرأ التقرير.
+   *
+   * لماذا ليس أوسع ولا أضيق:
+   * - ليس أوسع: المسار كله محمي سلفاً (`CRON_SECRET` أو مستخدم مسؤول)، فالتشخيص
+   *   لا يُتاح مجهولاً ولا في `/api/health` العام.
+   * - ليس أضيق: Sentinel يعمل بالسر بلا هوية مستخدم، وهو **المستهلك المقصود**.
+   *   وحصره بالمسؤول كان سيجعل الميزة غير قابلة للاستخدام في المراقبة أصلاً.
+   *
+   * وما يعود ليس نص استجابة: تصنيف مغلق + رمز HTTP + رمز PostgREST + بصمة
+   * 6 أحرف من المشروع. لا جسم، ولا مفتاح، ولا رابط، ولا رمز مستخدم.
+   */
+  const wantsDiagnostics = req.nextUrl.searchParams.get('diagnostics') === '1';
+  let diagnostics: SubsystemDiagnostics | undefined;
+  if (wantsDiagnostics) {
+    diagnostics = await getSubsystemDiagnostics();
+  }
+
   return applyCookies(
     NextResponse.json(
       {
@@ -93,6 +116,7 @@ export async function GET(req: NextRequest) {
         scope,
         timestamp: new Date().toISOString(),
         subsystems: report.states,
+        ...(diagnostics ? { diagnostics } : {}),
         metrics: {
           cache: report.cache,
           queue: report.queue,

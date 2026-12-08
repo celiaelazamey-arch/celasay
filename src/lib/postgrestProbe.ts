@@ -25,6 +25,107 @@ export type TableState = 'active' | 'pending-migration' | 'unconfigured' | 'erro
 const TABLE_NAME_RE = /^[a-z_][a-z0-9_]{0,62}$/;
 
 /**
+ * تشخيص فشل المسبار — **بلا أسرار وبلا مقاطع من ردود المزوّد**.
+ *
+ * لماذا `kind` مصنَّف لا `body`: تعليق الجدول أعلاه يمنع إعادة أي مقتطف من رد
+ * مزوّد، والمسار العام `/api/health/subsystems` مفتوح بلا مصادقة عند وجود
+ * `CRON_SECRET`. فالمعلومة التي تنقذ التشخيص هي: هل الحالة من مخطّط PostgREST
+ * نفسه، أم من مضيف لم يُبلَّغ بالجدول، أم من مفتاح/صلاحية، أم من توجيه؟
+ * وهذا التصنيف يكفي لحسم كل فرضية بلا تسريب حرف واحد من الاستجابة.
+ */
+export type ProbeFailureKind =
+  | 'schema-cache' // PGRST20x — PostgREST لا يعرف الجدول
+  | 'pg-undefined-table' // 42P01 — القاعدة لا تعرف الجدول
+  | 'auth' // 401/403 — مفتاح أو صلاحية
+  | 'redirect' // 3xx — رابط المشروع أو إعادة توجيه
+  | 'server' // 5xx
+  | 'timeout'
+  | 'network'
+  | 'other';
+
+/** التشخيص: تصنيف + رمز HTTP + بصمة مضيف/مشروع آمنة (بلا مفتاح ولا مسار). */
+export interface ProbeDiagnostic {
+  /** اسم الجدول كما استُدعي — آمن لأنه يمرّ بنمط الاسم الصارم. */
+  table: string;
+  status: number;
+  kind: ProbeFailureKind;
+  /** وسيط PostgREST نفسه من جسم الاستجابة (`PGRST205` / `42P01`)، أو `null`. */
+  code: string | null;
+  /** `xxxxxxxx` من مضيف `db.<ref>.supabase.co` أو `<ref>.supabase.co`؛ `null` لغيره. */
+  hostRef: string | null;
+  /** `true` إن كان مضيف الطلب على نطاق Supabase. */
+  supabaseHost: boolean;
+}
+
+const SUPABASE_HOST_RE = /^([a-z0-9]{6,})\.supabase\.(co|in)$/i;
+
+/**
+ * بصمة المشروع من `env.url` — **أول 6 أحرف فقط**.
+ *
+ * الرابط العام ليس سراً، لكن بصمة قصيرة تكفي لحسم «هل Vercel يتكلّم مع
+ * `yqzhgogmtscoqejuxplv` أم مع مشروع آخر؟» بلا نشر رابط كامل ولا مفتاح في
+ * استجابة عامة. وأي مضيف غير `*.supabase.*` يعود `null` بدل تخمينه.
+ */
+export function projectRefFingerprint(rawUrl: string): { ref6: string | null; supabaseHost: boolean } {
+  let host = '';
+  try {
+    host = new URL(rawUrl).hostname.toLowerCase();
+  } catch {
+    return { ref6: null, supabaseHost: false };
+  }
+  const m = SUPABASE_HOST_RE.exec(host);
+  if (m) return { ref6: m[1].slice(0, 6), supabaseHost: true };
+  // `db.<ref>.supabase.co` نطاق Supabase أيضاً (مضيف القاعدة المباشر). تصنيفه
+  // «غريباً» يخفي حقيقة مفيدة: أن الرابط يشير إلى المشروع الصحيح لكن المسار
+  // خاطئ — وهذا فشل قابل للتشخيص، لا رابط مجهول.
+  const parts = host.split('.');
+  if (parts.length >= 3 && parts[0] === 'db' && /^[a-z0-9]{6,}$/i.test(parts[1])) {
+    const isSupabaseDomain = /\.supabase\.(co|in)$/i.test(host);
+    return { ref6: parts[1].slice(0, 6), supabaseHost: isSupabaseDomain };
+  }
+  return { ref6: null, supabaseHost: false };
+}
+
+/** تصنيف استجابة فاشلة — **الحقول المسموحة فقط** تُقرأ، لا يُعاد أي نص. */
+export function classifyProbeFailure(status: number, body: string): ProbeFailureKind {
+  if (status === 401 || status === 403) return 'auth';
+  if (status >= 300 && status < 400) return 'redirect';
+  if (status >= 500) return 'server';
+  if (/PGRST20\d/.test(body) || /schema cache/i.test(body)) return 'schema-cache';
+  if (/\b42P01\b/.test(body) || /does not exist/i.test(body)) return 'pg-undefined-table';
+  return 'other';
+}
+
+/**
+ * استعلام تجريبي لكل جدول — **يُفعَّل صراحةً، ولا يعمل في المسار العام**.
+ *
+ * الافتراضي `off`: `probeTableState` هي الطريق غير التشخيصي، فلا يُنقر إضافي على
+ * القاعدة في كل نبضة مراقبة. المسار المحمي هو وحده من يطلب التشخيص.
+ */
+export interface ProbeOptions {
+  /** اجمع تشخيصاً مفصّلاً للفشل. افتراضي `false`. */
+  diagnostic?: boolean;
+}
+
+export function readProbeDiagnostic(
+  env: SupabaseServiceEnv,
+  table: string,
+  status: number,
+  body: string
+): ProbeDiagnostic {
+  const { ref6, supabaseHost } = projectRefFingerprint(env.url);
+  const codeMatch = /"\s*code\s*"\s*:\s*"([A-Za-z0-9]{4,10})"/.exec(body);
+  return {
+    table,
+    status,
+    kind: classifyProbeFailure(status, body),
+    code: codeMatch ? codeMatch[1] : null,
+    hostRef: ref6,
+    supabaseHost,
+  };
+}
+
+/**
  * هل استجابة PostgREST تعني «الجدول غير موجود» (أي الترحيل لم يُطبَّق بعد)؟
  *
  * رمزان معتبران: `42P01` من PostgreSQL نفسه، و`PGRST205` من ذاكرة مخطّط
@@ -47,11 +148,21 @@ function tableUrl(env: SupabaseServiceEnv, table: string): string {
  * يقرأ حالة الجدول: `active` (موجود ومقروء)، `pending-migration` (غير منشأ)،
  * `unconfigured` (لا بيئة خدمة)، `error` (تعذّر القياس).
  */
-export async function probeTableState(
+export interface TableProbeResult {
+  state: TableState;
+  /** التشخيص عند طلبه صراحةً؛ `null` في المسار العادي. */
+  diagnostic: ProbeDiagnostic | null;
+}
+
+/** المنفّذ الوحيد: يحسب الحالة، ويجمع التشخيص فقط إن طُلب. */
+export async function probeTableWithDiagnostic(
   env: SupabaseServiceEnv | null,
-  table: string
-): Promise<TableState> {
-  if (!env) return 'unconfigured';
+  table: string,
+  options: ProbeOptions = {}
+): Promise<TableProbeResult> {
+  if (!env) return { state: 'unconfigured', diagnostic: null };
+  const wantDiag = options.diagnostic === true;
+  const fingerprint = wantDiag ? projectRefFingerprint(env.url) : null;
   try {
     const res = await fetch(`${tableUrl(env, table)}?select=id&limit=1`, {
       method: 'GET',
@@ -60,12 +171,46 @@ export async function probeTableState(
       headers: { ...buildHeaders(env.serviceKey), Prefer: 'count=exact' },
       signal: AbortSignal.timeout(PROBE_TIMEOUT_MS),
     });
-    if (res.ok) return 'active';
+    if (res.ok) return { state: 'active', diagnostic: null };
     const body = await res.text().catch(() => '');
-    return isMissingRelationResponse(res.status, body) ? 'pending-migration' : 'error';
-  } catch {
-    return 'error';
+    const state: TableState = isMissingRelationResponse(res.status, body)
+      ? 'pending-migration'
+      : 'error';
+    const diagnostic: ProbeDiagnostic | null = wantDiag
+      ? {
+          table,
+          status: res.status,
+          kind: classifyProbeFailure(res.status, body),
+          code: (/"\s*code\s*"\s*:\s*"([A-Za-z0-9]{4,10})"/.exec(body) || [])[1] ?? null,
+          hostRef: fingerprint!.ref6,
+          supabaseHost: fingerprint!.supabaseHost,
+        }
+      : null;
+    return { state, diagnostic };
+  } catch (err) {
+    const timeout =
+      err instanceof Error && (err.name === 'TimeoutError' || err.name === 'AbortError');
+    const diagnostic: ProbeDiagnostic | null = wantDiag
+      ? {
+          table,
+          status: 0,
+          kind: timeout ? 'timeout' : 'network',
+          code: null,
+          hostRef: fingerprint!.ref6,
+          supabaseHost: fingerprint!.supabaseHost,
+        }
+      : null;
+    return { state: 'error', diagnostic };
   }
+}
+
+export async function probeTableState(
+  env: SupabaseServiceEnv | null,
+  table: string,
+  options: ProbeOptions = {}
+): Promise<TableState> {
+  const { state } = await probeTableWithDiagnostic(env, table, options);
+  return state;
 }
 
 /**
