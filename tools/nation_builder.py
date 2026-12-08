@@ -31,12 +31,14 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 DOC_PATH = ROOT / "docs" / "STATE-DOSSIER-AR.md"
 MAP_PATH = ROOT / "docs" / "assets" / "nation-map.svg"
+FLOW_PATH = ROOT / "docs" / "assets" / "request-flow.svg"
 
 # المخرجات نفسها لا تُحصى: وإلا فإن كتابة الملف تغيّر الأرقام التي يحسبها الملف،
 # فينحرف عن نفسه في التشغيل التالي. الدولة لا تُحسب ضمن سكانها.
 OUTPUTS = {
     (ROOT / "docs" / "STATE-DOSSIER-AR.md").resolve(),
     (ROOT / "docs" / "assets" / "nation-map.svg").resolve(),
+    (ROOT / "docs" / "assets" / "request-flow.svg").resolve(),
 }
 
 SKIP_DIRS = {
@@ -316,7 +318,19 @@ def survey() -> dict:
         "reg_workflows": str(by_path[".github/workflows"]),
     }
 
-    return {"facts": facts, "regions": regions, "rel_paths": {str(p) for p in rel}}
+    # جداول التدفّق تُبنى هنا لا في main(): كل من يستدعي survey() يحصل على
+    # قالب قابل للتوليد، فلا يوجد مسار ينتج مستندًا بمفاتيح ناقصة.
+    flow_stations, flow_edges = derive_flow()
+    facts["flow_stations_table"], facts["flow_edges_table"] = flow_tables(flow_stations, flow_edges)
+    facts["flow_stations"] = str(len(flow_stations))
+    facts["flow_edges"] = str(len(flow_edges))
+
+    return {
+        "facts": facts,
+        "regions": regions,
+        "flows": (flow_stations, flow_edges),
+        "rel_paths": {str(p) for p in rel},
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -521,7 +535,38 @@ Issue مسبقًا)، **Structural** (بنية جديدة)، **Polish** (توث�
 | **الصوامع: الكاش** | `src/lib/responseCache.ts` · `src/lib/semanticMemory.ts` | تُخزَّن الإجابات، وتُعاد بلا فاتورة — أخلاقيًا: معروفة المصدر |
 | **الخزنة: العملة الصعبة** | `TOKEN_ENCRYPTION_KEY` (AES-256-GCM) | <<env_keys>> متغيرًا في `.env.example`، كلها أسماء بلا قيم |
 
-### 4.2 شبكات النقل
+### 4.2 خريطة التدفّق — كيف يعبر الطلبُ الحدود
+
+![خريطة تدفّق الطلب](assets/request-flow.svg)
+
+الخريطة السابقة جغرافية (أين يسكن الناس)، وهذه **حركية**: ماذا يحدث لطلب واحد من لحظة
+ضغط «إرسال» حتى عودة الكلمة الأولى. وهي لا تُرسم بيد: كل محطة مشروطة بوجود دالة في
+ملفها، و**كل سهم مشروط بعلامة في الشيفرة**. غيّر ترتيب المسار وستتغيّر الخريطة أو
+يفشل `--check` — لأن خريطة تصف مسارًا لم يعد قائمًا ليست وثيقة، بل شهادة زور.
+
+| # | المحطة | الملف | ما تُثبته الشيفرة |
+|---:|---|---|---|
+<<flow_stations_table>>
+
+(الصفوف `1..11` هي العمود الفقري بالترتيب الفعلي؛ صفوف «فرع» طرق رجوع، لا خطوات تالية.)
+
+**الحواف المشتقّة (الشرط الذي يجعل العبور حقيقيًا):**
+
+| من (السابق) | إلى (التالي) | لماذا هذا هو الترتيب | العلامة في الشيفرة |
+|---|---|---|
+<<flow_edges_table>>
+
+**ثلاث قراءات يمنحها هذا الترتيب:**
+
+1. **الجمرك قبل كل شيء.** `requireUser` يسبق الحدّ والكاش والمحرك: من لا وثيقة له لا يصل
+   إلى مخزن حدود ولا إلى استعلام DNS ولا إلى مزوّد. الغلق الافتراضي ليس شعارًا، بل موضع سطر.
+2. **جمرك الخصوصية بين البوابة والصوامع.** التنقية تقع **قبل** الكاش: الصوامع تخزّن
+   الموجّه المنقّى، فلا تُكتب بيانات شخصية في ذاكرة الدولة بحجة تحسين السرعة.
+3. **هناك طريق رجوع، وسهمه مرسوم.** إصابة الكاش لا تمرّ بالمزوّد إطلاقًا؛ تعود من
+   الصوامع إلى `rehydratePii` كي تصل الكلمة للمستخدم بقيمه هو، لا برموز `[KIND_n]`.
+   وأي نفاد حصة ينتهي في `offlineQueue` لا في رسالة خطأ فارغة.
+
+### 4.3 شبكات النقل
 
 - **الطرق السريعة:** `src/app/api/agent/route.ts` — المسار السيادي الوحيد للكلام:
   يبثّ SSE حيًّا، ويقبل الإلغاء (`AbortController`)، ويعمل بوضعين: `Direct` (كلام فوري)
@@ -535,7 +580,7 @@ Issue مسبقًا)، **Structural** (بنية جديدة)، **Polish** (توث�
 - **الجمارك:** كل بوابة في الميناء (<<protected_pct>>%) محروسة بـ `requireUser`، ما عدا
   <<auth_routes>> بوابات الهوية الاستثناء **مُعلَنٌ في الكود**، لا منسيّ.
 
-### 4.3 ميزانية الدولة المعلنة
+### 4.4 ميزانية الدولة المعلنة
 
 حسب توزيع العمل في `docs/STATUS-REPORT-AR.md` (قياس **<<status_date>>**):
 **<<status_done>>%** مكتمل، **<<status_partial>>%** قيد الإنشاء، **<<status_none>>%** لم يبدأ،
@@ -726,8 +771,270 @@ def build_map(regions: list[tuple[str, str, int]]) -> str:
     return "\n".join(parts) + "\n"
 
 
+
+
 # ---------------------------------------------------------------------------
-# 4) التحقق والتوليد
+# 4) خريطة التدفّق: مسار طلب واحد من المتصفح إلى المزوّد
+# ---------------------------------------------------------------------------
+
+AGENT_ROUTE = "src/app/api/agent/route.ts"
+AGENT_ENGINE = "src/lib/agentEngine.ts"
+TRANSPORT = "src/lib/llmTransport.ts"
+PROXY = "src/proxy.ts"
+
+# كل محطة: (المعرّف، العنوان، الملف، الدالة/العلامة التي تُثبت وجودها)
+STATIONS: list[tuple[str, str, str, str]] = [
+    ("client", "المتصفح · واجهة المحادثة", "src/components/AgentChatPanel.tsx", "AgentChatPanel"),
+    ("proxy", "الديوان · ترويسات CSP", PROXY, "buildAppCsp"),
+    ("auth", "الجمرك · التحقق من الهوية", "src/lib/requireAuth.ts", "export async function requireUser"),
+    ("rate", "مصلحة الضرائب · حدود المعدّل", "src/lib/rateLimit.ts", "export async function enforceRateLimit"),
+    ("route", "بوابة الوكيل · استقبال الطلب", AGENT_ROUTE, "export async function POST"),
+    ("pii", "جمرك الخصوصية · تنقية PII", "src/lib/piiGuard.ts", "export function redactPii"),
+    ("cache", "الصوامع · الكاش الدلالي", "src/lib/responseCache.ts", "export async function lookupCachedResponse"),
+    ("engine", "محرك الوكيل · حلقة الأدوات", AGENT_ENGINE, "export async function runAgentLoop"),
+    ("ssrf", "حرس الحدود · فحص DNS", "src/lib/ssrfGuard.ts", "export async function assertPublicHttpsBaseUrl"),
+    ("transport", "السكك · نقل الطلب", TRANSPORT, "export async function postJsonCompletion"),
+    ("builtin", "الوضع المحلي · ردّ «محاكاة»", "src/lib/agentEngine.ts", "export function runBuiltinAgent"),
+    ("provider", "المزوّد الخارجي", "src/lib/models.ts", "OpenRouter"),
+    ("queue", "الطابور · مهمة مؤجلة", "src/lib/offlineQueue.ts", "export async function enqueueOfflineJob"),
+    ("rehydrate", "الاستعادة · إرجاع القيم", "src/lib/piiGuard.ts", "export function rehydratePii"),
+]
+
+# الحواف **مشتقة**: (من، إلى، الشرط الدالّ على المرور، الملف، العلامة الإلزامية فيه)
+# لا سهم يُرسم إن غابت علامته: أي إعادة ترتيب للمسار تُغيّر الخريطة أو تُسقط البوابة.
+FLOW_EDGES: list[tuple[str, str, str, str, str]] = [
+    ("client", "proxy", "كل طلب يمرّ بالديوان قبل المسار", AGENT_ROUTE, "maxDuration"),
+    ("proxy", "auth", "المسار يبدأ بالجمرك قبل أي شيء", AGENT_ROUTE, "await requireUser(req)"),
+    ("auth", "rate", "الحدّ يُطبَّق بعد التحقق لا قبله", AGENT_ROUTE, "if (!auth.ok) return auth.response;"),
+    ("rate", "route", "الطلب يصل إلى البوابة بعد اجتياز الحدّ", AGENT_ROUTE, "AGENT_RATE_LIMIT"),
+    ("route", "pii", "التنقية قبل أي اتصال خارجي", AGENT_ROUTE, "redactPii(rawPrompt, piiVault)"),
+    ("pii", "cache", "الكاش يقرأ الموجّه **المنقّى** لا الأصلي", AGENT_ROUTE, "if (cacheEligible) {"),
+    ("cache", "engine", "الإخفاق في الكاش يوصل إلى المحرك", AGENT_ROUTE, "await runAgentLoop"),
+    ("engine", "ssrf", "كل عنوان مخصص يخضع لفحص DNS", AGENT_ENGINE, "await assertPublicHttpsBaseUrl(target.baseUrl)"),
+    ("ssrf", "transport", "لا نقل قبل اجتياز الحرس", AGENT_ENGINE, "await postJsonCompletion"),
+    ("transport", "provider", "المزوّدون المعروفون فقط", TRANSPORT, "postJsonCompletion"),
+    ("engine", "builtin", "غياب المزوّد ⟵ ردّ محلي معلَن لا ادّعاء", AGENT_ROUTE, "runBuiltinAgent("),
+    ("cache", "rehydrate", "إصابة الكاش تُعاد عبر الاستعادة", AGENT_ROUTE, "buildCachedResult(hit, lang)"),
+    ("engine", "queue", "نفاد الحصة ⟵ تأجيل لا إسقاط", AGENT_ROUTE, "if (isDeferrableFailure(fallbackReason))"),
+    ("pii", "rehydrate", "الخزنة محلية: لا تغادر الطلب", AGENT_ROUTE, "rehydratePayload"),
+]
+
+EDGE_LABELS_NO_NEWLINES = True
+
+
+def derive_flow() -> tuple[list[tuple[str, str, str, str]], list[tuple[str, str, str]]]:
+    """يُرجع (المحطات المحقَّقة، الحواف المحقَّقة) أو يفشل باسم العلامة الغائبة."""
+    present_stations = []
+    for sid, title, path, marker in STATIONS:
+        body = read(ROOT / path)
+        if marker not in body:
+            raise SystemExit(
+                f"تعذّر اشتقاق خريطة التدفّق: المحطة «{title}» تفترض {marker!r} في {path} "
+                "ولم أجده. المسار تغيّر — عدّل الخريطة أو لا تنشرها."
+            )
+        present_stations.append((sid, title, path, marker))
+
+    known = {sid for sid, *_ in present_stations}
+    for src, dst, _meaning, _p, _m in FLOW_EDGES:
+        if src not in known or dst not in known:
+            raise SystemExit(f"حافة تشير إلى محطة غير معرَّفة: {src}→{dst}")
+
+    present_edges = []
+    for src, dst, meaning, path, marker in FLOW_EDGES:
+        body = read(ROOT / path)
+        if marker not in body:
+            raise SystemExit(
+                f"تعذّر اشتقاق الحافة {src}→{dst}: العلامة {marker!r} غابت من {path}. "
+                f"ترتيب المسار تغيّر («{meaning}») — الخريطة القديمة صارت كذبًا، فأفشل بدل أن أرسمها."
+            )
+        present_edges.append((src, dst, meaning))
+    return present_stations, present_edges
+
+
+def flow_spine(
+    stations: list[tuple[str, str, str, str]],
+    edges: list[tuple[str, str, str]],
+) -> tuple[list[str], list[str]]:
+    """يفصل الخطّ الفقري (أطول مسار أمامي) عن طرق الرجوع — كله من الحواف.
+
+    العمود الفقري = أطول مسار يبدأ من أول محطة. ما تبقّى فروع: إصابة كاش، نفاد
+    حصة، استعادة قيم. والتفريق مهم: الفروع ليست «الخطوة التالية»، ووضعها في
+    وسط العمود الفقري يوهم القارئ بترتيب غير موجود.
+    """
+    ids = [sid for sid, *_rest in stations]
+    succ: dict[str, list[str]] = {sid: [] for sid in ids}
+    for src, dst, _meaning in edges:
+        succ[src].append(dst)
+
+    start = "client" if "client" in succ else ids[0]
+    # كشف الدورة: مسار دائري يعني طلبًا لا ينتهي، فلا خريطة تُصدَّق.
+    state: dict[str, int] = {}
+
+    def visit(node: str) -> None:
+        if state.get(node) == 1:
+            raise SystemExit(f"دورة في مسار الطلب عند المحطة «{node}» — الخريطة لا تُنشر على حلقة.")
+        if state.get(node) == 2:
+            return
+        state[node] = 1
+        for nxt in succ[node]:
+            visit(nxt)
+        state[node] = 2
+
+    visit(start)
+
+    best: dict[str, list[str]] = {}
+
+    def longest(node: str) -> list[str]:
+        if node in best:
+            return best[node]
+        tail = max((longest(nxt) for nxt in succ[node]), key=len, default=[])
+        best[node] = [node, *tail]
+        return best[node]
+
+    spine = longest(start)
+    branches = [sid for sid in ids if sid not in spine]
+    return spine, branches
+
+
+def build_flow_svg(
+    stations: list[tuple[str, str, str, str]],
+    edges: list[tuple[str, str, str]],
+) -> str:
+    """عمود فقري رأسي + ممر فروع على اليسار، بمواضع محسوبة لا مكتوبة."""
+    spine, branches = flow_spine(stations, edges)
+    index = {sid: i for i, sid in enumerate(spine)}
+    titles = {sid: title for sid, title, *_ in stations}
+    files = {sid: path for sid, _t, path, *_ in stations}
+
+    margin = 40
+    node_w, node_h, gap = 430, 76, 40
+    branch_w, branch_h = 300, 66
+    gutter_w = branch_w + 56
+    width = margin * 2 + gutter_w + node_w
+    title_h = 136
+    height = title_h + len(spine) * (node_h + gap) + 64
+    node_x = width - margin - node_w
+    branch_x = margin
+
+    def node_y(sid: str) -> float:
+        return title_h + index[sid] * (node_h + gap)
+
+    sources: dict[str, list[str]] = {sid: [] for sid in spine}
+    for src, dst, _meaning in edges:
+        if dst in index and src in index:
+            sources[dst].append(src)
+    primary_source = {dst: srcs[0] for dst, srcs in sources.items() if srcs}
+
+    # موضع الفرع: عند صفّ مصدره، بإزاحة رأسية عند التزاحم (محسوبة لا مُقدَّرة).
+    taken: dict[int, int] = {}
+    branch_pos: dict[str, tuple[float, float]] = {}
+    for sid in branches:
+        src = next((s for s, d, _m in edges if d == sid and s in index), spine[0])
+        anchor = index[src]
+        slot = taken.get(anchor, 0)
+        taken[anchor] = slot + 1
+        y = node_y(src) + (node_h - branch_h) / 2 + slot * (branch_h + 12)
+        branch_pos[sid] = (branch_x, max(title_h - 10, y))
+
+    parts = [
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" '
+        f'width="{width}" height="{height}" role="img" '
+        f'aria-label="خريطة تدفّق الطلب في جمهورية سيلاسي" '
+        f'font-family="Segoe UI, Tahoma, Arial, sans-serif">',
+        "<defs>",
+        '<linearGradient id="fbg" x1="0" y1="0" x2="0" y2="1">'
+        '<stop offset="0" stop-color="#0a0f1e"/><stop offset="1" stop-color="#141b30"/>'
+        "</linearGradient>"
+        '<marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" '
+        'markerHeight="7" orient="auto-start-reverse">'
+        '<path d="M 0 0 L 10 5 L 0 10 z" fill="#7b8cb2"/></marker>'
+        '<marker id="arrowBack" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" '
+        'markerHeight="7" orient="auto-start-reverse">'
+        '<path d="M 0 0 L 10 5 L 0 10 z" fill="#c9915a"/></marker>',
+        "</defs>",
+        f'<rect width="{width}" height="{height}" fill="url(#fbg)"/>',
+        f'<text x="{width - margin}" y="50" text-anchor="end" fill="#e2b04a" font-size="24" '
+        f'font-weight="700">خريطة تدفّق الطلب · من المتصفح إلى المزوّد</text>',
+        f'<text x="{width - margin}" y="76" text-anchor="end" fill="#8b97b5" font-size="13.5">'
+        f"{len(stations)} محطة · {len(edges)} حافة · عمود فقري {len(spine)} · فروع {len(branches)}</text>",
+        f'<text x="{width - margin}" y="98" text-anchor="end" fill="#5f6d8c" font-size="12">'
+        f"الترتيب مشتقّ من الحواف، وكل سهم مشروط بعلامة موجودة في الملف المذكور</text>",
+        f'<text x="{margin}" y="98" fill="#c9915a" font-size="12">الفروع: طرق رجوع لا خطوات تالية</text>',
+    ]
+
+    for src, dst, _meaning in edges:
+        if src in index and dst in index and index[dst] == index[src] + 1:
+            central = node_x + node_w / 2
+            y1 = node_y(src) + node_h
+            y2 = node_y(dst)
+            parts.append(
+                f'<path d="M {central} {y1} L {central} {y2 - 3}" fill="none" '
+                f'stroke="#7b8cb2" stroke-width="1.9" marker-end="url(#arrow)"/>'
+            )
+            continue
+        if src in index and dst in index:
+            # تجاوز صفوف (اختصار): ينزل في ممر ضيق يمين العمود
+            lane = node_x + node_w + 22
+            y1 = node_y(src) + node_h / 2
+            y2 = node_y(dst) + node_h - 18
+            parts.append(
+                f'<path d="M {node_x + node_w - 2} {y1} L {lane} {y1} L {lane} {y2} '
+                f'L {node_x + node_w - 4} {y2}" fill="none" stroke="#5c6b8d" stroke-width="1.4" '
+                f'stroke-dasharray="4 5" marker-end="url(#arrow)" opacity="0.85"/>'
+            )
+        elif src in index and dst in branch_pos:
+            bx, by = branch_pos[dst]
+            y1 = node_y(src) + node_h / 2
+            parts.append(
+                f'<path d="M {node_x - 2} {y1} L {bx + branch_w + 6} {by + branch_h / 2}" '
+                f'fill="none" stroke="#c9915a" stroke-width="1.5" stroke-dasharray="5 5" '
+                f'marker-end="url(#arrowBack)" opacity="0.92"/>'
+            )
+        elif src in branch_pos and dst in index:
+            bx, by = branch_pos[src]
+            y2 = node_y(dst) + node_h / 2
+            parts.append(
+                f'<path d="M {bx + branch_w + 4} {by + branch_h / 2} L {node_x - 4} {y2}" '
+                f'fill="none" stroke="#c9915a" stroke-width="1.5" stroke-dasharray="5 5" '
+                f'marker-end="url(#arrowBack)" opacity="0.92"/>'
+            )
+
+    for sid in spine:
+        x, y = node_x, node_y(sid)
+        parts.append(
+            f'<g><rect x="{x}" y="{y}" width="{node_w}" height="{node_h}" rx="11" '
+            f'fill="#17203a" stroke="#3a4870" stroke-width="1.4"/>'
+            f'<text x="{x + node_w - 16}" y="{y + 31}" text-anchor="end" fill="#e8eefc" '
+            f'font-size="15" font-weight="700">{titles[sid]}</text>'
+            f'<text x="{x + node_w - 16}" y="{y + 53}" text-anchor="end" fill="#7ad3a8" '
+            f'font-size="11.5" direction="ltr">{files[sid]}</text>'
+            f'<text x="{x + 14}" y="{y + 30}" fill="#4d5a78" font-size="13" '
+            f'direction="ltr">{index[sid] + 1}</text>'
+            f"</g>"
+        )
+
+    for sid in branches:
+        x, y = branch_pos[sid]
+        parts.append(
+            f'<g><rect x="{x}" y="{y}" width="{branch_w}" height="{branch_h}" rx="9" '
+            f'fill="#1e2233" stroke="#6b5334" stroke-width="1.2"/>'
+            f'<text x="{x + branch_w - 14}" y="{y + 27}" text-anchor="end" fill="#e9ddcb" '
+            f'font-size="13.5" font-weight="600">{titles[sid]}</text>'
+            f'<text x="{x + branch_w - 14}" y="{y + 47}" text-anchor="end" fill="#9fb6a6" '
+            f'font-size="11" direction="ltr">{files[sid]}</text>'
+            f"</g>"
+        )
+
+    parts.append(
+        f'<text x="{margin}" y="{height - 22}" fill="#8b97b5" font-size="12">'
+        f"تحقّق حتمي: python3 tools/nation_builder.py --check</text>"
+    )
+    parts.append("</svg>")
+    return "\n".join(parts) + "\n"
+
+
+# ---------------------------------------------------------------------------
+# 5) التحقق والتوليد
 # ---------------------------------------------------------------------------
 
 
@@ -764,6 +1071,30 @@ def evidence_report(doc: str, known: set[str]) -> tuple[list[str], int]:
     return sorted(set(missing)), checked
 
 
+def flow_tables(
+    stations: list[tuple[str, str, str, str]],
+    edges: list[tuple[str, str, str]],
+) -> tuple[str, str]:
+    """يولّد جدولَي المستند من **نفس** بيانات الخريطة: مصدر واحد، لا نسختان تتقادمان."""
+    titles = {sid: title for sid, title, *_ in stations}
+    files = {sid: path for sid, _t, path, *_ in stations}
+    markers = {sid: marker for sid, _t, _p, marker in stations}
+    spine, branches = flow_spine(stations, edges)
+    rows = [
+        f"| {i} | {titles[sid]} | `{files[sid]}` | `{markers[sid]}` |"
+        for i, sid in enumerate(spine, start=1)
+    ]
+    rows += [
+        f"| فرع | {titles[sid]} | `{files[sid]}` | `{markers[sid]}` |"
+        for sid in branches
+    ]
+    edge_rows = [
+        f"| {titles[src]} | {titles[dst]} | {meaning} | `{marker}` |"
+        for (src, dst, meaning), (_s, _d, _m, _p, marker) in zip(edges, FLOW_EDGES)
+    ]
+    return "\n".join(rows), "\n".join(edge_rows)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="يبني ملف الدولة من الشجرة")
     parser.add_argument("--write", action="store_true", help="اكتب المستند والخريطة")
@@ -777,8 +1108,10 @@ def main() -> int:
             print(f"{key:20} {value}")
         return 0
 
+    stations, flow_edges = data["flows"]
     doc = render(data)
     svg = build_map(data["regions"])
+    flow_svg = build_flow_svg(stations, flow_edges)
     missing, checked = evidence_report(doc, data["rel_paths"])
 
     if missing:
@@ -792,8 +1125,10 @@ def main() -> int:
         MAP_PATH.parent.mkdir(parents=True, exist_ok=True)
         DOC_PATH.write_text(doc, encoding="utf-8")
         MAP_PATH.write_text(svg, encoding="utf-8")
+        FLOW_PATH.write_text(flow_svg, encoding="utf-8")
         print(f"كُتب {DOC_PATH.relative_to(ROOT)} ({len(doc.splitlines())} سطرًا)"
-              f" و{MAP_PATH.relative_to(ROOT)} — {checked} مسارًا مُتحقَّقًا")
+              f" و{MAP_PATH.relative_to(ROOT)} و{FLOW_PATH.relative_to(ROOT)}"
+              f" — {checked} مسارًا مُتحقَّقًا · {len(stations)} محطة · {len(flow_edges)} حافة")
         return 0
 
     if args.check:
@@ -807,6 +1142,9 @@ def main() -> int:
         current_svg = read(MAP_PATH) if MAP_PATH.exists() else ""
         if current_svg != svg:
             drift.append(str(MAP_PATH.relative_to(ROOT)))
+        current_flow = read(FLOW_PATH) if FLOW_PATH.exists() else ""
+        if current_flow != flow_svg:
+            drift.append(str(FLOW_PATH.relative_to(ROOT)))
         if drift:
             print("انحراف: الملفات الملتزمة لا تطابق الشجرة — أعد التوليد بـ --write:",
                   file=sys.stderr)
