@@ -92,6 +92,20 @@ function runStep(script: string, extra: Record<string, string> = {}) {
  * يشغّل خطوة الإيقاف كما تُمرّرها Actions: `OPERATOR_HALT` من **vars.**،
  * و`HALT_SECRET_ELSEWHERE` من **secrets.** — مخزنان مختلفان بقصد.
  */
+/**
+ * الحكم النهائي = **آخر** قيمة مكتوبة لـ`halted`.
+ *
+ * الخطوة تكتب `halted=true` أول شيء (قيمة محافظة تُغلق الباب لو سقطت)، ثم
+ * تستبدلها بـ`false` في المسار المكتمل. فالسؤال الصحيح ليس «هل ذُكر true؟»
+ * بل «ما آخر ما كُتب؟».
+ */
+function finalHalted(out: string): string | null {
+  const vals = out
+    .split('\n')
+    .filter((l) => l.startsWith('halted='))
+    .map((l) => l.slice('halted='.length).trim());
+  return vals.length ? vals[vals.length - 1] : null;
+}
 function runHalt(value: string | undefined, secretElsewhere?: string) {
   const extra: Record<string, string> = {};
   if (value !== undefined) extra.OPERATOR_HALT = value;
@@ -252,8 +266,7 @@ describe('مفتاح إيقاف مسار الدمج — تنفيذ فعلي لل
     for (const v of [undefined, '', '0', 'false', 'no', 'off', 'yes-please', '2']) {
       const r = runHalt(v);
       expect(r.status, `value=${v} stderr=${r.stderr}`).toBe(0);
-      expect(r.out).toContain('halted=false');
-      expect(r.out).not.toContain('halted=true');
+      expect(finalHalted(r.out)).toBe('false');
       // لا تحذير «موقوف» كاذب…
       expect(r.stdout).not.toContain('production deploy skipped');
       // …لكن الغياب نفسه يجب أن يُصرَّح به لا أن يمرّ صامتًا.
@@ -276,25 +289,25 @@ describe('مفتاح إيقاف مسار الدمج — تنفيذ فعلي لل
   it('سلبية: الاسم في الأسرار لا المتغيّرات ⟵ تحذير صريح ومضيّ النشر', () => {
     const r = runHalt(undefined, '1');
     expect(r.status).toBe(0);
-    expect(r.out).toContain('halted=false');
+    expect(finalHalted(r.out)).toBe('false');
     expect(r.out).toContain('halted_secret_present=yes');
     expect(r.stdout).toContain('::warning::VERCEL_DEPLOY_HALTED is set as a SECRET');
     // ووجود السرّ لا يُفعّل الإيقاف من تلقاء نفسه.
-    expect(r.out).not.toContain('halted=true');
+    expect(finalHalted(r.out)).not.toBe('true');
     // والقيمة لا تُطبع.
     expect(r.stdout).not.toContain("'1'");
   });
 
   it('سلبية: غير معرّف في أي مخزن ⟵ تحذير "not defined"', () => {
     const r = runHalt(undefined, undefined);
-    expect(r.out).toContain('halted=false');
+    expect(finalHalted(r.out)).toBe('false');
     expect(r.out).toContain('halted_secret_present=no');
     expect(r.stdout).toContain('::warning::VERCEL_DEPLOY_HALTED is not defined in Variables');
   });
 
   it('إيجابية: المتغيّر في المخزن الصحيح ومفعّل ⟵ إيقاف بلا تحذير إعداد', () => {
     const r = runHalt('1', undefined);
-    expect(r.out).toContain('halted=true');
+    expect(finalHalted(r.out)).toBe('true');
     expect(r.stdout).toContain('::warning::production deploy skipped');
     expect(r.stdout).not.toContain('is set as a SECRET');
     expect(r.stdout).not.toContain('is not defined');
@@ -302,7 +315,7 @@ describe('مفتاح إيقاف مسار الدمج — تنفيذ فعلي لل
 
   it('إيجابية: معرّف بقيمة غير مفعّلة ⟵ ملاحظة لا تحذير', () => {
     const r = runHalt('0', undefined);
-    expect(r.out).toContain('halted=false');
+    expect(finalHalted(r.out)).toBe('false');
     expect(r.stdout).toContain("::notice::vars.VERCEL_DEPLOY_HALTED='0'");
     expect(r.stdout).not.toContain('is set as a SECRET');
   });
@@ -381,6 +394,40 @@ describe('مفتاح إيقاف مسار الدمج — تنفيذ فعلي لل
    * بمدخلاتها الموثقة، تأخذ القرار الصحيح في الحالتين. الفرق بين الأمرين
    * مذكور صراحةً في §18 من KNOWN-LIMITS ولا يُطوى.
    */
+  /**
+   * الفرق بين «غائب» و«ساقط» — وهو أهم من كليهما.
+   *
+   * خطوة الإيقاف لو سقطت (خطأ صيغة، أمر مفقود، مهلة) فلا تُكتب قيمة في
+   * `GITHUB_OUTPUT`، ويصير `steps.halt.outputs.halted` فارغًا. الشرط
+   * `halted != 'true'` يقرأ الفراغ كـ«غير موقوف» ← **نشر بلا حارس**.
+   * لذلك القيمة تُكتب `true` أول شيء، ولا تصير `false` إلا في مسار مكتمل.
+   */
+  it('سلبية: خطوة الإيقاف الساقطة لا تفتح النشر (الافتراضي true)', () => {
+    const script = stepScript('halt');
+    // سقوط مبكّر: نُبقي أول سطرين (كتابة الافتراضي + قراءة المتغيّر) ثم نكسر الباقي
+    // بمحاكاة انهيار عبر أمر غير موجود قبل الوصول إلى فرع `*)`.
+    const crashy = script.replace(
+      'if [ -n "${HALT_SECRET_ELSEWHERE:-}" ]; then misplaced="yes"; else misplaced="no"; fi',
+      'celasay_deliberate_missing_command_xyz'
+    );
+    const r = runStep(crashy, {});
+    // الفشل متوقع (الأمر غير موجود)…
+    expect(r.status).not.toBe(0);
+    // …لكن ما كُتب قبل الفشل هو `halted=true` لا قيمته `false`.
+    expect(r.out).toContain('halted=true');
+    expect(r.out).not.toContain('halted=false');
+  });
+
+  it('إيجابية: المسار المكتمل يكتب false صريحًا حين لا إيقاف', () => {
+    const r = runHalt('0');
+    const lines = r.out.trim().split('\n');
+    // آخر قيمة مكتوبة هي الحكم النهائي، لا الأولى.
+    expect(lines.filter((l) => l.startsWith('halted=')).pop()).toBe('halted=false');
+    const halted = runHalt('1');
+    expect(finalHalted(halted.out)).toBe('true');
+    expect(halted.out).not.toContain('halted=false');
+  });
+
   it('خطوة المصدر: مرفوض من الفرع، مسموح من refs/heads/main', () => {
     const script = stepScript('source');
     for (const ref of ['refs/heads/arena/a3dad4a7-celasay', 'refs/tags/v1.0.0', '']) {

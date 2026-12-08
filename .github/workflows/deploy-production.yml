@@ -88,6 +88,12 @@ jobs:
           OPERATOR_HALT: ${{ vars.VERCEL_DEPLOY_HALTED }}
           HALT_SECRET_ELSEWHERE: ${{ secrets.VERCEL_DEPLOY_HALTED }}
         run: |
+          # القيمة الافتراضية **محافظة**: تُكتب `true` أولًا، ولا تُستبدل بـ`false`
+          # إلا في المسار المكتمل أدناه. فلو انهارت الخطوة في منتصفها (خطأ صيغة،
+          # أمر مفقود، مهلة) تبقى `true` ← لا نشر. البديل الطبيعي
+          # (`!= 'true'`) يقرأ الخطوة الساقطة كأنها «غير موقوفة» — أي أن عطلاً في
+          # الحارس يفتح الباب بدل أن يُغلقه. وهذا مبدأ البوّابة نفسها: الافتراضي رفض.
+          echo "halted=true" >> "$GITHUB_OUTPUT"
           raw="$(printf '%s' "${OPERATOR_HALT:-}" | tr '[:upper:]' '[:lower:]' | tr -d '[:space:]')"
           # لا نطبع قيمة أي سرّ: وجوده فقط، لتمييز الخطأ الإعدادي.
           if [ -n "${HALT_SECRET_ELSEWHERE:-}" ]; then misplaced="yes"; else misplaced="no"; fi
@@ -101,7 +107,7 @@ jobs:
 
           case "$raw" in
             1|true|yes)
-              echo "halted=true" >> "$GITHUB_OUTPUT"
+              # `halted=true` كُتب أصلًا في الأعلى (القيمة المحافظة).
               {
                 echo ""
                 echo "### النشر الإنتاجي موقوف بمفتاح المشغّل"
