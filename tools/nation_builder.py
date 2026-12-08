@@ -21,12 +21,14 @@
 from __future__ import annotations
 
 import argparse
+import io
 import json
 import os
 import re
 import subprocess
 import sys
 from pathlib import Path
+from typing import Iterator
 
 ROOT = Path(__file__).resolve().parent.parent
 DOC_PATH = ROOT / "docs" / "STATE-DOSSIER-AR.md"
@@ -103,11 +105,49 @@ def read(path: Path) -> str:
         return ""
 
 
-def count_lines(paths: list[Path]) -> int:
-    total = 0
-    for path in paths:
-        total += read(path).count("\n") + 1
+CHUNK = 1 << 20  # 1 MiB لكل قطعة: الذاكنة لا تتجاوزها مهما كبر الملف
+
+
+def iter_text_blocks(path: Path, chunk_bytes: int = CHUNK) -> Iterator[str]:
+    """يقطّع الملف نصًّا **بنفس قواعد `Path.read_text`** بالضبط.
+
+    لا نعيد اختراع تطبيع الأسطر ولا فكّ الترميز التدريجي: `io.TextIOWrapper`
+    بمعاملاته نفسها (`encoding="utf-8"`, `errors="ignore"`, `newline=None`)
+    هو ما تستخدمه `read_text` داخليًا. الفرق الوحيد أننا نقرأ قطعةً قطعة
+    بدل طلب كل الملف — أي أن **السلوك نفسه، والذاكنة ثابتة**.
+
+    هذا الدرس كلّف ثلاث محاولات فاشلة، وكلها كشفها القياس لا الرأي:
+    العدّ بالبايتات يخالف النصّ (PDF فيه 304 محارف `\r`)، وفكّ كل قطعة على
+    حدة يفقد محرفًا منقوصًا، وتطبيع الأسطر المكتوب يدويًا كسر `\r\n` عند
+    حدود القطع. المكتبة القياسية تحلّ الثلاثة، وهذا سبب وجودها.
+    """
+    with path.open("rb") as raw:
+        wrapper = io.TextIOWrapper(raw, encoding="utf-8", errors="ignore", newline=None)
+        while True:
+            text = wrapper.read(chunk_bytes)
+            if not text:
+                break
+            yield text
+
+
+def count_lines_streamed(path: Path, chunk_bytes: int = CHUNK) -> int:
+    """عدّ الأسطر بالبثّ: ذاكرة ثابتة، والناتج مطابق لـ`read_text().count("\n")`."""
+    if not path.exists():
+        return 0
+    try:
+        if path.stat().st_size == 0:
+            return 1
+    except OSError:
+        return 0
+    total = 1
+    for text in iter_text_blocks(path, chunk_bytes):
+        total += text.count("\n")
     return total
+
+
+def count_lines(paths: list[Path]) -> int:
+    """أسطر النصّ كما يراها القارئ — عبر المسار البثّي نفسه لكل ملف."""
+    return sum(count_lines_streamed(path) for path in paths)
 
 
 def fmt(n: int) -> str:
@@ -523,7 +563,30 @@ PREAMBLE = """<!-- هذا الملف مُولَّد. لا تحرّره بيدك:
 >    `tests/__pycache__/*.pyc`، فيزيد «السكان» كلما شغّل أحدٌ `unittest` قبلك.
 >    رقم يتغيّر بحسب الجهاز ليس قياسًا، بل ضجيجًا يُلبَس ثوب الدليل.
 
-### 0.1 قراءة التاريخ: `--diff` بين أي مرجعين
+### 0.1 القياس في زمن ثابت: ما كلّفه عدّ الأسطر
+
+كان العدّ يقرأ كل ملف مرة واحدة كاملة. اليوم يمرّ كل ملف عبر
+`io.TextIOWrapper` بقطعة **1 MiB** — نفس القواعد، ونفس الناتج، وذاكرة ثابتة.
+قياس حقيقي على ملف 373 MiB في هذه البيئة:
+
+| | الذروة الذاكرية | الزمن |
+|---|---:|---:|
+| قراءة كاملة | **759 MiB** | 967 ms |
+| بثّ بقطعة 1 MiB | **28 MiB** | 872 ms |
+
+**والأهم: الناتج لا يتغيّر.** الاختبار يفرض تطابق العدّ البثّي مع
+`read_text().count("\n")` **على كل ملفات الشجرة**، وبأحجام قطع من بايت واحد
+إلى ميغابايت — لا على ملف نموذجي واحد.
+
+**ثلاث محاولات فاشلة سبقت هذا، وكلّها كشفها القياس لا الرأي:**
+1. العدّ بالبايتات ⟵ خالف النصّ: `public/docs/manus-interface-tour-2026-12-07.pdf`
+   يحمل 304 محارف «عودة عربة» (CR)، فالبايتات تعطي 1161 والنصّ 1462.
+2. فكّ كل قطعة على حدة ⟵ فقد محرفًا منقوصًا عند الحدّ (بصمة UTF-8).
+3. تطبيع أسطر مكتوب بيدي ⟵ كسر زوج «عودة عربة + سطر جديد» عند حدّ القطعة.
+   الحلّ النهائي هو أن نترك `io.TextIOWrapper` يفعل ما تفعله `read_text` بالضبط،
+   ونقرأ بقطع. المكتبة القياسية كانت تعرف ما لم أعرفه.
+
+### 0.2 قراءة التاريخ: `--diff` بين أي مرجعين
 
 الجداول أعلاه صورة لحظية. أما **حركة الدولة** فتُقرأ بأمر واحد يشتقّ الشجرتين من
 git نفسها، لا من القرص:

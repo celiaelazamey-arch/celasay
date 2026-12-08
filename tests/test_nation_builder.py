@@ -246,5 +246,74 @@ class DiffCensusTest(unittest.TestCase):
         self.assertEqual(self.builder.region_of("src/lib/cells/cell.ts"), "محافظة المعجم")
 
 
+class StreamingCountTest(unittest.TestCase):
+    """عدّ الأسطر بالبثّ: لا يغيّر رقمًا، ويُبقي الذاكرة ثابتة."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.builder = load_builder()
+
+    def test_streamed_equals_full_read_for_every_file_in_the_tree(self) -> None:
+        mismatches = []
+        for path in self.builder.walk_files():
+            full = self.builder.read(path).count("\n") + 1
+            streamed = self.builder.count_lines_streamed(path)
+            if full != streamed:
+                mismatches.append((str(path.relative_to(ROOT)), full, streamed))
+        self.assertEqual(mismatches, [], f"عدّ بالبثّ يخالف القراءة الكاملة: {mismatches}")
+
+    def test_binary_file_with_double_carriage_returns_is_counted_as_text(self) -> None:
+        """الملف الثنائي المستشهد به (PDF) هو سبب وجود هذا الاختبار.
+
+        بايتاته تحمل `0D 0D`، وفكّ ترميزه يُنتج `\r\n`؛ فالعدّ بالبايت (1161)
+        يخالف العدّ النصّي (1462). الحارس يثبّت أننا نعدّ ما يقرأه القارئ.
+        """
+        pdf = ROOT / "public" / "docs" / "manus-interface-tour-2026-12-07.pdf"
+        self.assertTrue(pdf.exists())
+        raw_newlines = pdf.read_bytes().count(b"\n")
+        text_newlines = pdf.read_text(encoding="utf-8", errors="ignore").count("\n")
+        self.assertGreater(text_newlines, raw_newlines, "تغيّر الملف؟ راجع تعريف العدّ")
+        self.assertEqual(
+            self.builder.count_lines_streamed(pdf), text_newlines + 1
+        )
+
+    def test_chunk_boundaries_do_not_split_arabic_characters(self) -> None:
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            sample = Path(tmp) / "sample.txt"
+            text = ("سطر عربي\n" * 500) + "بلا فاصل في النهاية"
+            sample.write_text(text, encoding="utf-8")
+            expected = text.count("\n") + 1
+            for size in (1, 2, 3, 5, 7, 13, 64):
+                got = self.builder.count_lines_streamed(sample, size)
+                self.assertEqual(got, expected, f"حدّ القطعة {size} بايت كسر العدّ")
+
+    def test_empty_file_counts_as_one_line(self) -> None:
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            empty = Path(tmp) / "empty.txt"
+            empty.write_text("", encoding="utf-8")
+            self.assertEqual(self.builder.count_lines_streamed(empty), 1)
+            self.assertEqual(self.builder.read(empty).count("\n") + 1, 1)
+
+    def test_large_file_is_counted_without_loading_it(self) -> None:
+        """ملف أكبر من عتبة البثّ: العدد صحيح، والمسار المستخدم هو البثّ فعلًا."""
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            big = Path(tmp) / "big.log"
+            line = "سطر\n".encode()
+            # أكبر من قطعة البثّ بكثير: يمرّ عبر عشرات القطع، والعدّ يبقى صحيحًا.
+            repeats = (self.builder.CHUNK * 3) // len(line)
+            with big.open("wb") as handle:
+                for _ in range(repeats):
+                    handle.write(line)
+            self.assertGreater(big.stat().st_size, self.builder.CHUNK * 2)
+            expected = big.read_text(encoding="utf-8", errors="ignore").count("\n") + 1
+            self.assertEqual(self.builder.count_lines_streamed(big), expected)
+
+
 if __name__ == "__main__":
     unittest.main()

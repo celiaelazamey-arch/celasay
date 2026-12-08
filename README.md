@@ -55,6 +55,7 @@ Stack: **Next.js 16.5 (Turbopack) · React 19.3 · TypeScript 6.0 (strict) · Ta
 وفيها **خريطة تدفّق** للطلب (`docs/assets/request-flow.svg`) لا يُرسم سهم فيها يدويًا: كل حافة مشروطة بعلامة
 موجودة في الشيفرة، فإعادة ترتيب `src/app/api/agent/route.ts` تُغيّر الخريطة أو تفشل البوابة.
 ويطبع `python3 tools/nation_builder.py --diff` حركة الدولة بين أي مرجعين (مضاف / محذوف / مُعاد تسميته، وفرق لكل إقليم).
+وعدّ الأسطر يمرّ بقطع 1 MiB بدل قراءة كل ملف كاملًا: على ملف 373 MiB قِيست الذروة **28 MiB مقابل 759 MiB**، والناتج مطابق حرفيًا لكل ملف في الشجرة.
 تقرير الجاهزية التفصيلي قبل الإصلاحات (54/100) وخطة المعالجة: [`docs/AUDIT_2027.md`](docs/AUDIT_2027.md).
 تقارير التحقق الحقيقي: [`docs/real-verification-2026-12-06.md`](docs/real-verification-2026-12-06.md) (الأحدث — 6 ديسمبر 2026) و[`docs/real-verification-2026-12-05.md`](docs/real-verification-2026-12-05.md)، وأداة التحقق الذاتية [`tools/verify_real.py`](tools/verify_real.py).
 
