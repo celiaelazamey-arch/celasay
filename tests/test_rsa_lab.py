@@ -159,22 +159,57 @@ class LockFileTests(unittest.TestCase):
         self.data = json.loads((LOCKS / "locks.json").read_text(encoding="utf-8"))
         self.by_id = {L["id"]: L for L in self.data["locks"]}
 
+    def test_lock2_is_solved_and_verified(self) -> None:
+        # Opened with ECM (isolated /tmp venv), then verified by the stdlib gate
+        # alone. The factors live here so CI never needs sympy to re-verify.
+        L = self.by_id["lock2"]
+        self.assertEqual(L["status"], "SOLVED_AND_VERIFIED")
+        res = rsa_lab.verify_with_factors(L["n"], L["e"], L["c"], L["p"], L["q"])
+        self.assertTrue(res["verified"])
+        self.assertEqual(res["m"], L["m"])
+        self.assertEqual(rsa_lab.plaintext_from_int(res["m"]), "الضربتين")
+        self.assertEqual(rsa_lab.sha256_of_int(res["m"]), L["claimed_sha256"])
+
+    def test_lock2_factors_are_the_two_primes(self) -> None:
+        L = self.by_id["lock2"]
+        p, q = L["p"], L["q"]
+        self.assertEqual(p * q, L["n"])
+        self.assertTrue(rsa_lab.is_probable_prime(p))
+        self.assertTrue(rsa_lab.is_probable_prime(q))
+        self.assertEqual(min(p, q).bit_length(), 65)
+
+    def test_plaintext_encoding_is_minimal_big_endian(self) -> None:
+        # "الضربتين" is 16 UTF-8 bytes; the integer is read big-endian.
+        L = self.by_id["lock2"]
+        raw = L["m"].to_bytes((L["m"].bit_length() + 7) // 8, "big")
+        self.assertEqual(len(raw), 16)
+        self.assertEqual(raw.decode("utf-8"), "الضربتين")
+
+    def test_verify_gate_does_not_refactor_supplied_factors(self) -> None:
+        # Regression: verify() used to call build_key(), which re-factors n and
+        # therefore rejected a 40-digit lock even with correct factors given.
+        L = self.by_id["lock2"]
+        key = rsa_lab.key_from_factors(L["n"], L["e"], L["p"], L["q"])
+        self.assertEqual((key.p, key.q), (L["p"], L["q"]))
+        self.assertEqual((key.e * key.d) % ((L["p"] - 1) * (L["q"] - 1)), 1)
+
     def test_lock1_is_solved_and_verifies(self) -> None:
         L = self.by_id["lock1"]
         res = rsa_lab.verify_with_factors(L["n"], L["e"], L["c"], L["p"], L["q"])
         self.assertEqual(res["m"], 1977)
         self.assertTrue(res["verified"])
 
-    def test_lock2_shape_is_consistent_but_unsolved(self) -> None:
+    def test_lock2_shape_is_consistent(self) -> None:
         L = self.by_id["lock2"]
         info = rsa_lab.audit_modulus(L["n"], L["e"], L["c"], L["digits"])
         self.assertEqual(info["digits"], 40)
         self.assertEqual(info["bits"], 131)
         self.assertTrue(info["c_less_than_n"])
         self.assertTrue(info["n_not_prime"])
-        # The honest part: shape is fine, solving is not.
+        # Still true, and it is the point of the record: the stdlib tool alone
+        # cannot open it. It was opened by ECM in isolation, and this flag keeps
+        # that distinction visible instead of flattening it.
         self.assertFalse(info["solvable_by_this_tool"])
-        self.assertEqual(L["status"], "NOT_SOLVED_HERE")
 
     def test_lock3_is_declared_an_external_benchmark(self) -> None:
         L = self.by_id["lock3"]
@@ -184,13 +219,20 @@ class LockFileTests(unittest.TestCase):
         self.assertFalse(info["solvable_by_this_tool"])
         self.assertEqual(L["status"], "EXTERNAL_BENCHMARK")
 
-    def test_claimed_fingerprints_are_not_ciphertext_fingerprints(self) -> None:
-        # Measured, not assumed: none of the four common serialisations match,
-        # which means the published hash is almost certainly of the plaintext.
-        for lock_id in ("lock2", "lock3"):
-            L = self.by_id[lock_id]
-            note = rsa_lab.fingerprint_note(str(L["c"]), L["claimed_sha256"])
-            self.assertFalse(note["matches_ciphertext"], lock_id)
+    def test_claimed_fingerprint_is_of_the_plaintext_not_the_ciphertext(self) -> None:
+        # This was the open question. Now answered by measurement for lock2:
+        # the published hash equals SHA-256 of the message bytes.
+        L = self.by_id["lock2"]
+        cipher_note = rsa_lab.fingerprint_note(str(L["c"]), L["claimed_sha256"])
+        self.assertFalse(cipher_note["matches_ciphertext"])
+        self.assertEqual(rsa_lab.sha256_of_int(L["m"]), L["claimed_sha256"])
+
+    def test_lock3_fingerprint_still_needs_its_factors(self) -> None:
+        # Lock 3 is unsolved, so its hash cannot yet be attributed to either
+        # side. Recorded as unknown rather than guessed.
+        L = self.by_id["lock3"]
+        note = rsa_lab.fingerprint_note(str(L["c"]), L["claimed_sha256"])
+        self.assertFalse(note["matches_ciphertext"])
 
     def test_verify_refuses_wrong_factors(self) -> None:
         with self.assertRaises(ValueError):

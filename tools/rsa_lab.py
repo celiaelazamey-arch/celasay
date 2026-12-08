@@ -31,6 +31,8 @@ __all__ = [
     "RsaKey",
     "factorize",
     "build_key",
+    "key_from_factors",
+    "key_from_factors",
     "decrypt_int",
     "encrypt_int",
     "crt_combine",
@@ -43,6 +45,8 @@ __all__ = [
     "generate_key",
     "audit_modulus",
     "verify_with_factors",
+    "plaintext_from_int",
+    "sha256_of_int",
     "fingerprint_note",
 ]
 
@@ -222,6 +226,31 @@ class RsaKey:
         )
 
 
+def key_from_factors(n: int, e: int, p: int, q: int) -> "RsaKey":
+    """يبني المفتاح من عوامل **معروفة** بلا تحليل.
+
+    العيب الذي أصلحه هذا: `verify` كانت تنادي `build_key`، و`build_key` تحلّل
+    n من الصفر — فيُرفض قفل 40 خانة حتى لو قُدّمت له العوامل الصحيحة. البوابة
+    كانت تطلب الدليل ثم ترفض استخدامه.
+
+    العوامل تُتحقَّق هنا (p·q = n، كلاهما أولي) لأن الثقة في معامل قادم من
+    خارج الكود ليست أساسًا كافيًا.
+    """
+    if p <= 1 or q <= 1:
+        raise ValueError("factors must be greater than 1")
+    if p * q != n:
+        raise ValueError(f"p*q != n ({p}\u00d7{q} = {p * q}, not {n})")
+    if p == q:
+        raise ValueError("factors must be distinct for RSA")
+    if not (is_probable_prime(p) and is_probable_prime(q)):
+        raise ValueError("both factors must be prime")
+    phi = (p - 1) * (q - 1)
+    if e <= 1 or math.gcd(e, phi) != 1:
+        raise ValueError(f"e={e} is not coprime with \u03c6={phi}; no private key exists")
+    return RsaKey(n=n, e=e, d=mod_inverse(e, phi), p=p, q=q)
+
+
+
 def build_key(n: int, e: int) -> RsaKey:
     """يبني المفتاح الخاص من (n, e) بعد تحليل n — أي يكسر المفتاح.
 
@@ -371,22 +400,41 @@ def verify_with_factors(n: int, e: int, c: int, p: int, q: int) -> dict:
     وترفض أي زوج لا يعيد c. لا مسار آخر: بلا p,q لا يوجد d، وبلا d لا يوجد
     إثبات. أي «تحقق» آخر (مثل البصمة) لا يمسّ الرسالة أصلًا.
     """
-    if p <= 1 or q <= 1:
-        raise ValueError("factors must be greater than 1")
-    if p * q != n:
-        raise ValueError(f"p*q != n ({p}×{q} = {p * q}, not {n})")
-    if not (is_probable_prime(p) and is_probable_prime(q)):
-        raise ValueError("both factors must be prime")
-    key = build_key(n, e)
-    if (key.p, key.q) not in ((p, q), (q, p)):
-        # هذا مستحيل رياضيا إن كان p*q=n وأوليين — لكن التحقق الرخيص يمنع
-        # الاعتماد على «مستحيل» كضمان.
-        raise ValueError("recovered factors disagree with the factorization")
+    # لا إعادة تحليل: العوامل هي الدليل، وتُستخدم كما هي بعد التحقق منها.
+    key = key_from_factors(n, e, p, q)
     m = decrypt_int(c, key)
     return {
         "p": p, "q": q, "phi": (p - 1) * (q - 1), "d": key.d,
         "m": m, "verified": encrypt_int(m, key) == c,
     }
+
+
+def plaintext_from_int(m: int) -> str:
+    """يفكّ العدد m إلى نص UTF-8 بأقصر تمثيل بايتي.
+
+    هذا هو الترميز الذي يستخدمه التحدي: الرسالة نص عربي (بايتات UTF-8)
+    قُرئت كعدد صحيح ثم شُفّرت. عكسها هو `int.to_bytes` بأقل طول ممكن — لا
+    بعدد ثابت، لأن الطول الثابت يُنتج أصفارًا في المقدمة تُفسد البايت الأول.
+    """
+    if m < 0:
+        raise ValueError("message integer must be non-negative")
+    length = max(1, (m.bit_length() + 7) // 8)
+    raw = m.to_bytes(length, "big")
+    try:
+        return raw.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        raise ValueError(f"plaintext bytes are not valid UTF-8: {exc}") from exc
+
+
+def sha256_of_int(m: int) -> str:
+    """SHA-256 لبايتات m — الشكل الذي يطابق بصمات التحدي.
+
+    القياس على القفل الثاني أثبت أن البصمة المعلنة = بصمة **النص الصريح**
+    كبايتات، لا بصمة النص المشفّر. هذه الدالة تجعل التحقق ممكنًا بلا كشف
+    الرسالة في السجلات.
+    """
+    length = max(1, (m.bit_length() + 7) // 8)
+    return hashlib.sha256(m.to_bytes(length, "big")).hexdigest()
 
 
 def fingerprint_note(ciphertext: str, claimed_sha256: str) -> dict:

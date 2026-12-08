@@ -19,22 +19,30 @@
       "id": "lock2",
       "digits": 40,
       "bits": 131,
-      "status": "NOT_SOLVED_HERE",
+      "status": "SOLVED_AND_VERIFIED",
       "n": 2203260272502467459535356847788523612757,
       "e": 65537,
       "c": 2029106049943667546674016121786632325155,
       "claimed_sha256": "246bb90608acf934a5707cdea39cb0edf12cdf8e27a2b66675ae98437b15ca2c",
       "sha256_matches_ciphertext": false,
-      "algorithm_needed": "ECM / MPQS (no 1e6-smooth factor; p-1 failed; rho needs ~1.1e10 steps)",
       "evidence": {
         "trial_division_to_1e6": "no factor",
         "pollard_p1_B1_1e5": "no factor",
         "fermat_20M_iters": "no factor",
         "pollard_rho_10M_steps": "no factor, 62.9s",
-        "brent_rho_4.2M_steps": "4.2M of ~1.1e10 needed = 0.04%, 2.3s",
-        "gnu_factor_100s": "timed out"
+        "brent_rho_4.2M_steps": "4.2M of ~9.0e9 needed = 0.05%, 2.3s",
+        "gnu_factor_100s": "timed out",
+        "ecm_sympy_isolated": "7.28s — solved"
       },
-      "note": "الأرقام من وصف الفيديو. الشكل متسق (131 بت، c<n، n غير أولي) لكن الفتح يحتاج ECM/MPQS — PCMag أشار إلى ثوانٍ على هاتف بأدوات مُترجَمة."
+      "note": "مفتوح ومتحقَّق: m^e mod n = c، والنص الصريح «الضربتين» ببصمة تطابق المعلنة. الفرق 677× بين rho وECM على نفس الرقم هو الدليل على أن الانتقال بين الأقفال انتقال بين خوارزميات.",
+      "p": 81453926346051344681,
+      "q": 27049159829841342797,
+      "m": 287984772472988398988987841389756340614,
+      "plaintext": "الضربتين",
+      "sha256_matches_plaintext": true,
+      "solved_by": "sympy factorint (ECM) in an isolated /tmp venv — NOT a repo dependency",
+      "solve_seconds": 7.28,
+      "algorithm_needed": "ECM (SmallPrime/MPQS لم تكفِ)"
     },
     {
       "id": "lock3",

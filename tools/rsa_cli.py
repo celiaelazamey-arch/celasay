@@ -63,6 +63,22 @@ def cmd_verify(args: argparse.Namespace) -> int:
     print(f"تحقق m^e mod n = c: {'✅' if ok else '❌'}")
     if not ok:
         return _fail("التحقق فشل — النتيجة غير مقبولة", 1)
+
+    # النص الصريح وبصمته: التحقق الذي يطلبه التحدي نفسه.
+    try:
+        text = rsa_lab.plaintext_from_int(res["m"])
+        print(f"النص الصريح: {text}")
+    except ValueError:
+        text = None
+        print("النص الصريح: (بايتات غير UTF-8)")
+    digest = rsa_lab.sha256_of_int(res["m"])
+    print(f"SHA-256 للنص الصريح: {digest}")
+    if args.expect_sha256:
+        wanted = args.expect_sha256.strip().lower()
+        if digest != wanted:
+            print(f"المتوقّعة:            {wanted}")
+            return _fail("بصمة النص الصريح لا تطابق — الحل غير مؤكَّد", 1)
+        print("✅ البصمة مطابقة — القفل مفتوح ومؤكَّد")
     if args.json:
         print(json.dumps(res, ensure_ascii=False))
     return 0
@@ -176,6 +192,8 @@ def main(argv: list[str] | None = None) -> int:
     p_verify.add_argument("--c", type=int, required=True)
     p_verify.add_argument("--p", type=int, required=True)
     p_verify.add_argument("--q", type=int, required=True)
+    p_verify.add_argument("--expect-sha256", dest="expect_sha256", default=None,
+                          help="بصمة SHA-256 للنص الصريح (بايتات m) كما ينشرها التحدي")
     p_verify.add_argument("--json", action="store_true")
     p_verify.set_defaults(func=cmd_verify)
 
