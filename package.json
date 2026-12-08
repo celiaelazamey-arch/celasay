@@ -18,6 +18,8 @@
     "eval:agent": "AGENT_EVAL_WRITE=1 vitest run tests/agentEval.test.ts",
     "verify:owner-settings": "node tools/ownerSettingsCheck.mjs",
     "verify:python": "python3 tools/verify_real.py --static-only --no-write",
+    "deploy:plan": "python3 tools/vercel_deploy_agent.py plan --allow-dirty",
+    "deploy:agent": "python3 tools/vercel_deploy_agent.py",
     "probe:layers": "python3 tools/layers.py",
     "probe:l3": "node tools/l3Baseline.mjs",
     "probe:semantic": "node tools/semanticLayerProbe.mjs",

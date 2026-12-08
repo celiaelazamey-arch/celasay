@@ -129,6 +129,17 @@ jobs:
               ;;
           esac
 
+      # بوابة معاينة حتمية عبر وكيل بايثون القياسي (stdlib-only، صفر طلبات نشر):
+      # تتحقق من ثوابت vercel.json وحراس بايثون وجاهزية الشجرة قبل محاولة النشر.
+      - name: Run Python deployment agent preflight plan
+        id: agent_plan
+        if: steps.source.outputs.allowed == 'true' && steps.halt.outputs.halted != 'true'
+        env:
+          VERCEL_PROJECT_ID: prj_UDgGto9dV7Fmfv3qNt3V0sbTCwVR
+          VERCEL_TEAM_ID: team_ubevSn7SuqnPhhBKARvtDqtQ
+          TARGET_SHA: ${{ github.sha }}
+        run: python3 tools/vercel_deploy_agent.py plan --sha "$TARGET_SHA" --branch main --out /tmp/vercel-deploy-plan.json
+
       # exit 0 = لا توكن (no-op صادق) أو نجاح؛ exit 1 = فشل نشر؛ exit 2 = لم يكتمل.
       - name: Deploy the merged SHA to production
         id: deploy
@@ -153,6 +164,36 @@ jobs:
           VERCEL_DEPLOY_HOOK_URL: ${{ secrets.VERCEL_DEPLOY_HOOK_URL }}
           TARGET_SHA: ${{ github.sha }}
         run: node tools/vercelDeploy.mjs --sha "$TARGET_SHA" --wait-ms 300000
+
+      # تسليم/تأكيد عبر وكيل بايثون المحصّن بالمهلات وإعادة المحاولة والإشعارات:
+      # إن كان الإنتاج يخدم الـSHA بعد الخطوة السابقة يعيد ALREADY_SERVING فوراً
+      # دون استهلاك حصة بناء إضافية؛ وإن لم يخدمه (أو أُريد إرسال إشعارات Slack/Telegram)
+      # يتولى التقارب عبر محرك المهلات وفحص /api/health المصفّى من الأسرار.
+      - name: Verify or converge deployment via Python agent (with optional notifications)
+        id: py_agent
+        if: steps.source.outputs.allowed == 'true' && steps.halt.outputs.halted != 'true'
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_TEAM_ID: team_ubevSn7SuqnPhhBKARvtDqtQ
+          VERCEL_PROJECT_ID: prj_UDgGto9dV7Fmfv3qNt3V0sbTCwVR
+          VERCEL_DEPLOY_HOOK_URL: ${{ secrets.VERCEL_DEPLOY_HOOK_URL }}
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+          SENTINEL_WEBHOOK_URL: ${{ secrets.SENTINEL_WEBHOOK_URL }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          TARGET_SHA: ${{ github.sha }}
+        run: |
+          python3 tools/vercel_deploy_agent.py deploy \
+            --sha "$TARGET_SHA" \
+            --branch main \
+            --skip-tests \
+            --connect-timeout-sec 5 \
+            --read-timeout-sec 15 \
+            --read-retries 3 \
+            --deadline-sec 300 \
+            --poll-sec 15 \
+            --notify \
+            --out /tmp/vercel-deploy-agent.json
 
       # لا نجاح صامت: لا توكن = لا نشر، والـjob يعلنها صراحةً بدل المرور الأخضر.
       - name: State plainly whether a deployment actually happened
