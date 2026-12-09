@@ -42,6 +42,11 @@ export interface CouncilSeatSpec {
   mandateEn: string;
   /** يستطيع إيقاف القرار وحده؟ (التدقيق الأمني: نعم) */
   canBlock: boolean;
+  /**
+   * النموذج المفضَّل لهذا المقعد. المقعد لا يختار نموذجه بنفسه — الخريطة
+   * حتمية في `assignSeatModels`، وتبدأ من هنا.
+   */
+  preferredModelId: string;
   /** ترتيب العرض في الواجهة. */
   order: number;
 }
@@ -57,6 +62,7 @@ export const COUNCIL_SEATS: readonly CouncilSeatSpec[] = [
     nameEn: 'The Architect',
     focusAr: 'بنية الملفات، حدود الوحدات، والتعقيد الذي سيُدفع لاحقًا.',
     focusEn: 'File structure, module boundaries, and the complexity you pay later.',
+    preferredModelId: 'claude-sonnet-5-5',
     mandateAr: 'اقترح أبسط بنية تُنجز المطلوب، واذكر ما ستضطر لتغييره بعد ستة أشهر.',
     mandateEn: 'Propose the simplest structure that works, and name what you will have to change in six months.',
     canBlock: false,
@@ -68,6 +74,7 @@ export const COUNCIL_SEATS: readonly CouncilSeatSpec[] = [
     nameEn: 'The Security Auditor',
     focusAr: 'سطح الهجوم: المدخلات، الصلاحيات، تسريب البيانات، والقيود الصلبة.',
     focusEn: 'Attack surface: inputs, permissions, data leakage, and hard limits.',
+    preferredModelId: 'gpt-6-luna',
     mandateAr: 'اذكر ما يمكن أن يُستغل، ومَن يستطيع استغلاله، وما القيد الصلب الذي يمنعه.',
     mandateEn: 'Name what can be exploited, by whom, and which hard restriction blocks it.',
     canBlock: true,
@@ -79,6 +86,7 @@ export const COUNCIL_SEATS: readonly CouncilSeatSpec[] = [
     nameEn: 'The UX Designer',
     focusAr: 'ما يراه المستخدم أولًا، وما يفعله عند الخطأ، وما يحتاجه قبل القرار.',
     focusEn: 'What the user sees first, what they do on error, and what they need before deciding.',
+    preferredModelId: 'gemini-3.6-flash',
     mandateAr: 'اذكر الخطوة التي ستُربك المستخدم، وما الذي يجب أن يراه قبل أن يضغط.',
     mandateEn: 'Name the step that will confuse the user, and what they must see before they click.',
     canBlock: false,
@@ -281,6 +289,54 @@ export function simulatedOpinion(spec: CouncilSeatSpec, prompt: string): Council
   };
 }
 
+/**
+ * توزيع النماذج على المقاعد — دالة نقية، حتمية، تُختبر بلا شبكة.
+ *
+ * **المبدأ:** لا يُطلب من كل مقعد النموذج المناسب مهمّته إلا إذا كان متاحًا
+ * فعلًا. خريطة ثابتة تتجاهل المفاتيح المتوفرة تنتج ثلاثة مقاعد على نفس
+ * النموذج، أي «رأي واحد مطبوع ثلاث مرات» — وهو العيب الذي وُجد المجلس لينفيه.
+ *
+ * **قواعد الحسم، بهذا الترتيب:**
+ * 1. **اختيار المستخدم الصريح يعلو دائمًا.** إن اختار نموذجًا بعينه فكل المقاعد
+ *    تعمل به؛ الميزة الجديدة لا تُلغي قراره. الشفافية أن `auto` وحدها تعني
+ *    «وزّع أنت».
+ * 2. المفضَّل المتاح ⇒ يُستخدم.
+ * 3. غير متاح ⇒ `auto` (الموجّه) بدل الفشل: مجلس بنموذج واحد أقوى من مجلس
+ *    فارغ.
+ * 4. لا مزوّد إطلاقًا ⇒ كل المقاعد `auto`، والمحرك يُرجع آراء قالبية موسومة.
+ *
+ * النتيجة تحمل `routed` لكل مقعد (المفضَّل أو `auto`)، فتُعرض في الواجهة ويُقاس
+ * أثر التوزيع بدل الادعاء بوجوده.
+ */
+export function assignSeatModels(
+  seats: readonly CouncilSeatSpec[],
+  options: {
+    requestedModelId: string;
+    available: { openai: boolean; gemini: boolean; anthropic: boolean };
+  }
+): { seat: CouncilSeatId; modelId: string; routed: boolean }[] {
+  const requested = (options.requestedModelId || 'auto').trim();
+  if (requested && requested !== 'auto') {
+    // قرار المستخدم لا يُناقش: كل المقاعد على النموذج الذي اختاره.
+    return seats.map((seat) => ({ seat: seat.id, modelId: requested, routed: false }));
+  }
+  const vendorOf = (id: string): 'openai' | 'gemini' | 'anthropic' | null => {
+    if (id.startsWith('gpt')) return 'openai';
+    if (id.startsWith('gemini')) return 'gemini';
+    if (id.startsWith('claude')) return 'anthropic';
+    return null;
+  };
+  return seats.map((seat) => {
+    const vendor = vendorOf(seat.preferredModelId);
+    const usable = vendor ? options.available[vendor] : false;
+    return {
+      seat: seat.id,
+      modelId: usable ? seat.preferredModelId : 'auto',
+      routed: usable,
+    };
+  });
+}
+
 export function assembleSession(
   prompt: string,
   opinions: CouncilOpinion[]
@@ -295,7 +351,7 @@ export function assembleSession(
     objections,
     decision,
     rationaleAr,
-    rationaleEn: rationaleEn,
+    rationaleEn,
     liveSeats: opinions.filter((o) => !o.simulated).length,
     simulatedSeats: opinions.filter((o) => o.simulated).length,
   };

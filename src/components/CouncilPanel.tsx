@@ -58,6 +58,11 @@ export default function CouncilPanel({ council, lang }: CouncilPanelProps) {
             ? `آراء من نموذج حقيقي: ${council.liveSeats} · من قالب موسوم: ${council.simulatedSeats}`
             : `Live-model opinions: ${council.liveSeats} · labelled templates: ${council.simulatedSeats}`}
         </p>
+        {council.routing && council.routing.length > 0 && (
+          <p className="mt-1 text-[10px] opacity-70 font-mono" dir="ltr">
+            {council.routing.map((r) => `${r.seat}:${r.modelId}${r.routed ? '' : ' (auto)'}`).join(' · ')}
+          </p>
+        )}
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
