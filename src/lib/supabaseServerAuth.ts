@@ -31,6 +31,7 @@ export function createSupabaseRouteClient(req: NextRequest) {
   const secure = isHttpsRequest(req);
 
   const supabase = createServerClient(url, anonKey, {
+    auth: { flowType: 'pkce', experimental: { recoveryCodes: true } },
     cookies: {
       getAll() {
         return req.cookies.getAll();

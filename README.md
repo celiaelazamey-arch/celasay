@@ -34,7 +34,7 @@ Stack: **Next.js 16.5 (Turbopack) · React 19.3 · TypeScript 6.0 (strict) · Ta
 
 | | Signal | Measured | Evidence |
 |---|---|---|---|
-| ✅ | اختبارات معلنة (ثابتة بلا حلقات) | 1473 / 250 | `122 ملفات في tests/` |
+| ✅ | اختبارات معلنة (ثابتة بلا حلقات) | 1478 / 250 | `123 ملفات في tests/` |
 | ✅ | مسارات API محمية بـ requireUser | 100% | `30/30 مسار (+6 سطح مصادقة مستثنى صراحةً)` |
 | ✅ | بوابات CI مفعّلة | 11 / 11 | `.github/workflows/ci.yml` |
 | ✅ | actions مثبّتة بـ SHA | 100% | `17/17 مرجع في 7 ملف` |
@@ -199,7 +199,7 @@ npm run build        # بناء إنتاجي (Next 16 Turbopack)
 npm run start        # تشغيل البناء الإنتاجي
 npm run lint         # ESLint 10 flat config + قواعد React 19
 npm run typecheck    # tsc --noEmit (TypeScript 6.0)
-npm test             # Vitest 5.1 — 1473 اختباراً في 122 ملفاً (تشمل PGlite لترحيلات Postgres والـ RPC الذرية)
+npm test             # Vitest 5.1 — 1478 اختباراً في 123 ملفاً (تشمل PGlite لترحيلات Postgres والـ RPC الذرية)
                      # الحالات المنفَّذة فعلياً تُقرأ من npm test لأن `.each` يُعدّ كل حالة على حدة
                      # الرقمان ليسا تناقضاً: الأول عدد التصريحات الثابتة في الشجرة
                      # (`it(`/`test(` بلا حلقات) ويقرأه tools/readinessScore.mjs،

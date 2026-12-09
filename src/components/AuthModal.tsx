@@ -2,6 +2,7 @@
 
 import React, { useEffect, useId, useRef, useState } from 'react';
 import Image from 'next/image';
+import MfaChallengeForm from '@/components/MfaChallengeForm';
 import { X, LogIn, LogOut, Mail, Lock, Loader2, ShieldCheck, Globe } from 'lucide-react';
 import type { Language } from '@/types/arena';
 import {
@@ -33,6 +34,9 @@ interface AuthModalProps {
    * 'page': the mandatory sign-in screen; opaque, cannot be closed.
    */
   variant?: 'modal' | 'page';
+  /** Existing AAL1 cookie session awaiting the enrolled factor after an OAuth return. */
+  mfaRequiredFactorId?: string | null;
+  mfaPendingUser?: BrowserAuthUser | null;
   onToggleLang?: () => void;
   onClose: () => void;
   onAuthChange: (user: BrowserAuthUser | null) => void;
@@ -46,6 +50,8 @@ export default function AuthModal({
   unavailable = false,
   notConfigured = false,
   variant = 'modal',
+  mfaRequiredFactorId = null,
+  mfaPendingUser = null,
   onToggleLang,
   onClose,
   onAuthChange,
@@ -64,6 +70,8 @@ export default function AuthModal({
   // `true` only when the server declares signups closed. `null` (unknown) keeps
   // the sign-up tab, because hiding a working path is worse than a dead tab.
   const [signupDisabled, setSignupDisabled] = useState<boolean>(false);
+  const [mfaFactorId, setMfaFactorId] = useState<string | null>(mfaRequiredFactorId);
+  const [mfaUser, setMfaUser] = useState<BrowserAuthUser | null>(mfaPendingUser);
   const dialogRef = useRef<HTMLDivElement>(null);
   const emailId = useId();
   const passwordId = useId();
@@ -129,9 +137,15 @@ export default function AuthModal({
     setLoading(true);
     try {
       if (mode === 'signin') {
-        const nextUser = await signInWithEmailCookie(email.trim(), password);
-        onAuthChange(nextUser);
-        onClose();
+        const result = await signInWithEmailCookie(email.trim(), password);
+        if (result.mfaRequired) {
+          if (!result.mfaFactorId) throw new Error('auth-unavailable');
+          setMfaUser(result.user);
+          setMfaFactorId(result.mfaFactorId);
+        } else {
+          onAuthChange(result.user);
+          onClose();
+        }
       } else {
         const res = await signUpWithEmailCookie(email.trim(), password);
         if (res.user) {
@@ -150,6 +164,26 @@ export default function AuthModal({
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleMfaVerified = () => {
+    if (!mfaUser) return;
+    const verifiedUser = mfaUser;
+    setMfaFactorId(null);
+    setMfaUser(null);
+    onAuthChange(verifiedUser);
+    onClose();
+  };
+
+  const cancelMfa = async () => {
+    setLoading(true);
+    await signOutCookieSession();
+    setMfaFactorId(null);
+    setMfaUser(null);
+    setPassword('');
+    setError(null);
+    onAuthChange(null);
+    setLoading(false);
   };
 
   const handleSignOut = async () => {
@@ -306,6 +340,14 @@ export default function AuthModal({
                   <span className={isPage ? 'h-px flex-1 bg-white/10' : 'h-px flex-1 bg-zinc-200 dark:bg-white/10'} />
                 </div>
               )}
+              {mfaFactorId ? (
+                <MfaChallengeForm
+                  lang={lang}
+                  factorId={mfaFactorId}
+                  onVerified={handleMfaVerified}
+                  onCancel={() => { void cancelMfa(); }}
+                />
+              ) : (
               <form onSubmit={handleSubmit} hidden={unavailable} className="space-y-3">
                 <div>
                   <label htmlFor={emailId} className={isPage ? 'block text-xs font-medium text-zinc-400 mb-1' : 'block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1'}>
@@ -371,6 +413,7 @@ export default function AuthModal({
                   </span>
                 </button>
               </form>
+              )}
 
               {/* The outage alert must live outside the hidden form: when the
                   service answers 503 the form is collapsed, and an alert
@@ -399,7 +442,7 @@ export default function AuthModal({
                 </div>
               )}
 
-              <div className="text-center pt-1">
+              {!mfaFactorId && <div className="text-center pt-1">
                 {!shouldShowSignupTab({ signupDisabled, mode }) ? (
                   // Declared, not guessed: the server says signups are closed, so
                   // offer the fact instead of a tab that would fail with
@@ -428,7 +471,7 @@ export default function AuthModal({
                       : 'Already have an account? Sign in'}
                   </button>
                 )}
-              </div>
+              </div>}
             </>
           )}
         </div>

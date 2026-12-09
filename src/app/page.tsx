@@ -96,6 +96,8 @@ export default function ArenaAgentApp() {
   const [settingsModalOpen, setSettingsModalOpen] = useState(false);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [authUser, setAuthUser] = useState<BrowserAuthUser | null>(null);
+  const [mfaFactorId, setMfaFactorId] = useState<string | null>(null);
+  const [mfaPendingUser, setMfaPendingUser] = useState<BrowserAuthUser | null>(null);
   const [connectorNotice, setConnectorNotice] = useState<{
     kind: 'success' | 'error';
     message: string;
@@ -209,7 +211,10 @@ export default function ArenaAgentApp() {
         setAuthUnavailable(true);
         setAuthNotConfigured(Boolean(result.notConfigured));
       }
-      if (result.user) {
+      if (result.user && result.mfaRequired && result.mfaFactorId) {
+        setMfaPendingUser(result.user);
+        setMfaFactorId(result.mfaFactorId);
+      } else if (result.user) {
         applyAuthUser(result.user);
       }
     };
@@ -931,16 +936,19 @@ export default function ArenaAgentApp() {
     );
   }
 
-  if (!authUser) {
+  if (!authUser || mfaFactorId) {
     return (
       <div
         dir={lang === 'ar' ? 'rtl' : 'ltr'}
         className="h-dvh w-screen bg-zinc-50 dark:bg-[#0c0e13]"
       >
         <AuthModal
+          key={mfaFactorId || 'sign-in'}
           open
           variant="page"
           lang={lang}
+          mfaRequiredFactorId={mfaFactorId}
+          mfaPendingUser={mfaPendingUser}
           user={null}
           externalError={authError}
           unavailable={authUnavailable}
@@ -950,6 +958,8 @@ export default function ArenaAgentApp() {
           onAuthChange={(next) => {
             setAuthError(null);
             setAuthModalOpen(false);
+            setMfaFactorId(null);
+            setMfaPendingUser(null);
             applyAuthUser(next);
           }}
         />
