@@ -329,6 +329,7 @@ verdict.json
 ```ts
 type IsolationQualificationVerdictV1 = {
   qualificationId: string;
+  frozenManifestCommitSha: string;
   targetFingerprintSha256: string;
   evidenceBundleSha256: string;
   runsPerCase: 3;
@@ -346,7 +347,8 @@ type IsolationQualificationVerdictV1 = {
 
 القواعد:
 
-- `QUALIFIED` فقط إذا كل Q1–Q13 وcross-task والضوابط السلبية `PASS` في ثلاث دورات متتالية على البصمة نفسها.
+- `QUALIFIED` فقط إذا كل Q1–Q13 وcross-task والضوابط السلبية `PASS` في ثلاث دورات متتالية على البصمة نفسها و`frozenManifestCommitSha` نفسها.
+- نتائج Q1–Q13 وحالة التأهيل لا تدخل `targetFingerprintSha256`؛ تحفظ في Evidence Record المنفصل المرتبط بالبصمة والـcommit المجمد.
 - أي `FAIL` أو `UNOBSERVABLE` ⇒ `REJECTED`.
 - لا `REVIEW` يفتح التنفيذ؛ عدم القدرة على الرصد NO-GO.
 - لا يجمع الوكيل المنفذ الحكم؛ Verifier/مراجع مستقل يعيد حساب البصمات والنتيجة.

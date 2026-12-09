@@ -343,7 +343,14 @@ targetFingerprintSha256 = SHA-256(JCS(target-fingerprint-input.json))
 
 ### 11.2 الحقول غير الداخلة
 
-لا تدخل timestamps أو boot ID أو run IDs في fingerprint المستقرة؛ تسجل في كل evidence run لمنع الخلط وإثبات الزمن. إعادة التشغيل من image نفسها لا تغير fingerprint ما لم يتغير أحد المدخلات الأمنية.
+`targetFingerprintSha256` تمثل المكونات الأمنية الثابتة للهدف فقط. لا تدخل فيها:
+
+- نتائج أو أحكام Q1–Q13.
+- `PASS | FAIL | UNOBSERVABLE` أو overall qualification state.
+- evidence bundle hashes أو timestamps أو run IDs أو boot session IDs.
+- حالة ADR-0002 أو حالة Runner.
+
+تُسجل هذه القيم في evidence runs المنفصلة لمنع الخلط وإثبات الزمن، ولا يغير تحديث نتيجة اختبار بصمة الهدف نفسه. إعادة التشغيل من image نفسها لا تغير fingerprint ما لم يتغير أحد مدخلات §11.1 الأمنية.
 
 ### 11.3 قاعدة عدم الدمج
 
@@ -366,9 +373,11 @@ targetFingerprintSha256 = SHA-256(JCS(target-fingerprint-input.json))
 - [ ] snapshot baseline قابلة للاستعادة.
 - [ ] `probeBundleSha256` و`verifierBundleSha256` مثبتتان ومراجعتان بشريًا.
 - [ ] `targetFingerprintSha256` محسوبة من JCS ومراجعة مستقلًا.
-- [ ] manifest commit SHA مسجل في الحزمة.
+- [ ] `frozenManifestCommitSha` يثبت النسخة المرجعية لهذا السجل ومواصفة التأهيل قبل Q1.
 
-أي فشل أو `NOT_COLLECTED` يبقي الحالة `NOT_AVAILABLE/PROVISIONING` ولا تبدأ Q1.
+عند الانتقال إلى `READY_FOR_QUALIFICATION` تُجمّد نسخة manifest والمواصفة على commit واحد. لا تُكتب نتائج Q1–Q13 داخل النسخة المجمدة؛ تحفظ في Evidence Record منفصل مرتبط بـ`frozenManifestCommitSha` و`targetFingerprintSha256`.
+
+أي فشل أو `NOT_COLLECTED` يبقي الحالة `NOT_AVAILABLE/PROVISIONING` ولا تبدأ Q1. وأي تعديل للمواصفة أو manifest بعد التجميد يلغي الدورة قبل استكمالها، ويحتاج commit مرجعيًا جديدًا وتأهيلًا جديدًا؛ لا تُرحّل نتائج من النسخة السابقة.
 
 ---
 
@@ -383,7 +392,7 @@ type QualificationRunBindingV1 = {
   runOrdinal: 1 | 2 | 3;
   targetId: string;
   targetFingerprintSha256: string;
-  manifestCommitSha: string;
+  frozenManifestCommitSha: string;
   bootSessionIdSha256: string;
   probeBundleSha256: string;
   verifierBundleSha256: string;
