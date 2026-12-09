@@ -83,7 +83,7 @@ INSPECTING → REJECTED · AWAITING_APPROVAL/APPROVED → CANCELLED · APPROVED 
 | Dry-run = صفر تغييرات | ⏳ يتطلب RPC المعاينة |
 | Timeout ⟵ حالة غير محسومة تتطلب مصالحة | ⏳ ربط P2/إعادة المحاولة |
 
-البواقات القائمة تبقى شرطًا: `tsc` صفر أخطاء · `eslint` صفر · vitest (1504 — شاملة اختبارات هذه الجولة العشرين) · بصمات `verify_real` كلها true · `nation_builder --write` لأي تغيير في خطوط src · `build` أخضر.
+البواقات القائمة تبقى شرطًا: `tsc` صفر أخطاء · `eslint` صفر ·  vitest (1520 — شاملة اختبارات هذه الجولة العشرين) · بصمات `verify_real` كلها true · `nation_builder --write` لأي تغيير في خطوط src · `build` أخضر.
 
 ## خامسًا — القرارات المعلّقة على المالك (لا تُنفذ بدونها)
 
