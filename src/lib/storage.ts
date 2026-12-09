@@ -18,6 +18,19 @@ import { normalizeModelId } from '@/lib/models';
  * invisible to the user.
  */
 
+/**
+ * قرار مجلس سابق — الشكل المحفوظ محليًا. **لا آراء ولا اعتراضات ولا ملفات**:
+ * ثلاثة حقول تُعيد للمستخدم سياق ما قرّره، ولا تصنع أرشيفًا من محادثاته.
+ */
+export interface StoredCouncilDecision {
+  decision: 'proceed' | 'proceed-with-conditions' | 'blocked' | 'incomplete';
+  rationale: string;
+  prompt: string;
+  decidedAt: string;
+}
+
+export const MAX_STORED_COUNCIL_DECISIONS = 5;
+
 export interface PersistedState {
   lang: Language;
   darkMode: boolean;
@@ -26,6 +39,28 @@ export interface PersistedState {
   connectors: ConnectorApp[];
   apiSettings: ApiSettings;
   ownerToken: string;
+  /** آخر قرارات المجلس — فارغة إن لم يُستخدم الوضع قط. */
+  councilDecisions: StoredCouncilDecision[];
+}
+
+function sanitizeCouncilDecisions(raw: unknown): StoredCouncilDecision[] {
+  if (!Array.isArray(raw)) return [];
+  const allowed = ['proceed', 'proceed-with-conditions', 'blocked', 'incomplete'] as const;
+  const out: StoredCouncilDecision[] = [];
+  for (const item of raw) {
+    if (!isObj(item)) continue;
+    const decision = allowed.find((d) => d === item.decision);
+    const rationale = str(item.rationale, 240);
+    if (!decision || !rationale) continue;
+    out.push({
+      decision,
+      rationale,
+      prompt: str(item.prompt, 120) ?? '',
+      decidedAt: str(item.decidedAt, 40) ?? '',
+    });
+    if (out.length >= MAX_STORED_COUNCIL_DECISIONS) break;
+  }
+  return out;
 }
 
 export const STORAGE_KEY = 'celasay_arena_state_v1';
@@ -36,7 +71,7 @@ const MAX_MESSAGES_PER_SESSION = 200;
 const MAX_FILES_PER_SESSION = 100;
 
 const LANGS: Language[] = ['ar', 'en'];
-const MODES: AgentMode[] = ['agent', 'battle', 'direct'];
+const MODES: AgentMode[] = ['agent', 'battle', 'direct', 'council'];
 const PROVIDERS: ApiSettings['provider'][] = ['auto', 'builtin', 'openrouter', 'openai', 'gemini'];
 const FILE_LANGS: WorkspaceFile['language'][] = [
   'html',
@@ -218,6 +253,7 @@ export function loadPersistedState(canonicalConnectors: ConnectorApp[]): Persist
       connectors: mergeConnectors(canonicalConnectors, parsed.connectors),
       apiSettings: sanitizeApiSettings(parsed.apiSettings),
       ownerToken: str(parsed.ownerToken, 100) || '',
+      councilDecisions: sanitizeCouncilDecisions(parsed.councilDecisions),
     };
   } catch {
     return null;
@@ -234,6 +270,8 @@ export function savePersistedState(state: PersistedState): SaveResult {
     // Trim before writing so quota is never silently blown by growth.
     const trimmed: PersistedState = {
       ...state,
+      // سقف صريح: الذاكرة سياق لا أرشيف.
+      councilDecisions: sanitizeCouncilDecisions(state.councilDecisions),
       sessions: state.sessions
         .slice(0, MAX_SESSIONS)
         .map((s) => ({

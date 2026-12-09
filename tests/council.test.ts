@@ -8,6 +8,8 @@ import {
   decideCouncil,
   extractObjections,
   simulatedOpinion,
+  sanitizePriorDecisions,
+  MAX_PRIOR_DECISIONS,
 } from '../src/lib/council';
 import type { CouncilOpinion } from '../src/types/arena';
 
@@ -249,5 +251,64 @@ describe('توزيع النماذج على المقاعد — اختيار ال�
     const a = assignSeatModels(COUNCIL_SEATS, { requestedModelId: 'auto', available: allAvailable });
     const b = assignSeatModels(COUNCIL_SEATS, { requestedModelId: 'auto', available: allAvailable });
     expect(a).toEqual(b);
+  });
+});
+
+describe('ذاكرة القرار — سياق لا أرشيف', () => {
+  const prior = [
+    {
+      decision: 'blocked' as const,
+      rationale: 'اعتراض مانع من المدقق الأمني — حق الإيقاف.',
+      prompt: 'أضف تصدير ZIP',
+      decidedAt: '2026-12-09T00:00:00.000Z',
+    },
+  ];
+
+  it('البريّف يحمل القرار السابق وسببه حين يُمرَّر', () => {
+    const brief = councilBrief(COUNCIL_SEATS[0], 'أعد المحاولة', { priorDecisions: prior });
+    expect(brief).toContain('blocked');
+    expect(brief).toContain('حق الإيقاف');
+    expect(brief).toContain('رُفع المانع');
+  });
+
+  it('بلا قرار سابق لا يُضاف أي سطر ذاكرة (لا سياق مختلق)', () => {
+    const brief = councilBrief(COUNCIL_SEATS[0], 'سؤال');
+    expect(brief).not.toContain('القرار السابق');
+  });
+
+  it('يُمرَّر قرار واحد فقط — التاريخ الطويل يُغرق الطلب', () => {
+    const many = [...prior, ...prior, ...prior];
+    const brief = councilBrief(COUNCIL_SEATS[0], 'سؤال', { priorDecisions: many });
+    // السطر المكرَّر هو سطر القرار نفسه («في هذه الجلسة:») لا كل ذكر للكلمة.
+    expect(brief.match(/القرار السابق في هذه الجلسة/g)).toHaveLength(1);
+  });
+
+  it('وسم خاطئ أو سبب فارغ يُسقَط — لا يدخل سياقًا لا معنى له', () => {
+    const bad = sanitizePriorDecisions([
+      { decision: 'approved', rationale: 'x', prompt: '', decidedAt: '' },
+      { decision: 'blocked', rationale: '', prompt: '', decidedAt: '' },
+      { decision: 'blocked', rationale: 'سبب حقيقي', prompt: 'p', decidedAt: '' },
+    ]);
+    expect(bad).toHaveLength(1);
+    expect(bad[0].rationale).toBe('سبب حقيقي');
+  });
+
+  it('القصّ يحدث في الدالة: لا سبب طويل ولا طلب طويل', () => {
+    const [trimmed] = sanitizePriorDecisions([
+      { decision: 'blocked', rationale: 'س'.repeat(500), prompt: 'p'.repeat(500), decidedAt: 'x' },
+    ]);
+    expect(trimmed.rationale.length).toBeLessThanOrEqual(240);
+    expect(trimmed.prompt.length).toBeLessThanOrEqual(120);
+  });
+
+  it('سقف خمسة قرارات', () => {
+    const many = Array.from({ length: 20 }, () => ({
+      decision: 'proceed',
+      rationale: 'سبب',
+      prompt: 'p',
+      decidedAt: '',
+    }));
+    expect(sanitizePriorDecisions(many)).toHaveLength(MAX_PRIOR_DECISIONS);
+    expect(MAX_PRIOR_DECISIONS).toBe(5);
   });
 });

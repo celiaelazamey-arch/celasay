@@ -33,10 +33,11 @@ import {
   councilBrief,
   simulatedOpinion,
 } from '@/lib/council';
+import type { PriorDecision } from '@/lib/council';
 
 // إعادة التصدير مقصودة: مسار `/api/agent` يستورد من المحرك وحده، فلا يُفتح
 // استيراد مزدوج لطبقة المجلس في مكانين يتقادمان.
-export { councilSummary } from '@/lib/council';
+export { councilSummary, sanitizePriorDecisions } from '@/lib/council';
 
 export interface OutputVerification {
   /** True when the upstream completion parsed as a JSON object envelope. */
@@ -1429,7 +1430,13 @@ export async function runCouncil(
   lang: Language,
   apiSettings: ApiSettings,
   currentFiles: WorkspaceFile[],
-  options: { history?: HistoryTurn[]; signal?: AbortSignal; modelId?: string } = {}
+  options: {
+    history?: HistoryTurn[];
+    signal?: AbortSignal;
+    modelId?: string;
+    /** قرارات المجلس السابقة في هذه الجلسة — تُمرَّر لكل مقعد كسياق. */
+    priorDecisions?: PriorDecision[];
+  } = {}
 ): Promise<{
   session: ReturnType<typeof assembleSession>;
   updatedFiles: WorkspaceFile[];
@@ -1448,7 +1455,11 @@ export async function runCouncil(
   });
   const seats = await Promise.allSettled(
     COUNCIL_SEATS.map(async (spec, index) => {
-      const brief = councilBrief(spec, prompt, { files: fileNames, lang });
+      const brief = councilBrief(spec, prompt, {
+        files: fileNames,
+        lang,
+        priorDecisions: options.priorDecisions,
+      });
       const turn = await runExternalLLM(brief, lang, 'direct', apiSettings, currentFiles, {
         modelId: routing[index].modelId,
         history: options.history,

@@ -217,3 +217,90 @@ describe('/api/agent — مجلس مختلط (مزوّد حقيقي)', () => {
     expect(data.council.routing.every((r: { routed: boolean }) => r.routed === false)).toBe(true);
   });
 });
+
+describe('/api/agent — ذاكرة القرار عبر المسار', () => {
+  beforeEach(() => {
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://example.supabase.co');
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY', 'sb_publishable_test');
+    vi.stubEnv('OPENAI_API_KEY', 'test-openai-key');
+    vi.stubEnv('GEMINI_API_KEY', '');
+    vi.stubEnv('OPENROUTER_API_KEY', '');
+  });
+
+  it('القرار السابق يظهر في طلب كل مقعد (لا في نصّ الرد فقط)', async () => {
+    const bodies: string[] = [];
+    stubFetchWithAuth((url, init) => {
+      bodies.push(String(init?.body ?? ''));
+      return Promise.resolve(
+        new Response(
+          JSON.stringify({ choices: [{ message: { content: 'رأي بلا اعتراض.' } }] }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        )
+      );
+    });
+    const res = await agentPost(
+      councilRequest({
+        prompt: 'أعد تقييم تصدير ZIP',
+        priorDecisions: [
+          {
+            decision: 'blocked',
+            rationale: 'اعتراض مانع من المدقق الأمني — حق الإيقاف.',
+            prompt: 'أضف تصدير ZIP',
+            decidedAt: '2026-12-09T00:00:00.000Z',
+          },
+        ],
+      })
+    );
+    expect(res.status).toBe(200);
+    expect(bodies).toHaveLength(3);
+    // ثلاثة مقاعد = ثلاثة طلبات، كلها تحمل القرار السابق.
+    for (const body of bodies) {
+      expect(body).toContain('blocked');
+      expect(body).toContain('حق الإيقاف');
+    }
+  });
+
+  it('بيانات شخصية في سبب القرار تُنزع قبل الإرسال', async () => {
+    const bodies: string[] = [];
+    stubFetchWithAuth((url, init) => {
+      bodies.push(String(init?.body ?? ''));
+      return Promise.resolve(
+        new Response(
+          JSON.stringify({ choices: [{ message: { content: 'رأي.' } }] }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        )
+      );
+    });
+    await agentPost(
+      councilRequest({
+        prompt: 'سؤال عادي',
+        priorDecisions: [
+          {
+            decision: 'blocked',
+            rationale: 'راجع البريد ahmed@example.com قبل التنفيذ',
+            prompt: 'طلب',
+            decidedAt: '',
+          },
+        ],
+      })
+    );
+    const joined = bodies.join('\n');
+    expect(joined).not.toContain('ahmed@example.com');
+    expect(joined).toMatch(/\[EMAIL_\d+\]/);
+  });
+
+  it('بلا قرارات سابقة لا يُضاف سطر ذاكرة', async () => {
+    const bodies: string[] = [];
+    stubFetchWithAuth((url, init) => {
+      bodies.push(String(init?.body ?? ''));
+      return Promise.resolve(
+        new Response(
+          JSON.stringify({ choices: [{ message: { content: 'رأي.' } }] }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        )
+      );
+    });
+    await agentPost(councilRequest({ prompt: 'أول سؤال' }));
+    for (const body of bodies) expect(body).not.toContain('القرار السابق في هذه الجلسة');
+  });
+});

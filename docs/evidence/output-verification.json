@@ -7,11 +7,11 @@
   ],
   "testsSha256": {
     "tests/agentGuardrails.test.ts": "da245a5c98f2eb9823650610248f633060f5c9e313051674001c056182fe0c1e",
-    "tests/council.test.ts": "33ee78f78513048e5954130f007e79bf2aa275f87867c3026e9fb3c6fb63d9a7",
-    "tests/councilRoute.test.ts": "0e7bfad6653459668b07117b60c3d8a89f71499a10597a3240ccc3f7e3583eaa"
+    "tests/council.test.ts": "55a9748534ee362c49405c9b65ef79052ce1ce7d43e48f8be56facb0ba260ffe",
+    "tests/councilRoute.test.ts": "1263e6c8f5fe312baed56e6c924f2c4ad118b1e1e771ef35124a9e782711ac4b"
   },
   "command": "npx vitest run tests/agentGuardrails.test.ts tests/council.test.ts tests/councilRoute.test.ts",
-  "passed": 54,
+  "passed": 63,
   "failed": 0,
   "ok": true,
   "scope": {
