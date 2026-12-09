@@ -6,6 +6,7 @@ import {
   hasSupabaseAuthCookie,
 } from '@/lib/supabaseServerAuth';
 import { clientKey, enforceRateLimit } from '@/lib/rateLimit';
+import { aalFromAccessToken, requiresAal2, shouldEnforceAal2 } from '@/lib/mfaPolicy';
 
 /**
  * Sign-in is mandatory: every API route calls this first.
@@ -29,7 +30,11 @@ function isRetryableAuthError(err: unknown): boolean {
   return false;
 }
 
-export async function requireUser(req: NextRequest): Promise<RequireUserResult> {
+export async function requireUser(
+  req: NextRequest,
+  options: { enforceAal2?: boolean } = {}
+): Promise<RequireUserResult> {
+  const enforceAal2 = options.enforceAal2 !== false;
   const { url, anonKey } = getPublicSupabaseConfig();
   const hasAuthHeader = req.headers.has('authorization');
 
@@ -62,8 +67,18 @@ export async function requireUser(req: NextRequest): Promise<RequireUserResult> 
       };
     }
 
-    const result = await checkSupabaseAccessToken(req.headers.get('authorization'), url, apiKey);
-    if (result.status === 'ok') return { ok: true, user: result.user };
+    const authorization = req.headers.get('authorization');
+    const result = await checkSupabaseAccessToken(authorization, url, apiKey);
+    if (result.status === 'ok') {
+      if (
+        enforceAal2 &&
+        shouldEnforceAal2(result.user.id, req.nextUrl.pathname) &&
+        requiresAal2(result.aal, result.hasVerifiedFactor)
+      ) {
+        return { ok: false, response: NextResponse.json({ ok: false, error: 'mfa-required' }, { status: 403, headers: { 'Cache-Control': 'private, no-store' } }) };
+      }
+      return { ok: true, user: result.user };
+    }
     if (result.status === 'unavailable') {
       return {
         ok: false,
@@ -130,6 +145,23 @@ export async function requireUser(req: NextRequest): Promise<RequireUserResult> 
         ok: false,
         response: NextResponse.json({ ok: false, error: 'unauthorized' }, { status: 401 }),
       };
+    }
+    if (enforceAal2 && shouldEnforceAal2(data.user.id, req.nextUrl.pathname)) {
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError) {
+        return {
+          ok: false,
+          response: applyCookies(NextResponse.json({ ok: false, error: 'auth-unavailable' }, { status: 503, headers: { 'Cache-Control': 'private, no-store' } })),
+        };
+      }
+      const hasVerifiedFactor = Array.isArray(data.user.factors) && data.user.factors.some((factor) => factor.status === 'verified');
+      const currentLevel = aalFromAccessToken(sessionData.session?.access_token);
+      if (requiresAal2(currentLevel, hasVerifiedFactor)) {
+        return {
+          ok: false,
+          response: applyCookies(NextResponse.json({ ok: false, error: 'mfa-required' }, { status: 403, headers: { 'Cache-Control': 'private, no-store' } })),
+        };
+      }
     }
     return {
       ok: true,

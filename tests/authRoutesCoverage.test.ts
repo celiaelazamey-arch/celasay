@@ -26,8 +26,14 @@ function mockRouteClient(auth: Record<string, unknown>, setHeader?: [string, str
     if (setHeader) res.headers.append(setHeader[0], setHeader[1]);
     return res;
   };
+  const mfa = {
+    getAuthenticatorAssuranceLevel: vi.fn(async () => ({ data: { currentLevel: 'aal1', nextLevel: 'aal1' }, error: null })),
+    listFactors: vi.fn(async () => ({ data: { all: [], totp: [] }, error: null })),
+    recoveryCodes: { getStatus: vi.fn(async () => ({ data: null, error: { code: 'mfa_recovery_codes_enroll_not_enabled' } })) },
+    ...((auth.mfa as Record<string, unknown> | undefined) ?? {}),
+  };
   vi.spyOn(supabaseServerAuth, 'createSupabaseRouteClient').mockReturnValue({
-    supabase: { auth } as unknown as ReturnType<
+    supabase: { auth: { ...auth, mfa } } as unknown as ReturnType<
       typeof supabaseServerAuth.createSupabaseRouteClient
     >['supabase'],
     applyCookies,
@@ -187,9 +193,10 @@ describe('requireUser cookie & rate-limit branches (fail-closed)', () => {
   it('returns verified user + applyCookies on valid cookie session', async () => {
     const { applyCookies } = mockRouteClient({
       getUser: vi.fn(async () => ({
-        data: { user: { id: 'u-123', email: 'owner@example.com' } },
+        data: { user: { id: 'u-123', email: 'owner@example.com', factors: [] } },
         error: null,
       })),
+      getSession: vi.fn(async () => ({ data: { session: { access_token: 'header.eyJhbGwiOiJhb2wxIn0.sig' } }, error: null })),
     });
     const res = await requireUser(
       new NextRequest('https://celasay.vercel.app/api/github', {

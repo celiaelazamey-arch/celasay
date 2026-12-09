@@ -6,6 +6,12 @@ export interface BrowserAuthUser {
   email?: string;
 }
 
+export interface CookieSignInResult {
+  user: BrowserAuthUser;
+  mfaRequired: boolean;
+  mfaFactorId: string | null;
+}
+
 export interface BrowserAuthSession {
   access_token: string;
   refresh_token: string;
@@ -50,6 +56,8 @@ export function scrubLegacyAuthStorage() {
 
 export async function fetchCookieAuthSession(): Promise<{
   user: BrowserAuthUser | null;
+  mfaRequired?: boolean;
+  mfaFactorId?: string | null;
   unavailable?: boolean;
   /** True only when the server says it has no auth configuration at all. */
   notConfigured?: boolean;
@@ -62,6 +70,8 @@ export async function fetchCookieAuthSession(): Promise<{
     ok?: boolean;
     user?: BrowserAuthUser | null;
     error?: string;
+    mfaRequired?: boolean;
+    mfaFactorId?: string | null;
   } | null;
   if (res.status === 503) {
     // A 503 without our JSON body is the platform's own outage page, not an
@@ -76,7 +86,11 @@ export async function fetchCookieAuthSession(): Promise<{
   if (!res.ok || !data?.user?.id) {
     return { user: null };
   }
-  return { user: { id: data.user.id, email: data.user.email } };
+  const user = { id: data.user.id, email: data.user.email };
+  if (data.mfaRequired === true && typeof data.mfaFactorId === 'string') {
+    return { user, mfaRequired: true, mfaFactorId: data.mfaFactorId };
+  }
+  return { user };
 }
 
 /**
@@ -95,7 +109,7 @@ export class AuthDisplayError extends Error {
 export async function signInWithEmailCookie(
   email: string,
   password: string
-): Promise<BrowserAuthUser> {
+): Promise<CookieSignInResult> {
   const res = await fetch('/api/auth/signin', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -105,6 +119,8 @@ export async function signInWithEmailCookie(
     ok?: boolean;
     user?: BrowserAuthUser;
     error?: string;
+    mfaRequired?: boolean;
+    mfaFactorId?: string | null;
   } | null;
   if (!res.ok || !data?.ok || !data.user?.id) {
     // الرمز القادم من الخادم آمن عمدًا (بلا نص مزوّد). التحويل إلى رسالة عرض
@@ -117,7 +133,11 @@ export async function signInWithEmailCookie(
     );
   }
   scrubLegacyAuthStorage();
-  return { id: data.user.id, email: data.user.email };
+  return {
+    user: { id: data.user.id, email: data.user.email },
+    mfaRequired: Boolean(data.mfaRequired),
+    mfaFactorId: typeof data.mfaFactorId === 'string' ? data.mfaFactorId : null,
+  };
 }
 
 export async function signUpWithEmailCookie(

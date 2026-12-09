@@ -434,8 +434,9 @@ describe('cookie auth helpers (/api/auth/*)', () => {
     );
     vi.stubGlobal('fetch', fetchMock);
     expect(await signInWithEmailCookie('x@example.com', 'secret123')).toEqual({
-      id: 'u-2',
-      email: 'x@example.com',
+      user: { id: 'u-2', email: 'x@example.com' },
+      mfaRequired: false,
+      mfaFactorId: null,
     });
     expect(removeItem).toHaveBeenCalledWith('celasay_auth_session_v1');
 
