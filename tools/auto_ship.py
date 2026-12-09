@@ -76,6 +76,9 @@ def scan_files(paths: Sequence[Path]) -> list[str]:
             findings.append(f"{rel.as_posix()}: environment file is not shippable")
             continue
         full = ROOT / rel
+        if full.is_symlink():
+            findings.append(f"{rel.as_posix()}: symlinked source is not shippable")
+            continue
         if not full.exists() or not full.is_file():
             continue
         try:
@@ -88,10 +91,11 @@ def scan_files(paths: Sequence[Path]) -> list[str]:
                 findings.append(f"{rel.as_posix()}: forbidden credential marker detected")
                 break
         if BLOB_URI.search(data):
-            # A blob URL is accepted only when its lifecycle is locally managed.
-            lowered = data.lower()
-            isolated = b"url.createobjecturl" in lowered and b"url.revokeobjecturl" in lowered
-            if not isolated:
+            # Require a lifecycle variable created and revoked by the same module.
+            source = data.decode("utf-8", errors="ignore")
+            created = set(re.findall(r"\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*URL\.createObjectURL\s*\(", source))
+            revoked = set(re.findall(r"\bURL\.revokeObjectURL\s*\(\s*([A-Za-z_$][\w$]*)\s*\)", source))
+            if not created.intersection(revoked):
                 findings.append(f"{rel.as_posix()}: unisolated blob URL detected")
     return findings
 

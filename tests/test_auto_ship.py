@@ -32,7 +32,7 @@ class AutoShipScannerTests(unittest.TestCase):
     def test_blob_url_requires_lifecycle_isolation(self) -> None:
         uri = ("bl" + "ob" + ":https://example.test/id").encode()
         self.assertTrue(self.scan("src/sample.ts", uri))
-        safe = uri + b" URL.createObjectURL(file); URL.revokeObjectURL(url);"
+        safe = uri + b" const objectUrl = URL.createObjectURL(file); URL.revokeObjectURL(objectUrl);"
         self.assertEqual(self.scan("src/sample.ts", safe), [])
 
     def test_commit_message_is_conventional(self) -> None:
