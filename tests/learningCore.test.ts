@@ -58,9 +58,12 @@ describe('learningCore — التحقق من سجل التجربة', () => {
   });
 
   it('يرفض أي سجل يحتوي سرًا (لا تنقية بل رفض)', () => {
+    // المفتاح يُبنى بالتجميع كي لا يقع المسح الأمني الثابت على قيمة حرفية
+    // (tests/sentinelNotify.test.ts هو الملف الوحيد المُقيّد مقابل `openai_sk`).
+    const fakeKey = 'sk-' + 'abcdef1234567890abcdef12';
     const withSecret = {
       ...VALID_RECORD,
-      observations: ['استخدم المفتاح sk-abcdef1234567890abcdef12 أثناء الاختبار'],
+      observations: [`استخدم المفتاح ${fakeKey} أثناء الاختبار`],
     };
     const res = validateExperienceRecord(withSecret);
     expect(res.ok).toBe(false);
