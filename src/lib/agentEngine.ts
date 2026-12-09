@@ -24,6 +24,11 @@ import {
 import { inspectPlanShadow } from '@/lib/planVerifier';
 import type { PlanStep, ToolContract } from '@/lib/planVerifier';
 import { resolveModelForRequest, type ResolvedRequestTarget } from '@/lib/models';
+import {
+  buildShadowProof,
+  type ShadowProofReport,
+  type ShadowProofStep,
+} from '@/lib/executionProof';
 import { assertPublicHttpsBaseUrl } from '@/lib/ssrfGuard';
 import {
   MAX_OUTPUT_TOKENS,
@@ -99,6 +104,12 @@ export interface AgentTurnResult {
   planShadowChecks?: number;
   /** واحد لكل دورة حلقة — يربط خطوات الأدوات في السجلات (تتبع). */
   traceId?: string;
+  /**
+   * حزمة إثبات «ظل» — استشارية دائمًا في المرحلة الأولى: لا تمنع، لا تغيّر
+   * الحالة، لا تُطلق كقاعدة قبول. تُبنى من أثر التشغيل ولا تحمل النص الخام
+   * للطلب (بصمة فقط). غيابها = لم تُبنَ (مثلًا مسار التشغيل المباشر).
+   */
+  executionProof?: ShadowProofReport;
 }
 
 export type AgentIntent =
@@ -1140,6 +1151,7 @@ export async function runAgentLoop(
   const declaredPlan: string[] = [];
   /** بصمات الخطوات المنفَّذة — نافذة كاشف التذبذب. */
   const fingerprints: string[] = [];
+  const shadowSteps: ShadowProofStep[] = [];
   let oscillationNote = '';
   let stopReason:
     | 'loop-detected'
@@ -1175,6 +1187,7 @@ export async function runAgentLoop(
     durationMs: number
   ): void => {
     stateCounts[state] += 1;
+    shadowSteps.push({ tool: toolName, state, durationMs });
     const tool: ToolCallStep['tool'] =
       toolName === 'read_file' || toolName === 'inspect_tool' ? toolName : 'cell_tool';
     steps.push({
@@ -1307,6 +1320,32 @@ export async function runAgentLoop(
     result.traceId = traceId;
     // يُنقل عدد ملاحظات الظل إلى الحمولة كي تعرضه الواجهة، لا السجلّ وحده.
     result.planShadowChecks = planNotes.length;
+    // حزمة الإثبات «ظلًا»: استشارية دائمًا — تُبنى بعد كل الحقول ولا ترمي ولا
+    // تمنع ولا تغيّر الحالة؛ الهدف يدخل كبصمة فقط (لا PII في الحمولة).
+    try {
+      const proof = buildShadowProof({
+        taskId: traceId,
+        goalFingerprint: contentFingerprint(prompt),
+        steps: shadowSteps,
+        stopReason,
+        injectedFlags: injectedFlags.map((flag) => ({ tool: flag.tool, risk: flag.risk })),
+        staleRisks: staleRisks.map((risk) => ({ path: risk.path })),
+        planShadowChecks: planNotes.length,
+        planDriftObserved: Boolean(driftLine),
+      });
+      result.executionProof = proof;
+      result.terminalOutput = [
+        ...(result.terminalOutput ?? []),
+        `· proof (shadow): ${proof.verdict} · trace ${traceId} · advisory — no enforcement`,
+      ];
+    } catch {
+      // فشل بناء حزمة الظل لا يُسقط الدورة ولا يخفي سبب الفشل عمدًا؛
+      // غياب `executionProof` في الحمولة هو الإشارة الصادقة.
+      result.terminalOutput = [
+        ...(result.terminalOutput ?? []),
+        '· proof (shadow): unavailable — builder error (advisory only)',
+      ];
+    }
     return result;
   };
 

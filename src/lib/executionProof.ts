@@ -17,13 +17,23 @@
  *    - غير ذلك ⇒ REVIEW — يُعرض للمالك، لا يُمنع ولا يُمرَّر صامتًا.
  * 3. `explainProofVerdict`: نص حكم حتمي للسجل — بلا نموذج لغوي.
  *
+ * 4. `buildShadowProof`: تكامل «ظل» من أثر تشغيل حقيقي — يولّد PASS/REVIEW/FAIL
+ *    ودرجات اليقين دون أن يمنع التنفيذ أو يغيّر الحالة أو يرمي. الهدف يُنقل
+ *    كبصمة فقط — لا يعبر أي PII إلى حمولة الرد.
+ *
  * الحدود: لا ينفّذ شيئًا، لا يقرأ العالم الخارجي، لا يخزّن، لا يرسل. صحة الحزمة
  * **تركيبي**: يربط الشروط بالأدلة المعلنة، لكنه لا يتأكد أن الأدلة المعلنة
- * صادقة — هذا اختصاص `verify_real` وCI وبوابة المالك. الطبقة خاملة: لا يستدعيها
- * أي مسار اليوم.
+ * صادقة — هذا اختصاص `verify_real` وCI وبوابة المالك. طبقة الظل تُستدعى من
+ * حلقة الوكيل فقط (لا من أي مسار سابق)، وأي فشل فيها يُلتقط ولا يُسقط الدورة.
  */
 
 import { SECRET_PATTERNS } from '@/lib/intentContract';
+import {
+  classifyClaim,
+  mayAssertAsFact,
+  worstOf,
+  type UncertaintyTag,
+} from '@/lib/uncertainty';
 
 export type ProofCriterionStatus = 'pass' | 'fail' | 'not-verified';
 
@@ -179,4 +189,127 @@ export function explainProofVerdict(validation: ExecutionProofValidation): strin
     return `FAIL — شروط رفض قاسية: ${issues.join('، ')}`;
   }
   return `REVIEW — لا PASS ولا FAIL: ${issues.length ? issues.join('، ') : 'تحتاج مراجعة مالك (مخاطر متبقية أو حالة غير مثبتة)'}`;
+}
+
+// ---------------------------------------------------------------------------
+// التكامل في وضع الظل — بناء حزمة إثبات من أثر تشغيل حقيقي (لا تنفذ شيئًا)
+// ---------------------------------------------------------------------------
+
+export interface ShadowProofStep {
+  /** اسم الأداة كما سُجّل — مرجع، ليس مخرَجًا. */
+  tool: string;
+  state?: 'ok' | 'repaired' | 'failed';
+  durationMs?: number;
+}
+
+export interface ShadowProofFlag {
+  tool: string;
+  risk: string;
+}
+
+export interface ShadowProofInput {
+  /** معرف التتبع — يصبح taskId في الحزمة. */
+  taskId: string;
+  /** بصمة الهدف (لا النص الخام أبدًا) — كي لا يعبر أي PII إلى حمولة الرد. */
+  goalFingerprint: string;
+  /** سجل المحاولات كما سُجّلت، بلا مخرجات. */
+  steps: ShadowProofStep[];
+  /** سبب التوقف القسری — `null` حين أنهى النموذج بإرادته «final». */
+  stopReason: string | null;
+  injectedFlags?: ShadowProofFlag[];
+  staleRisks?: { path: string }[];
+  planShadowChecks?: number;
+  planDriftObserved?: boolean;
+}
+
+export interface ShadowProofReport {
+  /** صريح دائمًا في المرحلة الأولى — لا إنفاذ، لا تغيير حالة. */
+  shadow: true;
+  traceId: string;
+  verdict: ProofVerdict;
+  issues: string[];
+  /** «لا نعرف النتيجة» — `true` عند أي توقف قسري. */
+  unknownOutcome: boolean;
+  /** مراجع فقط — الأدلة لا تُنسخ هنا. */
+  evidenceRefs: string[];
+  residualRisks: string[];
+  uncertainty: { worst: UncertaintyTag; mayAssertAsFact: boolean };
+  goalFingerprint: string;
+}
+
+/**
+ * يبني حزمة إثبات «ظلًا» من أثر التشغيل:
+ * - **لا يمنع، لا يغيّر الحالة، لا يرمي** — المستدعي يحيط بها بمحاولة/التقاط.
+ * - الهدف يُنقل كبصمة فقط؛ حمولة الرد لا تحمل النص الخام أبدًا.
+ * - `unknownOutcome = stopReason !== null` (توقف قسري): النتيجة غير معروفة ⇒ FAIL حتمي.
+ * - بلا توقف قسري ⇒ REVIEW دائمًا في المرحلة الأولى — نجاح أداة ≠ نجاح مهمة،
+ *   وPASS محجوز لمعايير قبول مثبتة بالأدلة (المرحلة الثانية بعد جمع القياس).
+ */
+export function buildShadowProof(input: ShadowProofInput): ShadowProofReport {
+  const steps = Array.isArray(input.steps) ? input.steps.slice(0, MAX_REFS) : [];
+  const taskId = (input.taskId || '').trim();
+  const goalFingerprint = (input.goalFingerprint || '').trim();
+
+  // مراجع خطوة — أدوات وحالات وزمن فقط؛ لا وسائط ولا مخرجات.
+  const evidenceRefs =
+    steps.length > 0
+      ? steps.map(
+          (step, index) =>
+            `loop:${index + 1}/${String(step.tool || 'unknown').slice(0, 40)}/${step.state ?? 'unknown'}`
+        )
+      : [`trace:${taskId || 'unknown'}`];
+
+  const residualRisks: string[] = [];
+  if (input.stopReason) residualRisks.push(`truncated-execution:${input.stopReason}`);
+  for (const flag of input.injectedFlags ?? []) {
+    residualRisks.push(`injection-flag:${String(flag.tool).slice(0, 40)}/${flag.risk}`);
+  }
+  for (const stale of input.staleRisks ?? []) {
+    residualRisks.push(`stale-state-write:${String(stale.path).slice(0, 120)}`);
+  }
+  if (input.planShadowChecks && input.planShadowChecks > 0) {
+    residualRisks.push(`plan-shadow-observations:${input.planShadowChecks}`);
+  }
+  if (input.planDriftObserved) residualRisks.push('plan-drift-observed');
+
+  const unknownOutcome = input.stopReason !== null;
+
+  // تُمرَّر الحزمة عبر نفس بوابات التحقق — لا مسار جانبي يهرب من الرفض.
+  const draft: ExecutionProof = {
+    taskId,
+    goal: `shadow:${goalFingerprint || 'unfingerprinted'}`,
+    planSteps: Math.max(1, steps.length),
+    toolResultsRefs: evidenceRefs,
+    acceptanceLinks: [
+      {
+        criterionId: 'run-completed-normally',
+        evidenceRefs,
+        // لا أداة واحدة تُرفع إلى «pass» — هذا بالضبط وهم النجاح المثبت.
+        status: 'not-verified',
+      },
+    ],
+    residualRisks,
+    unknownOutcome,
+  };
+  const validation = validateExecutionProof(draft);
+
+  // درجات اليقين: أثر التشغيل من نموذج ⇒ استنتاج لا قياس — إلا عند هدف لا يمكن
+  // قياسه أصلًا (لا خطوات). أي بصمة حقن ⇒ يحتاج إنسان.
+  const tags: UncertaintyTag[] =
+    steps.length > 0
+      ? steps.map(() => classifyClaim({ sourceType: 'model-output', ageDays: 0 }))
+      : ['unavailable'];
+  if ((input.injectedFlags ?? []).length > 0) tags.push('needs_human');
+
+  return {
+    shadow: true,
+    traceId: taskId,
+    verdict: validation.verdict,
+    issues: validation.issues,
+    unknownOutcome,
+    evidenceRefs,
+    residualRisks,
+    uncertainty: { worst: worstOf(tags), mayAssertAsFact: mayAssertAsFact(tags) },
+    goalFingerprint,
+  };
 }

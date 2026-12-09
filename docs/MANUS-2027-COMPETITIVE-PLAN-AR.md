@@ -74,7 +74,7 @@
 
 ## 4. بوابات «صفر أخطاء» التي تحكم أي تنفيذ لاحق
 
-1. كل ادعاء «تم» مشروط بتشغيل البواقات: `tsc` صفر · `eslint` صفر · `vitest` (1553 القائمة + الجديدة) · `build` 39/39 · `nation_builder --write` عند تغيّر خطوط src · `verify_real` بصمات 100% · `readiness Score --write` عند تغيّر العدادات.
+1. كل ادعاء «تم» مشروط بتشغيل البواقات: `tsc` صفر · `eslint` صفر · `vitest` (1570 القائمة + الجديدة) · `build` 39/39 · `nation_builder --write` عند تغيّر خطوط src · `verify_real` بصمات 100% · `readiness Score --write` عند تغيّر العدادات.
 2. NETWORK=DENY يبقى؛ أي اتصال خارجي جديد = بوابة موافقة مستقلة (`deployConsent` نمطًا).
 3. العلم الافتراضي OFF لأي قدرة حساسة (`PURGE_OPS_ENABLED` وأي علم جديد).
 4. لا دمج دون «ادمج» صريح من المالك — ولا مساس بـ`celasay-m63k` ولا deploys على celasay.pro دون متغيرات Vercel بيد المالك.
