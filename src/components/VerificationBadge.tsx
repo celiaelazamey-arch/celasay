@@ -18,9 +18,12 @@ import type { Language, OutputVerificationSummary } from '@/types/arena';
  */
 export default function VerificationBadge({
   verification,
+  planShadowChecks,
   lang,
 }: {
   verification: OutputVerificationSummary;
+  /** ملاحظات فحص الخطة في وضع الظل — 0 أو غير موجود = لا شيء يُعرض. */
+  planShadowChecks?: number;
   lang: Language;
 }) {
   const ar = lang === 'ar';
@@ -60,7 +63,26 @@ export default function VerificationBadge({
         : `${verification.externalAssetWarnings.length} file(s) calling an external asset (blocked by sandbox)`
     );
 
+  // ملاحظات الظل تُعرض كسطر مستقل لا تُدمج في عدّاد الفحص: خلطهما يجعل
+  // فشلًا حقيقيًا يبدو مثل ملاحظة استشارية.
+  const shadow =
+    typeof planShadowChecks === 'number' && planShadowChecks > 0 ? (
+      <span
+        data-testid="plan-shadow-badge"
+        title={
+          ar
+            ? 'ملاحظات من فحص الخطة؛ الحظر غير مفعّل (وضع ظل)'
+            : 'Notes from the plan check; blocking is not enabled (shadow mode)'
+        }
+        className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full font-semibold whitespace-nowrap bg-amber-500/15 text-amber-700 dark:text-amber-400"
+      >
+        {ar ? `${planShadowChecks} ملاحظة خطة` : `${planShadowChecks} plan note(s)`}
+      </span>
+    ) : null;
+
   return (
+    <span className="inline-flex items-center gap-1">
+      {shadow}
     <span
       data-testid="verification-badge"
       data-passed={passed ? 'true' : 'false'}
@@ -81,6 +103,7 @@ export default function VerificationBadge({
           ? `${problems.length} ملاحظة فحص`
           : `${problems.length} check issue(s)`}
       </span>
+    </span>
     </span>
   );
 }

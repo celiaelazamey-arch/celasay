@@ -304,3 +304,23 @@ describe('/api/agent — ذاكرة القرار عبر المسار', () => {
     for (const body of bodies) expect(body).not.toContain('القرار السابق في هذه الجلسة');
   });
 });
+
+describe('المحرك المدمج — وضع المجلس لا يسقط إلى ردّ عادي', () => {
+  it('runBuiltinAgent(mode=council) يعيد ثلاثة مقاعد وقرارًا موسومًا', async () => {
+    const { runBuiltinAgent } = await import('../src/lib/agentEngine');
+    const result = runBuiltinAgent('هل أبني تصدير ZIP؟', 'ar', 'council', 'auto', []);
+    expect(result.simulated).toBe(true);
+    expect(result.modelLabel).toContain('Council');
+    expect(result.content).toContain('قرار المجلس');
+    expect(result.content).toContain('من قالب موسوم: **3**');
+    expect((result.terminalOutput ?? []).join('\n')).toContain('template seat(s)');
+    expect(result.updatedFiles).toEqual([]);
+  });
+
+  it('يعمل بالإنجليزية أيضًا', async () => {
+    const { runBuiltinAgent } = await import('../src/lib/agentEngine');
+    const result = runBuiltinAgent('should I add ZIP export?', 'en', 'council', 'auto', []);
+    expect(result.content).toContain('Council decision');
+    expect(result.content).toContain('labelled template');
+  });
+});

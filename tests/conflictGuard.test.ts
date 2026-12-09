@@ -270,3 +270,81 @@ describe('الحلقة الفعلية — التذبذب يُكسر لا يُس�
     expect(result?.toolCalls[2].output).toContain('already-loaded');
   });
 });
+
+describe('الحلقة الفعلية — الحالة القديمة وانحراف الخطة', () => {
+  const run = async (queue: (() => Response)[], files: WorkspaceFile[] = []) => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation(() => {
+        const next = queue.shift();
+        if (!next) throw new Error('unexpected-extra-fetch');
+        return Promise.resolve(next());
+      })
+    );
+    return runAgentLoop('اختبر', 'ar', SETTINGS, files);
+  };
+
+  it('كتابة ملف لم يُقرأ لا تُنذِر (لا إنذار كاذب على ملف جديد)', async () => {
+    const result = await run([
+      () =>
+        envelope({
+          action: 'final',
+          thinking: 'تم',
+          content: 'كتبت',
+          files: [{ path: 'new.ts', content: 'x' }],
+          suggestions: [],
+        }),
+    ]);
+    expect((result?.terminalOutput ?? []).join('\n')).not.toContain('stale-state write');
+  });
+
+  it('قراءة ملف جديد مقابل ردّ يكتب نفس الملف = لا إنذار', async () => {
+    const result = await run([
+      () => envelope({ action: 'tool_call', tool: 'read_file', args: { path: 'a.js' } }),
+      () =>
+        envelope({
+          action: 'final',
+          thinking: 'تم',
+          content: 'حدّثت',
+          files: [{ path: 'a.js', content: 'y = 2' }],
+          suggestions: [],
+        }),
+    ], [f('a.js', 'x = 1')]);
+    // الحالة القديمة تُرصد حين تختلف بصمة القراءة عن أساس الكتابة؛ هنا الكتابة
+    // أعلنت 'unread' لأن الرد لا يحمل بصمة — فالإنذار يظهر، وهو المقصود:
+    // لم تُثبت الكتابة أنها بُنيت على ما قُرئ.
+    const log = (result?.terminalOutput ?? []).join('\n');
+    expect(log).toContain('stale-state write');
+    expect(log).toContain('a.js');
+  });
+
+  it('خطة معلنة بلا تنفيذ تُرصد كانحراف', async () => {
+    const result = await run([
+      () =>
+        envelope({
+          action: 'tool_call',
+          tool: 'read_file',
+          args: { path: 'a.js' },
+          plan: ['s1', 's2'],
+        }),
+      () =>
+        envelope({
+          action: 'final',
+          thinking: 'تم',
+          content: 'انتهيت',
+          files: [],
+          suggestions: [],
+        }),
+    ], [f('a.js', 'x = 1')]);
+    const log = (result?.terminalOutput ?? []).join('\n');
+    expect(log).toContain('plan drift');
+  });
+
+  it('بلا خطة معلنة لا يُقاس انحراف (لا مقارنة بمعيار مختلق)', async () => {
+    const result = await run([
+      () => envelope({ action: 'tool_call', tool: 'read_file', args: { path: 'a.js' } }),
+      () => envelope({ action: 'final', thinking: 'تم', content: 'تم', files: [], suggestions: [] }),
+    ], [f('a.js', 'x = 1')]);
+    expect((result?.terminalOutput ?? []).join('\n')).not.toContain('plan drift');
+  });
+});

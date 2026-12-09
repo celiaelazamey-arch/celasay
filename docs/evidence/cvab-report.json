@@ -98,7 +98,7 @@
       "tests/conflictGuard.test.ts",
       "tests/agentLoop.test.ts"
     ],
-    "passed": 94,
+    "passed": 100,
     "failed": 0,
     "ok": true
   }

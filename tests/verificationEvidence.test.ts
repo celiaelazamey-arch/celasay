@@ -111,3 +111,40 @@ describe('دليل الفحص المدفوع', () => {
     expect(raw).not.toMatch(/20\d\d-\d\d-\d\dT/);
   });
 });
+
+describe('شارة الظل — لا تختلط بالفحص', () => {
+  it('ملاحظات الخطة تظهر كشارة مستقلة', () => {
+    render(
+      React.createElement(VerificationBadge, {
+        verification: base,
+        planShadowChecks: 2,
+        lang: 'ar',
+      })
+    );
+    expect(screen.getByTestId('plan-shadow-badge')).toBeTruthy();
+    expect(screen.getByText('2 ملاحظة خطة')).toBeTruthy();
+  });
+
+  it('صفر ملاحظات = لا شارة ظل (لا «فحص نظيف» مختلق)', () => {
+    render(
+      React.createElement(VerificationBadge, { verification: base, planShadowChecks: 0, lang: 'ar' })
+    );
+    expect(screen.queryByTestId('plan-shadow-badge')).toBeNull();
+  });
+
+  it('غياب العدد = لا شارة ظل', () => {
+    render(React.createElement(VerificationBadge, { verification: base, lang: 'en' }));
+    expect(screen.queryByTestId('plan-shadow-badge')).toBeNull();
+  });
+
+  it('ملاحظات الظل لا تُغيّر حكم الفحص', () => {
+    render(
+      React.createElement(VerificationBadge, {
+        verification: base,
+        planShadowChecks: 5,
+        lang: 'en',
+      })
+    );
+    expect(screen.getByTestId('verification-badge').getAttribute('data-passed')).toBe('true');
+  });
+});
