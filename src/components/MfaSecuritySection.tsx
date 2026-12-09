@@ -11,6 +11,7 @@ interface MfaStatus {
   currentLevel: string | null;
   nextLevel: string | null;
   recoveryCodesAvailable: boolean;
+  recoveryCodesCapability?: 'supported' | 'unsupported' | 'unavailable';
   recoveryCodesRemaining: number | null;
 }
 interface Enrollment { factorId: string; qrCode: string; secret: string; uri: string }
@@ -52,7 +53,10 @@ export default function MfaSecuritySection({ lang }: { lang: Language }) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action, ...payload }),
     });
-    const data = (await response.json().catch(() => null)) as { ok?: boolean; error?: string; factorId?: string; qrCode?: string; secret?: string; uri?: string; codes?: string[] } | null;
+    const data = (await response.json().catch(() => null)) as {
+      ok?: boolean; error?: string; factorId?: string; qrCode?: string; secret?: string; uri?: string; codes?: string[];
+      disabled?: boolean; totpRemoved?: boolean; recoveryCodesRemoved?: boolean; recoveryCodesSupported?: boolean;
+    } | null;
     if (!response.ok || !data?.ok) throw new Error(data?.error || 'mfa-request-failed');
     return data;
   };
@@ -79,8 +83,11 @@ export default function MfaSecuritySection({ lang }: { lang: Language }) {
         const generated = await post('recovery-generate');
         setRecoveryCodes(generated.codes || []);
         setNotice(ar ? 'تم تفعيل المصادقة الثنائية. احفظ أكواد الاسترداد؛ لن تظهر مرة أخرى.' : 'Two-factor authentication is enabled. Save the recovery codes; they will not be shown again.');
-      } catch {
-        setNotice(ar ? 'تم تفعيل TOTP، لكن أكواد الاسترداد غير مفعّلة في إعدادات Supabase Auth.' : 'TOTP is enabled, but recovery codes are not enabled in Supabase Auth settings.');
+      } catch (cause) {
+        const unsupported = cause instanceof Error && cause.message === 'recovery-codes-unsupported';
+        setNotice(unsupported
+          ? (ar ? 'تم تفعيل TOTP، لكن خادم Supabase Auth لا يدعم أكواد الاسترداد.' : 'TOTP is enabled, but this Supabase Auth server does not support recovery codes.')
+          : (ar ? 'تم تفعيل TOTP، لكن تعذّر تأكيد إعداد أكواد الاسترداد.' : 'TOTP is enabled, but recovery-code setup could not be confirmed.'));
       }
       await refresh();
     } catch {
@@ -94,12 +101,37 @@ export default function MfaSecuritySection({ lang }: { lang: Language }) {
     if (!factorId) return;
     setBusy(true); setError(null); setNotice(null);
     try {
-      await post('disable', { factorId, code });
-      setCode(''); setRecoveryCodes([]);
-      setNotice(ar ? 'تم إيقاف المصادقة الثنائية وأكواد الاسترداد.' : 'Two-factor authentication and recovery codes are disabled.');
+      const result = await post('disable', { factorId, code });
+      setCode('');
+      if (result.disabled && result.totpRemoved && result.recoveryCodesRemoved) {
+        setRecoveryCodes([]);
+        setNotice(ar ? 'تم إيقاف TOTP وأكواد الاسترداد.' : 'TOTP and recovery codes are disabled.');
+      } else if (result.disabled && result.totpRemoved && result.recoveryCodesSupported === false) {
+        setRecoveryCodes([]);
+        setNotice(ar
+          ? 'تم إيقاف TOTP. ميزة أكواد الاسترداد غير مدعومة في خادم Supabase، لذلك لا يمكن تأكيد حذفها.'
+          : 'TOTP is disabled. Recovery codes are unsupported by this Supabase Auth server, so their removal could not be confirmed.');
+      } else if (result.totpRemoved === false && result.recoveryCodesRemoved === true) {
+        setNotice(ar
+          ? 'حُذفت أكواد الاسترداد، لكن TOTP ما زال مفعّلاً. أعد المحاولة لإزالة العامل.'
+          : 'Recovery codes were removed, but TOTP is still enabled. Retry to remove the factor.');
+      } else if (result.totpRemoved === false && result.recoveryCodesSupported === false) {
+        setNotice(ar
+          ? 'TOTP ما زال مفعّلاً. خادم Supabase لا يدعم API أكواد الاسترداد، لذلك تعذّر تأكيد حالة تلك الأكواد.'
+          : 'TOTP is still enabled. This Supabase Auth server does not support recovery codes, so their state could not be confirmed.');
+      } else {
+        setError(ar
+          ? 'تعذّر تأكيد حالة إيقاف MFA. حدّث الحالة قبل إعادة المحاولة.'
+          : 'Could not confirm the MFA removal state. Refresh status before retrying.');
+      }
       await refresh();
-    } catch {
-      setError(ar ? 'تعذّر الإيقاف. أدخل رمز TOTP صالحاً وحاول مجدداً.' : 'Could not disable MFA. Enter a valid TOTP code and try again.');
+    } catch (cause) {
+      const errorCode = cause instanceof Error ? cause.message : '';
+      setError(errorCode === 'recovery-codes-remove-failed'
+        ? (ar
+          ? 'تعذّر حذف أكواد الاسترداد؛ بقي TOTP مفعّلاً ولم يُزل أي عامل.'
+          : 'Recovery codes could not be removed; TOTP remains enabled and no factor was removed.')
+        : (ar ? 'تعذّر الإيقاف. تحقّق من رمز TOTP وحاول مجدداً.' : 'Could not disable MFA. Check the TOTP code and retry.'));
     } finally { setBusy(false); }
   };
 
@@ -110,8 +142,12 @@ export default function MfaSecuritySection({ lang }: { lang: Language }) {
       setRecoveryCodes(data.codes || []);
       setNotice(ar ? 'تم إصدار أكواد جديدة. الأكواد السابقة لم تعد صالحة.' : 'New codes issued. Previous recovery codes are no longer valid.');
       await refresh();
-    } catch {
-      setError(ar ? 'تعذّر إصدار الأكواد. سجّل الدخول مجدداً بمصادقة TOTP ثم أعد المحاولة.' : 'Could not issue codes. Sign in again with TOTP, then retry.');
+    } catch (cause) {
+      if (cause instanceof Error && cause.message === 'recovery-codes-unsupported') {
+        setNotice(ar ? 'خادم Supabase Auth لا يدعم أكواد الاسترداد؛ يظل TOTP متاحاً.' : 'This Supabase Auth server does not support recovery codes; TOTP remains available.');
+      } else {
+        setError(ar ? 'تعذّر إصدار الأكواد. سجّل الدخول مجدداً بمصادقة TOTP ثم أعد المحاولة.' : 'Could not issue codes. Sign in again with TOTP, then retry.');
+      }
     } finally { setBusy(false); }
   };
 
@@ -176,6 +212,13 @@ export default function MfaSecuritySection({ lang }: { lang: Language }) {
             <span className="inline-flex items-center gap-2 text-emerald-200"><Check className="h-4 w-4" />{ar ? `مفعّل · مستوى الجلسة ${status.currentLevel || 'غير معروف'}` : `Enabled · session ${status.currentLevel || 'unknown'}`}</span>
             <span className="text-zinc-400">{ar ? `أكواد استرداد متبقية: ${status.recoveryCodesRemaining ?? 'غير متاحة'}` : `Recovery codes left: ${status.recoveryCodesRemaining ?? 'unavailable'}`}</span>
           </div>
+          {!status.recoveryCodesAvailable && (
+            <p role="note" className="rounded-lg border border-amber-400/15 bg-amber-500/[.04] p-2.5 text-amber-200">
+              {status.recoveryCodesCapability === 'unsupported'
+                ? (ar ? 'ميزة أكواد الاسترداد غير مدعومة في خادم Supabase Auth هذا؛ يظل إعداد TOTP متاحاً.' : 'Recovery codes are unsupported by this Supabase Auth server; TOTP remains available.')
+                : (ar ? 'تعذّر التحقق من دعم أكواد الاسترداد الآن؛ يظل إعداد TOTP متاحاً.' : 'Recovery-code capability could not be checked right now; TOTP remains available.')}
+            </p>
+          )}
           {status.recoveryCodesAvailable && (
             <button type="button" disabled={busy} onClick={() => void regenerate()} className="inline-flex items-center gap-2 rounded-lg border border-white/10 px-3 py-2 text-zinc-300 hover:bg-white/[.04] disabled:opacity-50"><KeyRound className="h-3.5 w-3.5" />{ar ? 'إصدار أكواد استرداد جديدة' : 'Regenerate recovery codes'}</button>
           )}

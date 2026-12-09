@@ -39,6 +39,29 @@ function respond(ctx: Awaited<ReturnType<typeof context>>, body: Record<string, 
   return ctx.applyCookies(NextResponse.json({ ok: status < 400, ...body }, { status, headers: NO_STORE }));
 }
 
+function recoveryErrorDetails(error: unknown): { code: string; status: number | null; message: string } {
+  if (!error || typeof error !== 'object') return { code: '', status: null, message: String(error ?? '') };
+  const candidate = error as { code?: unknown; status?: unknown; message?: unknown };
+  return {
+    code: typeof candidate.code === 'string' ? candidate.code.toLowerCase() : '',
+    status: typeof candidate.status === 'number' ? candidate.status : null,
+    message: typeof candidate.message === 'string' ? candidate.message.toLowerCase() : '',
+  };
+}
+
+function isRecoveryFactorAbsent(error: unknown): boolean {
+  return recoveryErrorDetails(error).code === 'mfa_factor_not_found';
+}
+
+function isRecoveryUnsupported(error: unknown): boolean {
+  if (isRecoveryFactorAbsent(error)) return false;
+  if (error instanceof TypeError) return true;
+  const { code, status, message } = recoveryErrorDetails(error);
+  return status === 400 || status === 404 || status === 501 ||
+    /not[_ -]?enabled|unsupported|not[_ -]?supported/.test(code) ||
+    ((status === 400 || status === null) && /not enabled|unsupported|not supported|not available/.test(message));
+}
+
 function parseAction(value: unknown): value is MfaAction {
   return value === 'enroll' || value === 'verify' || value === 'recovery-verify' ||
     value === 'recovery-generate' || value === 'recovery-regenerate' ||
@@ -49,13 +72,24 @@ export async function GET(req: NextRequest) {
   const ctx = await context(req, 'status');
   if ('response' in ctx) return ctx.response;
   try {
-    const [{ data: factors, error: factorError }, { data: assurance, error: assuranceError }, recovery] = await Promise.all([
+    const [{ data: factors, error: factorError }, { data: assurance, error: assuranceError }] = await Promise.all([
       ctx.supabase.auth.mfa.listFactors(),
       ctx.supabase.auth.mfa.getAuthenticatorAssuranceLevel(),
-      ctx.supabase.auth.mfa.recoveryCodes.getStatus(),
     ]);
     if (factorError || assuranceError) {
       return respond(ctx, { error: 'auth-unavailable' }, 503);
+    }
+    let recoveryCodesCapability: 'supported' | 'unsupported' | 'unavailable' = 'supported';
+    let recoveryCodesRemaining: number | null = null;
+    try {
+      const recovery = await ctx.supabase.auth.mfa.recoveryCodes.getStatus();
+      if (recovery.error) {
+        if (isRecoveryUnsupported(recovery.error)) recoveryCodesCapability = 'unsupported';
+        else if (!isRecoveryFactorAbsent(recovery.error)) recoveryCodesCapability = 'unavailable';
+      }
+      recoveryCodesRemaining = recovery.data?.remaining ?? null;
+    } catch (error) {
+      recoveryCodesCapability = isRecoveryUnsupported(error) ? 'unsupported' : 'unavailable';
     }
     const totp = factors.totp.map((factor) => ({ id: factor.id, status: factor.status, friendlyName: factor.friendly_name ?? null }));
     return respond(ctx, {
@@ -63,8 +97,9 @@ export async function GET(req: NextRequest) {
       enabled: totp.some((factor) => factor.status === 'verified'),
       currentLevel: assurance.currentLevel,
       nextLevel: assurance.nextLevel,
-      recoveryCodesAvailable: !recovery.error,
-      recoveryCodesRemaining: recovery.data?.remaining ?? null,
+      recoveryCodesAvailable: recoveryCodesCapability === 'supported',
+      recoveryCodesCapability,
+      recoveryCodesRemaining,
     });
   } catch {
     return respond(ctx, { error: 'auth-unavailable' }, 503);
@@ -131,11 +166,21 @@ export async function POST(req: NextRequest) {
       const { data: assurance, error: assuranceError } = await ctx.supabase.auth.mfa.getAuthenticatorAssuranceLevel();
       if (assuranceError) return respond(ctx, { error: 'auth-unavailable' }, 503);
       if (assurance.currentLevel !== 'aal2') return respond(ctx, { error: 'mfa-required' }, 403);
-      const result = action === 'recovery-generate'
-        ? await ctx.supabase.auth.mfa.recoveryCodes.generate({ friendlyName: 'celasay recovery codes' })
-        : await ctx.supabase.auth.mfa.recoveryCodes.regenerate();
-      if (result.error) return respond(ctx, { error: 'recovery-codes-unavailable' }, 409);
-      return respond(ctx, { codes: result.data.codes, total: result.data.total });
+      try {
+        const result = action === 'recovery-generate'
+          ? await ctx.supabase.auth.mfa.recoveryCodes.generate({ friendlyName: 'celasay recovery codes' })
+          : await ctx.supabase.auth.mfa.recoveryCodes.regenerate();
+        if (result.error) {
+          return isRecoveryUnsupported(result.error)
+            ? respond(ctx, { error: 'recovery-codes-unsupported' }, 501)
+            : respond(ctx, { error: 'recovery-codes-unavailable' }, 409);
+        }
+        return respond(ctx, { codes: result.data.codes, total: result.data.total });
+      } catch (error) {
+        return isRecoveryUnsupported(error)
+          ? respond(ctx, { error: 'recovery-codes-unsupported' }, 501)
+          : respond(ctx, { error: 'recovery-codes-unavailable' }, 503);
+      }
     }
 
     if (action === 'disable') {
@@ -144,10 +189,48 @@ export async function POST(req: NextRequest) {
       }
       const verified = await ctx.supabase.auth.mfa.challengeAndVerify({ factorId: body.factorId, code: body.code });
       if (verified.error) return respond(ctx, { error: 'invalid-mfa-code' }, 401);
-      const { error } = await ctx.supabase.auth.mfa.unenroll({ factorId: body.factorId });
-      if (error) return respond(ctx, { error: 'mfa-disable-failed' }, 409);
-      const { error: recoveryError } = await ctx.supabase.auth.mfa.recoveryCodes.unenroll();
-      return respond(ctx, { disabled: true, recoveryCodesRemoved: !recoveryError });
+
+      // Remove recovery codes first. A transient failure must leave TOTP active;
+      // a server that does not support the experimental API is reported honestly.
+      let recoveryCodesRemoved = false;
+      let recoveryCodesSupported = true;
+      try {
+        const { error: recoveryError } = await ctx.supabase.auth.mfa.recoveryCodes.unenroll();
+        if (recoveryError) {
+          if (isRecoveryUnsupported(recoveryError)) recoveryCodesSupported = false;
+          else if (isRecoveryFactorAbsent(recoveryError)) recoveryCodesRemoved = true;
+          else return respond(ctx, { error: 'recovery-codes-remove-failed', disabled: false, totpRemoved: false, recoveryCodesRemoved: false }, 502);
+        } else {
+          recoveryCodesRemoved = true;
+        }
+      } catch (error) {
+        if (isRecoveryUnsupported(error)) recoveryCodesSupported = false;
+        else if (isRecoveryFactorAbsent(error)) recoveryCodesRemoved = true;
+        else return respond(ctx, { error: 'recovery-codes-remove-failed', disabled: false, totpRemoved: false, recoveryCodesRemoved: false }, 502);
+      }
+
+      let factorError: unknown = null;
+      try {
+        const result = await ctx.supabase.auth.mfa.unenroll({ factorId: body.factorId });
+        factorError = result.error;
+      } catch (error) {
+        factorError = error;
+      }
+      if (factorError) {
+        return respond(ctx, {
+          disabled: false,
+          totpRemoved: false,
+          recoveryCodesRemoved,
+          recoveryCodesSupported,
+          partial: recoveryCodesRemoved,
+        });
+      }
+      return respond(ctx, {
+        disabled: true,
+        totpRemoved: true,
+        recoveryCodesRemoved,
+        recoveryCodesSupported,
+      });
     }
 
     if (typeof body.factorId !== 'string' || body.factorId.length < 8) {
