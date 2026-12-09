@@ -48,19 +48,56 @@ let tasks = [
 
 function render() {
   const root = document.getElementById('colsRoot');
-  root.innerHTML = stages.map((st, idx) => {
+  root.replaceChildren();
+
+  stages.forEach((st, idx) => {
     const items = tasks.filter(t => t.stage === st.id);
-    return \`<div class="col">
-      <div class="col-head"><span>\${st.label}</span><span>\${items.length}</span></div>
-      \${items.map(t => \`<div class="card">
-        <strong>\${t.title}</strong>
-        <div class="foot">
-          <span class="prio">\${t.prio}</span>
-          \${idx < 2 ? \`<button class="move" onclick="advance(\${t.id})">نقل للمرحلة التالية ←</button>\` : '<span style="color:#34d399;font-size:.75rem">✓ منجز</span>'}
-        </div>
-      </div>\`).join('')}
-    </div>\`;
-  }).join('');
+    const col = document.createElement('div');
+    col.className = 'col';
+
+    const head = document.createElement('div');
+    head.className = 'col-head';
+    const label = document.createElement('span');
+    label.textContent = st.label;
+    const count = document.createElement('span');
+    count.textContent = String(items.length);
+    head.append(label, count);
+    col.append(head);
+
+    items.forEach(t => {
+      const card = document.createElement('div');
+      card.className = 'card';
+      const title = document.createElement('strong');
+      title.textContent = t.title;
+
+      const foot = document.createElement('div');
+      foot.className = 'foot';
+      const prio = document.createElement('span');
+      prio.className = 'prio';
+      prio.textContent = t.prio;
+      foot.append(prio);
+
+      if (idx < 2) {
+        const move = document.createElement('button');
+        move.className = 'move';
+        move.type = 'button';
+        move.textContent = 'نقل للمرحلة التالية ←';
+        move.addEventListener('click', () => advance(t.id));
+        foot.append(move);
+      } else {
+        const done = document.createElement('span');
+        done.style.color = '#34d399';
+        done.style.fontSize = '.75rem';
+        done.textContent = '✓ منجز';
+        foot.append(done);
+      }
+
+      card.append(title, foot);
+      col.append(card);
+    });
+
+    root.append(col);
+  });
 }
 
 window.advance = function(id) {
