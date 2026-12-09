@@ -146,6 +146,21 @@ function base64UrlToBytes(value: string): Uint8Array | null {
   }
 }
 
+function isEcdsaP256Key(
+  key: CryptoKey,
+  expectedType: 'private' | 'public',
+  requiredUsage: 'sign' | 'verify'
+): boolean {
+  const algorithm = key.algorithm;
+  return (
+    key.type === expectedType &&
+    key.usages.includes(requiredUsage) &&
+    algorithm.name === 'ECDSA' &&
+    'namedCurve' in algorithm &&
+    algorithm.namedCurve === 'P-256'
+  );
+}
+
 function exactStringRefs(value: unknown): string[] {
   if (!Array.isArray(value)) return [];
   return value.filter((item): item is string => typeof item === 'string');
@@ -223,6 +238,9 @@ export async function signEvidenceProvenance(
   options: { keyId: string; privateKey: CryptoKey }
 ): Promise<EvidenceProvenanceAttestation> {
   if (!KEY_ID_PATTERN.test(options.keyId)) throw new Error('provenance-key-id-invalid');
+  if (!isEcdsaP256Key(options.privateKey, 'private', 'sign')) {
+    throw new Error('provenance-signing-key-must-be-ecdsa-p256');
+  }
   const body = await buildAttestationBody(subject, options.keyId);
   const signature = await crypto.subtle.sign(
     { name: 'ECDSA', hash: 'SHA-256' },
@@ -305,6 +323,16 @@ export async function verifyEvidenceProvenance(
       attestorKeyRefFingerprint,
       signatureVerified: false,
       sourceAuthorized: false,
+      ...(review ? { review } : {}),
+    };
+  }
+  if (!isEcdsaP256Key(trusted.publicKey, 'public', 'verify')) {
+    return {
+      status: 'invalid',
+      sourceFingerprint,
+      attestorKeyRefFingerprint,
+      signatureVerified: false,
+      sourceAuthorized: true,
       ...(review ? { review } : {}),
     };
   }

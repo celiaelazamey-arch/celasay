@@ -122,6 +122,24 @@ function evaluate(
   });
 }
 
+function canonicalizeForSignature(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(canonicalizeForSignature);
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(
+      Object.entries(value as Record<string, unknown>)
+        .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+        .map(([key, nested]) => [key, canonicalizeForSignature(nested)])
+    );
+  }
+  return value;
+}
+
+function signatureBytesToBase64Url(value: ArrayBuffer): string {
+  let binary = '';
+  for (const byte of new Uint8Array(value)) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/u, '');
+}
+
 describe('Evidence & Decision Gate v1 — Claim → Evidence → Verdict', () => {
   it('يمنح PROVEN فقط لدليل قوي حديث سليم ومتحقق', async () => {
     const item = await evidence();
@@ -297,6 +315,85 @@ describe('Evidence & Decision Gate v1 — Claim → Evidence → Verdict', () =>
       expect(forgedHumanReport.verdict).toBe('UNPROVEN');
       expect(forgedHumanReport.claims[0].reasonCodes).toContain(forgery.issue);
     }
+  });
+
+  it('يرفض P-384 في مرحلتي التوقيع والتحقق عندما تعلن الخوارزمية P-256', async () => {
+    const signed = await evidence();
+    const p384KeyPair = (await crypto.subtle.generateKey(
+      { name: 'ECDSA', namedCurve: 'P-384' },
+      true,
+      ['sign', 'verify']
+    )) as CryptoKeyPair;
+
+    await expect(
+      signEvidenceProvenance(signed, {
+        keyId: 'p384-must-be-rejected',
+        privateKey: p384KeyPair.privateKey,
+      })
+    ).rejects.toThrow('provenance-signing-key-must-be-ecdsa-p256');
+
+    const trustedAttestation = signed.provenance.attestation;
+    if (!trustedAttestation) throw new Error('missing trusted test attestation');
+    const attestationBody: Record<string, unknown> = { ...trustedAttestation };
+    delete attestationBody.signature;
+    const canonicalBody = new TextEncoder().encode(
+      JSON.stringify(canonicalizeForSignature(attestationBody))
+    );
+    const p384Signature = await crypto.subtle.sign(
+      { name: 'ECDSA', hash: 'SHA-256' },
+      p384KeyPair.privateKey,
+      canonicalBody
+    );
+    expect(
+      await crypto.subtle.verify(
+        { name: 'ECDSA', hash: 'SHA-256' },
+        p384KeyPair.publicKey,
+        p384Signature,
+        canonicalBody
+      )
+    ).toBe(true);
+
+    const trustedPolicy = trustedProvenanceKeys.get(PROVENANCE_KEY_ID);
+    if (!trustedPolicy) throw new Error('missing trusted provenance policy');
+    const p384TrustedKeys = new Map<string, TrustedEvidenceProvenanceKey>([
+      [
+        PROVENANCE_KEY_ID,
+        {
+          ...trustedPolicy,
+          publicKey: p384KeyPair.publicKey,
+        },
+      ],
+    ]);
+    const p384Evidence: EvidenceInput = {
+      ...signed,
+      provenance: {
+        ...signed.provenance,
+        attestation: {
+          ...trustedAttestation,
+          signature: signatureBytesToBase64Url(p384Signature),
+        },
+      },
+    };
+    const report = await evaluateEvidenceDecision(CONTRACT, [p384Evidence], {
+      nowMs: NOW,
+      trustedProvenanceKeys: p384TrustedKeys,
+    });
+
+    expect(report.verdict).toBe('UNPROVEN');
+    expect(report.evidence[0]).toMatchObject({
+      strong: false,
+      provenance: {
+        attestation: {
+          status: 'invalid',
+          signatureVerified: false,
+          sourceAuthorized: true,
+        },
+      },
+    });
+    expect(report.issues).toContainEqual({
+      code: 'EVIDENCE_PROVENANCE_INVALID',
+      evidenceId: 'evidence-report-check',
+    });
   });
 
   it.each([
