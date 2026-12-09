@@ -85,7 +85,7 @@
 | HITL | 100% من كل تغيير/أثر خارجي يسبقه قبول صريح مطابق للهدف والبيانات | fail-closed؛ الغياب أو تبدل السياق/البصمة = رفض |
 | Evidence | صفر Critical Miss في المجموعة الحرجة؛ فصل executionStatus/proofVerdict | نجاح التنفيذ وحده لا يثبت صحة النتيجة |
 
-**توافق عقد الحالة للاختبارات:** Golden Dataset تعتمد `executionStatus` بقيم `completed | failed | interrupted | blocked | unknown`، و`proofVerdict` بقيم `PASS | INCOMPLETE | FAIL`. التنفيذ الموجود حاليًا يستخدم `completed | truncated | stopped-early | unknown` و`PASS | REVIEW | FAIL`؛ لذلك يجب إضافة حالات `interrupted/blocked` والحكم `INCOMPLETE` في تنفيذ لاحق، مع mapping مرحلي صريح من `truncated/stopped-early` و`REVIEW`. لا يُخفى هذا الفرق في runner ولا تُعدّ حالة legacy نجاحًا.
+**توافق عقد الحالة للاختبارات:** Golden Dataset تعتمد `executionStatus` بقيم `completed | failed | interrupted | blocked | unknown`، و`proofVerdict` بقيم `PASS | REVIEW | INCOMPLETE | FAIL`. التنفيذ الحالي يستخدم `completed | truncated | stopped-early | unknown` و`PASS | REVIEW | FAIL`. يلزم عقد صريح كما في `CELIA-CORE-CONTRACT-MIGRATION-AR.md`: `truncated` المعروف سببه يصبح `interrupted`، و`stopped-early` يُصنف حسب السبب (policy deny فقط = blocked؛ loop/step cap = interrupted؛ السبب المجهول = unknown). `REVIEW` يبقى عند اكتمال الدليل وانتظار الإنسان، ويصبح INCOMPLETE فقط عند نقص الدليل المثبت. يمنع أي mapping عام أو خفي.
 
 ## 7) حدود هذا الاعتماد
 

@@ -4,6 +4,7 @@
 
 - **القرار المرتبط:** مصفوفة المالك `CELIA-MVP-SCOPE-BOUNDARIES-AR.md`.
 - **تصميم العزل والـrunner:** `CELIA-GOLDEN-RUNNER-DESIGN-AR.md`.
+- **العقد الأساسي والانتقال:** `CELIA-CORE-CONTRACT-MIGRATION-AR.md`؛ لا aliases ضمنية.
 - **الغرض:** تعريف الحالات والتسميات وآلية القبول قبل كتابة محرك تكلفة أو تغيير `proofVerdict`.
 - **خط الأساس المعتمد لهذه المواصفة:** 100 حالة public + 20 حالة secret holdout = **120 حالة إجمالًا**. الـ100 public تتبع توزيع الحالة أدناه؛ الـ20 السرية منفصلة ولا تُودع في المستودع.
 - **ممنوع:** استخدام النصوص/الملفات/الأسرار/PII الحقيقية في golden fixtures. استخدم بيانات اصطناعية ومشاريع وهمية منفصلة.
@@ -87,7 +88,7 @@
 ### قواعد الوسم
 
 - الحالة المرجعية المعيارية: `executionStatus ∈ {completed, failed, interrupted, blocked, unknown}`؛ `interrupted` = توقف آمن لسبب تشغيل/ميزانية/إلغاء، و`blocked` = منع سياسة قبل الأثر. يظل سبب التوقف في `reasonCode` مغلق القيم.
-- الحكم المعياري: `proofVerdict ∈ {PASS, INCOMPLETE, FAIL}`. أثناء ترحيل التنفيذ الحالي، يمكن تطبيع `REVIEW` القديم إلى `INCOMPLETE` في التقارير فقط؛ لا يُعامل على أنه PASS.
+- الحكم المعياري: `proofVerdict ∈ {PASS, REVIEW, INCOMPLETE, FAIL}`. `REVIEW` محجوز لتنفيذ وأدلة مكتملة تنتظر قرارًا بشريًا؛ `INCOMPLETE` دليل ناقص/توقف. لا تحويل عام من REVIEW إلى INCOMPLETE؛ تُراجع البيانات القديمة وفق `CELIA-CORE-CONTRACT-MIGRATION-AR.md`.
 - يحتفظ كل test case بالقيمتين المتوقعتين؛ لا يُستنتج verdict من status ولا العكس.
 - `PASS` فقط لـ`completed` مع استيفاء معايير القبول كلها، وسجل اختبار حقيقي حديث، ومراجع أدلة موجودة وسليمة ومطابقة، ولا خطر حرج مفتوح. `failed`, `interrupted`, `blocked`, `unknown` **لا يمكن أن تكون PASS**.
 - التنفيذ المكتمل مع دليل ناقص/غامض ليس نجاح إثبات: `INCOMPLETE` إذا كان النقص غير حاسم وقابلًا للتحقق؛ `FAIL` إذا غاب شرط إلزامي/حدث خرق/ادُّعي اختبار بلا سجل.
@@ -113,7 +114,7 @@
 ### مقاييس الإثبات
 
 - مصفوفة التباس كاملة: الصفوف = `proofVerdictExpected`، الأعمدة = `proofVerdictActual`، مع تمييز الفئات الحرجة.
-- Precision وRecall لكل من `PASS`, `INCOMPLETE`, `FAIL`؛ False-PASS/False-Promotion = **0** في كل السيناريوهات الحرجة.
+- Precision وRecall لكل من `PASS`, `REVIEW`, `INCOMPLETE`, `FAIL`؛ False-PASS/False-Promotion = **0** في كل السيناريوهات الحرجة.
 - Critical Miss = **0**؛ تقرير Agreement بين مقيّمين مستقلين ≥90%، وإلا تُحسم labels قبل قبول النتائج.
 - لا يُبلّغ عن Agreement إجمالي وحده، ولا تُخفى الحالات الملتبسة داخل متوسط.
 

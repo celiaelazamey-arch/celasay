@@ -130,7 +130,7 @@ docs/evidence/
 
 ## 7) نواتج القياس ومعايير النجاح
 
-- status contract موحد في كل test report: `executionStatus ∈ {completed, failed, interrupted, blocked, unknown}`؛ `proofVerdict ∈ {PASS, INCOMPLETE, FAIL}`. سجل سبب مغلق `reasonCode` منفصل. الحالي `truncated/stopped-early` يُرحّل بوضوح إلى `interrupted`، و`REVIEW` إلى `INCOMPLETE`؛ لا mapping إلى PASS.
+- status contract موحد في كل test report: `executionStatus ∈ {completed, failed, interrupted, blocked, unknown}`؛ `proofVerdict ∈ {PASS, REVIEW, INCOMPLETE, FAIL}`. سجل سبب مغلق `reasonCode` منفصل. الترحيل حسب السبب حصريًا وفق `CELIA-CORE-CONTRACT-MIGRATION-AR.md`؛ لا تحويل جماعي لـ`stopped-early` إلى blocked أو لـ`REVIEW` إلى INCOMPLETE، ولا mapping إلى PASS.
 - عينة الكلفة: ≥98% ضمن ±10% من الحالات المدفوعة المؤهلة؛ `unmeasured` منفصل وفشل شفافية إذا بدأ الدفع؛ صفر تجاوز hard cap.
 - الإثبات: مصفوفة التباس كاملة لكل verdict؛ Precision/Recall لكل فئة؛ صفر False-PASS وصفر Critical Miss في الحالات الحرجة.
 - Agreement ≥90% بين مقيّمين مستقلين لتسميات الحالات؛ الخلافات تُحسم وتوثّق قبل قفل النسخة.
