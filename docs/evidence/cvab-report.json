@@ -83,6 +83,22 @@
       "pass": true
     },
     {
+      "id": "CVAB-UI-01",
+      "category": "observability",
+      "claim": "إنذار الحلقة يمتد من runAgentLoop إلى شارة معروضة في الواجهة (لا يبقى في تبويب المحطة)",
+      "test": "tests/loopGuardBadges.test.tsx",
+      "evidencePresent": true,
+      "pass": true
+    },
+    {
+      "id": "CVAB-UI-02",
+      "category": "observability",
+      "claim": "صفحة الأدلة تعرض أرقامًا مقروءة من ملفات الدليل، والنطاق المعلن ظاهر",
+      "test": "tests/systemPage.test.tsx",
+      "evidencePresent": true,
+      "pass": true
+    },
+    {
       "id": "CVAB-EFF-01",
       "category": "efficiency",
       "claim": "التحميل الكسول يقلّل حجم تعليمات النظام مقابل تحميل كل المخططات",
@@ -92,8 +108,8 @@
     }
   ],
   "totals": {
-    "cases": 11,
-    "passed": 11,
+    "cases": 13,
+    "passed": 13,
     "failed": 0,
     "plannedExpansion": 100
   },
@@ -104,6 +120,7 @@
     "memory": 1,
     "recovery": 1,
     "conflict": 4,
+    "observability": 2,
     "efficiency": 1
   },
   "testRun": {
@@ -112,9 +129,11 @@
       "tests/toolGuard.test.ts",
       "tests/councilRoute.test.ts",
       "tests/conflictGuard.test.ts",
+      "tests/loopGuardBadges.test.tsx",
+      "tests/systemPage.test.tsx",
       "tests/agentLoop.test.ts"
     ],
-    "passed": 107,
+    "passed": 130,
     "failed": 0,
     "ok": true
   }

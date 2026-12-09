@@ -30,6 +30,7 @@ import {
 } from '@/types/arena';
 import CouncilPanel from '@/components/CouncilPanel';
 import VerificationBadge from '@/components/VerificationBadge';
+import LoopGuardBadges from '@/components/LoopGuardBadges';
 import { SELECTABLE_MODELS, UI_STRINGS } from '@/data/arenaData';
 import { sanitizeWorkspacePath } from '@/lib/workspace';
 
@@ -447,6 +448,9 @@ export default function AgentChatPanel({
                           planShadowChecks={msg.planShadowChecks}
                           lang={lang}
                         />
+                      )}
+                      {msg.guardLines && msg.guardLines.length > 0 && (
+                        <LoopGuardBadges lines={msg.guardLines} lang={lang} />
                       )}
                     </div>
 

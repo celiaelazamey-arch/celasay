@@ -1,0 +1,74 @@
+// @vitest-environment node
+import { describe, it, expect } from 'vitest';
+import { existsSync, readFileSync } from 'node:fs';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import SystemPage from '../src/app/system/page';
+
+/**
+ * صفحة الأدلة: الرقم يُقرأ من الملف، والغياب يُعلَن.
+ *
+ * الخطر الحقيقي هنا ليس عطلًا بل **كذبًا صامتًا**: صفحة تعرض «11/11» بينما
+ * الملف يقول غير ذلك، أو تعرض «0» لأن الملف غاب. كلاهما يُقاس أدناه.
+ */
+
+const CVAB = 'docs/evidence/cvab-report.json';
+const VERIFY = 'docs/evidence/output-verification.json';
+
+describe('/system — أرقام من الملفات لا من النص', () => {
+  it('تُصيَّر بلا انفجار وتحمل العنوان', () => {
+    const html = renderToStaticMarkup(createElement(SystemPage));
+    expect(html).toContain('حالة الحراس');
+    expect(html).toContain('docs/evidence/cvab-report.json');
+  });
+
+  it('عدد CVAB المعروض يطابق ملف الدليل فعلًا', () => {
+    const raw = JSON.parse(readFileSync(CVAB, 'utf8')) as {
+      cases: { pass: boolean }[];
+    };
+    const passed = raw.cases.filter((c) => c.pass).length;
+    const html = renderToStaticMarkup(createElement(SystemPage));
+    expect(html).toContain(`${passed} / ${raw.cases.length} حالة`);
+    expect(html).not.toContain('ملف الدليل غائب');
+  });
+
+  it('ملفات الأدلة المذكورة موجودة في الشجرة', () => {
+    // الصفحة تذكر مصدرها؛ لو حُذف الملف لصارت الإحالة كاذبة.
+    expect(existsSync(CVAB)).toBe(true);
+    expect(existsSync(VERIFY)).toBe(true);
+    expect(existsSync('docs/evidence/agent-eval.json')).toBe(true);
+  });
+
+  it('النطاق المعلن يُعرض — لا تُخفى حدود المعيار', () => {
+    const raw = JSON.parse(readFileSync(CVAB, 'utf8')) as { scope?: string };
+    const html = renderToStaticMarkup(createElement(SystemPage));
+    expect(raw.scope).toBeTruthy();
+    expect(html).toContain('نطاق مُعلن');
+  });
+
+  it('الحدود المكتوبة للحراس معروضة في الصفحة', () => {
+    const html = renderToStaticMarkup(createElement(SystemPage));
+    expect(html).toContain('الكشف داخل الدورة الواحدة فقط');
+    expect(html).toContain('تفترض صدق الإعلان');
+  });
+
+  it('دليل الفحص يعرض «نجح/فشل» من الحقول الحقيقية لا تخمينًا', () => {
+    // الحقل في الملف `passed` لا `count`؛ صفحة تقرأ اسمًا خاطئًا تعرض «موجود»
+    // بدل رقم — وهو نوع الكذب الصامت نفسه الذي تُوجد الصفحة لمنعه.
+    const raw = JSON.parse(readFileSync(VERIFY, 'utf8')) as { passed: number; failed: number };
+    const html = renderToStaticMarkup(createElement(SystemPage));
+    expect(html).toContain(`${raw.passed} نجح · ${raw.failed} فشل`);
+  });
+
+  it('الأمر المُنفَّذ معروض — الدليل قابل لإعادة التشغيل', () => {
+    const raw = JSON.parse(readFileSync(VERIFY, 'utf8')) as { command?: string };
+    const html = renderToStaticMarkup(createElement(SystemPage));
+    expect(raw.command).toBeTruthy();
+    expect(html).toContain('الأمر المُنفَّذ');
+  });
+
+  it('صياغة «صفر انحدار مكتشَف» لا «صفر خطأ»', () => {
+    const html = renderToStaticMarkup(createElement(SystemPage));
+    expect(html).toContain('صفر انحدار مكتشَف');
+  });
+});
