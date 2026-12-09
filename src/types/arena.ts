@@ -1,3 +1,4 @@
+import type { EvidenceDecisionReport } from '@/lib/evidenceDecision';
 import type { IntentPlanAlignmentReport } from '@/lib/intentPlanAlignment';
 
 export type Language = 'ar' | 'en';
@@ -131,6 +132,8 @@ export interface ChatMessage {
   planShadowChecks?: number;
   /** تقرير ربط النية بالخطة — ظل استشاري لا يغيّر التنفيذ. */
   intentAlignment?: IntentPlanAlignmentReport;
+  /** قرار الأدلة لكل شرط قبول — ظل استشاري لا يغيّر التنفيذ. */
+  evidenceDecision?: EvidenceDecisionReport;
   /**
    * أسطر الحراس الخاصة بهذه الرسالة (`⚠ …`) — لا السجل الكامل للجلسة.
    * تُخزَّن مع الرسالة كي تُعرض عندها بدل أن تُدفن في تبويب المحطة.

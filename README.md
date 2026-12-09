@@ -34,7 +34,7 @@ Stack: **Next.js 16.5 (Turbopack) · React 19.3 · TypeScript 6.0 (strict) · Ta
 
 | | Signal | Measured | Evidence |
 |---|---|---|---|
-| ✅ | اختبارات معلنة (ثابتة بلا حلقات) | 1487 / 250 | `125 ملفات في tests/` |
+| ✅ | اختبارات معلنة (ثابتة بلا حلقات) | 1495 / 250 | `126 ملفات في tests/` |
 | ✅ | مسارات API محمية بـ requireUser | 100% | `30/30 مسار (+6 سطح مصادقة مستثنى صراحةً)` |
 | ✅ | بوابات CI مفعّلة | 11 / 11 | `.github/workflows/ci.yml` |
 | ✅ | actions مثبّتة بـ SHA | 100% | `17/17 مرجع في 7 ملف` |
@@ -201,11 +201,11 @@ npm run build        # بناء إنتاجي (Next 16 Turbopack)
 npm run start        # تشغيل البناء الإنتاجي
 npm run lint         # ESLint 10 flat config + قواعد React 19
 npm run typecheck    # tsc --noEmit (TypeScript 6.0)
-npm test             # Vitest 5.1 — 1487 اختباراً في 125 ملفاً (تشمل PGlite لترحيلات Postgres والـ RPC الذرية)
+npm test             # Vitest 5.1 — 1495 اختباراً في 126 ملفاً (تشمل PGlite لترحيلات Postgres والـ RPC الذرية)
                      # الحالات المنفَّذة فعلياً تُقرأ من npm test لأن `.each` يُعدّ كل حالة على حدة
                      # الرقمان ليسا تناقضاً: الأول عدد التصريحات الثابتة في الشجرة
                      # (`it(`/`test(` بلا حلقات) ويقرأه tools/readinessScore.mjs،
-                     # والثاني ما تطبعه Vitest. الفرق 146 حالة من `it.each` وغيرها.
+                     # والثاني ما تطبعه Vitest. الفرق 150 حالة من `it.each` وغيرها.
                      # لا يُستبدل أحدهما بالآخر: نقل الرقم المنفَّذ في خانة المصرَّح
                      # يجعل الحارس يمرّ برقم لا يقيسه هو.
 npm run test:coverage # تغطية Vitest (v8) بعتبات حاجبة صريحة: statements 78 · branches 65 · functions 69 · lines 80
@@ -224,7 +224,7 @@ node tools/distributedRateLimitProbe.mjs --url https://celasay.vercel.app \
 ```
 
 **CI** (`.github/workflows/ci.yml`):
-- مهمة `verify` على مصفوفة **Node 24 و26**: `npm ci` → `npm audit --audit-level=high` (حالياً **0 ثغرات**) → lint → typecheck → 1633 اختباراً (وعتبات تغطية) → مسح بايثون الثابت + `unittest` → حارس تكرار تقرير جولة Manus → بناء إنتاجي بدون تمرير مفاتيح LLM لعملية البناء.
+- مهمة `verify` على مصفوفة **Node 24 و26**: `npm ci` → `npm audit --audit-level=high` (حالياً **0 ثغرات**) → lint → typecheck → 1645 اختباراً (وعتبات تغطية) → مسح بايثون الثابت + `unittest` → حارس تكرار تقرير جولة Manus → بناء إنتاجي بدون تمرير مفاتيح LLM لعملية البناء.
 - مهمة `e2e` على Node 24: تثبيت Chromium وتشغيل اختبارات Playwright.
 
 ---

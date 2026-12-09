@@ -1,0 +1,454 @@
+import { sha256Hex } from '@/lib/executionProof';
+import {
+  SECRET_PATTERNS,
+  validateIntentContract,
+  type IntentContract,
+} from '@/lib/intentContract';
+import {
+  STALE_AFTER_DAYS,
+  classifyClaim,
+  type ClaimSourceType,
+  type UncertaintyTag,
+} from '@/lib/uncertainty';
+
+/**
+ * Evidence & Decision Gate v1.
+ *
+ * A pure Shadow/Advisory decision layer over Intent Contract acceptance claims.
+ * It verifies evidence integrity, provenance strength, freshness, verification
+ * status, and contradiction before a claim can receive PROVEN. It never runs a
+ * verifier, invokes a tool, changes permissions, mutates a plan, or blocks.
+ */
+
+export const EVIDENCE_DECISION_SCHEMA_VERSION = 1 as const;
+const MAX_EVIDENCE = 100;
+const ID_PATTERN = /^[A-Za-z0-9_.:-]{1,100}$/;
+const SHA256_PATTERN = /^[a-f0-9]{64}$/;
+const DAY_MS = 86_400_000;
+const FUTURE_TOLERANCE_MS = 5 * 60_000;
+
+export type EvidenceRelation = 'supports' | 'contradicts' | 'neutral';
+export type EvidenceVerificationMethod =
+  | 'deterministic-check'
+  | 'tool-outcome'
+  | 'signed-record'
+  | 'human-review'
+  | 'declared-only';
+export type EvidenceVerificationStatus = 'passed' | 'failed' | 'not-run';
+
+/** Internal evaluator input. `content` and `sourceId` never leave the report. */
+export interface EvidenceInput {
+  evidenceId: string;
+  claimRefs: string[];
+  content: string;
+  declaredSha256?: string;
+  capturedAtMs?: number;
+  provenance: {
+    sourceType: ClaimSourceType;
+    sourceId: string;
+  };
+  verification: {
+    method: EvidenceVerificationMethod;
+    status: EvidenceVerificationStatus;
+  };
+  relation: EvidenceRelation;
+}
+
+export type EvidenceIntegrity = 'valid' | 'tampered' | 'missing';
+export type EvidenceFreshness = 'fresh' | 'stale' | 'unknown' | 'invalid';
+export type ClaimDecisionVerdict = 'PROVEN' | 'UNPROVEN';
+export type EvidenceDecisionVerdict = 'PROVEN' | 'UNPROVEN';
+
+export type EvidenceDecisionIssueCode =
+  | 'CONTRACT_INVALID'
+  | 'AMBIGUOUS_GOAL'
+  | 'CONFLICTING_REQUIREMENTS'
+  | 'CLAIM_EVIDENCE_MISSING'
+  | 'EVIDENCE_REFERENCE_UNKNOWN'
+  | 'EVIDENCE_INTEGRITY_MISSING'
+  | 'EVIDENCE_TAMPERED'
+  | 'EVIDENCE_STALE'
+  | 'EVIDENCE_TIME_UNKNOWN'
+  | 'EVIDENCE_TIME_INVALID'
+  | 'EVIDENCE_VERIFICATION_FAILED'
+  | 'EVIDENCE_VERIFICATION_NOT_RUN'
+  | 'EVIDENCE_PROVENANCE_WEAK'
+  | 'EVIDENCE_CONFLICT'
+  | 'CLAIM_UNSUPPORTED';
+
+export interface EvidenceDecisionIssue {
+  code: EvidenceDecisionIssueCode;
+  claimId?: string;
+  evidenceId?: string;
+}
+
+export interface EvidenceRecordReport {
+  evidenceId: string;
+  linkedClaims: string[];
+  provenance: {
+    sourceType: ClaimSourceType;
+    sourceFingerprint: string;
+  };
+  integrity: {
+    algorithm: 'sha256';
+    contentSha256: string;
+    status: EvidenceIntegrity;
+  };
+  freshness: {
+    status: EvidenceFreshness;
+    ageDays?: number;
+  };
+  verification: {
+    method: EvidenceVerificationMethod;
+    status: EvidenceVerificationStatus;
+  };
+  relation: EvidenceRelation;
+  uncertainty: UncertaintyTag;
+  strong: boolean;
+}
+
+export interface ClaimDecision {
+  claimId: string;
+  claimFingerprint: string;
+  verificationFingerprint: string;
+  evidenceIds: string[];
+  verdict: ClaimDecisionVerdict;
+  reasonCodes: EvidenceDecisionIssueCode[];
+}
+
+export interface EvidenceDecisionReport {
+  schemaVersion: typeof EVIDENCE_DECISION_SCHEMA_VERSION;
+  shadow: true;
+  advisory: true;
+  wouldBlock: false;
+  verdict: EvidenceDecisionVerdict;
+  contractHash: string;
+  claims: ClaimDecision[];
+  evidence: EvidenceRecordReport[];
+  issues: EvidenceDecisionIssue[];
+  summary: {
+    claims: number;
+    proven: number;
+    unproven: number;
+    evidence: number;
+    stale: number;
+    tampered: number;
+    conflictingClaims: number;
+  };
+}
+
+interface ProcessedEvidence {
+  report: EvidenceRecordReport;
+  originalClaimRefs: string[];
+}
+
+function safeId(value: unknown, fallback: string): string {
+  if (typeof value !== 'string') return fallback;
+  const candidate = value.trim();
+  return ID_PATTERN.test(candidate) && !SECRET_PATTERNS.some((pattern) => pattern.test(candidate))
+    ? candidate
+    : fallback;
+}
+
+function addIssue(
+  issues: EvidenceDecisionIssue[],
+  code: EvidenceDecisionIssueCode,
+  claimId?: string,
+  evidenceId?: string
+): void {
+  if (
+    !issues.some(
+      (issue) =>
+        issue.code === code && issue.claimId === claimId && issue.evidenceId === evidenceId
+    )
+  ) {
+    issues.push({ code, ...(claimId ? { claimId } : {}), ...(evidenceId ? { evidenceId } : {}) });
+  }
+}
+
+function normalizeSourceType(value: unknown): ClaimSourceType {
+  return value === 'test-result' ||
+    value === 'deterministic-check' ||
+    value === 'signed-doc' ||
+    value === 'human-review' ||
+    value === 'tool-observation' ||
+    value === 'model-output' ||
+    value === 'user-asserted'
+    ? value
+    : 'none';
+}
+
+function normalizeMethod(value: unknown): EvidenceVerificationMethod {
+  return value === 'deterministic-check' ||
+    value === 'tool-outcome' ||
+    value === 'signed-record' ||
+    value === 'human-review'
+    ? value
+    : 'declared-only';
+}
+
+function normalizeVerificationStatus(value: unknown): EvidenceVerificationStatus {
+  return value === 'passed' || value === 'failed' ? value : 'not-run';
+}
+
+function normalizeRelation(value: unknown): EvidenceRelation {
+  return value === 'supports' || value === 'contradicts' ? value : 'neutral';
+}
+
+function isStrongMethod(sourceType: ClaimSourceType, method: EvidenceVerificationMethod): boolean {
+  if (sourceType === 'test-result' || sourceType === 'deterministic-check') {
+    return method === 'deterministic-check';
+  }
+  if (sourceType === 'signed-doc') return method === 'signed-record';
+  if (sourceType === 'human-review') return method === 'human-review';
+  return false;
+}
+
+function contractIssueMapping(
+  contractIssues: string[],
+  issues: EvidenceDecisionIssue[]
+): boolean {
+  let invalid = false;
+  if (contractIssues.includes('goal-ambiguous')) {
+    addIssue(issues, 'AMBIGUOUS_GOAL');
+    invalid = true;
+  }
+  if (contractIssues.includes('requirements-conflict')) {
+    addIssue(issues, 'CONFLICTING_REQUIREMENTS');
+    invalid = true;
+  }
+  if (
+    contractIssues.some(
+      (issue) => issue !== 'goal-ambiguous' && issue !== 'requirements-conflict'
+    )
+  ) {
+    addIssue(issues, 'CONTRACT_INVALID');
+    invalid = true;
+  }
+  return invalid;
+}
+
+/**
+ * Seal one in-memory observation at capture time. The returned payload remains
+ * internal input; reports expose only its digest and source fingerprint.
+ */
+export async function sealEvidenceInput(
+  input: Omit<EvidenceInput, 'declaredSha256'>
+): Promise<EvidenceInput> {
+  const content = typeof input.content === 'string' ? input.content : '';
+  return { ...input, content, declaredSha256: await sha256Hex(content) };
+}
+
+export async function evaluateEvidenceDecision(
+  contract: IntentContract,
+  evidenceInputs: EvidenceInput[],
+  options: { nowMs?: number } = {}
+): Promise<EvidenceDecisionReport> {
+  const nowMs =
+    typeof options.nowMs === 'number' && Number.isFinite(options.nowMs)
+      ? options.nowMs
+      : Date.now();
+  const issues: EvidenceDecisionIssue[] = [];
+  const contractValidation = validateIntentContract(contract);
+  const contractInvalid = contractIssueMapping(contractValidation.issues, issues);
+
+  const contractSource =
+    contract && typeof contract === 'object'
+      ? (contract as unknown as Record<string, unknown>)
+      : {};
+  const criteria = (Array.isArray(contractSource.acceptanceCriteria)
+    ? contractSource.acceptanceCriteria
+    : []) as IntentContract['acceptanceCriteria'];
+  const contractHash =
+    typeof contractSource.contractHash === 'string' &&
+    SHA256_PATTERN.test(contractSource.contractHash)
+      ? contractSource.contractHash
+      : '';
+
+  const claimPublicIds = new Map<string, string>();
+  criteria.forEach((criterion, index) => {
+    const original = typeof criterion?.id === 'string' ? criterion.id : '';
+    claimPublicIds.set(original, safeId(original, `criterion-${index + 1}`));
+  });
+
+  const rawEvidence = Array.isArray(evidenceInputs)
+    ? evidenceInputs.slice(0, MAX_EVIDENCE)
+    : [];
+  const processed: ProcessedEvidence[] = [];
+
+  for (let index = 0; index < rawEvidence.length; index += 1) {
+    const raw = rawEvidence[index] as EvidenceInput;
+    const evidenceId = safeId(raw?.evidenceId, `evidence-${index + 1}`);
+    const content = typeof raw?.content === 'string' ? raw.content : '';
+    const contentSha256 = await sha256Hex(content);
+    const declared =
+      typeof raw?.declaredSha256 === 'string' ? raw.declaredSha256.toLowerCase() : '';
+    const integrity: EvidenceIntegrity = !SHA256_PATTERN.test(declared)
+      ? 'missing'
+      : declared === contentSha256
+        ? 'valid'
+        : 'tampered';
+    if (integrity === 'missing') addIssue(issues, 'EVIDENCE_INTEGRITY_MISSING', undefined, evidenceId);
+    if (integrity === 'tampered') addIssue(issues, 'EVIDENCE_TAMPERED', undefined, evidenceId);
+
+    const capturedAtMs = raw?.capturedAtMs;
+    let freshness: EvidenceFreshness = 'unknown';
+    let ageDays: number | undefined;
+    if (typeof capturedAtMs === 'number' && Number.isFinite(capturedAtMs)) {
+      if (capturedAtMs > nowMs + FUTURE_TOLERANCE_MS) {
+        freshness = 'invalid';
+        addIssue(issues, 'EVIDENCE_TIME_INVALID', undefined, evidenceId);
+      } else {
+        ageDays = Math.max(0, Math.floor((nowMs - capturedAtMs) / DAY_MS));
+        freshness = ageDays > STALE_AFTER_DAYS ? 'stale' : 'fresh';
+        if (freshness === 'stale') addIssue(issues, 'EVIDENCE_STALE', undefined, evidenceId);
+      }
+    } else {
+      addIssue(issues, 'EVIDENCE_TIME_UNKNOWN', undefined, evidenceId);
+    }
+
+    const sourceType = normalizeSourceType(raw?.provenance?.sourceType);
+    const sourceId =
+      typeof raw?.provenance?.sourceId === 'string' ? raw.provenance.sourceId : 'unknown';
+    const method = normalizeMethod(raw?.verification?.method);
+    const status = normalizeVerificationStatus(raw?.verification?.status);
+    const relation = normalizeRelation(raw?.relation);
+    if (status === 'failed') addIssue(issues, 'EVIDENCE_VERIFICATION_FAILED', undefined, evidenceId);
+    if (status === 'not-run') {
+      addIssue(issues, 'EVIDENCE_VERIFICATION_NOT_RUN', undefined, evidenceId);
+    }
+
+    const uncertainty =
+      freshness === 'invalid'
+        ? 'unavailable'
+        : classifyClaim({ sourceType, ...(ageDays !== undefined ? { ageDays } : {}) });
+    const strong =
+      integrity === 'valid' &&
+      freshness === 'fresh' &&
+      status === 'passed' &&
+      uncertainty === 'confirmed' &&
+      isStrongMethod(sourceType, method);
+
+    const originalClaimRefs = Array.isArray(raw?.claimRefs)
+      ? raw.claimRefs.filter((ref): ref is string => typeof ref === 'string').slice(0, 50)
+      : [];
+    const linkedClaims = originalClaimRefs
+      .map((ref) => claimPublicIds.get(ref))
+      .filter((ref): ref is string => Boolean(ref));
+    originalClaimRefs.forEach((ref) => {
+      if (!claimPublicIds.has(ref)) {
+        addIssue(issues, 'EVIDENCE_REFERENCE_UNKNOWN', undefined, evidenceId);
+      }
+    });
+
+    processed.push({
+      originalClaimRefs,
+      report: {
+        evidenceId,
+        linkedClaims: [...new Set(linkedClaims)],
+        provenance: {
+          sourceType,
+          sourceFingerprint: await sha256Hex(sourceId),
+        },
+        integrity: { algorithm: 'sha256', contentSha256, status: integrity },
+        freshness: { status: freshness, ...(ageDays !== undefined ? { ageDays } : {}) },
+        verification: { method, status },
+        relation,
+        uncertainty,
+        strong,
+      },
+    });
+  }
+
+  const decisions: ClaimDecision[] = [];
+  for (let index = 0; index < criteria.length; index += 1) {
+    const criterion = criteria[index];
+    const originalId = typeof criterion?.id === 'string' ? criterion.id : '';
+    const claimId = claimPublicIds.get(originalId) ?? `criterion-${index + 1}`;
+    const statement = typeof criterion?.statement === 'string' ? criterion.statement : '';
+    const verification = typeof criterion?.verify === 'string' ? criterion.verify : '';
+    const linked = processed.filter((item) => item.originalClaimRefs.includes(originalId));
+    const reasonCodes = new Set<EvidenceDecisionIssueCode>();
+
+    if (linked.length === 0) {
+      reasonCodes.add('CLAIM_EVIDENCE_MISSING');
+      addIssue(issues, 'CLAIM_EVIDENCE_MISSING', claimId);
+    }
+
+    const usable = linked.filter(
+      (item) =>
+        item.report.integrity.status === 'valid' &&
+        item.report.freshness.status === 'fresh' &&
+        item.report.verification.status === 'passed'
+    );
+    const supports = usable.filter((item) => item.report.relation === 'supports');
+    const contradicts = usable.filter((item) => item.report.relation === 'contradicts');
+    if (supports.length > 0 && contradicts.length > 0) {
+      reasonCodes.add('EVIDENCE_CONFLICT');
+      addIssue(issues, 'EVIDENCE_CONFLICT', claimId);
+    }
+
+    linked.forEach((item) => {
+      if (
+        item.report.integrity.status === 'valid' &&
+        item.report.freshness.status === 'fresh' &&
+        item.report.verification.status === 'passed' &&
+        item.report.relation === 'supports' &&
+        !item.report.strong
+      ) {
+        reasonCodes.add('EVIDENCE_PROVENANCE_WEAK');
+        addIssue(issues, 'EVIDENCE_PROVENANCE_WEAK', claimId, item.report.evidenceId);
+      }
+      for (const issue of issues) {
+        if (issue.evidenceId === item.report.evidenceId) reasonCodes.add(issue.code);
+      }
+    });
+
+    const hasStrongSupport = supports.some((item) => item.report.strong);
+    const proven =
+      !contractInvalid &&
+      hasStrongSupport &&
+      contradicts.length === 0 &&
+      !reasonCodes.has('EVIDENCE_CONFLICT');
+    if (!proven) {
+      reasonCodes.add('CLAIM_UNSUPPORTED');
+      addIssue(issues, 'CLAIM_UNSUPPORTED', claimId);
+    }
+
+    decisions.push({
+      claimId,
+      claimFingerprint: await sha256Hex(statement),
+      verificationFingerprint: await sha256Hex(verification),
+      evidenceIds: linked.map((item) => item.report.evidenceId),
+      verdict: proven ? 'PROVEN' : 'UNPROVEN',
+      reasonCodes: [...reasonCodes],
+    });
+  }
+
+  const proven = decisions.filter((decision) => decision.verdict === 'PROVEN').length;
+  const conflictingClaims = decisions.filter((decision) =>
+    decision.reasonCodes.includes('EVIDENCE_CONFLICT')
+  ).length;
+
+  return {
+    schemaVersion: EVIDENCE_DECISION_SCHEMA_VERSION,
+    shadow: true,
+    advisory: true,
+    wouldBlock: false,
+    verdict:
+      decisions.length > 0 && proven === decisions.length ? 'PROVEN' : 'UNPROVEN',
+    contractHash,
+    claims: decisions,
+    evidence: processed.map((item) => item.report),
+    issues,
+    summary: {
+      claims: decisions.length,
+      proven,
+      unproven: decisions.length - proven,
+      evidence: processed.length,
+      stale: processed.filter((item) => item.report.freshness.status === 'stale').length,
+      tampered: processed.filter((item) => item.report.integrity.status === 'tampered').length,
+      conflictingClaims,
+    },
+  };
+}

@@ -692,6 +692,7 @@ export default function ArenaAgentApp() {
                   verification: data.verification as ChatMessage['verification'],
                   planShadowChecks: data.planShadowChecks as number | undefined,
                   intentAlignment: data.intentAlignment as ChatMessage['intentAlignment'],
+                  evidenceDecision: data.evidenceDecision as ChatMessage['evidenceDecision'],
                   guardLines: guardLinesFrom(data.terminalOutput),
                   suggestions: data.suggestions as string[] | undefined,
                 }
@@ -728,6 +729,7 @@ export default function ArenaAgentApp() {
         verification: data.verification as ChatMessage['verification'],
         planShadowChecks: data.planShadowChecks as number | undefined,
         intentAlignment: data.intentAlignment as ChatMessage['intentAlignment'],
+        evidenceDecision: data.evidenceDecision as ChatMessage['evidenceDecision'],
         guardLines: guardLinesFrom(data.terminalOutput),
         council: data.council as ChatMessage['council'],
         battleCandidates: data.battleCandidates as ChatMessage['battleCandidates'],

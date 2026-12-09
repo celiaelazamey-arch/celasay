@@ -3,8 +3,8 @@
  *
  * المشكلة التي يسدّها: نموذج لغوي يدّعي «النشر تم» و«الاختبارات خضراء» بثقة
  * واحدة مهما كان مصدره. هذا الملف لا يقرأ المستقبل — بل يصنّف **وضع كل ادعاء
- * بحسب الدليل المتاح عنه**: اختبار أخضر/مستند حديث/مراجعة بشرية = مؤكد؛
- * مخرج نموذج آخر = مستنتج؛ معلومة قديمة = قديمة؛ لا دليل = غير متاح؛ وحالة
+ * بحسب الدليل المتاح عنه**: اختبار/فحص حتمي/مستند حديث/مراجعة بشرية = مؤكد؛
+ * مخرج نموذج أو ملاحظة أداة وحدها = مستنتج؛ معلومة قديمة = قديمة؛ لا دليل = غير متاح؛ وحالة
  * تحتاج قرار إنسان = تحتاج إنسانًا.
  *
  * القواعد معلنة وقابلة للتدقيق — لا انطباع:
@@ -33,8 +33,10 @@ export type UncertaintyTag =
 
 export type ClaimSourceType =
   | 'test-result'
+  | 'deterministic-check'
   | 'signed-doc'
   | 'human-review'
+  | 'tool-observation'
   | 'model-output'
   | 'user-asserted'
   | 'none';
@@ -73,7 +75,11 @@ export function classifyClaim(evidence: ClaimEvidence | null | undefined): Uncer
 
   if (sourceType === 'none') return 'unavailable';
 
-  const hardSource = sourceType === 'test-result' || sourceType === 'signed-doc' || sourceType === 'human-review';
+  const hardSource =
+    sourceType === 'test-result' ||
+    sourceType === 'deterministic-check' ||
+    sourceType === 'signed-doc' ||
+    sourceType === 'human-review';
 
   // مراجعة بشرية صريحة تثبت الادعاء — لكنها لا تكذب العمر الهرم بلا حدود.
   if (evidence.verifiedByHuman) {

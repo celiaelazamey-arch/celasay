@@ -33,6 +33,12 @@ import {
   type IntentLinkedPlanStep,
   type IntentPlanAlignmentReport,
 } from '@/lib/intentPlanAlignment';
+import {
+  evaluateEvidenceDecision,
+  sealEvidenceInput,
+  type EvidenceDecisionReport,
+  type EvidenceInput,
+} from '@/lib/evidenceDecision';
 import { resolveModelForRequest, type ResolvedRequestTarget } from '@/lib/models';
 import {
   buildShadowProof,
@@ -126,6 +132,11 @@ export interface AgentTurnResult {
    * ولا يغيّر نتيجة الحلقة. يحمل المعرّفات/العدّادات فقط بلا نص الهدف أو المعاملات.
    */
   intentAlignment?: IntentPlanAlignmentReport;
+  /**
+   * Evidence & Decision v1: يربط شروط القبول بأثر مُبصَّم ومصدره، ثم يمنح
+   * PROVEN/UNPROVEN استشاريًا. لا يحتوي نص الدليل الخام ولا يفعّل المنع.
+   */
+  evidenceDecision?: EvidenceDecisionReport;
 }
 
 export type AgentIntent =
@@ -1180,6 +1191,8 @@ export async function runAgentLoop(
   const intentContract = options.intentContract ?? compileShadowIntentContract(prompt);
   const intentPlanSteps: IntentLinkedPlanStep[] = [];
   const plannerContractHashes: (string | null)[] = [];
+  // مدخلات داخل الذاكرة فقط؛ النص الخام يُستبدل ببصمته قبل بناء التقرير العام.
+  const runtimeEvidence: Omit<EvidenceInput, 'declaredSha256'>[] = [];
   /** سجل ما قرأه النموذج فعلًا في هذه الدورة (path → بصمة المحتوى). */
   const reads: ReadRecord[] = [];
   /** خطوات أعلنها النموذج صراحةً في `plan` — لفارق القول والفعل. */
@@ -1223,6 +1236,22 @@ export async function runAgentLoop(
   ): void => {
     stateCounts[state] += 1;
     shadowSteps.push({ tool: toolName, state, durationMs });
+    const criterionRefs = intentPlanSteps.at(-1)?.intent?.criterionRefs ?? [];
+    runtimeEvidence.push({
+      evidenceId: `evidence-${runtimeEvidence.length + 1}`,
+      claimRefs: criterionRefs,
+      content: output,
+      capturedAtMs: Date.now(),
+      provenance: {
+        sourceType: 'tool-observation',
+        sourceId: `${toolName}:${canonicalJson(args)}`,
+      },
+      verification: {
+        method: 'tool-outcome',
+        status: state === 'failed' ? 'failed' : 'passed',
+      },
+      relation: 'supports',
+    });
     const tool: ToolCallStep['tool'] =
       toolName === 'read_file' || toolName === 'inspect_tool' ? toolName : 'cell_tool';
     steps.push({
@@ -1356,10 +1385,24 @@ export async function runAgentLoop(
       plannerContractHashes,
     });
     result.intentAlignment = intentAlignment;
+    let evidenceDecision: EvidenceDecisionReport | undefined;
+    try {
+      const sealedEvidence = await Promise.all(runtimeEvidence.map(sealEvidenceInput));
+      evidenceDecision = await evaluateEvidenceDecision(intentContract, sealedEvidence, {
+        nowMs: Date.now(),
+      });
+      result.evidenceDecision = evidenceDecision;
+    } catch {
+      // فشل طبقة الظل لا يغيّر الرد ولا حالة أدوات المخطط.
+      evidenceDecision = undefined;
+    }
     result.toolCalls = [...steps, ...result.toolCalls];
     result.terminalOutput = [
       `$ agent loop · ${executed} step(s) · trace ${traceId} · ${stateCounts.ok} ok · ${stateCounts.repaired} repaired · ${stateCounts.failed} failed`,
       `· intent alignment (shadow): ${intentAlignment.verdict} · ${intentAlignment.issues.length} finding(s) · contract hash ${intentAlignment.contractHashStable ? 'stable' : 'unverified'} · advisory — no enforcement`,
+      evidenceDecision
+        ? `· evidence decision (shadow): ${evidenceDecision.verdict} · ${evidenceDecision.summary.proven}/${evidenceDecision.summary.claims} claim(s) proven · ${evidenceDecision.issues.length} finding(s) · advisory — no enforcement`
+        : '· evidence decision (shadow): unavailable — evaluator error · advisory — no enforcement',
       ...(stopReason
         ? [`⚠ ${stopReason}: answered with data gathered in ${steps.length} step(s)`]
         : []),

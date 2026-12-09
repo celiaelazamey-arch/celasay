@@ -85,6 +85,21 @@ describe('User Intent → Intent Contract → existing Planner → Shadow Evalua
     });
     expect(result?.terminalOutput?.join('\n')).toContain('intent alignment (shadow): ALIGNED');
     expect(result?.terminalOutput?.join('\n')).toContain('advisory — no enforcement');
+    // نجاح read_file يثبت أن الملاحظة حدثت، لكنه لا يثبت نجاح الهدف نفسه.
+    expect(result?.evidenceDecision).toMatchObject({
+      shadow: true,
+      advisory: true,
+      wouldBlock: false,
+      verdict: 'UNPROVEN',
+      summary: { claims: 1, proven: 0, unproven: 1, evidence: 1 },
+    });
+    expect(result?.evidenceDecision?.evidence[0]).toMatchObject({
+      provenance: { sourceType: 'tool-observation' },
+      integrity: { algorithm: 'sha256', status: 'valid' },
+      verification: { method: 'tool-outcome', status: 'passed' },
+      strong: false,
+    });
+    expect(JSON.stringify(result?.evidenceDecision)).not.toContain(FILE.content);
   });
 
   it('رصد خطوة خارج النطاق لا يمنع نفس خطوة المخطط ولا يغير صلاحياتها', async () => {
@@ -139,6 +154,10 @@ describe('User Intent → Intent Contract → existing Planner → Shadow Evalua
     expect(result?.intentAlignment?.wouldBlock).toBe(false);
     expect(result?.intentAlignment?.issues.map((issue) => issue.code)).toEqual(
       expect.arrayContaining(['STEP_UNLINKED', 'CONTRACT_HASH_MISSING'])
+    );
+    expect(result?.evidenceDecision?.verdict).toBe('UNPROVEN');
+    expect(result?.evidenceDecision?.issues.map((issue) => issue.code)).toEqual(
+      expect.arrayContaining(['CLAIM_EVIDENCE_MISSING', 'CLAIM_UNSUPPORTED'])
     );
   });
 });
