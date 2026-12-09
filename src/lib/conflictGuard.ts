@@ -112,6 +112,12 @@ export function assessToolOutput(rawOutput: string, flaggedPatterns: readonly st
 // 3) الكتابة على حالة قديمة
 // ---------------------------------------------------------------------------
 
+/**
+ * بصمة «لم يُعلَن الأساس». قيمة حتمية واحدة يعرفها الطرفان، كي يُفرَّق بين
+ * «النموذج أعلن بصمة خاطئة» و«النموذج لم يُعلن شيئًا».
+ */
+export const UNVERIFIED_BASIS = 'unverified-basis';
+
 export interface ReadRecord {
   path: string;
   /** بصمة المحتوى لحظة القراءة (أي سلسلة حتمية — لا تُفسَّر هنا). */
@@ -127,6 +133,12 @@ export interface WriteRecord {
 export interface StaleWriteRisk {
   path: string;
   reason: string;
+  /**
+   * `changed` = البصمة أُعلنت وخالفت آخر قراءة (قديم مؤكَّد بإعلان النموذج).
+   * `unverified-basis` = لا إعلان بصمة؛ الحارس لا يستطيع التمييز فَيُنذر
+   * تحفّظًا. الفصل بينهما هو الفرق بين إنذار دقيق وإنذار عريض.
+   */
+  kind?: 'changed' | 'unverified-basis';
 }
 
 /**
@@ -150,9 +162,14 @@ export function detectStaleWrites(
       continue;
     }
     if (seen !== w.basedOn) {
+      // البصمة الغائبة تُعلَن كسبب مختلف: «لم تُعلن» ليست «تغيّرت».
+      const unverified = w.basedOn === UNVERIFIED_BASIS;
       risks.push({
         path: w.path,
-        reason: 'file changed after it was read — the write is based on a stale snapshot',
+        reason: unverified
+          ? 'the write did not declare which content it was built on — basis unverified'
+          : 'file changed after it was read — the write is based on a stale snapshot',
+        kind: unverified ? 'unverified-basis' : 'changed',
       });
     }
   }
