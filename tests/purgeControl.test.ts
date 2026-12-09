@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import {
   isPurgeOpsEnabled,
   resolvePurgeOpsStoreMode,
+  isPurgeOpsRuntimeStoreReady,
   consumePurgeApprovalOnce,
   resetPurgeOpsMemoryStore,
   hashPreviewTargets,
@@ -108,6 +109,10 @@ describe('purgeControl — بصمة المعاينة وربط الموافقة',
     expect(() => hashPreviewTargets(['   '])).toThrow('preview-targets-empty');
   });
 
+  it('ترميز JSON يمنع التباس حدود المعرّفات التي تحتوي أسطرًا جديدة', () => {
+    expect(hashPreviewTargets(['a', 'b'])).not.toBe(hashPreviewTargets(['a\nb']));
+  });
+
   it('isTargetSetImmutable يرفض أي انحراف عن المعاينة المعتمدة', () => {
     const approved = hashPreviewTargets(sample);
     expect(isTargetSetImmutable(approved, [...sample].reverse())).toBe(true);
@@ -146,6 +151,20 @@ describe('purgeControl — المخزن الذرّي ووضعه', () => {
         UPSTASH_REDIS_REST_TOKEN: 't',
       }),
     ).toBe('shared');
+  });
+
+  it('المسار الإنتاجي يرفض ذاكرة النسخة ويطلب مخزنًا مشتركًا', () => {
+    expect(isPurgeOpsRuntimeStoreReady({ NODE_ENV: 'test' })).toBe(true);
+    expect(isPurgeOpsRuntimeStoreReady({ NODE_ENV: 'development' })).toBe(true);
+    expect(isPurgeOpsRuntimeStoreReady({ NODE_ENV: 'production' })).toBe(false);
+    expect(
+      isPurgeOpsRuntimeStoreReady({
+        NODE_ENV: 'production',
+        PURGE_OPS_STORE: 'shared',
+        UPSTASH_REDIS_REST_URL: 'https://example.upstash.io',
+        UPSTASH_REDIS_REST_TOKEN: 'token',
+      }),
+    ).toBe(true);
   });
 
   it('الذاكرة: استهلاك واحد فقط لكل مفتاح ثم already-used', async () => {

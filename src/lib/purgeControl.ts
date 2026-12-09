@@ -4,24 +4,23 @@ import { getRedis, isValidUpstashRestUrl, resolveUpstashCredentials } from '@/li
 /**
  * «عمليات المحو المحكومة» — Controlled Purge Operations (issue #111).
  *
- * هندسة تحضيرية خاملة بالكامل خلف علم `PURGE_OPS_ENABLED=true` (الافتراضي:
- * معطّل). لا يستدعي هذا الملف أي مسار HTTP ولا أي واجهة، ولا يغيّر سلوك
- * `POST /api/supabase/purge` القائم — بل يضع أجزاء العقد الأمني التي كانت
- * ناقصة فيه، كلٌّ في شكل دوال صرفة قابلة للاختبار:
+ * طبقة التحكم لمسار المحو الفعلي خلف علم `PURGE_OPS_ENABLED=true` (الافتراضي:
+ * معطّل). يقرأ المسار والواجهة العلم نفسه، ثم يستخدمان هذا العقد لربط المعاينة
+ * بالموافقة، واستهلاكها مرة واحدة، ومنع إعلان النجاح قبل التحقق اللاحق:
  *
  * 1. دورة الحياة كما وردت في مقترح #111:
  *    REQUESTED → INSPECTING → PREVIEW_READY → AWAITING_APPROVAL → APPROVED
  *    → EXECUTING → VERIFYING → COMPLETED | PARTIAL | FAILED (→ RECOVERY_REVIEW)
  * 2. ربط الموافقة بـ«بصمة المعاينة»: أي تغيّر في مجموعة الأهداف يبطل الموافقة.
- *    الرمز نفسه لا يُصدر هنا — `purgeToken.ts` يبقى كما هو بلا مساس.
+ *    `purgeToken.ts` يحمل البصمة و`jti`، والمسار يستهلك الربط هنا.
  * 3. استهلاك ذرّي أحادي الاستخدام عبر نفس نمط `deployConsent.ts`
  *    (Upstash `SET <key> NX PX <ttl>`)، fail-closed حين يغيب المخزن المشترك.
  *    الذاكرة لكل نسخة للاختبارات وبيئة التطوير فقط — وليست وضع إنتاج.
  * 4. تقييم خطوة التحقق بعد التنفيذ: صفر صفوف متبقية = `verified`، غير ذلك =
  *    `partial` — لا يُعلَن نجاح بلا دليل.
  *
- * لا تنفّذ هذه المكتبة أي حذف. تنفيذ الحذف يبقى حصرًا في المسار القائم بعد
- * اعتماده وقرار المالك بترحيل SQL للمعاينة (`preview_user_data`).
+ * لا تنفّذ هذه المكتبة حذفًا بنفسها. التنفيذ محصور في route وRPC المقيّدين
+ * بالعلم؛ ملف migration موجود في الشجرة لكنه لا يطبّق أو يفعّل نفسه.
  */
 
 export const PURGE_OPS_FLAG_ENV = 'PURGE_OPS_ENABLED';
@@ -130,7 +129,9 @@ export function hashPreviewTargets(targetIds: readonly string[]): string {
   if (canonical.length === 0) {
     throw new Error('preview-targets-empty');
   }
-  return createHash('sha256').update(canonical.join('\n'), 'utf8').digest('hex');
+  // JSON يفصل حدود العناصر بلا التباس؛ الربط بسطر جديد وحده يجعل
+  // ['a', 'b'] و['a\nb'] ينتجان البايتات نفسها إذا احتوى المعرّف سطرًا جديدًا.
+  return createHash('sha256').update(JSON.stringify(canonical), 'utf8').digest('hex');
 }
 
 /**
@@ -178,6 +179,19 @@ export function resolvePurgeOpsStoreMode(
   }
   if (!isValidUpstashRestUrl(creds.url)) return 'misconfigured';
   return 'shared';
+}
+
+/**
+ * المسار الحقيقي لا يقبل ذاكرة نسخة واحدة في إنتاج متعدد النسخ: عند تفعيل
+ * العلم في `NODE_ENV=production` يجب أن يكون الاستهلاك مشتركًا وذرّيًا. الذاكرة
+ * مسموحة فقط للاختبارات والتطوير المحلي، حيث لا توجد دعوى ذرية عبر النسخ.
+ */
+export function isPurgeOpsRuntimeStoreReady(
+  env: Record<string, string | undefined> = process.env,
+): boolean {
+  const mode = resolvePurgeOpsStoreMode(env);
+  if (mode === 'shared') return true;
+  return mode === 'memory' && env.NODE_ENV !== 'production';
 }
 
 /** سجل الذاكرة — للاختبارات والتطوير المحلي فقط، ولا يُستخدم مع `shared`. */

@@ -1,27 +1,29 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 
 /**
- * رمز تأكيد الحذف: **يصدره الخادم بعد العبارة الكتابية**، ويُقيَّد بالمستخدم
- * وبجلسة محاولة واحدة، وينتهي بمهلة قصيرة جدًّا.
- *
- * لماذا يوجد رمز ثانٍ أصلًا؟ لأن الحذف لا رجعة فيه، فيجب أن يفصل بين
- * «أنا أطلب» و«أنا أؤكد» **شيءٌ لا يمكن اختلاقه ولا إعادة إرساله**. كتابة
- * الكلمة وحدها تثبت النيّة ولكنها تظل قيمة ثابتة: أي سكربت يستطيع إرسالها.
+ * رمز موافقة المحو: يصدره الخادم بعد معاينة حقيقية، ويُقيَّد بالمستخدم
+ * وبصمة مجموعة الأهداف وبمهلة قصيرة وبمعرّف فريد أحادي الاستخدام.
  *
  * القرارات:
  * 1. **موقّع بـHMAC**، والسرّ من بيئة الخادم (`PURGE_TOKEN_SECRET`، أو مشتق
  *    من `TOKEN_ENCRYPTION_KEY` عند غيابه). لا سرّ ⟵ لا حذف (fail closed).
- * 2. **مقيَّد بالمستخدم** (`sub`) وبمهلة (`exp`) وبمعرّف فريد (`jti`).
- * 3. **لا يُستهلك هنا**: الاستهلاك يتمّ في المسار، والمقارنة زمنية-ثابتة.
+ * 2. **مقيَّد بالمستخدم** (`sub`) وبالمعاينة (`previewHash`) وبمهلة (`exp`)
+ *    وبمعرّف فريد (`jti`). تغيير أي هدف بعد المعاينة يبطل الموافقة.
+ * 3. **الاستهلاك خارج هذا الملف**: المسار يربط user+jti+previewHash ثم يستهلك
+ *    المفتاح ذرّيًا عبر `purgeControl.ts` قبل أي حذف.
  * 4. **نمط الفشل صريح**: `missing-secret` ليست `invalid-token`، لأن الأول عطل
- *    تشغيلي والثاني محاولة تسلل — وخلطهما يجعل التشخيص تخمينًا.
+ *    تشغيلي والثاني قيمة غير موثوقة.
  */
 
 export const PURGE_TOKEN_TTL_MS = 60_000;
-const CLOCK_SKEW_MS = 5_000;
+/** يجب أن تبقى بصمة الاستهلاك حيّة حتى نهاية نافذة القبول هذه، لا `exp` فقط. */
+export const PURGE_TOKEN_CLOCK_SKEW_MS = 5_000;
+const SHA256_PATTERN = /^[0-9a-f]{64}$/u;
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
 
 export interface PurgeTokenPayload {
   sub: string;
+  previewHash: string;
   exp: number;
   jti: string;
 }
@@ -59,11 +61,17 @@ function safeEqual(a: string, b: string): boolean {
   return timingSafeEqual(left, right);
 }
 
-export async function signPurgeToken(userId: string, ttlMs = PURGE_TOKEN_TTL_MS): Promise<string> {
+export async function signPurgeToken(
+  userId: string,
+  previewHash: string,
+  ttlMs = PURGE_TOKEN_TTL_MS
+): Promise<string> {
   const key = secret();
   if (!key) throw new Error('purge-token-secret-missing');
+  if (!SHA256_PATTERN.test(previewHash)) throw new Error('purge-preview-hash-invalid');
   const payload: PurgeTokenPayload = {
     sub: userId,
+    previewHash,
     exp: Date.now() + ttlMs,
     jti: crypto.randomUUID(),
   };
@@ -89,10 +97,18 @@ export async function verifyPurgeToken(
   } catch {
     return { ok: false, reason: 'invalid-token' };
   }
-  if (typeof payload?.sub !== 'string' || typeof payload?.exp !== 'number') {
+  if (
+    typeof payload?.sub !== 'string' ||
+    typeof payload?.exp !== 'number' ||
+    !Number.isFinite(payload.exp) ||
+    typeof payload?.jti !== 'string' ||
+    !UUID_PATTERN.test(payload.jti) ||
+    typeof payload?.previewHash !== 'string' ||
+    !SHA256_PATTERN.test(payload.previewHash)
+  ) {
     return { ok: false, reason: 'invalid-token' };
   }
-  if (payload.exp + CLOCK_SKEW_MS < now) return { ok: false, reason: 'token-expired' };
+  if (payload.exp + PURGE_TOKEN_CLOCK_SKEW_MS < now) return { ok: false, reason: 'token-expired' };
   if (payload.sub !== expectedUserId) return { ok: false, reason: 'token-user-mismatch' };
   return { ok: true, payload };
 }

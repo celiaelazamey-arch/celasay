@@ -1,28 +1,61 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireUser } from '@/lib/requireAuth';
-import { signPurgeToken, verifyPurgeToken, PURGE_TOKEN_TTL_MS } from '@/lib/purgeToken';
+import {
+  signPurgeToken,
+  verifyPurgeToken,
+  PURGE_TOKEN_CLOCK_SKEW_MS,
+  PURGE_TOKEN_TTL_MS,
+} from '@/lib/purgeToken';
+import {
+  computeApprovalBinding,
+  consumePurgeApprovalOnce,
+  evaluatePostExecute,
+  hashPreviewTargets,
+  isPurgeOpsEnabled,
+  isPurgeOpsRuntimeStoreReady,
+  isTargetSetImmutable,
+} from '@/lib/purgeControl';
 import { guardWriteRequest } from '@/lib/supabaseWriteGuard';
 import { enforceRateLimit } from '@/lib/rateLimit';
 import { DEFAULT_SUPABASE_URL, getSupabaseProjectRef } from '@/lib/supabaseConfig';
 
 /**
- * `POST /api/supabase/purge` — حذف بيانات المستخدم الموثّق فقط، بخطوتين.
+ * `POST /api/supabase/purge` — محو محكوم لبيانات المستخدم الموثّق فقط.
  *
- * مسار مستقل لا فرعٌ داخل `/api/supabase`: الحذف يختلف عن المزامنة في الحصّة
- * (2 في الساعة لا 60 في الدقيقة) وفي السلوك (خطوتان لا طلب واحد). جمعُهما خلف
- * حدٍّ واحد يجعل عملية تافهة وعملية لا رجعة فيها تتقاسمان نفس السقف.
+ * العلم `PURGE_OPS_ENABLED=true` يحكم المسار والواجهة الفعليين، والافتراضي
+ * مغلق. عند فتحه تمر العملية بثلاثة حواجز لا تُختصر:
  *
- * ثلاث ضمانات لا تُفكَّك:
- * 1. **الهوية أولًا، ثم الأصل، ثم الحدّ** (بالترتيب في `guardWriteRequest`).
- * 2. **`p_user_id` لا يأتي من المدخل أبدًا**: يُشتق من التوكن الموثّق وحده.
- * 3. **لا حذف بلا رمز تأكيد صادر من الخادم**، مقيَّد بالمستخدم وبمهلة دقيقة.
+ * 1. **Preview** من RPC قراءة فقط؛ يعيد أعدادًا، وتُجزّأ معرّفات الأهداف على
+ *    الخادم ولا تصل إلى المتصفح.
+ * 2. **Approval** موقّعة ومربوطة بالمستخدم وبصمة المعاينة و`jti`؛ تُستهلك
+ *    ذرّيًا مرة واحدة قبل إعادة فحص الأهداف وأي حذف.
+ * 3. **Execute + Verify**؛ يعاد تشغيل المعاينة بعد RPC الحذف. أي صف متبقٍ
+ *    يعني `partial`، وتعذر التحقق يعني `unknown` — لا يُعلن نجاح كاذب.
+ *
+ * `p_user_id` لا يأتي من المدخل أبدًا: يُشتق من التوكن الموثّق وحده.
  */
 export const PURGE_RATE_LIMIT = 2;
 export const PURGE_RATE_WINDOW_MS = 60 * 60_000;
 const PURGE_PHRASE = /^(احذف|delete)$/i;
 const UPSTREAM_TIMEOUT_MS = 4500;
+const PREVIEW_COUNT_KEYS = [
+  'sessions',
+  'messages',
+  'files',
+  'connectors',
+  'idempotencyRows',
+  'responseCacheRows',
+  'offlineQueueRows',
+  'totalTargets',
+] as const;
 
 const NO_STORE = { 'Cache-Control': 'private, no-store' } as const;
+
+type PreviewCounts = Record<(typeof PREVIEW_COUNT_KEYS)[number], number>;
+interface PurgePreview {
+  counts: PreviewCounts;
+  targets: string[];
+}
 
 function getConfig() {
   const url = (process.env.NEXT_PUBLIC_SUPABASE_URL || DEFAULT_SUPABASE_URL).replace(/\/+$/, '');
@@ -36,7 +69,90 @@ function buildHeaders(serviceKey: string): Record<string, string> {
   return headers;
 }
 
+function normalizePreview(value: unknown): PurgePreview | null {
+  if (!value || typeof value !== 'object') return null;
+  const raw = value as Record<string, unknown>;
+  if (!raw.counts || typeof raw.counts !== 'object' || !Array.isArray(raw.targets)) return null;
+
+  const counts = {} as PreviewCounts;
+  const rawCounts = raw.counts as Record<string, unknown>;
+  for (const key of PREVIEW_COUNT_KEYS) {
+    const count = rawCounts[key];
+    if (typeof count !== 'number' || !Number.isInteger(count) || count < 0) return null;
+    counts[key] = count;
+  }
+
+  const targets = raw.targets;
+  if (!targets.every((target): target is string => typeof target === 'string' && target.length > 0)) {
+    return null;
+  }
+  const countedTargets = PREVIEW_COUNT_KEYS
+    .filter((key) => key !== 'totalTargets')
+    .reduce((sum, key) => sum + counts[key], 0);
+  if (
+    new Set(targets).size !== targets.length ||
+    counts.totalTargets !== targets.length ||
+    countedTargets !== counts.totalTargets
+  ) return null;
+  return { counts, targets };
+}
+
+type RpcResult =
+  | { ok: true; data: unknown }
+  | { ok: false; reason: 'upstream-rejected' | 'upstream-unreachable' };
+
+async function callRpc(
+  cfg: ReturnType<typeof getConfig>,
+  name: 'preview_user_data' | 'execute_previewed_purge',
+  body: Record<string, unknown>
+): Promise<RpcResult> {
+  try {
+    const res = await fetch(`${cfg.url}/rest/v1/rpc/${name}`, {
+      method: 'POST',
+      redirect: 'error',
+      headers: buildHeaders(cfg.serviceKey),
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+    });
+    if (!res.ok) return { ok: false, reason: 'upstream-rejected' };
+    return { ok: true, data: await res.json() };
+  } catch {
+    return { ok: false, reason: 'upstream-unreachable' };
+  }
+}
+
+async function loadPreview(
+  cfg: ReturnType<typeof getConfig>,
+  userId: string
+): Promise<
+  | { ok: true; preview: PurgePreview }
+  | { ok: false; reason: 'upstream-rejected' | 'upstream-unreachable' | 'preview-invalid' }
+> {
+  const result = await callRpc(cfg, 'preview_user_data', { p_user_id: userId });
+  if (!result.ok) return result;
+  const preview = normalizePreview(result.data);
+  return preview ? { ok: true, preview } : { ok: false, reason: 'preview-invalid' };
+}
+
+function disabledResponse() {
+  return NextResponse.json(
+    { ok: false, error: 'purge-disabled' },
+    { status: 404, headers: NO_STORE }
+  );
+}
+
+/** الواجهة تقرأ العلم من الخادم؛ عند الفشل تُخفي منطقة الحذف fail-closed. */
+export async function GET() {
+  return NextResponse.json(
+    { ok: true, enabled: isPurgeOpsEnabled() },
+    { headers: NO_STORE }
+  );
+}
+
 export async function POST(req: NextRequest) {
+  // بوابة العلم تسبق الشبكة والمصادقة: العلم المعطّل يعني صفر وصول إلى العملية.
+  if (!isPurgeOpsEnabled()) return disabledResponse();
+
   const guard = await guardWriteRequest(
     req,
     {
@@ -51,105 +167,185 @@ export async function POST(req: NextRequest) {
     {
       rateLimit: PURGE_RATE_LIMIT,
       windowMs: PURGE_RATE_WINDOW_MS,
-      // الحارس يُسمّي مفتاحه `supabase-write:` لأن حدّه الأعلى لكل كتابة؛ الحذف
-      // يحتاج سلّة مستقلة، وإلا شارك المزامنةَ حصّتها (60/دقيقة) أو حرمها منها.
       rateKeyPrefix: 'supabase-purge',
       rateLimitedHint: `الحذف محدود بـ${PURGE_RATE_LIMIT} محاولات في الساعة لكل مستخدم.`,
     }
   );
   if (!guard.ok) return guard.response;
   const { userId, applyCookies } = guard;
-  const apply = <T extends Response>(res: T): T => applyCookies(res);
+  const reply = (body: Record<string, unknown>, status = 200) =>
+    applyCookies(NextResponse.json(body, { status, headers: NO_STORE }));
 
   let body: Record<string, unknown>;
   try {
     body = (await req.json()) as Record<string, unknown>;
   } catch {
-    return NextResponse.json({ ok: false, error: 'invalid-json' }, { status: 400, headers: NO_STORE });
+    return reply({ ok: false, error: 'invalid-json' }, 400);
   }
 
   const cfg = getConfig();
   if (!cfg.configured) {
-    return NextResponse.json(
+    return reply(
       { ok: false, error: 'supabase-not-configured', projectRef: cfg.projectRef },
-      { status: 503, headers: NO_STORE }
+      503
     );
   }
+  if (!isPurgeOpsRuntimeStoreReady()) {
+    return reply({ ok: false, error: 'purge-approval-store-not-ready' }, 503);
+  }
 
-  const phrase = typeof body?.confirm === 'string' ? body.confirm.trim() : '';
+  const phrase = typeof body.confirm === 'string' ? body.confirm.trim() : '';
   if (!PURGE_PHRASE.test(phrase)) {
-    return apply(
-      NextResponse.json(
-        {
-          ok: false,
-          error: 'purge-confirmation-required',
-          hint: 'اكتب كلمة التأكيد حرفيًا: «احذف» أو «delete».',
-        },
-        { status: 400, headers: NO_STORE }
-      )
+    return reply(
+      {
+        ok: false,
+        error: 'purge-confirmation-required',
+        hint: 'اكتب كلمة التأكيد حرفيًا: «احذف» أو «delete».',
+      },
+      400
     );
   }
 
-  // الخطوة الأولى: رمز تأكيد. لا يُلمس أي صفّ في قاعدة البيانات هنا.
-  if (body?.step !== 'commit') {
+  // المرحلة الأولى: معاينة قراءة فقط، ثم موافقة مرتبطة ببصمتها.
+  if (body.step !== 'commit') {
+    const loaded = await loadPreview(cfg, userId);
+    if (!loaded.ok) {
+      return reply({ ok: false, error: 'purge-preview-unavailable' }, 502);
+    }
+    if (loaded.preview.targets.length === 0) {
+      return reply({ ok: false, error: 'purge-nothing-to-delete', preview: loaded.preview.counts }, 409);
+    }
+
+    const previewHash = hashPreviewTargets(loaded.preview.targets);
     try {
-      const confirmToken = await signPurgeToken(userId, PURGE_TOKEN_TTL_MS);
-      return apply(
-        NextResponse.json(
-          {
-            ok: true,
-            step: 'confirm',
-            confirmToken,
-            expiresInSec: Math.floor(PURGE_TOKEN_TTL_MS / 1000),
-            warning: 'الحذف نهائي: الجلسات والرسائل والملفات ورموز الموصّلات. لا رجعة.',
-          },
-          { headers: NO_STORE }
-        )
-      );
+      const confirmToken = await signPurgeToken(userId, previewHash, PURGE_TOKEN_TTL_MS);
+      return reply({
+        ok: true,
+        step: 'preview',
+        confirmToken,
+        preview: loaded.preview.counts,
+        previewFingerprint: previewHash,
+        expiresInSec: Math.floor(PURGE_TOKEN_TTL_MS / 1000),
+        warning: 'الحذف نهائي: الجلسات والرسائل والملفات ورموز الموصّلات. لا رجعة.',
+      });
     } catch {
-      return NextResponse.json(
+      return reply(
         { ok: false, error: 'purge-not-configured', hint: 'اضبط PURGE_TOKEN_SECRET أو TOKEN_ENCRYPTION_KEY.' },
-        { status: 503, headers: NO_STORE }
+        503
       );
     }
   }
 
-  // الخطوة الثانية: الرمز يُتحقَّق قبل أي استدعاء خارجي.
-  const token = typeof body?.confirmToken === 'string' ? body.confirmToken : '';
+  // المرحلة الثانية: تحقق التوقيع والهوية ثم استهلاك jti مرة واحدة قبل أي تنفيذ.
+  const token = typeof body.confirmToken === 'string' ? body.confirmToken : '';
   const verified = await verifyPurgeToken(token, userId);
-  if (!verified.ok) {
-    return apply(
-      NextResponse.json({ ok: false, error: verified.reason }, { status: 403, headers: NO_STORE })
+  if (!verified.ok) return reply({ ok: false, error: verified.reason }, 403);
+
+  const binding = computeApprovalBinding(
+    userId,
+    verified.payload.jti,
+    verified.payload.previewHash
+  );
+  // يبقى سجل الاستهلاك حتى نهاية نافذة قبول الرمز (exp + clock skew). حذف
+  // المفتاح عند exp وحده يفتح إعادة قصيرة أثناء هامش الساعة المسموح به.
+  const consumed = await consumePurgeApprovalOnce(
+    binding,
+    Math.max(1000, verified.payload.exp + PURGE_TOKEN_CLOCK_SKEW_MS - Date.now())
+  );
+  if (!consumed.ok) {
+    const duplicate = consumed.reason === 'already-used';
+    return reply(
+      { ok: false, error: duplicate ? 'purge-approval-already-used' : 'purge-approval-store-failed' },
+      duplicate ? 409 : 503
     );
   }
 
-  try {
-    const res = await fetch(`${cfg.url}/rest/v1/rpc/purge_user_data`, {
-      method: 'POST',
-      redirect: 'error',
-      headers: buildHeaders(cfg.serviceKey),
-      body: JSON.stringify({ p_user_id: userId }),
-      signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
-    });
-    if (!res.ok) {
-      return NextResponse.json(
-        {
-          ok: false,
-          error: 'purge-failed',
-          hint: 'تأكد من تطبيق supabase/migrations/20261209000000_purge_user_data.sql.',
-        },
-        { status: 502, headers: NO_STORE }
-      );
-    }
-    const counts = (await res.json()) as Record<string, number>;
-    // سجل بلا محتوى: أعداد فقط، لتُثبت وقوع الحذف دون تخزين أي نصّ للمستخدم.
-    console.info(
-      `[purge] purgedSessions=${counts?.deletedSessions ?? 0} ` +
-        `purgedConnectors=${counts?.deletedConnectors ?? 0} ` +
-        `purgedIdempotencyRows=${counts?.deletedIdempotencyRows ?? 0}`
-    );
-    return apply(NextResponse.json({ ok: true, step: 'done', deleted: counts }, { headers: NO_STORE }));
-  } catch {
-    return NextResponse.json({ ok: false, error: 'supabase-unreachable' }, { status: 502, headers: NO_STORE });
+  // إعادة المعاينة بعد الاستهلاك تمنع تنفيذ موافقة على مجموعة تغيّرت.
+  const current = await loadPreview(cfg, userId);
+  if (!current.ok) {
+    return reply({ ok: false, error: 'purge-preview-recheck-failed', outcome: 'not-executed' }, 502);
   }
+  if (!isTargetSetImmutable(verified.payload.previewHash, current.preview.targets)) {
+    return reply(
+      { ok: false, error: 'purge-preview-changed', outcome: 'not-executed', preview: current.preview.counts },
+      409
+    );
+  }
+
+  // التنفيذ وإعادة الفحص الأول يحدثان داخل transaction واحدة وتحت أقفال قصيرة؛
+  // يعيد SQL التحقق من exact target set، فيغلق نافذة TOCTOU بين الفحص والحذف.
+  const executed = await callRpc(cfg, 'execute_previewed_purge', {
+    p_user_id: userId,
+    p_expected_targets: current.preview.targets,
+  });
+  if (!executed.ok || !executed.data || typeof executed.data !== 'object') {
+    // بعد إرسال RPC لا نستطيع الجزم إن ضاعت الاستجابة قبل أو بعد commit.
+    return reply({ ok: false, error: 'purge-outcome-unknown', outcome: 'unknown' }, 502);
+  }
+  const execution = executed.data as Record<string, unknown>;
+  const executionStatus = execution.status;
+  const deleted =
+    execution.deleted && typeof execution.deleted === 'object'
+      ? execution.deleted as Record<string, unknown>
+      : {};
+
+  if (executionStatus === 'preview-changed') {
+    return reply(
+      {
+        ok: false,
+        error: 'purge-preview-changed',
+        outcome: 'not-executed',
+        preview: execution.remaining,
+      },
+      409
+    );
+  }
+  if (executionStatus === 'partial') {
+    return reply(
+      {
+        ok: false,
+        error: 'purge-partial',
+        outcome: 'partial',
+        deleted,
+        remaining: execution.remaining,
+      },
+      409
+    );
+  }
+  if (executionStatus !== 'verified') {
+    return reply({ ok: false, error: 'purge-outcome-unknown', outcome: 'unknown' }, 502);
+  }
+
+  // تحقق مستقل ثانٍ بعد transaction: يكشف أي كتابة عادت فور اكتمال العملية.
+  const after = await loadPreview(cfg, userId);
+  if (!after.ok) {
+    return reply(
+      { ok: false, error: 'purge-verification-unavailable', outcome: 'unknown', deleted },
+      502
+    );
+  }
+
+  const verdict = evaluatePostExecute(after.preview.counts.totalTargets);
+  if (verdict === 'partial') {
+    console.error(`[purge] verification=partial remainingTargets=${after.preview.counts.totalTargets}`);
+    return reply(
+      {
+        ok: false,
+        error: 'purge-partial',
+        outcome: 'partial',
+        deleted,
+        remaining: after.preview.counts,
+      },
+      409
+    );
+  }
+
+  // سجل بلا محتوى: أعداد فقط، لتُثبت النتيجة دون تخزين نص المستخدم أو أهدافه.
+  console.info(
+    `[purge] verification=verified ` +
+      `purgedSessions=${Number(deleted.deletedSessions ?? 0)} ` +
+      `purgedConnectors=${Number(deleted.deletedConnectors ?? 0)} ` +
+      `purgedIdempotencyRows=${Number(deleted.deletedIdempotencyRows ?? 0)}`
+  );
+  return reply({ ok: true, step: 'done', outcome: 'verified', deleted });
 }
