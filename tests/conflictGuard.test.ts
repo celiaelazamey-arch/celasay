@@ -315,8 +315,9 @@ describe('الحلقة الفعلية — الحالة القديمة وانحر
     // أعلنت 'unread' لأن الرد لا يحمل بصمة — فالإنذار يظهر، وهو المقصود:
     // لم تُثبت الكتابة أنها بُنيت على ما قُرئ.
     const log = (result?.terminalOutput ?? []).join('\n');
-    expect(log).toContain('stale-state write');
-    expect(log).toContain('a.js');
+    const staleLogLine = log.split('\n').find((line) => line.includes('stale-state write')) ?? '';
+    expect(staleLogLine).toMatch(/path-sha256:[a-f0-9]{64}/);
+    expect(staleLogLine).not.toContain('a.js');
   });
 
   it('خطة معلنة بلا تنفيذ تُرصد كانحراف', async () => {

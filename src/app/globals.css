@@ -3,15 +3,36 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --color-arena-bg: #0c0d10;
-  --color-arena-surface: #13151a;
-  --color-arena-elevated: #1a1d24;
-  --color-arena-border: #262a34;
-  --color-arena-accent: #6366f1;
-  --color-arena-accent-hover: #818cf8;
+  --color-arena-bg: #030305;
+  --color-arena-surface: #0b0c10;
+  --color-arena-elevated: #101116;
+  --color-arena-border: rgba(255,255,255,.12);
+  --color-arena-accent: #e60012;
+  --color-arena-accent-hover: #ff1f30;
+  --color-arena-titanium: #a1a7b3;
+  --color-arena-crimson: #e60012;
+  --celasay-glass: rgba(11, 12, 16, .72);
+  --celasay-metal-border: linear-gradient(135deg, rgba(255,255,255,.22) 0%, rgba(255,255,255,.03) 45%, rgba(230,0,18,.22) 100%);
 
   --font-sans: 'Inter', 'IBM Plex Sans Arabic', 'Noto Sans Arabic', system-ui, -apple-system, sans-serif;
   --font-mono: 'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, monospace;
+}
+
+/* Calm dot-matrix surface for the mandatory sign-in gate. Pure CSS:
+   no external assets, no scripts — safe under a strict style-src CSP. */
+.auth-dot-surface {
+  background-color: #030305;
+  background-image:
+    radial-gradient(circle, rgba(169, 176, 187, 0.025) 1px, transparent 1.2px),
+    radial-gradient(ellipse 70% 60% at 12% 45%, rgba(230, 0, 18, 0.12), transparent 65%),
+    radial-gradient(ellipse 55% 70% at 92% 6%, rgba(92, 102, 118, 0.12), transparent 70%),
+    linear-gradient(135deg, rgba(255,255,255,.025), transparent 38%, rgba(230,0,18,.035));
+  background-size:
+    24px 24px,
+    100% 100%,
+    100% 100%,
+    100% 100%;
+  overflow-x: hidden;
 }
 
 @layer base {
@@ -61,4 +82,128 @@
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* celasay identity: obsidian glass, brushed titanium, and restrained crimson. */
+.celasay-app {
+  position: relative;
+  isolation: isolate;
+  background-color: #030305;
+  background-image:
+    radial-gradient(400px circle at var(--pointer-x, 70%) var(--pointer-y, 50%), rgba(230,0,18,.07), transparent 72%),
+    radial-gradient(ellipse 42rem 34rem at 68% -18%, rgba(230, 0, 18, .12), transparent 72%),
+    radial-gradient(ellipse 40rem 30rem at 0% 100%, rgba(89, 99, 113, .08), transparent 75%),
+    linear-gradient(rgba(255,255,255,.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255,255,255,.025) 1px, transparent 1px);
+  background-size: auto, auto, auto, 24px 24px, 24px 24px;
+}
+.celasay-app::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 50% 50%, transparent 45%, rgba(0,0,0,.38) 100%);
+}
+.celasay-app aside {
+  background: rgba(12, 13, 16, .92) !important;
+  border-color: rgba(169,176,187,.14) !important;
+  backdrop-filter: blur(22px);
+}
+.celasay-app [class*="dark:bg-[#101217]"],
+.celasay-app [class*="dark:bg-[#0c0e13]"],
+.celasay-app [class*="dark:bg-[#141720]"] {
+  background-color: rgba(13, 14, 18, .86);
+}
+.celasay-auth {
+  background-size: 24px 24px, 100% 100%, 100% 100%, 100% 100%;
+}
+.celasay-auth::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(120deg, transparent 34%, rgba(255,255,255,.025) 48%, transparent 62%);
+  background-size: 220% 100%;
+  animation: celasay-sheen 13s ease-in-out infinite;
+}
+.celasay-auth > div[role="dialog"] {
+  position: relative;
+  border-color: rgba(169,176,187,.22) !important;
+  background: linear-gradient(145deg, rgba(23,24,29,.97), rgba(10,11,14,.97)) !important;
+  box-shadow: 0 24px 90px rgba(0,0,0,.58), 0 0 70px -32px rgba(225,29,72,.42) !important;
+  backdrop-filter: blur(24px);
+}
+.celasay-auth button[type="submit"] {
+  background: linear-gradient(110deg, #a70f31, #e11d48 55%, #a70f31) !important;
+  box-shadow: 0 8px 24px rgba(177,21,53,.22);
+}
+.celasay-command {
+  background: linear-gradient(145deg, rgba(23,24,29,.98), rgba(10,11,14,.98));
+  backdrop-filter: blur(28px);
+  animation: celasay-rise .18s ease-out both;
+}
+@keyframes celasay-sheen {
+  0%, 55%, 100% { background-position: 120% 0; }
+  75% { background-position: -120% 0; }
+}
+@keyframes celasay-rise {
+  from { opacity: 0; transform: translateY(-8px) scale(.99); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .celasay-auth::before { animation: none; }
+}
+.celasay-app [class~="bg-indigo-500/10"] { background-color: rgba(225,29,72,.12) !important; }
+.celasay-app [class~="text-indigo-600"],
+.celasay-app [class~="dark:text-indigo-400"],
+.celasay-app [class~="text-indigo-400"] { color: #fb7185 !important; }
+.celasay-app [class~="bg-indigo-600"] { background-color: #c5163d !important; }
+.celasay-app [class~="focus:ring-indigo-500"]:focus { --tw-ring-color: rgba(225,29,72,.6) !important; }
+
+.celasay-logo-frame {
+  position: relative;
+  background: transparent;
+  filter: drop-shadow(0 0 18px rgba(230,0,18,.14));
+}
+.celasay-logo-frame img { mix-blend-mode: lighten; }
+.celasay-glass {
+  background: var(--celasay-glass);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  backdrop-filter: blur(24px) saturate(180%);
+  border: 1px solid transparent;
+  background-image: linear-gradient(var(--celasay-glass), var(--celasay-glass)), var(--celasay-metal-border);
+  background-origin: border-box;
+  background-clip: padding-box, border-box;
+}
+.celasay-heading {
+  background: linear-gradient(180deg, #fff 0%, #a1a7b3 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.celasay-kinetic-button {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  transition: transform .24s cubic-bezier(.16,1,.3,1), box-shadow .24s cubic-bezier(.16,1,.3,1), filter .24s cubic-bezier(.16,1,.3,1);
+  box-shadow: 0 10px 30px -5px rgba(230,0,18,.38);
+}
+.celasay-kinetic-button::after {
+  content: "";
+  position: absolute;
+  inset: -30% auto -30% -45%;
+  width: 35%;
+  transform: skewX(-18deg);
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,.26), transparent);
+  transition: left .7s cubic-bezier(.16,1,.3,1);
+  pointer-events: none;
+}
+.celasay-kinetic-button:hover { transform: translateY(-1px); box-shadow: 0 10px 30px -5px rgba(230,0,18,.5); }
+.celasay-kinetic-button:hover::after { left: 120%; }
+.celasay-app button, .celasay-auth button { transition-timing-function: cubic-bezier(.16,1,.3,1); }
+@media (prefers-reduced-motion: reduce) { .celasay-kinetic-button::after { transition: none; } }
+.celasay-app .celasay-kinetic-button {
+  background: linear-gradient(110deg, #a9000d, #e60012 55%, #a9000d) !important;
+  color: #fff !important;
 }

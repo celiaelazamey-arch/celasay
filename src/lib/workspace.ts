@@ -12,6 +12,8 @@ const EXTENSION_LANGUAGE_MAP: Record<string, WorkspaceLanguage> = {
   cjs: 'javascript',
   ts: 'typescript',
   tsx: 'typescript',
+  py: 'python',
+  pyw: 'python',
   json: 'json',
   sql: 'sql',
   md: 'markdown',
@@ -23,6 +25,7 @@ const VALID_LANGUAGES: WorkspaceLanguage[] = [
   'css',
   'javascript',
   'typescript',
+  'python',
   'json',
   'markdown',
   'sql',
@@ -38,6 +41,22 @@ export function languageForPath(path: string): WorkspaceLanguage {
   const dot = base.lastIndexOf('.');
   const ext = dot >= 0 ? base.slice(dot + 1).toLowerCase() : '';
   return EXTENSION_LANGUAGE_MAP[ext] || 'markdown';
+}
+
+/** Starter snippets are editable source files, not claims of an available runtime. */
+export function starterContentForPath(path: string): string {
+  switch (languageForPath(path)) {
+    case 'python':
+      return '# Python source — editing supported; execution runtime not configured.\n\ndef main() -> None:\n    print("Hello, Celasay")\n\nif __name__ == "__main__":\n    main()\n';
+    case 'javascript':
+      return '// JavaScript source — web preview runs only when bundled with index.html.\n\nfunction main() {\n  console.log("Hello, Celasay");\n}\n\nmain();\n';
+    case 'typescript':
+      return '// TypeScript source — editing supported; no in-browser compiler configured.\n\nfunction greet(name: string): string {\n  return `Hello, ${name}`;\n}\n\nconsole.log(greet("Celasay"));\n';
+    case 'sql':
+      return '-- SQL source — editing supported; no database execution configured.\n\nSELECT \'Hello, Celasay\' AS greeting;\n';
+    default:
+      return `/* ${path} */\n`;
+  }
 }
 
 /** Collision-safe ID generator (crypto.randomUUID with a graceful fallback). */

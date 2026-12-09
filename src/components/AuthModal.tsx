@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
+import Image from 'next/image';
 import { X, LogIn, LogOut, Mail, Lock, Loader2, ShieldCheck, Globe } from 'lucide-react';
 import type { Language } from '@/types/arena';
 import {
@@ -64,6 +65,8 @@ export default function AuthModal({
   // the sign-up tab, because hiding a working path is worse than a dead tab.
   const [signupDisabled, setSignupDisabled] = useState<boolean>(false);
   const dialogRef = useRef<HTMLDivElement>(null);
+  const emailId = useId();
+  const passwordId = useId();
   const isPage = variant === 'page';
 
   useEffect(() => {
@@ -165,40 +168,39 @@ export default function AuthModal({
   return (
     <div
       className={`fixed inset-0 z-50 flex items-center justify-center p-4 ${
-        isPage ? 'bg-zinc-50 dark:bg-[#0c0e13]' : 'bg-black/60 backdrop-blur-sm'
+        isPage
+          ? 'auth-dot-surface celasay-auth text-zinc-100'
+          : 'bg-black/60 backdrop-blur-sm'
       }`}
     >
+      {isPage && onToggleLang && (
+        <button
+          type="button"
+          onClick={onToggleLang}
+          className="absolute top-4 end-4 z-10 flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium text-zinc-300 border border-white/10 bg-white/5 hover:bg-white/10 backdrop-blur transition"
+        >
+          <Globe className="w-3.5 h-3.5 text-indigo-400" />
+          <span>{lang === 'ar' ? 'English' : 'العربية'}</span>
+        </button>
+      )}
       <div
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-label={isPage ? (lang === 'ar' ? 'تسجيل الدخول مطلوب' : 'Sign in required') : lang === 'ar' ? 'الحساب' : 'Account'}
         tabIndex={-1}
-        className="w-full max-w-md max-h-[90dvh] overflow-y-auto rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#141720] shadow-2xl focus:outline-none"
+        className={
+          isPage
+            ? 'w-full max-w-[400px] max-h-[90dvh] overflow-y-auto rounded-2xl border border-white/10 bg-[#101218]/95 shadow-[0_0_70px_-18px_rgba(99,102,241,0.45)] focus:outline-none'
+            : 'w-full max-w-md max-h-[90dvh] overflow-y-auto rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#141720] shadow-2xl focus:outline-none'
+        }
       >
-        <div className="flex items-center justify-between px-5 py-4 border-b border-zinc-200 dark:border-zinc-800">
-          <div className="flex items-center gap-2 font-semibold text-sm text-zinc-900 dark:text-zinc-100">
-            <ShieldCheck className="w-4 h-4 text-indigo-500" />
-            <span>
-              {isPage
-                ? 'celasay.pro · AI Workspace'
-                : lang === 'ar'
-                ? 'حساب Supabase'
-                : 'Supabase Account'}
-            </span>
-          </div>
-          {isPage ? (
-            onToggleLang && (
-              <button
-                type="button"
-                onClick={onToggleLang}
-                className="flex items-center gap-1.5 px-2 py-1.5 rounded-lg text-xs font-medium text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800"
-              >
-                <Globe className="w-3.5 h-3.5 text-indigo-500" />
-                <span>{lang === 'ar' ? 'English' : 'العربية'}</span>
-              </button>
-            )
-          ) : (
+        {!isPage && (
+          <div className="flex items-center justify-between px-5 py-4 border-b border-zinc-200 dark:border-zinc-800">
+            <div className="flex items-center gap-2 font-semibold text-sm text-zinc-900 dark:text-zinc-100">
+              <ShieldCheck className="w-4 h-4 text-indigo-500" />
+              <span>{lang === 'ar' ? 'حساب Supabase' : 'Supabase Account'}</span>
+            </div>
             <button
               onClick={onClose}
               aria-label={lang === 'ar' ? 'إغلاق' : 'Close'}
@@ -206,12 +208,25 @@ export default function AuthModal({
             >
               <X className="w-4 h-4" />
             </button>
-          )}
-        </div>
+          </div>
+        )}
 
-        <div className="p-5 space-y-4">
+        <div className={isPage ? 'px-6 py-7 sm:px-7 space-y-4' : 'p-5 space-y-4'}>
           {isPage && (
-            <p className="text-xs text-zinc-600 dark:text-zinc-400">
+            <div className="flex flex-col items-center text-center gap-2.5 pt-1">
+              <div className="celasay-logo-frame h-24 w-40 overflow-hidden rounded-2xl">
+                <Image src="/celasay-logo.webp" alt="celasay" width={240} height={160} priority className="h-full w-full object-contain mix-blend-lighten" />
+              </div>
+              <div className="text-[10px] tracking-[0.25em] uppercase font-semibold text-indigo-300/80">
+                celasay.pro
+              </div>
+              <h1 className="text-xl font-semibold text-zinc-50">
+                {lang === 'ar' ? 'تسجيل الدخول' : 'Sign in'}
+              </h1>
+            </div>
+          )}
+          {isPage && (
+            <p className="text-xs text-zinc-400 text-center">
               {lang === 'ar'
                 ? 'هذا التطبيق خاص. سجّل الدخول للمتابعة.'
                 : 'This app is private. Sign in to continue.'}
@@ -246,37 +261,90 @@ export default function AuthModal({
             </div>
           ) : (
             <>
+              {/* Server-enabled OAuth providers come before the form: a
+                  one-click door beats a wall. When the service is down the
+                  buttons are hidden entirely — a door that looks open and is
+                  not is worse than no door. */}
+              {!unavailable && oauthProviders.length > 0 && (
+                <div
+                  className={`grid gap-2 ${
+                    oauthProviders.length > 1 ? 'grid-cols-2' : 'grid-cols-1'
+                  }`}
+                >
+                  {oauthProviders.map((provider) => (
+                    <button
+                      key={provider}
+                      type="button"
+                      onClick={() => handleOAuth(provider)}
+                      className={
+                        isPage
+                          ? 'flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 text-xs font-medium text-zinc-200 transition'
+                          : 'flex items-center justify-center gap-2 px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-xs font-medium text-zinc-700 dark:text-zinc-200 transition'
+                      }
+                    >
+                      {provider === 'github' ? (
+                        <>
+                          <GithubGlyph />
+                          <span>{lang === 'ar' ? 'المتابعة عبر GitHub' : 'Continue with GitHub'}</span>
+                        </>
+                      ) : (
+                        <>
+                          <GoogleGlyph />
+                          <span>{lang === 'ar' ? 'المتابعة عبر Google' : 'Continue with Google'}</span>
+                        </>
+                      )}
+                    </button>
+                  ))}
+                </div>
+              )}
+              {!unavailable && oauthProviders.length > 0 && (
+                <div className="flex items-center gap-3 py-1" aria-hidden="true">
+                  <span className={isPage ? 'h-px flex-1 bg-white/10' : 'h-px flex-1 bg-zinc-200 dark:bg-white/10'} />
+                  <span className="text-[10px] uppercase tracking-[0.2em] text-zinc-500">
+                    {lang === 'ar' ? 'أو' : 'Or'}
+                  </span>
+                  <span className={isPage ? 'h-px flex-1 bg-white/10' : 'h-px flex-1 bg-zinc-200 dark:bg-white/10'} />
+                </div>
+              )}
               <form onSubmit={handleSubmit} hidden={unavailable} className="space-y-3">
                 <div>
-                  <label className="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1">
+                  <label htmlFor={emailId} className={isPage ? 'block text-xs font-medium text-zinc-400 mb-1' : 'block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1'}>
                     {lang === 'ar' ? 'البريد الإلكتروني' : 'Email'}
                   </label>
                   <div className="relative">
                     <Mail className="w-4 h-4 text-zinc-400 absolute start-3 top-2.5" />
                     <input
+                      id={emailId}
                       type="email"
                       required
+                      autoComplete="email"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
-                      className="w-full ps-9 pe-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 text-xs text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                      className={isPage
+                        ? 'w-full ps-9 pe-3 py-2 rounded-xl border border-white/10 bg-zinc-900/60 text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-indigo-500'
+                        : 'w-full ps-9 pe-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 text-xs text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-indigo-500'}
                       placeholder="you@example.com"
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1">
+                  <label htmlFor={passwordId} className={isPage ? 'block text-xs font-medium text-zinc-400 mb-1' : 'block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1'}>
                     {lang === 'ar' ? 'كلمة المرور' : 'Password'}
                   </label>
                   <div className="relative">
                     <Lock className="w-4 h-4 text-zinc-400 absolute start-3 top-2.5" />
                     <input
+                      id={passwordId}
                       type="password"
                       required
                       minLength={6}
+                      autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
-                      className="w-full ps-9 pe-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 text-xs text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                      className={isPage
+                        ? 'w-full ps-9 pe-3 py-2 rounded-xl border border-white/10 bg-zinc-900/60 text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-indigo-500'
+                        : 'w-full ps-9 pe-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 text-xs text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-indigo-500'}
                       placeholder="••••••••"
                     />
                   </div>
@@ -285,7 +353,7 @@ export default function AuthModal({
                 <button
                   type="submit"
                   disabled={loading || !configured}
-                  className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold transition disabled:opacity-50"
+                  className="celasay-kinetic-button w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold transition disabled:opacity-50"
                 >
                   {loading ? (
                     <Loader2 className="w-4 h-4 animate-spin" />
@@ -331,28 +399,6 @@ export default function AuthModal({
                 </div>
               )}
 
-              {/* OAuth also depends on the same unavailable service, so it is
-                  hidden too: a provider button that cannot complete is a door
-                  that looks open and is not. */}
-              {!unavailable && oauthProviders.length > 0 && (
-                <div
-                  className={`grid gap-2 pt-1 ${
-                    oauthProviders.length > 1 ? 'grid-cols-2' : 'grid-cols-1'
-                  }`}
-                >
-                  {oauthProviders.map((provider) => (
-                    <button
-                      key={provider}
-                      type="button"
-                      onClick={() => handleOAuth(provider)}
-                      className="px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-xs font-medium text-zinc-700 dark:text-zinc-200 transition"
-                    >
-                      {provider === 'github' ? 'GitHub OAuth' : 'Google OAuth'}
-                    </button>
-                  ))}
-                </div>
-              )}
-
               <div className="text-center pt-1">
                 {!shouldShowSignupTab({ signupDisabled, mode }) ? (
                   // Declared, not guessed: the server says signups are closed, so
@@ -388,5 +434,24 @@ export default function AuthModal({
         </div>
       </div>
     </div>
+  );
+}
+
+function GoogleGlyph() {
+  return (
+    <svg viewBox="0 0 24 24" className="w-4 h-4 shrink-0" aria-hidden="true" focusable="false">
+      <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47a6.87 6.87 0 0 1-2.97 4.5v3h3.99c2.33-2.15 3.99-5.3 3.99-9.74z" />
+      <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.99-2.91l-3.99-3.1a7.1 7.1 0 0 1-10.66-3.72H.85v3.09A12 12 0 0 0 12 24z" />
+      <path fill="#FBBC05" d="M5.34 14.27a7.2 7.2 0 0 1 0-4.54V6.64H.85a12 12 0 0 0 0 10.72l4.49-3.09z" />
+      <path fill="#EA4335" d="M12 4.7c1.77 0 3.33.6 4.58 1.8l3.42-3.42A11.98 11.98 0 0 0 .85 6.64l4.49 3.09C6.2 7.26 8.86 4.7 12 4.7z" />
+    </svg>
+  );
+}
+
+function GithubGlyph() {
+  return (
+    <svg viewBox="0 0 16 16" className="w-4 h-4 shrink-0 fill-current" aria-hidden="true" focusable="false">
+      <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z" />
+    </svg>
   );
 }

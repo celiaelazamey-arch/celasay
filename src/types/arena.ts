@@ -10,7 +10,7 @@ export interface WorkspaceFile {
   path: string;
   content: string;
   originalContent: string;
-  language: 'html' | 'css' | 'javascript' | 'typescript' | 'json' | 'markdown' | 'sql';
+  language: 'html' | 'css' | 'javascript' | 'typescript' | 'python' | 'json' | 'markdown' | 'sql';
   updatedAt: string;
 }
 

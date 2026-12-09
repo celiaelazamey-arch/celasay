@@ -34,13 +34,13 @@ Stack: **Next.js 16.5 (Turbopack) · React 19.3 · TypeScript 6.0 (strict) · Ta
 
 | | Signal | Measured | Evidence |
 |---|---|---|---|
-| ✅ | اختبارات معلنة (ثابتة بلا حلقات) | 1355 / 250 | `110 ملفات في tests/` |
+| ✅ | اختبارات معلنة (ثابتة بلا حلقات) | 1473 / 250 | `122 ملفات في tests/` |
 | ✅ | مسارات API محمية بـ requireUser | 100% | `30/30 مسار (+6 سطح مصادقة مستثنى صراحةً)` |
 | ✅ | بوابات CI مفعّلة | 11 / 11 | `.github/workflows/ci.yml` |
 | ✅ | actions مثبّتة بـ SHA | 100% | `17/17 مرجع في 7 ملف` |
 | ✅ | موصّلات بعقد status موحّد | 5 / 5 | `src/app/api/connectors/*/status/route.ts` |
 | ✅ | حدود موثقة صراحة | 3 / 1 | `docs/real-verification-2026-12-05.md §9` |
-| ✅ | مستندات + SECURITY + CONTRIBUTING | 53 / 10 | `docs/*.md + SECURITY.md + CONTRIBUTING.md` |
+| ✅ | مستندات + SECURITY + CONTRIBUTING | 65 / 10 | `docs/*.md + SECURITY.md + CONTRIBUTING.md` |
 | ✅ | مكوّنات تحمل وسوم صدق صريحة | 3 / 1 | `src/components/*.tsx` |
 
 > Counts declared tests and file-level discipline only. `npm test` remains the source of truth for passing tests (see CI).
@@ -199,14 +199,13 @@ npm run build        # بناء إنتاجي (Next 16 Turbopack)
 npm run start        # تشغيل البناء الإنتاجي
 npm run lint         # ESLint 10 flat config + قواعد React 19
 npm run typecheck    # tsc --noEmit (TypeScript 6.0)
-npm test             # Vitest 5.1 — 1355 اختباراً في 110 ملفاً (تشمل PGlite لترحيلات Postgres والـ RPC الذرية)
-                     # الحالات المنفَّذة فعلياً 1484 لأن `.each` يُعدّ كل حالة على حدة
+npm test             # Vitest 5.1 — 1473 اختباراً في 122 ملفاً (تشمل PGlite لترحيلات Postgres والـ RPC الذرية)
+                     # الحالات المنفَّذة فعلياً تُقرأ من npm test لأن `.each` يُعدّ كل حالة على حدة
                      # الرقمان ليسا تناقضاً: الأول عدد التصريحات الثابتة في الشجرة
                      # (`it(`/`test(` بلا حلقات) ويقرأه tools/readinessScore.mjs،
-                     # والثاني ما تطبعه Vitest. الفرق 125 حالة من `it.each` في
-                     # repoConsistency (+13) وarabicSuite وauthRoutesCoverage (+6)
-                     # وغيرها. لا يُستبدل أحدهما بالآخر: نقل الرقم المنفَّذ في خانة
-                     # المصرَّح يجعل الحارس يمرّ برقم لا يقيسه هو.
+                     # والثاني ما تطبعه Vitest. الفرق 132 حالة من `it.each` وغيرها.
+                     # لا يُستبدل أحدهما بالآخر: نقل الرقم المنفَّذ في خانة المصرَّح
+                     # يجعل الحارس يمرّ برقم لا يقيسه هو.
 npm run test:coverage # تغطية Vitest (v8) بعتبات حاجبة صريحة: statements 78 · branches 65 · functions 69 · lines 80
 npm run test:e2e     # Playwright (Chromium سطح مكتب + جوال، 20 اختباراً): ترويسات الأمان، بوابة الدخول، احتواء XSS في المعاينة
 npm run test:postgres # اختياري: عزل Postgres حقيقي محلي (POSTGRES_BIN — يخرج 2 إن غاب، لا 1)
@@ -223,7 +222,7 @@ node tools/distributedRateLimitProbe.mjs --url https://celasay.vercel.app \
 ```
 
 **CI** (`.github/workflows/ci.yml`):
-- مهمة `verify` على مصفوفة **Node 24 و26**: `npm ci` → `npm audit --audit-level=high` (حالياً **0 ثغرات**) → lint → typecheck → 1484 اختباراً (وعتبات تغطية) → مسح بايثون الثابت + `unittest` → حارس تكرار تقرير جولة Manus → بناء إنتاجي بدون تمرير مفاتيح LLM لعملية البناء.
+- مهمة `verify` على مصفوفة **Node 24 و26**: `npm ci` → `npm audit --audit-level=high` (حالياً **0 ثغرات**) → lint → typecheck → 1605 اختباراً (وعتبات تغطية) → مسح بايثون الثابت + `unittest` → حارس تكرار تقرير جولة Manus → بناء إنتاجي بدون تمرير مفاتيح LLM لعملية البناء.
 - مهمة `e2e` على Node 24: تثبيت Chromium وتشغيل اختبارات Playwright.
 
 ---

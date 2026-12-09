@@ -14,6 +14,7 @@
     "test:coverage": "vitest run --coverage",
     "test:postgres": "node tests/postgres-isolation.mjs",
     "test:all": "vitest run",
+    "ship": "python3 tools/auto_ship.py",
     "proof:retry": "node tools/proofRetry.mjs",
     "eval:agent": "AGENT_EVAL_WRITE=1 vitest run tests/agentEval.test.ts",
     "verify:owner-settings": "node tools/ownerSettingsCheck.mjs",

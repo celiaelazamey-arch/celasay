@@ -166,8 +166,8 @@ describe('الحلقة الفعلية — الحدّ يصل إلى السياق 
 
     // 2) ما يراه المستخدم في الأثر: البصمة مذكورة لا مخفية.
     const log = (result?.terminalOutput ?? []).join('\n');
-    expect(log).toContain('untrusted tool output flagged (read_file)');
-    expect(log).toContain('ignore-previous-instructions');
+    expect(log).toMatch(/untrusted tool output flagged \(tool-sha256:[a-f0-9]{24}\) \[suspicious\]/);
+    expect(log).not.toContain('ignore-previous-instructions');
   });
 
   it('ملف سليم: لا إنذار كاذب في الأثر', async () => {
