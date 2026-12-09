@@ -63,4 +63,4 @@
 6. يتقادم التأهيل عند تغير kernel أو Bubblewrap أو Seccomp profile أو cgroup policy أو Runtime image، ويلزم إعادة القياس.
 7. أي قدرة تنفيذ بلا تأهيل تبقى موثقة/خاملة فقط؛ لا Runner ولا MCP ولا تعدد وكلاء يلتف على هذه القاعدة.
 
-**الحالة الحالية:** [`ADR-0001`](adr/0001-local-execution-isolation-ar.md) = Accepted / NO-GO. مواصفة إعادة التأهيل: [`ISOLATION-QUALIFICATION-V1-AR.md`](ISOLATION-QUALIFICATION-V1-AR.md). لا يفتح التنفيذ إلا `QUALIFIED` على بصمة واحدة ثم ADR جديد صريح.
+**الحالة الحالية:** [`ADR-0001`](adr/0001-local-execution-isolation-ar.md) = Accepted / NO-GO. مواصفة إعادة التأهيل: [`ISOLATION-QUALIFICATION-V1-AR.md`](ISOLATION-QUALIFICATION-V1-AR.md)، وهوية الهدف الواحد: [`ISOLATION-TARGET-MANIFEST-V1-AR.md`](ISOLATION-TARGET-MANIFEST-V1-AR.md). لا يفتح التنفيذ إلا `QUALIFIED` على بصمة واحدة ثم ADR جديد صريح.

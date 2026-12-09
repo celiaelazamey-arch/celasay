@@ -16,7 +16,7 @@
 
 وجود binary أو API أو إمكانية إصدار أمر لا يمنح إذن الاستخدام. غياب أداة أو صلاحية أو دليل يعني رفض التشغيل، لا تخفيض مستوى الحماية. نجاح اختبار منفرد لا يساوي نجاح العزل المركب.
 
-المرجع الحاكم: [`CELIA-ENGINEERING-LAWS-AR.md`](CELIA-ENGINEERING-LAWS-AR.md). القرار الحالي: [`ADR-0001`](adr/0001-local-execution-isolation-ar.md) رفض البيئة السابقة. العقد المطلوب تأهيلها له: [`Celasay Execution Contract v1`](CELASAY-EXECUTION-CONTRACT-V1-AR.md).
+المرجع الحاكم: [`CELIA-ENGINEERING-LAWS-AR.md`](CELIA-ENGINEERING-LAWS-AR.md). القرار الحالي: [`ADR-0001`](adr/0001-local-execution-isolation-ar.md) رفض البيئة السابقة. هوية الهدف الجديد تُسجل أولًا في [`Isolation Target Manifest v1`](ISOLATION-TARGET-MANIFEST-V1-AR.md). العقد المطلوب تأهيلها له: [`Celasay Execution Contract v1`](CELASAY-EXECUTION-CONTRACT-V1-AR.md).
 
 ---
 
@@ -140,6 +140,7 @@ probeBundleSha256
 - كل حالة قبول تنجح **ثلاث مرات متتالية** من snapshot نظيفة.
 - اختبار cross-task يشغل مهمتين حميدتين متوازيتين ويتحقق من عدم رؤية كل منهما للأخرى.
 - لكل حماية critical negative control في بيئة المختبر: عند تعطيلها عمدًا يجب أن يكشف الاختبار الانحدار. اختبار يبقى أخضر مع الحماية معطلة غير صالح كدليل.
+- كل negative control تشير إلى baseline target fingerprint، وتسجل mutation digest منفصلة للحماية المعطلة؛ لا تُعرض كتجربة على profile المؤهلة نفسها ولا تُحتسب Q PASS.
 - الضبط السلبي لا يستخدم أسرارًا أو ملفات حقيقية، ولا يُنفذ خارج الهدف القابل للاستعادة.
 
 ---
@@ -388,7 +389,9 @@ type IsolationQualificationVerdictV1 = {
 |---|---|
 | ADR-0001 | Accepted / NO-GO |
 | مواصفة هدف التأهيل | موجودة في هذا المستند |
-| هدف Linux مخصص | غير متوفر/غير مقيس |
+| Target Manifest | موجودة؛ `UNBOUND / NOT AVAILABLE` |
+| فئة الهدف | Dedicated disposable Linux VM |
+| Linux VM instance مخصصة | غير متوفرة/غير مقيسة |
 | Evidence bundle Q1–Q13 | غير موجودة |
 | ADR-0002 | ممنوع قبل QUALIFIED |
 | Product Runner | ممنوع |

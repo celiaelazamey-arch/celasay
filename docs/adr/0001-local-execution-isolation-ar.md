@@ -6,7 +6,7 @@
 - **النطاق:** اختيار آلية عزل لـ`Celasay Execution Contract v1` فقط
 - **القرار:** رفض Bubblewrap وRootless Podman على الهدف الحالي؛ لا Runner ولا تشغيل كود غير موثوق
 - **المواصفة الأم:** [`../CELASAY-EXECUTION-CONTRACT-V1-AR.md`](../CELASAY-EXECUTION-CONTRACT-V1-AR.md)
-- **المرحلة التالية المسموحة:** [`Isolation Qualification v1`](../ISOLATION-QUALIFICATION-V1-AR.md) على هدف جديد بلا أسرار
+- **المرحلة التالية المسموحة:** ملء [`Isolation Target Manifest v1`](../ISOLATION-TARGET-MANIFEST-V1-AR.md) لهدف جديد بلا أسرار، ثم تطبيق [`Isolation Qualification v1`](../ISOLATION-QUALIFICATION-V1-AR.md)
 
 ## 1. قاعدة القرار
 
