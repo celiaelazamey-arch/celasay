@@ -639,6 +639,8 @@ export default function ArenaAgentApp() {
                   toolCalls: data.toolCalls as ChatMessage['toolCalls'],
                   modelLabel: data.modelLabel as string | undefined,
                   simulated: resolvedSimulated,
+                  // فحص المخرجات يمرّ إلى الواجهة: يُحسب في المحرك ثم كان يُهمَل.
+                  verification: data.verification as ChatMessage['verification'],
                   suggestions: data.suggestions as string[] | undefined,
                 }
               : m
@@ -670,6 +672,9 @@ export default function ArenaAgentApp() {
         modelLabel: data.modelLabel as string | undefined,
         simulated: data.simulated !== false,
         suggestions: data.suggestions as string[] | undefined,
+        // نفس السبب: نتيجة الفحص دليل، لا زينة تُترك في الخادم.
+        verification: data.verification as ChatMessage['verification'],
+        council: data.council as ChatMessage['council'],
         battleCandidates: data.battleCandidates as ChatMessage['battleCandidates'],
         battleVote: null,
       };

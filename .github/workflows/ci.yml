@@ -107,6 +107,14 @@ jobs:
       - name: Retry proof artefact is current (no stale pass)
         run: git diff --exit-code docs/evidence/retry-proof.json
 
+      # نفس النمط لادعاء «الردود مُتحقَّق منها»: يُعاد توليد الدليل ثم يُقارن.
+      # انحدار صامت في الفحص يعني ملفًا واحدًا يتغيّر — لا لافتة خضراء بلا فحص.
+      - name: Output-verification proof artefact is real
+        run: npm run proof:verify
+
+      - name: Output-verification proof artefact is current (no stale pass)
+        run: git diff --exit-code docs/evidence/output-verification.json
+
       - name: Production build (Next 16 Turbopack)
         run: npm run build
         env:

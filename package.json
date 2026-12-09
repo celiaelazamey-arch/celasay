@@ -26,7 +26,8 @@
     "gate:semantic": "node tools/semanticLayerProbe.mjs --baseline tests/fixtures/semanticLayerBaseline.json",
     "probe:report": "node tools/semanticProbeReport.mjs",
     "test:e2e": "playwright test",
-    "preflight:ingest": "node tools/ingestPreflight.mjs"
+    "preflight:ingest": "node tools/ingestPreflight.mjs",
+    "proof:verify": "node tools/proofVerification.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",
