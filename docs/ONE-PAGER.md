@@ -24,7 +24,7 @@
 
 | الإشارة | القيمة | الأمر / الدليل |
 |---|---|---|
-| اختبارات ناجحة | **1520 / 1520** في 112 ملفًا (+13 `node:test` +203 `unittest`) | `npm test` |
+| اختبارات ناجحة | **1553 / 1553** في 115 ملفًا (+13 `node:test` +246 `unittest` (واحد منها skip)) | `npm test` |
 | ترحيلات Postgres في الشجرة ومختبرة على PGlite | **14** — كلها مطبَّقة حيًا (آخرها `function_public_execute` الذي أغلق `EXECUTE` الموروث لـ `anon`) | `tests/supabaseAtomic.test.ts` · `tools/evidence/real-verification-2026-12-06.json` |
 | إعادة محاولة عبر الـ route الحقيقي بلا كتابة مكررة | مثبَتة (النقل محاكى) | `tests/claimRetryThroughRoute.test.ts` |
 | مسارات API محمية بالمصادقة | **29 / 29** (+6 مسارات مصادقة مستثناة صراحةً) | `tools/readinessScore.mjs` |
