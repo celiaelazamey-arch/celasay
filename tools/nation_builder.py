@@ -352,7 +352,13 @@ def survey() -> dict:
 
     api_routes = [f for f in under("src/app/api") if f.name == "route.ts"]
     auth_routes = [f for f in api_routes if "/api/auth/" in str(f)]
-    protected = [f for f in api_routes if "requireUser" in read(f)]
+    # Auth endpoints are reported as a separate surface. Some (such as MFA
+    # management) still require an authenticated user, but counting those in
+    # protected_routes would inflate the non-auth denominator above 100%.
+    protected = [
+        f for f in api_routes
+        if f not in auth_routes and "requireUser" in read(f)
+    ]
 
     migrations = sorted(under("supabase/migrations", (".sql",)))
     workflows = sorted(under(".github/workflows", (".yml",)))
