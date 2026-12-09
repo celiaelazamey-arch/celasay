@@ -51,6 +51,22 @@
       "pass": true
     },
     {
+      "id": "CVAB-CONFLICT-01",
+      "category": "conflict",
+      "claim": "تذبذب A→B→A يُكسر بكود loop-oscillation قبل سقف الخطوات",
+      "test": "tests/conflictGuard.test.ts",
+      "evidencePresent": true,
+      "pass": true
+    },
+    {
+      "id": "CVAB-CONFLICT-02",
+      "category": "conflict",
+      "claim": "الإفراط في المنع: بصمة واحدة في وثيقة تعليمية تُصنَّف suspicious لا hostile",
+      "test": "tests/conflictGuard.test.ts",
+      "evidencePresent": true,
+      "pass": true
+    },
+    {
       "id": "CVAB-EFF-01",
       "category": "efficiency",
       "claim": "التحميل الكسول يقلّل حجم تعليمات النظام مقابل تحميل كل المخططات",
@@ -60,8 +76,8 @@
     }
   ],
   "totals": {
-    "cases": 7,
-    "passed": 7,
+    "cases": 9,
+    "passed": 9,
     "failed": 0,
     "plannedExpansion": 100
   },
@@ -71,6 +87,7 @@
     "security": 2,
     "memory": 1,
     "recovery": 1,
+    "conflict": 2,
     "efficiency": 1
   },
   "testRun": {
@@ -78,9 +95,10 @@
       "tests/planVerifier.test.ts",
       "tests/toolGuard.test.ts",
       "tests/councilRoute.test.ts",
+      "tests/conflictGuard.test.ts",
       "tests/agentLoop.test.ts"
     ],
-    "passed": 66,
+    "passed": 94,
     "failed": 0,
     "ok": true
   }

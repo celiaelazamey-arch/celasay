@@ -66,6 +66,20 @@ const CASES = [
     grep: 'يوسم المجلس القالبي بصراحة',
   },
   {
+    id: 'CVAB-CONFLICT-01',
+    category: 'conflict',
+    claim: 'تذبذب A→B→A يُكسر بكود loop-oscillation قبل سقف الخطوات',
+    test: 'tests/conflictGuard.test.ts',
+    grep: 'A→B→A يتوقف بكود loop-oscillation',
+  },
+  {
+    id: 'CVAB-CONFLICT-02',
+    category: 'conflict',
+    claim: 'الإفراط في المنع: بصمة واحدة في وثيقة تعليمية تُصنَّف suspicious لا hostile',
+    test: 'tests/conflictGuard.test.ts',
+    grep: 'بصمة واحدة في ذيل وثيقة طويلة',
+  },
+  {
     id: 'CVAB-EFF-01',
     category: 'efficiency',
     claim: 'التحميل الكسول يقلّل حجم تعليمات النظام مقابل تحميل كل المخططات',

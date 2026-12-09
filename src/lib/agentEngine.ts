@@ -11,6 +11,7 @@ import { languageForPath, sanitizeWorkspacePath } from '@/lib/workspace';
 import { callTool } from '@/lib/cells/mcp';
 import { selectRelevantFiles } from '@/lib/repoRetrieval';
 import { isolateToolOutput, toolResultMessage } from '@/lib/toolGuard';
+import { assessToolOutput, detectLoopPattern } from '@/lib/conflictGuard';
 import { inspectPlanShadow } from '@/lib/planVerifier';
 import type { PlanStep, ToolContract } from '@/lib/planVerifier';
 import { resolveModelForRequest, type ResolvedRequestTarget } from '@/lib/models';
@@ -106,7 +107,12 @@ export function sanitizeFallbackReason(err: unknown): string {
   if (msg === 'upstream-stream-line-too-long') return 'upstream-stream-line-too-long';
   if (msg.startsWith('Custom baseUrl')) return 'invalid-custom-base-url';
   // رموز الحلقة الصادقة تمر كما هي — يراها المستخدم في لافتة السبب.
-  if (msg === 'loop-step-cap' || msg === 'loop-budget-exceeded' || msg === 'loop-detected') {
+  if (
+    msg === 'loop-step-cap' ||
+    msg === 'loop-budget-exceeded' ||
+    msg === 'loop-detected' ||
+    msg === 'loop-oscillation'
+  ) {
     return msg;
   }
   if (/returned an empty completion|completed with no content/i.test(msg)) {
@@ -670,6 +676,13 @@ export async function runExternalLLM(
 // حلقة الوكيل (المرحلة 1): plan → execute → verify — بحدود صارمة وكاشف حلقات
 // ---------------------------------------------------------------------------
 
+/**
+ * أدوات تُعطي معلومة عند تكرارها بدل أن تُهدر خطوة: الاستكشاف يعيد
+ * «already-loaded» فيتعلّم النموذج أنها محمّلة. استثناؤها من كاشف التذبذب
+ * (دون كاشف التكرار المتجاور) يحفظ سلوكًا قائمًا مقصودًا.
+ */
+const IDEMPOTENT_METADATA_TOOLS = new Set(['inspect_tool']);
+
 /** سقف صارم لخطوات الأدوات في الدورة الواحدة — يمنع الحلقات المفتوحة والإنفاق. */
 export const LOOP_MAX_STEPS = 5;
 /**
@@ -1069,8 +1082,15 @@ export async function runAgentLoop(
   const deadline = started + budgetMs;
   const traceId = crypto.randomUUID();
   const steps: ToolCallStep[] = [];
-  let prevFingerprint: string | null = null;
-  let stopReason: 'loop-detected' | 'loop-step-cap' | 'loop-budget-exceeded' | null = null;
+  /** بصمات الخطوات المنفَّذة — نافذة كاشف التذبذب. */
+  const fingerprints: string[] = [];
+  let oscillationNote = '';
+  let stopReason:
+    | 'loop-detected'
+    | 'loop-oscillation'
+    | 'loop-step-cap'
+    | 'loop-budget-exceeded'
+    | null = null;
 
   // كاش التحميل الكسول — محصور في هذه الدورة، فلا يتسرّب بين الطلبات.
   const toolCtx: LoopToolRunContext = { inspected: new Set<string>() };
@@ -1165,7 +1185,7 @@ export async function runAgentLoop(
 
   /** يلحق خطوات الحلقة وملاحظة التتبع بأي نتيجة نهائية. */
   /** بصمات حقن مرصودة في مخرجات الأدوات — تُعلَن في نهاية الحلقة لا تُخفى. */
-  const injectedFlags: { tool: string; patterns: string[] }[] = [];
+  const injectedFlags: { tool: string; patterns: string[]; risk: string }[] = [];
   /** ملاحظات فحص الخطة (وضع الظل) — تُعرض ولا تحظر. */
   const planNotes: string[] = [];
 
@@ -1179,8 +1199,12 @@ export async function runAgentLoop(
         : []),
       // كل بصمة حقن تُذكر باسم الأداة: صمتٌ هنا يعني «لم يُرصد»، لا «لا يوجد».
       ...injectedFlags.map(
-        (f) => `⚠ untrusted tool output flagged (${f.tool}): ${f.patterns.join(', ')}`
+        (f) =>
+          `⚠ untrusted tool output flagged (${f.tool}) [${f.risk}]: ${f.patterns.join(', ')}`
       ),
+      ...(stopReason === 'loop-oscillation'
+        ? [`⚠ loop-oscillation: ${oscillationNote} — no new information gained`]
+        : []),
       // فحص الخطة في الظل: رصدٌ مُعلن. صمتٌ هنا يعني «لا مشكلة رُصدت».
       ...planNotes.map((n) => `⚠ plan shadow: ${n}`),
       ...(result.terminalOutput ?? []),
@@ -1215,13 +1239,25 @@ export async function runAgentLoop(
         ? (env.args as Record<string, unknown>)
         : {};
 
-    // كاشف الحلقات: نفس الأداة بنفس البصمة القانونية مرتين متتاليتين = كسر فوري.
+    // كاشف الحلقات: البصمة القانونية مقابل نافذة الخطوات السابقة.
+    // القديم قارن بالسابقة وحدها، فتتابع a→b→a→b مرّ كأنه تقدّم حتى سقف
+    // الخطوات. الآن: `repeat` = نفس البصمة المتجاورة، و`oscillation` = عودة إلى
+    // بصمة قريبة غير متجاورة. كلاهما يوقف الحلقة برمز مختلف كي يُقرأ السبب.
     const fingerprint = `${toolName}:${canonicalJson(args)}`;
-    if (fingerprint === prevFingerprint) {
-      stopReason = 'loop-detected';
+    // `inspect_tool` مُذكَّر بالتصميم: إعادته تُرجع «already-loaded» — أي معلومة
+    // تُغذّي النموذج لا حركة بلا تقدّم. استبعاده من كاشف التذبذب (لا من كاشف
+    // التكرار المتجاور) يمنع «منعًا مفرطًا» يقطع مسارًا مشروعًا قائمًا.
+    const pattern = IDEMPOTENT_METADATA_TOOLS.has(toolName)
+      ? detectLoopPattern(fingerprints.slice(-1), fingerprint)
+      : detectLoopPattern(fingerprints, fingerprint);
+    if (pattern !== 'none') {
+      stopReason = pattern === 'repeat' ? 'loop-detected' : 'loop-oscillation';
+      if (pattern === 'oscillation') {
+        oscillationNote = `re-entered ${fingerprint.slice(0, 80)} after ${fingerprints.length} step(s)`;
+      }
       break;
     }
-    prevFingerprint = fingerprint;
+    fingerprints.push(fingerprint);
 
     // رد النموذج يدخل السياق مهما كانت النتيجة (ليفهم ما فشل).
     messages.push({ role: 'assistant', content: raw.slice(0, MAX_TOOL_RESULT_CHARS) });
@@ -1291,7 +1327,10 @@ export async function runAgentLoop(
       // المحتوى لا يُحذف — يُلفّ؛ فالمخرَج يبقى مقروءًا والحدّ يبقى قائمًا.
       const isolated = isolateToolOutput(toolName, out.output);
       if (isolated.flaggedPatterns.length > 0) {
-        injectedFlags.push({ tool: toolName, patterns: isolated.flaggedPatterns });
+        // التصنيف يفرّق «وثيقة تشرح الحقن» من «محتوى يحاول حقنًا» — بلا هذا
+        // التفريق يصير الحارس نفسه مصدر صراع (منع مفرط).
+        const risk = assessToolOutput(out.output, isolated.flaggedPatterns);
+        injectedFlags.push({ tool: toolName, patterns: isolated.flaggedPatterns, risk: risk.risk });
       }
       messages.push({
         role: 'user',
