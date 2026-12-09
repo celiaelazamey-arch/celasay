@@ -100,6 +100,7 @@ export interface TaskLifecycleSnapshot {
 }
 
 export interface TaskAuditReport {
+  /** Internal event-chain/projection consistency only; not an external anchor claim. */
   valid: boolean;
   issues: string[];
   reconstructedState: TaskState | null;

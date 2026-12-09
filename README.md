@@ -53,6 +53,8 @@ Stack: **Next.js 16.5 (Turbopack) · React 19.3 · TypeScript 6.0 (strict) · Ta
 
 **Task Lifecycle v1 (ظل تدقيقي غير منفّذ):** [`src/lib/taskLifecycle.ts`](src/lib/taskLifecycle.ts) يربط بصمات عقد النية والخطة ومراجعة المحاذاة وقرار الدليل في التسلسل `RECEIVED → CONTRACTED → PLANNED → SHADOW_REVIEWED → EVIDENCE_REVIEW → CLOSED`، مع `PAUSED` و`CANCELLED` و`NEEDS_REVIEW`. سجل الأحداث متسلسل ببصمات SHA-256، يعيد البناء بالمراجعة بعد الانقطاع، ويدعم idempotency وموافقة محددة القرار/النطاق/العقد. لا توجد حالة `RUNNING`، والموافقة تحمل دائمًا `grantsExecution: false`؛ كما أن السلسلة تحتاج مرساة خارجية موثوقة لإثبات عدم استبدالها بالكامل.
 
+**Evidence Provenance v1:** لا تجعل بصمة المحتوى أو تسمية `sourceType` الدليل قويًا. يتطلب `PROVEN` توقيع ECDSA P-256 صالحًا على المحتوى والمصدر وروابط الادعاءات ونتيجة التحقق، مقابل مفتاح ثقة يقدمه المستدعي من خارج الدليل. وتُربط المراجعة البشرية أيضًا بمراجع محدد ونطاق وقرار؛ غياب التوقيع أو تطابق الهوية/النطاق يُبقي النتيجة `UNPROVEN`.
+
 **صفحة توثيق مستقلة** ([`/manus-tour`](src/app/manus-tour/page.tsx)): جولة من مستند وصفي مرقّم (7 صفحات) إلى شاشة واحدة: ثلاث مناطق، وجرد مكوّنات كل صف فيه دليله، وما لم يرد نصياً يُعلن «غير متحقَّق» بدل حسابه. الأرقام تُولَّد بأداة بايثون قياسية من الملف نفسه، واختبار Vitest يعيد تشغيل نفس الأمر ويفشل إن انحرف التقرير الملتزم عن المستند الـPDF الملتزم: `python3 tools/manus_pdf_inventory.py --pdf public/docs/manus-interface-tour-2026-12-07.pdf --out src/data/manusPdfReport.json`.
 
 توزيع العمل على ثلاث حالات (مكتمل / لم يكتمل / لم يبدأ) بنِسَب مئوية وأدلة حيّة: [`docs/STATUS-REPORT-AR.md`](docs/STATUS-REPORT-AR.md).
@@ -203,11 +205,11 @@ npm run build        # بناء إنتاجي (Next 16 Turbopack)
 npm run start        # تشغيل البناء الإنتاجي
 npm run lint         # ESLint 10 flat config + قواعد React 19
 npm run typecheck    # tsc --noEmit (TypeScript 6.0)
-npm test             # Vitest 5.1 — 1657 حالة منفَّذة؛ 1507 اختباراً في 127 ملفاً مُعلناً في الشجرة
+npm test             # Vitest 5.1 — 1667 حالة منفَّذة؛ 1507 اختباراً في 127 ملفاً مُعلناً في الشجرة
                      # تشمل PGlite لترحيلات Postgres والـ RPC الذرية؛ `.each` يُعدّ كل حالة على حدة
                      # الرقمان ليسا تناقضاً: الثاني عدد التصريحات الثابتة في الشجرة
                      # (`it(`/`test(` بلا حلقات) ويقرأه tools/readinessScore.mjs،
-                     # والأول ما تطبعه Vitest. الفرق 150 حالة من `it.each` وغيرها.
+                     # والأول ما تطبعه Vitest. الفرق 160 حالة من `it.each` وغيرها.
                      # لا يُستبدل أحدهما بالآخر: نقل الرقم المنفَّذ في خانة المصرَّح
                      # يجعل الحارس يمرّ برقم لا يقيسه هو.
 npm run test:coverage # تغطية Vitest (v8) بعتبات حاجبة صريحة: statements 78 · branches 65 · functions 69 · lines 80
@@ -226,7 +228,7 @@ node tools/distributedRateLimitProbe.mjs --url https://celasay.vercel.app \
 ```
 
 **CI** (`.github/workflows/ci.yml`):
-- مهمة `verify` على مصفوفة **Node 24 و26**: `npm ci` → `npm audit --audit-level=high` (حالياً **0 ثغرات**) → lint → typecheck → 1657 اختباراً (وعتبات تغطية) → مسح بايثون الثابت + `unittest` → حارس تكرار تقرير جولة Manus → بناء إنتاجي بدون تمرير مفاتيح LLM لعملية البناء.
+- مهمة `verify` على مصفوفة **Node 24 و26**: `npm ci` → `npm audit --audit-level=high` (حالياً **0 ثغرات**) → lint → typecheck → 1667 اختباراً (وعتبات تغطية) → مسح بايثون الثابت + `unittest` → حارس تكرار تقرير جولة Manus → بناء إنتاجي بدون تمرير مفاتيح LLM لعملية البناء.
 - مهمة `e2e` على Node 24: تثبيت Chromium وتشغيل اختبارات Playwright.
 
 ---

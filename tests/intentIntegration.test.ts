@@ -125,6 +125,9 @@ describe('User Intent → Intent Contract → existing Planner → Shadow Evalua
     expect(result?.terminalOutput?.join('\n')).toContain(
       'task lifecycle (shadow): NEEDS_REVIEW'
     );
+    expect(result?.terminalOutput?.join('\n')).toContain(
+      'internal integrity VALID · external anchor UNVERIFIED'
+    );
     expect(JSON.stringify(result?.taskLifecycle)).not.toContain(FILE.content);
   });
 

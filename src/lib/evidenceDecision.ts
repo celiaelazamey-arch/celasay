@@ -10,14 +10,39 @@ import {
   type ClaimSourceType,
   type UncertaintyTag,
 } from '@/lib/uncertainty';
+import {
+  verifyEvidenceProvenance,
+  type EvidenceProvenanceAttestation,
+  type EvidenceReviewInput,
+  type EvidenceRelation,
+  type EvidenceVerificationMethod,
+  type EvidenceVerificationStatus,
+  type ProvenanceAttestationStatus,
+  type TrustedEvidenceProvenanceKey,
+} from '@/lib/evidenceProvenance';
+
+export {
+  hashEvidenceReviewerId,
+  hashEvidenceReviewScope,
+  signEvidenceProvenance,
+} from '@/lib/evidenceProvenance';
+export type {
+  EvidenceProvenanceAttestation,
+  EvidenceReviewInput,
+  EvidenceRelation,
+  EvidenceVerificationMethod,
+  EvidenceVerificationStatus,
+  TrustedEvidenceProvenanceKey,
+} from '@/lib/evidenceProvenance';
 
 /**
  * Evidence & Decision Gate v1.
  *
  * A pure Shadow/Advisory decision layer over Intent Contract acceptance claims.
- * It verifies evidence integrity, provenance strength, freshness, verification
- * status, and contradiction before a claim can receive PROVEN. It never runs a
- * verifier, invokes a tool, changes permissions, mutates a plan, or blocks.
+ * It verifies evidence integrity, detached provenance signatures, freshness,
+ * verification status, and contradiction before a claim can receive PROVEN.
+ * It invokes no external verifier or tool, changes no permissions, mutates no
+ * plan, and never blocks execution.
  */
 
 export const EVIDENCE_DECISION_SCHEMA_VERSION = 1 as const;
@@ -27,16 +52,7 @@ const SHA256_PATTERN = /^[a-f0-9]{64}$/;
 const DAY_MS = 86_400_000;
 const FUTURE_TOLERANCE_MS = 5 * 60_000;
 
-export type EvidenceRelation = 'supports' | 'contradicts' | 'neutral';
-export type EvidenceVerificationMethod =
-  | 'deterministic-check'
-  | 'tool-outcome'
-  | 'signed-record'
-  | 'human-review'
-  | 'declared-only';
-export type EvidenceVerificationStatus = 'passed' | 'failed' | 'not-run';
-
-/** Internal evaluator input. `content` and `sourceId` never leave the report. */
+/** Internal evaluator input. Raw content and identity fields never leave the report. */
 export interface EvidenceInput {
   evidenceId: string;
   claimRefs: string[];
@@ -46,6 +62,10 @@ export interface EvidenceInput {
   provenance: {
     sourceType: ClaimSourceType;
     sourceId: string;
+    /** Required for strong human review; raw identity/scope are hashed in reports. */
+    review?: EvidenceReviewInput;
+    /** Detached signature over content, source, claims, method, status, and review binding. */
+    attestation?: EvidenceProvenanceAttestation;
   };
   verification: {
     method: EvidenceVerificationMethod;
@@ -72,6 +92,11 @@ export type EvidenceDecisionIssueCode =
   | 'EVIDENCE_TIME_INVALID'
   | 'EVIDENCE_VERIFICATION_FAILED'
   | 'EVIDENCE_VERIFICATION_NOT_RUN'
+  | 'EVIDENCE_PROVENANCE_UNVERIFIED'
+  | 'EVIDENCE_PROVENANCE_INVALID'
+  | 'EVIDENCE_REVIEW_IDENTITY_UNVERIFIED'
+  | 'EVIDENCE_REVIEW_SCOPE_UNVERIFIED'
+  | 'EVIDENCE_REVIEW_DECISION_MISMATCH'
   | 'EVIDENCE_PROVENANCE_WEAK'
   | 'EVIDENCE_CONFLICT'
   | 'CLAIM_UNSUPPORTED';
@@ -87,7 +112,22 @@ export interface EvidenceRecordReport {
   linkedClaims: string[];
   provenance: {
     sourceType: ClaimSourceType;
+    /** Digest for correlation only; it is not identity proof. */
     sourceFingerprint: string;
+    attestation: {
+      status: ProvenanceAttestationStatus;
+      signatureVerified: boolean;
+      sourceAuthorized: boolean;
+      /** Digest of the trusted key reference; not a public-key material fingerprint. */
+      attestorKeyRefFingerprint?: string;
+    };
+    review?: {
+      reviewerFingerprint: string;
+      scopeHash: string;
+      decision: 'APPROVE' | 'REJECT';
+      identityVerified: boolean;
+      scopeBound: boolean;
+    };
   };
   integrity: {
     algorithm: 'sha256';
@@ -242,7 +282,11 @@ export async function sealEvidenceInput(
 export async function evaluateEvidenceDecision(
   contract: IntentContract,
   evidenceInputs: EvidenceInput[],
-  options: { nowMs?: number } = {}
+  options: {
+    nowMs?: number;
+    /** Trusted public keys are caller configuration, never evidence-controlled input. */
+    trustedProvenanceKeys?: ReadonlyMap<string, TrustedEvidenceProvenanceKey>;
+  } = {}
 ): Promise<EvidenceDecisionReport> {
   const nowMs =
     typeof options.nowMs === 'number' && Number.isFinite(options.nowMs)
@@ -278,7 +322,8 @@ export async function evaluateEvidenceDecision(
 
   for (let index = 0; index < rawEvidence.length; index += 1) {
     const raw = rawEvidence[index] as EvidenceInput;
-    const evidenceId = safeId(raw?.evidenceId, `evidence-${index + 1}`);
+    const rawEvidenceId = typeof raw?.evidenceId === 'string' ? raw.evidenceId : '';
+    const evidenceId = safeId(rawEvidenceId, `evidence-${index + 1}`);
     const content = typeof raw?.content === 'string' ? raw.content : '';
     const contentSha256 = await sha256Hex(content);
     const declared =
@@ -307,6 +352,9 @@ export async function evaluateEvidenceDecision(
       addIssue(issues, 'EVIDENCE_TIME_UNKNOWN', undefined, evidenceId);
     }
 
+    const originalClaimRefs = Array.isArray(raw?.claimRefs)
+      ? raw.claimRefs.filter((ref): ref is string => typeof ref === 'string').slice(0, 50)
+      : [];
     const sourceType = normalizeSourceType(raw?.provenance?.sourceType);
     const sourceId =
       typeof raw?.provenance?.sourceId === 'string' ? raw.provenance.sourceId : 'unknown';
@@ -318,20 +366,85 @@ export async function evaluateEvidenceDecision(
       addIssue(issues, 'EVIDENCE_VERIFICATION_NOT_RUN', undefined, evidenceId);
     }
 
-    const uncertainty =
+    const provenanceVerification = await verifyEvidenceProvenance(
+      {
+        evidenceId: rawEvidenceId,
+        claimRefs: originalClaimRefs,
+        content,
+        capturedAtMs,
+        provenance: {
+          sourceType,
+          sourceId,
+          ...(raw?.provenance?.review ? { review: raw.provenance.review } : {}),
+          ...(raw?.provenance?.attestation
+            ? { attestation: raw.provenance.attestation }
+            : {}),
+        },
+        verification: { method, status },
+        relation,
+      },
+      options.trustedProvenanceKeys
+    );
+    if (
+      provenanceVerification.status === 'missing' ||
+      provenanceVerification.status === 'untrusted' ||
+      provenanceVerification.status === 'mismatch'
+    ) {
+      addIssue(issues, 'EVIDENCE_PROVENANCE_UNVERIFIED', undefined, evidenceId);
+    }
+    if (provenanceVerification.status === 'invalid') {
+      addIssue(issues, 'EVIDENCE_PROVENANCE_INVALID', undefined, evidenceId);
+    }
+
+    const review = provenanceVerification.review;
+    const reviewDecisionBound =
+      sourceType !== 'human-review' ||
+      Boolean(
+        review &&
+          ((relation === 'supports' && review.decision === 'APPROVE') ||
+            (relation === 'contradicts' && review.decision === 'REJECT'))
+      );
+    if (sourceType === 'human-review') {
+      if (!review?.identityVerified) {
+        addIssue(issues, 'EVIDENCE_REVIEW_IDENTITY_UNVERIFIED', undefined, evidenceId);
+      }
+      if (!review?.scopeBound) {
+        addIssue(issues, 'EVIDENCE_REVIEW_SCOPE_UNVERIFIED', undefined, evidenceId);
+      }
+      if (!reviewDecisionBound) {
+        addIssue(issues, 'EVIDENCE_REVIEW_DECISION_MISMATCH', undefined, evidenceId);
+      }
+    }
+
+    const provenanceConfirmed =
+      provenanceVerification.status === 'verified' &&
+      provenanceVerification.signatureVerified &&
+      provenanceVerification.sourceAuthorized &&
+      (sourceType !== 'human-review' ||
+        Boolean(review?.identityVerified && review.scopeBound && reviewDecisionBound));
+    const classifiedUncertainty = classifyClaim({
+      sourceType,
+      ...(ageDays !== undefined ? { ageDays } : {}),
+      ...(sourceType === 'human-review' && provenanceConfirmed
+        ? { verifiedByHuman: true }
+        : {}),
+    });
+    const uncertainty: UncertaintyTag =
       freshness === 'invalid'
         ? 'unavailable'
-        : classifyClaim({ sourceType, ...(ageDays !== undefined ? { ageDays } : {}) });
+        : !provenanceConfirmed && sourceType === 'human-review'
+          ? 'needs_human'
+          : !provenanceConfirmed && isStrongMethod(sourceType, method)
+            ? 'inferred'
+            : classifiedUncertainty;
     const strong =
       integrity === 'valid' &&
       freshness === 'fresh' &&
       status === 'passed' &&
       uncertainty === 'confirmed' &&
+      provenanceConfirmed &&
       isStrongMethod(sourceType, method);
 
-    const originalClaimRefs = Array.isArray(raw?.claimRefs)
-      ? raw.claimRefs.filter((ref): ref is string => typeof ref === 'string').slice(0, 50)
-      : [];
     const linkedClaims = originalClaimRefs
       .map((ref) => claimPublicIds.get(ref))
       .filter((ref): ref is string => Boolean(ref));
@@ -348,7 +461,16 @@ export async function evaluateEvidenceDecision(
         linkedClaims: [...new Set(linkedClaims)],
         provenance: {
           sourceType,
-          sourceFingerprint: await sha256Hex(sourceId),
+          sourceFingerprint: provenanceVerification.sourceFingerprint,
+          attestation: {
+            status: provenanceVerification.status,
+            signatureVerified: provenanceVerification.signatureVerified,
+            sourceAuthorized: provenanceVerification.sourceAuthorized,
+            ...(provenanceVerification.attestorKeyRefFingerprint
+              ? { attestorKeyRefFingerprint: provenanceVerification.attestorKeyRefFingerprint }
+              : {}),
+          },
+          ...(review ? { review } : {}),
         },
         integrity: { algorithm: 'sha256', contentSha256, status: integrity },
         freshness: { status: freshness, ...(ageDays !== undefined ? { ageDays } : {}) },

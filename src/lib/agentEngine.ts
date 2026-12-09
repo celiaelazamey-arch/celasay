@@ -1435,7 +1435,7 @@ export async function runAgentLoop(
         ? `· evidence decision (shadow): ${evidenceDecision.verdict} · ${evidenceDecision.summary.proven}/${evidenceDecision.summary.claims} claim(s) proven · ${evidenceDecision.issues.length} finding(s) · advisory — no enforcement`
         : '· evidence decision (shadow): unavailable — evaluator error · advisory — no enforcement',
       taskLifecycle
-        ? `· task lifecycle (shadow): ${taskLifecycle.snapshot.state} · ${taskLifecycle.snapshot.events.length} event(s) · audit ${taskLifecycle.audit.valid ? 'valid' : 'invalid'} · non-executing — no RUNNING authority`
+        ? `· task lifecycle (shadow): ${taskLifecycle.snapshot.state} · ${taskLifecycle.snapshot.events.length} event(s) · internal integrity ${taskLifecycle.audit.valid ? 'VALID' : 'INVALID'} · external anchor ${taskLifecycle.audit.externalAnchorVerified ? 'VERIFIED' : 'UNVERIFIED'} · non-executing — no RUNNING authority`
         : '· task lifecycle (shadow): unavailable — projection error · non-executing',
       ...(stopReason
         ? [`⚠ ${stopReason}: answered with data gathered in ${steps.length} step(s)`]
