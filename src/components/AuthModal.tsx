@@ -282,29 +282,6 @@ export default function AuthModal({
                   </div>
                 </div>
 
-                {visibleError && (
-                  <div
-                    role="alert"
-                    className="rounded-xl bg-red-500/10 border border-red-500/30 p-2.5 text-xs text-red-500"
-                  >
-                    <p>{visibleError}</p>
-                    {unavailable && !notConfigured && (
-                      <button
-                        type="button"
-                        onClick={retrySignInAvailability}
-                        className="mt-2 underline underline-offset-2 font-semibold hover:text-red-400"
-                      >
-                        {lang === 'ar' ? 'إعادة المحاولة' : 'Retry'}
-                      </button>
-                    )}
-                  </div>
-                )}
-                {notice && (
-                  <div className="rounded-xl bg-emerald-500/10 border border-emerald-500/30 p-2.5 text-xs text-emerald-500">
-                    {notice}
-                  </div>
-                )}
-
                 <button
                   type="submit"
                   disabled={loading || !configured}
@@ -326,6 +303,33 @@ export default function AuthModal({
                   </span>
                 </button>
               </form>
+
+              {/* The outage alert must live outside the hidden form: when the
+                  service answers 503 the form is collapsed, and an alert
+                  inside it would announce nothing. Retry re-probes the
+                  session instead of faking success in-place. */}
+              {visibleError && (
+                <div
+                  role="alert"
+                  className="rounded-xl bg-red-500/10 border border-red-500/30 p-2.5 text-xs text-red-500"
+                >
+                  <p>{visibleError}</p>
+                  {unavailable && !notConfigured && (
+                    <button
+                      type="button"
+                      onClick={retrySignInAvailability}
+                      className="mt-2 underline underline-offset-2 font-semibold hover:text-red-400"
+                    >
+                      {lang === 'ar' ? 'إعادة المحاولة' : 'Retry'}
+                    </button>
+                  )}
+                </div>
+              )}
+              {notice && (
+                <div className="rounded-xl bg-emerald-500/10 border border-emerald-500/30 p-2.5 text-xs text-emerald-500">
+                  {notice}
+                </div>
+              )}
 
               {/* OAuth also depends on the same unavailable service, so it is
                   hidden too: a provider button that cannot complete is a door
