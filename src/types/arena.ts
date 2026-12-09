@@ -1,6 +1,6 @@
 export type Language = 'ar' | 'en';
 
-export type AgentMode = 'agent' | 'battle' | 'direct';
+export type AgentMode = 'agent' | 'battle' | 'direct' | 'council';
 
 export type NavSection = 'chat' | 'leaderboard' | 'history' | 'connectors';
 
@@ -54,6 +54,36 @@ export interface BattleCandidate {
   content: string;
 }
 
+/**
+ * «المجلس الاستشاري» — ثلاثة مقاعد. الحقول هنا هي **عقد العرض**: ما تعرضه
+ * الواجهة بالضبط، وما يمكن تخزينه في Supabase بلا حقل حرّ.
+ */
+export interface CouncilOpinion {
+  seat: CouncilSeat;
+  seatNameAr: string;
+  seatNameEn: string;
+  content: string;
+  /** true = من قالب المحرك المدمج، لا من نموذج. */
+  simulated: boolean;
+  /** من أين جاء الرأي: نموذج حقيقي باسمه، أو قالب. */
+  source: string;
+  noteAr?: string;
+  noteEn?: string;
+}
+
+export type CouncilSeat = 'architect' | 'auditor' | 'designer';
+
+export type CouncilVerdict = 'proceed' | 'proceed-with-conditions' | 'blocked' | 'incomplete';
+
+export interface CouncilRecord {
+  prompt: string;
+  opinions: CouncilOpinion[];
+  decision: CouncilVerdict;
+  rationale: string;
+  liveSeats: number;
+  simulatedSeats: number;
+}
+
 export interface ChatMessage {
   id: string;
   role: 'user' | 'assistant';
@@ -69,6 +99,8 @@ export interface ChatMessage {
   suggestions?: string[];
   battleCandidates?: [BattleCandidate, BattleCandidate];
   battleVote?: 'A' | 'B' | 'tie' | null;
+  /** نتيجة المجلس الاستشاري — تظهر فقط في وضع `council`. */
+  council?: CouncilRecord;
 }
 
 export interface ChatSession {

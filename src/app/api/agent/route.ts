@@ -2,11 +2,13 @@ import { NextRequest, NextResponse } from 'next/server';
 import {
   runAgentLoop,
   runBuiltinAgent,
+  runCouncil,
   runExternalLLM,
   sanitizeFallbackReason,
   streamExternalLLM,
   type AgentTurnResult,
   type HistoryTurn,
+  councilSummary,
 } from '@/lib/agentEngine';
 import { clientKey, enforceRateLimit } from '@/lib/rateLimit';
 import {
@@ -434,7 +436,9 @@ export async function POST(req: NextRequest) {
     const rawPrompt: string = String(body?.prompt || '').trim();
     const lang: Language = body?.lang === 'en' ? 'en' : 'ar';
     const mode: AgentMode =
-      body?.mode === 'battle' || body?.mode === 'direct' ? body.mode : 'agent';
+      body?.mode === 'battle' || body?.mode === 'direct' || body?.mode === 'council'
+        ? body.mode
+        : 'agent';
     const modelId = normalizeModelId(
       typeof body?.modelId === 'string' ? body.modelId.slice(0, 100) : 'auto'
     );
@@ -477,6 +481,51 @@ export async function POST(req: NextRequest) {
       ...t,
       content: redactPii(t.content, piiVault),
     }));
+
+    if (mode === 'council') {
+      const { session } = await runCouncil(prompt, lang, apiSettings, currentFiles, {
+        history,
+        signal: req.signal,
+        modelId: 'auto',
+      });
+      // النصّ النهائي من دالة العرض نفسها: لا نسخة ثانية تتقادم في الواجهة.
+      const content = councilSummary(session, lang);
+      return withCookies(
+        NextResponse.json(
+          rehydratePayload(
+            {
+              content,
+              thinking:
+                lang === 'ar'
+                  ? `عقد المجلس على ${session.opinions.length} مقاعد؛ الاعتراضات الموسومة: ${session.objections.length}.`
+                  : `Convened ${session.opinions.length} seats; tagged objections: ${session.objections.length}.`,
+              thinkingDurationMs: 0,
+              toolCalls: [],
+              updatedFiles: [],
+              terminalOutput: [],
+              suggestions:
+                lang === 'ar'
+                  ? ['ارفع الاعتراض المانع بشروط', 'حوّل الشروط إلى مهام Kanban']
+                  : ['Resolve the blocking objection', 'Turn conditions into Kanban tasks'],
+              modelLabel:
+                session.liveSeats > 0
+                  ? `Council · ${session.liveSeats} live / ${session.simulatedSeats} template`
+                  : 'Council · all-template (no provider configured)',
+              simulated: session.liveSeats === 0,
+              council: {
+                prompt: session.prompt,
+                opinions: session.opinions,
+                decision: session.decision,
+                rationale: lang === 'ar' ? session.rationaleAr : session.rationaleEn,
+                liveSeats: session.liveSeats,
+                simulatedSeats: session.simulatedSeats,
+              },
+            },
+            piiVault
+          )
+        )
+      );
+    }
 
     if (mode === 'battle') {
       const battle = await runRealBattle(

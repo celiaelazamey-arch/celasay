@@ -5,6 +5,7 @@ import {
   Send,
   Paperclip,
   Bot,
+  Users,
   Swords,
   MessageCircle,
   ChevronDown,
@@ -27,6 +28,7 @@ import {
   Language,
   ToolCallStep,
 } from '@/types/arena';
+import CouncilPanel from '@/components/CouncilPanel';
 import { SELECTABLE_MODELS, UI_STRINGS } from '@/data/arenaData';
 import { sanitizeWorkspacePath } from '@/lib/workspace';
 
@@ -484,6 +486,8 @@ export default function AgentChatPanel({
                   <FormattedMarkdown text={msg.content} />
 
                   {/* Battle Side-by-Side Comparison */}
+                  {msg.council && <CouncilPanel council={msg.council} lang={lang} />}
+
                   {msg.battleCandidates && (
                     <div className="space-y-3 pt-2">
                       {msg.simulated !== false && (
@@ -681,6 +685,19 @@ export default function AgentChatPanel({
                 </button>
                 <button
                   type="button"
+                  onClick={() => onChangeMode('council')}
+                  className={`flex items-center gap-1 px-2.5 py-1 rounded-lg font-medium transition ${
+                    mode === 'council'
+                      ? 'bg-white dark:bg-zinc-950 text-indigo-600 dark:text-indigo-400 shadow-sm'
+                      : 'text-zinc-500 dark:text-zinc-400'
+                  }`}
+                  title={lang === 'ar' ? 'ثلاثة آراء ثم قرار واحد' : 'Three opinions, one decision'}
+                >
+                  <Users className="w-3.5 h-3.5" />
+                  <span>{lang === 'ar' ? 'مجلس' : 'Council'}</span>
+                </button>
+                <button
+                  type="button"
                   onClick={() => onChangeMode('direct')}
                   className={`flex items-center gap-1 px-2.5 py-1 rounded-lg font-medium transition ${
                     mode === 'direct'
@@ -694,7 +711,11 @@ export default function AgentChatPanel({
               </div>
 
               {/* Model Selector (in Battle mode, two distinct configured models compete) */}
-              {mode === 'battle' ? (
+              {mode === 'council' ? (
+                <span className="px-2.5 py-1.5 rounded-xl text-[11px] font-medium bg-zinc-200/70 dark:bg-zinc-800/90 text-zinc-600 dark:text-zinc-300">
+                  {lang === 'ar' ? '٣ مقاعد · قرار واحد' : '3 seats · 1 decision'}
+                </span>
+              ) : mode === 'battle' ? (
                 <span className="px-2.5 py-1.5 rounded-xl text-[11px] font-medium bg-zinc-200/70 dark:bg-zinc-800/90 text-zinc-600 dark:text-zinc-300">
                   {lang === 'ar' ? 'نموذجان مختلفان (A vs B)' : '2 distinct models (A vs B)'}
                 </span>

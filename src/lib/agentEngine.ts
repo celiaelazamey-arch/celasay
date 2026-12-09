@@ -25,6 +25,17 @@ import { buildLandingTemplates } from '@/lib/templates/landingPage';
 import { buildAnalyticsTemplates } from '@/lib/templates/analyticsDashboard';
 import { buildMotionStudioTemplates } from '@/lib/templates/motionStudio';
 import { MOTION_MAX_MS, MOTION_MIN_MS } from '@/lib/motionPresets';
+import type { CouncilOpinion } from '@/types/arena';
+import {
+  COUNCIL_SEATS,
+  assembleSession,
+  councilBrief,
+  simulatedOpinion,
+} from '@/lib/council';
+
+// إعادة التصدير مقصودة: مسار `/api/agent` يستورد من المحرك وحده، فلا يُفتح
+// استيراد مزدوج لطبقة المجلس في مكانين يتقادمان.
+export { councilSummary } from '@/lib/council';
 
 export interface OutputVerification {
   /** True when the upstream completion parsed as a JSON object envelope. */
@@ -1400,6 +1411,61 @@ export async function streamExternalLLM(
   } finally {
     linked.cleanup();
   }
+}
+
+/**
+ * «المجلس الاستشاري»: ثلاثة مقاعد، كل واحد يرى **بريّف مختلف** (لا نفس السؤال
+ * ثلاث مرات)، ثم حسم حتمي من الوسوم.
+ *
+ * - الاستدعاءات الثلاثة **بالتوازي** (`Promise.allSettled`): زمن الانتظار =
+ *   زمن أبطأ مقعد لا مجموع الثلاثة.
+ * - أي مقعد يفشل ⇢ يُستبدل برأي قالبي **موسوم `simulated`**، ويبقى القرار
+ *   صالحًا لكنه يعلن أنه لم يكتمل حيًّا. الفشل لا يُحوَّل إلى صمت.
+ * - لا مزوّد حقيقي أصلًا ⇢ مجلس تجريبي كامل، بوسم واضح في `councilSummary`.
+ */
+export async function runCouncil(
+  prompt: string,
+  lang: Language,
+  apiSettings: ApiSettings,
+  currentFiles: WorkspaceFile[],
+  options: { history?: HistoryTurn[]; signal?: AbortSignal; modelId?: string } = {}
+): Promise<{
+  session: ReturnType<typeof assembleSession>;
+  updatedFiles: WorkspaceFile[];
+}> {
+  const fileNames = currentFiles.map((f) => f.path);
+  const seats = await Promise.allSettled(
+    COUNCIL_SEATS.map(async (spec) => {
+      const brief = councilBrief(spec, prompt, { files: fileNames, lang });
+      const turn = await runExternalLLM(brief, lang, 'direct', apiSettings, currentFiles, {
+        modelId: options.modelId,
+        history: options.history,
+        signal: options.signal,
+      });
+      if (!turn || !turn.content.trim()) return null;
+      return {
+        seat: spec.id,
+        seatNameAr: spec.nameAr,
+        seatNameEn: spec.nameEn,
+        content: turn.content.trim(),
+        simulated: false,
+        source: turn.modelLabel || 'external-llm',
+      } satisfies CouncilOpinion;
+    })
+  );
+
+  const opinions: CouncilOpinion[] = COUNCIL_SEATS.map((spec, index) => {
+    const outcome = seats[index];
+    const live = outcome.status === 'fulfilled' ? outcome.value : null;
+    // مقعد فشل أو عاد فارغًا: قالب موسوم، لا فراغ يُقرأ موافقة.
+    return live ?? simulatedOpinion(spec, prompt);
+  });
+
+  return {
+    session: assembleSession(prompt, opinions),
+    // المجلس لا يكتب ملفات: قراره كلامي، والكتابة مهمة مسار الوكيل.
+    updatedFiles: [],
+  };
 }
 
 export function runBuiltinAgent(
