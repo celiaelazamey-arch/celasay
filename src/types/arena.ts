@@ -1,5 +1,6 @@
 import type { EvidenceDecisionReport } from '@/lib/evidenceDecision';
 import type { IntentPlanAlignmentReport } from '@/lib/intentPlanAlignment';
+import type { TaskLifecycleReport } from '@/lib/taskLifecycle';
 
 export type Language = 'ar' | 'en';
 
@@ -134,6 +135,8 @@ export interface ChatMessage {
   intentAlignment?: IntentPlanAlignmentReport;
   /** قرار الأدلة لكل شرط قبول — ظل استشاري لا يغيّر التنفيذ. */
   evidenceDecision?: EvidenceDecisionReport;
+  /** سجل دورة المهمة — ظل تدقيقي غير منفّذ ولا يحتوي RUNNING. */
+  taskLifecycle?: TaskLifecycleReport;
   /**
    * أسطر الحراس الخاصة بهذه الرسالة (`⚠ …`) — لا السجل الكامل للجلسة.
    * تُخزَّن مع الرسالة كي تُعرض عندها بدل أن تُدفن في تبويب المحطة.

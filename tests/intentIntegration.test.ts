@@ -100,6 +100,32 @@ describe('User Intent → Intent Contract → existing Planner → Shadow Evalua
       strong: false,
     });
     expect(JSON.stringify(result?.evidenceDecision)).not.toContain(FILE.content);
+    expect(result?.taskLifecycle).toMatchObject({
+      shadow: true,
+      advisory: true,
+      executionAuthorized: false,
+      runnerStatePresent: false,
+      snapshot: {
+        state: 'NEEDS_REVIEW',
+        bindings: {
+          contractHash: contract.contractHash,
+          evidenceVerdict: 'UNPROVEN',
+        },
+      },
+      audit: { valid: true, executionAuthorized: false },
+    });
+    expect(result?.taskLifecycle?.snapshot.events.map((event) => event.toState)).toEqual([
+      'RECEIVED',
+      'CONTRACTED',
+      'PLANNED',
+      'SHADOW_REVIEWED',
+      'EVIDENCE_REVIEW',
+      'NEEDS_REVIEW',
+    ]);
+    expect(result?.terminalOutput?.join('\n')).toContain(
+      'task lifecycle (shadow): NEEDS_REVIEW'
+    );
+    expect(JSON.stringify(result?.taskLifecycle)).not.toContain(FILE.content);
   });
 
   it('رصد خطوة خارج النطاق لا يمنع نفس خطوة المخطط ولا يغير صلاحياتها', async () => {

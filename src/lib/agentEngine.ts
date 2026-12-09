@@ -39,6 +39,11 @@ import {
   type EvidenceDecisionReport,
   type EvidenceInput,
 } from '@/lib/evidenceDecision';
+import {
+  buildShadowTaskLifecycle,
+  hashTaskLifecycleBinding,
+  type TaskLifecycleReport,
+} from '@/lib/taskLifecycle';
 import { resolveModelForRequest, type ResolvedRequestTarget } from '@/lib/models';
 import {
   buildShadowProof,
@@ -137,6 +142,11 @@ export interface AgentTurnResult {
    * PROVEN/UNPROVEN استشاريًا. لا يحتوي نص الدليل الخام ولا يفعّل المنع.
    */
   evidenceDecision?: EvidenceDecisionReport;
+  /**
+   * Task Lifecycle v1: سجل ظلّ متسلسل ومقاوم للتعديل الصامت يربط العقد والخطة
+   * والمراجعة وقرار الدليل. لا يضم RUNNING ولا يمنح أي صلاحية تنفيذ.
+   */
+  taskLifecycle?: TaskLifecycleReport;
 }
 
 export type AgentIntent =
@@ -1386,15 +1396,36 @@ export async function runAgentLoop(
     });
     result.intentAlignment = intentAlignment;
     let evidenceDecision: EvidenceDecisionReport | undefined;
+    let taskLifecycle: TaskLifecycleReport | undefined;
+    const lifecycleAt = Date.now();
     try {
       const sealedEvidence = await Promise.all(runtimeEvidence.map(sealEvidenceInput));
       evidenceDecision = await evaluateEvidenceDecision(intentContract, sealedEvidence, {
-        nowMs: Date.now(),
+        nowMs: lifecycleAt,
       });
       result.evidenceDecision = evidenceDecision;
     } catch {
-      // فشل طبقة الظل لا يغيّر الرد ولا حالة أدوات المخطط.
+      // فشل طبقة الدليل الظلية لا يغيّر الرد ولا حالة أدوات المخطط.
       evidenceDecision = undefined;
+    }
+    if (evidenceDecision) {
+      try {
+        // دورة الحياة لا تعيد تقييم العقد أو الخطة أو الدليل؛ تحفظ بصمات نواتج
+        // الطبقات المرجعية الموجودة فقط، وبذلك تبقى طبقةً صرفة غير منفِّذة.
+        taskLifecycle = await buildShadowTaskLifecycle({
+          taskId: traceId,
+          contractHash: intentContract.contractHash,
+          planHash: await hashTaskLifecycleBinding(intentPlanSteps),
+          intentAlignmentHash: await hashTaskLifecycleBinding(intentAlignment),
+          evidenceDecisionHash: await hashTaskLifecycleBinding(evidenceDecision),
+          evidenceVerdict: evidenceDecision.verdict,
+          occurredAtMs: lifecycleAt,
+        });
+        result.taskLifecycle = taskLifecycle;
+      } catch {
+        // فشل إسقاط دورة الحياة الظلي لا يغيّر الرد أو تقرير الدليل.
+        taskLifecycle = undefined;
+      }
     }
     result.toolCalls = [...steps, ...result.toolCalls];
     result.terminalOutput = [
@@ -1403,6 +1434,9 @@ export async function runAgentLoop(
       evidenceDecision
         ? `· evidence decision (shadow): ${evidenceDecision.verdict} · ${evidenceDecision.summary.proven}/${evidenceDecision.summary.claims} claim(s) proven · ${evidenceDecision.issues.length} finding(s) · advisory — no enforcement`
         : '· evidence decision (shadow): unavailable — evaluator error · advisory — no enforcement',
+      taskLifecycle
+        ? `· task lifecycle (shadow): ${taskLifecycle.snapshot.state} · ${taskLifecycle.snapshot.events.length} event(s) · audit ${taskLifecycle.audit.valid ? 'valid' : 'invalid'} · non-executing — no RUNNING authority`
+        : '· task lifecycle (shadow): unavailable — projection error · non-executing',
       ...(stopReason
         ? [`⚠ ${stopReason}: answered with data gathered in ${steps.length} step(s)`]
         : []),

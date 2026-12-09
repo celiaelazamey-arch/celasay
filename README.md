@@ -34,7 +34,7 @@ Stack: **Next.js 16.5 (Turbopack) · React 19.3 · TypeScript 6.0 (strict) · Ta
 
 | | Signal | Measured | Evidence |
 |---|---|---|---|
-| ✅ | اختبارات معلنة (ثابتة بلا حلقات) | 1495 / 250 | `126 ملفات في tests/` |
+| ✅ | اختبارات معلنة (ثابتة بلا حلقات) | 1507 / 250 | `127 ملفات في tests/` |
 | ✅ | مسارات API محمية بـ requireUser | 100% | `30/30 مسار (+6 سطح مصادقة مستثنى صراحةً)` |
 | ✅ | بوابات CI مفعّلة | 11 / 11 | `.github/workflows/ci.yml` |
 | ✅ | actions مثبّتة بـ SHA | 100% | `17/17 مرجع في 7 ملف` |
@@ -50,6 +50,8 @@ Stack: **Next.js 16.5 (Turbopack) · React 19.3 · TypeScript 6.0 (strict) · Ta
 **ما بقي غير منفَّذ وخطته التنفيذية:** [`docs/EXECUTION-PLAN.md`](docs/EXECUTION-PLAN.md) — أربع موجات، كل بند بمعيار قبول قابل للتحقق، وما يحتاج المالك مفصول عمّا يُغلق من المستودع.
 
 **عقد التنفيذ الآمن v1 (مواصفة قيد المراجعة، بلا Runner):** [`docs/CELASAY-EXECUTION-CONTRACT-V1-AR.md`](docs/CELASAY-EXECUTION-CONTRACT-V1-AR.md) — شبكة وأسرار محظورة افتراضيًا، حدود موارد صلبة، موافقة مرتبطة بالبصمة، وسجل تحقق مستقل. سجّل [`ADR-0001`](docs/adr/0001-local-execution-isolation-ar.md) قرار **NO-GO** المعتمد على البيئة الحالية؛ وحددت [`Isolation Qualification v1`](docs/ISOLATION-QUALIFICATION-V1-AR.md) شروط التأهيل، بينما يثبت [`Isolation Target Manifest v1`](docs/ISOLATION-TARGET-MANIFEST-V1-AR.md) هوية VM واحدة قبل جمع Q1–Q13. تبقى بوابة التنفيذ مفتوحة.
+
+**Task Lifecycle v1 (ظل تدقيقي غير منفّذ):** [`src/lib/taskLifecycle.ts`](src/lib/taskLifecycle.ts) يربط بصمات عقد النية والخطة ومراجعة المحاذاة وقرار الدليل في التسلسل `RECEIVED → CONTRACTED → PLANNED → SHADOW_REVIEWED → EVIDENCE_REVIEW → CLOSED`، مع `PAUSED` و`CANCELLED` و`NEEDS_REVIEW`. سجل الأحداث متسلسل ببصمات SHA-256، يعيد البناء بالمراجعة بعد الانقطاع، ويدعم idempotency وموافقة محددة القرار/النطاق/العقد. لا توجد حالة `RUNNING`، والموافقة تحمل دائمًا `grantsExecution: false`؛ كما أن السلسلة تحتاج مرساة خارجية موثوقة لإثبات عدم استبدالها بالكامل.
 
 **صفحة توثيق مستقلة** ([`/manus-tour`](src/app/manus-tour/page.tsx)): جولة من مستند وصفي مرقّم (7 صفحات) إلى شاشة واحدة: ثلاث مناطق، وجرد مكوّنات كل صف فيه دليله، وما لم يرد نصياً يُعلن «غير متحقَّق» بدل حسابه. الأرقام تُولَّد بأداة بايثون قياسية من الملف نفسه، واختبار Vitest يعيد تشغيل نفس الأمر ويفشل إن انحرف التقرير الملتزم عن المستند الـPDF الملتزم: `python3 tools/manus_pdf_inventory.py --pdf public/docs/manus-interface-tour-2026-12-07.pdf --out src/data/manusPdfReport.json`.
 
@@ -201,11 +203,11 @@ npm run build        # بناء إنتاجي (Next 16 Turbopack)
 npm run start        # تشغيل البناء الإنتاجي
 npm run lint         # ESLint 10 flat config + قواعد React 19
 npm run typecheck    # tsc --noEmit (TypeScript 6.0)
-npm test             # Vitest 5.1 — 1495 اختباراً في 126 ملفاً (تشمل PGlite لترحيلات Postgres والـ RPC الذرية)
-                     # الحالات المنفَّذة فعلياً تُقرأ من npm test لأن `.each` يُعدّ كل حالة على حدة
-                     # الرقمان ليسا تناقضاً: الأول عدد التصريحات الثابتة في الشجرة
+npm test             # Vitest 5.1 — 1657 حالة منفَّذة؛ 1507 اختباراً في 127 ملفاً مُعلناً في الشجرة
+                     # تشمل PGlite لترحيلات Postgres والـ RPC الذرية؛ `.each` يُعدّ كل حالة على حدة
+                     # الرقمان ليسا تناقضاً: الثاني عدد التصريحات الثابتة في الشجرة
                      # (`it(`/`test(` بلا حلقات) ويقرأه tools/readinessScore.mjs،
-                     # والثاني ما تطبعه Vitest. الفرق 150 حالة من `it.each` وغيرها.
+                     # والأول ما تطبعه Vitest. الفرق 150 حالة من `it.each` وغيرها.
                      # لا يُستبدل أحدهما بالآخر: نقل الرقم المنفَّذ في خانة المصرَّح
                      # يجعل الحارس يمرّ برقم لا يقيسه هو.
 npm run test:coverage # تغطية Vitest (v8) بعتبات حاجبة صريحة: statements 78 · branches 65 · functions 69 · lines 80
@@ -224,7 +226,7 @@ node tools/distributedRateLimitProbe.mjs --url https://celasay.vercel.app \
 ```
 
 **CI** (`.github/workflows/ci.yml`):
-- مهمة `verify` على مصفوفة **Node 24 و26**: `npm ci` → `npm audit --audit-level=high` (حالياً **0 ثغرات**) → lint → typecheck → 1645 اختباراً (وعتبات تغطية) → مسح بايثون الثابت + `unittest` → حارس تكرار تقرير جولة Manus → بناء إنتاجي بدون تمرير مفاتيح LLM لعملية البناء.
+- مهمة `verify` على مصفوفة **Node 24 و26**: `npm ci` → `npm audit --audit-level=high` (حالياً **0 ثغرات**) → lint → typecheck → 1657 اختباراً (وعتبات تغطية) → مسح بايثون الثابت + `unittest` → حارس تكرار تقرير جولة Manus → بناء إنتاجي بدون تمرير مفاتيح LLM لعملية البناء.
 - مهمة `e2e` على Node 24: تثبيت Chromium وتشغيل اختبارات Playwright.
 
 ---
