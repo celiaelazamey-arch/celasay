@@ -605,7 +605,7 @@ type VerificationRecordV1 = {
 7. **مستقلية Verifier:** يلزم حسم العملية/الصورة المنفصلة ومسار snapshot read-only.
 8. **بيئة escape tests:** يلزم جهاز/VM مخصص بلا أسرار؛ لا تُجرى محاولات الهروب على المضيف الحالي عشوائيًا.
 
-**نتيجة القياس اللاحق:** سجّل [`ADR-0001`](adr/0001-local-execution-isolation-ar.md) قرار **NO-GO** على البيئة الحالية: user/mount/PID/network namespace primitives تعمل جزئيًا، لكن Bubblewrap وPodman غير مثبتين، ومسار cgroup v2 غير مفوض، وSeccomp غير مثبت على المهمة، وnamespace الخام ظل قادرًا على قراءة ملفات المضيف. لذلك لم يعد اختيار الأداة سؤالًا نظريًا هنا؛ كلا الخيارين مرفوض حتى يتوفر هدف مخصص يعيد القياس.
+**نتيجة القياس اللاحق:** سجّل [`ADR-0001`](adr/0001-local-execution-isolation-ar.md) قرار **NO-GO** المعتمد من المالك على البيئة الحالية: user/mount/PID/network namespace primitives تعمل جزئيًا، لكن Bubblewrap وPodman غير مثبتين، ومسار cgroup v2 غير مفوض، وSeccomp غير مثبت على المهمة، وnamespace الخام ظل قادرًا على قراءة ملفات المضيف. لذلك لم يعد اختيار الأداة سؤالًا نظريًا هنا؛ كلا الخيارين مرفوض حتى يتوفر هدف مخصص يجتاز [`Isolation Qualification v1`](ISOLATION-QUALIFICATION-V1-AR.md).
 
 ### 13.3 ترتيب التنفيذ بعد اعتماد المالك
 
