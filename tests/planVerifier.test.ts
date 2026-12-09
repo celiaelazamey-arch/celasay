@@ -1,0 +1,146 @@
+import { describe, it, expect } from 'vitest';
+import {
+  verifyPlan,
+  inspectPlanShadow,
+  type PlanStep,
+  type ToolContract,
+} from '../src/lib/planVerifier';
+import { LOOP_TOOL_CONTRACTS, LOOP_TOOLS } from '../src/lib/agentEngine';
+
+/**
+ * تحقق الخطة والصلاحيات (Plan-Then-Verify + MCP-Secure)، في وضع الظل.
+ *
+ * ما يُقاس: رصد أربع فئات قبل التنفيذ، و**عدم** الحظر ما لم يُفعَّل صراحة.
+ */
+
+const CONTRACTS: ToolContract[] = [
+  { name: 'read_file', permission: 'READ_ONLY', requiredParams: ['path'] },
+  { name: 'write_file', permission: 'WRITE_SAFE', requiredParams: ['path', 'content'] },
+  { name: 'github.createPR', permission: 'MUTATION_CRITICAL', requiredParams: ['repo', 'branch'] },
+];
+
+const step = (over: Partial<PlanStep> = {}): PlanStep => ({
+  stepId: 's1',
+  toolName: 'read_file',
+  params: { path: 'index.html' },
+  dependsOn: [],
+  ...over,
+});
+
+describe('verifyPlan — الشكل والترتيب والصلاحية', () => {
+  it('خطة قراءة سليمة تمرّ بلا مشكلة', () => {
+    const res = verifyPlan([step()], CONTRACTS);
+    expect(res.valid).toBe(true);
+    expect(res.problems).toEqual([]);
+    expect(res.verifiedSteps).toHaveLength(1);
+  });
+
+  it('اعتماد على خطوة لاحقة يُرصد — لا تُنفَّذ خطة لا وجود لاعتماديتها بعد', () => {
+    const plan = [
+      step({ stepId: 's2', dependsOn: ['s1'] }),
+      step({ stepId: 's1', toolName: 'write_file', params: { path: 'a', content: 'b' } }),
+    ];
+    const res = verifyPlan(plan, CONTRACTS);
+    expect(res.valid).toBe(false);
+    expect(res.problems[0].code).toBe('DAG_ORDER_ERROR');
+  });
+
+  it('أداة غير مسجّلة تُرصد بالاسم', () => {
+    const res = verifyPlan([step({ toolName: 'rm_rf' })], CONTRACTS);
+    expect(res.problems[0].code).toBe('UNKNOWN_TOOL');
+    expect(res.blockedReasons[0]).toContain('rm_rf');
+  });
+
+  it('معامل مطلوب ناقص يُرصد لكل معامل لا مرة واحدة', () => {
+    const res = verifyPlan(
+      [step({ toolName: 'write_file', params: { path: 'a.ts' } })],
+      CONTRACTS
+    );
+    expect(res.problems.filter((p) => p.code === 'SCHEMA_MISMATCH')).toHaveLength(1);
+    expect(res.problems[0].detail).toContain('content');
+  });
+
+  it('تحوّل حرج بلا موافقة يُرصد ويطلب موافقة صريحة', () => {
+    const res = verifyPlan(
+      [step({ toolName: 'github.createPR', params: { repo: 'celasay', branch: 'main' } })],
+      CONTRACTS
+    );
+    expect(res.valid).toBe(false);
+    expect(res.requiresUserApproval).toBe(true);
+    expect(res.problems[0].code).toBe('APPROVAL_REQUIRED');
+  });
+
+  it('نفس الخطة مع موافقة مسجّلة تمرّ — البوابة تختبر الموافقة لا العملية', () => {
+    const res = verifyPlan(
+      [step({ toolName: 'github.createPR', params: { repo: 'celasay', branch: 'main' } })],
+      CONTRACTS,
+      new Set(['s1'])
+    );
+    expect(res.valid).toBe(true);
+    expect(res.requiresUserApproval).toBe(false);
+  });
+
+  it('معرّف خطوة مكرّر يُرصد (تنفيذ مرتين لعملية واحدة)', () => {
+    const res = verifyPlan([step(), step()], CONTRACTS);
+    expect(res.problems[0].code).toBe('DUPLICATE_STEP_ID');
+  });
+
+  it('خطوة بلا معرّف لا تُسقط الدالة', () => {
+    const res = verifyPlan(
+      [{ stepId: '', toolName: 'read_file', params: {}, dependsOn: [] }],
+      CONTRACTS
+    );
+    expect(res.valid).toBe(false);
+    expect(res.problems.length).toBeGreaterThan(0);
+  });
+
+  it('الخطة السلسلة تمرّ: s1 → s2 → s3', () => {
+    const plan = [
+      step({ stepId: 's1' }),
+      step({ stepId: 's2', toolName: 'write_file', params: { path: 'a', content: 'b' }, dependsOn: ['s1'] }),
+      step({ stepId: 's3', dependsOn: ['s2'] }),
+    ];
+    expect(verifyPlan(plan, CONTRACTS).valid).toBe(true);
+  });
+});
+
+describe('الوضع في الظل — مبني لا مفعّل', () => {
+  it('افتراضيًا لا يحظر شيئًا حتى لو كانت الخطة غير صالحة', () => {
+    const { result, shouldBlock } = inspectPlanShadow([step({ toolName: 'rm_rf' })], CONTRACTS);
+    expect(result.valid).toBe(false);
+    expect(shouldBlock).toBe(false);
+  });
+
+  it('لا يحظر مع enforce=false صريحًا', () => {
+    const { shouldBlock } = inspectPlanShadow([step({ toolName: 'rm_rf' })], CONTRACTS, {
+      enforce: false,
+    });
+    expect(shouldBlock).toBe(false);
+  });
+
+  it('يحظر فقط عند التفعيل الصريح وخطة غير صالحة', () => {
+    const blocked = inspectPlanShadow([step({ toolName: 'rm_rf' })], CONTRACTS, { enforce: true });
+    expect(blocked.shouldBlock).toBe(true);
+    const clean = inspectPlanShadow([step()], CONTRACTS, { enforce: true });
+    expect(clean.shouldBlock).toBe(false);
+  });
+});
+
+describe('العقود مشتقة لا مكتوبة بيد', () => {
+  it('كل أداة في الحلقة لها عقد، وبلا عقود زائدة', () => {
+    expect(LOOP_TOOL_CONTRACTS.map((c) => c.name).sort()).toEqual(
+      LOOP_TOOLS.map((t: { name: string }) => t.name).sort()
+    );
+  });
+
+  it('المعاملات المطلوبة في العقد = المخطط الفعلي (لا تتقادم)', () => {
+    for (const tool of LOOP_TOOLS) {
+      const contract = LOOP_TOOL_CONTRACTS.find((c) => c.name === tool.name)!;
+      expect([...contract.requiredParams].sort()).toEqual([...tool.parameters.required].sort());
+    }
+  });
+
+  it('أدوات الحلقة كلها قراءة فقط — الكتابة تمرّ في المغلّف النهائي', () => {
+    expect(LOOP_TOOL_CONTRACTS.every((c) => c.permission === 'READ_ONLY')).toBe(true);
+  });
+});
