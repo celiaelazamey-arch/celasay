@@ -321,8 +321,10 @@
       "response_cache": 0,
       "offline_agent_queue": 0
     },
-    "pending_repo_migrations": [],
-    "pending_repo_migrations_note": "مُحدَّث 2026-12-07 (مساءً): الترحيل الثالث عشر 20261212000000_semantic_probe_samples.sql (عينات قياس الكاش الدلالي: أرقام وبصمات فقط، بلا نصوص ولا معرّف مستخدم؛ RLS مفعّل وصفر سياسات؛ عرض semantic_probe_daily + دالة purge_semantic_probe_samples باحتفاظ 30 يوماً) **مُلتَزم في الشجرة ولم يُطبَّق على المشروع الحي بعد** — يحتاج تطبيقاً يدوياً من المالك عبر Supabase ثم تحديث هذا الملف. الجدول والفهارس والدالة والقيود والعرض مُختبرة على PGlite في tests/semanticProbeSql.test.ts. حتى التطبيق، العدّ الحيّ يبقى 12/13 على هذا البند وحده — وهذا ما يجب أن يظهر، لا أن يُخفى.",
+    "pending_repo_migrations": [
+      "20261214000000_purge_preview.sql"
+    ],
+    "pending_repo_migrations_note": "مُحدَّث 2026-12-09 من الشجرة فقط، بلا كتابة إلى Supabase: الترحيل 20261214000000_purge_preview.sql يضيف preview_user_data وexecute_previewed_purge للمحو المحكوم، ومختبر على بيانات اصطناعية في PGlite. لم يُطبّق على المشروع الحي؛ التطبيق يتطلب Staging معزولًا ومخزن موافقة مشتركًا وقرار مالك منفصل، ويبقى PURGE_OPS_ENABLED=false.",
     "retention_live": {
       "functions": [
         "purge_expired_data(int, int)",

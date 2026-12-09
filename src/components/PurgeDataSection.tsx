@@ -1,35 +1,79 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { AlertTriangle, Trash2 } from 'lucide-react';
 import { Language } from '@/types/arena';
 
 /**
- * «احذف بياناتي» — أخطر زرّ في التطبيق، ويُبنى كأخطر زرّ.
+ * واجهة المحو المحكوم. لا تظهر إلا إذا أكد الخادم أن `PURGE_OPS_ENABLED=true`؛
+ * هذا إخفاء واجهة فقط، بينما يبقى حارس POST هو السلطة الفعلية.
  *
- * أربعة قرارات مرئية هنا، وكلها مقصودة:
- * 1. **الكلمة المكتوبة** تُفتح الزرّ؛ لا مربّع اختيار ولا «موافق». المستخدم
- *    يكتب فعل الحذف بيده، فيمرّ على معنى ما يفعله مرّة واحدة على الأقل.
- * 2. **خطوتان**: الطلب الأول لا يحذف شيئًا، بل يستلم رمز تأكيد من الخادم
- *    (مهلة دقيقة). الحذف يقع في الخطوة الثانية وحدها، بتأكيد صريح ثانٍ.
- * 3. **لا رجعة مكتوبة** قبل الزرّ لا في نافذة تنبيه بعده.
- * 4. **الأعداد فقط** تُعرض بعد النجاح؛ لا نُعيد أي نصّ حُذف إلى الواجهة.
+ * التسلسل المرئي: عبارة صريحة → معاينة بأعداد فقط → تأكيد نهائي → تحقق.
+ * لا تعلن الواجهة نجاحًا إلا عندما يعيد الخادم `outcome=verified`. النتيجة
+ * الجزئية أو المجهولة تُقفل إعادة الإرسال العمياء وتطلب مراجعة استعادة.
  */
 
 interface PurgeDataSectionProps {
   lang: Language;
 }
 
+type Stage = 'idle' | 'confirming' | 'done' | 'review';
+type Counts = Record<string, number>;
+
 const CONFIRM_WORD = 'احذف';
+const REVIEW_ERRORS = new Set([
+  'purge-outcome-unknown',
+  'purge-verification-unavailable',
+  'purge-partial',
+]);
+
+function numericRecord(value: unknown): Counts | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const entries = Object.entries(value as Record<string, unknown>);
+  if (!entries.every(([, count]) => typeof count === 'number' && Number.isInteger(count) && count >= 0)) {
+    return null;
+  }
+  return Object.fromEntries(entries) as Counts;
+}
+
+function CountLine({ counts, fallback }: { counts: Counts | null; fallback: string }) {
+  return (
+    <span dir="ltr" className="font-mono">
+      {Object.entries(counts ?? {})
+        .map(([key, value]) => `${key}=${value}`)
+        .join(' · ') || fallback}
+    </span>
+  );
+}
 
 export default function PurgeDataSection({ lang }: PurgeDataSectionProps) {
   const ar = lang === 'ar';
+  const [enabled, setEnabled] = useState(false);
+  const [checked, setChecked] = useState(false);
   const [typed, setTyped] = useState('');
-  const [stage, setStage] = useState<'idle' | 'confirming' | 'done'>('idle');
+  const [stage, setStage] = useState<Stage>('idle');
   const [token, setToken] = useState('');
   const [message, setMessage] = useState<string>('');
-  const [deleted, setDeleted] = useState<Record<string, number> | null>(null);
+  const [preview, setPreview] = useState<Counts | null>(null);
+  const [deleted, setDeleted] = useState<Counts | null>(null);
+  const [remaining, setRemaining] = useState<Counts | null>(null);
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void fetch('/api/supabase/purge', {
+      method: 'GET',
+      cache: 'no-store',
+      signal: controller.signal,
+    })
+      .then(async (res) => {
+        const data = (await res.json()) as Record<string, unknown>;
+        setEnabled(res.ok && data.enabled === true);
+      })
+      .catch(() => setEnabled(false))
+      .finally(() => setChecked(true));
+    return () => controller.abort();
+  }, []);
 
   const ready = typed.trim() === CONFIRM_WORD;
 
@@ -43,27 +87,36 @@ export default function PurgeDataSection({ lang }: PurgeDataSectionProps) {
     return { status: res.status, data };
   };
 
-  const requestToken = async () => {
+  const requestPreview = async () => {
     setBusy(true);
     setMessage('');
+    setPreview(null);
     try {
       const { status, data } = await post({ confirm: typed.trim() });
-      if (status === 200 && typeof data.confirmToken === 'string') {
+      if (status === 200 && data.step === 'preview' && typeof data.confirmToken === 'string') {
+        const counts = numericRecord(data.preview);
+        if (!counts) throw new Error('invalid-preview');
         setToken(data.confirmToken);
+        setPreview(counts);
         setStage('confirming');
       } else {
+        const error = String(data.error ?? '');
         setMessage(
-          String(data.error ?? '') === 'purge-rate-limited'
+          error === 'rate-limited'
             ? ar
-              ? 'تجاوزت الحدّ (محاولتان في الساعة). لم يُحذف شيء.'
-              : 'Rate limited (two attempts per hour). Nothing was deleted.'
-            : ar
-              ? 'تعذّر بدء الحذف. لم يُحذف شيء.'
-              : 'Could not start deletion. Nothing was deleted.'
+              ? 'تجاوزت الحدّ (محاولتان في الساعة). لم يُنفَّذ حذف.'
+              : 'Rate limited (two attempts per hour). No deletion was executed.'
+            : error === 'purge-nothing-to-delete'
+              ? ar
+                ? 'لا توجد بيانات خادمية ضمن نطاق المحو.'
+                : 'There is no server data in the purge scope.'
+              : ar
+                ? 'تعذّرت المعاينة. لم يُنفَّذ حذف.'
+                : 'Could not prepare the preview. No deletion was executed.'
         );
       }
     } catch {
-      setMessage(ar ? 'تعذّر الاتصال. لم يُحذف شيء.' : 'Network error. Nothing was deleted.');
+      setMessage(ar ? 'تعذّر الاتصال بالمعاينة. لم يُنفَّذ حذف.' : 'Preview network error. No deletion was executed.');
     } finally {
       setBusy(false);
     }
@@ -71,87 +124,95 @@ export default function PurgeDataSection({ lang }: PurgeDataSectionProps) {
 
   const commit = async () => {
     setBusy(true);
+    setMessage('');
     try {
       const { status, data } = await post({ confirm: typed.trim(), step: 'commit', confirmToken: token });
-      if (status === 200) {
-        setDeleted((data.deleted as Record<string, number>) ?? {});
+      if (status === 200 && data.outcome === 'verified') {
+        setDeleted(numericRecord(data.deleted) ?? {});
         setStage('done');
-      } else {
-        setStage('idle');
+        return;
+      }
+
+      const error = String(data.error ?? '');
+      if (REVIEW_ERRORS.has(error) || data.outcome === 'partial' || data.outcome === 'unknown') {
+        setRemaining(numericRecord(data.remaining));
+        setStage('review');
         setToken('');
         setMessage(
           ar
-            ? 'انتهت صلاحية التأكيد أو رُفض. لم يُحذف شيء. ابدأ من جديد.'
-            : 'The confirmation expired or was rejected. Nothing was deleted.'
+            ? 'النتيجة جزئية أو غير محسومة. لا تُعِد الإرسال؛ يلزم فحص الاستعادة والتحقق.'
+            : 'The outcome is partial or unknown. Do not retry; recovery review and verification are required.'
+        );
+      } else {
+        setStage('idle');
+        setToken('');
+        setPreview(null);
+        setMessage(
+          ar
+            ? 'رُفضت الموافقة قبل التنفيذ. لم يُنفَّذ حذف بهذا الطلب؛ ابدأ بمعاينة جديدة.'
+            : 'Approval was rejected before execution. This request executed no deletion; start with a new preview.'
         );
       }
     } catch {
-      setMessage(ar ? 'تعذّر الاتصال. لم يُحذف شيء.' : 'Network error. Nothing was deleted.');
+      // انقطاع المتصفح بعد POST غامض: ربما وصل الطلب ونُفّذ. لا ندّعي «لا حذف».
+      setStage('review');
+      setToken('');
+      setMessage(
+        ar
+          ? 'انقطع الاتصال بعد الإرسال، والنتيجة غير محسومة. لا تُعِد الطلب تلقائيًا.'
+          : 'The connection failed after submission and the outcome is unknown. Do not retry automatically.'
+      );
     } finally {
       setBusy(false);
     }
   };
 
+  if (!checked || !enabled) return null;
+
   return (
-    <section
-      className="mt-6 pt-5 border-t border-red-500/25 text-xs"
-      aria-labelledby="purge-heading"
-    >
+    <section className="mt-6 pt-5 border-t border-red-500/25 text-xs" aria-labelledby="purge-heading">
       <h3 id="purge-heading" className="flex items-center gap-2 font-bold text-red-600 dark:text-red-400">
         <AlertTriangle className="w-4 h-4" />
-        {ar ? 'منطقة الخطر: حذف بياناتي' : 'Danger zone: delete my data'}
+        {ar ? 'منطقة الخطر: محو بياناتي' : 'Danger zone: erase my data'}
       </h3>
 
       {stage === 'done' ? (
         <p className="mt-3 leading-relaxed" role="status">
-          {ar
-            ? 'حُذفت بياناتك. الأعداد: '
-            : 'Your data was deleted. Counts: '}
-          <span dir="ltr" className="font-mono">
-            {Object.entries(deleted ?? {})
-              .map(([k, v]) => `${k}=${v}`)
-              .join(' · ') || (ar ? 'لا صفوف' : 'no rows')}
-          </span>
+          {ar ? 'اكتمل المحو وتحقق الخادم من عدم بقاء أهداف. الأعداد: ' : 'Erasure completed and the server verified no targets remain. Counts: '}
+          <CountLine counts={deleted} fallback={ar ? 'لا صفوف' : 'no rows'} />
         </p>
+      ) : stage === 'review' ? (
+        <div className="mt-3 rounded-xl border border-amber-500/40 p-3" role="alert">
+          <p className="font-semibold text-amber-700 dark:text-amber-400">{message}</p>
+          {remaining && (
+            <p className="mt-2">
+              {ar ? 'الأهداف المتبقية: ' : 'Remaining targets: '}
+              <CountLine counts={remaining} fallback="0" />
+            </p>
+          )}
+        </div>
       ) : (
         <>
           <p className="mt-2 leading-relaxed text-zinc-600 dark:text-zinc-400">
             {ar
-              ? 'هذا الحذف نهائي: تُحذف جلساتك ورسائلك وملفات مساحة العمل ورموز موصّلاتك. لا رجعة، ولا نسخة احتياطية تستعيدها من هنا.'
-              : 'This deletion is permanent: your sessions, messages, workspace files and connector tokens are removed. There is no undo and no backup restores it from here.'}
+              ? 'هذا المحو نهائي: تُحذف جلساتك ورسائلك وملفات مساحة العمل ورموز موصّلاتك. ستظهر معاينة رقمية قبل الموافقة الأخيرة.'
+              : 'This erasure is permanent: sessions, messages, workspace files and connector tokens are removed. A numeric preview appears before final approval.'}
           </p>
 
-          {/*
-            نطاق الحذف مكتوب **قبل** الزر لا بعده: المستخدم يجب أن يعرف ما لن
-            يُحذف بأكثر مما يعرف ما سيُحذف، لأن المتوقع خطأً («حذف حسابي») هو
-            مصدر الندم الأول. القائمة هنا مرآة `docs/DATA-RETENTION.md` §3-ب.
-          */}
           <ul className="mt-2 space-y-1 leading-relaxed text-zinc-600 dark:text-zinc-400">
-            <li>
-              {ar
-                ? '• يبقى حساب الدخول نفسه (Supabase Auth): تستطيع تسجيل الدخول مجددًا بعد الحذف.'
-                : '• Your sign-in account itself stays (Supabase Auth): you can sign in again afterwards.'}
-            </li>
-            <li>
-              {ar
-                ? '• لا يُلغى تفويض Google أو Notion أو GitHub أو غيرها؛ لإلغائه اذهب إلى إعدادات المزوّد نفسه.'
-                : '• Authorisations at Google, Notion, GitHub and others are NOT revoked; revoke them in that provider’s settings.'}
-            </li>
-            <li>
-              {ar
-                ? '• بيانات هذا المتصفح (localStorage) لا تُمسح عن بُعد.'
-                : '• Data in this browser (localStorage) is not cleared remotely.'}
-            </li>
+            <li>{ar ? '• يبقى حساب الدخول نفسه (Supabase Auth).' : '• Your Supabase Auth sign-in account remains.'}</li>
+            <li>{ar ? '• لا يُلغى تفويض المزوّد الخارجي؛ ألغِه من إعدادات المزوّد.' : '• Provider-side authorisations are not revoked; revoke them at the provider.'}</li>
+            <li>{ar ? '• بيانات هذا المتصفح (localStorage) لا تُمسح عن بُعد.' : '• Browser localStorage is not erased remotely.'}</li>
           </ul>
 
           <label htmlFor="purge-confirm-input" className="mt-3 block font-semibold">
-            {ar ? `اكتب «${CONFIRM_WORD}» للتأكيد` : `Type “${CONFIRM_WORD}” to confirm`}
+            {ar ? `اكتب «${CONFIRM_WORD}» لطلب المعاينة` : `Type “${CONFIRM_WORD}” to request the preview`}
           </label>
           <input
             id="purge-confirm-input"
             type="text"
             value={typed}
-            onChange={(e) => setTyped(e.target.value)}
+            onChange={(event) => setTyped(event.target.value)}
             disabled={busy || stage === 'confirming'}
             autoComplete="off"
             className="mt-1.5 w-full max-w-[12rem] px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 focus:outline-none focus:border-red-500"
@@ -161,18 +222,17 @@ export default function PurgeDataSection({ lang }: PurgeDataSectionProps) {
             <button
               type="button"
               disabled={!ready || busy}
-              onClick={requestToken}
+              onClick={requestPreview}
               className="mt-3 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-red-600 text-white font-semibold disabled:opacity-40 disabled:cursor-not-allowed"
             >
               <Trash2 className="w-4 h-4" />
-              {ar ? 'متابعة إلى التأكيد الأخير' : 'Continue to final confirmation'}
+              {ar ? 'أنشئ معاينة المحو' : 'Create erasure preview'}
             </button>
           ) : (
             <div className="mt-3 space-y-2 rounded-xl border border-red-500/30 p-3">
+              <p className="font-semibold">{ar ? 'المعاينة المعتمدة: ' : 'Approved preview: '}<CountLine counts={preview} fallback="0" /></p>
               <p className="font-semibold text-red-600 dark:text-red-400">
-                {ar
-                  ? 'هذه هي الخطوة الأخيرة. بعدها لا شيء يعود.'
-                  : 'This is the last step. Nothing comes back after it.'}
+                {ar ? 'ستُستهلك هذه الموافقة مرة واحدة، ثم يُعاد فحص النطاق قبل المحو.' : 'This approval is single-use, and scope is rechecked before erasure.'}
               </p>
               <div className="flex gap-2">
                 <button
@@ -182,7 +242,7 @@ export default function PurgeDataSection({ lang }: PurgeDataSectionProps) {
                   className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-red-600 text-white font-semibold disabled:opacity-40"
                 >
                   <Trash2 className="w-4 h-4" />
-                  {ar ? 'احذف نهائيًا الآن' : 'Delete permanently now'}
+                  {ar ? 'امحُ النطاق المعروض نهائيًا' : 'Permanently erase this preview'}
                 </button>
                 <button
                   type="button"
@@ -190,6 +250,7 @@ export default function PurgeDataSection({ lang }: PurgeDataSectionProps) {
                   onClick={() => {
                     setStage('idle');
                     setToken('');
+                    setPreview(null);
                   }}
                   className="px-4 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-800 font-semibold"
                 >
@@ -199,11 +260,7 @@ export default function PurgeDataSection({ lang }: PurgeDataSectionProps) {
             </div>
           )}
 
-          {message && (
-            <p role="alert" className="mt-3 text-amber-600 dark:text-amber-400">
-              {message}
-            </p>
-          )}
+          {message && <p role="alert" className="mt-3 text-amber-600 dark:text-amber-400">{message}</p>}
         </>
       )}
     </section>
