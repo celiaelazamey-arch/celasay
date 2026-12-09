@@ -37,6 +37,8 @@ import {
   loadPersistedState,
   savePersistedState,
   getOrCreateOwnerToken,
+  MAX_STORED_COUNCIL_DECISIONS,
+  type StoredCouncilDecision,
 } from '@/lib/storage';
 import {
   applyUpdatedFiles,
@@ -106,6 +108,8 @@ export default function ArenaAgentApp() {
   // showing a normal form would invite the visitor into a door that cannot open.
   const [authUnavailable, setAuthUnavailable] = useState(false);
   const [authNotConfigured, setAuthNotConfigured] = useState(false);
+  // قرارات المجلس السابقة — تُغذّي سياق المجلس التالي. لا آراء ولا اعتراضات.
+  const [councilDecisions, setCouncilDecisions] = useState<StoredCouncilDecision[]>([]);
   const [apiSettings, setApiSettings] = useState<ApiSettings>({
     provider: 'auto',
     apiKey: '',
@@ -253,6 +257,7 @@ export default function ArenaAgentApp() {
       connectors,
       apiSettings,
       ownerToken,
+      councilDecisions,
     };
     const flush = () => {
       if (!latestPersistRef.current) return;
@@ -273,7 +278,17 @@ export default function ArenaAgentApp() {
       clearTimeout(timer);
       window.removeEventListener('pagehide', flush);
     };
-  }, [hydrated, ownerToken, lang, darkMode, sessions, activeSessionId, connectors, apiSettings]);
+  }, [
+    hydrated,
+    ownerToken,
+    lang,
+    darkMode,
+    sessions,
+    activeSessionId,
+    connectors,
+    apiSettings,
+    councilDecisions,
+  ]);
 
   // Sync HTML root class & dir
   useEffect(() => {
@@ -515,6 +530,10 @@ export default function ArenaAgentApp() {
           files: mergeAttachments(activeSession.files, attachedFiles),
           apiSettings,
           stream: shouldStream,
+          // السياق فقط: القرارات السابقة، لا نصوص الآراء.
+          ...(activeSession.mode === 'council' && councilDecisions.length > 0
+            ? { priorDecisions: councilDecisions }
+            : {}),
         }),
         signal: controller.signal,
       });
@@ -678,6 +697,22 @@ export default function ArenaAgentApp() {
         battleCandidates: data.battleCandidates as ChatMessage['battleCandidates'],
         battleVote: null,
       };
+
+      // سجّل القرار فقط — الآراء تبقى في الرسالة ولا تدخل الذاكرة.
+      const councilRecord = assistantMsg.council;
+      if (councilRecord) {
+        setCouncilDecisions((prev) =>
+          [
+            {
+              decision: councilRecord.decision,
+              rationale: councilRecord.rationale.slice(0, 240),
+              prompt: prompt.slice(0, 120),
+              decidedAt: new Date().toISOString(),
+            },
+            ...prev,
+          ].slice(0, MAX_STORED_COUNCIL_DECISIONS)
+        );
+      }
 
       updateSessionById(sessionId, (s) => ({
         ...s,

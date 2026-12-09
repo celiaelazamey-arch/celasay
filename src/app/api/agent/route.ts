@@ -3,6 +3,7 @@ import {
   runAgentLoop,
   runBuiltinAgent,
   runCouncil,
+  sanitizePriorDecisions,
   runExternalLLM,
   sanitizeFallbackReason,
   streamExternalLLM,
@@ -485,10 +486,18 @@ export async function POST(req: NextRequest) {
     if (mode === 'council') {
       // `modelId` هنا اختيار المستخدم لا ثابت: تثبيته على `auto` كان يُلغي
       // اختياره من القائمة. `assignSeatModels` يحترم الاختيار الصريح.
+      // ذاكرة القرار: العميل يرسل آخر قرارات المجلس (بلا آراء ولا اعتراضات)،
+      // وتُمرَّر على نزع البيانات الشخصية قبل أي مقعد — نفس مسار الطلب.
+      const priorDecisions = sanitizePriorDecisions(body?.priorDecisions).map((d) => ({
+        ...d,
+        rationale: redactPii(d.rationale, piiVault).slice(0, 240),
+        prompt: redactPii(d.prompt, piiVault).slice(0, 120),
+      }));
       const { session, routing } = await runCouncil(prompt, lang, apiSettings, currentFiles, {
         history,
         signal: req.signal,
         modelId,
+        priorDecisions,
       });
       // النصّ النهائي من دالة العرض نفسها: لا نسخة ثانية تتقادم في الواجهة.
       const content = councilSummary(session, lang);
