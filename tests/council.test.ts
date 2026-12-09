@@ -2,6 +2,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import {
   COUNCIL_SEATS,
   assembleSession,
+  assignSeatModels,
   councilBrief,
   councilSummary,
   decideCouncil,
@@ -194,5 +195,59 @@ describe('الرأي القالبي — صادق حتى في الغياب', () =
       const opinion = simulatedOpinion(seat, 'طلب');
       expect(`${opinion.noteAr}`).toContain('قالب');
     }
+  });
+});
+
+describe('توزيع النماذج على المقاعد — اختيار المستخدم أولًا', () => {
+  const allAvailable = { openai: true, gemini: true, anthropic: true };
+  const noneAvailable = { openai: false, gemini: false, anthropic: false };
+
+  it('ثلاثة نموذجين مختلفين على الأقل حين تتوفر المفاتيح', () => {
+    const routed = assignSeatModels(COUNCIL_SEATS, {
+      requestedModelId: 'auto',
+      available: allAvailable,
+    });
+    expect(routed).toHaveLength(3);
+    expect(new Set(routed.map((r) => r.modelId)).size).toBeGreaterThanOrEqual(2);
+    expect(routed.every((r) => r.routed)).toBe(true);
+  });
+
+  it('اختيار المستخدم الصريح يعلو على التفضيل — كل المقاعد على نموذجه', () => {
+    const routed = assignSeatModels(COUNCIL_SEATS, {
+      requestedModelId: 'gemini-3.6-flash',
+      available: allAvailable,
+    });
+    expect(routed.map((r) => r.modelId)).toEqual([
+      'gemini-3.6-flash',
+      'gemini-3.6-flash',
+      'gemini-3.6-flash',
+    ]);
+    expect(routed.every((r) => r.routed === false)).toBe(true);
+  });
+
+  it('مزوّد غائب ⇢ auto بدل فشل المقعد', () => {
+    const routed = assignSeatModels(COUNCIL_SEATS, {
+      requestedModelId: 'auto',
+      available: { openai: true, gemini: false, anthropic: false },
+    });
+    const auditor = routed.find((r) => r.seat === 'auditor');
+    expect(auditor?.modelId).toBe('gpt-6-luna');
+    const designer = routed.find((r) => r.seat === 'designer');
+    expect(designer?.modelId).toBe('auto');
+    expect(designer?.routed).toBe(false);
+  });
+
+  it('لا مزوّد إطلاقًا ⇢ كل المقاعد auto (مجلس قالب موسوم)', () => {
+    const routed = assignSeatModels(COUNCIL_SEATS, {
+      requestedModelId: 'auto',
+      available: noneAvailable,
+    });
+    expect(routed.every((r) => r.modelId === 'auto' && r.routed === false)).toBe(true);
+  });
+
+  it('التوزيع حتمي: نفس المدخلات ⇒ نفس المخرجات', () => {
+    const a = assignSeatModels(COUNCIL_SEATS, { requestedModelId: 'auto', available: allAvailable });
+    const b = assignSeatModels(COUNCIL_SEATS, { requestedModelId: 'auto', available: allAvailable });
+    expect(a).toEqual(b);
   });
 });

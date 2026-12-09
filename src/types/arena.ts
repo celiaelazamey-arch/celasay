@@ -82,6 +82,11 @@ export interface CouncilRecord {
   rationale: string;
   liveSeats: number;
   simulatedSeats: number;
+  /**
+   * النموذج الذي كُلّف به كل مقعد. `routed: true` = نال نموذجه المفضَّل،
+   * و`false` = ذهب إلى الموجّه العام. تُعرض كي يُرى التوزيع لا يُدّعى.
+   */
+  routing?: { seat: string; modelId: string; routed: boolean }[];
 }
 
 export interface ChatMessage {

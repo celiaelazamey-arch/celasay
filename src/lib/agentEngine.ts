@@ -29,6 +29,7 @@ import type { CouncilOpinion } from '@/types/arena';
 import {
   COUNCIL_SEATS,
   assembleSession,
+  assignSeatModels,
   councilBrief,
   simulatedOpinion,
 } from '@/lib/council';
@@ -1432,13 +1433,24 @@ export async function runCouncil(
 ): Promise<{
   session: ReturnType<typeof assembleSession>;
   updatedFiles: WorkspaceFile[];
+  routing: { seat: string; modelId: string; routed: boolean }[];
 }> {
   const fileNames = currentFiles.map((f) => f.path);
+  // توزيع النماذج على المقاعد: اختيار المستخدم الصريح يعلو، ثم المفضَّل المتاح،
+  // ثم الموجّه. الحسبة نقية ومقيسة في `tests/council.test.ts`.
+  const routing = assignSeatModels(COUNCIL_SEATS, {
+    requestedModelId: options.modelId || 'auto',
+    available: {
+      openai: Boolean((process.env.OPENAI_API_KEY || '').trim()),
+      gemini: Boolean((process.env.GEMINI_API_KEY || '').trim()),
+      anthropic: Boolean((process.env.OPENROUTER_API_KEY || '').trim()),
+    },
+  });
   const seats = await Promise.allSettled(
-    COUNCIL_SEATS.map(async (spec) => {
+    COUNCIL_SEATS.map(async (spec, index) => {
       const brief = councilBrief(spec, prompt, { files: fileNames, lang });
       const turn = await runExternalLLM(brief, lang, 'direct', apiSettings, currentFiles, {
-        modelId: options.modelId,
+        modelId: routing[index].modelId,
         history: options.history,
         signal: options.signal,
       });
@@ -1465,6 +1477,7 @@ export async function runCouncil(
     session: assembleSession(prompt, opinions),
     // المجلس لا يكتب ملفات: قراره كلامي، والكتابة مهمة مسار الوكيل.
     updatedFiles: [],
+    routing,
   };
 }
 

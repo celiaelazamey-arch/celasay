@@ -483,10 +483,12 @@ export async function POST(req: NextRequest) {
     }));
 
     if (mode === 'council') {
-      const { session } = await runCouncil(prompt, lang, apiSettings, currentFiles, {
+      // `modelId` هنا اختيار المستخدم لا ثابت: تثبيته على `auto` كان يُلغي
+      // اختياره من القائمة. `assignSeatModels` يحترم الاختيار الصريح.
+      const { session, routing } = await runCouncil(prompt, lang, apiSettings, currentFiles, {
         history,
         signal: req.signal,
-        modelId: 'auto',
+        modelId,
       });
       // النصّ النهائي من دالة العرض نفسها: لا نسخة ثانية تتقادم في الواجهة.
       const content = councilSummary(session, lang);
@@ -509,7 +511,7 @@ export async function POST(req: NextRequest) {
                   : ['Resolve the blocking objection', 'Turn conditions into Kanban tasks'],
               modelLabel:
                 session.liveSeats > 0
-                  ? `Council · ${session.liveSeats} live / ${session.simulatedSeats} template`
+                  ? `Council · ${session.liveSeats} live / ${session.simulatedSeats} template · ${new Set(routing.map((r) => r.modelId)).size} model(s)`
                   : 'Council · all-template (no provider configured)',
               simulated: session.liveSeats === 0,
               council: {
@@ -519,6 +521,7 @@ export async function POST(req: NextRequest) {
                 rationale: lang === 'ar' ? session.rationaleAr : session.rationaleEn,
                 liveSeats: session.liveSeats,
                 simulatedSeats: session.simulatedSeats,
+                routing,
               },
             },
             piiVault

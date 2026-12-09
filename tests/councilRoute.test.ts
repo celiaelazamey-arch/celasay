@@ -192,4 +192,28 @@ describe('/api/agent — مجلس مختلط (مزوّد حقيقي)', () => {
     expect(data.council.decision).toBe('blocked');
     expect(data.simulated).toBe(false);
   });
+
+  it('اختيار المستخدم الصريح يصل إلى الطلب الفعلي لكل مقعد', async () => {
+    // نموذج Gemini يختار مزوّد Gemini: مفتاحه وحده لا مفتاح OpenAI.
+    vi.stubEnv('GEMINI_API_KEY', 'test-gemini-key');
+    const sentModels: string[] = [];
+    stubFetchWithAuth((url, init) => {
+      const body = JSON.parse(String(init?.body ?? '{}')) as { model?: string };
+      if (body.model) sentModels.push(body.model);
+      return Promise.resolve(
+        new Response(
+          JSON.stringify({ choices: [{ message: { content: 'رأي بلا اعتراض.' } }] }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        )
+      );
+    });
+    const res = await agentPost(
+      councilRequest({ modelId: 'gemini-3.6-flash', prompt: 'سؤال بلا سياق مميز' })
+    );
+    const data = await res.json();
+    // كان `modelId: 'auto'` مثبَّتًا في المسار: اختيار المستخدم كان يُهمَل.
+    expect(sentModels.length).toBe(3);
+    expect(new Set(sentModels)).toEqual(new Set(['gemini-3.6-flash']));
+    expect(data.council.routing.every((r: { routed: boolean }) => r.routed === false)).toBe(true);
+  });
 });
