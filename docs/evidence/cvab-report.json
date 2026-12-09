@@ -1,0 +1,87 @@
+{
+  "benchmark": "CVAB — CELIA Verified Agent Benchmark (core)",
+  "scope": "structure and determinism only — no model quality is measured here",
+  "cases": [
+    {
+      "id": "CVAB-PLAN-01",
+      "category": "planning",
+      "claim": "خطة DAG سليمة تمرّ، والاعتماد على خطوة لاحقة يُرصد قبل التنفيذ",
+      "test": "tests/planVerifier.test.ts",
+      "evidencePresent": true,
+      "pass": true
+    },
+    {
+      "id": "CVAB-TOOL-01",
+      "category": "tools",
+      "claim": "عقود الصلاحيات مشتقة من مخططات الأدوات الفعلية (لا تتقادم)",
+      "test": "tests/planVerifier.test.ts",
+      "evidencePresent": true,
+      "pass": true
+    },
+    {
+      "id": "CVAB-SEC-01",
+      "category": "security",
+      "claim": "مخرَج أداة يحوي وسم الإغلاق لا يهرب من غلافه",
+      "test": "tests/toolGuard.test.ts",
+      "evidencePresent": true,
+      "pass": true
+    },
+    {
+      "id": "CVAB-SEC-02",
+      "category": "security",
+      "claim": "بصمات حقن عربية وإنجليزية تُرصد وتُعلن في أثر التنفيذ",
+      "test": "tests/toolGuard.test.ts",
+      "evidencePresent": true,
+      "pass": true
+    },
+    {
+      "id": "CVAB-MEM-01",
+      "category": "memory",
+      "claim": "القرار السابق يظهر في طلب كل مقعد بعد نزع البيانات الشخصية",
+      "test": "tests/councilRoute.test.ts",
+      "evidencePresent": true,
+      "pass": true
+    },
+    {
+      "id": "CVAB-REC-01",
+      "category": "recovery",
+      "claim": "المجلس بلا مزوّد يعود بآراء قالبية موسومة، لا بخطأ",
+      "test": "tests/councilRoute.test.ts",
+      "evidencePresent": true,
+      "pass": true
+    },
+    {
+      "id": "CVAB-EFF-01",
+      "category": "efficiency",
+      "claim": "التحميل الكسول يقلّل حجم تعليمات النظام مقابل تحميل كل المخططات",
+      "test": "tests/agentLoop.test.ts",
+      "evidencePresent": true,
+      "pass": true
+    }
+  ],
+  "totals": {
+    "cases": 7,
+    "passed": 7,
+    "failed": 0,
+    "plannedExpansion": 100
+  },
+  "byCategory": {
+    "planning": 1,
+    "tools": 1,
+    "security": 2,
+    "memory": 1,
+    "recovery": 1,
+    "efficiency": 1
+  },
+  "testRun": {
+    "files": [
+      "tests/planVerifier.test.ts",
+      "tests/toolGuard.test.ts",
+      "tests/councilRoute.test.ts",
+      "tests/agentLoop.test.ts"
+    ],
+    "passed": 66,
+    "failed": 0,
+    "ok": true
+  }
+}

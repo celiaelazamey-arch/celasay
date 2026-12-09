@@ -115,6 +115,14 @@ jobs:
       - name: Output-verification proof artefact is current (no stale pass)
         run: git diff --exit-code docs/evidence/output-verification.json
 
+      # CVAB: سبع فئات مقيسة من الشجرة. التوليد ثم المقارنة — أي تغيّر في
+      # السلوك يُغيّر التقرير، فيسقط الفرع بدل أن يمرّ بصمت.
+      - name: CVAB core benchmark (fails on regression)
+        run: npm run gate:cvab
+
+      - name: CVAB report is current (no stale pass)
+        run: git diff --exit-code docs/evidence/cvab-report.json
+
       - name: Production build (Next 16 Turbopack)
         run: npm run build
         env:

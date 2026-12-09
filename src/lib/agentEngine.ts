@@ -10,6 +10,9 @@ import { DEFAULT_BRANCH, DEFAULT_REPO, SELECTABLE_MODELS } from '@/data/arenaDat
 import { languageForPath, sanitizeWorkspacePath } from '@/lib/workspace';
 import { callTool } from '@/lib/cells/mcp';
 import { selectRelevantFiles } from '@/lib/repoRetrieval';
+import { isolateToolOutput, toolResultMessage } from '@/lib/toolGuard';
+import { inspectPlanShadow } from '@/lib/planVerifier';
+import type { PlanStep, ToolContract } from '@/lib/planVerifier';
 import { resolveModelForRequest, type ResolvedRequestTarget } from '@/lib/models';
 import { assertPublicHttpsBaseUrl } from '@/lib/ssrfGuard';
 import {
@@ -727,7 +730,7 @@ export interface LoopToolRunContext {
   inspected: Set<string>;
 }
 
-interface LoopToolSpec {
+export interface LoopToolSpec {
   name: string;
   /** سطر واحد يظهر في فهرس الأدوات الخفيف — بلا أسماء معاملات ولا مخططات. */
   description: string;
@@ -768,7 +771,7 @@ const textSchema = (description: string): LoopToolSchema => ({
  * عبر `inspect_tool` وتُحقن في سياق الخطوات التالية، فتنخفض كلفة كل طلب يومي
  * من التوكنز بدل إرسال جميع المخططات في كل خطوة.
  */
-const LOOP_TOOLS: LoopToolSpec[] = [
+export const LOOP_TOOLS: LoopToolSpec[] = [
   {
     name: 'inspect_tool',
     description: 'load one tool\'s full JSON Schema (argument names) into this task\'s context',
@@ -878,6 +881,30 @@ const LOOP_TOOLS: LoopToolSpec[] = [
     },
   },
 ];
+
+/**
+ * عقود الصلاحيات للأدوات القائمة.
+ *
+ * **مشتقة من `LOOP_TOOLS` نفسها** لا مكتوبة بيد: عقد مكتوب يدويًا يتقادم حين
+ * تُضاف أداة أو معامل، فيمنح تحققًا كاذبًا. كل الأدوات الحالية قراءة فقط —
+ * والكتابة تمرّ في المغلّف النهائي (`files`) خارج الحلقة.
+ */
+export const LOOP_TOOL_CONTRACTS: ToolContract[] = LOOP_TOOLS.map((tool) => ({
+  name: tool.name,
+  // لا أداة في الحلقة تكتب إلى التخزين أو الشبكة: العقد يوثّق ذلك صريحًا.
+  permission: 'READ_ONLY',
+  requiredParams: [...tool.parameters.required],
+}));
+
+/** يحوّل استدعاء أداة واحدًا إلى خطة من خطوة — شكل يفحصه `verifyPlan`. */
+export function stepToPlan(
+  toolName: string,
+  args: Record<string, unknown>,
+  stepId = 'step-1',
+  dependsOn: string[] = []
+): PlanStep[] {
+  return [{ stepId, toolName, params: args, dependsOn }];
+}
 
 // ---------------------------------------------------------------------------
 // بوابة Verify والتصحيح الذاتي (المرحلة 3): تحقق حتمي قبل التنفيذ وبعده،
@@ -1110,7 +1137,8 @@ export async function runAgentLoop(
           tool: toolName,
           phase,
           problem,
-          tool_output: rawOutput,
+          // حتى نصّ الفشل مخرَج أداة: نفس الحدّ ونفس الكشف.
+          tool_output: isolateToolOutput(toolName, rawOutput).wrappedPayload,
           attempt: `1/${MAX_RETRIES_PER_STEP}`,
           retry_allowed: retryAllowed,
           ...(schema ? { parameters: schema } : {}),
@@ -1136,6 +1164,11 @@ export async function runAgentLoop(
   messages.push({ role: 'user', content: prompt });
 
   /** يلحق خطوات الحلقة وملاحظة التتبع بأي نتيجة نهائية. */
+  /** بصمات حقن مرصودة في مخرجات الأدوات — تُعلَن في نهاية الحلقة لا تُخفى. */
+  const injectedFlags: { tool: string; patterns: string[] }[] = [];
+  /** ملاحظات فحص الخطة (وضع الظل) — تُعرض ولا تحظر. */
+  const planNotes: string[] = [];
+
   const finalize = (raw: string): AgentTurnResult => {
     const result = buildTurnResult(raw, Date.now() - started, target.displayName, lang);
     result.toolCalls = [...steps, ...result.toolCalls];
@@ -1144,6 +1177,12 @@ export async function runAgentLoop(
       ...(stopReason
         ? [`⚠ ${stopReason}: answered with data gathered in ${steps.length} step(s)`]
         : []),
+      // كل بصمة حقن تُذكر باسم الأداة: صمتٌ هنا يعني «لم يُرصد»، لا «لا يوجد».
+      ...injectedFlags.map(
+        (f) => `⚠ untrusted tool output flagged (${f.tool}): ${f.patterns.join(', ')}`
+      ),
+      // فحص الخطة في الظل: رصدٌ مُعلن. صمتٌ هنا يعني «لا مشكلة رُصدت».
+      ...planNotes.map((n) => `⚠ plan shadow: ${n}`),
       ...(result.terminalOutput ?? []),
     ];
     result.traceId = traceId;
@@ -1201,8 +1240,19 @@ export async function runAgentLoop(
         output: `unknown-tool: ${toolName}. available: ${LOOP_TOOLS.map((t) => t.name).join(', ')}`,
       };
     } else {
-      const argProblem = validateToolArgs(spec.parameters, args);
-      if (argProblem) {
+      // فحص الخطة في الظل: يُسجَّل ولا يمنع. النتيجة تُقرأ في نهاية الحلقة.
+      const shadow = inspectPlanShadow(stepToPlan(toolName, args), LOOP_TOOL_CONTRACTS);
+      for (const problem of shadow.result.problems) {
+        planNotes.push(`[${problem.code}] ${toolName}: ${problem.detail}`);
+      }
+      const argProblem = shadow.shouldBlock ? null : validateToolArgs(spec.parameters, args);
+      if (shadow.shouldBlock) {
+        failure = {
+          phase: 'args',
+          problem: 'plan-verifier-blocked',
+          output: shadow.result.blockedReasons.join(' | '),
+        };
+      } else if (argProblem) {
         failure = { phase: 'args', problem: argProblem, output: argProblem };
       } else {
         try {
@@ -1237,9 +1287,15 @@ export async function runAgentLoop(
       recordAttempt(toolName, args, state, out.output, Date.now() - toolStarted);
       executed += 1;
       repairUsed = false;
+      // عزل مخرَج الأداة قبل دخوله السياق: حدّ بنيوي + عدّ بصمات الحقن.
+      // المحتوى لا يُحذف — يُلفّ؛ فالمخرَج يبقى مقروءًا والحدّ يبقى قائمًا.
+      const isolated = isolateToolOutput(toolName, out.output);
+      if (isolated.flaggedPatterns.length > 0) {
+        injectedFlags.push({ tool: toolName, patterns: isolated.flaggedPatterns });
+      }
       messages.push({
         role: 'user',
-        content: JSON.stringify({ tool_result: { tool: toolName, ok: true, output: out.output } }),
+        content: JSON.stringify(toolResultMessage(toolName, true, out.output)),
       });
       refreshSystemInstruction();
       continue;

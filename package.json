@@ -27,7 +27,8 @@
     "probe:report": "node tools/semanticProbeReport.mjs",
     "test:e2e": "playwright test",
     "preflight:ingest": "node tools/ingestPreflight.mjs",
-    "proof:verify": "node tools/proofVerification.mjs"
+    "proof:verify": "node tools/proofVerification.mjs",
+    "gate:cvab": "node tools/cvab.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",
