@@ -20,6 +20,7 @@ import {
   CircleUser,
   X,
   Cloud,
+  FileDiff,
 } from 'lucide-react';
 import { ChatSession, Language, NavSection } from '@/types/arena';
 import { UI_STRINGS } from '@/data/arenaData';
@@ -278,6 +279,15 @@ export default function Sidebar({
           </button>
 
           {/* مدخل حالة الحراس: الأدلة المقيسة في مكان يصل إليه المستخدم. */}
+          <a
+            href="/tools/diff"
+            data-testid="diff-tool-link"
+            className="p-2 rounded-lg bg-zinc-100 dark:bg-zinc-800/80 hover:bg-zinc-200 dark:hover:bg-zinc-800 transition"
+            title={lang === 'ar' ? 'أداة مقارنة الفروق' : 'Diff checker'}
+          >
+            <FileDiff className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
+          </a>
+
           <a
             href="/system"
             data-testid="system-link"

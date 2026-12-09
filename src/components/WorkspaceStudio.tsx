@@ -422,6 +422,17 @@ export default function WorkspaceStudio({
                     {activeFile.language}
                   </span>
                 </div>
+                {(['python', 'typescript', 'sql'].includes(activeFile.language) || activeFile.language === 'javascript') && (
+                  <p className="border-b border-amber-500/15 bg-amber-500/5 px-4 py-2 text-[11px] leading-relaxed text-amber-200/80" role="note">
+                    {activeFile.language === 'python'
+                      ? lang === 'ar' ? 'Python: تحرير وحفظ المصدر متاحان؛ لا يوجد مشغّل Python مفعّل في بيئة الإنتاج.' : 'Python: source editing and saving are available; no Python runtime is enabled in production.'
+                      : activeFile.language === 'typescript'
+                        ? lang === 'ar' ? 'TypeScript: تحرير المصدر متاح؛ لا يُحوَّل أو يُنفَّذ في المعاينة الحالية.' : 'TypeScript: source editing is available; this workspace does not compile or execute it in preview.'
+                        : activeFile.language === 'sql'
+                          ? lang === 'ar' ? 'SQL: تحرير المصدر متاح؛ لا يُنفَّذ على قاعدة بيانات من هذه المحررة.' : 'SQL: source editing is available; this editor does not execute queries against a database.'
+                          : lang === 'ar' ? 'JavaScript: تُنفَّذ المعاينة فقط داخل حزمة الويب المعزولة؛ ملف JS منفرد لا يُشغَّل.' : 'JavaScript: only the isolated web preview bundle executes; standalone JS files are not run.'}
+                  </p>
+                )}
                 <textarea
                   spellCheck={false}
                   value={activeFile.content}

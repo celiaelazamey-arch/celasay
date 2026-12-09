@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   languageForPath,
+  starterContentForPath,
   mergeAttachments,
   applyUpdatedFiles,
   newId,
@@ -27,9 +28,20 @@ describe('languageForPath', () => {
     expect(languageForPath('utils.mjs')).toBe('javascript');
     expect(languageForPath('component.tsx')).toBe('typescript');
     expect(languageForPath('lib.ts')).toBe('typescript');
+    expect(languageForPath('script.py')).toBe('python');
+    expect(languageForPath('tool.pyw')).toBe('python');
     expect(languageForPath('data.json')).toBe('json');
     expect(languageForPath('schema.sql')).toBe('sql');
     expect(languageForPath('notes.md')).toBe('markdown');
+  });
+
+  it('provides honest starter files for the first language integrations', () => {
+    expect(starterContentForPath('main.py')).toContain('runtime not configured');
+    expect(starterContentForPath('main.py')).toContain('def main()');
+    expect(starterContentForPath('app.ts')).toContain('function greet(name: string)');
+    expect(starterContentForPath('query.sql')).toContain('no database execution configured');
+    expect(starterContentForPath('app.js')).toContain('web preview runs only');
+    expect(starterContentForPath('notes.md')).toBe('/* notes.md */\n');
   });
 
   it('falls back to markdown for unknown or missing extensions', () => {

@@ -44,6 +44,7 @@ import {
 import {
   applyUpdatedFiles,
   languageForPath,
+  starterContentForPath,
   mergeAttachments,
   newId,
   UpdatedFileInput,
@@ -1044,7 +1045,7 @@ export default function ArenaAgentApp() {
                       ...s.files,
                       {
                         path,
-                        content: `/* ${path} */\n`,
+                        content: starterContentForPath(path),
                         originalContent: '',
                         language: languageForPath(path),
                         updatedAt: new Date().toISOString(),

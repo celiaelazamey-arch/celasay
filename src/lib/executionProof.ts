@@ -222,10 +222,26 @@ export interface ShadowProofInput {
   planDriftObserved?: boolean;
 }
 
+export type ShadowExecutionStatus =
+  /** أنهى النموذج بـ«final» طوعيًا — المهمة مكتملة تنفيذيًا. */
+  | 'completed'
+  /** استُنفد سقف الخطوات/الزمن والإجابة أُجبرت. */
+  | 'truncated'
+  /** أُوقف مبكرًا وبشكل مقصود بفعل كاشف الحلقات (تكرار/تذبذب). */
+  | 'stopped-early'
+  /** تعذر التصنيف (بيانات ناقصة أو مسار بناء فشل). */
+  | 'unknown';
+
 export interface ShadowProofReport {
   /** صريح دائمًا في المرحلة الأولى — لا إنفاذ، لا تغيير حالة. */
   shadow: true;
   traceId: string;
+  /**
+   * «هل اكتملت المهمة؟» من أثر التشغيل وحده — مستقل تمامًا عن `verdict`.
+   * مهمة قد تكون `completed` بينما `verdict = REVIEW` (لا أدلة كافية للاعتماد)؛
+   * الفصل بينهما هو قرار المالك 2026-12-09: لا خلط بين نجاح التنفيذ ونجاح الإثبات.
+   */
+  executionStatus: ShadowExecutionStatus;
   verdict: ProofVerdict;
   issues: string[];
   /** «لا نعرف النتيجة» — `true` عند أي توقف قسري. */
@@ -273,6 +289,13 @@ export function buildShadowProof(input: ShadowProofInput): ShadowProofReport {
   if (input.planDriftObserved) residualRisks.push('plan-drift-observed');
 
   const unknownOutcome = input.stopReason !== null;
+  const executionStatus: ShadowExecutionStatus = !input.stopReason
+    ? 'completed'
+    : input.stopReason === 'loop-detected' || input.stopReason === 'loop-oscillation'
+      ? 'stopped-early'
+      : input.stopReason === 'loop-step-cap' || input.stopReason === 'loop-budget-exceeded'
+        ? 'truncated'
+        : 'unknown';
 
   // تُمرَّر الحزمة عبر نفس بوابات التحقق — لا مسار جانبي يهرب من الرفض.
   const draft: ExecutionProof = {
@@ -304,6 +327,7 @@ export function buildShadowProof(input: ShadowProofInput): ShadowProofReport {
   return {
     shadow: true,
     traceId: taskId,
+    executionStatus,
     verdict: validation.verdict,
     issues: validation.issues,
     unknownOutcome,

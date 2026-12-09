@@ -18,6 +18,7 @@ describe('buildShadowProof — التكامل في وضع الظل', () => {
     });
     expect(report.shadow).toBe(true);
     expect(report.verdict).toBe('REVIEW');
+    expect(report.executionStatus).toBe('completed');
     expect(report.unknownOutcome).toBe(false);
     expect(report.issues).toEqual([]);
     expect(report.evidenceRefs).toEqual(['loop:1/read_file/ok', 'loop:2/inspect_tool/ok']);
@@ -33,6 +34,7 @@ describe('buildShadowProof — التكامل في وضع الظل', () => {
     });
     expect(report.unknownOutcome).toBe(true);
     expect(report.verdict).toBe('FAIL');
+    expect(report.executionStatus).toBe('truncated');
     expect(report.residualRisks).toContain('truncated-execution:loop-budget-exceeded');
     expect(report.issues).toContain('unknown-outcome');
   });
