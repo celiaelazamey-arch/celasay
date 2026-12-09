@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { contentFingerprint } from '../src/lib/agentEngine';
 import {
   OSCILLATION_WINDOW,
   assessToolOutput,
@@ -346,5 +347,123 @@ describe('الحلقة الفعلية — الحالة القديمة وانحر
       () => envelope({ action: 'final', thinking: 'تم', content: 'تم', files: [], suggestions: [] }),
     ], [f('a.js', 'x = 1')]);
     expect((result?.terminalOutput ?? []).join('\n')).not.toContain('plan drift');
+  });
+});
+
+/**
+ * §5 من `docs/STALE-FINGERPRINT-PLAN-AR.md`: قياس قبل/بعد.
+ *
+ * القياس «قبل» قابل للتشغيل: البصمة القديمة كانت الطول، فأي كتابة على ملف
+ * مقروء كانت تُنذر. هذه الحالات تُثبت أن التضييق حدث فعلًا، وأن الحالتين
+ * الأخريين لم تنقص إنذاراتهما.
+ */
+describe('تضييق إنذار الحالة القديمة — قياس قبل/بعد', () => {
+  const run = async (queue: (() => Response)[], files: WorkspaceFile[] = []) => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation(() => {
+        const next = queue.shift();
+        if (!next) throw new Error('unexpected-extra-fetch');
+        return Promise.resolve(next());
+      })
+    );
+    return runAgentLoop('اختبر', 'ar', SETTINGS, files);
+  };
+
+  const readThenWrite = (
+    filePath: string,
+    body: string,
+    basedOn?: string
+  ): (() => Response)[] => [
+    () => envelope({ action: 'tool_call', tool: 'read_file', args: { path: filePath } }),
+    () =>
+      envelope({
+        action: 'final',
+        thinking: 'تم',
+        content: 'حدّثت',
+        files: [
+          basedOn === undefined
+            ? { path: filePath, content: body }
+            : { path: filePath, content: body, basedOn },
+        ],
+        suggestions: [],
+      }),
+  ];
+
+  it('الحالة 1: بصمة معلنة مطابقة ⇒ صفر إنذار (كان يُنذر دائمًا)', async () => {
+    // أبسط اختبار للتضييق: الأساس المعلن صحيح، فلا خطر. قبل هذه الدفعة كان
+    // basedOn ثابتًا على 'unread' فالإنذار مضمون.
+    const snapshot = contentFingerprint('x = 1');
+    const result = await run(readThenWrite('a.js', 'y = 2', snapshot), [f('a.js', 'x = 1')]);
+    const log = (result?.terminalOutput ?? []).join('\n');
+    expect(log).not.toContain('stale-state write');
+    expect(log).toContain('$ agent loop');
+  });
+
+  it('الحالة 2: بصمة معلنة مخالفة ⇒ إنذار kind=changed (لا تراجع)', async () => {
+    const result = await run(
+      readThenWrite('a.js', 'y = 2', contentFingerprint('شيء آخر كليًا')),
+      [f('a.js', 'x = 1')]
+    );
+    const log = (result?.terminalOutput ?? []).join('\n');
+    expect(log).toContain('stale-state write [changed]');
+    expect(log).toContain('stale snapshot');
+  });
+
+  it('الحالة 3: بلا إعلان بصمة ⇒ إنذار kind=unverified-basis (الحارس لا يُسكَت)', async () => {
+    const result = await run(readThenWrite('a.js', 'y = 2'), [f('a.js', 'x = 1')]);
+    const log = (result?.terminalOutput ?? []).join('\n');
+    expect(log).toContain('stale-state write [unverified-basis]');
+    expect(log).toContain('basis unverified');
+    // الغياب لا يُعامل كتطابق: هذا هو الضمان ضد التراجع.
+    expect(log).not.toContain('stale-state write [changed]');
+  });
+
+  it('بصمة المحتوى تميّز ما لا يميّزه الطول', () => {
+    // العيب القديم: البصمة طول. نصّان بنفس الطول كانا متساويين.
+    const a = 'abcdef';
+    const b = 'abcdeX';
+    expect(a.length).toBe(b.length);
+    expect(contentFingerprint(a)).not.toBe(contentFingerprint(b));
+  });
+
+  it('بصمة المحتوى حتمية وثابتة عبر النداءات', () => {
+    expect(contentFingerprint('x = 1')).toBe(contentFingerprint('x = 1'));
+    expect(contentFingerprint('x = 1')).toMatch(/^cyrb53:[0-9a-f]{16}$/);
+  });
+
+  it('ملف جديد بلا قراءة يبقى بلا إنذار مهما كان الإعلان', async () => {
+    const result = await run([
+      () =>
+        envelope({
+          action: 'final',
+          thinking: 'تم',
+          content: 'أنشأت',
+          files: [{ path: 'brand-new.ts', content: 'x', basedOn: contentFingerprint('q') }],
+          suggestions: [],
+        }),
+    ]);
+    expect((result?.terminalOutput ?? []).join('\n')).not.toContain('stale-state write');
+  });
+
+  it('بصمة قراءة مطابقة للملف الحقيقي (لا تحتاج معرفة مسبقة)', async () => {
+    // القراءة والكتابة تستخدمان نفس الدالة؛ هذه الحالة تثبت التماثل: لقطة
+    // مأخوذة من نفس النص المُقاس في الاختبار تُطابق ما تحسبه الحلقة.
+    const body = 'const a = 1;\nexport default a;\n';
+    const result = await run(
+      [
+        () => envelope({ action: 'tool_call', tool: 'read_file', args: { path: 'a.js' } }),
+        () =>
+          envelope({
+            action: 'final',
+            thinking: 'تم',
+            content: 'حدّثت',
+            files: [{ path: 'a.js', content: 'const a = 2;', basedOn: contentFingerprint(body) }],
+            suggestions: [],
+          }),
+      ],
+      [f('a.js', body)]
+    );
+    expect((result?.terminalOutput ?? []).join('\n')).not.toContain('stale-state write');
   });
 });

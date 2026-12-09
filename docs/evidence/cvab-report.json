@@ -67,6 +67,22 @@
       "pass": true
     },
     {
+      "id": "CVAB-CONFLICT-03",
+      "category": "conflict",
+      "claim": "إنذار الحالة القديمة يُضيّق: بصمة أساس معلنة ومطابقة ⇒ صفر إنذار (كان يُنذر دائمًا)",
+      "test": "tests/conflictGuard.test.ts",
+      "evidencePresent": true,
+      "pass": true
+    },
+    {
+      "id": "CVAB-CONFLICT-04",
+      "category": "conflict",
+      "claim": "التضييق لا يُسكِت الحارس: غياب الإعلان يُنذر موسومًا unverified-basis",
+      "test": "tests/conflictGuard.test.ts",
+      "evidencePresent": true,
+      "pass": true
+    },
+    {
       "id": "CVAB-EFF-01",
       "category": "efficiency",
       "claim": "التحميل الكسول يقلّل حجم تعليمات النظام مقابل تحميل كل المخططات",
@@ -76,8 +92,8 @@
     }
   ],
   "totals": {
-    "cases": 9,
-    "passed": 9,
+    "cases": 11,
+    "passed": 11,
     "failed": 0,
     "plannedExpansion": 100
   },
@@ -87,7 +103,7 @@
     "security": 2,
     "memory": 1,
     "recovery": 1,
-    "conflict": 2,
+    "conflict": 4,
     "efficiency": 1
   },
   "testRun": {
@@ -98,7 +114,7 @@
       "tests/conflictGuard.test.ts",
       "tests/agentLoop.test.ts"
     ],
-    "passed": 100,
+    "passed": 107,
     "failed": 0,
     "ok": true
   }

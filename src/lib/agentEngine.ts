@@ -17,6 +17,7 @@ import {
   describeDrift,
   detectLoopPattern,
   detectStaleWrites,
+  UNVERIFIED_BASIS,
   type ReadRecord,
   type WriteRecord,
 } from '@/lib/conflictGuard';
@@ -333,7 +334,7 @@ Respond in JSON ONLY matching this exact schema:
   "thinking": "1-3 sentence reasoning summary in ${answerLang}",
   "content": "clear markdown answer in ${answerLang}",
   "files": [
-    { "path": "index.html", "content": "complete file content (relative path only, no leading / or ..)" }
+    { "path": "index.html", "content": "complete file content (relative path only, no leading / or ..)", "basedOn": "optional: the cyrb53 fingerprint returned by read_file for the content you edited; omit for new files" }
   ],
   "suggestions": ["short follow-up 1", "short follow-up 2"]
 }
@@ -425,13 +426,44 @@ export function verifyGeneratedFiles(
 interface ParsedModelOutputWithReport {
   thinking: string;
   content: string;
-  files: { path: string; content: string }[];
+  /** `basedOn` = البصمة المعلنة للمحتوى الذي بُني عليه الملف (اختياري). */
+  files: { path: string; content: string; basedOn?: string }[];
   suggestions: string[];
   jsonValid: boolean;
   rejectedPaths: string[];
   duplicatePaths: string[];
   truncatedFileCount: number;
   totalBytesCapped: boolean;
+}
+
+/**
+ * بصمة المحتوى — تُستخدم للقراءة والكتابة معًا.
+ *
+ * السبب: البصمة السابقة كانت `output.length`، أي **طول** لا محتوى. نتيجتها
+ * المقيسة: تغيّر المحتوى بنفس الطول لا يُرصد (سلبية كاذبة)، وكل كتابة على ملف
+ * مقروء تُنذر (إيجابية كاذبة).
+ *
+ * **ليست sha256 ولا توقيعًا تشفيريًّا**، والاسم يقول ذلك. استيراد `node:crypto`
+ * مرفوض هنا لأن `tests/loopToolsReadOnly.test.ts` (T4) يحصر واردات المحرك: أي
+ * `node:` قدرة نواة. الحارس أوقف هذه الدفعة فعلًا، والاستجابة الصحيحة احترامه
+ * لا استثناؤه. البديل: cyrb53 — 53 بت، بلا واردات، حتمي.
+ *
+ * **حدّها:** تعارض ممكن نظريًّا (فضاء 53 بت لا 256). أثر التعارض هنا **سلبية
+ * كاذبة**: بصمتان متساويتان لمحتويين مختلفين تُسكِت إنذارًا واحدًا. لا أثر أمني
+ * — الغرض كشف تغيّر غير متعمَّد، ومقاومة خصم تعرف الخوارزمية ليست هدفًا.
+ */
+export function contentFingerprint(text: string): string {
+  let h1 = 0xdeadbeef ^ text.length;
+  let h2 = 0x41c6ce57 ^ text.length;
+  for (let i = 0; i < text.length; i += 1) {
+    const ch = text.charCodeAt(i);
+    h1 = Math.imul(h1 ^ ch, 2654435761);
+    h2 = Math.imul(h2 ^ ch, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  const hex = (n: number) => (n >>> 0).toString(16).padStart(8, '0');
+  return `cyrb53:${hex(h2)}${hex(h1)}`;
 }
 
 function parseModelOutputWithReport(raw: string): ParsedModelOutputWithReport {
@@ -476,7 +508,7 @@ function parseModelOutputWithReport(raw: string): ParsedModelOutputWithReport {
 
   const rawFiles: unknown[] = Array.isArray(parsed.files) ? parsed.files : [];
   const truncatedFileCount = Math.max(0, rawFiles.length - MAX_OUTPUT_FILES);
-  const files: { path: string; content: string }[] = [];
+  const files: { path: string; content: string; basedOn?: string }[] = [];
   const indexByPath = new Map<string, number>();
   const rejectedPaths: string[] = [];
   const duplicateSet = new Set<string>();
@@ -493,6 +525,11 @@ function parseModelOutputWithReport(raw: string): ParsedModelOutputWithReport {
       continue; // reject ../, /abs, backslash, NUL
     }
     const existingIdx = indexByPath.get(cleanPath);
+    // الإعلان يُقرأ كما هو؛ التحقق من صحته مهمة الحارس لا مهمة المحلّل.
+    const basedOn =
+      typeof rec.basedOn === 'string' && rec.basedOn.trim()
+        ? rec.basedOn.trim().slice(0, 120)
+        : undefined;
     const previousLen = existingIdx !== undefined ? files[existingIdx].content.length : 0;
     const available = MAX_TOTAL_OUTPUT_FILE_CHARS - (totalChars - previousLen);
     if (available <= 0) {
@@ -506,10 +543,10 @@ function parseModelOutputWithReport(raw: string): ParsedModelOutputWithReport {
 
     if (existingIdx !== undefined) {
       duplicateSet.add(cleanPath);
-      files[existingIdx] = { path: cleanPath, content };
+      files[existingIdx] = { path: cleanPath, content, basedOn };
     } else {
       indexByPath.set(cleanPath, files.length);
-      files.push({ path: cleanPath, content });
+      files.push({ path: cleanPath, content, basedOn });
     }
   }
 
@@ -1212,13 +1249,18 @@ export async function runAgentLoop(
    * مخرجات `files` التي يعلنها النموذج هي **الكتابات** الوحيدة في الحلقة
    * (الأدوات قراءة فقط). تُقارن بخريطة القراءات لكشف الكتابة على لقطة قديمة.
    */
-  const derivedStaleState = (files: { path?: unknown }[] | undefined): typeof staleRisks => {
+  const derivedStaleState = (
+    files: { path?: unknown; basedOn?: unknown }[] | undefined
+  ): typeof staleRisks => {
     const writes: WriteRecord[] = [];
     for (const f of files ?? []) {
       const path = typeof f?.path === 'string' ? f.path : '';
       if (!path) continue;
-      // البصمة `null` صريحة: الكتابة أعلنت صراحةً أنها لم تبنِ على قراءة.
-      writes.push({ path, basedOn: 'unread' });
+      // الإعلان يُمرَّر كما أعلنه النموذج. غيابه ≠ كذب: يُوسم
+      // `UNVERIFIED_BASIS` فيُنذر الحارس تحفّظًا ويُميّز السبب في السجل.
+      // **لا نُسكِت الحارس** حين يغيب الإعلان؛ نُسمّي السبب فقط.
+      const declared = typeof f?.basedOn === 'string' ? f.basedOn.trim() : '';
+      writes.push({ path, basedOn: declared || UNVERIFIED_BASIS });
     }
     return detectStaleWrites(reads, writes);
   };
@@ -1229,7 +1271,11 @@ export async function runAgentLoop(
   const finalize = (raw: string): AgentTurnResult => {
     const result = buildTurnResult(raw, Date.now() - started, target.displayName, lang);
     // الحالة القديمة: تُقاس على ملفات الرد نفسه قبل أن تعود للمستخدم.
-    staleRisks = derivedStaleState(result.updatedFiles);
+    //
+    // الإعلان يُقرأ من الرد الخام لا من `updatedFiles`: هذا الأخير من نوع
+    // `WorkspaceFile` العام، وحشره فيه يسرّب حقلًا داخليًّا إلى عقد الواجهة.
+    const declaredBases = parseModelOutputWithReport(raw).files;
+    staleRisks = derivedStaleState(declaredBases);
     // الانحراف: يُقاس إن أعلن النموذج خطة؛ التنفيذ بترتيب البصمات المسجّلة.
     if (declaredPlan.length > 0) {
       driftLine = describeDrift(comparePlanToActual(declaredPlan, fingerprints));
@@ -1251,7 +1297,9 @@ export async function runAgentLoop(
       // فحص الخطة في الظل: رصدٌ مُعلن. صمتٌ هنا يعني «لا مشكلة رُصدت».
       ...planNotes.map((n) => `⚠ plan shadow: ${n}`),
       // سباق الحالة: كتابة بُنيت على لقطة قراءة تغيّرت بعدها.
-      ...staleRisks.map((r) => `⚠ stale-state write: ${r.path} — ${r.reason}`),
+      ...staleRisks.map(
+        (r) => `⚠ stale-state write [${r.kind ?? 'unknown'}]: ${r.path} — ${r.reason}`
+      ),
       // انحراف الخطة عن التنفيذ: يُقاس فقط إن أعلن النموذج خطة.
       ...(driftLine ? [`⚠ plan drift: ${driftLine}`] : []),
       ...(result.terminalOutput ?? []),
@@ -1386,7 +1434,8 @@ export async function runAgentLoop(
       if (toolName === 'read_file') {
         reads.push({
           path: String(args.path ?? ''),
-          snapshot: String(out.output.length),
+          // بصمة المحتوى لا طوله: الطول يجعل محتويين مختلفين متساويين.
+          snapshot: contentFingerprint(String(out.output)),
         });
       }
       const isolated = isolateToolOutput(toolName, out.output);

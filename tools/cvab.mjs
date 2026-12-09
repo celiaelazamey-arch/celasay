@@ -80,6 +80,21 @@ const CASES = [
     grep: 'بصمة واحدة في ذيل وثيقة طويلة',
   },
   {
+    id: 'CVAB-CONFLICT-03',
+    category: 'conflict',
+    claim:
+      'إنذار الحالة القديمة يُضيّق: بصمة أساس معلنة ومطابقة ⇒ صفر إنذار (كان يُنذر دائمًا)',
+    test: 'tests/conflictGuard.test.ts',
+    grep: 'الحالة 1: بصمة معلنة مطابقة',
+  },
+  {
+    id: 'CVAB-CONFLICT-04',
+    category: 'conflict',
+    claim: 'التضييق لا يُسكِت الحارس: غياب الإعلان يُنذر موسومًا unverified-basis',
+    test: 'tests/conflictGuard.test.ts',
+    grep: 'الحالة 3: بلا إعلان بصمة',
+  },
+  {
     id: 'CVAB-EFF-01',
     category: 'efficiency',
     claim: 'التحميل الكسول يقلّل حجم تعليمات النظام مقابل تحميل كل المخططات',
