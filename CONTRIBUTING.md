@@ -22,14 +22,14 @@ cp .env.example .env.local   # املأ ما تحتاجه فقط؛ أغلب ال
 npm run dev                  # http://localhost:3000
 ```
 
-Node المطلوب: `^24 || >=26` (`engines.node`).
+Node المطلوب: `^24 || >=26` (`engines.node`). البيئات المحلية: `nvm use` يقرأ `.nvmrc` (24).
 
 ## ثالثًا: البوابات (إلزامية قبل الإرسال)
 
 ```bash
 npm run lint          # ESLint 10 flat — صفر أخطاء
 npm run typecheck     # tsc --noEmit — صفر أخطاء
-npm test              # Vitest — 655/655 حاليًا، بلا انحدار
+npm test              # Vitest — 1484/1484 حاليًا، بلا انحدار
 npm run build         # Next 16 Turbopack
 npm audit --audit-level=high
 ```
