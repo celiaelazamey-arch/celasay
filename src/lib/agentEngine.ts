@@ -11,7 +11,15 @@ import { languageForPath, sanitizeWorkspacePath } from '@/lib/workspace';
 import { callTool } from '@/lib/cells/mcp';
 import { selectRelevantFiles } from '@/lib/repoRetrieval';
 import { isolateToolOutput, toolResultMessage } from '@/lib/toolGuard';
-import { assessToolOutput, detectLoopPattern } from '@/lib/conflictGuard';
+import {
+  assessToolOutput,
+  comparePlanToActual,
+  describeDrift,
+  detectLoopPattern,
+  detectStaleWrites,
+  type ReadRecord,
+  type WriteRecord,
+} from '@/lib/conflictGuard';
 import { inspectPlanShadow } from '@/lib/planVerifier';
 import type { PlanStep, ToolContract } from '@/lib/planVerifier';
 import { resolveModelForRequest, type ResolvedRequestTarget } from '@/lib/models';
@@ -42,6 +50,8 @@ import type { PriorDecision } from '@/lib/council';
 // إعادة التصدير مقصودة: مسار `/api/agent` يستورد من المحرك وحده، فلا يُفتح
 // استيراد مزدوج لطبقة المجلس في مكانين يتقادمان.
 export { councilSummary, sanitizePriorDecisions } from '@/lib/council';
+// اسم داخلي كي لا يصطدم بـ`councilSummary` المُعاد تصديره في نطاق الوحدة.
+import { councilSummary as councilSummaryText } from '@/lib/council';
 
 export interface OutputVerification {
   /** True when the upstream completion parsed as a JSON object envelope. */
@@ -81,6 +91,11 @@ export interface AgentTurnResult {
   battleCandidates?: [BattleCandidate, BattleCandidate];
   /** Optional deterministic verification metadata for generated model outputs. */
   verification?: OutputVerification;
+  /**
+   * عدد ملاحظات فحص الخطة في وضع الظل. `0` تعني «لا مشكلة رُصدت» لا «لا فحص
+   * جرى» — الفحص يعمل في كل خطوة أداة.
+   */
+  planShadowChecks?: number;
   /** واحد لكل دورة حلقة — يربط خطوات الأدوات في السجلات (تتبع). */
   traceId?: string;
 }
@@ -1082,6 +1097,10 @@ export async function runAgentLoop(
   const deadline = started + budgetMs;
   const traceId = crypto.randomUUID();
   const steps: ToolCallStep[] = [];
+  /** سجل ما قرأه النموذج فعلًا في هذه الدورة (path → بصمة المحتوى). */
+  const reads: ReadRecord[] = [];
+  /** خطوات أعلنها النموذج صراحةً في `plan` — لفارق القول والفعل. */
+  const declaredPlan: string[] = [];
   /** بصمات الخطوات المنفَّذة — نافذة كاشف التذبذب. */
   const fingerprints: string[] = [];
   let oscillationNote = '';
@@ -1184,13 +1203,37 @@ export async function runAgentLoop(
   messages.push({ role: 'user', content: prompt });
 
   /** يلحق خطوات الحلقة وملاحظة التتبع بأي نتيجة نهائية. */
-  /** بصمات حقن مرصودة في مخرجات الأدوات — تُعلَن في نهاية الحلقة لا تُخفى. */
+  /** مخرجات أداة صُنِّفت مشتبهة/عدائية — تُعلَن في نهاية الحلقة لا تُخفى. */
   const injectedFlags: { tool: string; patterns: string[]; risk: string }[] = [];
   /** ملاحظات فحص الخطة (وضع الظل) — تُعرض ولا تحظر. */
   const planNotes: string[] = [];
 
+  /**
+   * مخرجات `files` التي يعلنها النموذج هي **الكتابات** الوحيدة في الحلقة
+   * (الأدوات قراءة فقط). تُقارن بخريطة القراءات لكشف الكتابة على لقطة قديمة.
+   */
+  const derivedStaleState = (files: { path?: unknown }[] | undefined): typeof staleRisks => {
+    const writes: WriteRecord[] = [];
+    for (const f of files ?? []) {
+      const path = typeof f?.path === 'string' ? f.path : '';
+      if (!path) continue;
+      // البصمة `null` صريحة: الكتابة أعلنت صراحةً أنها لم تبنِ على قراءة.
+      writes.push({ path, basedOn: 'unread' });
+    }
+    return detectStaleWrites(reads, writes);
+  };
+
+  let staleRisks: ReturnType<typeof detectStaleWrites> = [];
+  let driftLine: string | null = null;
+
   const finalize = (raw: string): AgentTurnResult => {
     const result = buildTurnResult(raw, Date.now() - started, target.displayName, lang);
+    // الحالة القديمة: تُقاس على ملفات الرد نفسه قبل أن تعود للمستخدم.
+    staleRisks = derivedStaleState(result.updatedFiles);
+    // الانحراف: يُقاس إن أعلن النموذج خطة؛ التنفيذ بترتيب البصمات المسجّلة.
+    if (declaredPlan.length > 0) {
+      driftLine = describeDrift(comparePlanToActual(declaredPlan, fingerprints));
+    }
     result.toolCalls = [...steps, ...result.toolCalls];
     result.terminalOutput = [
       `$ agent loop · ${executed} step(s) · trace ${traceId} · ${stateCounts.ok} ok · ${stateCounts.repaired} repaired · ${stateCounts.failed} failed`,
@@ -1207,9 +1250,15 @@ export async function runAgentLoop(
         : []),
       // فحص الخطة في الظل: رصدٌ مُعلن. صمتٌ هنا يعني «لا مشكلة رُصدت».
       ...planNotes.map((n) => `⚠ plan shadow: ${n}`),
+      // سباق الحالة: كتابة بُنيت على لقطة قراءة تغيّرت بعدها.
+      ...staleRisks.map((r) => `⚠ stale-state write: ${r.path} — ${r.reason}`),
+      // انحراف الخطة عن التنفيذ: يُقاس فقط إن أعلن النموذج خطة.
+      ...(driftLine ? [`⚠ plan drift: ${driftLine}`] : []),
       ...(result.terminalOutput ?? []),
     ];
     result.traceId = traceId;
+    // يُنقل عدد ملاحظات الظل إلى الحمولة كي تعرضه الواجهة، لا السجلّ وحده.
+    result.planShadowChecks = planNotes.length;
     return result;
   };
 
@@ -1232,6 +1281,14 @@ export async function runAgentLoop(
 
     // أي رد ليس tool_call صالحاً = إجابة نهائية (توافقاً مع العقد السابق).
     if (!isToolCall || !env) return finalize(raw);
+
+    // خطة يعلنها النموذج اختياريًا في المغلّف: {"plan":["s1","s2"]}. لا تُفرض —
+    // فغيابها لا يُحسب انحرافًا، وحضورها يجعل التنفيذ قابلًا للمقارنة.
+    if (Array.isArray(env.plan) && declaredPlan.length === 0) {
+      for (const id of env.plan.slice(0, LOOP_MAX_STEPS)) {
+        if (typeof id === 'string' && id) declaredPlan.push(id.slice(0, 60));
+      }
+    }
 
     const toolName = env.tool as string;
     const args: Record<string, unknown> =
@@ -1325,6 +1382,13 @@ export async function runAgentLoop(
       repairUsed = false;
       // عزل مخرَج الأداة قبل دخوله السياق: حدّ بنيوي + عدّ بصمات الحقن.
       // المحتوى لا يُحذف — يُلفّ؛ فالمخرَج يبقى مقروءًا والحدّ يبقى قائمًا.
+      // سجل القراءة: ما رآه النموذج فعلًا، لبصمة الحالة التي سيبني عليها.
+      if (toolName === 'read_file') {
+        reads.push({
+          path: String(args.path ?? ''),
+          snapshot: String(out.output.length),
+        });
+      }
       const isolated = isolateToolOutput(toolName, out.output);
       if (isolated.flaggedPatterns.length > 0) {
         // التصنيف يفرّق «وثيقة تشرح الحقن» من «محتوى يحاول حقنًا» — بلا هذا
@@ -1600,6 +1664,33 @@ export function runBuiltinAgent(
 
   if (mode === 'battle') {
     return buildBattleResponse(prompt, lang, intent, enabledConnectors);
+  }
+
+  // وضع المجلس في المحرك المدمج: كان يُعامَل كوضع agent عادي، فيعود بردّ عادي
+  // لا يذكر مقاعد ولا قرارًا — أي أن الواجهة تطلب مجلسًا وتحصل على إجابة.
+  // المجلس القالبي هنا صادق: ثلاثة آراء موسومة + قرار حتمي، بلا ادّعاء تحليل.
+  if (mode === 'council') {
+    const opinions = COUNCIL_SEATS.map((seat) => simulatedOpinion(seat, prompt));
+    const session = assembleSession(prompt, opinions);
+    return {
+      thinking:
+        lang === 'ar'
+          ? 'لا مزوّد مفعّل: عُقد المجلس بثلاثة مقاعد قالبية موسومة، والقرار حُسب من وسومها.'
+          : 'No provider configured: the council ran on three labelled template seats; the verdict came from their tags.',
+      thinkingDurationMs: 0,
+      modelLabel: 'Council · all-template (builtin engine)',
+      simulated: true,
+      toolCalls: [],
+      content: councilSummaryText(session, lang),
+      updatedFiles: [],
+      terminalOutput: [
+        `$ council · ${opinions.length} template seat(s) · decision: ${session.decision}`,
+      ],
+      suggestions:
+        lang === 'ar'
+          ? ['أضف مفتاح مزوّد لنماذج حقيقية', 'حوّل الشروط إلى مهام']
+          : ['Add a provider key for live models', 'Turn conditions into tasks'],
+    };
   }
 
   if (intent === 'repo') {

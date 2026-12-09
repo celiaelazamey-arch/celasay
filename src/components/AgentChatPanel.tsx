@@ -442,7 +442,11 @@ export default function AgentChatPanel({
                         </span>
                       ) : null}
                       {msg.verification && (
-                        <VerificationBadge verification={msg.verification} lang={lang} />
+                        <VerificationBadge
+                          verification={msg.verification}
+                          planShadowChecks={msg.planShadowChecks}
+                          lang={lang}
+                        />
                       )}
                     </div>
 

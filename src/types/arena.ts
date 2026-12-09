@@ -125,6 +125,8 @@ export interface ChatMessage {
   council?: CouncilRecord;
   /** فحص مخرجات النموذج — حاضر فقط حين عاد الرد بملفات/غلاف JSON. */
   verification?: OutputVerificationSummary;
+  /** ملاحظات فحص الخطة في وضع الظل: 0 = لا مشكلة رُصدت. */
+  planShadowChecks?: number;
 }
 
 export interface ChatSession {

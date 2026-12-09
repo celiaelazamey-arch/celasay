@@ -660,6 +660,7 @@ export default function ArenaAgentApp() {
                   simulated: resolvedSimulated,
                   // فحص المخرجات يمرّ إلى الواجهة: يُحسب في المحرك ثم كان يُهمَل.
                   verification: data.verification as ChatMessage['verification'],
+                  planShadowChecks: data.planShadowChecks as number | undefined,
                   suggestions: data.suggestions as string[] | undefined,
                 }
               : m
@@ -693,6 +694,7 @@ export default function ArenaAgentApp() {
         suggestions: data.suggestions as string[] | undefined,
         // نفس السبب: نتيجة الفحص دليل، لا زينة تُترك في الخادم.
         verification: data.verification as ChatMessage['verification'],
+        planShadowChecks: data.planShadowChecks as number | undefined,
         council: data.council as ChatMessage['council'],
         battleCandidates: data.battleCandidates as ChatMessage['battleCandidates'],
         battleVote: null,
