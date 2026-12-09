@@ -62,6 +62,27 @@ test.describe('SSR RTL, mandatory sign-in gate & responsive layout', () => {
     await expect(page.getByRole('button', { name: /إيقاف|Stop/ })).toHaveCount(0);
   });
 
+  test('/system serves measured evidence, not claims', async ({ page }) => {
+    // صفحة الأدلة يجب أن تكون **عامة**: عرض أرقام مقيسة لا يسرّب شيئًا، وإخفاؤها
+    // خلف تسجيل الدخول يجعل «التحقق أهم من الثقة» مبدأً لغير المستخدم.
+    const res = await page.goto('/system');
+    expect(res?.status()).toBe(200);
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('حالة الحراس');
+
+    // الرقم يُقرأ من ملف الدليل الملتزَم، لا من نصّ مكتوب بيد.
+    const report = JSON.parse(
+      readFileSync('docs/evidence/cvab-report.json', 'utf8')
+    ) as { cases: { pass: boolean }[] };
+    const passed = report.cases.filter((c) => c.pass).length;
+    await expect(page.getByTestId('cvab-count')).toHaveText(
+      `${passed} / ${report.cases.length} حالة`
+    );
+
+    // الحدود المكتوبة معروضة — لا تُخفى.
+    await expect(page.getByText('نطاق مُعلن')).toBeVisible();
+    await expect(page.getByText(/صفر انحدار مكتشَف/)).toBeVisible();
+  });
+
   test('sign-in gate has no horizontal overflow on mobile viewports', async ({ page }, testInfo) => {
     test.skip(!testInfo.project.name.startsWith('mobile'), 'mobile project only');
     await page.goto('/');

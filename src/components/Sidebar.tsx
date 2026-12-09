@@ -7,6 +7,7 @@ import {
   Search,
   Blocks,
   Settings,
+  ShieldCheck,
   PanelLeftClose,
   PanelLeftOpen,
   MessageSquare,
@@ -275,6 +276,16 @@ export default function Sidebar({
           >
             {darkMode ? <Sun className="w-3.5 h-3.5 text-amber-400" /> : <Moon className="w-3.5 h-3.5 text-zinc-600" />}
           </button>
+
+          {/* مدخل حالة الحراس: الأدلة المقيسة في مكان يصل إليه المستخدم. */}
+          <a
+            href="/system"
+            data-testid="system-link"
+            className="p-2 rounded-lg bg-zinc-100 dark:bg-zinc-800/80 hover:bg-zinc-200 dark:hover:bg-zinc-800 transition"
+            title={t.settings === 'الإعدادات' ? 'حالة الحراس والأدلة' : 'Guard status & evidence'}
+          >
+            <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+          </a>
 
           <button
             onClick={onOpenSettings}

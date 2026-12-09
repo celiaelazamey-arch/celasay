@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Sidebar from '@/components/Sidebar';
 import AgentChatPanel from '@/components/AgentChatPanel';
+import { guardLinesFrom } from '@/components/LoopGuardBadges';
 import WorkspaceStudio from '@/components/WorkspaceStudio';
 import LeaderboardView from '@/components/LeaderboardView';
 import ConnectorsModal from '@/components/ConnectorsModal';
@@ -661,6 +662,7 @@ export default function ArenaAgentApp() {
                   // فحص المخرجات يمرّ إلى الواجهة: يُحسب في المحرك ثم كان يُهمَل.
                   verification: data.verification as ChatMessage['verification'],
                   planShadowChecks: data.planShadowChecks as number | undefined,
+                  guardLines: guardLinesFrom(data.terminalOutput),
                   suggestions: data.suggestions as string[] | undefined,
                 }
               : m
@@ -695,6 +697,7 @@ export default function ArenaAgentApp() {
         // نفس السبب: نتيجة الفحص دليل، لا زينة تُترك في الخادم.
         verification: data.verification as ChatMessage['verification'],
         planShadowChecks: data.planShadowChecks as number | undefined,
+        guardLines: guardLinesFrom(data.terminalOutput),
         council: data.council as ChatMessage['council'],
         battleCandidates: data.battleCandidates as ChatMessage['battleCandidates'],
         battleVote: null,

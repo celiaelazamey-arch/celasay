@@ -127,6 +127,11 @@ export interface ChatMessage {
   verification?: OutputVerificationSummary;
   /** ملاحظات فحص الخطة في وضع الظل: 0 = لا مشكلة رُصدت. */
   planShadowChecks?: number;
+  /**
+   * أسطر الحراس الخاصة بهذه الرسالة (`⚠ …`) — لا السجل الكامل للجلسة.
+   * تُخزَّن مع الرسالة كي تُعرض عندها بدل أن تُدفن في تبويب المحطة.
+   */
+  guardLines?: string[];
 }
 
 export interface ChatSession {

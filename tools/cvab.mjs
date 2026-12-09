@@ -95,6 +95,21 @@ const CASES = [
     grep: 'الحالة 3: بلا إعلان بصمة',
   },
   {
+    id: 'CVAB-UI-01',
+    category: 'observability',
+    claim:
+      'إنذار الحلقة يمتد من runAgentLoop إلى شارة معروضة في الواجهة (لا يبقى في تبويب المحطة)',
+    test: 'tests/loopGuardBadges.test.tsx',
+    grep: 'إنذار كتابة على حالة قديمة يمتد من runAgentLoop',
+  },
+  {
+    id: 'CVAB-UI-02',
+    category: 'observability',
+    claim: 'صفحة الأدلة تعرض أرقامًا مقروءة من ملفات الدليل، والنطاق المعلن ظاهر',
+    test: 'tests/systemPage.test.tsx',
+    grep: 'عدد CVAB المعروض يطابق ملف الدليل فعلًا',
+  },
+  {
     id: 'CVAB-EFF-01',
     category: 'efficiency',
     claim: 'التحميل الكسول يقلّل حجم تعليمات النظام مقابل تحميل كل المخططات',
