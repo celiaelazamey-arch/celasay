@@ -9,16 +9,18 @@ import {
 } from '@/lib/uncertainty';
 
 describe('classifyClaim', () => {
-  it('اختبار أخضر حديث = confirmed', () => {
+  it('اختبار أو فحص حتمي حديث = confirmed', () => {
     expect(classifyClaim({ sourceType: 'test-result', ageDays: 1 })).toBe('confirmed');
+    expect(classifyClaim({ sourceType: 'deterministic-check', ageDays: 0 })).toBe('confirmed');
   });
 
   it('مراجعة بشرية صريحة = confirmed', () => {
     expect(classifyClaim({ sourceType: 'human-review', verifiedByHuman: true })).toBe('confirmed');
   });
 
-  it('مخرج نموذج = inferred', () => {
+  it('مخرج نموذج أو ملاحظة أداة وحدهما = inferred', () => {
     expect(classifyClaim({ sourceType: 'model-output', ageDays: 0 })).toBe('inferred');
+    expect(classifyClaim({ sourceType: 'tool-observation', ageDays: 0 })).toBe('inferred');
   });
 
   it('مصدر حتمي مجهول العمر يُخفَّض إلى stale (لا تأكيد صامت)', () => {

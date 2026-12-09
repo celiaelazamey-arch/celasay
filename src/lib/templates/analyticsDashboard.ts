@@ -2,6 +2,11 @@ import { PreviewTemplates } from '@/lib/templates/repoHealth';
 
 /** SaaS analytics dashboard templates (intent: "dashboard" and fallback). */
 export function buildAnalyticsTemplates(prompt: string): PreviewTemplates {
+  // This value is inserted into an HTML text node, not an attribute or script.
+  const promptText = prompt.slice(0, 55)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
   const html = `<!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
@@ -14,7 +19,7 @@ export function buildAnalyticsTemplates(prompt: string): PreviewTemplates {
     <header class="top">
       <div>
         <h1>لوحة التحليلات والأداء المباشر</h1>
-        <span>تحديث فوري · ${prompt.slice(0, 55)}</span>
+        <span>تحديث فوري · ${promptText}</span>
       </div>
       <div class="range-btns">
         <button class="rbtn active" data-mult="1">7 أيام</button>
