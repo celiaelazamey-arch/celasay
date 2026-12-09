@@ -25,23 +25,23 @@ describe('validateExecutionProof', () => {
   it('PASS: كل الشروط مثبتة بلا مخاطر متبقية', () => {
     const res = validateExecutionProof(VALID);
     expect(res.ok).toBe(true);
-    expect(res.verdict).toBe('PASS');
+    expect(res.proofVerdict).toBe('PASS');
   });
 
-  it('FAIL: unknownOutcome يُطيح بالمهمة مهما كانت بقية الحقول جيدة', () => {
+  it('INCOMPLETE: توقف التنفيذ يمنع PASS دون وصفه كفشل إثبات حاسم', () => {
     const res = validateExecutionProof({ ...VALID, unknownOutcome: true });
     expect(res.ok).toBe(false);
-    expect(res.verdict).toBe('FAIL');
+    expect(res.proofVerdict).toBe('INCOMPLETE');
     expect(res.issues).toContain('unknown-outcome');
   });
 
-  it('FAIL: شرط قبول بلا أدلة مرفوض لا مؤجّل', () => {
+  it('INCOMPLETE: شرط قبول بلا أدلة لا يكفي للحكم', () => {
     const res = validateExecutionProof({
       ...VALID,
       acceptanceLinks: [{ criterionId: 'criterion-1', evidenceRefs: [], status: 'pass' }],
     });
     expect(res.ok).toBe(false);
-    expect(res.verdict).toBe('FAIL');
+    expect(res.proofVerdict).toBe('INCOMPLETE');
     expect(res.issues).toContain('criterion-1-evidence-missing');
   });
 
@@ -54,13 +54,13 @@ describe('validateExecutionProof', () => {
       ],
     });
     expect(res.ok).toBe(false);
-    expect(res.verdict).toBe('FAIL');
+    expect(res.proofVerdict).toBe('FAIL');
     expect(res.issues.some((issue) => issue.includes('contains-secret'))).toBe(true);
   });
 
   it('FAIL: taskId مشوّه', () => {
     const res = validateExecutionProof({ ...VALID, taskId: '!!' });
-    expect(res.verdict).toBe('FAIL');
+    expect(res.proofVerdict).toBe('FAIL');
     expect(res.issues).toContain('task-id-malformed');
   });
 
@@ -72,7 +72,7 @@ describe('validateExecutionProof', () => {
   it('REVIEW: شروط مثبتة مع مخاطر متبقية', () => {
     const res = validateExecutionProof({ ...VALID, residualRisks: ['لم تُختبر إعادة النشر على الإنتاج'] });
     expect(res.ok).toBe(true);
-    expect(res.verdict).toBe('REVIEW');
+    expect(res.proofVerdict).toBe('REVIEW');
   });
 
   it('REVIEW: شرط غير مثبت (not-verified) لا يستحق PASS', () => {
@@ -80,13 +80,13 @@ describe('validateExecutionProof', () => {
       ...VALID,
       acceptanceLinks: [{ ...VALID.acceptanceLinks[0], status: 'not-verified' }],
     });
-    expect(res.verdict).toBe('REVIEW');
+    expect(res.proofVerdict).toBe('REVIEW');
   });
 
-  it('REVIEW: للحقول المعطوبة غير القاسية — لا PASS صامت ولا FAIL قاسي', () => {
+  it('FAIL: الحقول البنيوية غير الصالحة لا تُصنّف مراجعة بشرية عادية', () => {
     const res = validateExecutionProof({ ...VALID, planSteps: 0, goal: 'قصير' });
     expect(res.ok).toBe(false);
-    expect(res.verdict).toBe('REVIEW');
+    expect(res.proofVerdict).toBe('FAIL');
   });
 });
 
@@ -97,9 +97,9 @@ describe('explainProofVerdict', () => {
     expect(text).toContain('تُعتمد');
   });
 
-  it('FAIL يسرد شروط الرفض القاسية', () => {
+  it('INCOMPLETE يوضح غياب نتيجة محسومة', () => {
     const text = explainProofVerdict(validateExecutionProof({ ...VALID, unknownOutcome: true }));
-    expect(text).toContain('FAIL');
+    expect(text).toContain('INCOMPLETE');
     expect(text).toContain('unknown-outcome');
   });
 

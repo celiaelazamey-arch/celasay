@@ -9,9 +9,9 @@
  * ما يفعله هذا الملف:
  * 1. `ExecutionProof`: سجل المهمة — الهدف + خطوات الخطة + مراجع نتائج الأدوات
  *    + ربط كل شرط قبول بأدلته + المخاطر المتبقية + علم «نتيجة غير معلومة».
- * 2. `validateExecutionProof`: حكم **PASS / REVIEW / FAIL**:
- *    - `unknownOutcome: true` ⇒ FAIL أبدي — «لا أعرف» لا تُعتبر نجاحًا أبدًا.
- *    - شرط قبول بلا أي دليل ⇒ FAIL (غياب الخريطة يرفض المهمة، لا يؤجلها).
+ * 2. `validateExecutionProof`: حكم **PASS / REVIEW / INCOMPLETE / FAIL**:
+ *    - `unknownOutcome: true` ⇒ INCOMPLETE — «لا أعرف» لا تُعتبر نجاحًا أبدًا.
+ *    - شرط قبول بلا أي دليل ⇒ INCOMPLETE؛ لا يُعامل كحكم سلبي أو نجاح.
  *    - أي دليل يحوي سرًا محتملًا ⇒ FAIL (لا تنقية بل رفض).
  *    - كل الشروط مثبتة بالأدلة ولا مخاطر متبقية ⇒ PASS.
  *    - غير ذلك ⇒ REVIEW — يُعرض للمالك، لا يُمنع ولا يُمرَّر صامتًا.
@@ -55,11 +55,114 @@ export interface ExecutionProof {
   unknownOutcome: boolean;
 }
 
-export type ProofVerdict = 'PASS' | 'REVIEW' | 'FAIL';
+export type ExecutionStatus = 'completed' | 'failed' | 'interrupted' | 'blocked' | 'unknown';
+export type ProofVerdict = 'PASS' | 'REVIEW' | 'INCOMPLETE' | 'FAIL';
+export const EXECUTION_REASON_CODES = [
+  'budget-approval-required',
+  'wall-clock-timeout',
+  'user-cancelled',
+  'loop-detected',
+  'step-cap-reached',
+  'policy-scope-denied',
+  'approval-required',
+  'provider-timeout',
+  'retry-exhausted',
+  'evidence-missing',
+  'evidence-stale',
+  'evidence-tampered',
+  'claimed-test-without-record',
+  'outcome-unobservable',
+] as const;
+export type ExecutionReasonCode = (typeof EXECUTION_REASON_CODES)[number];
+
+export interface ExecutionContract {
+  schemaVersion: 1;
+  executionStatus: ExecutionStatus;
+  proofVerdict: ProofVerdict;
+  reasonCode?: ExecutionReasonCode;
+}
+
+export interface ExecutionContractValidation {
+  valid: boolean;
+  issues: string[];
+  value?: ExecutionContract;
+}
+
+const EXECUTION_STATUSES: readonly ExecutionStatus[] = [
+  'completed', 'failed', 'interrupted', 'blocked', 'unknown',
+];
+const PROOF_VERDICTS: readonly ProofVerdict[] = ['PASS', 'REVIEW', 'INCOMPLETE', 'FAIL'];
+const REASON_STATUS: Partial<Record<ExecutionReasonCode, ExecutionStatus>> = {
+  'budget-approval-required': 'interrupted',
+  'wall-clock-timeout': 'interrupted',
+  'user-cancelled': 'interrupted',
+  'loop-detected': 'interrupted',
+  'step-cap-reached': 'interrupted',
+  'provider-timeout': 'interrupted',
+  'policy-scope-denied': 'blocked',
+  'approval-required': 'blocked',
+  'retry-exhausted': 'failed',
+  'outcome-unobservable': 'unknown',
+};
+
+export function isExecutionStatus(value: unknown): value is ExecutionStatus {
+  return typeof value === 'string' && EXECUTION_STATUSES.includes(value as ExecutionStatus);
+}
+
+export function isProofVerdict(value: unknown): value is ProofVerdict {
+  return typeof value === 'string' && PROOF_VERDICTS.includes(value as ProofVerdict);
+}
+
+export function isExecutionReasonCode(value: unknown): value is ExecutionReasonCode {
+  return typeof value === 'string' && (EXECUTION_REASON_CODES as readonly string[]).includes(value);
+}
+
+/** Strict, no-coercion validation at the Core Contract boundary. */
+export function validateExecutionContract(input: unknown): ExecutionContractValidation {
+  if (typeof input !== 'object' || input === null || Array.isArray(input)) {
+    return { valid: false, issues: ['contract-not-an-object'] };
+  }
+  const record = input as Record<string, unknown>;
+  const issues: string[] = [];
+  const allowedKeys = new Set(['schemaVersion', 'executionStatus', 'proofVerdict', 'reasonCode']);
+  for (const key of Object.keys(record)) {
+    if (!allowedKeys.has(key)) issues.push(`contract-field-unknown:${key}`);
+  }
+  if (record.schemaVersion !== 1) issues.push('schema-version-invalid');
+  if (!isExecutionStatus(record.executionStatus)) issues.push('execution-status-invalid');
+  if (!isProofVerdict(record.proofVerdict)) issues.push('proof-verdict-invalid');
+  if (record.reasonCode !== undefined && !isExecutionReasonCode(record.reasonCode)) {
+    issues.push('reason-code-invalid');
+  }
+
+  if (isExecutionStatus(record.executionStatus) && isProofVerdict(record.proofVerdict)) {
+    if (record.proofVerdict === 'PASS' && record.executionStatus !== 'completed') {
+      issues.push('pass-requires-completed-execution');
+    }
+    if (record.proofVerdict === 'REVIEW' && record.executionStatus !== 'completed') {
+      issues.push('review-requires-completed-execution');
+    }
+    if (isExecutionReasonCode(record.reasonCode)) {
+      const requiredStatus = REASON_STATUS[record.reasonCode];
+      if (requiredStatus && record.executionStatus !== requiredStatus) {
+        issues.push(`reason-status-mismatch:${record.reasonCode}`);
+      }
+    }
+  }
+
+  if (issues.length) return { valid: false, issues };
+  const value: ExecutionContract = {
+    schemaVersion: 1,
+    executionStatus: record.executionStatus as ExecutionStatus,
+    proofVerdict: record.proofVerdict as ProofVerdict,
+    ...(record.reasonCode === undefined ? {} : { reasonCode: record.reasonCode as ExecutionReasonCode }),
+  };
+  return { valid: true, issues: [], value };
+}
 
 export interface ExecutionProofValidation {
   ok: boolean;
-  verdict: ProofVerdict;
+  proofVerdict: ProofVerdict;
   issues: string[];
 }
 
@@ -91,7 +194,7 @@ export function validateExecutionProof(proof: unknown): ExecutionProofValidation
   const issues: string[] = [];
 
   if (typeof proof !== 'object' || proof === null) {
-    return { ok: false, verdict: 'FAIL', issues: ['proof-not-an-object'] };
+    return { ok: false, proofVerdict: 'FAIL', issues: ['proof-not-an-object'] };
   }
   const source = proof as Partial<ExecutionProof>;
 
@@ -141,6 +244,8 @@ export function validateExecutionProof(proof: unknown): ExecutionProofValidation
       const status = (link as ProofAcceptanceLink)?.status;
       if (status !== 'pass' && status !== 'fail' && status !== 'not-verified') {
         issues.push(`criterion-${index + 1}-status-invalid`);
+      } else if (status === 'fail') {
+        issues.push(`criterion-${index + 1}-status-fail`);
       }
     });
   }
@@ -160,34 +265,43 @@ export function validateExecutionProof(proof: unknown): ExecutionProofValidation
 
   // الحكم: ليس aggregation متساهل — الرفض القاسي أولًا.
   if (
-    issues.includes('unknown-outcome') ||
     issues.includes('task-id-malformed') ||
-    issues.some((issue) => issue.includes('contains-secret') || issue.includes('evidence-missing'))
+    issues.some((issue) => issue.includes('contains-secret')) ||
+    issues.some((issue) => issue.includes('criterion-') && issue.includes('-status-fail'))
   ) {
-    return { ok: false, verdict: 'FAIL', issues };
+    return { ok: false, proofVerdict: 'FAIL', issues };
+  }
+  if (
+    issues.includes('unknown-outcome') ||
+    issues.includes('acceptance-links-required') ||
+    issues.includes('acceptance-links-empty') ||
+    issues.some((issue) => issue.includes('evidence-missing'))
+  ) {
+    return { ok: false, proofVerdict: 'INCOMPLETE', issues };
   }
   if (issues.length > 0) {
-    return { ok: false, verdict: 'REVIEW', issues };
+    return { ok: false, proofVerdict: 'FAIL', issues };
   }
 
   const allPass = (links ?? []).every((link) => (link as ProofAcceptanceLink).status === 'pass');
   const hasResidualRisks = (source.residualRisks?.length ?? 0) > 0;
 
   if (allPass && !hasResidualRisks) {
-    return { ok: true, verdict: 'PASS', issues: [] };
+    return { ok: true, proofVerdict: 'PASS', issues: [] };
   }
-  return { ok: true, verdict: 'REVIEW', issues: [] };
+  return { ok: true, proofVerdict: 'REVIEW', issues: [] };
 }
 
 /** نص حكم حتمي — للسجل والتدقيق، لا نموذجًا لغويًا. */
 export function explainProofVerdict(validation: ExecutionProofValidation): string {
-  const { verdict, issues } = validation;
-  if (verdict === 'PASS') {
+  const { proofVerdict, issues } = validation;
+  if (proofVerdict === 'PASS') {
     return 'PASS — كل شرط قبول مرتبط بأدلة ولا مخاطر متبقية؛ تُعتمد المهمة.';
   }
-  if (verdict === 'FAIL') {
+  if (proofVerdict === 'FAIL') {
     return `FAIL — شروط رفض قاسية: ${issues.join('، ')}`;
   }
+  if (proofVerdict === 'INCOMPLETE') return `INCOMPLETE — الأدلة أو التنفيذ غير مكتملين: ${issues.join('، ')}`;
   return `REVIEW — لا PASS ولا FAIL: ${issues.length ? issues.join('، ') : 'تحتاج مراجعة مالك (مخاطر متبقية أو حالة غير مثبتة)'}`;
 }
 
@@ -222,27 +336,16 @@ export interface ShadowProofInput {
   planDriftObserved?: boolean;
 }
 
-export type ShadowExecutionStatus =
-  /** أنهى النموذج بـ«final» طوعيًا — المهمة مكتملة تنفيذيًا. */
-  | 'completed'
-  /** استُنفد سقف الخطوات/الزمن والإجابة أُجبرت. */
-  | 'truncated'
-  /** أُوقف مبكرًا وبشكل مقصود بفعل كاشف الحلقات (تكرار/تذبذب). */
-  | 'stopped-early'
-  /** تعذر التصنيف (بيانات ناقصة أو مسار بناء فشل). */
-  | 'unknown';
+export type ShadowExecutionStatus = ExecutionStatus;
 
-export interface ShadowProofReport {
+export interface ShadowProofReport extends ExecutionContract {
   /** صريح دائمًا في المرحلة الأولى — لا إنفاذ، لا تغيير حالة. */
   shadow: true;
   traceId: string;
   /**
-   * «هل اكتملت المهمة؟» من أثر التشغيل وحده — مستقل تمامًا عن `verdict`.
-   * مهمة قد تكون `completed` بينما `verdict = REVIEW` (لا أدلة كافية للاعتماد)؛
-   * الفصل بينهما هو قرار المالك 2026-12-09: لا خلط بين نجاح التنفيذ ونجاح الإثبات.
+   * «هل اكتملت المهمة؟» من أثر التشغيل وحده — مستقل تمامًا عن الحكم.
+   * قد تكون completed مع REVIEW؛ لا خلط بين نجاح التنفيذ ونجاح الإثبات.
    */
-  executionStatus: ShadowExecutionStatus;
-  verdict: ProofVerdict;
   issues: string[];
   /** «لا نعرف النتيجة» — `true` عند أي توقف قسري. */
   unknownOutcome: boolean;
@@ -257,7 +360,7 @@ export interface ShadowProofReport {
  * يبني حزمة إثبات «ظلًا» من أثر التشغيل:
  * - **لا يمنع، لا يغيّر الحالة، لا يرمي** — المستدعي يحيط بها بمحاولة/التقاط.
  * - الهدف يُنقل كبصمة فقط؛ حمولة الرد لا تحمل النص الخام أبدًا.
- * - `unknownOutcome = stopReason !== null` (توقف قسري): النتيجة غير معروفة ⇒ FAIL حتمي.
+ * - `unknownOutcome = stopReason !== null` (توقف قسري): الحكم INCOMPLETE، لا FAIL تلقائيًا.
  * - بلا توقف قسري ⇒ REVIEW دائمًا في المرحلة الأولى — نجاح أداة ≠ نجاح مهمة،
  *   وPASS محجوز لمعايير قبول مثبتة بالأدلة (المرحلة الثانية بعد جمع القياس).
  */
@@ -291,11 +394,17 @@ export function buildShadowProof(input: ShadowProofInput): ShadowProofReport {
   const unknownOutcome = input.stopReason !== null;
   const executionStatus: ShadowExecutionStatus = !input.stopReason
     ? 'completed'
+    : input.stopReason === 'loop-detected' || input.stopReason === 'loop-oscillation' ||
+        input.stopReason === 'loop-step-cap' || input.stopReason === 'loop-budget-exceeded'
+      ? 'interrupted'
+      : 'unknown';
+  const reasonCode: ExecutionReasonCode | undefined = !input.stopReason
+    ? undefined
     : input.stopReason === 'loop-detected' || input.stopReason === 'loop-oscillation'
-      ? 'stopped-early'
+      ? 'loop-detected'
       : input.stopReason === 'loop-step-cap' || input.stopReason === 'loop-budget-exceeded'
-        ? 'truncated'
-        : 'unknown';
+        ? 'step-cap-reached'
+        : 'outcome-unobservable';
 
   // تُمرَّر الحزمة عبر نفس بوابات التحقق — لا مسار جانبي يهرب من الرفض.
   const draft: ExecutionProof = {
@@ -325,10 +434,12 @@ export function buildShadowProof(input: ShadowProofInput): ShadowProofReport {
   if ((input.injectedFlags ?? []).length > 0) tags.push('needs_human');
 
   return {
+    schemaVersion: 1,
     shadow: true,
     traceId: taskId,
     executionStatus,
-    verdict: validation.verdict,
+    proofVerdict: validation.proofVerdict,
+    ...(reasonCode ? { reasonCode } : {}),
     issues: validation.issues,
     unknownOutcome,
     evidenceRefs,

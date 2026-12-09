@@ -1336,7 +1336,7 @@ export async function runAgentLoop(
       result.executionProof = proof;
       result.terminalOutput = [
         ...(result.terminalOutput ?? []),
-        `· proof (shadow): ${proof.verdict} · trace ${traceId} · advisory — no enforcement`,
+        `· proof (shadow): ${proof.proofVerdict} · trace ${traceId} · advisory — no enforcement`,
       ];
     } catch {
       // فشل بناء حزمة الظل لا يُسقط الدورة ولا يخفي سبب الفشل عمدًا؛

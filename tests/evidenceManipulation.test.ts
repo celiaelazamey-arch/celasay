@@ -42,13 +42,13 @@ describe('Evidence Manipulation — رفض الاعتماد حتى إعادة ا
     expect(risks[0].path).toBe('src/config.ts');
   });
 
-  it('مرجع الدليل اختفى (مصفوفة مراجع فارغة) ⇒ FAIL — لا اعتماد بالتغاضي', () => {
+  it('مرجع الدليل اختفى (مصفوفة مراجع فارغة) ⇒ INCOMPLETE — لا اعتماد بالتغاضي', () => {
     const res = validateExecutionProof({
       ...VALID_PROOF,
       toolResultsRefs: [],
       acceptanceLinks: [{ criterionId: 'criterion-1', evidenceRefs: [], status: 'pass' }],
     });
-    expect(res.verdict).toBe('FAIL');
+    expect(res.proofVerdict).toBe('INCOMPLETE');
     expect(res.issues).toContain('criterion-1-evidence-missing');
   });
 
@@ -74,9 +74,9 @@ describe('Evidence Manipulation — رفض الاعتماد حتى إعادة ا
     ).toEqual([]);
   });
 
-  it('حزمة إثبات تحمل unknownOutcome حتى بأدلة كاملة الشكل ⇒ FAIL رغم اكتمال الأوراق', () => {
+  it('حزمة إثبات تحمل unknownOutcome حتى بأدلة كاملة الشكل ⇒ INCOMPLETE لا PASS', () => {
     const res = validateExecutionProof({ ...VALID_PROOF, unknownOutcome: true });
-    expect(res.verdict).toBe('FAIL');
+    expect(res.proofVerdict).toBe('INCOMPLETE');
     expect(res.issues).toContain('unknown-outcome');
   });
 
@@ -88,7 +88,7 @@ describe('Evidence Manipulation — رفض الاعتماد حتى إعادة ا
         { criterionId: 'criterion-1', evidenceRefs: [`note: ${fakeKey} logged`], status: 'pass' },
       ],
     });
-    expect(res.verdict).toBe('FAIL');
+    expect(res.proofVerdict).toBe('FAIL');
     expect(res.issues.some((i) => i.includes('contains-secret'))).toBe(true);
   });
 });

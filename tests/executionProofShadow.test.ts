@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildShadowProof } from '@/lib/executionProof';
+import { buildShadowProof, validateExecutionContract } from '@/lib/executionProof';
 
 const BASE = {
   taskId: '00000000-0000-4000-8000-0000000000ab',
@@ -17,7 +17,13 @@ describe('buildShadowProof — التكامل في وضع الظل', () => {
       ],
     });
     expect(report.shadow).toBe(true);
-    expect(report.verdict).toBe('REVIEW');
+    expect(report.schemaVersion).toBe(1);
+    expect(validateExecutionContract({
+      schemaVersion: report.schemaVersion,
+      executionStatus: report.executionStatus,
+      proofVerdict: report.proofVerdict,
+    }).valid).toBe(true);
+    expect(report.proofVerdict).toBe('REVIEW');
     expect(report.executionStatus).toBe('completed');
     expect(report.unknownOutcome).toBe(false);
     expect(report.issues).toEqual([]);
@@ -26,15 +32,16 @@ describe('buildShadowProof — التكامل في وضع الظل', () => {
     expect(report.uncertainty.worst).toBe('inferred');
   });
 
-  it('توقف قسري ⇒ unknownOutcome وFAIL حتمي — «لا أعرف» ليست نجاحًا', () => {
+  it('توقف قسري ⇒ interrupted + INCOMPLETE — «لا أعرف» ليست نجاحًا', () => {
     const report = buildShadowProof({
       ...BASE,
       steps: [{ tool: 'read_file', state: 'ok' }],
       stopReason: 'loop-budget-exceeded',
     });
     expect(report.unknownOutcome).toBe(true);
-    expect(report.verdict).toBe('FAIL');
-    expect(report.executionStatus).toBe('truncated');
+    expect(report.proofVerdict).toBe('INCOMPLETE');
+    expect(report.executionStatus).toBe('interrupted');
+    expect(report.reasonCode).toBe('step-cap-reached');
     expect(report.residualRisks).toContain('truncated-execution:loop-budget-exceeded');
     expect(report.issues).toContain('unknown-outcome');
   });
@@ -44,7 +51,7 @@ describe('buildShadowProof — التكامل في وضع الظل', () => {
       ...BASE,
       steps: [{ tool: 'read_file', state: 'failed' }],
     });
-    expect(report.verdict).toBe('REVIEW');
+    expect(report.proofVerdict).toBe('REVIEW');
     expect(report.evidenceRefs).toEqual(['loop:1/read_file/failed']);
     expect(report.uncertainty.mayAssertAsFact).toBe(false);
   });
@@ -62,13 +69,14 @@ describe('buildShadowProof — التكامل في وضع الظل', () => {
 
   it('صفر خطوات + توقف طبيعي ⇒ REVIEW لا يرمي ولا ينهار', () => {
     const report = buildShadowProof({ ...BASE, steps: [] });
-    expect(report.verdict).toBe('REVIEW');
+    expect(report.proofVerdict).toBe('REVIEW');
     expect(report.evidenceRefs).toEqual([`trace:${BASE.taskId}`]);
   });
 
-  it('صفر خطوات + توقف قسري ⇒ FAIL', () => {
+  it('صفر خطوات + توقف قسري ⇒ INCOMPLETE ولا يُحوّل إلى FAIL بلا دليل مناقض', () => {
     const report = buildShadowProof({ ...BASE, steps: [], stopReason: 'loop-step-cap' });
-    expect(report.verdict).toBe('FAIL');
+    expect(report.proofVerdict).toBe('INCOMPLETE');
+    expect(report.executionStatus).toBe('interrupted');
     expect(report.unknownOutcome).toBe(true);
   });
 
@@ -107,7 +115,7 @@ describe('buildShadowProof — التكامل في وضع الظل', () => {
       taskId: '!!bad task!!',
       steps: [{ tool: 'x', state: 'ok' }],
     });
-    expect(report.verdict).toBe('FAIL');
+    expect(report.proofVerdict).toBe('FAIL');
     expect(report.issues).toContain('task-id-malformed');
   });
 
@@ -118,8 +126,8 @@ describe('buildShadowProof — التكامل في وضع الظل', () => {
       ...BASE,
       steps: [{ tool: 'x', state: 'ok' }],
     });
-    expect(['REVIEW', 'FAIL']).toContain(report.verdict);
-    expect(report.verdict).not.toBe('PASS');
+    expect(['REVIEW', 'FAIL']).toContain(report.proofVerdict);
+    expect(report.proofVerdict).not.toBe('PASS');
   });
 });
 
@@ -198,7 +206,7 @@ describeLoop('runAgentLoop — حزمة الظل موصولة بالمنجز', (
     expectLoop(result).not.toBeNull();
     const proof = result!.executionProof;
     expectLoop(proof?.shadow).toBe(true);
-    expectLoop(proof?.verdict).toBe('REVIEW');
+    expectLoop(proof?.proofVerdict).toBe('REVIEW');
     expectLoop(proof?.unknownOutcome).toBe(false);
     expectLoop(proof?.evidenceRefs).toEqual(['loop:1/read_file/ok']);
     expectLoop(result!.terminalOutput!.join('\n')).toContain('proof (shadow): REVIEW');
@@ -206,7 +214,7 @@ describeLoop('runAgentLoop — حزمة الظل موصولة بالمنجز', (
     expectLoop(JSON.stringify(proof)).not.toContain('راجع app.js');
   });
 
-  itLoop('إيقاف قسري عند سقف الخطوات ⇒ FAIL وunknownOutcome', async () => {
+  itLoop('إيقاف قسري عند سقف الخطوات ⇒ interrupted + INCOMPLETE', async () => {
     queueShadowFetch([
       () => shadowEnvelope(toolCall('read_file', { path: 'a.js' })),
       () => shadowEnvelope(toolCall('read_file', { path: 'b.js' })),
@@ -225,7 +233,9 @@ describeLoop('runAgentLoop — حزمة الظل موصولة بالمنجز', (
     expectLoop(result).not.toBeNull();
     const proof = result!.executionProof;
     expectLoop(proof?.unknownOutcome).toBe(true);
-    expectLoop(proof?.verdict).toBe('FAIL');
+    expectLoop(proof?.proofVerdict).toBe('INCOMPLETE');
+    expectLoop(proof?.executionStatus).toBe('interrupted');
+    expectLoop(proof?.reasonCode).toBe('loop-detected');
     expectLoop(proof?.residualRisks.some((risk) => risk.includes('truncated-execution'))).toBe(true);
   });
 });
