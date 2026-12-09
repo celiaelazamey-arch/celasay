@@ -102,6 +102,7 @@ export function computeReadiness(options = {}) {
   const ciGatePatterns = [
     /npm run lint/,
     /npm (run )?proof:retry/,
+    /npm (run )?proof:verify/,
     /tsc --noEmit|npm run typecheck/,
     /npm (run )?test/,
     /npm run build/,

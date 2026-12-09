@@ -89,6 +89,23 @@ export interface CouncilRecord {
   routing?: { seat: string; modelId: string; routed: boolean }[];
 }
 
+/**
+ * نتيجة فحص مخرجات النموذج — كما تصل إلى الواجهة.
+ *
+ * لا تُنسخ الحقول بلا داعٍ: هذه هي البوابة التي تُثبت أن ملفات الرد صالحة
+ * (JSON سليم، مسارات مقبولة، بلا أصول خارجية) بدل لافتة «نجح» بلا دليل.
+ */
+export interface OutputVerificationSummary {
+  jsonValid: boolean;
+  rejectedPaths: string[];
+  duplicatePaths: string[];
+  truncatedFileCount: number;
+  totalBytesCapped: boolean;
+  invalidJsonFiles: string[];
+  externalAssetWarnings: { path: string; urls: string[] }[];
+  passed: boolean;
+}
+
 export interface ChatMessage {
   id: string;
   role: 'user' | 'assistant';
@@ -106,6 +123,8 @@ export interface ChatMessage {
   battleVote?: 'A' | 'B' | 'tie' | null;
   /** نتيجة المجلس الاستشاري — تظهر فقط في وضع `council`. */
   council?: CouncilRecord;
+  /** فحص مخرجات النموذج — حاضر فقط حين عاد الرد بملفات/غلاف JSON. */
+  verification?: OutputVerificationSummary;
 }
 
 export interface ChatSession {

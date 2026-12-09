@@ -29,6 +29,7 @@ import {
   ToolCallStep,
 } from '@/types/arena';
 import CouncilPanel from '@/components/CouncilPanel';
+import VerificationBadge from '@/components/VerificationBadge';
 import { SELECTABLE_MODELS, UI_STRINGS } from '@/data/arenaData';
 import { sanitizeWorkspacePath } from '@/lib/workspace';
 
@@ -440,6 +441,9 @@ export default function AgentChatPanel({
                           {lang === 'ar' ? 'LLM خارجي' : 'External LLM'}
                         </span>
                       ) : null}
+                      {msg.verification && (
+                        <VerificationBadge verification={msg.verification} lang={lang} />
+                      )}
                     </div>
 
                     {msg.thinking && (
