@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useEffect, useId, useRef, useState } from 'react';
-import { X, LogIn, LogOut, Mail, Lock, Loader2, ShieldCheck, Globe, Sparkles } from 'lucide-react';
+import Image from 'next/image';
+import { X, LogIn, LogOut, Mail, Lock, Loader2, ShieldCheck, Globe } from 'lucide-react';
 import type { Language } from '@/types/arena';
 import {
   type BrowserAuthUser,
@@ -168,7 +169,7 @@ export default function AuthModal({
     <div
       className={`fixed inset-0 z-50 flex items-center justify-center p-4 ${
         isPage
-          ? 'auth-dot-surface text-zinc-100'
+          ? 'auth-dot-surface celasay-auth text-zinc-100'
           : 'bg-black/60 backdrop-blur-sm'
       }`}
     >
@@ -213,8 +214,8 @@ export default function AuthModal({
         <div className={isPage ? 'px-6 py-7 sm:px-7 space-y-4' : 'p-5 space-y-4'}>
           {isPage && (
             <div className="flex flex-col items-center text-center gap-2.5 pt-1">
-              <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-indigo-500 via-violet-500 to-cyan-500 flex items-center justify-center text-white shadow-lg shadow-indigo-500/30">
-                <Sparkles className="w-5 h-5" />
+              <div className="celasay-logo-frame h-24 w-40 overflow-hidden rounded-2xl">
+                <Image src="/celasay-logo.webp" alt="celasay" width={240} height={160} priority className="h-full w-full object-contain mix-blend-lighten" />
               </div>
               <div className="text-[10px] tracking-[0.25em] uppercase font-semibold text-indigo-300/80">
                 celasay.pro
@@ -352,7 +353,7 @@ export default function AuthModal({
                 <button
                   type="submit"
                   disabled={loading || !configured}
-                  className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold transition disabled:opacity-50"
+                  className="celasay-kinetic-button w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold transition disabled:opacity-50"
                 >
                   {loading ? (
                     <Loader2 className="w-4 h-4 animate-spin" />

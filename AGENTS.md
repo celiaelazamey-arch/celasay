@@ -15,3 +15,11 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
 
 <!-- END:nextjs-agent-upgrade -->
+
+## Autonomous Verified Auto-Ship Law
+
+- After completing a requested implementation and once local validation is clean, run `npm run ship -- --msg "<type>(<scope>): <description>"` to execute the repository's ordered security, CI-mirror, build, commit, and push workflow.
+- `tools/auto_ship.py` is fail-closed. It must never switch branches and may push **only the branch already checked out**; never target `main` from a feature branch, never rewrite Git remotes, and never bypass a failed scanner, gate, rebase, or push check.
+- If a gate fails, report the exact failing gate, fix the underlying cause, and rerun the full ship command. Do not claim success or deployment without the final `SHIP_RECEIPT` and independent deployment evidence. Stop on non-repairable failures or merge conflicts; do not create an unbounded retry loop.
+- Never stage environment files or credentials. The scanner is a boundary, not permission to expose secrets or weaken security checks. Preserve existing authentication, `requireUser` protections, preview isolation, and Demo labels.
+

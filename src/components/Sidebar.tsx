@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import Image from 'next/image';
 import {
   Plus,
   Trophy,
@@ -15,7 +16,6 @@ import {
   Globe,
   Sun,
   Moon,
-  Sparkles,
   LogIn,
   CircleUser,
   X,
@@ -102,10 +102,9 @@ export default function Sidebar({
       <div className="h-14 px-3 flex items-center justify-between border-b border-zinc-200 dark:border-zinc-800/80">
         {(!collapsed || mobileOpen) && (
           <div className="flex items-center gap-2.5 overflow-hidden">
-            <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-indigo-500 via-violet-500 to-cyan-500 flex items-center justify-center text-white shrink-0">
-              <Sparkles className="w-4 h-4" />
+            <div className="celasay-logo-frame h-11 w-[6.4rem] shrink-0 overflow-hidden rounded-xl">
+              <Image src="/celasay-logo.webp" alt="celasay.pro" width={192} height={128} className="h-full w-full object-contain mix-blend-lighten" priority />
             </div>
-            <span className="font-bold text-sm tracking-tight truncate">celasay.pro</span>
           </div>
         )}
         <button
@@ -135,7 +134,7 @@ export default function Sidebar({
             onSelectNav('chat');
             onCloseMobile?.();
           }}
-          className={`w-full flex items-center justify-center gap-2 rounded-xl font-medium text-sm transition shadow-sm ${
+          className={`celasay-kinetic-button w-full flex items-center justify-center gap-2 rounded-xl font-medium text-sm transition shadow-sm ${
             collapsed ? 'p-2.5' : 'px-3.5 py-2.5'
           } bg-zinc-900 hover:bg-zinc-800 text-white dark:bg-zinc-100 dark:hover:bg-white dark:text-zinc-950`}
         >

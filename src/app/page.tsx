@@ -11,7 +11,7 @@ import SettingsModal from '@/components/SettingsModal';
 import AuthModal from '@/components/AuthModal';
 import { parseUrlAuthError } from '@/lib/authMessages';
 import { connectorErrorMessage } from '@/lib/connectorMessages';
-import { Loader2, MessageSquare, Eye } from 'lucide-react';
+import { Loader2, MessageSquare, Eye, Search, X, Plus, Globe2, Blocks, Settings2, Trophy } from 'lucide-react';
 import {
   fetchCookieAuthSession,
   scrubLegacyAuthStorage,
@@ -129,6 +129,8 @@ export default function ArenaAgentApp() {
   const [cloudRestoreNotice, setCloudRestoreNotice] = useState<string | null>(null);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [mobileView, setMobileView] = useState<'chat' | 'studio'>('chat');
+  const [commandOpen, setCommandOpen] = useState(false);
+  const [commandQuery, setCommandQuery] = useState('');
 
   const abortControllersRef = useRef<Map<string, AbortController>>(new Map());
   const streamMsgIdsRef = useRef<Map<string, string>>(new Map());
@@ -299,6 +301,32 @@ export default function ArenaAgentApp() {
     root.dir = lang === 'ar' ? 'rtl' : 'ltr';
     root.classList.toggle('dark', darkMode);
   }, [lang, darkMode]);
+
+  useEffect(() => {
+    const shell = document.querySelector<HTMLElement>('.celasay-app');
+    if (!shell) return;
+    const trackPointer = (event: PointerEvent) => {
+      const bounds = shell.getBoundingClientRect();
+      shell.style.setProperty('--pointer-x', `${((event.clientX - bounds.left) / bounds.width) * 100}%`);
+      shell.style.setProperty('--pointer-y', `${((event.clientY - bounds.top) / bounds.height) * 100}%`);
+    };
+    shell.addEventListener('pointermove', trackPointer, { passive: true });
+    return () => shell.removeEventListener('pointermove', trackPointer);
+  }, [authUser, hydrated]);
+
+  useEffect(() => {
+    const onShortcut = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        setCommandOpen((open) => !open);
+        setCommandQuery('');
+      } else if (event.key === 'Escape') {
+        setCommandOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onShortcut);
+    return () => window.removeEventListener('keydown', onShortcut);
+  }, []);
 
   const activeSession = sessions.find((s) => s.id === activeSessionId) || sessions[0];
   const activeSessionRunning = !!activeSession && runningSessionIds.includes(activeSession.id);
@@ -852,6 +880,42 @@ export default function ArenaAgentApp() {
     }));
   };
 
+  const commandActions = [
+    {
+      label: lang === 'ar' ? 'جلسة وكيل جديدة' : 'New agent session',
+      shortcut: '⌘ ↵',
+      icon: Plus,
+      run: () => { handleNewSession(); setActiveNav('chat'); },
+    },
+    {
+      label: lang === 'ar' ? 'التبديل إلى لوحة النماذج' : 'Open model leaderboard',
+      shortcut: '01',
+      icon: Trophy,
+      run: () => setActiveNav('leaderboard'),
+    },
+    {
+      label: lang === 'ar' ? 'التطبيقات المتصلة' : 'Connected apps',
+      shortcut: '02',
+      icon: Blocks,
+      run: () => setConnectorsModalOpen(true),
+    },
+    {
+      label: lang === 'ar' ? 'إعدادات المزود والمفاتيح' : 'Provider and API settings',
+      shortcut: '03',
+      icon: Settings2,
+      run: () => setSettingsModalOpen(true),
+    },
+    {
+      label: lang === 'ar' ? 'تغيير لغة الواجهة' : 'Switch interface language',
+      shortcut: '04',
+      icon: Globe2,
+      run: () => setLang((value) => value === 'ar' ? 'en' : 'ar'),
+    },
+  ];
+  const matchingCommands = commandActions.filter((item) =>
+    item.label.toLocaleLowerCase().includes(commandQuery.toLocaleLowerCase())
+  );
+
   // ---- Mandatory sign-in gate -------------------------------------------
   // Nothing of the app is rendered for a visitor who is not signed in. The
   // API routes enforce the same rule on the server (src/lib/requireAuth.ts).
@@ -896,7 +960,7 @@ export default function ArenaAgentApp() {
   return (
     <div
       dir={lang === 'ar' ? 'rtl' : 'ltr'}
-      className="h-dvh w-screen flex overflow-hidden bg-zinc-50 dark:bg-[#0c0e13]"
+      className="celasay-app h-dvh w-screen flex overflow-hidden bg-zinc-50 dark:bg-[#0c0e13]"
     >
       {/* Left Navigation Sidebar */}
       <Sidebar
@@ -936,6 +1000,10 @@ export default function ArenaAgentApp() {
         />
       ) : (
         <div className="flex-1 flex flex-col min-w-0 overflow-hidden relative">
+          <div className="hidden lg:flex h-12 shrink-0 items-center justify-between border-b border-white/[.07] bg-black/20 px-5">
+            <div className="flex items-center gap-2 text-xs text-zinc-400"><span className="h-1.5 w-1.5 rounded-full bg-rose-400 shadow-[0_0_10px_rgba(251,113,133,.75)]" /><span>{lang === 'ar' ? 'مساحة العمل' : 'Workspace'}</span><span className="text-zinc-700">/</span><span className="text-zinc-500">{lang === 'ar' ? 'بيئة وكيل خاصة' : 'Private agent environment'}</span></div>
+            <button type="button" onClick={() => { setCommandQuery(''); setCommandOpen(true); }} className="group flex w-64 items-center gap-2 rounded-lg border border-white/10 bg-white/[.025] px-3 py-1.5 text-xs text-zinc-500 transition hover:border-rose-400/30 hover:text-zinc-300"><Search className="h-3.5 w-3.5" /><span className="flex-1 text-start">{lang === 'ar' ? 'أوامر سريعة…' : 'Quick commands…'}</span><kbd className="rounded border border-white/10 px-1.5 py-0.5 text-[10px] text-zinc-500">⌘ K</kbd></button>
+          </div>
           {cloudRestoreNotice && (
             <div role="status" className="absolute top-2 inset-x-4 lg:inset-x-auto lg:end-4 z-40 px-3 py-2 rounded-xl bg-emerald-500/15 border border-emerald-500/40 text-emerald-600 dark:text-emerald-300 text-xs font-semibold shadow-lg">
               {cloudRestoreNotice}
@@ -1075,6 +1143,43 @@ export default function ArenaAgentApp() {
             </div>
           )}
           </div>
+        </div>
+      )}
+
+      {commandOpen && (
+        <div className="fixed inset-0 z-[70] flex items-start justify-center bg-black/65 backdrop-blur-md px-4 pt-[12vh]" onMouseDown={(event) => { if (event.target === event.currentTarget) setCommandOpen(false); }}>
+          <section role="dialog" aria-modal="true" aria-label={lang === 'ar' ? 'لوحة الأوامر' : 'Command palette'} className="celasay-command w-full max-w-xl overflow-hidden rounded-2xl border border-white/10 shadow-2xl">
+            <div className="flex items-center gap-3 border-b border-white/10 px-4 py-4">
+              <Search className="h-4 w-4 text-rose-300" />
+              <input autoFocus value={commandQuery} onChange={(event) => setCommandQuery(event.target.value)} placeholder={lang === 'ar' ? 'ابحث عن أمر أو مساحة عمل…' : 'Search commands and workspace…'} className="min-w-0 flex-1 bg-transparent text-sm text-white outline-none placeholder:text-zinc-500" />
+              <button type="button" onClick={() => setCommandOpen(false)} aria-label={lang === 'ar' ? 'إغلاق' : 'Close'} className="rounded-lg p-1.5 text-zinc-400 hover:bg-white/10"><X className="h-4 w-4" /></button>
+            </div>
+            <div className="max-h-[55vh] overflow-y-auto p-2">
+              {matchingCommands.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <button
+                    key={item.label}
+                    type="button"
+                    onClick={() => { item.run(); setCommandOpen(false); }}
+                    className="group flex w-full items-center gap-3 rounded-xl px-3 py-3 text-start text-sm text-zinc-200 transition hover:bg-white/[.07] hover:text-white"
+                  >
+                    <span className="grid h-9 w-9 place-items-center rounded-lg border border-white/10 bg-white/[.03] text-rose-300 group-hover:border-rose-400/30">
+                      <Icon className="h-4 w-4" />
+                    </span>
+                    <span className="flex-1">{item.label}</span>
+                    <kbd className="text-[10px] text-zinc-500">{item.shortcut}</kbd>
+                  </button>
+                );
+              })}
+              {matchingCommands.length === 0 && (
+                <p className="px-4 py-8 text-center text-sm text-zinc-500">
+                  {lang === 'ar' ? 'لا توجد أوامر مطابقة' : 'No matching commands'}
+                </p>
+              )}
+            </div>
+            <div className="flex items-center justify-between border-t border-white/10 px-4 py-2.5 text-[10px] text-zinc-500"><span>{lang === 'ar' ? 'تنقّل سريع داخل مساحة عملك' : 'Fast navigation for your workspace'}</span><span>ESC <span className="text-zinc-700">·</span> ⌘ K</span></div>
+          </section>
         </div>
       )}
 

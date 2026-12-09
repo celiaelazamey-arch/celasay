@@ -1,0 +1,7 @@
+# Celasay repository guardrails
+
+- Read `AGENTS.md` before modifying the application and follow the installed Next.js docs for version-specific APIs.
+- After a complete task passes local checks, run `npm run ship -- --msg "<type>(<scope>): <description>"` and report its `SHIP_RECEIPT`.
+- Auto-ship is fail-closed: it can only commit and push the currently checked-out branch. Never switch branches, target `main` from a feature branch, force-push, amend published commits, or bypass a failed gate.
+- Repair a failed check and rerun the full command; stop and surface unresolved conflicts or non-repairable failures rather than looping indefinitely.
+- Preserve real auth and authorization checks, preview isolation, bilingual RTL/LTR support, and honest Demo labeling. Never add credentials or `.env*` files.
