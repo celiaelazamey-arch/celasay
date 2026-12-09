@@ -191,8 +191,8 @@ describe('من الحلقة الحقيقية إلى الشارة', () => {
     );
 
     // والسجل نفسه يحمل السطر — فلا يُدّعى عرض ما لا وجود له.
-    expect((result?.terminalOutput ?? []).join('\n')).toContain(
-      'stale-state write [changed]: a.js'
+    expect((result?.terminalOutput ?? []).join('\n')).toMatch(
+      /stale-state write \[changed\] path-sha256:[a-f0-9]{64}/
     );
   });
 });

@@ -14,10 +14,10 @@ import { isolateToolOutput, toolResultMessage } from '@/lib/toolGuard';
 import {
   assessToolOutput,
   comparePlanToActual,
-  describeDrift,
   detectLoopPattern,
   detectStaleWrites,
   UNVERIFIED_BASIS,
+  type OutputRisk,
   type ReadRecord,
   type WriteRecord,
 } from '@/lib/conflictGuard';
@@ -26,6 +26,7 @@ import type { PlanStep, ToolContract } from '@/lib/planVerifier';
 import { resolveModelForRequest, type ResolvedRequestTarget } from '@/lib/models';
 import {
   buildShadowProof,
+  sha256Hex,
   type ShadowProofReport,
   type ShadowProofStep,
 } from '@/lib/executionProof';
@@ -1152,7 +1153,6 @@ export async function runAgentLoop(
   /** بصمات الخطوات المنفَّذة — نافذة كاشف التذبذب. */
   const fingerprints: string[] = [];
   const shadowSteps: ShadowProofStep[] = [];
-  let oscillationNote = '';
   let stopReason:
     | 'loop-detected'
     | 'loop-oscillation'
@@ -1254,7 +1254,7 @@ export async function runAgentLoop(
 
   /** يلحق خطوات الحلقة وملاحظة التتبع بأي نتيجة نهائية. */
   /** مخرجات أداة صُنِّفت مشتبهة/عدائية — تُعلَن في نهاية الحلقة لا تُخفى. */
-  const injectedFlags: { tool: string; patterns: string[]; risk: string }[] = [];
+  const injectedFlags: { tool: string; patterns: string[]; risk: OutputRisk }[] = [];
   /** ملاحظات فحص الخطة (وضع الظل) — تُعرض ولا تحظر. */
   const planNotes: string[] = [];
 
@@ -1279,9 +1279,9 @@ export async function runAgentLoop(
   };
 
   let staleRisks: ReturnType<typeof detectStaleWrites> = [];
-  let driftLine: string | null = null;
+  let driftObserved = false;
 
-  const finalize = (raw: string): AgentTurnResult => {
+  const finalize = async (raw: string): Promise<AgentTurnResult> => {
     const result = buildTurnResult(raw, Date.now() - started, target.displayName, lang);
     // الحالة القديمة: تُقاس على ملفات الرد نفسه قبل أن تعود للمستخدم.
     //
@@ -1291,7 +1291,7 @@ export async function runAgentLoop(
     staleRisks = derivedStaleState(declaredBases);
     // الانحراف: يُقاس إن أعلن النموذج خطة؛ التنفيذ بترتيب البصمات المسجّلة.
     if (declaredPlan.length > 0) {
-      driftLine = describeDrift(comparePlanToActual(declaredPlan, fingerprints));
+      driftObserved = comparePlanToActual(declaredPlan, fingerprints).diverged;
     }
     result.toolCalls = [...steps, ...result.toolCalls];
     result.terminalOutput = [
@@ -1299,39 +1299,38 @@ export async function runAgentLoop(
       ...(stopReason
         ? [`⚠ ${stopReason}: answered with data gathered in ${steps.length} step(s)`]
         : []),
-      // كل بصمة حقن تُذكر باسم الأداة: صمتٌ هنا يعني «لم يُرصد»، لا «لا يوجد».
-      ...injectedFlags.map(
-        (f) =>
-          `⚠ untrusted tool output flagged (${f.tool}) [${f.risk}]: ${f.patterns.join(', ')}`
-      ),
+      // نذكر الخطر المغلق ومعرّف الأداة المجزأ فقط؛ لا أنماط أو أسماء خام.
+      ...(await Promise.all(injectedFlags.map(async (f) =>
+        `⚠ untrusted tool output flagged (tool-sha256:${(await sha256Hex(f.tool)).slice(0, 24)}) [${f.risk}]`
+      ))),
       ...(stopReason === 'loop-oscillation'
-        ? [`⚠ loop-oscillation: ${oscillationNote} — no new information gained`]
+        ? ['⚠ loop-oscillation detected — no new information gained']
         : []),
-      // فحص الخطة في الظل: رصدٌ مُعلن. صمتٌ هنا يعني «لا مشكلة رُصدت».
-      ...planNotes.map((n) => `⚠ plan shadow: ${n}`),
+      // رموز الفحص فقط؛ لا ننسخ تفاصيل معاملات النموذج إلى سجل الظل.
+      ...planNotes.map((code) => `⚠ plan shadow issue: ${code}`),
       // سباق الحالة: كتابة بُنيت على لقطة قراءة تغيّرت بعدها.
-      ...staleRisks.map(
-        (r) => `⚠ stale-state write [${r.kind ?? 'unknown'}]: ${r.path} — ${r.reason}`
-      ),
-      // انحراف الخطة عن التنفيذ: يُقاس فقط إن أعلن النموذج خطة.
-      ...(driftLine ? [`⚠ plan drift: ${driftLine}`] : []),
+      ...(await Promise.all(staleRisks.map(async (r) =>
+        `⚠ stale-state write [${r.kind ?? 'unknown'}] path-sha256:${await sha256Hex(r.path)} — ${r.reason}`
+      ))),
+      // نثبت وجود الانحراف دون نسخ أسماء/معاملات الخطوات إلى الأثر.
+      ...(driftObserved ? ['⚠ plan drift: observed'] : []),
       ...(result.terminalOutput ?? []),
     ];
     result.traceId = traceId;
     // يُنقل عدد ملاحظات الظل إلى الحمولة كي تعرضه الواجهة، لا السجلّ وحده.
     result.planShadowChecks = planNotes.length;
-    // حزمة الإثبات «ظلًا»: استشارية دائمًا — تُبنى بعد كل الحقول ولا ترمي ولا
-    // تمنع ولا تغيّر الحالة؛ الهدف يدخل كبصمة فقط (لا PII في الحمولة).
+    // حزمة الإثبات «ظلًا»: استشارية دائمًا — لا تمنع ولا تغيّر الحالة؛
+    // الهدف يُجزّأ بـSHA-256، وأي فشل في Web Crypto يُلتقط دون إسقاط الدورة.
     try {
-      const proof = buildShadowProof({
+      const proof = await buildShadowProof({
         taskId: traceId,
-        goalFingerprint: contentFingerprint(prompt),
+        goalText: prompt,
         steps: shadowSteps,
         stopReason,
         injectedFlags: injectedFlags.map((flag) => ({ tool: flag.tool, risk: flag.risk })),
         staleRisks: staleRisks.map((risk) => ({ path: risk.path })),
         planShadowChecks: planNotes.length,
-        planDriftObserved: Boolean(driftLine),
+        planDriftObserved: driftObserved,
       });
       result.executionProof = proof;
       result.terminalOutput = [
@@ -1396,9 +1395,6 @@ export async function runAgentLoop(
       : detectLoopPattern(fingerprints, fingerprint);
     if (pattern !== 'none') {
       stopReason = pattern === 'repeat' ? 'loop-detected' : 'loop-oscillation';
-      if (pattern === 'oscillation') {
-        oscillationNote = `re-entered ${fingerprint.slice(0, 80)} after ${fingerprints.length} step(s)`;
-      }
       break;
     }
     fingerprints.push(fingerprint);
@@ -1423,7 +1419,7 @@ export async function runAgentLoop(
       // فحص الخطة في الظل: يُسجَّل ولا يمنع. النتيجة تُقرأ في نهاية الحلقة.
       const shadow = inspectPlanShadow(stepToPlan(toolName, args), LOOP_TOOL_CONTRACTS);
       for (const problem of shadow.result.problems) {
-        planNotes.push(`[${problem.code}] ${toolName}: ${problem.detail}`);
+        planNotes.push(problem.code);
       }
       const argProblem = shadow.shouldBlock ? null : validateToolArgs(spec.parameters, args);
       if (shadow.shouldBlock) {

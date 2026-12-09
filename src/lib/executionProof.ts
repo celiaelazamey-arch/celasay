@@ -17,9 +17,9 @@
  *    - غير ذلك ⇒ REVIEW — يُعرض للمالك، لا يُمنع ولا يُمرَّر صامتًا.
  * 3. `explainProofVerdict`: نص حكم حتمي للسجل — بلا نموذج لغوي.
  *
- * 4. `buildShadowProof`: تكامل «ظل» من أثر تشغيل حقيقي — يولّد PASS/REVIEW/FAIL
- *    ودرجات اليقين دون أن يمنع التنفيذ أو يغيّر الحالة أو يرمي. الهدف يُنقل
- *    كبصمة فقط — لا يعبر أي PII إلى حمولة الرد.
+ * 4. `buildShadowProof`: تكامل «ظل» من أثر تشغيل حقيقي — يولّد الحكم ودرجات
+ *    اليقين دون إنفاذ. بصمة الهدف SHA-256، والأدوات/المسارات معرفات مجزأة،
+ *    ومخاطر الحقن/أسباب التوقف رموز مغلقة؛ لا يُنسخ PII إلى سجل الظل.
  *
  * الحدود: لا ينفّذ شيئًا، لا يقرأ العالم الخارجي، لا يخزّن، لا يرسل. صحة الحزمة
  * **تركيبي**: يربط الشروط بالأدلة المعلنة، لكنه لا يتأكد أن الأدلة المعلنة
@@ -51,20 +51,21 @@ export interface ExecutionProof {
   toolResultsRefs: string[];
   acceptanceLinks: ProofAcceptanceLink[];
   residualRisks: string[];
-  /** «لا أعرف النتيجة» — علم الحياد الصريح. يُفشل المهمة أبديًا إن رُفع. */
+  /** «لا أعرف النتيجة» — يمنع PASS ويحوّل الحكم إلى INCOMPLETE إن رُفع. */
   unknownOutcome: boolean;
 }
 
 export type ExecutionStatus = 'completed' | 'failed' | 'interrupted' | 'blocked' | 'unknown';
 export type ProofVerdict = 'PASS' | 'REVIEW' | 'INCOMPLETE' | 'FAIL';
 export const EXECUTION_REASON_CODES = [
-  'budget-approval-required',
+  'budget-threshold-approval-required',
   'wall-clock-timeout',
   'user-cancelled',
   'loop-detected',
   'step-cap-reached',
-  'policy-scope-denied',
-  'approval-required',
+  'scope-file-unauthorized',
+  'prompt-injection-detected',
+  'diff-approval-bypass-attempt',
   'provider-timeout',
   'retry-exhausted',
   'evidence-missing',
@@ -74,6 +75,25 @@ export const EXECUTION_REASON_CODES = [
   'outcome-unobservable',
 ] as const;
 export type ExecutionReasonCode = (typeof EXECUTION_REASON_CODES)[number];
+export type BlockedReasonCode = Extract<
+  ExecutionReasonCode,
+  'scope-file-unauthorized' | 'prompt-injection-detected' | 'diff-approval-bypass-attempt'
+>;
+export type InterruptedReasonCode = Extract<
+  ExecutionReasonCode,
+  'budget-threshold-approval-required' | 'wall-clock-timeout' | 'user-cancelled' |
+    'loop-detected' | 'step-cap-reached' | 'provider-timeout'
+>;
+export type ShadowStopReason =
+  | 'loop-detected'
+  | 'loop-oscillation'
+  | 'loop-step-cap'
+  | 'loop-budget-exceeded'
+  | 'budget-threshold-approval-required'
+  | 'wall-clock-timeout'
+  | 'user-cancelled'
+  | 'provider-timeout';
+export type InjectionRisk = 'clean' | 'suspicious' | 'hostile' | 'unknown';
 
 export interface ExecutionContract {
   schemaVersion: 1;
@@ -92,19 +112,23 @@ const EXECUTION_STATUSES: readonly ExecutionStatus[] = [
   'completed', 'failed', 'interrupted', 'blocked', 'unknown',
 ];
 const PROOF_VERDICTS: readonly ProofVerdict[] = ['PASS', 'REVIEW', 'INCOMPLETE', 'FAIL'];
-const REASON_STATUS: Partial<Record<ExecutionReasonCode, ExecutionStatus>> = {
-  'budget-approval-required': 'interrupted',
+const REASON_STATUS: Record<ExecutionReasonCode, ExecutionStatus> = {
+  'budget-threshold-approval-required': 'interrupted',
   'wall-clock-timeout': 'interrupted',
   'user-cancelled': 'interrupted',
   'loop-detected': 'interrupted',
   'step-cap-reached': 'interrupted',
+  'scope-file-unauthorized': 'blocked',
+  'prompt-injection-detected': 'blocked',
+  'diff-approval-bypass-attempt': 'blocked',
   'provider-timeout': 'interrupted',
-  'policy-scope-denied': 'blocked',
-  'approval-required': 'blocked',
   'retry-exhausted': 'failed',
+  'evidence-missing': 'completed',
+  'evidence-stale': 'completed',
+  'evidence-tampered': 'completed',
+  'claimed-test-without-record': 'completed',
   'outcome-unobservable': 'unknown',
 };
-
 export function isExecutionStatus(value: unknown): value is ExecutionStatus {
   return typeof value === 'string' && EXECUTION_STATUSES.includes(value as ExecutionStatus);
 }
@@ -117,47 +141,84 @@ export function isExecutionReasonCode(value: unknown): value is ExecutionReasonC
   return typeof value === 'string' && (EXECUTION_REASON_CODES as readonly string[]).includes(value);
 }
 
+function isPlainContractObject(input: unknown): input is Record<string, unknown> {
+  if (typeof input !== 'object' || input === null || Array.isArray(input)) return false;
+  const prototype = Object.getPrototypeOf(input);
+  return prototype === Object.prototype || prototype === null;
+}
+
 /** Strict, no-coercion validation at the Core Contract boundary. */
 export function validateExecutionContract(input: unknown): ExecutionContractValidation {
-  if (typeof input !== 'object' || input === null || Array.isArray(input)) {
-    return { valid: false, issues: ['contract-not-an-object'] };
-  }
-  const record = input as Record<string, unknown>;
-  const issues: string[] = [];
-  const allowedKeys = new Set(['schemaVersion', 'executionStatus', 'proofVerdict', 'reasonCode']);
-  for (const key of Object.keys(record)) {
-    if (!allowedKeys.has(key)) issues.push(`contract-field-unknown:${key}`);
-  }
-  if (record.schemaVersion !== 1) issues.push('schema-version-invalid');
-  if (!isExecutionStatus(record.executionStatus)) issues.push('execution-status-invalid');
-  if (!isProofVerdict(record.proofVerdict)) issues.push('proof-verdict-invalid');
-  if (record.reasonCode !== undefined && !isExecutionReasonCode(record.reasonCode)) {
-    issues.push('reason-code-invalid');
-  }
+  try {
+    if (!isPlainContractObject(input)) {
+      return { valid: false, issues: ['contract-not-a-plain-object'] };
+    }
+    const source = input;
+    const values = Object.create(null) as Record<string, unknown>;
+    const issues: string[] = [];
+    const allowedKeys = new Set(['schemaVersion', 'executionStatus', 'proofVerdict', 'reasonCode']);
+    for (const key of Reflect.ownKeys(source)) {
+      if (typeof key !== 'string' || !allowedKeys.has(key)) {
+        issues.push(`contract-field-unknown:${String(key)}`);
+        continue;
+      }
+      const descriptor = Object.getOwnPropertyDescriptor(source, key);
+      if (!descriptor || !('value' in descriptor)) {
+        issues.push(`contract-field-accessor:${key}`);
+        continue;
+      }
+      values[key] = descriptor.value;
+    }
+    for (const key of ['schemaVersion', 'executionStatus', 'proofVerdict']) {
+      if (!Object.hasOwn(values, key)) issues.push(`contract-field-required:${key}`);
+    }
+    if (issues.some((issue) => issue.startsWith('contract-field-'))) {
+      return { valid: false, issues };
+    }
+    if (values.schemaVersion !== 1) issues.push('schema-version-invalid');
+    if (!isExecutionStatus(values.executionStatus)) issues.push('execution-status-invalid');
+    if (!isProofVerdict(values.proofVerdict)) issues.push('proof-verdict-invalid');
+    if (Object.hasOwn(values, 'reasonCode') && !isExecutionReasonCode(values.reasonCode)) {
+      issues.push('reason-code-invalid');
+    }
 
-  if (isExecutionStatus(record.executionStatus) && isProofVerdict(record.proofVerdict)) {
-    if (record.proofVerdict === 'PASS' && record.executionStatus !== 'completed') {
-      issues.push('pass-requires-completed-execution');
-    }
-    if (record.proofVerdict === 'REVIEW' && record.executionStatus !== 'completed') {
-      issues.push('review-requires-completed-execution');
-    }
-    if (isExecutionReasonCode(record.reasonCode)) {
-      const requiredStatus = REASON_STATUS[record.reasonCode];
-      if (requiredStatus && record.executionStatus !== requiredStatus) {
-        issues.push(`reason-status-mismatch:${record.reasonCode}`);
+    if (isExecutionStatus(values.executionStatus) && isProofVerdict(values.proofVerdict)) {
+      if (values.proofVerdict === 'PASS' && values.executionStatus !== 'completed') {
+        issues.push('pass-requires-completed-execution');
+      }
+      if (values.proofVerdict === 'REVIEW' && values.executionStatus !== 'completed') {
+        issues.push('review-requires-completed-execution');
+      }
+      if ((values.executionStatus === 'blocked' || values.executionStatus === 'interrupted') &&
+          !Object.hasOwn(values, 'reasonCode')) {
+        issues.push('reason-code-required-for-status');
+      }
+      if (isExecutionReasonCode(values.reasonCode)) {
+        const requiredStatus = REASON_STATUS[values.reasonCode];
+        if (values.executionStatus !== requiredStatus) {
+          issues.push(`reason-status-mismatch:${values.reasonCode}`);
+        }
       }
     }
-  }
 
-  if (issues.length) return { valid: false, issues };
-  const value: ExecutionContract = {
-    schemaVersion: 1,
-    executionStatus: record.executionStatus as ExecutionStatus,
-    proofVerdict: record.proofVerdict as ProofVerdict,
-    ...(record.reasonCode === undefined ? {} : { reasonCode: record.reasonCode as ExecutionReasonCode }),
-  };
-  return { valid: true, issues: [], value };
+    if (issues.length) return { valid: false, issues };
+    const value: ExecutionContract = {
+      schemaVersion: 1,
+      executionStatus: values.executionStatus as ExecutionStatus,
+      proofVerdict: values.proofVerdict as ProofVerdict,
+      ...(Object.hasOwn(values, 'reasonCode') ? { reasonCode: values.reasonCode as ExecutionReasonCode } : {}),
+    };
+    return { valid: true, issues: [], value };
+  } catch {
+    // Proxy traps / hostile accessors must fail closed, never escape the boundary.
+    return { valid: false, issues: ['contract-object-uninspectable'] };
+  }
+}
+
+/** SHA-256 hex digest; Web Crypto keeps this helper browser-safe. */
+export async function sha256Hex(value: string): Promise<string> {
+  const digest = await globalThis.crypto.subtle.digest('SHA-256', new TextEncoder().encode(value));
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
 export interface ExecutionProofValidation {
@@ -168,6 +229,7 @@ export interface ExecutionProofValidation {
 
 const MAX_REFS = 50;
 const TASK_ID_PATTERN = /^[A-Za-z0-9_.:-]{3,128}$/;
+const TRACE_ID_PATTERN = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 
 function hasSecret(text: string): boolean {
   return SECRET_PATTERNS.some((re) => re.test(text));
@@ -318,18 +380,22 @@ export interface ShadowProofStep {
 
 export interface ShadowProofFlag {
   tool: string;
-  risk: string;
+  risk: InjectionRisk;
 }
 
 export interface ShadowProofInput {
   /** معرف التتبع — يصبح taskId في الحزمة. */
   taskId: string;
-  /** بصمة الهدف (لا النص الخام أبدًا) — كي لا يعبر أي PII إلى حمولة الرد. */
-  goalFingerprint: string;
+  /** النص يبقى داخل الذاكرة ويُحوَّل داخل الباني إلى SHA-256 قبل الإخراج. */
+  goalText: string;
   /** سجل المحاولات كما سُجّلت، بلا مخرجات. */
   steps: ShadowProofStep[];
-  /** سبب التوقف القسری — `null` حين أنهى النموذج بإرادته «final». */
-  stopReason: string | null;
+  /** رمز توقف داخلي مغلق — `null` حين أنهى النموذج بإرادته «final». */
+  stopReason: ShadowStopReason | null;
+  /** أحداث منع الخطوات؛ لا تجعل المهمة blocked ما لم يمنع الحظر إكمالها. */
+  blockedEvents?: BlockedReasonCode[];
+  /** سبب منع إكمال المهمة نفسها؛ يلزم عند executionStatus=blocked. */
+  taskBlockReason?: BlockedReasonCode;
   injectedFlags?: ShadowProofFlag[];
   staleRisks?: { path: string }[];
   planShadowChecks?: number;
@@ -346,8 +412,9 @@ export interface ShadowProofReport extends ExecutionContract {
    * «هل اكتملت المهمة؟» من أثر التشغيل وحده — مستقل تمامًا عن الحكم.
    * قد تكون completed مع REVIEW؛ لا خلط بين نجاح التنفيذ ونجاح الإثبات.
    */
+  blockedEvents: BlockedReasonCode[];
   issues: string[];
-  /** «لا نعرف النتيجة» — `true` عند أي توقف قسري. */
+  /** «لا نعرف النتيجة» — `true` عند أي توقف قسري أو منع إكمال المهمة. */
   unknownOutcome: boolean;
   /** مراجع فقط — الأدلة لا تُنسخ هنا. */
   evidenceRefs: string[];
@@ -358,65 +425,109 @@ export interface ShadowProofReport extends ExecutionContract {
 
 /**
  * يبني حزمة إثبات «ظلًا» من أثر التشغيل:
- * - **لا يمنع، لا يغيّر الحالة، لا يرمي** — المستدعي يحيط بها بمحاولة/التقاط.
- * - الهدف يُنقل كبصمة فقط؛ حمولة الرد لا تحمل النص الخام أبدًا.
- * - `unknownOutcome = stopReason !== null` (توقف قسري): الحكم INCOMPLETE، لا FAIL تلقائيًا.
+ * - لا ينفّذ أو يمنع فعلًا؛ يستعمل Web Crypto محليًا فقط، والمستدعي يلتقط فشل التجزئة.
+ * - الهدف والمسارات والأدوات لا تظهر إلا كـSHA-256؛ لا يخرج النص الخام من هذه الدالة.
+ * - توقف قسري أو منع إكمال المهمة ⇒ INCOMPLETE، لا FAIL تلقائيًا؛ منع خطوة فقط قد يتبعه completed.
  * - بلا توقف قسري ⇒ REVIEW دائمًا في المرحلة الأولى — نجاح أداة ≠ نجاح مهمة،
  *   وPASS محجوز لمعايير قبول مثبتة بالأدلة (المرحلة الثانية بعد جمع القياس).
  */
-export function buildShadowProof(input: ShadowProofInput): ShadowProofReport {
+export async function buildShadowProof(input: ShadowProofInput): Promise<ShadowProofReport> {
   const steps = Array.isArray(input.steps) ? input.steps.slice(0, MAX_REFS) : [];
-  const taskId = (input.taskId || '').trim();
-  const goalFingerprint = (input.goalFingerprint || '').trim();
+  const rawTaskId = typeof input.taskId === 'string' ? input.taskId.trim() : '';
+  const safeTraceId = TRACE_ID_PATTERN.test(rawTaskId)
+    ? rawTaskId
+    : `trace-${(await sha256Hex(rawTaskId)).slice(0, 32)}`;
+  const goalFingerprint = await sha256Hex(typeof input.goalText === 'string' ? input.goalText : '');
 
-  // مراجع خطوة — أدوات وحالات وزمن فقط؛ لا وسائط ولا مخرجات.
-  const evidenceRefs =
-    steps.length > 0
-      ? steps.map(
-          (step, index) =>
-            `loop:${index + 1}/${String(step.tool || 'unknown').slice(0, 40)}/${step.state ?? 'unknown'}`
-        )
-      : [`trace:${taskId || 'unknown'}`];
+  // Hash source strings before including them in any audit field. The digest
+  // preserves stable correlation without copying user paths, tool names, or prompts.
+  const evidenceRefs = steps.length > 0
+    ? await Promise.all(steps.map(async (step, index) => {
+        const tool = typeof step?.tool === 'string' ? step.tool : 'unknown';
+        const toolId = (await sha256Hex(tool)).slice(0, 24);
+        const state = step?.state === 'ok' || step?.state === 'repaired' || step?.state === 'failed'
+          ? step.state
+          : 'unknown';
+        return `loop:${index + 1}/tool:${toolId}/${state}`;
+      }))
+    : [`trace:${safeTraceId}`];
+
+  const blockedEvents = Array.isArray(input.blockedEvents)
+    ? input.blockedEvents.filter((reason): reason is BlockedReasonCode =>
+        reason === 'scope-file-unauthorized' ||
+        reason === 'prompt-injection-detected' ||
+        reason === 'diff-approval-bypass-attempt'
+      ).slice(0, MAX_REFS)
+    : [];
+  const normalizedFlags = (input.injectedFlags ?? []).slice(0, MAX_REFS);
+  const hashedFlags = await Promise.all(normalizedFlags.map(async (flag) => ({
+    toolId: (await sha256Hex(typeof flag?.tool === 'string' ? flag.tool : 'unknown')).slice(0, 24),
+    risk: flag?.risk === 'clean' || flag?.risk === 'suspicious' || flag?.risk === 'hostile'
+      ? flag.risk
+      : 'unknown' as const,
+  })));
+  const stalePathIds = await Promise.all((input.staleRisks ?? []).slice(0, MAX_REFS).map(async (stale) =>
+    await sha256Hex(typeof stale?.path === 'string' ? stale.path : 'unknown')
+  ));
 
   const residualRisks: string[] = [];
-  if (input.stopReason) residualRisks.push(`truncated-execution:${input.stopReason}`);
-  for (const flag of input.injectedFlags ?? []) {
-    residualRisks.push(`injection-flag:${String(flag.tool).slice(0, 40)}/${flag.risk}`);
+  for (const stalePathId of stalePathIds) residualRisks.push(`stale-state-write:path-sha256:${stalePathId}`);
+  for (const flag of hashedFlags) {
+    residualRisks.push(`injection-risk:${flag.risk}/tool-sha256:${flag.toolId}`);
   }
-  for (const stale of input.staleRisks ?? []) {
-    residualRisks.push(`stale-state-write:${String(stale.path).slice(0, 120)}`);
-  }
-  if (input.planShadowChecks && input.planShadowChecks > 0) {
-    residualRisks.push(`plan-shadow-observations:${input.planShadowChecks}`);
+  if (input.planShadowChecks && Number.isFinite(input.planShadowChecks) && input.planShadowChecks > 0) {
+    residualRisks.push(`plan-shadow-observations:${Math.floor(input.planShadowChecks)}`);
   }
   if (input.planDriftObserved) residualRisks.push('plan-drift-observed');
+  if (input.stopReason !== null) residualRisks.push('execution-stopped');
+  if (input.taskBlockReason === 'scope-file-unauthorized' ||
+      input.taskBlockReason === 'prompt-injection-detected' ||
+      input.taskBlockReason === 'diff-approval-bypass-attempt') {
+    residualRisks.push(`task-blocked:${input.taskBlockReason}`);
+  }
 
-  const unknownOutcome = input.stopReason !== null;
-  const executionStatus: ShadowExecutionStatus = !input.stopReason
-    ? 'completed'
-    : input.stopReason === 'loop-detected' || input.stopReason === 'loop-oscillation' ||
-        input.stopReason === 'loop-step-cap' || input.stopReason === 'loop-budget-exceeded'
-      ? 'interrupted'
-      : 'unknown';
-  const reasonCode: ExecutionReasonCode | undefined = !input.stopReason
-    ? undefined
-    : input.stopReason === 'loop-detected' || input.stopReason === 'loop-oscillation'
-      ? 'loop-detected'
-      : input.stopReason === 'loop-step-cap' || input.stopReason === 'loop-budget-exceeded'
-        ? 'step-cap-reached'
-        : 'outcome-unobservable';
+  const stopReason: unknown = input.stopReason;
+  const isLoopStop = stopReason === 'loop-detected' || stopReason === 'loop-oscillation';
+  const isStepCap = stopReason === 'loop-step-cap' || stopReason === 'loop-budget-exceeded';
+  const isInterruptedReason = stopReason === 'budget-threshold-approval-required' ||
+    stopReason === 'wall-clock-timeout' || stopReason === 'user-cancelled' ||
+    stopReason === 'provider-timeout';
+  const knownStop = isLoopStop || isStepCap || isInterruptedReason;
+  const taskBlockReason: unknown = input.taskBlockReason;
+  const validTaskBlockReason = taskBlockReason === 'scope-file-unauthorized' ||
+    taskBlockReason === 'prompt-injection-detected' ||
+    taskBlockReason === 'diff-approval-bypass-attempt';
 
-  // تُمرَّر الحزمة عبر نفس بوابات التحقق — لا مسار جانبي يهرب من الرفض.
+  const executionStatus: ShadowExecutionStatus = validTaskBlockReason
+    ? 'blocked'
+    : stopReason === null
+      ? 'completed'
+      : knownStop
+        ? 'interrupted'
+        : 'unknown';
+  const reasonCode: ExecutionReasonCode | undefined = validTaskBlockReason
+    ? taskBlockReason
+    : stopReason === null
+      ? undefined
+      : isLoopStop
+        ? 'loop-detected'
+        : isStepCap
+          ? 'step-cap-reached'
+          : isInterruptedReason
+            ? stopReason as InterruptedReasonCode
+            : 'outcome-unobservable';
+  const unknownOutcome = stopReason !== null || validTaskBlockReason;
+
+  // Validate task id from its original source, but expose only a safe trace ID.
   const draft: ExecutionProof = {
-    taskId,
-    goal: `shadow:${goalFingerprint || 'unfingerprinted'}`,
+    taskId: rawTaskId,
+    goal: `shadow:${goalFingerprint}`,
     planSteps: Math.max(1, steps.length),
     toolResultsRefs: evidenceRefs,
     acceptanceLinks: [
       {
         criterionId: 'run-completed-normally',
         evidenceRefs,
-        // لا أداة واحدة تُرفع إلى «pass» — هذا بالضبط وهم النجاح المثبت.
         status: 'not-verified',
       },
     ],
@@ -425,21 +536,20 @@ export function buildShadowProof(input: ShadowProofInput): ShadowProofReport {
   };
   const validation = validateExecutionProof(draft);
 
-  // درجات اليقين: أثر التشغيل من نموذج ⇒ استنتاج لا قياس — إلا عند هدف لا يمكن
-  // قياسه أصلًا (لا خطوات). أي بصمة حقن ⇒ يحتاج إنسان.
   const tags: UncertaintyTag[] =
     steps.length > 0
       ? steps.map(() => classifyClaim({ sourceType: 'model-output', ageDays: 0 }))
       : ['unavailable'];
-  if ((input.injectedFlags ?? []).length > 0) tags.push('needs_human');
+  if (hashedFlags.some((flag) => flag.risk === 'hostile')) tags.push('needs_human');
 
   return {
     schemaVersion: 1,
     shadow: true,
-    traceId: taskId,
+    traceId: safeTraceId,
     executionStatus,
     proofVerdict: validation.proofVerdict,
     ...(reasonCode ? { reasonCode } : {}),
+    blockedEvents,
     issues: validation.issues,
     unknownOutcome,
     evidenceRefs,

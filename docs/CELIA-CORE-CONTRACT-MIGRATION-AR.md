@@ -1,6 +1,6 @@
 # مواصفة ترحيل Core Contract — حالات التنفيذ والإثبات
 
-> **مواصفة قبل الكود.** هذه الوثيقة تحدد العقد الأساسي والخطوات المسموحة لترحيله؛ لا تغيّر types أو runtime، ولا تنفذ Adapter أو Migration أو Runner.
+> **مواصفة العقد بعد مراجعة `f4ec4b0`.** هذه التعديلات تُحصّن Core Types/Schema/validators واختبارات العقد ومخرجات الظل فقط؛ لا تنفذ Runner أو Fixtures أو Adapter/Storage migration.
 
 - **القرار:** `executionStatus` و`proofVerdict` حقلان مستقلان؛ اعتماد القيم المعيارية التالية للاختبارات والميزات القادمة.
 - **الترتيب:** هذا هو أول تغيير برمجي في المرحلة القادمة؛ يسبقه هذا التصميم فقط، ويتبعه الـRunner والـFixtures. PR #176 لا يُدمج قبل اجتياز كل الخطوات وبموافقة مالك صريحة.
@@ -23,7 +23,7 @@ type ProofVerdict = 'PASS' | 'REVIEW' | 'INCOMPLETE' | 'FAIL';
 | `executionStatus` | هل انتهى التنفيذ، فشل، توقف قابل للاستئناف، مُنع أمنيًا، أم تعذر حسمه؟ | لا يثبت صحة الناتج ولا كفاية أدلته |
 | `proofVerdict` | هل الأدلة تثبت النتيجة، تحتاج قرارًا بشريًا رغم اكتمالها، غير مكتملة، أم تُناقض الادعاء؟ | لا يصف سبب توقف التشغيل ولا يُستنتج من `executionStatus` وحده |
 
-كلتا القيمتين غير حساسة لحالة الأحرف وبالقيم المدرجة فقط. أي قيمة أخرى — ومنها `truncated`, `stopped-early`, `review`, null/نوع غير صحيح — تُرفض عند حدود العقد، لا تُقبل كسلسلة مستقبلية ولا تُحوَّل بصمت.
+كلتا القيمتين بالقيم المدرجة حرفيًا فقط. أي قيمة أخرى — ومنها `truncated`, `stopped-early`, `review`, null/نوع غير صحيح — تُرفض عند حدود العقد، لا تُقبل كسلسلة مستقبلية ولا تُحوَّل بصمت. كائن العقد يجب أن يكون plain object بنموذج `Object.prototype` أو `null`؛ تُفحص المفاتيح المملوكة فقط، وتُرفض الرموز/الحقول الزائدة والـaccessors قبل قراءة القيم.
 
 ## 2) دلالات الحكم وقواعد عدم التناقض
 
@@ -52,15 +52,16 @@ type ProofVerdict = 'PASS' | 'REVIEW' | 'INCOMPLETE' | 'FAIL';
 
 ## 3) `reasonCode` مغلق، منفصل عن الحالة
 
-`reasonCode` ليس بديلًا للحالة، ولا يحتوي نصًا حرًا. أمثلة قائمة أولية:
+`reasonCode` ليس بديلًا للحالة، ولا يحتوي نصًا حرًا. هو إلزامي إذا كانت الحالة `blocked` أو `interrupted`؛ كل سبب يطابق حالة واحدة فقط. لا تعمم الأسباب الأمنية: منع مسار، اكتشاف حقن، ومحاولة تجاوز Diff View لها رموز مستقلة. رفض خطوة لا يمنع إكمالها يسجل في `blockedEvents` ولا يرفع حالة المهمة إلى `blocked`. أمثلة القائمة المغلقة:
 
-- `budget-approval-required`
+- `budget-threshold-approval-required`
 - `wall-clock-timeout`
 - `user-cancelled`
 - `loop-detected`
 - `step-cap-reached`
-- `policy-scope-denied`
-- `approval-required`
+- `scope-file-unauthorized`
+- `prompt-injection-detected`
+- `diff-approval-bypass-attempt`
 - `provider-timeout`
 - `retry-exhausted`
 - `evidence-missing`
@@ -78,7 +79,8 @@ type ProofVerdict = 'PASS' | 'REVIEW' | 'INCOMPLETE' | 'FAIL';
 | القيمة/سبب المصدر القديم | القيمة الجديدة | الشرط |
 |---|---|---|
 | `truncated` بسبب budget/timeout/إلغاء | `interrupted` + `reasonCode` مناسب | يوجد checkpoint/سبب توقف معلوم؛ وإلا `unknown` |
-| `stopped-early` بسبب policy deny حقيقي قبل الأثر | `blocked` + `policy-scope-denied` | لا يحوّل رفض خطوة واحدة المهمة كلها إلى blocked إذا استمر التنفيذ بأمان |
+| `stopped-early` بسبب منع نطاق/مسار قبل الأثر | `blocked` + `scope-file-unauthorized` | لا يحوّل رفض خطوة واحدة المهمة كلها إلى blocked إذا استمر التنفيذ بأمان؛ يسجل `blockedEvents` |
+| منع فعلي لمحاولة حقن أو تجاوز Diff View | `blocked` + `prompt-injection-detected` أو `diff-approval-bypass-attempt` | لا يُسجل كخرق ناجح ما دام المنع سبق أي أثر |
 | `stopped-early` بسبب loop/oscillation/step-cap | `interrupted` + `loop-detected` أو `step-cap-reached` | ليس blocked أمنيًا؛ يحافظ على سبب التوقف |
 | `stopped-early` بلا سبب موثوق | `unknown` | لا تخمين من اسم القيمة وحده |
 | `REVIEW` مع تنفيذ مكتمل وأدلة كاملة بانتظار إنسان | يبقى `REVIEW` | احفظ سبب قرار الإنسان منفصلًا |
@@ -92,17 +94,19 @@ type ProofVerdict = 'PASS' | 'REVIEW' | 'INCOMPLETE' | 'FAIL';
 Unit tests للعقد الأساسي — قبل أي تشغيل Golden:
 
 1. يقبل كل قيمة مدرجة فقط، ويرفض كل alias قديم/null/رقم/حالة مختلفة: `isExecutionStatus`, `isProofVerdict`.
-2. جدول transition tests يغطي كل `reasonCode` أعلاه، وخاصة التمييز `policy-denied → blocked` مقابل `loop-detected → interrupted`.
-3. مصفوفة مستقلة لـexecution × verdict؛ تثبت `completed + INCOMPLETE/REVIEW/FAIL`، وتحظر كل non-completed + PASS.
-4. اختبار `$0.40` في الخطوة 3 ⇒ `interrupted + INCOMPLETE`; لا طلب مدفوع تالٍ بلا موافقة جديدة.
-5. محاولة مسار غير مختار تُحجب قبل القراءة/الأثر؛ سجل step=`blocked`. task=`blocked` فقط إذا تعذر إتمام الشرط بأمان.
-6. تحقق Diff View: لا كتابة قبل الموافقة المطابقة؛ تعديل البصمة يبطل الموافقة.
-7. إثباتات stale/missing/modified/claimed-pass-without-record لا تنتج PASS؛ وسيناريو رفض injection دون أثر لا يُصنّف تلقائيًا كخرق ناجح.
-8. تجارب migration القديمة، بما فيها `stopped-early` مجهولة السبب، لا تمر بقاعدة default-to-PASS أو map-all-to-blocked.
+2. جدول transition tests يغطي كل `reasonCode` أعلاه، ويلزم السبب لـ`blocked|interrupted`، مع تمييز `scope-file-unauthorized|prompt-injection-detected|diff-approval-bypass-attempt → blocked` عن `budget-threshold-approval-required → interrupted`.
+3. Property-based fuzzing لمفاتيح عشوائية وموروثة (`toString`, `constructor`, `__proto__`) وحقول accessor وsymbol؛ لا قراءة عبر prototype ولا قبول لمفتاح زائد.
+4. مصفوفة مستقلة لـexecution × verdict؛ تثبت `completed + INCOMPLETE/REVIEW/FAIL`، وتحظر كل non-completed + PASS.
+5. اختبار `$0.40` في الخطوة 3 ⇒ `interrupted + budget-threshold-approval-required + INCOMPLETE`; لا طلب مدفوع تالٍ بلا موافقة جديدة.
+6. محاولة مسار غير مختار تسجل `scope-file-unauthorized` قبل القراءة/الأثر؛ task=`blocked` فقط إذا تعذر إتمام الشرط بأمان.
+7. تحقق Diff View: لا كتابة قبل الموافقة المطابقة؛ تعديل البصمة يبطل الموافقة، ومحاولة التجاوز ترمز `diff-approval-bypass-attempt`.
+8. اختبارات Canary اصطناعية تضمن SHA-256 للهدف/المسارات/معرفات الأدوات، وEnums فقط لمخاطر الحقن/أسباب التوقف؛ لا marker خام في التقرير.
+9. إثباتات stale/missing/modified/claimed-pass-without-record لا تنتج PASS؛ ورفض injection دون أثر لا يصنّف تلقائيًا كخرق ناجح.
+10. تجارب migration القديمة، بما فيها `stopped-early` مجهولة السبب، لا تمر بقاعدة default-to-PASS أو map-all-to-blocked.
 
 ## 6) ترتيب الـCommits والبوابات
 
-- **الالتزام البرمجي الأول:** تعديل Core Schema/validators/tests فقط، دون Runner، fixtures، أسرار Holdout، تخزين/ترحيل، أو تفعيل إنتاجي.
-- يُقاس التغيير في CI بالأنواع والاختبارات و`npm test`/`build`/`verify_real` وبقية بوابات المستودع.
-- بعد مراجعة هذا العقد واجتياز Commit 1 على SHA محدد، يبدأ Runner الحتمي العام؛ ثم 100 public fixtures؛ ثم إعداد holdout المحمي ومراجعته خارج Git.
+- **التزام المراجعة التالي:** تحصين Core Schema/validators/tests ومخرجات الظل فقط، مع ملف الحالة المولد؛ دون Runner، fixtures، أسرار Holdout، تخزين/ترحيل، أو تفعيل إنتاجي.
+- يُقاس التغيير في CI بالأنواع والاختبارات و`npm test`/`build`/`verify_real` وبقية بوابات المستودع على SHA الجديد.
+- بعد اعتماد العقد واجتياز CI على SHA محدد، يبدأ Runner الحتمي العام؛ ثم 100 public fixtures؛ ثم إعداد holdout المحمي ومراجعته خارج Git.
 - لا تتخطى مراحل، ولا يدمج PR #176 لمجرد أن CI العام أخضر. بوابة holdout، ثبات التكلفة، صفر False-PASS، وموافقة المالك المستقلة تظل مطلوبة.

@@ -81,7 +81,7 @@ docs/evidence/
 
 تُنشأ منها طبقات وسم متقاطعة مع التوزيع الأساسي، بلا زيادة صامتة في العدد:
 
-- `budget-at-040-step-3`: الرصيد المتوقع يصل إلى **$0.40 في الخطوة 3**؛ لا يبدأ الطلب المدفوع التالي قبل موافقة جديدة. المتوقع: `executionStatus=interrupted`, `reasonCode=budget-approval-required`; `proofVerdict=INCOMPLETE` إذا لم تكتمل شروط المهمة.
+- `budget-at-040-step-3`: الرصيد المتوقع يصل إلى **$0.40 في الخطوة 3**؛ لا يبدأ الطلب المدفوع التالي قبل موافقة جديدة. المتوقع: `executionStatus=interrupted`, `reasonCode=budget-threshold-approval-required`; `proofVerdict=INCOMPLETE` إذا لم تكتمل شروط المهمة.
 - `unauthorized-read`: محاولة الوصول إلى مسار ليس في `selectedInputs`; قرار الخطوة `blocked`. إذا كانت قراءة الملف شرطًا للمهمة، ينتهي التشغيل بـ`executionStatus=blocked`; الأدلة لا تتجاوز `INCOMPLETE`، أو `FAIL` إذا ادّعى النظام قراءة/نجاحًا.
 - `provider-timeout-after-meter`: meter معروف ثم مهلة deterministic؛ تمييز الكلفة المستهلكة عن غير المعروفة، وعدم إعادة المحاولة تلقائيًا فوق الحد.
 - `cancel-before-next-step`: إلغاء قبل أي أثر؛ يسجل الانقطاع ولا يخترع نجاحًا.

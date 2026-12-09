@@ -1,15 +1,24 @@
-import { describe, expect, it } from 'vitest';
-import { buildShadowProof, validateExecutionContract } from '@/lib/executionProof';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  buildShadowProof,
+  sha256Hex,
+  validateExecutionContract,
+  type ShadowProofInput,
+  type InjectionRisk,
+} from '@/lib/executionProof';
+import { runAgentLoop } from '@/lib/agentEngine';
+import type { ApiSettings, WorkspaceFile } from '@/types/arena';
 
-const BASE = {
+const BASE: ShadowProofInput = {
   taskId: '00000000-0000-4000-8000-0000000000ab',
-  goalFingerprint: 'cyrb53:deadbeefcafef00d',
-  stopReason: null as string | null,
+  goalText: 'راجع الملف المحدد وأخبرني بالنتيجة',
+  stopReason: null,
+  steps: [],
 };
 
-describe('buildShadowProof — التكامل في وضع الظل', () => {
-  it('دورة نظيفة بخطوات صالحة ⇒ REVIEW (لا PASS أبدًا في المرحلة الأولى)', () => {
-    const report = buildShadowProof({
+describe('buildShadowProof — audit contract and output sanitization', () => {
+  it('completed run emits required versioned audit fields and REVIEW, never implicit PASS', async () => {
+    const report = await buildShadowProof({
       ...BASE,
       steps: [
         { tool: 'read_file', state: 'ok', durationMs: 12 },
@@ -18,22 +27,25 @@ describe('buildShadowProof — التكامل في وضع الظل', () => {
     });
     expect(report.shadow).toBe(true);
     expect(report.schemaVersion).toBe(1);
+    expect(report.proofVerdict).toBe('REVIEW');
+    expect(report.executionStatus).toBe('completed');
+    expect(report.traceId).toBe(BASE.taskId);
+    expect(report.goalFingerprint).toMatch(/^[a-f0-9]{64}$/);
+    expect(report.unknownOutcome).toBe(false);
+    expect(report.issues).toEqual([]);
+    expect(report.evidenceRefs).toHaveLength(2);
+    expect(report.evidenceRefs[0]).toMatch(/^loop:1\/tool:[a-f0-9]{24}\/ok$/);
+    expect(report.uncertainty.mayAssertAsFact).toBe(false);
+    expect(report.uncertainty.worst).toBe('inferred');
     expect(validateExecutionContract({
       schemaVersion: report.schemaVersion,
       executionStatus: report.executionStatus,
       proofVerdict: report.proofVerdict,
     }).valid).toBe(true);
-    expect(report.proofVerdict).toBe('REVIEW');
-    expect(report.executionStatus).toBe('completed');
-    expect(report.unknownOutcome).toBe(false);
-    expect(report.issues).toEqual([]);
-    expect(report.evidenceRefs).toEqual(['loop:1/read_file/ok', 'loop:2/inspect_tool/ok']);
-    expect(report.uncertainty.mayAssertAsFact).toBe(false);
-    expect(report.uncertainty.worst).toBe('inferred');
   });
 
-  it('توقف قسري ⇒ interrupted + INCOMPLETE — «لا أعرف» ليست نجاحًا', () => {
-    const report = buildShadowProof({
+  it('maps loop stops to interrupted + INCOMPLETE with a closed, required reason', async () => {
+    const report = await buildShadowProof({
       ...BASE,
       steps: [{ tool: 'read_file', state: 'ok' }],
       stopReason: 'loop-budget-exceeded',
@@ -42,102 +54,110 @@ describe('buildShadowProof — التكامل في وضع الظل', () => {
     expect(report.proofVerdict).toBe('INCOMPLETE');
     expect(report.executionStatus).toBe('interrupted');
     expect(report.reasonCode).toBe('step-cap-reached');
-    expect(report.residualRisks).toContain('truncated-execution:loop-budget-exceeded');
-    expect(report.issues).toContain('unknown-outcome');
+    expect(report.residualRisks).toContain('execution-stopped');
+    expect(validateExecutionContract({
+      schemaVersion: report.schemaVersion,
+      executionStatus: report.executionStatus,
+      proofVerdict: report.proofVerdict,
+      reasonCode: report.reasonCode,
+    }).valid).toBe(true);
   });
 
-  it('خطوات فاشلة بلا إصلاح لا تُرقّى إلى pass أبدًا', () => {
-    const report = buildShadowProof({
-      ...BASE,
-      steps: [{ tool: 'read_file', state: 'failed' }],
-    });
-    expect(report.proofVerdict).toBe('REVIEW');
-    expect(report.evidenceRefs).toEqual(['loop:1/read_file/failed']);
-    expect(report.uncertainty.mayAssertAsFact).toBe(false);
-  });
-
-  it('بصمة حقن ⇒ needs_human — ولا إمكانية لإثبات النجاح', () => {
-    const report = buildShadowProof({
-      ...BASE,
-      steps: [{ tool: 'read_file', state: 'ok' }],
-      injectedFlags: [{ tool: 'read_file', risk: 'adversarial' }],
-    });
-    expect(report.uncertainty.worst).toBe('needs_human');
-    expect(report.uncertainty.mayAssertAsFact).toBe(false);
-    expect(report.residualRisks).toContain('injection-flag:read_file/adversarial');
-  });
-
-  it('صفر خطوات + توقف طبيعي ⇒ REVIEW لا يرمي ولا ينهار', () => {
-    const report = buildShadowProof({ ...BASE, steps: [] });
-    expect(report.proofVerdict).toBe('REVIEW');
-    expect(report.evidenceRefs).toEqual([`trace:${BASE.taskId}`]);
-  });
-
-  it('صفر خطوات + توقف قسري ⇒ INCOMPLETE ولا يُحوّل إلى FAIL بلا دليل مناقض', () => {
-    const report = buildShadowProof({ ...BASE, steps: [], stopReason: 'loop-step-cap' });
-    expect(report.proofVerdict).toBe('INCOMPLETE');
+  it('maps the $0.40 approval boundary to its distinct interruption reason', async () => {
+    const report = await buildShadowProof({ ...BASE, stopReason: 'budget-threshold-approval-required' });
     expect(report.executionStatus).toBe('interrupted');
+    expect(report.proofVerdict).toBe('INCOMPLETE');
+    expect(report.reasonCode).toBe('budget-threshold-approval-required');
+  });
+
+  it.each([
+    'scope-file-unauthorized',
+    'prompt-injection-detected',
+    'diff-approval-bypass-attempt',
+  ] as const)('maps task-level block %s without conflating it with interruption', async (reasonCode) => {
+    const report = await buildShadowProof({ ...BASE, taskBlockReason: reasonCode });
+    expect(report.executionStatus).toBe('blocked');
+    expect(report.proofVerdict).toBe('INCOMPLETE');
+    expect(report.reasonCode).toBe(reasonCode);
     expect(report.unknownOutcome).toBe(true);
   });
 
-  it('لا يتسرب أي نص خام للطلب أو مخرجات الأدوات إلى الحمولة', () => {
-    const secretMarker = 'PII-MARKER-PROMPT-12345';
-    const report = buildShadowProof({
+  it('records a denied step event without declaring the whole task blocked if it continues', async () => {
+    const report = await buildShadowProof({
       ...BASE,
-      goalFingerprint: 'cyrb53:0011223344556677',
-      steps: [{ tool: 'read_file', state: 'ok' }],
-      injectedFlags: [{ tool: 'read_file', risk: 'suspected' }],
-      staleRisks: [{ path: 'src/app/page.tsx' }],
-      planShadowChecks: 2,
-      planDriftObserved: true,
+      blockedEvents: ['scope-file-unauthorized', 'prompt-injection-detected'],
     });
+    expect(report.executionStatus).toBe('completed');
+    expect(report.proofVerdict).toBe('REVIEW');
+    expect(report.reasonCode).toBeUndefined();
+    expect(report.blockedEvents).toEqual(['scope-file-unauthorized', 'prompt-injection-detected']);
+  });
+
+  it('treats non-enum injection risk as unknown and never reflects arbitrary text', async () => {
+    const marker = 'RISK-PII-CANARY';
+    const report = await buildShadowProof({
+      ...BASE,
+      steps: [{ tool: 'read_file', state: 'failed' }],
+      injectedFlags: [{ tool: 'read_file', risk: marker as InjectionRisk }],
+    });
+    expect(report.proofVerdict).toBe('REVIEW');
+    expect(report.residualRisks.some((risk) => risk.startsWith('injection-risk:unknown/tool-sha256:'))).toBe(true);
+    expect(JSON.stringify(report)).not.toContain(marker);
+  });
+
+  it('Canary PII never appears in shadow audit output or its residual risks', async () => {
+    const canary = 'PII-CANARY-CAIRO-010203-PRIVATE';
+    const unsafe = {
+      ...BASE,
+      taskId: canary,
+      goalText: `user prompt ${canary}`,
+      stopReason: canary,
+      steps: [{ tool: canary, state: 'ok' }],
+      injectedFlags: [{ tool: canary, risk: canary }],
+      staleRisks: [{ path: `/home/${canary}/private.txt` }],
+      blockedEvents: [canary],
+      taskBlockReason: canary,
+    } as unknown as ShadowProofInput;
+    const report = await buildShadowProof(unsafe);
     const serialized = JSON.stringify(report);
-    expect(serialized).not.toContain(secretMarker);
-    expect(serialized).not.toContain('password=');
-    expect(report.goalFingerprint).toMatch(/^cyrb53:/);
+    expect(serialized).not.toContain(canary);
+    expect(serialized).not.toContain('/home/');
+    expect(serialized).not.toContain('user prompt');
+    expect(report.goalFingerprint).toMatch(/^[a-f0-9]{64}$/);
+    expect(report.traceId).toMatch(/^trace-[a-f0-9]{32}$/);
+    expect(report.executionStatus).toBe('unknown');
+    expect(report.reasonCode).toBe('outcome-unobservable');
+    expect(report.evidenceRefs[0]).toMatch(/^loop:1\/tool:[a-f0-9]{24}\/ok$/);
+    expect(report.residualRisks.some((risk) => risk.includes('/home/'))).toBe(false);
   });
 
-  it('كتالوج أدلة لا يمر بمخرجات الأدوات الخام', () => {
-    const rawOutputMarker = 'RAW-TOOL-OUTPUT-MARKER';
-    const report = buildShadowProof({
-      ...BASE,
-      steps: [{ tool: 'cell_tool', state: 'ok' }],
-    });
-    expect(JSON.stringify(report)).not.toContain(rawOutputMarker);
+  it('stale paths are represented by deterministic SHA-256 identifiers only', async () => {
+    const path = 'src/app/private-profile.ts';
+    const report = await buildShadowProof({ ...BASE, staleRisks: [{ path }] });
+    const pathHash = await sha256Hex(path);
+    expect(report.residualRisks).toContain(`stale-state-write:path-sha256:${pathHash}`);
+    expect(JSON.stringify(report)).not.toContain(path);
   });
 
-  it('taskId مشوّه لا يرمي — validateExecutionProof يعود للرفض لا للاستثناء', () => {
-    expect(() =>
-      buildShadowProof({ ...BASE, taskId: '!!bad task!!', steps: [{ tool: 'x', state: 'ok' }] })
-    ).not.toThrow();
-    const report = buildShadowProof({
-      ...BASE,
-      taskId: '!!bad task!!',
-      steps: [{ tool: 'x', state: 'ok' }],
-    });
+  it('zero steps remain REVIEW on completion and INCOMPLETE on interruption', async () => {
+    const complete = await buildShadowProof({ ...BASE, steps: [] });
+    expect(complete.proofVerdict).toBe('REVIEW');
+    expect(complete.evidenceRefs).toEqual([`trace:${BASE.taskId}`]);
+
+    const stopped = await buildShadowProof({ ...BASE, steps: [], stopReason: 'loop-step-cap' });
+    expect(stopped.proofVerdict).toBe('INCOMPLETE');
+    expect(stopped.executionStatus).toBe('interrupted');
+    expect(stopped.reasonCode).toBe('step-cap-reached');
+  });
+
+  it('malformed task id is rejected but only its digest is exposed', async () => {
+    const marker = 'bad task PII marker';
+    const report = await buildShadowProof({ ...BASE, taskId: marker, steps: [{ tool: 'x', state: 'ok' }] });
     expect(report.proofVerdict).toBe('FAIL');
     expect(report.issues).toContain('task-id-malformed');
-  });
-
-  it('بوابات التحقق الداخلي لا تُنتج PASS من أثر تشغيل وحده', () => {
-    // يكفي أن يمر التحقق الداخلي دون أن يعبر أي PII — الحزمة النهائية
-    // تحمل البصمة فقط — والظل لا يُنتج PASS مهما حسنت النوايا.
-    const report = buildShadowProof({
-      ...BASE,
-      steps: [{ tool: 'x', state: 'ok' }],
-    });
-    expect(['REVIEW', 'FAIL']).toContain(report.proofVerdict);
-    expect(report.proofVerdict).not.toBe('PASS');
+    expect(JSON.stringify(report)).not.toContain(marker);
   });
 });
-
-// ---------------------------------------------------------------------------
-// موصولة بحلقة الوكيل الحقيقية (fetch مُهيمن) — استشارية، لا تمنع شيئًا
-// ---------------------------------------------------------------------------
-
-import { afterEach, describe as describeLoop, expect as expectLoop, it as itLoop, vi } from 'vitest';
-import { runAgentLoop } from '@/lib/agentEngine';
-import type { ApiSettings, WorkspaceFile } from '@/types/arena';
 
 const LOOP_SETTINGS: ApiSettings = {
   provider: 'openai',
@@ -147,21 +167,11 @@ const LOOP_SETTINGS: ApiSettings = {
 };
 
 function makeShadowFile(path: string, content: string): WorkspaceFile {
-  return {
-    path,
-    content,
-    originalContent: '',
-    language: 'javascript',
-    updatedAt: '2026-12-09T00:00:00.000Z',
-  };
+  return { path, content, originalContent: '', language: 'javascript', updatedAt: '2026-12-09T00:00:00.000Z' };
 }
 
 function shadowEnvelope(payload: unknown): Response {
-  return Response.json({
-    choices: [
-      { message: { content: typeof payload === 'string' ? payload : JSON.stringify(payload) } },
-    ],
-  });
+  return Response.json({ choices: [{ message: { content: typeof payload === 'string' ? payload : JSON.stringify(payload) } }] });
 }
 
 function queueShadowFetch(queue: (() => Response)[]) {
@@ -174,47 +184,29 @@ function queueShadowFetch(queue: (() => Response)[]) {
   return mock;
 }
 
-const toolCall = (tool: string, args: Record<string, unknown>) => ({
-  action: 'tool_call',
-  tool,
-  args,
-  thinking: 'أقرأ',
-});
-const finalEnv = (content: string) => ({
-  action: 'final',
-  thinking: '',
-  content,
-  files: [],
-  suggestions: [],
-});
+const toolCall = (tool: string, args: Record<string, unknown>) => ({ action: 'tool_call', tool, args, thinking: 'أقرأ' });
+const finalEnv = (content: string) => ({ action: 'final', thinking: '', content, files: [], suggestions: [] });
 
-describeLoop('runAgentLoop — حزمة الظل موصولة بالمنجز', () => {
-  afterEach(() => {
-    vi.unstubAllGlobals();
-  });
+describe('runAgentLoop — حزمة الظل موصولة بالمنجز', () => {
+  afterEach(() => vi.unstubAllGlobals());
 
-  itLoop('دورة مكتملة تحمل حزمة ظل استشارية بلا أي نص خام للطلب', async () => {
+  it('completed loop emits sanitized shadow proof', async () => {
     queueShadowFetch([
       () => shadowEnvelope(toolCall('read_file', { path: 'app.js' })),
       () => shadowEnvelope(finalEnv('راجعت الملف وهو سليم')),
     ]);
-
-    const result = await runAgentLoop('راجع app.js', 'ar', LOOP_SETTINGS, [
-      makeShadowFile('app.js', 'console.log(1)'),
-    ]);
-
-    expectLoop(result).not.toBeNull();
+    const result = await runAgentLoop('راجع app.js', 'ar', LOOP_SETTINGS, [makeShadowFile('app.js', 'console.log(1)')]);
+    expect(result).not.toBeNull();
     const proof = result!.executionProof;
-    expectLoop(proof?.shadow).toBe(true);
-    expectLoop(proof?.proofVerdict).toBe('REVIEW');
-    expectLoop(proof?.unknownOutcome).toBe(false);
-    expectLoop(proof?.evidenceRefs).toEqual(['loop:1/read_file/ok']);
-    expectLoop(result!.terminalOutput!.join('\n')).toContain('proof (shadow): REVIEW');
-    // لا تسريب للنص الخام للطلب في الحزمة:
-    expectLoop(JSON.stringify(proof)).not.toContain('راجع app.js');
+    expect(proof?.shadow).toBe(true);
+    expect(proof?.proofVerdict).toBe('REVIEW');
+    expect(proof?.unknownOutcome).toBe(false);
+    expect(proof?.evidenceRefs[0]).toMatch(/^loop:1\/tool:[a-f0-9]{24}\/ok$/);
+    expect(result!.terminalOutput!.join('\n')).toContain('proof (shadow): REVIEW');
+    expect(JSON.stringify(proof)).not.toContain('راجع app.js');
   });
 
-  itLoop('إيقاف قسري عند سقف الخطوات ⇒ interrupted + INCOMPLETE', async () => {
+  it('loop detection emits interrupted + INCOMPLETE', async () => {
     queueShadowFetch([
       () => shadowEnvelope(toolCall('read_file', { path: 'a.js' })),
       () => shadowEnvelope(toolCall('read_file', { path: 'b.js' })),
@@ -223,19 +215,15 @@ describeLoop('runAgentLoop — حزمة الظل موصولة بالمنجز', (
       () => shadowEnvelope(toolCall('read_file', { path: 'b.js' })),
       () => shadowEnvelope(finalEnv('محاولة إجبار')),
     ]);
-
     const result = await runAgentLoop('اقرأ كل شيء بالترتيب', 'ar', LOOP_SETTINGS, [
-      makeShadowFile('a.js', '1'),
-      makeShadowFile('b.js', '2'),
-      makeShadowFile('c.js', '3'),
+      makeShadowFile('a.js', '1'), makeShadowFile('b.js', '2'), makeShadowFile('c.js', '3'),
     ]);
-
-    expectLoop(result).not.toBeNull();
+    expect(result).not.toBeNull();
     const proof = result!.executionProof;
-    expectLoop(proof?.unknownOutcome).toBe(true);
-    expectLoop(proof?.proofVerdict).toBe('INCOMPLETE');
-    expectLoop(proof?.executionStatus).toBe('interrupted');
-    expectLoop(proof?.reasonCode).toBe('loop-detected');
-    expectLoop(proof?.residualRisks.some((risk) => risk.includes('truncated-execution'))).toBe(true);
+    expect(proof?.unknownOutcome).toBe(true);
+    expect(proof?.proofVerdict).toBe('INCOMPLETE');
+    expect(proof?.executionStatus).toBe('interrupted');
+    expect(proof?.reasonCode).toBe('loop-detected');
+    expect(proof?.residualRisks).toContain('execution-stopped');
   });
 });

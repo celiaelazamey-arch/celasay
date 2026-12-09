@@ -59,16 +59,16 @@ describe('Cross-Project Contamination — العزل بالبناء', () => {
     expect(v3).not.toEqual(v1);
   });
 
-  it('حزمتا ظل لمهمتين مختلفتين لا تتشاركان أثرًا: لا سياق عابر، لا تسرب مرجع', () => {
-    const taskA = buildShadowProof({
+  it('حزمتا ظل لمهمتين مختلفتين لا تتشاركان أثرًا: لا سياق عابر، لا تسرب مرجع', async () => {
+    const taskA = await buildShadowProof({
       taskId: 'task-project-a-0001',
-      goalFingerprint: 'cyrb53:aaaa0000bbbb1111',
+      goalText: 'project alpha task',
       steps: [{ tool: 'read_file', state: 'ok' }],
       stopReason: null,
     });
-    const taskB = buildShadowProof({
+    const taskB = await buildShadowProof({
       taskId: 'task-project-b-0001',
-      goalFingerprint: 'cyrb53:cccc2222dddd3333',
+      goalText: 'project beta task',
       steps: [{ tool: 'read_file', state: 'ok' }],
       stopReason: null,
     });
