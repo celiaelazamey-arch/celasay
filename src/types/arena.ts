@@ -1,3 +1,5 @@
+import type { IntentPlanAlignmentReport } from '@/lib/intentPlanAlignment';
+
 export type Language = 'ar' | 'en';
 
 export type AgentMode = 'agent' | 'battle' | 'direct' | 'council';
@@ -127,6 +129,8 @@ export interface ChatMessage {
   verification?: OutputVerificationSummary;
   /** ملاحظات فحص الخطة في وضع الظل: 0 = لا مشكلة رُصدت. */
   planShadowChecks?: number;
+  /** تقرير ربط النية بالخطة — ظل استشاري لا يغيّر التنفيذ. */
+  intentAlignment?: IntentPlanAlignmentReport;
   /**
    * أسطر الحراس الخاصة بهذه الرسالة (`⚠ …`) — لا السجل الكامل للجلسة.
    * تُخزَّن مع الرسالة كي تُعرض عندها بدل أن تُدفن في تبويب المحطة.
