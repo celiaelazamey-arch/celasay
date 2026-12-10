@@ -301,6 +301,56 @@ export function resolveModelForRequest(
   return null;
 }
 
+/**
+ * Ordered targets for the zero-configuration Auto router. The single-target
+ * resolver above remains the compatibility contract for explicit model or
+ * provider choices; only the exact `Auto + Auto` path may cross vendors.
+ *
+ * Key isolation is intentional: a user-supplied Auto key is treated as OpenAI
+ * compatible, while Gemini and OpenRouter fallbacks can only read their own
+ * server-side keys. A custom endpoint/model is never silently bypassed.
+ */
+export type AutoProvider = 'openai' | 'gemini' | 'openrouter';
+
+export function resolveModelCandidatesForRequest(
+  modelId: string,
+  settings: ApiSettings,
+  autoProviderOrder: readonly AutoProvider[] = ['openai', 'gemini', 'openrouter']
+): ResolvedRequestTarget[] {
+  const normalized = normalizeModelId(modelId);
+  if (
+    normalized !== 'auto' ||
+    settings.provider !== 'auto' ||
+    hasCustomEndpointOverride(settings)
+  ) {
+    const target = resolveModelForRequest(modelId, settings);
+    return target ? [target] : [];
+  }
+
+  const userOpenAiKey = settings.apiKey?.trim() || '';
+  const targets: ResolvedRequestTarget[] = [];
+  for (const provider of autoProviderOrder) {
+    const apiKey =
+      provider === 'openai'
+        ? userOpenAiKey || serverKeyForProvider('openai')
+        : serverKeyForProvider(provider);
+    if (!apiKey) continue;
+    const endpoint = PROVIDER_ENDPOINTS[provider];
+    targets.push({
+      provider,
+      baseUrl: endpoint.baseUrl,
+      apiKey,
+      upstreamModel: endpoint.defaultModel,
+      displayName: `${endpoint.defaultModel} (${
+        provider === 'openai' ? 'OpenAI' : provider === 'gemini' ? 'Gemini' : 'OpenRouter'
+      })`,
+      vendor: endpoint.vendor,
+      isCustomBaseUrl: false,
+    });
+  }
+  return targets;
+}
+
 /** Two distinct 2027 frontier models for real Battle mode. */
 export function resolveBattlePair(settings: ApiSettings): string[] {
   if (hasCustomEndpointOverride(settings) && settings.provider !== 'builtin') {

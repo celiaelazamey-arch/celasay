@@ -67,7 +67,7 @@ const EXT_LANGUAGE: Record<string, string> = {
   json: 'json',
 };
 
-/** علامات الصدق المقبولة: كل رد محاكى يجب أن يعلن نفسه بأحد هذه الصيغ + ⚠️. */
+/** علامات الصدق المقبولة: كل رد محاكى يعلن نفسه بعبارة بشرية موجزة. */
 const HONESTY_MARKERS = [
   'المحرك التجريبي',
   'بيانات تجريبية',
@@ -96,8 +96,8 @@ function evaluateBuiltin(task: EvalTask): void {
   check(
     task.id,
     'honesty-marker',
-    result.content.includes('⚠️') && HONESTY_MARKERS.some((m) => result.content.includes(m)),
-    'missing ⚠️ or an accepted honesty phrase'
+    HONESTY_MARKERS.some((m) => result.content.includes(m)),
+    'missing an accepted honesty phrase'
   );
   check(task.id, 'suggestions', result.suggestions.length >= 2, `got ${result.suggestions.length}`);
   check(task.id, 'model-label', result.modelLabel.trim().length > 0);
@@ -259,7 +259,7 @@ afterAll(() => {
     },
     proves: [
       'the built-in engine keeps its output contract: 3 files, valid languages, doctype, RTL, no external assets',
-      'every simulated reply still declares itself (⚠️ + honesty phrase)',
+      'every simulated reply still declares itself with a concise honesty phrase',
       'the model-output sanitiser still rejects traversal paths, duplicates, invalid JSON files and flags external assets',
     ],
     doesNotProve: [

@@ -52,6 +52,8 @@ export function samplingFields(
 interface ChatCompletionPayloadOptions {
   useJsonMode?: boolean;
   stream?: boolean;
+  /** Minimal standards-compatible retry after a provider rejects optional fields. */
+  compatibilityMode?: boolean;
 }
 
 /**
@@ -89,14 +91,18 @@ export function buildChatCompletionPayload(
   const modernTokenLimit = reasoningPolicy !== 'legacy';
   return {
     model: target.upstreamModel,
-    ...(reasoningPolicy === 'sampling-with-none' ? { reasoning_effort: 'none' } : {}),
-    ...(reasoningPolicy === 'reasoning-without-sampling'
-      ? {}
-      : samplingFields(apiSettings, fallbackTemperature)),
+    ...(!options.compatibilityMode && reasoningPolicy === 'sampling-with-none'
+      ? { reasoning_effort: 'none' }
+      : {}),
+    ...(!options.compatibilityMode && reasoningPolicy !== 'reasoning-without-sampling'
+      ? samplingFields(apiSettings, fallbackTemperature)
+      : {}),
     ...(modernTokenLimit
       ? { max_completion_tokens: MAX_OUTPUT_TOKENS }
       : { max_tokens: MAX_OUTPUT_TOKENS }),
-    ...(options.useJsonMode ? { response_format: { type: 'json_object' } } : {}),
+    ...(options.useJsonMode && !options.compatibilityMode
+      ? { response_format: { type: 'json_object' } }
+      : {}),
     ...(options.stream ? { stream: true } : {}),
     messages,
   };
@@ -113,7 +119,7 @@ export async function postJsonCompletion(
   signal: AbortSignal
 ): Promise<string> {
   const endpoint = `${target.baseUrl.replace(/\/+$/, '')}/chat/completions`;
-  const sendCompletion = (useJsonMode: boolean) =>
+  const sendCompletion = (useJsonMode: boolean, compatibilityMode = false) =>
     fetch(endpoint, {
       method: 'POST',
       redirect: 'error',
@@ -124,6 +130,7 @@ export async function postJsonCompletion(
       body: JSON.stringify(
         buildChatCompletionPayload(target, messages, apiSettings, 0.4, {
           useJsonMode,
+          compatibilityMode,
         })
       ),
       signal,
@@ -132,7 +139,10 @@ export async function postJsonCompletion(
   const preferJsonMode = !target.isCustomBaseUrl && target.vendor !== 'anthropic';
   let res = await sendCompletion(preferJsonMode);
   if (res.status === 400 && preferJsonMode) {
-    res = await sendCompletion(false);
+    // Some new or OpenAI-compatible models reject optional JSON, reasoning, or
+    // sampling controls. Retry once with the smallest truthful chat payload;
+    // Auto routing may then advance to the next provider if 400 persists.
+    res = await sendCompletion(false, true);
   }
 
   if (!res.ok) {

@@ -533,7 +533,9 @@ describe('agentEngine prompt isolation, output verifier, and byte caps', () => {
     ] as const) {
       const demo = runBuiltinAgent(prompt, lang, 'agent', 'auto', ['google_drive']);
       expect(demo.simulated).toBe(true);
-      expect(demo.content).toMatch(/built-in demo engine|illustrative UI|المحرك التجريبي|واجهة توضيحية/i);
+      expect(demo.content).toMatch(
+        /built-in demo engine|sample data|illustrative UI|المحرك التجريبي|بيانات تجريبية|واجهة توضيحية/i
+      );
     }
   });
 

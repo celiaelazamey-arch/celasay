@@ -463,6 +463,7 @@ export async function POST(req: NextRequest) {
       : [];
     const apiSettings = sanitizeApiSettings(body?.apiSettings);
     const wantsStream = body?.stream === true && mode !== 'battle';
+    const preferAlternativeProvider = body?.preferAlternativeProvider === true;
     const requestedPair: string[] | undefined = Array.isArray(body?.battleModels)
       ? body.battleModels.filter((m: unknown): m is string => typeof m === 'string').slice(0, 2)
       : undefined;
@@ -509,6 +510,7 @@ export async function POST(req: NextRequest) {
         history,
         signal: req.signal,
         modelId,
+        preferAlternativeProvider,
         priorDecisions,
       });
       // النصّ النهائي من دالة العرض نفسها: لا نسخة ثانية تتقادم في الواجهة.
@@ -606,7 +608,7 @@ export async function POST(req: NextRequest) {
                     emittedDelta = true;
                     emitDelta(delta);
                   },
-                  { modelId, history, signal }
+                  { modelId, history, signal, preferAlternativeProvider }
                 );
                 if (streamed) {
                   finishWith(streamed);
@@ -645,6 +647,7 @@ export async function POST(req: NextRequest) {
                   modelId,
                   history,
                   signal,
+                  preferAlternativeProvider,
                   onStep: (s) =>
                     emit('status', {
                       phase: 'tool',
@@ -753,11 +756,13 @@ export async function POST(req: NextRequest) {
                 modelId,
                 history,
                 signal: req.signal,
+                preferAlternativeProvider,
               })
             : await runExternalLLM(prompt, lang, mode, apiSettings, currentFiles, {
                 modelId,
                 history,
                 signal: req.signal,
+                preferAlternativeProvider,
               });
         if (externalResult) {
           // حفظ في الخلفية المنطقية: لا نؤخّر الرد أكثر من مهلة الكاش القصيرة،

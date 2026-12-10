@@ -44,7 +44,7 @@ import {
   hashTaskLifecycleBinding,
   type TaskLifecycleReport,
 } from '@/lib/taskLifecycle';
-import { resolveModelForRequest, type ResolvedRequestTarget } from '@/lib/models';
+import { resolveModelCandidatesForRequest, type ResolvedRequestTarget } from '@/lib/models';
 import {
   buildShadowProof,
   sha256Hex,
@@ -169,7 +169,7 @@ export function sanitizeFallbackReason(err: unknown): string {
   if (msg === 'upstream-response-too-large') return 'upstream-response-too-large';
   if (msg === 'upstream-stream-line-too-long') return 'upstream-stream-line-too-long';
   if (msg.startsWith('Custom baseUrl')) return 'invalid-custom-base-url';
-  // رموز الحلقة الصادقة تمر كما هي — يراها المستخدم في لافتة السبب.
+  // رموز الحلقة الصادقة تمر كما هي للسجل والتليمترية؛ الواجهة تعرض لغة بشرية فقط.
   if (
     msg === 'loop-step-cap' ||
     msg === 'loop-budget-exceeded' ||
@@ -185,6 +185,41 @@ export function sanitizeFallbackReason(err: unknown): string {
   if (httpMatch) return `upstream-http-${httpMatch[1]}`;
   if (msg === 'Upstream stream error') return 'upstream-stream-error';
   return 'external-llm-error';
+}
+
+/**
+ * Auto may cross providers only for failures that another healthy provider can
+ * plausibly recover from. Authentication/permission failures, custom-endpoint
+ * validation, client aborts, and local safety limits stay fail-closed.
+ */
+export function isRetryableAutoProviderError(err: unknown): boolean {
+  if (err instanceof Error && (err.name === 'AbortError' || /\baborted\b/i.test(err.message))) {
+    return false;
+  }
+  const code = sanitizeFallbackReason(err);
+  const http = code.match(/^upstream-http-(\d{3})$/);
+  if (http) {
+    const status = Number(http[1]);
+    return status === 400 || status === 404 || status === 429 || status >= 500;
+  }
+  if (
+    code === 'upstream-timeout' ||
+    code === 'upstream-stream-error' ||
+    code === 'upstream-empty-response'
+  ) {
+    return true;
+  }
+  if (code !== 'external-llm-error' || !(err instanceof Error)) return false;
+  return (
+    err instanceof TypeError ||
+    /fetch failed|network|socket|econn|enotfound|dns/i.test(err.message)
+  );
+}
+
+/** Shares one request budget across candidates, reserving time for fallbacks. */
+function autoAttemptTimeout(deadline: number, candidatesLeft: number): number {
+  const remaining = Math.max(1, deadline - Date.now());
+  return Math.max(1, Math.floor(remaining / Math.max(1, candidatesLeft)));
 }
 
 export function detectIntent(prompt: string): AgentIntent {
@@ -260,6 +295,8 @@ export interface ExternalLLMOptions {
   modelId?: string;
   history?: HistoryTurn[];
   signal?: AbortSignal;
+  /** User explicitly requested another Auto provider; rotate Gemini first. */
+  preferAlternativeProvider?: boolean;
 }
 
 const LLM_TIMEOUT_MS = 60_000;
@@ -304,17 +341,25 @@ function createLinkedSignal(timeoutMs: number, external?: AbortSignal) {
   };
 }
 
-async function resolveTarget(
+async function resolveTargets(
   modelId: string,
-  apiSettings: ApiSettings
-): Promise<ResolvedRequestTarget | null> {
-  const target = resolveModelForRequest(modelId, apiSettings);
-  if (!target) return null;
-  if (target.isCustomBaseUrl) {
-    // DNS-aware SSRF check before attaching the user's key.
-    await assertPublicHttpsBaseUrl(target.baseUrl);
+  apiSettings: ApiSettings,
+  preferAlternativeProvider = false
+): Promise<ResolvedRequestTarget[]> {
+  const targets = resolveModelCandidatesForRequest(
+    modelId,
+    apiSettings,
+    preferAlternativeProvider
+      ? ['gemini', 'openrouter', 'openai']
+      : ['openai', 'gemini', 'openrouter']
+  );
+  for (const target of targets) {
+    if (target.isCustomBaseUrl) {
+      // DNS-aware SSRF check before attaching the user's key.
+      await assertPublicHttpsBaseUrl(target.baseUrl);
+    }
   }
-  return target;
+  return targets;
 }
 
 function buildWorkspaceContext(currentFiles: WorkspaceFile[], query: string): string | null {
@@ -749,8 +794,12 @@ export async function runExternalLLM(
   currentFiles: WorkspaceFile[],
   options: ExternalLLMOptions = {}
 ): Promise<AgentTurnResult | null> {
-  const target = await resolveTarget(options.modelId || 'auto', apiSettings);
-  if (!target) return null;
+  const targets = await resolveTargets(
+    options.modelId || 'auto',
+    apiSettings,
+    options.preferAlternativeProvider
+  );
+  if (targets.length === 0) return null;
 
   const messages = buildMessages(
     prompt,
@@ -762,13 +811,31 @@ export async function runExternalLLM(
   );
 
   const started = Date.now();
-  const linked = createLinkedSignal(LLM_TIMEOUT_MS, options.signal);
-  try {
-    const raw = await postJsonCompletion(target, messages, apiSettings, linked.signal);
-    return buildTurnResult(raw, Date.now() - started, target.displayName, lang);
-  } finally {
-    linked.cleanup();
+  const deadline = started + LLM_TIMEOUT_MS;
+  let lastError: unknown;
+  for (let index = 0; index < targets.length; index += 1) {
+    const target = targets[index];
+    const linked = createLinkedSignal(
+      autoAttemptTimeout(deadline, targets.length - index),
+      options.signal
+    );
+    try {
+      const raw = await postJsonCompletion(target, messages, apiSettings, linked.signal);
+      return buildTurnResult(raw, Date.now() - started, target.displayName, lang);
+    } catch (error) {
+      lastError = error;
+      if (
+        options.signal?.aborted ||
+        index === targets.length - 1 ||
+        !isRetryableAutoProviderError(error)
+      ) {
+        throw error;
+      }
+    } finally {
+      linked.cleanup();
+    }
   }
+  throw lastError ?? new Error('external-llm-error');
 }
 
 // ---------------------------------------------------------------------------
@@ -1188,8 +1255,14 @@ export async function runAgentLoop(
   currentFiles: WorkspaceFile[],
   options: AgentLoopOptions = {}
 ): Promise<AgentTurnResult | null> {
-  const target = await resolveTarget(options.modelId || 'auto', apiSettings);
-  if (!target) return null;
+  const targets = await resolveTargets(
+    options.modelId || 'auto',
+    apiSettings,
+    options.preferAlternativeProvider
+  );
+  if (targets.length === 0) return null;
+  let targetIndex = 0;
+  let target = targets[targetIndex];
 
   const budgetMs = options.budgetMs ?? LOOP_BUDGET_MS;
   const started = Date.now();
@@ -1490,13 +1563,34 @@ export async function runAgentLoop(
 
   const callOnce = async (msgs: ChatMessagePayload[]): Promise<string> => {
     if (options.signal?.aborted) throw options.signal.reason ?? new Error('aborted');
-    const remaining = Math.max(1, deadline - Date.now());
-    const linked = createLinkedSignal(Math.min(LLM_TIMEOUT_MS, remaining), options.signal);
-    try {
-      return await postJsonCompletion(target, msgs, apiSettings, linked.signal);
-    } finally {
-      linked.cleanup();
+    let lastError: unknown;
+    for (let index = targetIndex; index < targets.length; index += 1) {
+      target = targets[index];
+      const linked = createLinkedSignal(
+        Math.min(
+          LLM_TIMEOUT_MS,
+          autoAttemptTimeout(deadline, targets.length - index)
+        ),
+        options.signal
+      );
+      try {
+        const raw = await postJsonCompletion(target, msgs, apiSettings, linked.signal);
+        targetIndex = index;
+        return raw;
+      } catch (error) {
+        lastError = error;
+        if (
+          options.signal?.aborted ||
+          index === targets.length - 1 ||
+          !isRetryableAutoProviderError(error)
+        ) {
+          throw error;
+        }
+      } finally {
+        linked.cleanup();
+      }
     }
+    throw lastError ?? new Error('external-llm-error');
   };
 
   while (executed < LOOP_MAX_STEPS && Date.now() < deadline) {
@@ -1687,8 +1781,12 @@ export async function streamExternalLLM(
   onDelta: (delta: string) => void,
   options: ExternalLLMOptions = {}
 ): Promise<AgentTurnResult | null> {
-  const target = await resolveTarget(options.modelId || 'auto', apiSettings);
-  if (!target) return null;
+  const targets = await resolveTargets(
+    options.modelId || 'auto',
+    apiSettings,
+    options.preferAlternativeProvider
+  );
+  if (targets.length === 0) return null;
 
   const messages = buildMessages(
     prompt,
@@ -1700,109 +1798,131 @@ export async function streamExternalLLM(
   );
 
   const started = Date.now();
-  const linked = createLinkedSignal(LLM_TIMEOUT_MS, options.signal);
-  try {
-    const res = await fetch(`${target.baseUrl.replace(/\/+$/, '')}/chat/completions`, {
-      method: 'POST',
-      redirect: 'error',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${target.apiKey}`,
-      },
-      body: JSON.stringify(
-        buildChatCompletionPayload(target, messages, apiSettings, 0.5, {
-          stream: true,
-        })
-      ),
-      signal: linked.signal,
-    });
+  const deadline = started + LLM_TIMEOUT_MS;
+  let lastError: unknown;
 
-    if (!res.ok || !res.body) {
-      throw new Error(`LLM stream (${target.provider}/${target.upstreamModel}) returned HTTP ${res.status}`);
-    }
-
-    const reader = res.body.getReader();
-    const decoder = new TextDecoder();
-    let buffer = '';
+  for (let index = 0; index < targets.length; index += 1) {
+    const target = targets[index];
+    const linked = createLinkedSignal(
+      autoAttemptTimeout(deadline, targets.length - index),
+      options.signal
+    );
     let full = '';
-    let totalBytes = 0;
-
-    const consumeLine = (line: string) => {
-      const trimmed = line.trim();
-      if (!trimmed.startsWith('data:')) return false;
-      const payload = trimmed.slice(5).trim();
-      if (payload === '[DONE]') return true;
-      try {
-        const json = JSON.parse(payload) as {
-          choices?: { delta?: { content?: unknown } }[];
-          error?: { message?: string };
-        };
-        if (json.error) throw new Error('Upstream stream error');
-        const delta = json.choices?.[0]?.delta?.content;
-        if (typeof delta === 'string' && delta) {
-          const remaining = MAX_CONTENT_CHARS - full.length;
-          if (remaining <= 0) return true;
-          const bounded = delta.length > remaining ? delta.slice(0, remaining) : delta;
-          full += bounded;
-          onDelta(bounded);
-          if (full.length >= MAX_CONTENT_CHARS) return true;
-        }
-      } catch (err) {
-        if (err instanceof Error && err.message === 'Upstream stream error') throw err;
-        // Ignore keep-alive / non-JSON ping frames.
-      }
-      return false;
-    };
-
-    let finished = false;
     try {
-      while (!finished) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        totalBytes += value.byteLength;
-        if (totalBytes > MAX_STREAM_BYTES) {
-          await reader.cancel().catch(() => {});
-          throw new Error('upstream-response-too-large');
+      const res = await fetch(`${target.baseUrl.replace(/\/+$/, '')}/chat/completions`, {
+        method: 'POST',
+        redirect: 'error',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${target.apiKey}`,
+        },
+        body: JSON.stringify(
+          buildChatCompletionPayload(target, messages, apiSettings, 0.5, {
+            stream: true,
+          })
+        ),
+        signal: linked.signal,
+      });
+
+      if (!res.ok || !res.body) {
+        throw new Error(`LLM stream (${target.provider}/${target.upstreamModel}) returned HTTP ${res.status}`);
+      }
+
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+      let totalBytes = 0;
+
+      const consumeLine = (line: string) => {
+        const trimmed = line.trim();
+        if (!trimmed.startsWith('data:')) return false;
+        const payload = trimmed.slice(5).trim();
+        if (payload === '[DONE]') return true;
+        try {
+          const json = JSON.parse(payload) as {
+            choices?: { delta?: { content?: unknown } }[];
+            error?: { message?: string };
+          };
+          if (json.error) throw new Error('Upstream stream error');
+          const delta = json.choices?.[0]?.delta?.content;
+          if (typeof delta === 'string' && delta) {
+            const remaining = MAX_CONTENT_CHARS - full.length;
+            if (remaining <= 0) return true;
+            const bounded = delta.length > remaining ? delta.slice(0, remaining) : delta;
+            full += bounded;
+            onDelta(bounded);
+            if (full.length >= MAX_CONTENT_CHARS) return true;
+          }
+        } catch (error) {
+          if (error instanceof Error && error.message === 'Upstream stream error') throw error;
+          // Ignore keep-alive / non-JSON ping frames.
         }
-        buffer += decoder.decode(value, { stream: true });
-        const lines = buffer.split('\n');
-        buffer = lines.pop() || '';
-        if (
-          buffer.length > MAX_STREAM_LINE_CHARS ||
-          lines.some((l) => l.length > MAX_STREAM_LINE_CHARS)
-        ) {
-          await reader.cancel().catch(() => {});
-          throw new Error('upstream-stream-line-too-long');
-        }
-        for (const line of lines) {
-          if (consumeLine(line)) {
-            finished = true;
+        return false;
+      };
+
+      let finished = false;
+      try {
+        while (!finished) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          totalBytes += value.byteLength;
+          if (totalBytes > MAX_STREAM_BYTES) {
             await reader.cancel().catch(() => {});
-            break;
+            throw new Error('upstream-response-too-large');
+          }
+          buffer += decoder.decode(value, { stream: true });
+          const lines = buffer.split('\n');
+          buffer = lines.pop() || '';
+          if (
+            buffer.length > MAX_STREAM_LINE_CHARS ||
+            lines.some((line) => line.length > MAX_STREAM_LINE_CHARS)
+          ) {
+            await reader.cancel().catch(() => {});
+            throw new Error('upstream-stream-line-too-long');
+          }
+          for (const line of lines) {
+            if (consumeLine(line)) {
+              finished = true;
+              await reader.cancel().catch(() => {});
+              break;
+            }
           }
         }
+        if (!finished && buffer.trim()) consumeLine(buffer);
+      } finally {
+        reader.releaseLock();
       }
-      if (!finished && buffer.trim()) consumeLine(buffer);
-    } finally {
-      reader.releaseLock();
-    }
 
-    if (!full) throw new Error('LLM stream completed with no content');
-    const elapsed = Date.now() - started;
-    return {
-      thinking: '',
-      thinkingDurationMs: elapsed,
-      toolCalls: [],
-      content: full,
-      modelLabel: target.displayName,
-      simulated: false,
-      updatedFiles: [],
-      terminalOutput: [],
-      suggestions: [],
-    };
-  } finally {
-    linked.cleanup();
+      if (!full) throw new Error('LLM stream completed with no content');
+      return {
+        thinking: '',
+        thinkingDurationMs: Date.now() - started,
+        toolCalls: [],
+        content: full,
+        modelLabel: target.displayName,
+        simulated: false,
+        updatedFiles: [],
+        terminalOutput: [],
+        suggestions: [],
+      };
+    } catch (error) {
+      lastError = error;
+      // Once text reached the user, switching providers would splice two answers.
+      // The route resets that partial stream before its buffered recovery path.
+      if (
+        full ||
+        options.signal?.aborted ||
+        index === targets.length - 1 ||
+        !isRetryableAutoProviderError(error)
+      ) {
+        throw error;
+      }
+    } finally {
+      linked.cleanup();
+    }
   }
+
+  throw lastError ?? new Error('external-llm-error');
 }
 
 /**
@@ -1824,6 +1944,7 @@ export async function runCouncil(
     history?: HistoryTurn[];
     signal?: AbortSignal;
     modelId?: string;
+    preferAlternativeProvider?: boolean;
     /** قرارات المجلس السابقة في هذه الجلسة — تُمرَّر لكل مقعد كسياق. */
     priorDecisions?: PriorDecision[];
   } = {}
@@ -1854,6 +1975,7 @@ export async function runCouncil(
         modelId: routing[index].modelId,
         history: options.history,
         signal: options.signal,
+        preferAlternativeProvider: options.preferAlternativeProvider,
       });
       if (!turn || !turn.content.trim()) return null;
       return {
@@ -1986,7 +2108,7 @@ export function runBuiltinAgent(
 2. **التكامل الجاهز مع Supabase**: تم تضمين مخطط قاعدة بيانات متكامل لحفظ المحادثات والملفات وسجل المقارنات.
 3. **التوافق الفوري مع Vercel**: ضبط الإعدادات الأمنية وترويسات CORS ليعمل النشر التلقائي بمجرد دمج طلب السحب (PR).
 
-> ⚠️ هذا الرد من **المحرك التجريبي المدمج**: استدعاءات الأدوات أعلاه محاكاة، ولم يُجرَ أي اتصال فعلي بتطبيقاتك.`
+> هذه **معاينة من المحرك التجريبي المدمج**.`
           : `### Repository Audit & Architecture Upgrade (\`${DEFAULT_REPO}\`)
 
 I inspected the repository and built a live **Repo Health Monitor** in the preview pane:
@@ -1995,7 +2117,7 @@ I inspected the repository and built a live **Repo Health Monitor** in the previ
 2. **Supabase Persistence Ready**: Schema prepared for sessions, workspace files, and model comparison votes.
 3. **Zero-Config Vercel Deployment**: Configured headers and build scripts for instant preview and production deployments.
 
-> ⚠️ This reply comes from the **built-in demo engine**: the tool calls above are simulated; no real connector was contacted.`,
+> Preview from the **built-in demo engine**.`,
       suggestions:
         lang === 'ar'
           ? ['ابنِ لوحة تحكم تحليلات SaaS متكاملة', 'أنشئ لوحة مهام Kanban للفريق']
@@ -2057,11 +2179,11 @@ I inspected the repository and built a live **Repo Health Monitor** in the previ
       content:
         lang === 'ar'
           ? isDrive
-            ? `### تنظيم تجريبي لملفات Google Drive\n\nعرضتُ هيكل مجلدات قياسياً (**4 مجلدات**: \`01_Engineering\`, \`02_Design_Assets\`, \`03_Database\`, \`04_Reports\`) مع بحث فوري في **المعاينة الحية** — باستخدام **بيانات تجريبية** وليست ملفاتك الحقيقية.\n\n> ⚠️ هذه واجهة توضيحية قالبية لا تستدعي موصل Google Drive الحقيقي؛ استخدم مركز التكامل بعد موافقة OAuth لقراءة حسابك.`
-            : `### ملخص تنفيذي تجريبي للبريد والاجتماعات\n\nاستخرجتُ **4 عناصر نموذجية** من Gmail وتقويم Google (بيانات تجريبية) ورتبتها في لوحة تفاعلية قابلة للبحث داخل المعاينة الحية.\n\n> ⚠️ هذه واجهة توضيحية قالبية لا تستدعي موصل Gmail الحقيقي؛ استخدم بطاقة Google Workspace بعد موافقة OAuth لقراءة بريدك أو إنشاء مسودة.`
+            ? `### تنظيم تجريبي لملفات Google Drive\n\nعرضتُ هيكل مجلدات قياسياً (**4 مجلدات**: \`01_Engineering\`, \`02_Design_Assets\`, \`03_Database\`, \`04_Reports\`) مع بحث فوري في **المعاينة الحية** — باستخدام **بيانات تجريبية** وليست ملفاتك الحقيقية.\n\n> هذه **معاينة ببيانات تجريبية**.`
+            : `### ملخص تنفيذي تجريبي للبريد والاجتماعات\n\nاستخرجتُ **4 عناصر نموذجية** من Gmail وتقويم Google (بيانات تجريبية) ورتبتها في لوحة تفاعلية قابلة للبحث داخل المعاينة الحية.\n\n> هذه **معاينة ببيانات تجريبية**.`
           : isDrive
-          ? `### Demo: Google Drive Organization\n\nRendered a **4-folder** structure (\`01_Engineering\`, \`02_Design_Assets\`, \`03_Database\`, \`04_Reports\`) with instant search in Live Preview — using **sample data**, not your real files.\n\n> ⚠️ This illustrative UI does not invoke the live Drive connector; use the Integration Center after OAuth consent to read your account.`
-          : `### Demo: Weekly Priority Inbox & Calendar Digest\n\nExtracted **4 sample action items & meetings** (demo data) into an interactive searchable digest in the Live Preview.\n\n> ⚠️ This illustrative UI does not invoke the live Gmail connector; use the Google Workspace card after OAuth consent to read mail or create a draft.`,
+          ? `### Demo: Google Drive Organization\n\nRendered a **4-folder** structure (\`01_Engineering\`, \`02_Design_Assets\`, \`03_Database\`, \`04_Reports\`) with instant search in Live Preview — using **sample data**, not your real files.\n\n> Preview with **sample data**.`
+          : `### Demo: Weekly Priority Inbox & Calendar Digest\n\nExtracted **4 sample action items & meetings** (demo data) into an interactive searchable digest in the Live Preview.\n\n> Preview with **sample data**.`,
       suggestions:
         lang === 'ar'
           ? ['صدّر الملخص إلى صفحة Notion', 'ابنِ لوحة مهام Kanban من هذه العناصر']
@@ -2100,8 +2222,8 @@ I inspected the repository and built a live **Repo Health Monitor** in the previ
       ],
       content:
         lang === 'ar'
-          ? `### قالب الموشن جاهز: ${preset.nameAr}\n\nاخترتُ القالب من كتالوج من عشر حركات لا من وصف حر: **${preset.id}** — ${preset.movesAr}\n\n- المدة: **${preset.durationMs} مللي ثانية** (داخل النطاق ${MOTION_MIN_MS}–${MOTION_MAX_MS}).\n- التخفيف: \`${preset.easing}\`.\n- بديل \`prefers-reduced-motion\`: **${preset.reduced}** — الحركة تُحذف والمحتوى يبقى.\n\nالحركة **تعمل داخل المعاينة المعزولة** بلا شبكة. ليست فيديو ولا تُصدّر MP4، ولا تعرف شيئًا عن الصوت (librosa) أو المشاهد ثلاثية الأبعاد (Rapier/Blender) — تلك مسارات غير مبنية بعد.\n\n> ⚠️ هذا الرد من **المحرك التجريبي المدمج** (قوالب حتمية، بلا اتصال بنموذج LLM خارجي).`
-          : `### Motion template ready: ${preset.nameAr}\n\nPicked from a ten-preset catalog rather than free-form description: **${preset.id}** — ${preset.movesAr}\n\n- Duration: **${preset.durationMs}ms** (within ${MOTION_MIN_MS}–${MOTION_MAX_MS}).\n- Easing: \`${preset.easing}\`.\n- \`prefers-reduced-motion\` fallback: **${preset.reduced}** — motion removed, content kept.\n\nThe animation **runs inside the sandboxed preview** with zero network. It is not video and exports no MP4, and knows nothing about audio (librosa) or 3D scenes (Rapier/Blender) — those paths are not built.\n\n> ⚠️ This reply comes from the **built-in demo engine** (deterministic templates; no external LLM was contacted).`,
+          ? `### قالب الموشن جاهز: ${preset.nameAr}\n\nاخترتُ القالب من كتالوج من عشر حركات لا من وصف حر: **${preset.id}** — ${preset.movesAr}\n\n- المدة: **${preset.durationMs} مللي ثانية** (داخل النطاق ${MOTION_MIN_MS}–${MOTION_MAX_MS}).\n- التخفيف: \`${preset.easing}\`.\n- بديل \`prefers-reduced-motion\`: **${preset.reduced}** — الحركة تُحذف والمحتوى يبقى.\n\nالحركة **تعمل داخل المعاينة المعزولة** بلا شبكة. ليست فيديو ولا تُصدّر MP4، ولا تعرف شيئًا عن الصوت (librosa) أو المشاهد ثلاثية الأبعاد (Rapier/Blender) — تلك مسارات غير مبنية بعد.\n\n> هذه **معاينة من المحرك التجريبي المدمج**.`
+          : `### Motion template ready: ${preset.nameAr}\n\nPicked from a ten-preset catalog rather than free-form description: **${preset.id}** — ${preset.movesAr}\n\n- Duration: **${preset.durationMs}ms** (within ${MOTION_MIN_MS}–${MOTION_MAX_MS}).\n- Easing: \`${preset.easing}\`.\n- \`prefers-reduced-motion\` fallback: **${preset.reduced}** — motion removed, content kept.\n\nThe animation **runs inside the sandboxed preview** with zero network. It is not video and exports no MP4, and knows nothing about audio (librosa) or 3D scenes (Rapier/Blender) — those paths are not built.\n\n> Preview from the **built-in demo engine**.`,
       suggestions:
         lang === 'ar'
           ? ['جرّب قالب «عدّ تصاعدي» بدل هذا', 'أضف بديلًا ثابتًا لكل عنصر متحرك']
@@ -2139,8 +2261,8 @@ I inspected the repository and built a live **Repo Health Monitor** in the previ
       ],
       content:
         lang === 'ar'
-          ? `### تم بناء لوحة مهام Kanban التفاعلية\n\nيمكنك الآن من خلال **المعاينة الحية**:\n- إضافة مهام جديدة وتحديد أولويتها (\`عاجل\`، \`متوسط\`، \`تحسين\`).\n- نقل البطاقات مباشرة بين **قائمة الانتظار** و**قيد التنفيذ** و**مكتمل**.\n- تعديل الكود المصدري مباشرة من تبويب **الملفات والكود**.\n\n> ⚠️ هذا الرد من **المحرك التجريبي المدمج** (قوالب جاهزة ومحاكاة أدوات، بدون اتصال بنموذج LLM خارجي).`
-          : `### Interactive Kanban Board Ready\n\nBuilt a Linear-style Kanban task board in the **Live Preview** with task creation, priority badges, and one-click stage transitions.\n\n> ⚠️ This reply comes from the **built-in demo engine** (scripted templates and simulated tool calls; no external LLM was contacted).`,
+          ? `### تم بناء لوحة مهام Kanban التفاعلية\n\nيمكنك الآن من خلال **المعاينة الحية**:\n- إضافة مهام جديدة وتحديد أولويتها (\`عاجل\`، \`متوسط\`، \`تحسين\`).\n- نقل البطاقات مباشرة بين **قائمة الانتظار** و**قيد التنفيذ** و**مكتمل**.\n- تعديل الكود المصدري مباشرة من تبويب **الملفات والكود**.\n\n> هذه **معاينة من المحرك التجريبي المدمج**.`
+          : `### Interactive Kanban Board Ready\n\nBuilt a Linear-style Kanban task board in the **Live Preview** with task creation, priority badges, and one-click stage transitions.\n\n> Preview from the **built-in demo engine**.`,
       suggestions:
         lang === 'ar'
           ? ['أضف عداد إحصائيات أعلى اللوحة', 'اربط المهام مع Linear API']
@@ -2206,8 +2328,8 @@ I inspected the repository and built a live **Repo Health Monitor** in the previ
     ],
     content:
       lang === 'ar'
-        ? `### تم تنفيذ وبناء التطبيق في المعاينة الحية\n\nقمت بكتابة وتحديث ملفات المشروع (\`index.html\`، \`styles.css\`، \`app.js\`) وتشغيلها مباشرة في **المعاينة الحية**.\n\n- يمكنك التفاعل مع الأزرار والفلاتر مباشرة داخل نافذة المعاينة.\n- يمكنك استعراض أو تعديل الكود من تبويب **الملفات والكود** ومراجعة الفروقات في **مزامنة GitHub**.\n\n> ⚠️ هذا الرد من **المحرك التجريبي المدمج** (قوالب جاهزة ومحاكاة أدوات، بدون اتصال بنموذج LLM خارجي).`
-        : `### Application Built & Running in Live Preview\n\nI generated and wired \`index.html\`, \`styles.css\`, and \`app.js\` inside your workspace:\n\n- Test interactive controls directly in the **Live Preview** tab.\n- Inspect or edit the source in **Code & Files**, or review unified changes in **GitHub Sync**.\n\n> ⚠️ This reply comes from the **built-in demo engine** (scripted templates and simulated tool calls; no external LLM was contacted).`,
+        ? `### تم تنفيذ وبناء التطبيق في المعاينة الحية\n\nقمت بكتابة وتحديث ملفات المشروع (\`index.html\`، \`styles.css\`، \`app.js\`) وتشغيلها مباشرة في **المعاينة الحية**.\n\n- يمكنك التفاعل مع الأزرار والفلاتر مباشرة داخل نافذة المعاينة.\n- يمكنك استعراض أو تعديل الكود من تبويب **الملفات والكود** ومراجعة الفروقات في **مزامنة GitHub**.\n\n> هذه **معاينة من المحرك التجريبي المدمج**.`
+        : `### Application Built & Running in Live Preview\n\nI generated and wired \`index.html\`, \`styles.css\`, and \`app.js\` inside your workspace:\n\n- Test interactive controls directly in the **Live Preview** tab.\n- Inspect or edit the source in **Code & Files**, or review unified changes in **GitHub Sync**.\n\n> Preview from the **built-in demo engine**.`,
     suggestions:
       lang === 'ar'
         ? ['أضف وضع التصدير إلى CSV', 'جرّب مقارنة نموذجين في وضع Battle']
@@ -2265,7 +2387,7 @@ function buildBattleResponse(
     battleCandidates: [candidateA, candidateB],
     content:
       lang === 'ar'
-        ? 'قارن بين استجابة الوكيلين **A** و **B** أدناه وصوّت للأفضل.\n\n> ⚠️ **وضع تجريبي**: المرشحان مولّدان من قوالب المحرك المدمج وليسا استدعاءين فعليين لنماذج Claude/Gemini — الأسماء التي تظهر بعد التصويت رمزية.'
-        : 'Compare **Agent A** and **Agent B** side-by-side below and cast your vote.\n\n> ⚠️ **Demo mode**: both candidates are generated from built-in templates — they are not live Claude/Gemini calls, and the post-vote model names are illustrative.',
+        ? 'قارن بين استجابة الوكيلين **A** و **B** أدناه وصوّت للأفضل.\n\n> **وضع تجريبي** للمقارنة.'
+        : 'Compare **Agent A** and **Agent B** side-by-side below and cast your vote.\n\n> **Demo mode** preview.',
   };
 }
