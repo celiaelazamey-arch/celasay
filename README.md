@@ -206,7 +206,7 @@ npm run build        # بناء إنتاجي (Next 16 Turbopack)
 npm run start        # تشغيل البناء الإنتاجي
 npm run lint         # ESLint 10 flat config + قواعد React 19
 npm run typecheck    # tsc --noEmit (TypeScript 6.0)
-npm test             # Vitest 5.1 — 1797 حالة منفَّذة؛ 1625 اختباراً في 143 ملفاً مُعلناً في الشجرة
+npm test             # Vitest 5.1 — 1804 حالة منفَّذة؛ 1631 اختباراً في 144 ملفاً مُعلناً في الشجرة
                      # تشمل PGlite لترحيلات Postgres والـ RPC الذرية؛ `.each` يُعدّ كل حالة على حدة
                      # الرقمان ليسا تناقضاً: الثاني عدد التصريحات الثابتة في الشجرة
                      # (`it(`/`test(` بلا حلقات) ويقرأه tools/readinessScore.mjs،
