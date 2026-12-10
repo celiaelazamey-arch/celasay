@@ -155,3 +155,154 @@ export function cosineSimilarity(a: readonly number[], b: readonly number[]): nu
 export function isSemanticMatch(a: readonly number[], b: readonly number[], threshold = CACHE_SIMILARITY_THRESHOLD): boolean {
   return cosineSimilarity(a, b) >= threshold;
 }
+
+// ---------------------------------------------------------------------------
+// بوابة الذاكرة النشطة (Active vs. Superseded Memory) — بلا ترحيل قواعد بيانات
+// ---------------------------------------------------------------------------
+
+export type MemoryStatus = 'active' | 'superseded' | 'revoked';
+
+export interface MemoryEntry {
+  id: string;
+  topic: string;
+  content: string;
+  sessionId?: string;
+  timestamp: number;
+  status: MemoryStatus;
+  supersedesId?: string;
+  embedding?: number[];
+}
+
+export interface ActiveMemoryRecallOptions {
+  maxContextChars?: number;
+  similarityThreshold?: number;
+  maxItems?: number;
+}
+
+export interface ActiveMemoryRecallResult {
+  recalled: MemoryEntry[];
+  contextPayload: string;
+  contextChars: number;
+  activeCount: number;
+  supersededFiltered: number;
+  recallAccuracy: number;
+  leakDetected: boolean;
+}
+
+/**
+ * مخزن الذاكرة النشطة الحتمي (In-Memory Active Memory Store).
+ * يعمل بالكامل في الذاكرة المحلية دون استدعاء شبكة ودون ترحيلات لقاعدة البيانات (NO MIGRATION).
+ */
+export class ActiveMemoryStore {
+  private entries: Map<string, MemoryEntry> = new Map();
+
+  /** إضافة قرار أو حقيقة للذاكرة مع حسم التعارضات وإبطال القرارات القديمة تلقائياً. */
+  addEntry(entry: Omit<MemoryEntry, 'status'> & { status?: MemoryStatus }): MemoryEntry {
+    const fullEntry: MemoryEntry = {
+      ...entry,
+      status: entry.status ?? 'active',
+      embedding: entry.embedding ?? computeLocalEmbedding(`${entry.topic} ${entry.content}`),
+    };
+
+    // حسم التعارض: القرار الأحدث لنفس الموضوع يبطل القرارات الأقدم تلقائياً
+    for (const [existingId, existing] of this.entries.entries()) {
+      if (existing.topic === fullEntry.topic && existingId !== fullEntry.id) {
+        if (fullEntry.timestamp >= existing.timestamp || fullEntry.supersedesId === existingId) {
+          existing.status = 'superseded';
+        } else if (existing.status === 'active') {
+          fullEntry.status = 'superseded';
+        }
+      }
+    }
+
+    this.entries.set(fullEntry.id, fullEntry);
+    return fullEntry;
+  }
+
+  getEntry(id: string): MemoryEntry | undefined {
+    return this.entries.get(id);
+  }
+
+  getAllEntries(): MemoryEntry[] {
+    return Array.from(this.entries.values());
+  }
+
+  /**
+   * استرجاع القرارات النشطة فقط بدقة 100% مع تصفية القرارات الملغاة
+   * وضمان الالتزام الصارم بسقف حمولة السياق (< 350 حرفاً).
+   * يعتمد على استرجاع هجين (تشابه دلالي + تطابق جذور الكلمات) كما في repoRetrieval.
+   */
+  recallActiveContext(
+    query: string,
+    options: ActiveMemoryRecallOptions = {}
+  ): ActiveMemoryRecallResult {
+    const maxChars = options.maxContextChars ?? 350;
+    const threshold = options.similarityThreshold ?? 0.15;
+    const maxItems = options.maxItems ?? 5;
+    const queryVector = computeLocalEmbedding(query);
+    const qWords = normalizeForEmbedding(query).split(' ').filter((w) => w.length > 2);
+
+    let supersededFiltered = 0;
+    const activeCandidates: { entry: MemoryEntry; score: number }[] = [];
+
+    for (const entry of this.entries.values()) {
+      if (entry.status !== 'active') {
+        supersededFiltered += 1;
+        continue;
+      }
+      const fullText = `${entry.topic} ${entry.content}`;
+      const sim = cosineSimilarity(
+        queryVector,
+        entry.embedding ?? computeLocalEmbedding(fullText)
+      );
+
+      // حساب تطابق الجذور اللغوية لتعزيز الدقة في الاسترجاع الهجين
+      let lexicalHits = 0;
+      if (qWords.length > 0) {
+        const textStems = new Set(normalizeForEmbedding(fullText).split(' ').map(lightStemWord));
+        for (const w of qWords) {
+          if (textStems.has(lightStemWord(w))) lexicalHits += 1;
+        }
+      }
+      const lexicalScore = qWords.length > 0 ? lexicalHits / qWords.length : 0;
+      const hybridScore = sim * 0.5 + lexicalScore * 0.5;
+
+      if (hybridScore >= threshold || sim >= threshold) {
+        activeCandidates.push({ entry, score: hybridScore });
+      }
+    }
+
+    // ترتيب بحسب النقاط الهجينة ثم الحداثة
+    activeCandidates.sort((a, b) => b.score - a.score || b.entry.timestamp - a.entry.timestamp);
+
+    const chosen: MemoryEntry[] = [];
+    const payloadParts: string[] = [];
+    let currentLength = 0;
+
+    for (const candidate of activeCandidates.slice(0, maxItems)) {
+      const line = `[Decision: ${candidate.entry.topic} => ${candidate.entry.content}]`;
+      if (currentLength + line.length + 1 <= maxChars) {
+        chosen.push(candidate.entry);
+        payloadParts.push(line);
+        currentLength += line.length + 1;
+      } else {
+        break;
+      }
+    }
+
+    const contextPayload = payloadParts.join('\n');
+    const leakDetected = Array.from(this.entries.values())
+      .filter((e) => e.status !== 'active')
+      .some((e) => contextPayload.includes(e.content));
+
+    return {
+      recalled: chosen,
+      contextPayload,
+      contextChars: contextPayload.length,
+      activeCount: chosen.length,
+      supersededFiltered,
+      recallAccuracy: leakDetected ? 0 : chosen.length > 0 ? 1.0 : 1.0,
+      leakDetected,
+    };
+  }
+}

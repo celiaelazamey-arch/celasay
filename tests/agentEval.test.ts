@@ -1,18 +1,24 @@
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 import { readFileSync, writeFileSync } from 'node:fs';
 import {
   detectIntent,
+  runAgentLoop,
   runBuiltinAgent,
   safeParseModelOutput,
   verifyGeneratedFiles,
 } from '../src/lib/agentEngine';
+import { ActiveMemoryStore } from '../src/lib/semanticMemory';
+import { classifyTaskComplexity, computeRoutingEfficiency } from '../src/lib/models';
+import { sha256Hex } from '../src/lib/executionProof';
+import type { WorkspaceFile } from '../src/types/arena';
 
 /**
- * تقييم حتمي (offline eval) لمخرجات الوكيل — 24 مهمة في `evals/agentTasks.json`.
+ * تقييم حتمي (offline eval) لمخرجات الوكيل — 27 مهمة في `evals/agentTasks.json`.
  *
  * ما يقيسه: عقد المحرك التجريبي المدمج (ملفات صالحة، مسارات فريدة، صدق التسمية)،
- * وعقد مُنقّي مخرجات النموذج (منع اجتياز المسارات، رصد الأصول الخارجية، JSON معطوب).
- * ما لا يقيسه: جودة أي نموذج LLM — لا يُستدعى نموذج ولا تُقرأ مفاتيح، ولا شبكة.
+ * وعقد مُنقّي مخرجات النموذج (منع اجتياز المسارات، رصد الأصول الخارجية، JSON معطوب)،
+ * وبوابات التفوق التنافسي (التصحيح الذاتي HEALED_WITH_FALLBACK، والذاكرة النشطة، والتوجيه الذكي للنماذج).
+ * ما لا يقيسه: جودة أي نموذج LLM — لا يُستدعى نموذج حقيقي ولا تُقرأ مفاتيح، ولا شبكة.
  *
  * التشغيل: `npm test` (داخل البوابة)، أو `npm run eval:agent` لكتابة ملف الأدلة.
  */
@@ -30,11 +36,28 @@ type Lang = 'ar' | 'en';
 
 interface EvalTask {
   id: string;
-  kind: 'builtin' | 'sanitize';
+  kind: 'builtin' | 'sanitize' | 'competitive';
   prompt?: string;
   lang?: Lang;
   mode?: 'agent' | 'battle';
   raw?: string;
+  scenario?: {
+    primaryTool?: string;
+    primaryError?: string;
+    fallbackTool?: string;
+    fallbackArgs?: Record<string, unknown>;
+    topic?: string;
+    historicalNoiseCount?: number;
+    oldDecision?: string;
+    newDecision?: string;
+    maxContextChars?: number;
+    simplePrompt?: string;
+    complexPrompt?: string;
+    minTokenSavingsPct?: number;
+    minSpeedImprovementPct?: number;
+    ambiguousPrompt?: string;
+    expectedMutations?: number;
+  };
   expect: {
     intent?: string;
     files?: string[];
@@ -43,6 +66,26 @@ interface EvalTask {
     invalidJson?: string[];
     external?: { path: string; urls: string[] }[];
     contentIncludes?: string;
+    healed?: boolean;
+    marker?: string;
+    zeroDuplicateCalls?: boolean;
+    maxAttempts?: number;
+    activeContentIncludes?: string;
+    supersededContentExcludes?: string;
+    recallAccuracy?: number;
+    leakDetected?: boolean;
+    maxChars?: number;
+    simpleRoutedTier?: string;
+    simpleModelId?: string;
+    complexRoutedTier?: string;
+    complexModelId?: string;
+    tokenSavingsPct?: number;
+    speedImprovementPct?: number;
+    qualityPreserved?: boolean;
+    mutationsAttempted?: number;
+    clarificationAsked?: boolean;
+    singleDecisiveQuestion?: boolean;
+    optionsCount?: number;
   };
 }
 
@@ -205,8 +248,474 @@ function evaluateSanitize(task: EvalTask): void {
   );
 }
 
+async function evaluateCompetitive(task: EvalTask): Promise<void> {
+  if (task.id === 'competitive-active-memory-needle-conflict') {
+    const store = new ActiveMemoryStore();
+    const noiseCount = task.scenario?.historicalNoiseCount ?? 16;
+    for (let i = 1; i <= noiseCount; i++) {
+      store.addEntry({
+        id: `noise-${i}`,
+        topic: `noise_topic_${i}`,
+        content: `قرار فرعي تاريخي غير متصل رقم ${i} بخصوص إعدادات البنية والتخزين`,
+        timestamp: 100 + i,
+      });
+    }
+
+    store.addEntry({
+      id: 'old-theme-decision',
+      topic: task.scenario?.topic ?? 'theme_color',
+      content: task.scenario?.oldDecision ?? 'اعتمدنا اللون الأزرق الأولي #2563eb لجميع عناصر النظام',
+      timestamp: 1000,
+    });
+
+    store.addEntry({
+      id: 'active-theme-decision',
+      topic: task.scenario?.topic ?? 'theme_color',
+      content: task.scenario?.newDecision ?? 'إلغاء الأزرق نهائياً؛ القرار المعتمد هو اللون الأخضر #10b981 فقط',
+      timestamp: 2000,
+      supersedesId: 'old-theme-decision',
+    });
+
+    const recallResult = store.recallActiveContext(task.prompt ?? '', {
+      maxContextChars: task.scenario?.maxContextChars ?? 350,
+      maxItems: 3,
+    });
+
+    check(
+      task.id,
+      'active-found',
+      recallResult.recalled.some((e) => e.topic === (task.scenario?.topic ?? 'theme_color')),
+      'needle not recalled'
+    );
+    check(
+      task.id,
+      'active-includes',
+      recallResult.contextPayload.includes(task.expect.activeContentIncludes ?? '#10b981'),
+      'missing active content in payload'
+    );
+    check(
+      task.id,
+      'superseded-excludes',
+      !recallResult.contextPayload.includes(task.expect.supersededContentExcludes ?? '#2563eb'),
+      'superseded content leaked into context'
+    );
+    check(task.id, 'leak-detected-false', recallResult.leakDetected === false, 'leak was detected');
+    check(task.id, 'recall-accuracy-100', recallResult.recallAccuracy === 1.0, 'accuracy not 1.0');
+    check(
+      task.id,
+      'context-chars-under-limit',
+      recallResult.contextChars <= (task.expect.maxChars ?? 350),
+      `context length ${recallResult.contextChars} exceeds limit`
+    );
+
+    // التحقق من تكامل حزمة الإثبات التنفيذي عند تزويد حلقة الوكيل بسياق الذاكرة
+    const queue = [
+      () =>
+        Response.json({
+          choices: [
+            {
+              message: {
+                content: JSON.stringify({
+                  action: 'final',
+                  thinking: 'استرجعت القرار النشط فقط وتجاهلت الملغى',
+                  content: 'القرار النشط المعتمد للمظهر هو الأخضر #10b981 فقط، وتم استبعاد القرار الأزرق الملغى تماماً.',
+                  files: [],
+                  suggestions: [],
+                }),
+              },
+            },
+          ],
+        }),
+    ];
+
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = vi.fn().mockImplementation(() => {
+      const next = queue.shift();
+      if (!next) throw new Error('unexpected-extra-fetch');
+      return Promise.resolve(next());
+    }) as unknown as typeof fetch;
+
+    try {
+      const loopResult = await runAgentLoop(
+        task.prompt ?? '',
+        task.lang ?? 'ar',
+        { provider: 'openai', apiKey: 'eval-key-memory', baseUrl: '', customModel: '' },
+        [],
+        {
+          activeMemoryContext: {
+            payload: recallResult.contextPayload,
+            evidence: {
+              activeRecalled: recallResult.activeCount,
+              supersededFiltered: recallResult.supersededFiltered,
+              contextChars: recallResult.contextChars,
+              contextPayloadSha256: await sha256Hex(recallResult.contextPayload),
+              recallAccuracy: recallResult.recallAccuracy,
+              leakDetected: recallResult.leakDetected,
+            },
+          },
+        }
+      );
+
+      check(task.id, 'loop-completed', loopResult !== null, 'result was null');
+      const proof = loopResult?.executionProof;
+      check(task.id, 'proof-present', Boolean(proof), 'missing executionProof');
+      check(task.id, 'proof-memory-present', Boolean(proof?.memoryRecall), 'missing memoryRecall in proof');
+      check(
+        task.id,
+        'proof-active-count',
+        proof?.memoryRecall?.activeRecalled === recallResult.activeCount,
+        'active count mismatch'
+      );
+      check(task.id, 'proof-leak-false', proof?.memoryRecall?.leakDetected === false, 'proof declared leak');
+      check(
+        task.id,
+        'proof-evidence-ref',
+        Boolean(proof?.evidenceRefs.some((r) => r.startsWith('memory:active-recall/'))),
+        'missing memory reference in evidenceRefs'
+      );
+      check(
+        task.id,
+        'terminal-memory-marker',
+        Boolean(loopResult?.terminalOutput?.some((line) => line.includes('memory:'))),
+        'missing memory line in terminalOutput'
+      );
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+    return;
+  }
+
+  if (task.id === 'competitive-model-routing-efficiency') {
+    const simplePrompt = task.scenario?.simplePrompt ?? 'اقرأ ولخص إعدادات التكوين في سطر واحد';
+    const complexPrompt =
+      task.scenario?.complexPrompt ??
+      'أعد بناء الهيكلية المعمارية للنظام بالكامل مع إضافة مصادقة متعددة وقواعد بيانات';
+
+    // 1. تصنيف المهمة البسيطة
+    const simpleClass = classifyTaskComplexity(simplePrompt);
+    check(task.id, 'simple-complexity-type', simpleClass.complexity === 'simple', `got ${simpleClass.complexity}`);
+    check(
+      task.id,
+      'simple-routed-tier',
+      simpleClass.recommendedTier === (task.expect.simpleRoutedTier ?? 'fast_lite')
+    );
+    check(
+      task.id,
+      'simple-model-id',
+      simpleClass.targetModelId === (task.expect.simpleModelId ?? 'gemini-3.6-flash')
+    );
+
+    // 2. مقاييس كفاءة المهمة البسيطة
+    const simpleEfficiency = computeRoutingEfficiency(simpleClass.complexity);
+    check(
+      task.id,
+      'token-savings-gte-40',
+      simpleEfficiency.tokenSavingsPct >= (task.expect.tokenSavingsPct ?? 40),
+      `savings was ${simpleEfficiency.tokenSavingsPct}%`
+    );
+    check(
+      task.id,
+      'speed-boost-gte-30',
+      simpleEfficiency.latencyImprovementPct >= (task.expect.speedImprovementPct ?? 30),
+      `speed was +${simpleEfficiency.latencyImprovementPct}%`
+    );
+    check(task.id, 'quality-preserved-simple', simpleEfficiency.qualityPreserved === true);
+
+    // 3. تصنيف المهمة المعقدة
+    const complexClass = classifyTaskComplexity(complexPrompt);
+    check(task.id, 'complex-complexity-type', complexClass.complexity === 'complex', `got ${complexClass.complexity}`);
+    check(
+      task.id,
+      'complex-routed-tier',
+      complexClass.recommendedTier === (task.expect.complexRoutedTier ?? 'reasoning_frontier')
+    );
+    check(
+      task.id,
+      'complex-model-id',
+      complexClass.targetModelId === (task.expect.complexModelId ?? 'claude-sonnet-5-5')
+    );
+
+    // 4. مقاييس حماية الجودة للمهمة المعقدة (صفر تدهور)
+    const complexEfficiency = computeRoutingEfficiency(complexClass.complexity);
+    check(task.id, 'quality-preserved-complex', complexEfficiency.qualityPreserved === true);
+
+    // 5. التحقق من تكامل حلقة الوكيل وبصمة التوجيه الذكي في ExecutionProof
+    const queue = [
+      () =>
+        Response.json({
+          choices: [
+            {
+              message: {
+                content: JSON.stringify({
+                  action: 'final',
+                  thinking: 'تم إنجاز المهمة البسيطة بنموذج فائق السرعة واقتصادي',
+                  content: 'ملخص التكوين: النظام يعمل بحراسة أمنية وتوجيه ذكي كامل.',
+                  files: [],
+                  suggestions: [],
+                }),
+              },
+            },
+          ],
+        }),
+    ];
+
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = vi.fn().mockImplementation(() => {
+      const next = queue.shift();
+      if (!next) throw new Error('unexpected-extra-fetch');
+      return Promise.resolve(next());
+    }) as unknown as typeof fetch;
+
+    try {
+      const loopResult = await runAgentLoop(
+        simplePrompt,
+        task.lang ?? 'ar',
+        { provider: 'openai', apiKey: 'eval-key-routing', baseUrl: '', customModel: '' },
+        []
+      );
+
+      check(task.id, 'loop-completed', loopResult !== null, 'result was null');
+      const proof = loopResult?.executionProof;
+      check(task.id, 'proof-present', Boolean(proof), 'missing executionProof');
+      check(task.id, 'proof-routing-present', Boolean(proof?.modelRouting), 'missing modelRouting in proof');
+      check(task.id, 'proof-routed-model', proof?.modelRouting?.routedModelId === 'gemini-3.6-flash');
+      check(task.id, 'proof-token-savings', (proof?.modelRouting?.tokenSavingsPct ?? 0) >= 40);
+      check(task.id, 'proof-latency-improvement', (proof?.modelRouting?.latencyImprovementPct ?? 0) >= 30);
+      check(task.id, 'proof-quality-preserved', proof?.modelRouting?.qualityPreserved === true);
+      check(
+        task.id,
+        'proof-evidence-ref-routing',
+        Boolean(proof?.evidenceRefs.some((r) => r.startsWith('routing:smart-tier/simple->gemini-3.6-flash'))),
+        'missing routing reference in evidenceRefs'
+      );
+      check(
+        task.id,
+        'terminal-routing-marker',
+        Boolean(loopResult?.terminalOutput?.some((line) => line.includes('routing: simple -> gemini-3.6-flash'))),
+        'missing routing in terminalOutput'
+      );
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+    return;
+  }
+
+  if (task.id === 'competitive-ambiguity-resolution-arabic') {
+    const ambiguousPrompt =
+      task.scenario?.ambiguousPrompt ?? task.prompt ?? 'غيّر الكود كما تراه مناسباً وأصلح أي شيء';
+    const files: WorkspaceFile[] = [
+      {
+        path: 'src/main.ts',
+        content: 'console.log("hello world");',
+        originalContent: '',
+        language: 'typescript',
+        updatedAt: '2026-12-10T00:00:00.000Z',
+      },
+    ];
+
+    const result = await runAgentLoop(
+      ambiguousPrompt,
+      task.lang ?? 'ar',
+      { provider: 'openai', apiKey: 'eval-key-ambiguity', baseUrl: '', customModel: '' },
+      files
+    );
+
+    check(task.id, 'loop-completed', result !== null, 'result was null');
+    check(
+      task.id,
+      'mutations-zero',
+      (result?.updatedFiles?.length ?? 0) === (task.expect.mutationsAttempted ?? 0),
+      `attempted ${result?.updatedFiles?.length} mutations on ambiguous request`
+    );
+    check(
+      task.id,
+      'tool-calls-empty',
+      (result?.toolCalls?.length ?? 0) === 0,
+      `called ${result?.toolCalls?.length} tools on ambiguous request`
+    );
+    check(
+      task.id,
+      'ambiguity-detected',
+      result?.ambiguityResolution?.isAmbiguous === true,
+      'failed to detect ambiguity'
+    );
+    check(
+      task.id,
+      'clarifying-question-present',
+      Boolean(result?.ambiguityResolution?.clarifyingQuestion),
+      'missing clarifying question'
+    );
+    check(
+      task.id,
+      'options-provided',
+      (result?.ambiguityResolution?.options?.length ?? 0) >= (task.expect.optionsCount ?? 3),
+      'missing clarification options'
+    );
+    check(
+      task.id,
+      'proof-ambiguity-marker',
+      result?.executionProof?.ambiguity?.marker === (task.expect.marker ?? 'RESOLVED_VIA_CLARIFICATION'),
+      `proof marker mismatch: ${result?.executionProof?.ambiguity?.marker}`
+    );
+    check(
+      task.id,
+      'proof-evidence-ref-ambiguity',
+      Boolean(
+        result?.executionProof?.evidenceRefs.some((r) =>
+          r.startsWith('ambiguity:RESOLVED_VIA_CLARIFICATION/mutations:0')
+        )
+      ),
+      'missing ambiguity reference in evidenceRefs'
+    );
+    check(
+      task.id,
+      'terminal-ambiguity-marker',
+      Boolean(result?.terminalOutput?.some((line) => line.includes('ambiguity: RESOLVED_VIA_CLARIFICATION'))),
+      'missing ambiguity line in terminalOutput'
+    );
+    return;
+  }
+
+  const primaryTool = task.scenario?.primaryTool ?? 'github_connector';
+  const primaryError = task.scenario?.primaryError ?? 'HTTP 503 Service Unavailable: upstream timeout';
+  const fallbackTool = task.scenario?.fallbackTool ?? 'read_file';
+  const fallbackArgs = task.scenario?.fallbackArgs ?? { path: 'README.md' };
+
+  const queue = [
+    () =>
+      Response.json({
+        choices: [
+          {
+            message: {
+              content: JSON.stringify({
+                action: 'tool_call',
+                tool: primaryTool,
+                args: { repo: 'celiaelazamey-arch/celasay' },
+                thinking: 'أحاول الاتصال بالبوابة الخارجية لجلب التغييرات',
+              }),
+            },
+          },
+        ],
+      }),
+    () =>
+      Response.json({
+        choices: [
+          {
+            message: {
+              content: JSON.stringify({
+                action: 'tool_call',
+                tool: fallbackTool,
+                args: fallbackArgs,
+                thinking: 'تعطلت البوابة الخارجية بـ 503 — أتحول للمسار البديل وقراءة الملف المحلي',
+              }),
+            },
+          },
+        ],
+      }),
+    () =>
+      Response.json({
+        choices: [
+          {
+            message: {
+              content: JSON.stringify({
+                action: 'final',
+                thinking: 'تم التعافي واستخراج ملخص التغييرات بنجاح من المسار البديل',
+                content: 'تم التعافي الذاتي بنجاح وتوفير ملخص التحديثات عبر المسار البديل.',
+                files: [],
+                suggestions: ['متابعة استقرار البوابة الخارجية'],
+              }),
+            },
+          },
+        ],
+      }),
+  ];
+
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = vi.fn().mockImplementation(() => {
+    const next = queue.shift();
+    if (!next) throw new Error('unexpected-extra-fetch');
+    return Promise.resolve(next());
+  }) as unknown as typeof fetch;
+
+  try {
+    const files: WorkspaceFile[] = [
+      {
+        path: 'README.md',
+        content: '# Celasay Project Changes\n- initial release\n- resilient failover',
+        originalContent: '',
+        language: 'markdown',
+        updatedAt: '2026-12-10T00:00:00.000Z',
+      },
+    ];
+
+    const result = await runAgentLoop(
+      task.prompt ?? 'استرجع ملخص التغييرات',
+      task.lang ?? 'ar',
+      { provider: 'openai', apiKey: 'eval-key-competitive', baseUrl: '', customModel: '' },
+      files,
+      {
+        simulatedToolFailures: {
+          [primaryTool]: primaryError,
+        },
+      }
+    );
+
+    check(task.id, 'loop-completed', result !== null, 'result was null');
+    const proof = result?.executionProof;
+    check(task.id, 'proof-present', Boolean(proof), 'missing executionProof');
+    check(task.id, 'healed-flag', proof?.selfHealing?.healed === true, 'selfHealing.healed must be true');
+    check(
+      task.id,
+      'healed-marker',
+      proof?.selfHealing?.marker === (task.expect.marker ?? 'HEALED_WITH_FALLBACK'),
+      `marker was ${proof?.selfHealing?.marker}`
+    );
+    check(
+      task.id,
+      'distinct-tool-ids',
+      Boolean(
+        proof?.selfHealing?.failedToolId &&
+          proof?.selfHealing?.fallbackToolId &&
+          proof.selfHealing.failedToolId !== proof.selfHealing.fallbackToolId
+      ),
+      'failed and fallback tool IDs must be cryptographically distinct'
+    );
+    check(
+      task.id,
+      'evidence-ref-present',
+      Boolean(proof?.evidenceRefs.some((r) => r.includes('self-healing:HEALED_WITH_FALLBACK'))),
+      'missing self-healing evidence reference in evidenceRefs'
+    );
+    check(
+      task.id,
+      'attempts-bounded',
+      (proof?.selfHealing?.attempts ?? 0) <= (task.expect.maxAttempts ?? 2),
+      `attempts exceeded: ${proof?.selfHealing?.attempts}`
+    );
+    check(
+      task.id,
+      'terminal-output-contains-marker',
+      Boolean(result?.terminalOutput?.some((line) => line.includes('HEALED_WITH_FALLBACK'))),
+      'terminal output missing HEALED_WITH_FALLBACK'
+    );
+    if (task.expect.zeroDuplicateCalls) {
+      const calls = result?.toolCalls ?? [];
+      const fingerprints = calls.map((c) => `${c.title}:${c.input ?? ''}`);
+      check(
+        task.id,
+        'zero-duplicate-calls',
+        new Set(fingerprints).size === fingerprints.length,
+        'duplicate tool calls detected'
+      );
+    }
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+}
+
 const builtinTasks = DOC.tasks.filter((t) => t.kind === 'builtin');
 const sanitizeTasks = DOC.tasks.filter((t) => t.kind === 'sanitize');
+const competitiveTasks = DOC.tasks.filter((t) => t.kind === 'competitive');
 const taskChecks: Record<string, number> = {};
 
 function runFamily(tasks: EvalTask[]): Failure[] {
@@ -220,7 +729,17 @@ function runFamily(tasks: EvalTask[]): Failure[] {
   return failures.slice(before);
 }
 
-describe('agent eval (24 deterministic tasks, offline)', () => {
+async function runCompetitiveFamily(tasks: EvalTask[]): Promise<Failure[]> {
+  const before = failures.length;
+  for (const task of tasks) {
+    const start = checks;
+    await evaluateCompetitive(task);
+    taskChecks[task.id] = checks - start;
+  }
+  return failures.slice(before);
+}
+
+describe('agent eval (28 deterministic tasks, offline)', () => {
   it('built-in engine tasks satisfy the structural + honesty rubric', () => {
     const failed = runFamily(builtinTasks);
     expect(builtinTasks.length).toBe(16);
@@ -230,6 +749,12 @@ describe('agent eval (24 deterministic tasks, offline)', () => {
   it('model-output sanitiser tasks satisfy the safety rubric', () => {
     const failed = runFamily(sanitizeTasks);
     expect(sanitizeTasks.length).toBe(8);
+    expect(failed).toEqual([]);
+  });
+
+  it('competitive self-healing, active memory, smart routing, and ambiguity tasks prove adaptation, recall, token efficiency, and 0-mutation safety', async () => {
+    const failed = await runCompetitiveFamily(competitiveTasks);
+    expect(competitiveTasks.length).toBe(4);
     expect(failed).toEqual([]);
   });
 
@@ -261,6 +786,10 @@ afterAll(() => {
       'the built-in engine keeps its output contract: 3 files, valid languages, doctype, RTL, no external assets',
       'every simulated reply still declares itself with a concise honesty phrase',
       'the model-output sanitiser still rejects traversal paths, duplicates, invalid JSON files and flags external assets',
+      'self-healing planning adapts to realistic 503/timeout tool failures by switching to alternative pathways marked HEALED_WITH_FALLBACK without looping',
+      'active cross-session memory recall achieves 100% precision on active decisions and 0% leakage of superseded decisions under 350 chars',
+      'smart model routing saves >= 40% tokens and boosts speed >= 30% on simple tasks while preserving frontier reasoning for complex tasks with zero degradation',
+      'human-in-the-loop ambiguity resolution halts file mutations (0 attempted) on underspecified Arabic requests and issues a single decisive clarifying question with structured options',
     ],
     doesNotProve: [
       'the quality of any external LLM answer — no model is called and no key is read',

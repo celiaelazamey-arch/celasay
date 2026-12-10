@@ -6,6 +6,11 @@ import AgentChatPanel from '@/components/AgentChatPanel';
 import { guardLinesFrom } from '@/components/LoopGuardBadges';
 import WorkspaceStudio from '@/components/WorkspaceStudio';
 import LeaderboardView from '@/components/LeaderboardView';
+import PluginsView from '@/components/PluginsView';
+import AutomationsView from '@/components/AutomationsView';
+import LibraryView from '@/components/LibraryView';
+import SandboxesView from '@/components/SandboxesView';
+import WideResearchView from '@/components/WideResearchView';
 import ConnectorsModal from '@/components/ConnectorsModal';
 import SettingsModal from '@/components/SettingsModal';
 import AuthModal from '@/components/AuthModal';
@@ -1125,6 +1130,54 @@ export default function ArenaAgentApp() {
               updateSessionById(sessionId, (session) => ({ ...session, modelId }));
             }
             setActiveNav('chat');
+          }}
+        />
+      ) : activeNav === 'plugins' ? (
+        <PluginsView
+          lang={lang}
+          connectors={connectors}
+          onOpenConnectorsModal={() => setConnectorsModalOpen(true)}
+          onBackToChat={() => setActiveNav('chat')}
+        />
+      ) : activeNav === 'automations' ? (
+        <AutomationsView
+          lang={lang}
+          onBackToChat={() => setActiveNav('chat')}
+          onRunAutomationInChat={(prompt) => {
+            setActiveNav('chat');
+            handleSendPrompt(prompt);
+          }}
+        />
+      ) : activeNav === 'library' ? (
+        <LibraryView
+          lang={lang}
+          files={activeSession?.files ?? []}
+          onOpenFileInStudio={(path) => {
+            setActiveNav('chat');
+            setWorkspaceOpen(true);
+            setSelectedFilePath(path);
+          }}
+          onBackToChat={() => setActiveNav('chat')}
+        />
+      ) : activeNav === 'sandboxes' ? (
+        <SandboxesView
+          lang={lang}
+          onBackToChat={() => setActiveNav('chat')}
+        />
+      ) : activeNav === 'research' ? (
+        <WideResearchView
+          lang={lang}
+          onBackToChat={() => setActiveNav('chat')}
+          onSaveArtifactToLibrary={(file) => {
+            if (activeSession) {
+              const updated = applyUpdatedFiles(activeSession.files, [
+                { path: file.path, content: file.content },
+              ]);
+              updateSessionById(activeSession.id, (sess) => ({
+                ...sess,
+                files: updated,
+              }));
+            }
           }}
         />
       ) : (

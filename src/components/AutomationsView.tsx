@@ -1,0 +1,401 @@
+'use client';
+
+import React, { useState } from 'react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  Bot,
+  Calendar,
+  CheckCircle2,
+  Clock,
+  Play,
+  Plus,
+  Power,
+  Sparkles,
+  Workflow,
+  Zap,
+} from 'lucide-react';
+import type { Language } from '@/types/arena';
+
+interface AutomationsViewProps {
+  lang: Language;
+  onBackToChat: () => void;
+  onRunAutomationInChat?: (prompt: string) => void;
+}
+
+interface AutomationItem {
+  id: string;
+  titleAr: string;
+  titleEn: string;
+  type: 'schedule' | 'trigger' | 'natural_language';
+  scheduleDescAr: string;
+  scheduleDescEn: string;
+  active: boolean;
+  prompt: string;
+  runsCount: number;
+  lastRunAr: string;
+  lastRunEn: string;
+}
+
+export default function AutomationsView({
+  lang,
+  onBackToChat,
+  onRunAutomationInChat,
+}: AutomationsViewProps) {
+  const [automations, setAutomations] = useState<AutomationItem[]>([
+    {
+      id: 'auto-1',
+      titleAr: 'تقرير الصباح وتلخيص الالتزامات اليومية',
+      titleEn: 'Daily Morning Commit & Task Digest',
+      type: 'schedule',
+      scheduleDescAr: 'يومياً عند الساعة 09:00 صباحاً',
+      scheduleDescEn: 'Every day at 09:00 AM',
+      active: true,
+      prompt: 'استرجع آخر التغييرات من GitHub وأعد ملخصاً تنفيذياً بالمهام المكتملة في ملف daily-summary.md',
+      runsCount: 14,
+      lastRunAr: 'اليوم، 09:00 ص',
+      lastRunEn: 'Today, 09:00 AM',
+    },
+    {
+      id: 'auto-2',
+      titleAr: 'مزامنة ملفات العروض ومستندات العمل فورياً',
+      titleEn: 'Sync Work Presentations on Update',
+      type: 'trigger',
+      scheduleDescAr: 'مشغّل: عند تحديث أي ملف في Google Drive',
+      scheduleDescEn: 'Trigger: on Google Drive file change',
+      active: true,
+      prompt: 'افحص مجلد العروض التقديمية في Google Drive وحدث الفهرس المرجعي للمستندات',
+      runsCount: 28,
+      lastRunAr: 'أمس، 04:30 م',
+      lastRunEn: 'Yesterday, 04:30 PM',
+    },
+    {
+      id: 'auto-3',
+      titleAr: 'تدقيق الأمان وفحص الروابط الخارجية أسبوعياً',
+      titleEn: 'Weekly Security & SSRF Audit',
+      type: 'natural_language',
+      scheduleDescAr: 'أسبوعياً: كل يوم أحد',
+      scheduleDescEn: 'Weekly: Every Sunday',
+      active: false,
+      prompt: 'شغّل فحص الأمان الشامل للتأكد من عدم وجود مسارات مكشوفة أو مفاتيح سرية غير مشفرة',
+      runsCount: 6,
+      lastRunAr: 'الأحد الماضي',
+      lastRunEn: 'Last Sunday',
+    },
+  ]);
+
+  const [creatingType, setCreatingType] = useState<'schedule' | 'trigger' | 'natural_language' | null>(null);
+  const [newTitle, setNewTitle] = useState('');
+  const [newPrompt, setNewPrompt] = useState('');
+
+  const toggleAutomation = (id: string) => {
+    setAutomations((prev) =>
+      prev.map((a) => (a.id === id ? { ...a, active: !a.active } : a))
+    );
+  };
+
+  const handleCreate = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newTitle.trim() || !newPrompt.trim() || !creatingType) return;
+
+    const newItem: AutomationItem = {
+      id: `auto-${Date.now()}`,
+      titleAr: newTitle.trim(),
+      titleEn: newTitle.trim(),
+      type: creatingType,
+      scheduleDescAr: creatingType === 'schedule' ? 'يومياً' : creatingType === 'trigger' ? 'عند حدوث حدث' : 'حسب الطلب التلقائي',
+      scheduleDescEn: creatingType === 'schedule' ? 'Daily' : creatingType === 'trigger' ? 'On event' : 'On-demand natural flow',
+      active: true,
+      prompt: newPrompt.trim(),
+      runsCount: 0,
+      lastRunAr: 'لم يبدأ بعد',
+      lastRunEn: 'Not run yet',
+    };
+
+    setAutomations((prev) => [newItem, ...prev]);
+    setCreatingType(null);
+    setNewTitle('');
+    setNewPrompt('');
+  };
+
+  const BackArrow = lang === 'ar' ? ArrowRight : ArrowLeft;
+
+  return (
+    <div
+      data-testid="automations-view"
+      className="flex-1 flex flex-col h-full bg-[#0B0D11] text-zinc-100 overflow-y-auto"
+      dir={lang === 'ar' ? 'rtl' : 'ltr'}
+    >
+      {/* Top Header */}
+      <header className="sticky top-0 z-20 flex items-center justify-between px-6 py-4 border-b border-[#1E232F] bg-[#0B0D11]/90 backdrop-blur-md">
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={onBackToChat}
+            className="p-2 rounded-xl text-zinc-400 hover:text-white hover:bg-white/[.06] transition"
+            aria-label={lang === 'ar' ? 'العودة للمحادثة' : 'Back to chat'}
+          >
+            <BackArrow className="w-5 h-5" />
+          </button>
+          <div>
+            <div className="flex items-center gap-2">
+              <Workflow className="w-5 h-5 text-rose-500" />
+              <h1 className="text-lg font-bold tracking-tight">
+                {lang === 'ar' ? 'الأتمتة الذكية (Automations)' : 'Agent Automations'}
+              </h1>
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-rose-500/10 text-rose-400 border border-rose-500/20">
+                Manus 3-Path Architecture
+              </span>
+            </div>
+            <p className="text-xs text-zinc-400 mt-0.5">
+              {lang === 'ar'
+                ? 'تشغيل المهام بشكل مجدول أو بناءً على أحداث مع الحفاظ التام على أمان النظام وقيد NO MIGRATION'
+                : 'Run agent workflows automatically on schedules or events without database migrations'}
+            </p>
+          </div>
+        </div>
+
+        <span className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs font-semibold">
+          <CheckCircle2 className="w-3.5 h-3.5" />
+          <span>{lang === 'ar' ? 'طابور المهام المحلي جاهز' : 'Offline Queue Ready'}</span>
+        </span>
+      </header>
+
+      {/* Main Container */}
+      <main className="flex-1 max-w-7xl w-full mx-auto p-6 md:p-8 space-y-8">
+        {/* 3 Prominent Manus-style Cards */}
+        <section aria-labelledby="automation-paths-heading">
+          <h2 id="automation-paths-heading" className="text-sm font-bold text-zinc-300 uppercase tracking-wider mb-4">
+            {lang === 'ar' ? 'اختر مسار الأتمتة المفضل:' : 'Choose Automation Path:'}
+          </h2>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+            {/* 1. Schedule */}
+            <div
+              onClick={() => setCreatingType('schedule')}
+              className="group cursor-pointer p-6 rounded-2xl bg-[#12151C] border border-[#1E232F] hover:border-rose-500/50 hover:bg-[#161922] transition duration-200 flex flex-col justify-between"
+            >
+              <div>
+                <div className="w-12 h-12 rounded-2xl bg-rose-500/10 border border-rose-500/30 grid place-items-center mb-4 text-rose-500 group-hover:scale-105 transition">
+                  <Calendar className="w-6 h-6" />
+                </div>
+                <h3 className="text-base font-bold text-white group-hover:text-rose-400 transition">
+                  {lang === 'ar' ? 'جدولة زمنية (Schedule)' : 'Time-based Schedule'}
+                </h3>
+                <p className="text-xs text-zinc-400 mt-2 leading-relaxed">
+                  {lang === 'ar'
+                    ? 'حدد موعداً متكرراً (يومياً، أسبوعياً) ليقوم الوكيل بمهام روتينية كإعداد التقارير أو مزامنة الملفات.'
+                    : 'Run tasks on recurring schedules (daily, weekly) for reporting, backups, and file sync.'}
+                </p>
+              </div>
+              <div className="mt-6 flex items-center justify-between text-xs font-semibold text-rose-400">
+                <span>{lang === 'ar' ? 'إنشاء جدولة جديدة +' : '+ New Schedule'}</span>
+                <Clock className="w-4 h-4" />
+              </div>
+            </div>
+
+            {/* 2. Trigger */}
+            <div
+              onClick={() => setCreatingType('trigger')}
+              className="group cursor-pointer p-6 rounded-2xl bg-[#12151C] border border-[#1E232F] hover:border-amber-500/50 hover:bg-[#161922] transition duration-200 flex flex-col justify-between"
+            >
+              <div>
+                <div className="w-12 h-12 rounded-2xl bg-amber-500/10 border border-amber-500/30 grid place-items-center mb-4 text-amber-500 group-hover:scale-105 transition">
+                  <Zap className="w-6 h-6" />
+                </div>
+                <h3 className="text-base font-bold text-white group-hover:text-amber-400 transition">
+                  {lang === 'ar' ? 'مشغّل أحداث (Trigger)' : 'Event-based Trigger'}
+                </h3>
+                <p className="text-xs text-zinc-400 mt-2 leading-relaxed">
+                  {lang === 'ar'
+                    ? 'ربط مباشر بأحداث الموصلات (مثل دفع كود على GitHub، أو وصول بريد مهم في Gmail، أو تعديل صفحة Notion).'
+                    : 'Fire automatically when external events occur in GitHub, Gmail, or connected tools.'}
+                </p>
+              </div>
+              <div className="mt-6 flex items-center justify-between text-xs font-semibold text-amber-400">
+                <span>{lang === 'ar' ? 'إنشاء مشغل أحداث +' : '+ New Trigger'}</span>
+                <Zap className="w-4 h-4" />
+              </div>
+            </div>
+
+            {/* 3. Natural Language */}
+            <div
+              onClick={() => setCreatingType('natural_language')}
+              className="group cursor-pointer p-6 rounded-2xl bg-[#12151C] border border-[#1E232F] hover:border-indigo-500/50 hover:bg-[#161922] transition duration-200 flex flex-col justify-between"
+            >
+              <div>
+                <div className="w-12 h-12 rounded-2xl bg-indigo-500/10 border border-indigo-500/30 grid place-items-center mb-4 text-indigo-400 group-hover:scale-105 transition">
+                  <Bot className="w-6 h-6" />
+                </div>
+                <h3 className="text-base font-bold text-white group-hover:text-indigo-300 transition">
+                  {lang === 'ar' ? 'أتمتة ذكية متقدمة' : 'Advanced Natural Automation'}
+                </h3>
+                <p className="text-xs text-zinc-400 mt-2 leading-relaxed">
+                  {lang === 'ar'
+                    ? 'اكتب هدفك بلغة بشرية بسيطة وسيقوم الوكيل بتفكيكها إلى خطوات منطقية مع حسم أي غموض ذاتياً.'
+                    : 'Describe what you need in plain Arabic or English; Celasay compiles the autonomous loop.'}
+                </p>
+              </div>
+              <div className="mt-6 flex items-center justify-between text-xs font-semibold text-indigo-400">
+                <span>{lang === 'ar' ? 'أتمتة باللغة الطبيعية +' : '+ Create via Prompt'}</span>
+                <Sparkles className="w-4 h-4" />
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Modal / Quick Creation Form */}
+        {creatingType && (
+          <div className="p-6 rounded-2xl bg-[#151922] border border-indigo-500/40 shadow-xl space-y-4 animate-in fade-in zoom-in-95">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                <Plus className="w-4 h-4 text-indigo-400" />
+                <span>
+                  {creatingType === 'schedule'
+                    ? lang === 'ar' ? 'إضافة مهمة مجدولة جديدة' : 'Add New Scheduled Task'
+                    : creatingType === 'trigger'
+                    ? lang === 'ar' ? 'إضافة مشغّل أحداث جديد' : 'Add New Event Trigger'
+                    : lang === 'ar' ? 'إنشاء أتمتة ذكية باللغة الطبيعية' : 'Create Natural Language Automation'}
+                </span>
+              </h3>
+              <button
+                type="button"
+                onClick={() => setCreatingType(null)}
+                className="text-xs text-zinc-400 hover:text-white"
+              >
+                {lang === 'ar' ? 'إلغاء' : 'Cancel'}
+              </button>
+            </div>
+
+            <form onSubmit={handleCreate} className="space-y-3">
+              <div>
+                <label className="text-xs text-zinc-400 block mb-1">
+                  {lang === 'ar' ? 'عنوان الأتمتة' : 'Automation Title'}
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={newTitle}
+                  onChange={(e) => setNewTitle(e.target.value)}
+                  placeholder={lang === 'ar' ? 'مثال: مزامنة يومية لملفات المشروع' : 'e.g., Daily repository health review'}
+                  className="w-full px-3.5 py-2 rounded-xl bg-[#0B0D11] border border-[#1E232F] text-xs text-white placeholder-zinc-600 outline-none focus:border-indigo-500"
+                />
+              </div>
+
+              <div>
+                <label className="text-xs text-zinc-400 block mb-1">
+                  {lang === 'ar' ? 'أمر الوكيل المطلوب تنفيذه' : 'Agent Prompt / Directive'}
+                </label>
+                <textarea
+                  required
+                  rows={3}
+                  value={newPrompt}
+                  onChange={(e) => setNewPrompt(e.target.value)}
+                  placeholder={lang === 'ar' ? 'اكتب ما تود أن ينفذه الوكيل تلقائياً...' : 'Describe what the agent should execute...'}
+                  className="w-full px-3.5 py-2 rounded-xl bg-[#0B0D11] border border-[#1E232F] text-xs text-white placeholder-zinc-600 outline-none focus:border-indigo-500 resize-none"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setCreatingType(null)}
+                  className="px-4 py-2 rounded-xl text-xs text-zinc-400 hover:bg-white/[.05]"
+                >
+                  {lang === 'ar' ? 'إلغاء' : 'Cancel'}
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 rounded-xl text-xs font-semibold bg-rose-600 hover:bg-rose-500 text-white shadow-lg transition"
+                >
+                  {lang === 'ar' ? 'حفظ الأتمتة' : 'Save Automation'}
+                </button>
+              </div>
+            </form>
+          </div>
+        )}
+
+        {/* Existing Automations List */}
+        <section aria-labelledby="active-automations-heading" className="space-y-4">
+          <div className="flex items-center justify-between">
+            <h2 id="active-automations-heading" className="text-sm font-bold text-zinc-300 uppercase tracking-wider">
+              {lang === 'ar' ? 'الأتمتات النشطة والمجدولة:' : 'Active & Scheduled Automations:'}
+            </h2>
+            <span className="text-xs text-zinc-500">
+              {automations.length} {lang === 'ar' ? 'أتمتة مسجلة محلياً (NO MIGRATION)' : 'automations registered locally'}
+            </span>
+          </div>
+
+          <div className="space-y-3">
+            {automations.map((a) => (
+              <div
+                key={a.id}
+                className="p-5 rounded-2xl bg-[#12151C] border border-[#1E232F] hover:border-zinc-700 transition flex flex-col md:flex-row items-start md:items-center justify-between gap-4"
+              >
+                <div className="flex items-start gap-4">
+                  <div
+                    className={`w-10 h-10 rounded-xl grid place-items-center shrink-0 ${
+                      a.type === 'schedule'
+                        ? 'bg-rose-500/10 text-rose-500 border border-rose-500/20'
+                        : a.type === 'trigger'
+                        ? 'bg-amber-500/10 text-amber-500 border border-amber-500/20'
+                        : 'bg-indigo-500/10 text-indigo-400 border border-indigo-500/20'
+                    }`}
+                  >
+                    {a.type === 'schedule' ? <Clock className="w-5 h-5" /> : a.type === 'trigger' ? <Zap className="w-5 h-5" /> : <Bot className="w-5 h-5" />}
+                  </div>
+
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <h4 className="text-sm font-semibold text-white">
+                        {lang === 'ar' ? a.titleAr : a.titleEn}
+                      </h4>
+                      <span className="px-2 py-0.5 rounded-md text-[10px] font-mono bg-zinc-900 border border-zinc-800 text-zinc-400">
+                        {lang === 'ar' ? a.scheduleDescAr : a.scheduleDescEn}
+                      </span>
+                    </div>
+                    <p className="text-xs text-zinc-400 mt-1 max-w-2xl line-clamp-1">
+                      {a.prompt}
+                    </p>
+                    <div className="flex items-center gap-4 mt-2 text-[11px] text-zinc-500">
+                      <span>{lang === 'ar' ? `عدد مرات التشغيل: ${a.runsCount}` : `Runs: ${a.runsCount}`}</span>
+                      <span>•</span>
+                      <span>{lang === 'ar' ? `آخر تشغيل: ${a.lastRunAr}` : `Last run: ${a.lastRunEn}`}</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-3 shrink-0 self-end md:self-center">
+                  {onRunAutomationInChat && (
+                    <button
+                      type="button"
+                      onClick={() => onRunAutomationInChat(a.prompt)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-medium transition"
+                      title={lang === 'ar' ? 'تشغيل يدوي فوري في المحادثة' : 'Run manually in chat'}
+                    >
+                      <Play className="w-3.5 h-3.5 text-emerald-400 fill-emerald-400" />
+                      <span>{lang === 'ar' ? 'تشغيل الآن' : 'Run Now'}</span>
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => toggleAutomation(a.id)}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition ${
+                      a.active
+                        ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
+                        : 'bg-zinc-800 text-zinc-400'
+                    }`}
+                  >
+                    <Power className="w-3.5 h-3.5" />
+                    <span>{a.active ? (lang === 'ar' ? 'مفعل' : 'Active') : (lang === 'ar' ? 'متوقف' : 'Paused')}</span>
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      </main>
+    </div>
+  );
+}

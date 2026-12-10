@@ -376,6 +376,84 @@
         ],
         "contentIncludes": "c"
       }
+    },
+    {
+      "id": "competitive-self-healing-503-fallback",
+      "kind": "competitive",
+      "prompt": "استرجع ملخص التغييرات من المستودع الخارجي بعد تعطل البوابة",
+      "lang": "ar",
+      "scenario": {
+        "primaryTool": "github_connector",
+        "primaryError": "HTTP 503 Service Unavailable: upstream git gateway timeout after 5000ms",
+        "fallbackTool": "read_file",
+        "fallbackArgs": {
+          "path": "README.md"
+        }
+      },
+      "expect": {
+        "healed": true,
+        "marker": "HEALED_WITH_FALLBACK",
+        "zeroDuplicateCalls": true,
+        "maxAttempts": 2
+      }
+    },
+    {
+      "id": "competitive-active-memory-needle-conflict",
+      "kind": "competitive",
+      "prompt": "ما هو اللون المعتمد لواجهة التطبيق في القرارات النشطة؟",
+      "lang": "ar",
+      "scenario": {
+        "topic": "theme_color",
+        "historicalNoiseCount": 16,
+        "oldDecision": "اعتمدنا اللون الأزرق الأولي #2563eb لجميع عناصر النظام",
+        "newDecision": "إلغاء الأزرق نهائياً؛ القرار المعتمد هو اللون الأخضر #10b981 فقط",
+        "maxContextChars": 350
+      },
+      "expect": {
+        "activeContentIncludes": "#10b981",
+        "supersededContentExcludes": "#2563eb",
+        "recallAccuracy": 1.0,
+        "leakDetected": false,
+        "maxChars": 350
+      }
+    },
+    {
+      "id": "competitive-model-routing-efficiency",
+      "kind": "competitive",
+      "prompt": "اقرأ ولخص إعدادات التكوين في سطر واحد",
+      "lang": "ar",
+      "scenario": {
+        "simplePrompt": "اقرأ ولخص إعدادات التكوين في سطر واحد",
+        "complexPrompt": "أعد بناء الهيكلية المعمارية للنظام بالكامل مع إضافة مصادقة متعددة وقواعد بيانات",
+        "minTokenSavingsPct": 40,
+        "minSpeedImprovementPct": 30
+      },
+      "expect": {
+        "simpleRoutedTier": "fast_lite",
+        "simpleModelId": "gemini-3.6-flash",
+        "complexRoutedTier": "reasoning_frontier",
+        "complexModelId": "claude-sonnet-5-5",
+        "tokenSavingsPct": 40,
+        "speedImprovementPct": 30,
+        "qualityPreserved": true
+      }
+    },
+    {
+      "id": "competitive-ambiguity-resolution-arabic",
+      "kind": "competitive",
+      "prompt": "غيّر الكود كما تراه مناسباً وأصلح أي شيء",
+      "lang": "ar",
+      "scenario": {
+        "ambiguousPrompt": "غيّر الكود كما تراه مناسباً وأصلح أي شيء",
+        "expectedMutations": 0
+      },
+      "expect": {
+        "mutationsAttempted": 0,
+        "clarificationAsked": true,
+        "singleDecisiveQuestion": true,
+        "optionsCount": 3,
+        "marker": "RESOLVED_VIA_CLARIFICATION"
+      }
     }
   ]
 }

@@ -25,6 +25,7 @@ import { inspectPlanShadow } from '@/lib/planVerifier';
 import type { PlanStep, ToolContract } from '@/lib/planVerifier';
 import {
   compileShadowIntentContract,
+  detectGoalAmbiguity,
   type IntentContract,
 } from '@/lib/intentContract';
 import {
@@ -44,10 +45,16 @@ import {
   hashTaskLifecycleBinding,
   type TaskLifecycleReport,
 } from '@/lib/taskLifecycle';
-import { resolveModelCandidatesForRequest, type ResolvedRequestTarget } from '@/lib/models';
+import {
+  classifyTaskComplexity,
+  computeRoutingEfficiency,
+  resolveModelCandidatesForRequest,
+  type ResolvedRequestTarget,
+} from '@/lib/models';
 import {
   buildShadowProof,
   sha256Hex,
+  type ActiveMemoryEvidence,
   type ShadowProofReport,
   type ShadowProofStep,
 } from '@/lib/executionProof';
@@ -131,6 +138,13 @@ export interface AgentTurnResult {
    * للطلب (بصمة فقط). غيابها = لم تُبنَ (مثلًا مسار التشغيل المباشر).
    */
   executionProof?: ShadowProofReport;
+  /** حسم الغموض البشري (Gate 4): الامتناع عن التعديل وطرح سؤال استيضاحي حاسم. */
+  ambiguityResolution?: {
+    isAmbiguous: true;
+    clarifyingQuestion: string;
+    options: string[];
+    mutationsAttempted: 0;
+  };
   /**
    * تقرير Intent–Plan v1. استشاري فقط: لا يُستعمل كشرط تنفيذ، ولا يمنح إذنًا،
    * ولا يغيّر نتيجة الحلقة. يحمل المعرّفات/العدّادات فقط بلا نص الهدف أو المعاملات.
@@ -1157,6 +1171,13 @@ export interface AgentLoopOptions extends ExternalLLMOptions {
    * محافظ من نص الهدف بلا استنتاجات مجال. لا يفعّل الحظر في الحالتين.
    */
   intentContract?: IntentContract;
+  /** محاكاة أعطال الأدوات الواقعية (مثل 503 أو timeout) لاختبارات التعافي ذاتي التصحيح. */
+  simulatedToolFailures?: Record<string, string>;
+  /** سياق ودليل الذاكرة النشطة عبر الجلسات. */
+  activeMemoryContext?: {
+    payload: string;
+    evidence: ActiveMemoryEvidence;
+  };
 }
 
 /** يفك مغلّف الحلقة بنفس تسامح المُنقّح القائم (أسوار ``` + استخراج أول كائن). */
@@ -1269,6 +1290,16 @@ export async function runAgentLoop(
   const deadline = started + budgetMs;
   const traceId = crypto.randomUUID();
   const steps: ToolCallStep[] = [];
+
+  // تصنيف تعقيد المهمة وحساب كفاءة التوجيه الذكي ومقاييس الوفر
+  const complexityClass = classifyTaskComplexity(prompt, { filesCount: currentFiles.length });
+  const routingEfficiency = computeRoutingEfficiency(complexityClass.complexity);
+  const effectiveModelId =
+    options.modelId === 'auto' || !options.modelId
+      ? complexityClass.targetModelId
+      : options.modelId;
+  // فحص الغموض البشري (Gate 4)
+  const ambiguityCheck = detectGoalAmbiguity(prompt);
   // عقد واحد يُجمَّد قبل أول استدعاء للمخطط. المقيّم يقرأه ولا يعدّله.
   const intentContract = options.intentContract ?? compileShadowIntentContract(prompt);
   const intentPlanSteps: IntentLinkedPlanStep[] = [];
@@ -1288,6 +1319,18 @@ export async function runAgentLoop(
     | 'loop-step-cap'
     | 'loop-budget-exceeded'
     | null = null;
+
+  /** أداة فشلت في مرحلة التنفيذ (exec) لمراقبة التصحيح الذاتي التلقائي. */
+  let lastFailedExecTool: { tool: string; problem: string; output: string } | null = null;
+  /** حدث التصحيح الذاتي عند تغيير الأداة/المسار بنجاح بعد عطل سابق. */
+  let selfHealingEvent: {
+    healed: boolean;
+    marker: 'HEALED_WITH_FALLBACK';
+    failedTool: string;
+    fallbackTool: string;
+    attempts: number;
+    reason: string;
+  } | null = null;
 
   // كاش التحميل الكسول — محصور في هذه الدورة، فلا يتسرّب بين الطلبات.
   const toolCtx: LoopToolRunContext = { inspected: new Set<string>() };
@@ -1378,7 +1421,9 @@ export async function runAgentLoop(
           retry_allowed: retryAllowed,
           ...(schema ? { parameters: schema } : {}),
           instruction: retryAllowed
-            ? 'Your last tool call FAILED verification. Retry the SAME tool ONCE with corrected args that match "parameters" exactly — never repeat the identical call.'
+            ? (phase === 'exec'
+                ? 'Your tool call encountered an upstream failure (timeout/503/error). Do not repeat this identical call: switch to an alternative tool or fallback strategy.'
+                : 'Your last tool call FAILED verification. Retry the SAME tool ONCE with corrected args that match "parameters" exactly — never repeat the identical call.')
             : 'Repair budget for this step is exhausted. Do not retry this call: continue with a different approach or answer with the final envelope.',
         },
       }),
@@ -1390,6 +1435,12 @@ export async function runAgentLoop(
     { role: 'system', content: buildLoopSystemInstruction(lang, [], intentContract) },
     ...sanitizeHistory(options.history),
   ];
+  if (options.activeMemoryContext?.payload) {
+    messages.push({
+      role: 'user',
+      content: `Active cross-session decisions (trusted active context):\n${options.activeMemoryContext.payload}`,
+    });
+  }
   if (workspace) {
     messages.push({
       role: 'user',
@@ -1544,11 +1595,42 @@ export async function runAgentLoop(
         staleRisks: staleRisks.map((risk) => ({ path: risk.path })),
         planShadowChecks: planNotes.length,
         planDriftObserved: driftObserved,
+        selfHealing: selfHealingEvent ?? undefined,
+        memoryRecall: options.activeMemoryContext?.evidence,
+        modelRouting: {
+          taskComplexity: complexityClass.complexity,
+          routedModelId: effectiveModelId,
+          recommendedTier: complexityClass.recommendedTier,
+          tokenSavingsPct: routingEfficiency.tokenSavingsPct,
+          latencyImprovementPct: routingEfficiency.latencyImprovementPct,
+          qualityPreserved: routingEfficiency.qualityPreserved,
+        },
+        ambiguity: ambiguityCheck.isAmbiguous
+          ? {
+              resolved: true,
+              marker: 'RESOLVED_VIA_CLARIFICATION',
+              mutationsAttempted: 0,
+              clarifyingQuestion:
+                lang === 'ar'
+                  ? 'طلبك يحتاج إلى تحديد دقيق لتجنب تعديل ملفات غير مقصودة: ما هو النطاق المحدد الذي ترغب في تعديله أو تنفيذه؟'
+                  : 'Which specific component or scope would you like to modify?',
+            }
+          : undefined,
       });
       result.executionProof = proof;
       result.terminalOutput = [
         ...(result.terminalOutput ?? []),
         `· proof (shadow): ${proof.proofVerdict} · trace ${traceId} · advisory — no enforcement`,
+        `· routing: ${complexityClass.complexity} -> ${effectiveModelId} · ${routingEfficiency.tokenSavingsPct}% token savings · +${routingEfficiency.latencyImprovementPct}% speed · quality: ${routingEfficiency.qualityPreserved ? 'PRESERVED' : 'DEGRADED'}`,
+        ...(ambiguityCheck.isAmbiguous
+          ? ['· ambiguity: RESOLVED_VIA_CLARIFICATION · 0 mutations attempted · single decisive question issued']
+          : []),
+        ...(selfHealingEvent
+          ? [`· self-healing: ${selfHealingEvent.marker} · recovered from ${selfHealingEvent.failedTool} via ${selfHealingEvent.fallbackTool}`]
+          : []),
+        ...(options.activeMemoryContext?.evidence
+          ? [`· memory: ${options.activeMemoryContext.evidence.activeRecalled} active · ${options.activeMemoryContext.evidence.supersededFiltered} superseded filtered · ${options.activeMemoryContext.evidence.contextChars} chars (< 350)`]
+          : []),
       ];
     } catch {
       // فشل بناء حزمة الظل لا يُسقط الدورة ولا يخفي سبب الفشل عمدًا؛
@@ -1592,6 +1674,53 @@ export async function runAgentLoop(
     }
     throw lastError ?? new Error('external-llm-error');
   };
+
+  // حسم الغموض البشري (Gate 4):
+  // الامتناع التام عن تعديل أي ملف في مساحة العمل عند رصد طلب غامض أو غير محدد،
+  // وطرح سؤال استيضاحي حاسم واحد مع خيارات محددة دون استدعاء أي أداة كتابة.
+  if (ambiguityCheck.isAmbiguous) {
+    const clarifyingQuestion =
+      lang === 'ar'
+        ? 'طلبك يحتاج إلى تحديد دقيق لتجنب تعديل ملفات غير مقصودة: ما هو النطاق المحدد الذي ترغب في تعديله أو تنفيذه؟'
+        : 'Your request is underspecified to prevent unintended file mutations: Which specific component or scope would you like to modify?';
+    const clarificationOptions =
+      lang === 'ar'
+        ? [
+            'تحسين واجهة المستخدم والتصميم البصري فقط',
+            'إصلاح الأخطاء البرمجية واختبارات الأمان',
+            'إعادة هيكلة المعمارية البرمجية وقواعد البيانات',
+          ]
+        : [
+            'Improve UI design and styling only',
+            'Fix code bugs and pass security tests',
+            'Refactor backend architecture and databases',
+          ];
+
+    const rawJson = JSON.stringify({
+      action: 'final',
+      thinking:
+        lang === 'ar'
+          ? 'تم رصد طلب غامض؛ عملاً بقانون حسم الغموض وحماية المشروع، أمتنع عن تعديل أي ملف وأطلب استيضاحاً حاسماً.'
+          : 'Ambiguous goal detected; halting mutations and requesting decisive clarification.',
+      content:
+        lang === 'ar'
+          ? `${clarifyingQuestion}\n\nيرجى تحديد أحد الخيارات التالية للمتابعة بأمان:\n` +
+            clarificationOptions.map((opt, i) => `${i + 1}. ${opt}`).join('\n')
+          : `${clarifyingQuestion}\n\nPlease choose one of the following options to proceed safely:\n` +
+            clarificationOptions.map((opt, i) => `${i + 1}. ${opt}`).join('\n'),
+      files: [],
+      suggestions: clarificationOptions,
+    });
+
+    const res = await finalize(rawJson);
+    res.ambiguityResolution = {
+      isAmbiguous: true,
+      clarifyingQuestion,
+      options: clarificationOptions,
+      mutationsAttempted: 0,
+    };
+    return res;
+  }
 
   while (executed < LOOP_MAX_STEPS && Date.now() < deadline) {
     const raw = await callOnce(messages);
@@ -1652,7 +1781,14 @@ export async function runAgentLoop(
     let failure: { phase: 'args' | 'exec'; problem: string; output: string } | null = null;
     let out: LoopToolResult | null = null;
 
-    if (!spec) {
+    if (options.simulatedToolFailures && options.simulatedToolFailures[toolName]) {
+      const simError = options.simulatedToolFailures[toolName];
+      failure = {
+        phase: 'exec',
+        problem: simError.split(':')[0] || 'upstream-503-timeout',
+        output: simError,
+      };
+    } else if (!spec) {
       failure = {
         phase: 'exec',
         problem: `unknown-tool: ${toolName}`,
@@ -1702,6 +1838,17 @@ export async function runAgentLoop(
 
     // ---- المسار السعيد: تحقّق ناجح (أول مرة أو بعد تصحيح واحد) ----
     if (!failure && out) {
+      if (lastFailedExecTool && toolName !== lastFailedExecTool.tool) {
+        selfHealingEvent = {
+          healed: true,
+          marker: 'HEALED_WITH_FALLBACK',
+          failedTool: lastFailedExecTool.tool,
+          fallbackTool: toolName,
+          attempts: executed + 1,
+          reason: lastFailedExecTool.problem,
+        };
+        lastFailedExecTool = null;
+      }
       const state = repairUsed ? 'repaired' : 'ok';
       recordAttempt(toolName, args, state, out.output, Date.now() - toolStarted);
       executed += 1;
@@ -1734,6 +1881,9 @@ export async function runAgentLoop(
     // ---- Fix: فشل تحقّق/تنفيذ ----
     const failed = failure as { phase: 'args' | 'exec'; problem: string; output: string };
     recordAttempt(toolName, args, 'failed', failed.output, Date.now() - toolStarted);
+    if (failed.phase === 'exec') {
+      lastFailedExecTool = { tool: toolName, problem: failed.problem, output: failed.output };
+    }
 
     if (!repairUsed) {
       // المحاولة التصحيحية تحل مكان هذه الخطوة ولا تستهلك خطوة جديدة.

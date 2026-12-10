@@ -157,6 +157,85 @@ describe('buildShadowProof — audit contract and output sanitization', () => {
     expect(report.issues).toContain('task-id-malformed');
     expect(JSON.stringify(report)).not.toContain(marker);
   });
+
+  it('records self-healing evidence with cryptographic hash separation and HEALED_WITH_FALLBACK marker', async () => {
+    const failedTool = 'github_connector';
+    const fallbackTool = 'read_file';
+    const report = await buildShadowProof({
+      ...BASE,
+      steps: [
+        { tool: failedTool, state: 'failed', durationMs: 400 },
+        { tool: fallbackTool, state: 'ok', durationMs: 25 },
+      ],
+      selfHealing: {
+        healed: true,
+        marker: 'HEALED_WITH_FALLBACK',
+        failedTool,
+        fallbackTool,
+        attempts: 2,
+        reason: 'HTTP 503 Service Unavailable: upstream timeout',
+      },
+    });
+
+    expect(report.selfHealing).toBeDefined();
+    expect(report.selfHealing?.healed).toBe(true);
+    expect(report.selfHealing?.marker).toBe('HEALED_WITH_FALLBACK');
+    expect(report.selfHealing?.attempts).toBe(2);
+    expect(report.selfHealing?.failedToolId).toBe((await sha256Hex(failedTool)).slice(0, 24));
+    expect(report.selfHealing?.fallbackToolId).toBe((await sha256Hex(fallbackTool)).slice(0, 24));
+    expect(report.selfHealing?.failedToolId).not.toBe(report.selfHealing?.fallbackToolId);
+    expect(report.evidenceRefs.some((ref) => ref.startsWith('self-healing:HEALED_WITH_FALLBACK/'))).toBe(true);
+  });
+
+  it('records active memory recall evidence with 100% accuracy and zero leakage', async () => {
+    const report = await buildShadowProof({
+      ...BASE,
+      steps: [{ tool: 'read_file', state: 'ok', durationMs: 15 }],
+      memoryRecall: {
+        activeRecalled: 1,
+        supersededFiltered: 2,
+        contextChars: 120,
+        contextPayloadSha256: await sha256Hex('[Decision: theme_color => #10b981]'),
+        recallAccuracy: 1.0,
+        leakDetected: false,
+      },
+    });
+
+    expect(report.memoryRecall).toBeDefined();
+    expect(report.memoryRecall?.activeRecalled).toBe(1);
+    expect(report.memoryRecall?.supersededFiltered).toBe(2);
+    expect(report.memoryRecall?.contextChars).toBe(120);
+    expect(report.memoryRecall?.recallAccuracy).toBe(1.0);
+    expect(report.memoryRecall?.leakDetected).toBe(false);
+    expect(report.evidenceRefs.some((ref) => ref.startsWith('memory:active-recall/1-recalled/2-superseded-dropped/chars:120'))).toBe(true);
+  });
+
+  it('records smart model routing evidence with >= 40% token savings and >= 30% speed boost', async () => {
+    const report = await buildShadowProof({
+      ...BASE,
+      steps: [{ tool: 'read_file', state: 'ok', durationMs: 15 }],
+      modelRouting: {
+        taskComplexity: 'simple',
+        routedModelId: 'gemini-3.6-flash',
+        recommendedTier: 'fast_lite',
+        tokenSavingsPct: 54,
+        latencyImprovementPct: 65,
+        qualityPreserved: true,
+      },
+    });
+
+    expect(report.modelRouting).toBeDefined();
+    expect(report.modelRouting?.taskComplexity).toBe('simple');
+    expect(report.modelRouting?.routedModelId).toBe('gemini-3.6-flash');
+    expect(report.modelRouting?.tokenSavingsPct).toBeGreaterThanOrEqual(40);
+    expect(report.modelRouting?.latencyImprovementPct).toBeGreaterThanOrEqual(30);
+    expect(report.modelRouting?.qualityPreserved).toBe(true);
+    expect(
+      report.evidenceRefs.some((ref) =>
+        ref.startsWith('routing:smart-tier/simple->gemini-3.6-flash/savings:54%/speed:+65%')
+      )
+    ).toBe(true);
+  });
 });
 
 const LOOP_SETTINGS: ApiSettings = {

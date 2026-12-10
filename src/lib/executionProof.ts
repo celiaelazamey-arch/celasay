@@ -383,6 +383,49 @@ export interface ShadowProofFlag {
   risk: InjectionRisk;
 }
 
+export interface SelfHealingInput {
+  healed: boolean;
+  marker?: 'HEALED_WITH_FALLBACK';
+  failedTool: string;
+  fallbackTool: string;
+  attempts?: number;
+  reason?: string;
+}
+
+export interface SelfHealingEvidence {
+  healed: boolean;
+  marker: 'HEALED_WITH_FALLBACK';
+  failedToolId: string;
+  fallbackToolId: string;
+  attempts: number;
+  reason: string;
+}
+
+export interface ActiveMemoryEvidence {
+  activeRecalled: number;
+  supersededFiltered: number;
+  contextChars: number;
+  contextPayloadSha256: string;
+  recallAccuracy: number;
+  leakDetected: boolean;
+}
+
+export interface ModelRoutingEvidence {
+  taskComplexity: 'simple' | 'moderate' | 'complex';
+  routedModelId: string;
+  recommendedTier: string;
+  tokenSavingsPct: number;
+  latencyImprovementPct: number;
+  qualityPreserved: boolean;
+}
+
+export interface AmbiguityEvidence {
+  resolved: boolean;
+  marker: 'RESOLVED_VIA_CLARIFICATION';
+  mutationsAttempted: 0;
+  clarifyingQuestion: string;
+}
+
 export interface ShadowProofInput {
   /** معرف التتبع — يصبح taskId في الحزمة. */
   taskId: string;
@@ -400,6 +443,10 @@ export interface ShadowProofInput {
   staleRisks?: { path: string }[];
   planShadowChecks?: number;
   planDriftObserved?: boolean;
+  selfHealing?: SelfHealingInput;
+  memoryRecall?: ActiveMemoryEvidence;
+  modelRouting?: ModelRoutingEvidence;
+  ambiguity?: AmbiguityEvidence;
 }
 
 export type ShadowExecutionStatus = ExecutionStatus;
@@ -421,6 +468,10 @@ export interface ShadowProofReport extends ExecutionContract {
   residualRisks: string[];
   uncertainty: { worst: UncertaintyTag; mayAssertAsFact: boolean };
   goalFingerprint: string;
+  selfHealing?: SelfHealingEvidence;
+  memoryRecall?: ActiveMemoryEvidence;
+  modelRouting?: ModelRoutingEvidence;
+  ambiguity?: AmbiguityEvidence;
 }
 
 /**
@@ -542,6 +593,41 @@ export async function buildShadowProof(input: ShadowProofInput): Promise<ShadowP
       : ['unavailable'];
   if (hashedFlags.some((flag) => flag.risk === 'hostile')) tags.push('needs_human');
 
+  let selfHealingReport: SelfHealingEvidence | undefined;
+  if (input.selfHealing?.healed) {
+    const failedTool = typeof input.selfHealing.failedTool === 'string' ? input.selfHealing.failedTool : 'unknown';
+    const fallbackTool = typeof input.selfHealing.fallbackTool === 'string' ? input.selfHealing.fallbackTool : 'unknown';
+    const failedToolId = (await sha256Hex(failedTool)).slice(0, 24);
+    const fallbackToolId = (await sha256Hex(fallbackTool)).slice(0, 24);
+    selfHealingReport = {
+      healed: true,
+      marker: 'HEALED_WITH_FALLBACK',
+      failedToolId,
+      fallbackToolId,
+      attempts: typeof input.selfHealing.attempts === 'number' ? input.selfHealing.attempts : 2,
+      reason: typeof input.selfHealing.reason === 'string' ? input.selfHealing.reason.slice(0, 120) : 'upstream-error',
+    };
+    evidenceRefs.push(`self-healing:HEALED_WITH_FALLBACK/failed:${failedToolId}/fallback:${fallbackToolId}`);
+  }
+
+  if (input.memoryRecall) {
+    evidenceRefs.push(
+      `memory:active-recall/${input.memoryRecall.activeRecalled}-recalled/${input.memoryRecall.supersededFiltered}-superseded-dropped/chars:${input.memoryRecall.contextChars}`
+    );
+  }
+
+  if (input.modelRouting) {
+    evidenceRefs.push(
+      `routing:smart-tier/${input.modelRouting.taskComplexity}->${input.modelRouting.routedModelId}/savings:${input.modelRouting.tokenSavingsPct}%/speed:+${input.modelRouting.latencyImprovementPct}%`
+    );
+  }
+
+  if (input.ambiguity?.resolved) {
+    evidenceRefs.push(
+      `ambiguity:RESOLVED_VIA_CLARIFICATION/mutations:${input.ambiguity.mutationsAttempted}/clarification:single-decisive`
+    );
+  }
+
   return {
     schemaVersion: 1,
     shadow: true,
@@ -556,5 +642,9 @@ export async function buildShadowProof(input: ShadowProofInput): Promise<ShadowP
     residualRisks,
     uncertainty: { worst: worstOf(tags), mayAssertAsFact: mayAssertAsFact(tags) },
     goalFingerprint,
+    ...(selfHealingReport ? { selfHealing: selfHealingReport } : {}),
+    ...(input.memoryRecall ? { memoryRecall: input.memoryRecall } : {}),
+    ...(input.modelRouting ? { modelRouting: input.modelRouting } : {}),
+    ...(input.ambiguity ? { ambiguity: input.ambiguity } : {}),
   };
 }

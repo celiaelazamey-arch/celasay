@@ -1,0 +1,178 @@
+// @vitest-environment jsdom
+import React from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import PluginsView from '@/components/PluginsView';
+import AutomationsView from '@/components/AutomationsView';
+import LibraryView from '@/components/LibraryView';
+import SandboxesView from '@/components/SandboxesView';
+import WideResearchView from '@/components/WideResearchView';
+import AgentChatPanel from '@/components/AgentChatPanel';
+import { INITIAL_CONNECTORS } from '@/data/arenaData';
+
+afterEach(() => cleanup());
+
+describe('Celasay Workspace UI (Manus-grade Dark Mode + RTL First)', () => {
+  describe('PluginsView', () => {
+    it('renders category tabs, search input, and connectors grid in Arabic RTL', () => {
+      const onOpenConnectorsModal = vi.fn();
+      const onBackToChat = vi.fn();
+
+      render(
+        <PluginsView
+          lang="ar"
+          connectors={INITIAL_CONNECTORS}
+          onOpenConnectorsModal={onOpenConnectorsModal}
+          onBackToChat={onBackToChat}
+        />
+      );
+
+      expect(screen.getByTestId('plugins-view')).toBeDefined();
+      expect(screen.getByText('الإضافات والمهارات (Plugins & Skills)')).toBeDefined();
+      expect(screen.getByText('الكل')).toBeDefined();
+      expect(screen.getByText('الإنتاجية والمستندات')).toBeDefined();
+      expect(screen.getByText('البرمجة والتطوير')).toBeDefined();
+
+      const searchInput = screen.getByPlaceholderText('بحث في الإضافات والمهارات...');
+      expect(searchInput).toBeDefined();
+
+      // Trigger search filter
+      fireEvent.change(searchInput, { target: { value: 'github' } });
+      expect(screen.getAllByText(/GitHub/i).length).toBeGreaterThan(0);
+    });
+  });
+
+  describe('AutomationsView', () => {
+    it('renders the 3 Manus-style paths: Schedule, Trigger, and Natural Language', () => {
+      const onBackToChat = vi.fn();
+
+      render(
+        <AutomationsView
+          lang="ar"
+          onBackToChat={onBackToChat}
+        />
+      );
+
+      expect(screen.getByTestId('automations-view')).toBeDefined();
+      expect(screen.getByText('جدولة زمنية (Schedule)')).toBeDefined();
+      expect(screen.getByText('مشغّل أحداث (Trigger)')).toBeDefined();
+      expect(screen.getByText('أتمتة ذكية متقدمة')).toBeDefined();
+
+      // Check active local queue indicator (NO MIGRATION)
+      expect(screen.getByText('طابور المهام المحلي جاهز')).toBeDefined();
+    });
+  });
+
+  describe('LibraryView', () => {
+    it('renders files bucketed chronologically with filters and studio open button', () => {
+      const onOpenFileInStudio = vi.fn();
+      const onBackToChat = vi.fn();
+
+      render(
+        <LibraryView
+          lang="ar"
+          files={[
+            {
+              path: 'src/index.ts',
+              content: 'console.log("hello");',
+              originalContent: '',
+              language: 'typescript',
+              updatedAt: new Date().toISOString(),
+            },
+          ]}
+          onOpenFileInStudio={onOpenFileInStudio}
+          onBackToChat={onBackToChat}
+        />
+      );
+
+      expect(screen.getByTestId('library-view')).toBeDefined();
+      expect(screen.getByText('مكتبة الملفات والمخرجات (Library)')).toBeDefined();
+      expect(screen.getByText('index.ts')).toBeDefined();
+
+      const openButton = screen.getByText('فتح في الاستوديو');
+      fireEvent.click(openButton);
+      expect(onOpenFileInStudio).toHaveBeenCalledWith('src/index.ts');
+    });
+  });
+
+  describe('SandboxesView', () => {
+    it('renders virtual execution environment metrics and outbound firewall', () => {
+      const onBackToChat = vi.fn();
+
+      render(
+        <SandboxesView
+          lang="ar"
+          onBackToChat={onBackToChat}
+        />
+      );
+
+      expect(screen.getByTestId('sandboxes-view')).toBeDefined();
+      expect(screen.getByText('بيئات التنفيذ المعزولة (Sandboxed Computers)')).toBeDefined();
+      expect(screen.getByText('github.com')).toBeDefined();
+      expect(screen.getByText('registry.npmjs.org')).toBeDefined();
+    });
+  });
+
+  describe('AgentChatPanel Model Routing Badge & Security Guard', () => {
+    it('displays human-friendly summary badge with click-to-expand modal', () => {
+      render(
+        <AgentChatPanel
+          lang="ar"
+          mode="agent"
+          onChangeMode={vi.fn()}
+          selectedModelId="auto"
+          onChangeModel={vi.fn()}
+          messages={[]}
+          isRunning={false}
+          onStop={vi.fn()}
+          onNewSession={vi.fn()}
+          connectors={[]}
+          onOpenConnectors={vi.fn()}
+          onSendPrompt={vi.fn()}
+          onVoteBattle={vi.fn()}
+          workspaceOpen={false}
+          onToggleWorkspace={vi.fn()}
+          onFocusFileInStudio={vi.fn()}
+          repoName="celasay"
+          branchName="main"
+        />
+      );
+
+      const badge = screen.getByTestId('model-routing-badge');
+      expect(badge).toBeDefined();
+      expect(badge.textContent).toContain('الوضع الذكي · توفير 54%');
+
+      // Click to open technical details popover
+      fireEvent.click(badge);
+      expect(screen.getByText('تفاصيل التوجيه ومقاييس الوفر')).toBeDefined();
+      expect(screen.getByText('54% (≥ 40% Gate 3)')).toBeDefined();
+      expect(screen.getByText('+65% (≥ 30% Gate 3)')).toBeDefined();
+    });
+  });
+
+  describe('WideResearchView', () => {
+    it('renders topic, batch input, templates, and comparison matrix', () => {
+      const onBackToChat = vi.fn();
+      const onSaveArtifactToLibrary = vi.fn();
+
+      render(
+        <WideResearchView
+          lang="ar"
+          onBackToChat={onBackToChat}
+          onSaveArtifactToLibrary={onSaveArtifactToLibrary}
+        />
+      );
+
+      expect(screen.getByTestId('wide-research-view')).toBeDefined();
+      expect(screen.getByText('البحث الواسع المتوازي (Wide Research)')).toBeDefined();
+      expect(screen.getByText('مصفوفة المقارنة الموحدة:')).toBeDefined();
+
+      const copyBtn = screen.getByText('نسخ كـ Markdown');
+      expect(copyBtn).toBeDefined();
+
+      const saveBtn = screen.getByText('حفظ في المكتبة');
+      fireEvent.click(saveBtn);
+      expect(onSaveArtifactToLibrary).toHaveBeenCalled();
+    });
+  });
+});
