@@ -6,7 +6,16 @@ export type Language = 'ar' | 'en';
 
 export type AgentMode = 'agent' | 'battle' | 'direct' | 'council';
 
-export type NavSection = 'chat' | 'leaderboard' | 'history' | 'connectors';
+export type NavSection =
+  | 'chat'
+  | 'leaderboard'
+  | 'history'
+  | 'connectors'
+  | 'plugins'
+  | 'automations'
+  | 'library'
+  | 'sandboxes'
+  | 'research';
 
 export type WorkspaceTab = 'preview' | 'code' | 'diff' | 'terminal';
 

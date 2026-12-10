@@ -473,6 +473,56 @@ describe('runAgentLoop — المرحلة 3: Verify ← Fix (التصحيح ال
     expect(result!.content).toContain('توقفت');
   });
 
+  it('التعافي ذاتي التصحيح: محاكاة 503 على أداة رئيسية، تبديل للأداة البديلة، وبصمة HEALED_WITH_FALLBACK', async () => {
+    const { bodies } = queueFetch([
+      () =>
+        envelope({
+          action: 'tool_call',
+          tool: 'github_connector',
+          args: { repo: 'celiaelazamey-arch/celasay' },
+        }),
+      () =>
+        envelope({
+          action: 'tool_call',
+          tool: 'read_file',
+          args: { path: 'fallback.txt' },
+        }),
+      () => envelope(finalEnv('تم استرجاع البيانات عبر المسار البديل')),
+    ]);
+
+    const result = await runAgentLoop('استرجع التحديثات', 'ar', SETTINGS, [
+      makeFile('fallback.txt', 'محتوى بديل محلي'),
+    ], {
+      simulatedToolFailures: {
+        github_connector: 'HTTP 503 Service Unavailable: upstream git gateway timeout after 5000ms',
+      },
+    });
+
+    expect(result).not.toBeNull();
+    expect(result!.toolCalls).toHaveLength(2);
+    expect(result!.toolCalls[0].title).toContain('github_connector');
+    expect(result!.toolCalls[0].state).toBe('failed');
+    expect(result!.toolCalls[1].title).toContain('read_file');
+    expect(result!.toolCalls[1].state).toBe('repaired');
+
+    // فحص رسالة التغذية الراجعة بعد عطل 503
+    const feedbackMsg = lastFeedback(bodies[1]);
+    expect(feedbackMsg.tool).toBe('github_connector');
+    expect(feedbackMsg.phase).toBe('exec');
+    expect(feedbackMsg.instruction).toContain('upstream failure');
+
+    // إثبات التعافي في حزمة الإثبات
+    const proof = result!.executionProof;
+    expect(proof).toBeDefined();
+    expect(proof?.selfHealing?.healed).toBe(true);
+    expect(proof?.selfHealing?.marker).toBe('HEALED_WITH_FALLBACK');
+    expect(proof?.selfHealing?.failedToolId).toBeDefined();
+    expect(proof?.selfHealing?.fallbackToolId).toBeDefined();
+    expect(proof?.selfHealing?.failedToolId).not.toBe(proof?.selfHealing?.fallbackToolId);
+    expect(proof?.evidenceRefs.some((r) => r.includes('self-healing:HEALED_WITH_FALLBACK'))).toBe(true);
+    expect(result!.terminalOutput?.some((line) => line.includes('HEALED_WITH_FALLBACK'))).toBe(true);
+  });
+
   it('تحقق المعاملات حتمي: unknown-arg / missing-arg / bad-type / maxItems', () => {
     const readFile = {
       type: 'object' as const,

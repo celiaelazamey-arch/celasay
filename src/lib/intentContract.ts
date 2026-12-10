@@ -30,8 +30,19 @@ const AMBIGUOUS_GOAL_PATTERNS = [
   /\b(?:somehow|whatever|anything you think|as you see fit|make it better|improve it|fix it)\b/i,
   /\b(?:tbd|todo|unknown)\b/i,
   /\?{3,}/,
-  /(?:بأي طريقة|كما تراه|كما ترى|أي شيء|شيء ما|حسب الحاجة|حسّنه فقط|أصلحه فقط)/,
+  /(?:بأي طريقة|كما تراه|كما تراه مناسباً|كما ترى|أي شيء|شيء ما|حسب الحاجة|حسّنه فقط|أصلحه فقط|غيّر الكود|عدّل أي شيء|أصلح أي شيء|أصلح المشروع|افعل ما يلزم|تصرّف كما تشاء)/,
 ];
+
+export function detectGoalAmbiguity(goal: string): { isAmbiguous: boolean; reason?: string } {
+  const p = goal.trim();
+  if (AMBIGUOUS_GOAL_PATTERNS.some((pattern) => pattern.test(p))) {
+    return {
+      isAmbiguous: true,
+      reason: 'The request is underspecified or delegates arbitrary decisions without acceptance criteria',
+    };
+  }
+  return { isAmbiguous: false };
+}
 
 export const SECRET_PATTERNS: RegExp[] = [
   /\bsk-[A-Za-z0-9_-]{20,}\b/,

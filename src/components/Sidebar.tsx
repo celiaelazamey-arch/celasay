@@ -12,6 +12,7 @@ import {
   FolderKanban,
   FolderOpen,
   Globe,
+  Layers,
   LayoutTemplate,
   LogIn,
   MessageSquare,
@@ -21,11 +22,13 @@ import {
   Plus,
   Search,
   SearchCheck,
+  Server,
   Settings,
   ShieldCheck,
   Sun,
   Trash2,
   Trophy,
+  Workflow,
   X,
 } from 'lucide-react';
 import { ChatSession, Language, NavSection } from '@/types/arena';
@@ -189,27 +192,72 @@ export default function Sidebar({
                   type="button"
                   onClick={() => {
                     onOpenWorkspace();
-                    selectChat();
+                    onSelectNav('library');
+                    closeMobile();
                   }}
                   aria-label={lang === 'ar' ? 'المكتبة والملفات' : 'Library and files'}
-                  className="group flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-white/[.055] dark:hover:text-white"
+                  className={`group flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition ${
+                    activeNav === 'library'
+                      ? 'bg-rose-500/10 font-semibold text-rose-700 dark:text-rose-200'
+                      : 'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-white/[.055] dark:hover:text-white'
+                  }`}
                 >
-                  <FolderOpen className="h-4 w-4 shrink-0 text-zinc-400 group-hover:text-rose-500" />
+                  <FolderOpen className={`h-4 w-4 shrink-0 ${activeNav === 'library' ? 'text-rose-500' : 'text-zinc-400 group-hover:text-rose-500'}`} />
                   {expanded && <span>{lang === 'ar' ? 'المكتبة والملفات' : 'Library & files'}</span>}
                 </button>
                 <button
                   type="button"
-                  onClick={onOpenConnectors}
+                  onClick={() => {
+                    onOpenConnectors();
+                    onSelectNav('plugins');
+                    closeMobile();
+                  }}
                   aria-label={lang === 'ar' ? 'الموصلات والمهارات' : 'Connectors and skills'}
-                  className="group flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-white/[.055] dark:hover:text-white"
+                  className={`group flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition ${
+                    activeNav === 'plugins'
+                      ? 'bg-indigo-500/10 font-semibold text-indigo-400'
+                      : 'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-white/[.055] dark:hover:text-white'
+                  }`}
                 >
-                  <Blocks className="h-4 w-4 shrink-0 text-zinc-400 group-hover:text-rose-500" />
+                  <Blocks className={`h-4 w-4 shrink-0 ${activeNav === 'plugins' ? 'text-indigo-400' : 'text-zinc-400 group-hover:text-indigo-400'}`} />
                   {expanded && (
                     <>
                       <span className="flex-1 text-start">{lang === 'ar' ? 'الموصلات والمهارات' : 'Connectors & skills'}</span>
                       <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold text-emerald-600 dark:text-emerald-400">{enabledConnectorsCount}</span>
                     </>
                   )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onSelectNav('automations');
+                    closeMobile();
+                  }}
+                  aria-label={lang === 'ar' ? 'الأتمتة والمهام المجدولة' : 'Automations'}
+                  className={`group flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition ${
+                    activeNav === 'automations'
+                      ? 'bg-rose-500/10 font-semibold text-rose-500'
+                      : 'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-white/[.055] dark:hover:text-white'
+                  }`}
+                >
+                  <Workflow className={`h-4 w-4 shrink-0 ${activeNav === 'automations' ? 'text-rose-500' : 'text-zinc-400 group-hover:text-rose-500'}`} />
+                  {expanded && <span>{lang === 'ar' ? 'الأتمتة (Automations)' : 'Automations'}</span>}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onSelectNav('sandboxes');
+                    closeMobile();
+                  }}
+                  aria-label={lang === 'ar' ? 'بيئات التنفيذ المعزولة' : 'Sandboxed computers'}
+                  className={`group flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition ${
+                    activeNav === 'sandboxes'
+                      ? 'bg-cyan-500/10 font-semibold text-cyan-400'
+                      : 'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-white/[.055] dark:hover:text-white'
+                  }`}
+                >
+                  <Server className={`h-4 w-4 shrink-0 ${activeNav === 'sandboxes' ? 'text-cyan-400' : 'text-zinc-400 group-hover:text-cyan-400'}`} />
+                  {expanded && <span>{lang === 'ar' ? 'بيئات التنفيذ المعزولة' : 'Sandboxed Computers'}</span>}
                 </button>
                 <button
                   type="button"
@@ -248,6 +296,21 @@ export default function Sidebar({
                   {lang === 'ar' ? 'استكشاف سريع' : 'Quick explore'}
                 </h2>
                 <div className="space-y-0.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onSelectNav('research');
+                      closeMobile();
+                    }}
+                    className={`group flex w-full items-center gap-3 rounded-xl px-3 py-2 text-start text-xs transition ${
+                      activeNav === 'research'
+                        ? 'bg-amber-500/10 font-semibold text-amber-400'
+                        : 'text-zinc-500 hover:bg-zinc-100 hover:text-zinc-950 dark:text-zinc-500 dark:hover:bg-white/[.05] dark:hover:text-zinc-200'
+                    }`}
+                  >
+                    <Layers className="h-3.5 w-3.5 shrink-0 text-amber-400" />
+                    <span>{lang === 'ar' ? 'البحث الواسع المتوازي (Wide Research)' : 'Wide Research Engine'}</span>
+                  </button>
                   {exploreItems[lang].map((item) => {
                     const Icon = item.icon;
                     return (

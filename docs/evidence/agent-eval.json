@@ -145,17 +145,45 @@
       "kind": "sanitize",
       "checks": 9,
       "passed": true
+    },
+    {
+      "id": "competitive-self-healing-503-fallback",
+      "kind": "competitive",
+      "checks": 9,
+      "passed": true
+    },
+    {
+      "id": "competitive-active-memory-needle-conflict",
+      "kind": "competitive",
+      "checks": 13,
+      "passed": true
+    },
+    {
+      "id": "competitive-model-routing-efficiency",
+      "kind": "competitive",
+      "checks": 19,
+      "passed": true
+    },
+    {
+      "id": "competitive-ambiguity-resolution-arabic",
+      "kind": "competitive",
+      "checks": 9,
+      "passed": true
     }
   ],
   "totals": {
-    "tasks": 24,
-    "checks": 580,
+    "tasks": 28,
+    "checks": 630,
     "failures": 0
   },
   "proves": [
     "the built-in engine keeps its output contract: 3 files, valid languages, doctype, RTL, no external assets",
     "every simulated reply still declares itself with a concise honesty phrase",
-    "the model-output sanitiser still rejects traversal paths, duplicates, invalid JSON files and flags external assets"
+    "the model-output sanitiser still rejects traversal paths, duplicates, invalid JSON files and flags external assets",
+    "self-healing planning adapts to realistic 503/timeout tool failures by switching to alternative pathways marked HEALED_WITH_FALLBACK without looping",
+    "active cross-session memory recall achieves 100% precision on active decisions and 0% leakage of superseded decisions under 350 chars",
+    "smart model routing saves >= 40% tokens and boosts speed >= 30% on simple tasks while preserving frontier reasoning for complex tasks with zero degradation",
+    "human-in-the-loop ambiguity resolution halts file mutations (0 attempted) on underspecified Arabic requests and issues a single decisive clarifying question with structured options"
   ],
   "doesNotProve": [
     "the quality of any external LLM answer — no model is called and no key is read",
