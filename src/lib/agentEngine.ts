@@ -53,9 +53,8 @@ import {
 } from '@/lib/executionProof';
 import { assertPublicHttpsBaseUrl } from '@/lib/ssrfGuard';
 import {
-  MAX_OUTPUT_TOKENS,
+  buildChatCompletionPayload,
   postJsonCompletion,
-  samplingFields,
   type ChatMessagePayload,
 } from '@/lib/llmTransport';
 import { buildRepoHealthTemplates } from '@/lib/templates/repoHealth';
@@ -1710,13 +1709,11 @@ export async function streamExternalLLM(
         'Content-Type': 'application/json',
         Authorization: `Bearer ${target.apiKey}`,
       },
-      body: JSON.stringify({
-        model: target.upstreamModel,
-        ...samplingFields(apiSettings, 0.5),
-        max_tokens: MAX_OUTPUT_TOKENS,
-        stream: true,
-        messages,
-      }),
+      body: JSON.stringify(
+        buildChatCompletionPayload(target, messages, apiSettings, 0.5, {
+          stream: true,
+        })
+      ),
       signal: linked.signal,
     });
 
