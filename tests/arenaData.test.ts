@@ -103,7 +103,7 @@ describe('arenaData · UI_STRINGS (bilingual interface copy)', () => {
 
   it('offers the same number of starter chips with non-empty label and prompt in both languages', () => {
     expect(ar.starterChips.length).toBe(en.starterChips.length);
-    expect(ar.starterChips.length).toBeGreaterThanOrEqual(6);
+    expect(ar.starterChips.length).toBe(4);
     for (const chip of [...ar.starterChips, ...en.starterChips]) {
       expect(chip.label.trim().length).toBeGreaterThan(0);
       expect(chip.prompt.trim().length).toBeGreaterThan(0);

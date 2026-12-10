@@ -275,6 +275,23 @@ describe('page.tsx — the sign-in gate', () => {
     expect(screen.queryByTestId('auth-page')).toBeNull();
   });
 
+  it('keeps the technical studio hidden until the user explicitly opens it', async () => {
+    signedIn();
+    stubFetch({'/api/supabase': () => Response.json({ sessions: [] }) });
+    await renderApp();
+
+    await waitFor(() => expect(childProps.chat).toBeTruthy());
+    expect(childProps.chat.workspaceOpen).toBe(false);
+    expect(screen.queryByTestId('studio')).toBeNull();
+    expect(Array.isArray(childProps.chat.connectors)).toBe(true);
+    expect(typeof childProps.chat.onOpenConnectors).toBe('function');
+
+    act(() => {
+      (childProps.chat.onToggleWorkspace as () => void)();
+    });
+    await waitFor(() => expect(screen.getByTestId('studio')).toBeTruthy());
+  });
+
   it('surfaces auth unavailability instead of inviting a doomed sign-in', async () => {
     authSession.mockResolvedValue({ user: null, unavailable: true, notConfigured: true });
     stubFetch({});
