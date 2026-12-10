@@ -123,6 +123,24 @@ describe('syncSessionToCloud', () => {
     });
     expect(result.ok).toBe(false);
   });
+
+  it('rejects a stale document locally before the first cloud fetch', async () => {
+    const fetchMock = vi.fn(async () => jsonResponse(200, { ok: true }));
+    const result = await syncSessionToCloud({
+      session,
+      ownerToken: 'owner-12345678',
+      // Node has no browser generation store, so its current baseline is zero.
+      generation: 1,
+      fetchImpl: fetchMock as unknown as typeof fetch,
+    });
+
+    expect(result).toMatchObject({
+      ok: false,
+      status: 409,
+      data: { ok: false, error: 'stale-purge-generation' },
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
 });
 
 describe('F9b — idempotency key contract', () => {

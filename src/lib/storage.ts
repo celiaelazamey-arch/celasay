@@ -10,6 +10,10 @@ import {
 import { DEFAULT_BRANCH, DEFAULT_REPO } from '@/data/arenaData';
 import { newId, languageForPath, sanitizeWorkspacePath } from '@/lib/workspace';
 import { normalizeModelId } from '@/lib/models';
+import {
+  isPurgeGenerationCurrent,
+  type PurgeGeneration,
+} from '@/lib/purgeGeneration';
 
 /**
  * Validated (de)serialization of the persisted app state.
@@ -89,6 +93,12 @@ function isObj(v: unknown): v is Record<string, unknown> {
 
 function str(v: unknown, max = 5000): string | null {
   return typeof v === 'string' ? v.slice(0, max) : null;
+}
+
+function parseGeneration(v: unknown): PurgeGeneration {
+  // State written before purge generations existed belongs to generation zero.
+  if (v === undefined) return 0;
+  return typeof v === 'number' && Number.isSafeInteger(v) && v >= 0 ? v : -1;
 }
 
 export function sanitizeMessage(raw: unknown): ChatMessage | null {
@@ -227,12 +237,21 @@ export function mergeConnectors(
   );
 }
 
-export function loadPersistedState(canonicalConnectors: ConnectorApp[]): PersistedState | null {
+export function loadPersistedState(
+  canonicalConnectors: ConnectorApp[],
+  generation: PurgeGeneration
+): PersistedState | null {
   try {
+    // Reject a document that became stale before or during hydration. Legacy
+    // state has generation zero and remains readable until the first verified
+    // purge advances the browser generation.
+    if (!isPurgeGenerationCurrent(generation)) return null;
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return null;
     const parsed: unknown = JSON.parse(raw);
     if (!isObj(parsed)) return null;
+    const storedGeneration = parseGeneration(parsed.purgeGeneration);
+    if (storedGeneration !== generation) return null;
 
     const sessions = Array.isArray(parsed.sessions)
       ? parsed.sessions
@@ -265,8 +284,15 @@ export interface SaveResult {
   error?: string;
 }
 
-export function savePersistedState(state: PersistedState): SaveResult {
+export function savePersistedState(
+  state: PersistedState,
+  generation: PurgeGeneration
+): SaveResult {
   try {
+    if (!isPurgeGenerationCurrent(generation)) {
+      return { ok: false, error: 'stale-purge-generation' };
+    }
+
     // Trim before writing so quota is never silently blown by growth.
     const trimmed: PersistedState = {
       ...state,
@@ -281,7 +307,16 @@ export function savePersistedState(state: PersistedState): SaveResult {
           terminalLogs: s.terminalLogs.slice(-500),
         })),
     };
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(trimmed));
+
+    // Check again immediately before the only state write. A purge may have
+    // completed while a large workspace was being serialized/trimmed.
+    if (!isPurgeGenerationCurrent(generation)) {
+      return { ok: false, error: 'stale-purge-generation' };
+    }
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({ ...trimmed, purgeGeneration: generation })
+    );
     return { ok: true };
   } catch (err) {
     return {
@@ -295,12 +330,16 @@ export function savePersistedState(state: PersistedState): SaveResult {
 }
 
 /** Per-browser ownership token used to scope cloud sync rows (never a secret credential). */
-export function getOrCreateOwnerToken(): string {
+export function getOrCreateOwnerToken(generation: PurgeGeneration): string {
   try {
     const existing = localStorage.getItem(OWNER_TOKEN_KEY);
     if (existing && existing.length >= 16) return existing;
     const token = newId('own');
-    localStorage.setItem(OWNER_TOKEN_KEY, token);
+    // Token creation is also a localStorage write, so an old document must be
+    // rejected here just like it is at the larger state-write boundary.
+    if (isPurgeGenerationCurrent(generation)) {
+      localStorage.setItem(OWNER_TOKEN_KEY, token);
+    }
     return token;
   } catch {
     return newId('own');

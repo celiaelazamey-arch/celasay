@@ -15,6 +15,8 @@ import { Language } from '@/types/arena';
 
 interface PurgeDataSectionProps {
   lang: Language;
+  /** Called only after the server returns the exact verified outcome. */
+  onVerifiedPurge: () => void;
 }
 
 type Stage = 'idle' | 'confirming' | 'done' | 'review';
@@ -46,7 +48,7 @@ function CountLine({ counts, fallback }: { counts: Counts | null; fallback: stri
   );
 }
 
-export default function PurgeDataSection({ lang }: PurgeDataSectionProps) {
+export default function PurgeDataSection({ lang, onVerifiedPurge }: PurgeDataSectionProps) {
   const ar = lang === 'ar';
   const [enabled, setEnabled] = useState(false);
   const [checked, setChecked] = useState(false);
@@ -127,7 +129,10 @@ export default function PurgeDataSection({ lang }: PurgeDataSectionProps) {
     setMessage('');
     try {
       const { status, data } = await post({ confirm: typed.trim(), step: 'commit', confirmToken: token });
-      if (status === 200 && data.outcome === 'verified') {
+      if (status === 200 && data.ok === true && data.outcome === 'verified') {
+        // This is the sole advancement signal. Partial, unknown, rejected, and
+        // network-failed outcomes never invalidate another tab's generation.
+        onVerifiedPurge();
         setDeleted(numericRecord(data.deleted) ?? {});
         setStage('done');
         return;

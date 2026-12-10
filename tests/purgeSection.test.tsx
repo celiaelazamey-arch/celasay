@@ -7,7 +7,7 @@
  * - partial/unknown يقفل الإعادة العمياء ولا يقول «لم يُحذف شيء».
  */
 import React from 'react';
-import { describe, it, expect, vi, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react';
 import PurgeDataSection from '@/components/PurgeDataSection';
 
@@ -50,6 +50,12 @@ function stubFetch(
   return calls;
 }
 
+const onVerifiedPurge = vi.fn();
+
+beforeEach(() => {
+  onVerifiedPurge.mockReset();
+});
+
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
@@ -58,7 +64,7 @@ afterEach(() => {
 describe('PurgeDataSection', () => {
   it('يخفي منطقة المحو بالكامل عندما يكون العلم معطّلًا', async () => {
     const calls = stubFetch(() => ({ status: 500, json: {} }), false);
-    render(<PurgeDataSection lang="ar" />);
+    render(<PurgeDataSection lang="ar" onVerifiedPurge={onVerifiedPurge} />);
     await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
     expect(screen.queryByText(/منطقة الخطر/)).toBeNull();
     expect(calls).toHaveLength(0);
@@ -69,7 +75,7 @@ describe('PurgeDataSection', () => {
       status: 200,
       json: { ok: true, step: 'preview', confirmToken: 't', preview: PREVIEW },
     }));
-    render(<PurgeDataSection lang="ar" />);
+    render(<PurgeDataSection lang="ar" onVerifiedPurge={onVerifiedPurge} />);
 
     const button = await screen.findByRole('button', { name: /أنشئ معاينة المحو/ }) as HTMLButtonElement;
     expect(button.disabled).toBe(true);
@@ -82,7 +88,7 @@ describe('PurgeDataSection', () => {
 
   it('يعلن النطاق والاستثناءات قبل زر المعاينة', async () => {
     stubFetch(() => ({ status: 200, json: { ok: true, step: 'preview', confirmToken: 't', preview: PREVIEW } }));
-    render(<PurgeDataSection lang="ar" />);
+    render(<PurgeDataSection lang="ar" onVerifiedPurge={onVerifiedPurge} />);
     const button = await screen.findByRole('button', { name: /أنشئ معاينة المحو/ });
     const scope = document.querySelector('ul')?.textContent ?? '';
     expect(scope).toContain('يبقى حساب الدخول');
@@ -110,7 +116,7 @@ describe('PurgeDataSection', () => {
             json: { ok: true, step: 'preview', confirmToken: 'tok-1', preview: PREVIEW },
           }
     );
-    render(<PurgeDataSection lang="ar" />);
+    render(<PurgeDataSection lang="ar" onVerifiedPurge={onVerifiedPurge} />);
 
     fireEvent.change(await screen.findByLabelText(/اكتب «احذف» لطلب المعاينة/), { target: { value: 'احذف' } });
     fireEvent.click(screen.getByRole('button', { name: /أنشئ معاينة المحو/ }));
@@ -125,6 +131,7 @@ describe('PurgeDataSection', () => {
     expect(calls[1].body).toEqual({ confirm: 'احذف', step: 'commit', confirmToken: 'tok-1' });
     expect(await screen.findByText(/اكتمل المحو وتحقق الخادم/)).toBeTruthy();
     expect(screen.getByText(/deletedSessions=1/)).toBeTruthy();
+    expect(onVerifiedPurge).toHaveBeenCalledTimes(1);
   });
 
   it('يتراجع بعد المعاينة بلا إرسال commit', async () => {
@@ -132,7 +139,7 @@ describe('PurgeDataSection', () => {
       status: 200,
       json: { ok: true, step: 'preview', confirmToken: 'tok-1', preview: PREVIEW },
     }));
-    render(<PurgeDataSection lang="ar" />);
+    render(<PurgeDataSection lang="ar" onVerifiedPurge={onVerifiedPurge} />);
     fireEvent.change(await screen.findByLabelText(/اكتب «احذف» لطلب المعاينة/), { target: { value: 'احذف' } });
     fireEvent.click(screen.getByRole('button', { name: /أنشئ معاينة المحو/ }));
     await screen.findByRole('button', { name: /امحُ النطاق المعروض نهائيًا/ });
@@ -144,7 +151,7 @@ describe('PurgeDataSection', () => {
 
   it('يقول إن التنفيذ لم يبدأ إذا فشلت المعاينة أو الحد', async () => {
     stubFetch(() => ({ status: 429, json: { ok: false, error: 'rate-limited' } }));
-    render(<PurgeDataSection lang="ar" />);
+    render(<PurgeDataSection lang="ar" onVerifiedPurge={onVerifiedPurge} />);
     fireEvent.change(await screen.findByLabelText(/اكتب «احذف» لطلب المعاينة/), { target: { value: 'احذف' } });
     fireEvent.click(screen.getByRole('button', { name: /أنشئ معاينة المحو/ }));
     expect((await screen.findByRole('alert')).textContent).toContain('لم يُنفَّذ حذف');
@@ -164,7 +171,7 @@ describe('PurgeDataSection', () => {
           }
         : { status: 200, json: { ok: true, step: 'preview', confirmToken: 'tok-1', preview: PREVIEW } }
     );
-    render(<PurgeDataSection lang="ar" />);
+    render(<PurgeDataSection lang="ar" onVerifiedPurge={onVerifiedPurge} />);
     fireEvent.change(await screen.findByLabelText(/اكتب «احذف» لطلب المعاينة/), { target: { value: 'احذف' } });
     fireEvent.click(screen.getByRole('button', { name: /أنشئ معاينة المحو/ }));
     fireEvent.click(await screen.findByRole('button', { name: /امحُ النطاق المعروض نهائيًا/ }));
@@ -174,6 +181,7 @@ describe('PurgeDataSection', () => {
     expect(alert.textContent).toContain('totalTargets=1');
     expect(screen.queryByRole('button', { name: /امحُ النطاق/ })).toBeNull();
     expect(screen.queryByText(/اكتمل المحو/)).toBeNull();
+    expect(onVerifiedPurge).not.toHaveBeenCalled();
   });
 
   it('انقطاع المتصفح بعد commit يُعرض كـunknown لا «لم يُحذف شيء»', async () => {
@@ -191,7 +199,7 @@ describe('PurgeDataSection', () => {
         throw new TypeError('connection lost');
       })
     );
-    render(<PurgeDataSection lang="ar" />);
+    render(<PurgeDataSection lang="ar" onVerifiedPurge={onVerifiedPurge} />);
     fireEvent.change(await screen.findByLabelText(/اكتب «احذف» لطلب المعاينة/), { target: { value: 'احذف' } });
     fireEvent.click(screen.getByRole('button', { name: /أنشئ معاينة المحو/ }));
     fireEvent.click(await screen.findByRole('button', { name: /امحُ النطاق المعروض نهائيًا/ }));
@@ -199,5 +207,6 @@ describe('PurgeDataSection', () => {
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toContain('النتيجة غير محسومة');
     expect(alert.textContent).not.toContain('لم يُحذف شيء');
+    expect(onVerifiedPurge).not.toHaveBeenCalled();
   });
 });

@@ -11,6 +11,7 @@ interface SettingsModalProps {
   lang: Language;
   settings: ApiSettings;
   onSave: (next: ApiSettings) => void;
+  onVerifiedPurge: () => void;
   onClose: () => void;
 }
 
@@ -25,6 +26,7 @@ function SettingsDialog({
   lang,
   settings,
   onSave,
+  onVerifiedPurge,
   onClose,
 }: SettingsModalProps) {
   const [draft, setDraft] = useState<ApiSettings>(settings);
@@ -252,7 +254,7 @@ function SettingsDialog({
           )}
         </form>
         <div className="px-6">
-          <PurgeDataSection lang={lang} />
+          <PurgeDataSection lang={lang} onVerifiedPurge={onVerifiedPurge} />
         </div>
         <div className="px-6 pb-5 pt-1 flex justify-end gap-2">
           <button
