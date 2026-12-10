@@ -191,6 +191,7 @@ export default function Sidebar({
                 <button
                   type="button"
                   onClick={() => {
+                    onOpenWorkspace();
                     onSelectNav('library');
                     closeMobile();
                   }}
@@ -207,10 +208,11 @@ export default function Sidebar({
                 <button
                   type="button"
                   onClick={() => {
+                    onOpenConnectors();
                     onSelectNav('plugins');
                     closeMobile();
                   }}
-                  aria-label={lang === 'ar' ? 'الإضافات والمهارات' : 'Plugins and skills'}
+                  aria-label={lang === 'ar' ? 'الموصلات والمهارات' : 'Connectors and skills'}
                   className={`group flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition ${
                     activeNav === 'plugins'
                       ? 'bg-indigo-500/10 font-semibold text-indigo-400'
@@ -220,24 +222,8 @@ export default function Sidebar({
                   <Blocks className={`h-4 w-4 shrink-0 ${activeNav === 'plugins' ? 'text-indigo-400' : 'text-zinc-400 group-hover:text-indigo-400'}`} />
                   {expanded && (
                     <>
-                      <span className="flex-1 text-start">{lang === 'ar' ? 'الإضافات والمهارات' : 'Plugins & skills'}</span>
-                      <span
-                        role="button"
-                        tabIndex={0}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onOpenConnectors();
-                        }}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') {
-                            e.stopPropagation();
-                            onOpenConnectors();
-                          }
-                        }}
-                        className="rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/20"
-                      >
-                        {enabledConnectorsCount}
-                      </span>
+                      <span className="flex-1 text-start">{lang === 'ar' ? 'الموصلات والمهارات' : 'Connectors & skills'}</span>
+                      <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold text-emerald-600 dark:text-emerald-400">{enabledConnectorsCount}</span>
                     </>
                   )}
                 </button>
