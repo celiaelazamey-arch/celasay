@@ -229,6 +229,10 @@ supabase migration repair --status reverted 20261208000328
 supabase migration repair --status applied   20261213000001
 ```
 
+**قيود إلزامية حول `repair`:** لا يُشغَّل `supabase db push` على `yqzhgogmtscoqejuxplv` قبل تنفيذ `repair` — سيفشل لأن السجل المحلي لا يطابق الحي، وهذا **مقصود لا عطل**. ولا يُتجاوَز بـ`--include-all`؛ الأمران أعلاه فقط.
+
+**حُجّة «قراءة فقط» في ملف الفحص — صارت قائمة دوال لا قائمة كلمات:** `select` قد يستدعي دالة ذات أثر جانبي، فالحصر الفعلي هو الدوال المستدعاة. في `supabase/checks/PROD-READONLY-AUDIT.sql` ثلاث فقط وكلها مؤهَّلة: `pg_catalog.to_regclass` · `pg_catalog.has_table_privilege` · `pg_catalog.has_function_privilege`، ولا استدعاء لأي دالة في `public`. التأهيل بـ`pg_catalog.` مقصود: يمنع تظليل الدالة عبر `search_path` بتعريف في `public` — وهو الخطر العملي عند تشغيل SQL على مشروع حيّ. وأول خطوة قبل اللصق: التأكد أن المشروع المفتوح هو `fjvwinhmqrgpegcpkwwb`، وإلا فالنتيجة مضللة.**
+
 > **تحقّق ما قبل أي دمج يمسّ `supabase/migrations/` (نُفِّذ على `#197`):** لا مسار عمل يشغّل ترحيلات — `grep -rn "db push" .github/` لا يُرجع تنفيذًا (الموضع الوحيد داخل رسالة خطأ في `queue-drain.yml`)، و`gh workflow list` يعرض ثمانية مسارات لا أحدها migrations. والدليل غير المباشر: الترحيلات على `main` منذ أيام ومع ذلك مشروع الإنتاج ناقص الجدولين ⇒ **لا تطبيق تلقائي**. أما تكامل GitHub↔Supabase في لوحة Supabase فخارج ما أقرأه (`gh api .../hooks` يرد 403) — يُتحقق منه يدويًا.
 
 > **ليس إثباتًا:** نجاح إعادة بناء الشجرة على **PGlite** لا يعني نجاحها على Supabase؛ PGlite يحاكي `anon`/`authenticated`/schema `auth`/pgvector جزئيًا. الإثبات الحقيقي = تطبيق الملفات من الصفر على مشروع Supabase مؤقت فارغ ثم حذفه (الخطة المجانية تسمح بمشروعين نشطين، وقد يلزم إيقاف أحدهما مؤقتًا). وكذلك: تطبيق ملف في SQL Editor **لا يكتب** صفًّا في `supabase_migrations.schema_migrations`، فبعد أي تطبيق يدوي يجب إدراج الصف يدويًا أو الانتقال إلى CLI، وإلا بقي سجل الإنتاج كاذبًا.
