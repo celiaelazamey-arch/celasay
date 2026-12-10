@@ -16,6 +16,17 @@ export const metadata: Metadata = {
     description: 'Private AI workspace for chat, coding, and model comparisons.',
     type: 'website',
   },
+  verification: {
+    google:
+      process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION ||
+      'google-site-verification: googled557a5e51bf19b56.html',
+    other: {
+      'google-site-verification': [
+        'googled557a5e51bf19b56',
+        'google-site-verification: googled557a5e51bf19b56.html',
+      ],
+    },
+  },
 };
 
 export const viewport: Viewport = {
