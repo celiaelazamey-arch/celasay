@@ -5,9 +5,11 @@ const isDev = process.env.NODE_ENV === 'development';
  * Page-level Content-Security-Policy with a per-request cryptographic nonce is
  * emitted dynamically by `src/proxy.ts`. API routes receive a strict `none` CSP.
  */
+// X-Frame-Options يُصدَر من src/proxy.ts وقت الطلب، لا من هنا:
+// قيمته تعتمد على allowlist التأطير (PREVIEW_FRAME_ANCESTORS)، وترويسات
+// next.config تُخبَز في routes-manifest أثناء البناء فلا تصلح لقرار وقت التشغيل.
 const securityHeaders = [
   { key: 'X-Content-Type-Options', value: 'nosniff' },
-  { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
   { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
   {
     key: 'Permissions-Policy',
