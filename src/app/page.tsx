@@ -1263,6 +1263,7 @@ export default function ArenaAgentApp() {
               setWorkspaceTab('code');
               if (window.innerWidth < 1024) setMobileView('studio');
             }}
+            onSelectNav={setActiveNav}
             repoName={activeSession?.repo || DEFAULT_REPO}
             branchName={activeSession?.branch || DEFAULT_BRANCH}
           />

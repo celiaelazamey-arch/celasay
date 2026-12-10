@@ -223,7 +223,10 @@ export default function Sidebar({
                   {expanded && (
                     <>
                       <span className="flex-1 text-start">{lang === 'ar' ? 'الموصلات والمهارات' : 'Connectors & skills'}</span>
-                      <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold text-emerald-600 dark:text-emerald-400">{enabledConnectorsCount}</span>
+                      <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold text-emerald-600 dark:text-emerald-400">
+                        {enabledConnectorsCount > 0 && <span className="live-pulse-dot" />}
+                        <span>{enabledConnectorsCount}</span>
+                      </span>
                     </>
                   )}
                 </button>
@@ -241,7 +244,7 @@ export default function Sidebar({
                   }`}
                 >
                   <Workflow className={`h-4 w-4 shrink-0 ${activeNav === 'automations' ? 'text-rose-500' : 'text-zinc-400 group-hover:text-rose-500'}`} />
-                  {expanded && <span>{lang === 'ar' ? 'الأتمتة (Automations)' : 'Automations'}</span>}
+                  {expanded && <span>{lang === 'ar' ? 'الأتمتة والمهام المجدولة' : 'Automations'}</span>}
                 </button>
                 <button
                   type="button"
@@ -257,7 +260,12 @@ export default function Sidebar({
                   }`}
                 >
                   <Server className={`h-4 w-4 shrink-0 ${activeNav === 'sandboxes' ? 'text-cyan-400' : 'text-zinc-400 group-hover:text-cyan-400'}`} />
-                  {expanded && <span>{lang === 'ar' ? 'بيئات التنفيذ المعزولة' : 'Sandboxed Computers'}</span>}
+                  {expanded && (
+                    <>
+                      <span className="flex-1 text-start">{lang === 'ar' ? 'البيئات المعزولة الآمنة' : 'Sandboxed Computers'}</span>
+                      <span className="live-pulse-dot ms-auto" title={lang === 'ar' ? 'الحاوية نشطة ومعزولة' : 'Container active and isolated'} />
+                    </>
+                  )}
                 </button>
                 <button
                   type="button"
@@ -302,6 +310,7 @@ export default function Sidebar({
                       onSelectNav('research');
                       closeMobile();
                     }}
+                    aria-label={lang === 'ar' ? 'البحث الواسع المتوازي' : 'Wide parallel research'}
                     className={`group flex w-full items-center gap-3 rounded-xl px-3 py-2 text-start text-xs transition ${
                       activeNav === 'research'
                         ? 'bg-amber-500/10 font-semibold text-amber-400'
@@ -309,7 +318,8 @@ export default function Sidebar({
                     }`}
                   >
                     <Layers className="h-3.5 w-3.5 shrink-0 text-amber-400" />
-                    <span>{lang === 'ar' ? 'البحث الواسع المتوازي (Wide Research)' : 'Wide Research Engine'}</span>
+                    <span className="flex-1">{lang === 'ar' ? 'البحث الواسع المتوازي' : 'Wide Parallel Research'}</span>
+                    <span className="live-pulse-dot" />
                   </button>
                   {exploreItems[lang].map((item) => {
                     const Icon = item.icon;
