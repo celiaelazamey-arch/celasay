@@ -47,6 +47,7 @@ import {
   vaultSummary,
   type PiiVault,
 } from '@/lib/piiGuard';
+import { checkRequestBodySize, WORKSPACE_MAX_BODY_BYTES } from '@/lib/bodyGuard';
 
 const MAX_PROMPT_LENGTH = 20_000;
 const MAX_FILES = 50;
@@ -432,6 +433,12 @@ export async function POST(req: NextRequest) {
         { status: 429, headers: { 'Retry-After': String(limit.retryAfterSec) } }
       )
     );
+  }
+
+  // 3. Request body size guard (10MB ceiling for workspace files and images)
+  const bodySize = checkRequestBodySize(req, WORKSPACE_MAX_BODY_BYTES);
+  if (!bodySize.ok && bodySize.response) {
+    return withCookies(bodySize.response);
   }
 
   let body: Record<string, unknown>;

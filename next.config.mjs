@@ -13,6 +13,7 @@ const securityHeaders = [
     key: 'Permissions-Policy',
     value: 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), browsing-topics=()',
   },
+  { key: 'X-Permitted-Cross-Domain-Policies', value: 'none' },
   // Allows OAuth redirects & same-origin /preview-tab handoff while isolating
   // cross-origin openers from accessing window handles.
   { key: 'Cross-Origin-Opener-Policy', value: 'same-origin-allow-popups' },
@@ -39,6 +40,8 @@ const nextConfig = {
         source: '/api/:path*',
         headers: [
           { key: 'Content-Security-Policy', value: "default-src 'none'; frame-ancestors 'none'" },
+          { key: 'Referrer-Policy', value: 'no-referrer' },
+          { key: 'X-Permitted-Cross-Domain-Policies', value: 'none' },
           { key: 'Cache-Control', value: 'private, no-store' },
         ],
       },
