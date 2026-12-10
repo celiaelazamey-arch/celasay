@@ -75,18 +75,16 @@ jobs:
       # صريح**: لا يُفعَّل إلا بقيمة معروفة، وغيابه لا يمنع النشر — لأن قلبه
       # (مفتاح معكوس) يجعل خطأ إعداد واحد يوقف النشر دائمًا بلا سبب ظاهر.
       #
-      # يُقرأ من مستودعِ المتغيّرات في **نفس** الـjob، ثم يُصدَّر في نظرة
-      # المشغّل: إيقافٌ لا يظهر في الواجهة لا يمكن الاعتماد عليه.
+      # يُقرأ من Actions Variables وActions Secrets في **نفس** الـjob. المتغيّر
+      # هو المسار التشغيلي المفضّل لأنه مرئي للمشغّل، لكن السرّ المدعوم يمنع أن
+      # يصبح وضع الاسم في المخزن الآخر تعطيلًا صامتًا للحارس. إذا كانت **أي**
+      # قيمة منهما 1/true/yes يتوقف النشر؛ ولا تُطبع قيمة السر مطلقًا.
       # ---------------------------------------------------------------------
-      # القيمتان تُقرآن معًا **بقصد**: مفتاحٌ وُضع في المخزن الخطأ (سرّ بدل
-      # متغيّر) لا يُقرأ بـ`vars.`، فيصل فارغًا ويمضي النشر. وقد وقع هذا فعلًا:
-      # الاسم كان موجودًا في صفحة الأسرار لا المتغيّرات. التشخيص يجب أن يميّز
-      # «غائب» عن «موجود في مكان لا نقرأ منه»، وإلا بقي الفشل صامتًا.
       - name: Honour the operator halt (VERCEL_DEPLOY_HALTED)
         id: halt
         env:
           OPERATOR_HALT: ${{ vars.VERCEL_DEPLOY_HALTED }}
-          HALT_SECRET_ELSEWHERE: ${{ secrets.VERCEL_DEPLOY_HALTED }}
+          OPERATOR_HALT_SECRET: ${{ secrets.VERCEL_DEPLOY_HALTED }}
         run: |
           # القيمة الافتراضية **محافظة**: تُكتب `true` أولًا، ولا تُستبدل بـ`false`
           # إلا في المسار المكتمل أدناه. فلو انهارت الخطوة في منتصفها (خطأ صيغة،
@@ -94,40 +92,53 @@ jobs:
           # (`!= 'true'`) يقرأ الخطوة الساقطة كأنها «غير موقوفة» — أي أن عطلاً في
           # الحارس يفتح الباب بدل أن يُغلقه. وهذا مبدأ البوّابة نفسها: الافتراضي رفض.
           echo "halted=true" >> "$GITHUB_OUTPUT"
-          raw="$(printf '%s' "${OPERATOR_HALT:-}" | tr '[:upper:]' '[:lower:]' | tr -d '[:space:]')"
-          # لا نطبع قيمة أي سرّ: وجوده فقط، لتمييز الخطأ الإعدادي.
-          if [ -n "${HALT_SECRET_ELSEWHERE:-}" ]; then misplaced="yes"; else misplaced="no"; fi
-          echo "halted_secret_present=$misplaced" >> "$GITHUB_OUTPUT"
+          raw_var="$(printf '%s' "${OPERATOR_HALT:-}" | tr '[:upper:]' '[:lower:]' | tr -d '[:space:]')"
+          raw_secret="$(printf '%s' "${OPERATOR_HALT_SECRET:-}" | tr '[:upper:]' '[:lower:]' | tr -d '[:space:]')"
+          # لا نطبع قيمة السر: الوجود والمصدر الفعّال فقط.
+          if [ -n "${OPERATOR_HALT_SECRET:-}" ]; then secret_present="yes"; else secret_present="no"; fi
+          var_on="no"
+          secret_on="no"
+          case "$raw_var" in 1|true|yes) var_on="yes" ;; esac
+          case "$raw_secret" in 1|true|yes) secret_on="yes" ;; esac
+
+          halt_source="none"
+          if [ "$var_on" = "yes" ] && [ "$secret_on" = "yes" ]; then
+            halt_source="variable+secret"
+          elif [ "$var_on" = "yes" ]; then
+            halt_source="variable"
+          elif [ "$secret_on" = "yes" ]; then
+            halt_source="secret"
+          fi
+          echo "halted_secret_present=$secret_present" >> "$GITHUB_OUTPUT"
+          echo "halt_source=$halt_source" >> "$GITHUB_OUTPUT"
           {
             echo "| البوّابة | القيمة |"
             echo "|---|---|"
-            echo "| \`vars.VERCEL_DEPLOY_HALTED\` (ما يقرأه هذا الملف) | \`${raw:-<unset>}\` |"
-            echo "| سرّ بنفس الاسم (**لا يُقرأ** بـ\`vars.\`) | ${misplaced} |"
+            echo "| \`vars.VERCEL_DEPLOY_HALTED\` | \`${raw_var:-<unset>}\` |"
+            echo "| \`secrets.VERCEL_DEPLOY_HALTED\` (القيمة محجوبة) | ${secret_present} |"
+            echo "| مصدر الإيقاف الفعّال | \`${halt_source}\` |"
           } >> "$GITHUB_STEP_SUMMARY"
 
-          case "$raw" in
-            1|true|yes)
-              # `halted=true` كُتب أصلًا في الأعلى (القيمة المحافظة).
-              {
-                echo ""
-                echo "### النشر الإنتاجي موقوف بمفتاح المشغّل"
-                echo ""
-                echo "\`VERCEL_DEPLOY_HALTED=${raw}\` — لم يُرسل أي طلب نشر. أعِد المتغيّر إلى \`0\` أو احذفه لاستئناف النشر."
-              } >> "$GITHUB_STEP_SUMMARY"
-              echo "::warning::production deploy skipped: operator halt is on (VERCEL_DEPLOY_HALTED=${raw})"
-              ;;
-            *)
-              echo "halted=false" >> "$GITHUB_OUTPUT"
-              if [ "$misplaced" = "yes" ]; then
-                # الحالة التي حدثت: الاسم في المخزن الخطأ. تحذير صريح لا صمت.
-                echo "::warning::VERCEL_DEPLOY_HALTED is set as a SECRET, but this workflow reads vars. — a secret is never injected as a variable, so the halt reads empty and the deploy proceeds. Move the name to Variables: Settings -> Secrets and variables -> Actions -> Variables."
-              elif [ -z "$raw" ]; then
-                echo "::warning::VERCEL_DEPLOY_HALTED is not defined in Variables — the halt reads empty and the deploy proceeds."
-              else
-                echo "::notice::vars.VERCEL_DEPLOY_HALTED='${raw}' is not one of 1/true/yes — the deploy proceeds."
-              fi
-              ;;
-          esac
+          if [ "$halt_source" != "none" ]; then
+            # `halted=true` كُتب أصلًا في الأعلى (القيمة المحافظة).
+            {
+              echo ""
+              echo "### النشر الإنتاجي موقوف بمفتاح المشغّل"
+              echo ""
+              echo "مصدر الإيقاف: \`${halt_source}\`. لم يُرسل أي طلب نشر. اضبط المصدر الفعّال على \`0\` أو احذفه لاستئناف النشر."
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "::warning::production deploy skipped: operator halt is on (source=${halt_source})"
+          else
+            echo "halted=false" >> "$GITHUB_OUTPUT"
+            if [ -z "$raw_var" ] && [ "$secret_present" = "no" ]; then
+              echo "::warning::VERCEL_DEPLOY_HALTED is not defined in Variables or Secrets — the deploy proceeds."
+            elif [ -n "$raw_var" ]; then
+              echo "::notice::vars.VERCEL_DEPLOY_HALTED='${raw_var}' is not one of 1/true/yes — the deploy proceeds."
+            else
+              # السر موجود لكنه غير مفعّل؛ لا نكشف قيمته في السجل.
+              echo "::notice::secrets.VERCEL_DEPLOY_HALTED is present but not one of 1/true/yes — the deploy proceeds."
+            fi
+          fi
 
       # بوابة معاينة حتمية عبر وكيل بايثون القياسي (stdlib-only، صفر طلبات نشر):
       # تتحقق من ثوابت vercel.json وحراس بايثون وجاهزية الشجرة قبل محاولة النشر.

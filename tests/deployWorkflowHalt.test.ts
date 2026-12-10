@@ -90,7 +90,8 @@ function runStep(script: string, extra: Record<string, string> = {}) {
 
 /**
  * يشغّل خطوة الإيقاف كما تُمرّرها Actions: `OPERATOR_HALT` من **vars.**،
- * و`HALT_SECRET_ELSEWHERE` من **secrets.** — مخزنان مختلفان بقصد.
+ * و`OPERATOR_HALT_SECRET` من **secrets.**. كلاهما مصدر صالح؛ وأي قيمة
+ * مفعّلة توقف النشر دون طباعة قيمة السر.
  */
 /**
  * الحكم النهائي = **آخر** قيمة مكتوبة لـ`halted`.
@@ -106,10 +107,10 @@ function finalHalted(out: string): string | null {
     .map((l) => l.slice('halted='.length).trim());
   return vals.length ? vals[vals.length - 1] : null;
 }
-function runHalt(value: string | undefined, secretElsewhere?: string) {
+function runHalt(value: string | undefined, secretValue?: string) {
   const extra: Record<string, string> = {};
   if (value !== undefined) extra.OPERATOR_HALT = value;
-  if (secretElsewhere !== undefined) extra.HALT_SECRET_ELSEWHERE = secretElsewhere;
+  if (secretValue !== undefined) extra.OPERATOR_HALT_SECRET = secretValue;
   return runStep(stepScript('halt'), extra);
 }
 
@@ -271,7 +272,7 @@ describe('مفتاح إيقاف مسار الدمج — تنفيذ فعلي لل
       expect(r.stdout).not.toContain('production deploy skipped');
       // …لكن الغياب نفسه يجب أن يُصرَّح به لا أن يمرّ صامتًا.
       if (v === undefined || v === '') {
-        expect(r.stdout).toContain('::warning::VERCEL_DEPLOY_HALTED is not defined in Variables');
+        expect(r.stdout).toContain('::warning::VERCEL_DEPLOY_HALTED is not defined in Variables or Secrets');
       } else {
         expect(r.stdout).toContain("::notice::vars.VERCEL_DEPLOY_HALTED='");
       }
@@ -281,49 +282,57 @@ describe('مفتاح إيقاف مسار الدمج — تنفيذ فعلي لل
   /**
    * الحالة التي وقعت فعلًا: الاسم موجود في **الأسرار** لا **المتغيّرات**.
    *
-   * `secrets.X` لا يُحقن في `vars.X` أبدًا، فالملف يقرأ قيمة فارغة. الخطأ
-   * الإعدادي الصامت هذا هو أسوأ من غياب المفتاح، لأنه يوهم بأن هناك إيقافًا.
-   * القياس: تحذير صريح في التشغيل + `halted=false` (أي أن القرار لا يعتمد على
-   * وجود السرّ).
+   * الحارس يقرأ المصدرين صراحةً الآن. قيمة سرّ مفعّلة توقف النشر، لكن قيمتها
+   * نفسها تبقى محجوبة من السجل والملخص؛ الظاهر فقط هو مصدر القرار.
    */
-  it('سلبية: الاسم في الأسرار لا المتغيّرات ⟵ تحذير صريح ومضيّ النشر', () => {
-    const r = runHalt(undefined, '1');
+  it('إيجابية: الاسم المفعّل في الأسرار وحدها ⟵ إيقاف فعلي بلا كشف القيمة', () => {
+    const r = runHalt(undefined, 'TrUe');
     expect(r.status).toBe(0);
-    expect(finalHalted(r.out)).toBe('false');
+    expect(finalHalted(r.out)).toBe('true');
     expect(r.out).toContain('halted_secret_present=yes');
-    expect(r.stdout).toContain('::warning::VERCEL_DEPLOY_HALTED is set as a SECRET');
-    // ووجود السرّ لا يُفعّل الإيقاف من تلقاء نفسه.
-    expect(finalHalted(r.out)).not.toBe('true');
-    // والقيمة لا تُطبع.
-    expect(r.stdout).not.toContain("'1'");
+    expect(r.out).toContain('halt_source=secret');
+    expect(r.stdout).toContain('::warning::production deploy skipped: operator halt is on (source=secret)');
+    expect(r.stdout).not.toContain('TrUe');
+    expect(r.summary).not.toContain('TrUe');
   });
 
   it('سلبية: غير معرّف في أي مخزن ⟵ تحذير "not defined"', () => {
     const r = runHalt(undefined, undefined);
     expect(finalHalted(r.out)).toBe('false');
     expect(r.out).toContain('halted_secret_present=no');
-    expect(r.stdout).toContain('::warning::VERCEL_DEPLOY_HALTED is not defined in Variables');
+    expect(r.stdout).toContain('::warning::VERCEL_DEPLOY_HALTED is not defined in Variables or Secrets');
   });
 
-  it('إيجابية: المتغيّر في المخزن الصحيح ومفعّل ⟵ إيقاف بلا تحذير إعداد', () => {
+  it('إيجابية: المتغيّر وحده مفعّل ⟵ إيقاف بلا تحذير إعداد', () => {
     const r = runHalt('1', undefined);
     expect(finalHalted(r.out)).toBe('true');
+    expect(r.out).toContain('halt_source=variable');
     expect(r.stdout).toContain('::warning::production deploy skipped');
-    expect(r.stdout).not.toContain('is set as a SECRET');
     expect(r.stdout).not.toContain('is not defined');
   });
 
-  it('إيجابية: معرّف بقيمة غير مفعّلة ⟵ ملاحظة لا تحذير', () => {
-    const r = runHalt('0', undefined);
-    expect(finalHalted(r.out)).toBe('false');
-    expect(r.stdout).toContain("::notice::vars.VERCEL_DEPLOY_HALTED='0'");
-    expect(r.stdout).not.toContain('is set as a SECRET');
+  it('إيجابية: قيمة غير مفعّلة في أي مصدر ⟵ ملاحظة لا تحذير ولا كشف للسر', () => {
+    const variableOff = runHalt('0', undefined);
+    expect(finalHalted(variableOff.out)).toBe('false');
+    expect(variableOff.stdout).toContain("::notice::vars.VERCEL_DEPLOY_HALTED='0'");
+
+    const secretOff = runHalt(undefined, 'secret-off-value');
+    expect(finalHalted(secretOff.out)).toBe('false');
+    expect(secretOff.stdout).toContain('::notice::secrets.VERCEL_DEPLOY_HALTED is present but not one of 1/true/yes');
+    expect(secretOff.stdout).not.toContain('secret-off-value');
+    expect(secretOff.summary).not.toContain('secret-off-value');
   });
 
-  it('الملخص يعرض المخزنين معًا — التشخيص لا يكون تخمينًا', () => {
+  it('الملخص يعرض المصدرين المحجوبين، وأي تعارض يتوقف fail-closed', () => {
     const r = runHalt(undefined, '1');
     expect(r.summary).toContain('vars.VERCEL_DEPLOY_HALTED');
-    expect(r.summary).toContain('لا يُقرأ');
+    expect(r.summary).toContain('secrets.VERCEL_DEPLOY_HALTED');
+    expect(r.summary).toContain('القيمة محجوبة');
+    expect(r.summary).toContain('`secret`');
+    // Variable=false لا يلغي Secret=true؛ أي مصدر مفعّل يكفي للإيقاف.
+    const conflict = runHalt('0', 'yes');
+    expect(finalHalted(conflict.out)).toBe('true');
+    expect(conflict.out).toContain('halt_source=secret');
     // وفي حالة الإيقاف الفعلي يظهر السبب.
     const on = runHalt('1');
     expect(on.summary).toContain('النشر الإنتاجي موقوف بمفتاح المشغّل');
@@ -407,7 +416,7 @@ describe('مفتاح إيقاف مسار الدمج — تنفيذ فعلي لل
     // سقوط مبكّر: نُبقي أول سطرين (كتابة الافتراضي + قراءة المتغيّر) ثم نكسر الباقي
     // بمحاكاة انهيار عبر أمر غير موجود قبل الوصول إلى فرع `*)`.
     const crashy = script.replace(
-      'if [ -n "${HALT_SECRET_ELSEWHERE:-}" ]; then misplaced="yes"; else misplaced="no"; fi',
+      'if [ -n "${OPERATOR_HALT_SECRET:-}" ]; then secret_present="yes"; else secret_present="no"; fi',
       'celasay_deliberate_missing_command_xyz'
     );
     const r = runStep(crashy, {});
