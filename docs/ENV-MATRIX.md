@@ -18,14 +18,18 @@
 | مذكورة في قائمة أسرار GitHub الحالية | 12 | منها **2 غير مستخدمين إطلاقًا** (يُحذفان) |
 | مذكورة في لوحة Vercel (نطاق Production) | 6 | نطاق Preview غير مُهيَّأ |
 | جرد آلي من Vercel عبر الموصّل | **تعذّر** | الموصّل لا يرى المشروع: `404 Project not found` وقائمة مشاريع فارغة — يحتاج إعادة ربط بصلاحية الفريق |
+| حالة التهيئة في الإنتاج | **مُقاسة عبر `/api/health`** | راجع §12: `supabaseSyncConfigured=true` · `distributedRateLimit=true` · `liveLlmProviders` ثلاثي · أربعة موصّلات `false` |
 
-**الأولوية القصوى:** `TOKEN_ENCRYPTION_KEY` و`SUPABASE_SERVICE_ROLE_KEY` على Vercel بنطاق **Production + Preview**.
+**الأولوية القصوى الآن — بعد القياس (§12):**
+- `SUPABASE_SERVICE_ROLE_KEY`: **مُثبت الوجود في Production** (`supabaseSyncConfigured=true`) ⇒ لا عمل مطلوبًا عليه.
+- `TOKEN_ENCRYPTION_KEY`: **لم يُقس** (لا يكشفه `/api/health`) — يبقى بند التحقق الأول لأنه يقرّر سلامة كل مسار موصّل.
+- **Preview**: ما زال بلا تهيئة مؤكَّدة، وهو ما يفسّر عجز روابط المعاينة عن تسجيل الدخول.
 
-**تصنيف الأثر — مهم:** إن تأكّد غياب أي منهما عن **Production** (لا عن جدولٍ منسوخ)، فهذا **عطل خدمة لا ميزة معطّلة**:
-- بلا `SUPABASE_SERVICE_ROLE_KEY`: لا مزامنة سحابية، لا حذف بيانات، لا لوحة متصدّرين (`supabaseSyncConfigured=false`).
-- بلا `TOKEN_ENCRYPTION_KEY`: كل مسار موصّل يرفض تشفير الرمز، فلا ربط Google/GitHub/Notion/Linear/Dropbox.
+**تصنيف الأثر — مهم:** تأكّد غياب أحدهما عن **Production** فهذا **عطل خدمة لا ميزة معطّلة**:
+- بلا `SUPABASE_SERVICE_ROLE_KEY`: لا مزامنة سحابية، لا حذف بيانات، لا لوحة متصدّرين. **وهذا لم يحدث**: القياس أعلاه يقول `true`.
+- بلا `TOKEN_ENCRYPTION_KEY`: كل مسار موصّل يرفض تشفير الرمز، فلا ربط Google/GitHub/Notion/Linear/Dropbox — **وهذا ما لم يُقس بعد**.
 
-ولا يجوز اعتبار الإنتاج سليمًا قبل تأكيدهما بـ `vercel env ls production`.
+القاعدة باقية: لا يُعلَن الإنتاج مهيّأً بالكامل بلا قياس، والقياس هنا من نقطة عامة للقراءة لا من جدول منسوخ.
 
 ---
 
@@ -176,14 +180,40 @@ npm run test -- envMatrix                    # نفس الخاصية في Vitest
 4. **الصفّ لا الصدق:** الحارس يثبت أن الاسم له صفّ في جدول، **لا أن الصفّ صادق** — صفّ وهمي يُنشأ يدويًا يمرّ. لهذا يبقى `vercel env ls` هو الفاصل بين «موثّق» و«مضبوط»، ولا يُعلَن الإنتاج سليمًا بلا ناتجه.
 4. **القيم المشفّرة:** لا يقرأ الحارس أي قيمة، وهذا مقصود.
 
-## 12) حالة التهيئة (غير مُتحقَّق منها آليًا)
+## 12) حالة التهيئة الفعلية في الإنتاج — مُقاسة
 
-| ما نعرفه | الدليل | ما لا نعرفه |
+**الطريقة (بلا أسرار):** `GET https://celasay.vercel.app/api/health` — نقطة عامة للقراءة تعيد **بتّات حضور** وقيمًا نصّية، ولا تعيد أي قيمة سرّية.
+**لحظة القياس:** `2026-12-10T22:23:21Z` · **commitSha المُبلَّغ:** `d42dc63` (مطابق لـ`origin/main` ⇒ ما قيس هو النسخة المنشورة فعلًا).
+
+| البتّ | المقيس | ماذا يُثبت | ماذا لا يُثبت |
+|---|---|---|---|
+| `authConfigured` | **true** | مفتاح Supabase القابل للنشر موجود | أن التسجيل الذاتي معطّل (ذاك إعداد مشروع) |
+| `supabaseSyncConfigured` | **true** | **`SUPABASE_SERVICE_ROLE_KEY` موجود في Production** | أن المزامنة نُفِّذت فعلًا لجلسة حقيقية |
+| `distributedRateLimit` | **true** | Upstash/KV مضبوط (الجدول المنسوخ كان مبتورًا) | السلوك عبر مثيلات متعددة (§8) |
+| `vercelApiConfigured` | **true** | `VERCEL_TOKEN` موجود | صلاحياته على المشروع |
+| `battleLeaderboardSigningConfigured` | **true** | **`BATTLE_VOTE_SECRET` موجود** | أن التوقيع صحيح تشفيريًا |
+| `googleDriveConnectorConfigured` · `googleWorkspaceConnectorConfigured` | **true / true** | زوج OAuth لـGoogle موجود | أن الربط نجح لمستخدم |
+| `githubConnectorConfigured` · `notionConnectorConfigured` · `linearConnectorConfigured` · `dropboxConnectorConfigured` | **false / false / false / false** | أزواج OAuth الأربعة **غير موجودة في Production** (يطابق غيابها عن قائمة أسرار GitHub) | — |
+| `liveLlmProviders` | **["openai","gemini","openrouter"]** | الثلاثة مهيّأة | جودة الاستدلال أو ميزانية الاستهلاك |
+
+**الحالة الفرعية المقيسة:** `piiGuard=active` · `metrics=redis` · `semanticMemory=pending-migration` · `offlineQueue=pending-migration` · `connectors=no-data`.
+
+> **ملاحظة `pending-migration`:** يعني «الجدول غير منشأ/غير مقروء» (تعريف `src/lib/postgrestProbe.ts`)، لا صفرًا ولا نجاحًا. مقابلته مع README («14 ترحيلًا مطبَّقًا» بما فيها `response_cache` و`offline_agent_queue`) **تعارض ظاهري يحتاج تحققًا** بالاستعلام على المخطط — لم أُعلنه عطلًا ولا نجاحًا.
+
+### الثلاثة الحرجة: ما ثبت وما بقي
+
+| المتغيّر | الحالة | الدليل |
 |---|---|---|
-| الموصلّ Vercel لا يرى المشروع (`404`) ولا أي مشروع في قائمة الفريق | محاولات `list_env_vars` / `list_projects` / `list_teams` في 2026-12-10 | هل المتغيّرات موجودة على Vercel أصلًا |
-| جدول الفريق أظهر 6 صفوف بنطاق Production فقط | نسخة بصرية من اللوحة | هل الجدول مبتور أم كامل |
-| نطاق Preview بلا تهيئة مؤكَّدة | نفس الجدول | ما الذي يعمل في روابط المعاينة |
+| `SUPABASE_SERVICE_ROLE_KEY` | ✅ **مُثبت الوجود** | `supabaseSyncConfigured=true` |
+| `BATTLE_VOTE_SECRET` | ✅ **مُثبت الوجود** | `battleLeaderboardSigningConfigured=true` |
+| `TOKEN_ENCRYPTION_KEY` | 🟡 **غير مقيس** | `/api/health` لا يكشفه؛ وسلامة تشفير الرموز لا تُختبر بنداء بلا جلسة |
+| `DEPLOY_CONSENT_SECRET` | 🟡 **غير مقيس** | يخص وكيل النشر لا التطبيق العامل |
 
-لإغلاق هذه الفجوة: `vercel env ls production && vercel env ls preview` (أسماء ونطاقات فقط) ثم تُضاف النتائج إلى هذا الجدول بالتاريخ.
+### ماذا يفحص `Post-deploy verify` فعلًا (تصحيح فهم شائع)
 
-> إن أردت جردًا آليًا من داخل المحادثة: يجب إعادة ربط موصّل Vercel بصلاحية الفريق `team_ubevSn7SuqnPhhBKARvtDqtQ` — الموصّل الحالي يرى صفر مشاريع ويُعيد `404` للمشروع، فلا يجوز الادّعاء بأن الجرد تم.
+`tools/postDeployVerify.mjs` يتحقق من: `ok:true` · `status:"healthy"` · **وجود ونوع** تسع بتّات حضور · `liveLlmProviders` غير فارغة · مطابقة `commitSha`. ولا يستخدم `--require-configured` في مسار العمل، أي أن **`configured:false` يُسجَّل ملاحظة لا فشلًا**. لذلك: **أخضر ≠ مهيّأ** — والقياس أعلاه هو ما يحوّل الادعاء إلى رقم.
+
+### سجل شفافية
+
+- **PR #194 لم يكن توثيقًا فقط:** لمس `src/proxy.ts` و`next.config.mjs` (تفعيل تأطير المعاينة الاختياري) ⇒ الدمج أطلق نشرًا إنتاجيًا. لم يُذكر ذلك قبل سؤال الدمج، وهو نقص في الإفصاح لا في الكود؛ وسلامته مُثبتة بـ`Deploy production` + `Post-deploy verify` (٥٦ث/٥٣ث) و`commitSha` مطابق.
+- القياس أعلاه أُخذ **بعد** ذلك النشر، فينطبق على `d42dc63` تحديدًا لا على «الإنتاج» عمومًا.
