@@ -82,6 +82,12 @@ jobs:
           python3 -m unittest discover -s tests -p 'test_*.py'
           python3 tools/verify_real.py --static-only --no-write
 
+      # مصفوفة البيئة مرجع بشري، والبشري يتقادم: أي `process.env.X` جديد في
+      # `src/` بلا صف في docs/ENV-MATRIX.md يُسقط هذه الخطوة، وأي قيمة تشبه
+      # سرًّا داخل المستند تُسقطها أيضًا. (نفس الخاصية مُختبَرة في Vitest.)
+      - name: Environment matrix matches the code (no drifted docs)
+        run: python3 tools/env_matrix_audit.py
+
       # صفحة /manus-tour تقول إن أرقامها مولّدة لا مكتوبة. هذه الخطوة تفشل
       # إن انحرف التقرير الملتزم عن المستند الـPDF الملتزم — في الاتجاهين.
       - name: Manus tour report is reproducible from the PDF (no drift)
