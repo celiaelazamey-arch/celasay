@@ -51,7 +51,7 @@
 |---|---|---|---|---|
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | **إلزامي للدخول** | Vercel Production + Preview · GitHub **Variable** | كل مسارات المصادقة ترد 503 `auth-not-configured`، ولا تسجيل دخول | `src/app/api/health/route.ts` |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | بديل قديم للمفتاح أعلاه | Vercel | الكود يقبل الاسمين معًا (أيّهما وُجد) | `src/app/api/health/route.ts` |
-| `NEXT_PUBLIC_SUPABASE_URL` | اختياري | Vercel Production + Preview · GitHub **Variable** | يسقط إلى الافتراضي `https://yqzhgogmtscoqejuxplv.supabase.co` | `src/lib/supabaseConfig.ts` |
+| `NEXT_PUBLIC_SUPABASE_URL` | اختياري في الكود، **مصيري في الواقع** | Vercel Production + Preview · GitHub **Variable** | يسقط إلى الافتراضي `https://yqzhgogmtscoqejuxplv.supabase.co`؛ **والإنتاج يتجاوز هذا الافتراضي** إلى مشروع آخر (`fjvwinhmqrgpegcpkwwb`) — انظر §12-ب | `src/lib/supabaseConfig.ts` |
 | `SUPABASE_SERVICE_ROLE_KEY` | **للمزامنة والحذف والمتصدّرين** | Vercel Production + Preview | المزامنة السحابية، `/api/supabase/purge`، `/api/leaderboard` تُعطَّل وتُعلن `supabaseSyncConfigured=false` | `src/app/api/health/route.ts` · `src/lib/cloudSync.ts` |
 | `SUPABASE_URL` | بديل للخادم | Vercel Production | يُستخدم كبديل عند غياب `NEXT_PUBLIC_SUPABASE_URL` في مسار الخدمة فقط | `src/lib/supabaseServiceEnv.ts` |
 | `ADMIN_USER_IDS` | للمشرفين | Vercel Production | `?deep=true` و`/api/health/subsystems` و`/api/vercel` ترفض الجميع | `src/app/api/health/route.ts` |
@@ -198,7 +198,44 @@ npm run test -- envMatrix                    # نفس الخاصية في Vitest
 
 **الحالة الفرعية المقيسة:** `piiGuard=active` · `metrics=redis` · `semanticMemory=pending-migration` · `offlineQueue=pending-migration` · `connectors=no-data`.
 
-> **ملاحظة `pending-migration`:** يعني «الجدول غير منشأ/غير مقروء» (تعريف `src/lib/postgrestProbe.ts`)، لا صفرًا ولا نجاحًا. مقابلته مع README («14 ترحيلًا مطبَّقًا» بما فيها `response_cache` و`offline_agent_queue`) **تعارض ظاهري يحتاج تحققًا** بالاستعلام على المخطط — لم أُعلنه عطلًا ولا نجاحًا.
+### 12-أ) `pending-migration` — حُسم بالقياس: ليس خللًا في المسبار بل غيابًا حقيقيًا
+
+نُفِّذ فحص المخطط على مشروع Supabase الذي يراه الموصل (`yqzhgogmtscoqejuxplv`، الاسم `supabase-aero-cable`، us-east-1) في `2026-12-10`:
+
+| الفحص | النتيجة |
+|---|---|
+| `to_regclass('public.response_cache')` · `to_regclass('public.offline_agent_queue')` | **موجودان** (`response_cache` · `offline_agent_queue`) |
+| أعمدة `response_cache` | `id, user_id, prompt_hash, embedding, prompt_text, response_text, model, created_at` |
+| أعمدة `offline_agent_queue` | `id, user_id, idempotency_key, payload, status, attempts, max_attempts, last_error, result_text, created_at, updated_at` |
+| صلاحيات `service_role` | `USAGE` على `public` = true · `SELECT` على الجدولين = true · `BYPASSRLS` = true (RLS مفعّل على الجدولين) |
+| عدد الصفوف | **0** في الجدولين |
+| سجل الترحيلات | **17 صفًّا / 16 اسمًا**؛ منها 14 لها مقابل في `supabase/migrations/`، و`20261214000000_purge_preview.sql` **غير مطبَّق**؛ و3 أسماء أُضيفت يدويًا بلا ملف (`harden_rls_and_owner_token` · `fix_rows_today_revoke` · تكرار `atomic_session_sync`) |
+
+**الخلاصة:** ادعاء README («14 ترحيلًا مطبَّقًا») **صحيح لهذا المشروع**، والجدولان **ليسا ناقصين فيه**. أي أن `pending-migration` في `/api/health` **لا يصف هذا المشروع** — وهو ما كشفه §12-ب. (تنفيذ `NOTIFY pgrst, 'reload schema'` على هذا المشروع لم يغيّر البتّ، وهذا متوقّع بعد معرفة السبب؛ إجراء غير مؤثّر على البيانات، ومُعلَن هنا للشفافية.)
+
+### 12-ب) الإنتاج يستخدم **مشروع Supabase آخر** — انحراف تهيئة قائم
+
+**الدليل (بلا أسرار):** `GET https://celasay.vercel.app/api/auth/oauth?provider=google` يعيد تحويلًا إلى شاشة Google، وفي `redirect_uri` الخاص بها:
+
+```
+https://fjvwinhmqrgpegcpkwwb.supabase.co/auth/v1/callback
+```
+
+هذا المضيف يُبنى من مشروع Supabase الذي يعمل عليه الإنتاج فعلًا، ومعرّفه عام (يظهر في كل طلب من المتصفح)، لا سرّي. وهو **مختلف** عن:
+
+- افتراضي المستودع في `src/lib/supabaseConfig.ts`: `DEFAULT_SUPABASE_PROJECT_REF = 'yqzhgogmtscoqejuxplv'`؛
+- المشروع الذي يراه موصل Supabase وتُطبَّق عليه الترحيلات والتحقق من RLS.
+
+**ما يترتب على ذلك (وقائع، لا استنتاجات):**
+
+1. `semanticMemory` و`offlineQueue` = `pending-migration` في الإنتاج: **صحيح وحقيقي** — المشروع `fjvwinhmqrgpegcpkwwb` لا يحوي `response_cache` ولا `offline_agent_queue`. أي أن **الذاكرة الدلالية وطابور الوضع غير المتصل معطّلان في الإنتاج بصمت** (الكود best-effort فلا يرمي خطأً ولا يظهر عطل للمستخدم).
+2. تحقق RLS والتصلب (`harden_rls_and_owner_token`) وكل ما وثّقناه سابقًا **مُقاس على مشروع لا يخدم الإنتاج**. حالة RLS في `fjvwinhmqrgpegcpkwwb` **غير معروفة** — ولا يمكن فحصها من هذه الجلسة (الموصل لا يرى إلا المشروع الأول).
+3. الجدول `agent_sessions` في المشروع الأول فيه 7 إدراجات و5 رسائل و0 صفوف حيّة — أثر استخدام سابق/تطويري، لا دليل خدمة إنتاج.
+4. `external_google_enabled=false` على المشروع الأول **ليس عطلًا**: زر Google في صفحة الدخول يعمل لأن مزوّد Google مفعّل على مشروع الإنتاج (تأكيده = التحويل أعلاه). لولا هذا الفحص لكان هذا استنتاجًا خاطئًا.
+
+**القرار المطلوب من المالك (لا يُتخذ تلقائيًا):** إمّا تطبيق ترحيلات المستودع على `fjvwinhmqrgpegcpkwwb`، أو توحيد البيئة على `yqzhgogmtscoqejuxplv` مع ترحيل البيانات، أو إبقاء الوضع مع تسجيل أن الذاكرة الدلالية والطابور معطّلان. وأيًّا كان: **الافتراضي في الكود يجب أن يطابق مشروع الإنتاج**، وإلا بقي الانحراف صامتًا.
+
+> **ما ظلّ غير مقيس:** `TOKEN_ENCRYPTION_KEY` · `DEPLOY_CONSENT_SECRET` · بيئة Preview · أسماء أسرار GitHub (الموصل يرد 403 ولا CLI لـVercel في هذه الجلسة).
 
 ### الثلاثة الحرجة: ما ثبت وما بقي
 
