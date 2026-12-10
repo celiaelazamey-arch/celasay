@@ -18,14 +18,18 @@
 | مذكورة في قائمة أسرار GitHub الحالية | 12 | منها **2 غير مستخدمين إطلاقًا** (يُحذفان) |
 | مذكورة في لوحة Vercel (نطاق Production) | 6 | نطاق Preview غير مُهيَّأ |
 | جرد آلي من Vercel عبر الموصّل | **تعذّر** | الموصّل لا يرى المشروع: `404 Project not found` وقائمة مشاريع فارغة — يحتاج إعادة ربط بصلاحية الفريق |
+| حالة التهيئة في الإنتاج | **مُقاسة عبر `/api/health`** | راجع §12: `supabaseSyncConfigured=true` · `distributedRateLimit=true` · `liveLlmProviders` ثلاثي · أربعة موصّلات `false` |
 
-**الأولوية القصوى:** `TOKEN_ENCRYPTION_KEY` و`SUPABASE_SERVICE_ROLE_KEY` على Vercel بنطاق **Production + Preview**.
+**الأولوية القصوى الآن — بعد القياس (§12):**
+- `SUPABASE_SERVICE_ROLE_KEY`: **مُثبت الوجود في Production** (`supabaseSyncConfigured=true`) ⇒ لا عمل مطلوبًا عليه.
+- `TOKEN_ENCRYPTION_KEY`: **لم يُقس** (لا يكشفه `/api/health`) — يبقى بند التحقق الأول لأنه يقرّر سلامة كل مسار موصّل.
+- **Preview**: ما زال بلا تهيئة مؤكَّدة، وهو ما يفسّر عجز روابط المعاينة عن تسجيل الدخول.
 
-**تصنيف الأثر — مهم:** إن تأكّد غياب أي منهما عن **Production** (لا عن جدولٍ منسوخ)، فهذا **عطل خدمة لا ميزة معطّلة**:
-- بلا `SUPABASE_SERVICE_ROLE_KEY`: لا مزامنة سحابية، لا حذف بيانات، لا لوحة متصدّرين (`supabaseSyncConfigured=false`).
-- بلا `TOKEN_ENCRYPTION_KEY`: كل مسار موصّل يرفض تشفير الرمز، فلا ربط Google/GitHub/Notion/Linear/Dropbox.
+**تصنيف الأثر — مهم:** تأكّد غياب أحدهما عن **Production** فهذا **عطل خدمة لا ميزة معطّلة**:
+- بلا `SUPABASE_SERVICE_ROLE_KEY`: لا مزامنة سحابية، لا حذف بيانات، لا لوحة متصدّرين. **وهذا لم يحدث**: القياس أعلاه يقول `true`.
+- بلا `TOKEN_ENCRYPTION_KEY`: كل مسار موصّل يرفض تشفير الرمز، فلا ربط Google/GitHub/Notion/Linear/Dropbox — **وهذا ما لم يُقس بعد**.
 
-ولا يجوز اعتبار الإنتاج سليمًا قبل تأكيدهما بـ `vercel env ls production`.
+القاعدة باقية: لا يُعلَن الإنتاج مهيّأً بالكامل بلا قياس، والقياس هنا من نقطة عامة للقراءة لا من جدول منسوخ.
 
 ---
 
@@ -47,7 +51,7 @@
 |---|---|---|---|---|
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | **إلزامي للدخول** | Vercel Production + Preview · GitHub **Variable** | كل مسارات المصادقة ترد 503 `auth-not-configured`، ولا تسجيل دخول | `src/app/api/health/route.ts` |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | بديل قديم للمفتاح أعلاه | Vercel | الكود يقبل الاسمين معًا (أيّهما وُجد) | `src/app/api/health/route.ts` |
-| `NEXT_PUBLIC_SUPABASE_URL` | اختياري | Vercel Production + Preview · GitHub **Variable** | يسقط إلى الافتراضي `https://yqzhgogmtscoqejuxplv.supabase.co` | `src/lib/supabaseConfig.ts` |
+| `NEXT_PUBLIC_SUPABASE_URL` | اختياري في الكود، **مصيري في الواقع** | Vercel Production + Preview · GitHub **Variable** | يسقط إلى الافتراضي `https://yqzhgogmtscoqejuxplv.supabase.co`؛ **والإنتاج يتجاوز هذا الافتراضي** إلى مشروع آخر (`fjvwinhmqrgpegcpkwwb`) — انظر §12-ب | `src/lib/supabaseConfig.ts` |
 | `SUPABASE_SERVICE_ROLE_KEY` | **للمزامنة والحذف والمتصدّرين** | Vercel Production + Preview | المزامنة السحابية، `/api/supabase/purge`، `/api/leaderboard` تُعطَّل وتُعلن `supabaseSyncConfigured=false` | `src/app/api/health/route.ts` · `src/lib/cloudSync.ts` |
 | `SUPABASE_URL` | بديل للخادم | Vercel Production | يُستخدم كبديل عند غياب `NEXT_PUBLIC_SUPABASE_URL` في مسار الخدمة فقط | `src/lib/supabaseServiceEnv.ts` |
 | `ADMIN_USER_IDS` | للمشرفين | Vercel Production | `?deep=true` و`/api/health/subsystems` و`/api/vercel` ترفض الجميع | `src/app/api/health/route.ts` |
@@ -176,14 +180,77 @@ npm run test -- envMatrix                    # نفس الخاصية في Vitest
 4. **الصفّ لا الصدق:** الحارس يثبت أن الاسم له صفّ في جدول، **لا أن الصفّ صادق** — صفّ وهمي يُنشأ يدويًا يمرّ. لهذا يبقى `vercel env ls` هو الفاصل بين «موثّق» و«مضبوط»، ولا يُعلَن الإنتاج سليمًا بلا ناتجه.
 4. **القيم المشفّرة:** لا يقرأ الحارس أي قيمة، وهذا مقصود.
 
-## 12) حالة التهيئة (غير مُتحقَّق منها آليًا)
+## 12) حالة التهيئة الفعلية في الإنتاج — مُقاسة
 
-| ما نعرفه | الدليل | ما لا نعرفه |
+**الطريقة (بلا أسرار):** `GET https://celasay.vercel.app/api/health` — نقطة عامة للقراءة تعيد **بتّات حضور** وقيمًا نصّية، ولا تعيد أي قيمة سرّية.
+**لحظة القياس:** `2026-12-10T22:23:21Z` · **commitSha المُبلَّغ:** `d42dc63` (مطابق لـ`origin/main` ⇒ ما قيس هو النسخة المنشورة فعلًا).
+
+| البتّ | المقيس | ماذا يُثبت | ماذا لا يُثبت |
+|---|---|---|---|
+| `authConfigured` | **true** | مفتاح Supabase القابل للنشر موجود | أن التسجيل الذاتي معطّل (ذاك إعداد مشروع) |
+| `supabaseSyncConfigured` | **true** | **`SUPABASE_SERVICE_ROLE_KEY` موجود في Production** | أن المزامنة نُفِّذت فعلًا لجلسة حقيقية |
+| `distributedRateLimit` | **true** | Upstash/KV مضبوط (الجدول المنسوخ كان مبتورًا) | السلوك عبر مثيلات متعددة (§8) |
+| `vercelApiConfigured` | **true** | `VERCEL_TOKEN` موجود | صلاحياته على المشروع |
+| `battleLeaderboardSigningConfigured` | **true** | **`BATTLE_VOTE_SECRET` موجود** | أن التوقيع صحيح تشفيريًا |
+| `googleDriveConnectorConfigured` · `googleWorkspaceConnectorConfigured` | **true / true** | زوج OAuth لـGoogle موجود | أن الربط نجح لمستخدم |
+| `githubConnectorConfigured` · `notionConnectorConfigured` · `linearConnectorConfigured` · `dropboxConnectorConfigured` | **false / false / false / false** | أزواج OAuth الأربعة **غير موجودة في Production** (يطابق غيابها عن قائمة أسرار GitHub) | — |
+| `liveLlmProviders` | **["openai","gemini","openrouter"]** | الثلاثة مهيّأة | جودة الاستدلال أو ميزانية الاستهلاك |
+
+**الحالة الفرعية المقيسة:** `piiGuard=active` · `metrics=redis` · `semanticMemory=pending-migration` · `offlineQueue=pending-migration` · `connectors=no-data`.
+
+### 12-أ) `pending-migration` — حُسم بالقياس: ليس خللًا في المسبار بل غيابًا حقيقيًا
+
+نُفِّذ فحص المخطط على مشروع Supabase الذي يراه الموصل (`yqzhgogmtscoqejuxplv`، الاسم `supabase-aero-cable`، us-east-1) في `2026-12-10`:
+
+| الفحص | النتيجة |
+|---|---|
+| `to_regclass('public.response_cache')` · `to_regclass('public.offline_agent_queue')` | **موجودان** (`response_cache` · `offline_agent_queue`) |
+| أعمدة `response_cache` | `id, user_id, prompt_hash, embedding, prompt_text, response_text, model, created_at` |
+| أعمدة `offline_agent_queue` | `id, user_id, idempotency_key, payload, status, attempts, max_attempts, last_error, result_text, created_at, updated_at` |
+| صلاحيات `service_role` | `USAGE` على `public` = true · `SELECT` على الجدولين = true · `BYPASSRLS` = true (RLS مفعّل على الجدولين) |
+| عدد الصفوف | **0** في الجدولين |
+| سجل الترحيلات | **17 صفًّا / 16 اسمًا**؛ منها 14 لها مقابل في `supabase/migrations/`، و`20261214000000_purge_preview.sql` **غير مطبَّق**؛ و3 أسماء أُضيفت يدويًا بلا ملف (`harden_rls_and_owner_token` · `fix_rows_today_revoke` · تكرار `atomic_session_sync`) |
+
+**الخلاصة:** ادعاء README («14 ترحيلًا مطبَّقًا») **صحيح لهذا المشروع**، والجدولان **ليسا ناقصين فيه**. أي أن `pending-migration` في `/api/health` **لا يصف هذا المشروع** — وهو ما كشفه §12-ب. (تنفيذ `NOTIFY pgrst, 'reload schema'` على هذا المشروع لم يغيّر البتّ، وهذا متوقّع بعد معرفة السبب؛ إجراء غير مؤثّر على البيانات، ومُعلَن هنا للشفافية.)
+
+### 12-ب) الإنتاج يستخدم **مشروع Supabase آخر** — انحراف تهيئة قائم
+
+**الدليل (بلا أسرار):** `GET https://celasay.vercel.app/api/auth/oauth?provider=google` يعيد تحويلًا إلى شاشة Google، وفي `redirect_uri` الخاص بها:
+
+```
+https://fjvwinhmqrgpegcpkwwb.supabase.co/auth/v1/callback
+```
+
+هذا المضيف يُبنى من مشروع Supabase الذي يعمل عليه الإنتاج فعلًا، ومعرّفه عام (يظهر في كل طلب من المتصفح)، لا سرّي. وهو **مختلف** عن:
+
+- افتراضي المستودع في `src/lib/supabaseConfig.ts`: `DEFAULT_SUPABASE_PROJECT_REF = 'yqzhgogmtscoqejuxplv'`؛
+- المشروع الذي يراه موصل Supabase وتُطبَّق عليه الترحيلات والتحقق من RLS.
+
+**ما يترتب على ذلك (وقائع، لا استنتاجات):**
+
+1. `semanticMemory` و`offlineQueue` = `pending-migration` في الإنتاج: **صحيح وحقيقي** — المشروع `fjvwinhmqrgpegcpkwwb` لا يحوي `response_cache` ولا `offline_agent_queue`. أي أن **الذاكرة الدلالية وطابور الوضع غير المتصل معطّلان في الإنتاج بصمت** (الكود best-effort فلا يرمي خطأً ولا يظهر عطل للمستخدم).
+2. تحقق RLS والتصلب (`harden_rls_and_owner_token`) وكل ما وثّقناه سابقًا **مُقاس على مشروع لا يخدم الإنتاج**. حالة RLS في `fjvwinhmqrgpegcpkwwb` **غير معروفة** — ولا يمكن فحصها من هذه الجلسة (الموصل لا يرى إلا المشروع الأول).
+3. الجدول `agent_sessions` في المشروع الأول فيه 7 إدراجات و5 رسائل و0 صفوف حيّة — أثر استخدام سابق/تطويري، لا دليل خدمة إنتاج.
+4. `external_google_enabled=false` على المشروع الأول **ليس عطلًا**: زر Google في صفحة الدخول يعمل لأن مزوّد Google مفعّل على مشروع الإنتاج (تأكيده = التحويل أعلاه). لولا هذا الفحص لكان هذا استنتاجًا خاطئًا.
+
+**القرار المطلوب من المالك (لا يُتخذ تلقائيًا):** إمّا تطبيق ترحيلات المستودع على `fjvwinhmqrgpegcpkwwb`، أو توحيد البيئة على `yqzhgogmtscoqejuxplv` مع ترحيل البيانات، أو إبقاء الوضع مع تسجيل أن الذاكرة الدلالية والطابور معطّلان. وأيًّا كان: **الافتراضي في الكود يجب أن يطابق مشروع الإنتاج**، وإلا بقي الانحراف صامتًا.
+
+> **ما ظلّ غير مقيس:** `TOKEN_ENCRYPTION_KEY` · `DEPLOY_CONSENT_SECRET` · بيئة Preview · أسماء أسرار GitHub (الموصل يرد 403 ولا CLI لـVercel في هذه الجلسة).
+
+### الثلاثة الحرجة: ما ثبت وما بقي
+
+| المتغيّر | الحالة | الدليل |
 |---|---|---|
-| الموصلّ Vercel لا يرى المشروع (`404`) ولا أي مشروع في قائمة الفريق | محاولات `list_env_vars` / `list_projects` / `list_teams` في 2026-12-10 | هل المتغيّرات موجودة على Vercel أصلًا |
-| جدول الفريق أظهر 6 صفوف بنطاق Production فقط | نسخة بصرية من اللوحة | هل الجدول مبتور أم كامل |
-| نطاق Preview بلا تهيئة مؤكَّدة | نفس الجدول | ما الذي يعمل في روابط المعاينة |
+| `SUPABASE_SERVICE_ROLE_KEY` | ✅ **مُثبت الوجود** | `supabaseSyncConfigured=true` |
+| `BATTLE_VOTE_SECRET` | ✅ **مُثبت الوجود** | `battleLeaderboardSigningConfigured=true` |
+| `TOKEN_ENCRYPTION_KEY` | 🟡 **غير مقيس** | `/api/health` لا يكشفه؛ وسلامة تشفير الرموز لا تُختبر بنداء بلا جلسة |
+| `DEPLOY_CONSENT_SECRET` | 🟡 **غير مقيس** | يخص وكيل النشر لا التطبيق العامل |
 
-لإغلاق هذه الفجوة: `vercel env ls production && vercel env ls preview` (أسماء ونطاقات فقط) ثم تُضاف النتائج إلى هذا الجدول بالتاريخ.
+### ماذا يفحص `Post-deploy verify` فعلًا (تصحيح فهم شائع)
 
-> إن أردت جردًا آليًا من داخل المحادثة: يجب إعادة ربط موصّل Vercel بصلاحية الفريق `team_ubevSn7SuqnPhhBKARvtDqtQ` — الموصّل الحالي يرى صفر مشاريع ويُعيد `404` للمشروع، فلا يجوز الادّعاء بأن الجرد تم.
+`tools/postDeployVerify.mjs` يتحقق من: `ok:true` · `status:"healthy"` · **وجود ونوع** تسع بتّات حضور · `liveLlmProviders` غير فارغة · مطابقة `commitSha`. ولا يستخدم `--require-configured` في مسار العمل، أي أن **`configured:false` يُسجَّل ملاحظة لا فشلًا**. لذلك: **أخضر ≠ مهيّأ** — والقياس أعلاه هو ما يحوّل الادعاء إلى رقم.
+
+### سجل شفافية
+
+- **PR #194 لم يكن توثيقًا فقط:** لمس `src/proxy.ts` و`next.config.mjs` (تفعيل تأطير المعاينة الاختياري) ⇒ الدمج أطلق نشرًا إنتاجيًا. لم يُذكر ذلك قبل سؤال الدمج، وهو نقص في الإفصاح لا في الكود؛ وسلامته مُثبتة بـ`Deploy production` + `Post-deploy verify` (٥٦ث/٥٣ث) و`commitSha` مطابق.
+- القياس أعلاه أُخذ **بعد** ذلك النشر، فينطبق على `d42dc63` تحديدًا لا على «الإنتاج» عمومًا.
