@@ -1,3 +1,9 @@
+import {
+  capturePurgeGeneration,
+  isPurgeGenerationCurrent,
+  type PurgeGeneration,
+} from '@/lib/purgeGeneration';
+
 /**
  * Browser-side helper for the `/api/supabase` gateway.
  *
@@ -23,6 +29,8 @@ export interface CloudSyncInput {
    * instead of re-running the mutation.
    */
   claimKey?: string;
+  /** Immutable generation captured by the calling document on hydration. */
+  generation?: PurgeGeneration;
   fetchImpl?: typeof fetch;
 }
 
@@ -51,14 +59,28 @@ function newIdempotencyKey(): string {
   throw new Error('crypto.randomUUID is unavailable; refusing to send a weak idempotency key');
 }
 
+function staleGenerationResult(claimed = false): CloudSyncResult {
+  return {
+    ok: false,
+    status: 409,
+    claimed,
+    claimedButNotSaved: claimed,
+    data: { ok: false, error: 'stale-purge-generation' },
+  };
+}
+
 export async function syncSessionToCloud({
   session,
   ownerToken,
   accessToken,
   signedIn = false,
   claimKey,
+  generation = capturePurgeGeneration(),
   fetchImpl = fetch,
 }: CloudSyncInput): Promise<CloudSyncResult> {
+  // Local rejection happens before headers, idempotency keys, or any fetch.
+  if (!isPurgeGenerationCurrent(generation)) return staleGenerationResult();
+
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
     'x-owner-token': ownerToken,
@@ -66,6 +88,9 @@ export async function syncSessionToCloud({
   if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
 
   const post = async (body: Record<string, unknown>) => {
+    // Re-check before every request in the claim/retry sequence. A purge in a
+    // different tab can make this document stale between two awaited calls.
+    if (!isPurgeGenerationCurrent(generation)) return null;
     const res = await fetchImpl('/api/supabase', {
       method: 'POST',
       headers,
@@ -75,7 +100,9 @@ export async function syncSessionToCloud({
     return { res, data };
   };
 
-  let { res, data } = await post({ session, ownerToken });
+  const initial = await post({ session, ownerToken });
+  if (!initial) return staleGenerationResult();
+  let { res, data } = initial;
   let claimed = false;
   let claimedButNotSaved = false;
 
@@ -90,9 +117,12 @@ export async function syncSessionToCloud({
       ownerToken,
       idempotencyKey: key,
     });
+    if (!claim) return staleGenerationResult();
     if (claim.res.ok && claim.data?.ok === true) {
       claimed = true;
-      ({ res, data } = await post({ session, ownerToken }));
+      const retried = await post({ session, ownerToken });
+      if (!retried) return staleGenerationResult(true);
+      ({ res, data } = retried);
       // The claim moved ownership but the content write failed: report it
       // instead of letting `claimed: true` read as "fully saved".
       claimedButNotSaved = !(res.ok && data?.ok === true);

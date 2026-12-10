@@ -19,6 +19,12 @@ import {
 } from '@/lib/supabaseBrowserAuth';
 import { syncSessionToCloud } from '@/lib/cloudSync';
 import {
+  advancePurgeGenerationAfterVerified,
+  capturePurgeGeneration,
+  isPurgeGenerationCurrent,
+  type PurgeGeneration,
+} from '@/lib/purgeGeneration';
+import {
   AgentMode,
   ApiSettings,
   ChatMessage,
@@ -136,6 +142,7 @@ export default function ArenaAgentApp() {
   const streamMsgIdsRef = useRef<Map<string, string>>(new Map());
   const restoredUserRef = useRef<string | null>(null);
   const latestPersistRef = useRef<Parameters<typeof savePersistedState>[0] | null>(null);
+  const purgeGenerationRef = useRef<PurgeGeneration | null>(null);
 
   const sessionsRef = useRef(sessions);
   useEffect(() => {
@@ -146,6 +153,19 @@ export default function ArenaAgentApp() {
     if (!next) scrubLegacyAuthStorage();
     setAuthUser(next);
   }, []);
+
+  const handleVerifiedPurge = useCallback(() => {
+    const result = advancePurgeGenerationAfterVerified();
+    setStorageWarning(
+      result.ok
+        ? lang === 'ar'
+          ? 'اكتمل المحو المتحقق. أصبح هذا التبويب قديمًا ولن يكتب بياناته؛ أعد تحميل الصفحة للبدء بحالة جديدة.'
+          : 'Verified erasure completed. This tab is now stale and will not write its data; reload to start from a fresh state.'
+        : lang === 'ar'
+          ? 'تحقق الخادم من المحو، لكن تعذّر تسجيل حارس التبويبات محليًا. أغلق التبويبات القديمة وأعد تحميل الصفحة.'
+          : 'The server verified erasure, but the browser tab guard could not be recorded. Close old tabs and reload.'
+    );
+  }, [lang]);
 
   // Restore the signed-in user from the HttpOnly @supabase/ssr session cookie
   // (and read any OAuth callback error from ?auth_error=).
@@ -221,12 +241,17 @@ export default function ArenaAgentApp() {
   // Hydrate from localStorage (validated field-by-field; malformed data is
   // dropped instead of silently breaking persistence).
   useEffect(() => {
-    const token = getOrCreateOwnerToken();
+    // Capture exactly once for this document. A verified purge advances the
+    // shared browser generation but never refreshes this ref, making every
+    // already-open document stale by construction.
+    const generation = capturePurgeGeneration();
+    purgeGenerationRef.current = generation;
+    const token = getOrCreateOwnerToken(generation);
     // One-time SSR → browser localStorage hydration on mount (external store read).
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setOwnerToken(token);
 
-    const stored = loadPersistedState(INITIAL_CONNECTORS);
+    const stored = loadPersistedState(INITIAL_CONNECTORS, generation);
     if (stored) {
       setLang(stored.lang);
       setDarkMode(stored.darkMode);
@@ -264,13 +289,20 @@ export default function ArenaAgentApp() {
       councilDecisions,
     };
     const flush = () => {
-      if (!latestPersistRef.current) return;
-      const result = savePersistedState(latestPersistRef.current);
+      if (!latestPersistRef.current || purgeGenerationRef.current === null) return;
+      const result = savePersistedState(
+        latestPersistRef.current,
+        purgeGenerationRef.current
+      );
       if (!result.ok) {
         setStorageWarning(
-          lang === 'ar'
-            ? 'تعذّر حفظ الجلسة محلياً (قد تكون مساحة التخزين ممتلئة). البيانات الأحدث قد لا تُستعاد بعد إعادة التحميل.'
-            : 'Could not persist the session locally (storage may be full). Newer changes may not survive a reload.'
+          result.error === 'stale-purge-generation'
+            ? lang === 'ar'
+              ? 'أصبح هذا التبويب قديمًا بعد محو متحقق. أعد تحميل الصفحة قبل متابعة العمل؛ لم تُكتب بياناته محليًا.'
+              : 'This tab became stale after a verified erasure. Reload before continuing; its data was not written locally.'
+            : lang === 'ar'
+              ? 'تعذّر حفظ الجلسة محلياً (قد تكون مساحة التخزين ممتلئة). البيانات الأحدث قد لا تُستعاد بعد إعادة التحميل.'
+              : 'Could not persist the session locally (storage may be full). Newer changes may not survive a reload.'
         );
       } else {
         setStorageWarning(null);
@@ -336,17 +368,19 @@ export default function ArenaAgentApp() {
   // sign-in became mandatory is claimed on its first sync.
   const authUserId = authUser?.id ?? null;
   useEffect(() => {
-    if (!hydrated || !activeSession || !ownerToken || !authUserId) return;
+    const generation = purgeGenerationRef.current;
+    if (!hydrated || !activeSession || !ownerToken || !authUserId || generation === null) return;
     if (activeSession.messages.length === 0) return;
     const sessionId = activeSession.id;
     const timer = setTimeout(() => {
       void (async () => {
         const current = sessionsRef.current.find((s) => s.id === sessionId);
-        if (!current) return;
+        if (!current || !isPurgeGenerationCurrent(generation)) return;
         const res = await syncSessionToCloud({
           session: { ...current },
           ownerToken,
           signedIn: true,
+          generation,
         }).catch(() => null);
         if (res?.ok) {
           setCloudSyncedIds((prev) => {
@@ -364,21 +398,29 @@ export default function ArenaAgentApp() {
   // Cloud restore on sign-in: pull sessions saved on other devices that are
   // not yet present in this browser's localStorage (newest-wins on conflict).
   useEffect(() => {
-    if (!hydrated || !authUserId) return;
+    const generation = purgeGenerationRef.current;
+    if (!hydrated || !authUserId || generation === null) return;
     if (restoredUserRef.current === authUserId) return;
+    // A stale tab is rejected before the first cloud read. Do not mark this
+    // user restored: a future full reload at the current generation may retry.
+    if (!isPurgeGenerationCurrent(generation)) return;
     restoredUserRef.current = authUserId;
     let cancelled = false;
 
     void (async () => {
       try {
-        if (cancelled) return;
+        if (cancelled || !isPurgeGenerationCurrent(generation)) return;
         const listRes = await fetch('/api/supabase', { cache: 'no-store' });
-        if (!listRes.ok) return;
+        if (!listRes.ok || !isPurgeGenerationCurrent(generation)) return;
         const listData = (await listRes.json()) as {
           liveReachable?: boolean;
           sessions?: { id: string; updated_at?: string }[];
         };
-        if (cancelled || !Array.isArray(listData.sessions)) return;
+        if (
+          cancelled ||
+          !isPurgeGenerationCurrent(generation) ||
+          !Array.isArray(listData.sessions)
+        ) return;
 
         setCloudSyncedIds((prev) => {
           const next = new Set(prev);
@@ -402,14 +444,20 @@ export default function ArenaAgentApp() {
         if (missing.length === 0) return;
         const restored: ChatSession[] = [];
         for (const row of missing) {
+          if (cancelled || !isPurgeGenerationCurrent(generation)) return;
           const fullRes = await fetch(
             `/api/supabase?sessionId=${encodeURIComponent(row.id)}`,
             { cache: 'no-store' }
           ).catch(() => null);
-          if (!fullRes?.ok || cancelled) continue;
+          if (
+            !fullRes?.ok ||
+            cancelled ||
+            !isPurgeGenerationCurrent(generation)
+          ) continue;
           const fullData = (await fullRes.json().catch(() => null)) as {
             session?: ChatSession;
           } | null;
+          if (cancelled || !isPurgeGenerationCurrent(generation)) return;
           const cs = fullData?.session;
           if (
             cs &&
@@ -424,7 +472,11 @@ export default function ArenaAgentApp() {
             });
           }
         }
-        if (cancelled || restored.length === 0) return;
+        if (
+          cancelled ||
+          !isPurgeGenerationCurrent(generation) ||
+          restored.length === 0
+        ) return;
         setSessions((prev) => {
           const merged = new Map(prev.map((s) => [s.id, s]));
           for (const r of restored) {
@@ -1276,6 +1328,7 @@ export default function ArenaAgentApp() {
         lang={lang}
         settings={apiSettings}
         onSave={setApiSettings}
+        onVerifiedPurge={handleVerifiedPurge}
         onClose={() => setSettingsModalOpen(false)}
       />
 

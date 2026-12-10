@@ -109,7 +109,10 @@ vi.mock('@/components/AuthModal', () => ({
 }));
 
 vi.mock('@/components/SettingsModal', () => ({
-  default: () => React.createElement('div', { 'data-testid': 'settings' }),
+  default: (props: Record<string, unknown>) => {
+    childProps.settings = props;
+    return React.createElement('div', { 'data-testid': 'settings' });
+  },
 }));
 
 vi.mock('@/components/ConnectorsModal', () => ({
@@ -130,13 +133,31 @@ vi.mock('@/lib/supabaseBrowserAuth', () => ({
 
 const persisted = vi.fn();
 const saved = vi.fn();
+const loadedAtGeneration = vi.fn();
+const ownerTokenAtGeneration = vi.fn();
 vi.mock('@/lib/storage', () => ({
-  loadPersistedState: () => persisted(),
-  savePersistedState: (s: unknown) => {
-    saved(s);
+  loadPersistedState: (_connectors: unknown, generation: number) => {
+    loadedAtGeneration(generation);
+    return persisted();
+  },
+  savePersistedState: (s: unknown, generation: number) => {
+    saved(s, generation);
     return { ok: true };
   },
-  getOrCreateOwnerToken: () => 'owner-token-1',
+  getOrCreateOwnerToken: (generation: number) => {
+    ownerTokenAtGeneration(generation);
+    return 'owner-token-1';
+  },
+}));
+
+const captureGeneration = vi.fn(() => 7);
+const generationIsCurrent = vi.fn<(generation: number) => boolean>();
+generationIsCurrent.mockReturnValue(true);
+const advanceGeneration = vi.fn(() => ({ ok: true, generation: 8 }));
+vi.mock('@/lib/purgeGeneration', () => ({
+  capturePurgeGeneration: () => captureGeneration(),
+  isPurgeGenerationCurrent: (generation: number) => generationIsCurrent(generation),
+  advancePurgeGenerationAfterVerified: () => advanceGeneration(),
 }));
 
 const cloudSync = vi.fn();
@@ -197,6 +218,12 @@ beforeEach(() => {
   authSession.mockReset();
   persisted.mockReset();
   persisted.mockReturnValue(null);
+  captureGeneration.mockReset();
+  captureGeneration.mockReturnValue(7);
+  generationIsCurrent.mockReset();
+  generationIsCurrent.mockReturnValue(true);
+  advanceGeneration.mockReset();
+  advanceGeneration.mockReturnValue({ ok: true, generation: 8 });
   cloudSync.mockReset();
   cloudSync.mockResolvedValue({ ok: true, status: 200 });
 });
@@ -308,9 +335,62 @@ describe('page.tsx — hydration and persistence', () => {
     await renderApp();
 
     await waitFor(() => expect(saved).toHaveBeenCalled(), { timeout: 1500 });
-    const payload = saved.mock.calls.at(-1)![0] as { ownerToken: string; sessions: unknown[] };
+    const lastSave = saved.mock.calls.at(-1)!;
+    const payload = lastSave[0] as { ownerToken: string; sessions: unknown[] };
     expect(payload.ownerToken).toBe('owner-token-1');
     expect(payload.sessions.length).toBeGreaterThan(0);
+    expect(lastSave[1]).toBe(7);
+    expect(loadedAtGeneration).toHaveBeenCalledWith(7);
+    expect(ownerTokenAtGeneration).toHaveBeenCalledWith(7);
+  });
+
+  it('passes the captured generation to debounced cloud sync', async () => {
+    signedIn();
+    persisted.mockReturnValue({
+      lang: 'en',
+      darkMode: true,
+      apiSettings: { provider: 'auto', apiKey: '', baseUrl: '', customModel: '' },
+      connectors: [],
+      sessions: [
+        {
+          id: 'sync-session',
+          title: 'Sync me',
+          mode: 'agent',
+          modelId: 'auto',
+          repo: 'o/r',
+          branch: 'main',
+          createdAt: '2026-01-01T00:00:00.000Z',
+          updatedAt: '2026-01-01T00:00:00.000Z',
+          messages: [{ id: 'm1', role: 'user', content: 'hello', timestamp: '2026-01-01T00:00:00.000Z' }],
+          files: [],
+          terminalLogs: [],
+        },
+      ],
+      activeSessionId: 'sync-session',
+      councilDecisions: [],
+    });
+    stubFetch({ '/api/supabase': () => Response.json({ sessions: [] }) });
+    await renderApp();
+
+    await waitFor(() => expect(cloudSync).toHaveBeenCalled(), { timeout: 3000 });
+    expect(cloudSync.mock.calls.at(-1)?.[0]).toMatchObject({
+      ownerToken: 'owner-token-1',
+      signedIn: true,
+      generation: 7,
+      session: { id: 'sync-session' },
+    });
+  });
+
+  it('rejects stale cloud restoration before the first Supabase fetch', async () => {
+    signedIn();
+    generationIsCurrent.mockReturnValue(false);
+    const calls = stubFetch({
+      '/api/supabase': () => Response.json({ sessions: [] }),
+    });
+    await renderApp();
+
+    await waitFor(() => expect(screen.getByTestId('sidebar')).toBeTruthy());
+    expect(calls.some((call) => call.url.startsWith('/api/supabase'))).toBe(false);
   });
 });
 
@@ -419,6 +499,18 @@ describe('page.tsx — one agent turn over SSE', () => {
 });
 
 describe('page.tsx — navigation and modals', () => {
+  it('advances the browser generation through the verified-purge callback', async () => {
+    signedIn();
+    stubFetch({ '/api/supabase': () => Response.json({ sessions: [] }) });
+    await renderApp();
+    await waitFor(() => expect(childProps.settings).toBeTruthy());
+
+    act(() => {
+      (childProps.settings.onVerifiedPurge as () => void)();
+    });
+    expect(advanceGeneration).toHaveBeenCalledTimes(1);
+  });
+
   it('opens the connectors modal from the sidebar', async () => {
     signedIn();
     stubFetch({'/api/supabase': () => Response.json({ sessions: [] })});
