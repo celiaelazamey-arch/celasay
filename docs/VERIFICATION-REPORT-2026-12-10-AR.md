@@ -1,7 +1,8 @@
 # تقرير التحقق الكامل — «سحر البرمجة ممزوجًا بسحر بايثون»
 
 **الفرع:** `arena/88f9f874-celasay` · **الأساس:** `eadbf3b` (main)
-**إصلاحات هذا الجلسة:** `40478fd` — `fix(tools): make ingest preflight exit 1 with usage, and point cost-cap probe at llmTransport`
+**إصلاحات هذا الجلسة:** `40478fd` (الأدوات) · `2a984af` (التقرير) · `267ff9b` (مزامنة كتلة الجاهزية)
+**العلاقات العامة:** [PR #194](https://github.com/celiaelazamey-arch/celasay/pull/194) — كل فحوصات CI خضراء: `verify (24)` 2m13s · `verify (26)` 2m51s · `e2e` 55s · `CodeQL` · `analyze`
 **تاريخ القياس:** 2026-12-10 (UTC) · **البيئة:** Ubuntu sandbox · Python 3.11.2 · Node v22.22.3 · npm 10.9.8
 
 ---
@@ -10,7 +11,8 @@
 
 > **GO — التحقق مكتمل بنسبة 100% (11 من 15 ادعاءً «صارم»، 4 «محدود بحدّ موثّق»، 0 فشل)**،
 > مع كل بوابات الجودة خضراء، وكل أدوات بايثون الـ 43 تعمل، واثنان من الأعطال الحقيقية اكتُشفا **وأُصلحا** أثناء التحقق.
-> لكن هناك **حدود بيئة صريحة** (شبكة محجوبة، لا مفاتيح Supabase، لا متصفحات Playwright) — مسجّلة في §8 ولا تُقرأ نجاحًا.
+> ثم **أُغلق ثغرة CI واحدة** كشفها التشغيل نفسه (انحراف كتلة الجاهزية في README: 73 → 74 مستندًا)، وصار كل CI أخضر على Node 24 وNode 26 — أي أن تحفّظ «نسخة Node» في §8 لم يبقَ قائمًا.
+> تبقى **حدود بيئة صريحة** (شبكة محجوبة، لا مفاتيح Supabase) — مسجّلة في §8 ولا تُقرأ نجاحًا.
 
 ---
 
@@ -95,7 +97,7 @@ routes: /api/* 39 (auth 6 + محروسة 33) + /api/health + /api/health/subsyst
 | أساس L3 (Node) | `npm run probe:l3` | ✅ 34/34 صحيح · 0 unknown · **0 نية خاطئة** على 7 أسر (ambiguous/greeting/latin-mixed/negation/priority/unknown-gap) |
 | إعدادات المالك | `npm run verify:owner-settings` | 🟡 3 PASS (private reporting، 13 topic، ruleset `main-protection`) + **1 UNVERIFIED**: تعطيل التسجيل الذاتي في Supabase يحتاج `NEXT_PUBLIC_SUPABASE_URL` |
 | تقرير الدلالة | `npm run probe:report` | ⛔ exit 2 — «غير مهيأ: يتطلب NEXT_PUBLIC_SUPABASE_URL و SUPABASE_SERVICE_ROLE_KEY» (سلوك صحيح: لا يقيس = لا ينجح) |
-| e2e | `npm run test:e2e` | ⛔ **لم يُشغَّل**: لا متصفحات Playwright في البيئة (`~/.cache/ms-playwright` غير موجود) ولا شبكة لتنزيلها |
+| e2e | `npm run test:e2e` | ⛔ محليًا لم يُشغَّل (لا متصفحات Playwright ولا شبكة لتنزيلها) · ✅ **على CI**: `e2e` = pass في 55s على `desktop-chromium` + `mobile-chromium` (PR #194) |
 
 ---
 
@@ -266,6 +268,20 @@ OK   0 python3 tools/agent_system_review.py --no-write
 verdict = GO · stage = preflight
 ```
 
+### 6.4 عطل ثالث كشفه CI لا الصندوق المحلي
+
+أول تشغيل لـ CI على PR #194 **فشل** في `verify (24)` و`verify (26)` عند الخطوة
+«Readiness block is reproducible (no drift)»، بينما كل ما شُغّل محليًا كان أخضر.
+
+- السبب: إضافة هذا التقرير إلى `docs/` رفعت عدّاد المستندات من **73 إلى 74**،
+  وكتلة الجاهزية داخل `README.md` تحمل هذا العدّاد وتُولَّد آليًا؛ فصار
+  `node tools/readinessScore.mjs --write README.md` يُنتج فرقًا ⇒ البوابة تفشل عمدًا.
+- الإصلاح: تحديث الكتلة (`73 / 10` → `74 / 10`) ثم إعادة توليد الدوسيه ومزامنة الكوميت.
+- **النتيجة بعد الإصلاح:** `verify (24)` ✅ 2m13s · `verify (26)` ✅ 2m51s · `e2e` ✅ 55s ·
+  `analyze (javascript-typescript)` ✅ · `CodeQL` ✅ — **كل الفحوصات خضراء.**
+
+الدرس نفسه: البوابات التي تفشل بسبب **توثيق** لا بسبب **كود** هي بوابات حقيقية — هذه المرّة أمسك الدليل الحرفي بالانحراف.
+
 ---
 
 ## 7) مقارنة مع تقرير 2026-12-06 (ما تغيّر فعلًا)
@@ -286,8 +302,8 @@ verdict = GO · stage = preflight
 
 1. **الشبكة محجوبة في الصندوق**: `verify_real` لم يستطع جلب حزمة أدلة الإنتاج (`TLS/SSL connection has been closed` عند `https://celasay.vercel.app/api/health?v=…`). كل ما يخص الإنتاج هنا **مشتق من الشجرة + أدلة محفوظة**، لا من نداء حي.
 2. **لا مفاتيح/إعدادات**: `authConfigured=false`، `supabaseSyncConfigured=false`، `distributedRateLimit=false`، `liveLlmProviders=[]`، كل الموصّلات `unconfigured`. لذلك: `auth/session` ⇒ 503، و4 ادعاءات «محدودة».
-3. **لا متصفحات Playwright** ⇒ `e2e` لم يُشغَّل (CI يشغّله على `desktop-chromium` و`mobile-chromium`).
-4. **نسخة Node**: 22.22.3 مقابل `engines ^24 || >=26` ⇒ `npm ci` تحذير EBADENGINE. البناء والاختبارات نجحت، لكن التكافؤ مع CI غير مضمون حرفيًا.
+3. **لا متصفحات Playwright** ⇒ `e2e` لم يُشغَّل محليًا؛ و**شُغِّل على CI ونجح** (55s، مشروعا سطح المكتب والهاتف).
+4. **نسخة Node (أُغلقت)**: محليًا 22.22.3 مقابل `engines ^24 || >=26` ⇒ تحذير EBADENGINE فقط. لكن CI شغّل نفس الشجرة على **Node 24 وNode 26** وكلاهما أخضر، فالفجوة الآن محصورة في الصندوق لا في المستودع.
 5. **ترحيل معلّق**: `20261214000000_purge_preview.sql` في المستودع وغير مطبَّق حيًّا (مُعلَن، وليس «منجَزًا»).
 6. **C2 بلا إنفاق**: لا استدعاء LLM مدفوع في جلسة التحقق؛ التوصيل والحدود مختبرة.
 7. **G2**: الحدّ الموزّع مُهيَّأ، لكن إثباته السلوكي يحتاج مثيلات Serverless متعددة (مؤجَّل).
