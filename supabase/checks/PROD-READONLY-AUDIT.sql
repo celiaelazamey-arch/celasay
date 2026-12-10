@@ -60,3 +60,12 @@ select to_regclass('supabase_migrations.schema_migrations') as history_table;
 select version, name
 from supabase_migrations.schema_migrations
 order by version;
+
+
+-- 6) الامتدادات المثبَّتة — شرط مسبق لترحيل `response_cache`
+--    العمود `embedding` يحتاج `vector` (pgvector)، وفهرس HNSW يحتاج إصدارًا
+--    يدعمه. إن غاب `vector` فترحيل `response_cache` **سيفشل** على هذا المشروع،
+--    ويُفعَّل أولًا من: Database → Extensions → vector.
+select extname, extversion
+from pg_extension
+order by extname;
