@@ -10,6 +10,8 @@
     "AI_GATEWAY_API_KEY": "غير مستخدم في المستودع إطلاقًا — موثّق هنا ليكون قرار حذفه صريحًا",
     "HF_TOKEN": "غير مستخدم في المستودع إطلاقًا — موثّق هنا ليكون قرار حذفه صريحًا",
     "L3_WRITE_BASELINE": "تُقرأ في tools/l3Baseline.mjs فقط لكتابة أرضية الانحدار — لا تخصّ تشغيل التطبيق",
-    "E2E_PORT": "تُقرأ في playwright.config.ts لتحديد منفذ خادم الاختبار — ليست تهيئة إنتاج"
+    "E2E_PORT": "تُقرأ في playwright.config.ts لتحديد منفذ خادم الاختبار — ليست تهيئة إنتاج",
+    "PURGE_OPS_ENABLED": "تُقرأ عبر الثابت PURGE_OPS_FLAG_ENV في src/lib/purgeControl.ts (env[CONST]) — فهرس غير حرفي مقصود، والثابت نفسه مُصدَّر ويُستورد في الواجهة",
+    "PURGE_OPS_STORE": "تُقرأ عبر الثابت PURGE_OPS_STORE_ENV في src/lib/purgeControl.ts بنفس الأسلوب"
   }
 }

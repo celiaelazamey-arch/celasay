@@ -49,6 +49,7 @@
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | بديل قديم للمفتاح أعلاه | Vercel | الكود يقبل الاسمين معًا (أيّهما وُجد) | `src/app/api/health/route.ts` |
 | `NEXT_PUBLIC_SUPABASE_URL` | اختياري | Vercel Production + Preview · GitHub **Variable** | يسقط إلى الافتراضي `https://yqzhgogmtscoqejuxplv.supabase.co` | `src/lib/supabaseConfig.ts` |
 | `SUPABASE_SERVICE_ROLE_KEY` | **للمزامنة والحذف والمتصدّرين** | Vercel Production + Preview | المزامنة السحابية، `/api/supabase/purge`، `/api/leaderboard` تُعطَّل وتُعلن `supabaseSyncConfigured=false` | `src/app/api/health/route.ts` · `src/lib/cloudSync.ts` |
+| `SUPABASE_URL` | بديل للخادم | Vercel Production | يُستخدم كبديل عند غياب `NEXT_PUBLIC_SUPABASE_URL` في مسار الخدمة فقط | `src/lib/supabaseServiceEnv.ts` |
 | `ADMIN_USER_IDS` | للمشرفين | Vercel Production | `?deep=true` و`/api/health/subsystems` و`/api/vercel` ترفض الجميع | `src/app/api/health/route.ts` |
 
 ## 3) مزوّدو النماذج
@@ -84,6 +85,8 @@
 | `VERCEL_GIT_COMMIT_SHA` | تلقائي | Vercel (System) | `/api/health` يعيد `commitSha:null` فلا يمكن إثبات نسخة الإنتاج | `src/app/api/health/route.ts` |
 | `NEXT_PUBLIC_COMMIT_SHA` | بديل يدوي | Vercel | نفس الأثر عند غياب متغيّر Vercel التلقائي | `src/app/api/health/route.ts` |
 | `VERCEL_DEPLOY_HOOK_URL` · `VERCEL_DEPLOY_HALTED` | اختياري | GitHub Actions secret | وكيل النشر الآلي بلا خطّاف/بلا مفتاح إيقاف — يبقىGate المحلي هو الحاكم | `tools/vercel_deploy_agent.py` |
+| `DEPLOY_CONSENT_SECRET` | لوكيل النشر الآلي | Vercel Production (وGitHub Actions عند الحاجة) | إذن النشر لا يُوقَّع ⇒ الوكيل يرفض بدل أن ينشر بلا إثبات (fail-closed) | `src/lib/deployConsent.ts` |
+| `DEPLOY_CONSENT_STORE` | لوكيل النشر الآلي | Vercel Production | قيمة `shared` تحتاج مخزنًا مشتركًا للحمولة؛ `off` = **منع صريح**؛ الغياب = رفض افتراضي | `src/lib/deployConsent.ts` |
 
 ## 6) العرض والبيانات الوصفية
 
@@ -101,6 +104,16 @@
 | `KV_REST_API_URL` + `KV_REST_API_TOKEN` | بديل تلقائي | Vercel Marketplace | الكود يقبل الاسمين (Upstash أو KV) |
 
 الدليل: `src/lib/redis.ts` · `src/lib/rateLimit.ts` · `tools/rateLimitBackendProbe.mjs`.
+
+## 7-ب) بوابات تشغيل تجريبية (Feature flags صريحة)
+
+| المتغيّر | إلزامي؟ | أين | ماذا يتعطّل بغيابه | الدليل |
+|---|---|---|---|---|
+| `ENABLE_SEMANTIC_PROBE` | اختياري | Vercel (أو CI عند القياس) | القيمة `1` وحدها تُفعّل عيّنات قياس الكاش الدلالي؛ أي قيمة أخرى = **معطّل** لا «افتراضي مفعّل» | `src/lib/semanticProbe.ts` |
+| `PURGE_OPS_ENABLED` | اختياري | Vercel Production | القيمة `true` وحدها تفتح مسار المحو الفعلي؛ الترحيل `20261214000000_purge_preview.sql` يبقى غير مستخدم | `src/lib/purgeControl.ts` |
+| `PURGE_OPS_STORE` | اختياري | Vercel Production | مخزن استهلاك العمليات المشترك؛ غيابه ⇒ الرفض الافتراضي (لا محو بلا مخزن) | `src/lib/purgeControl.ts` |
+
+القاعدة في الثلاثة: **الميزة لا تُشغَّل بالغياب** — تُشغَّل بقيمة صريحة، وهذا قرار أمان لا إهمال.
 
 ---
 
@@ -139,19 +152,28 @@ npm run test -- envMatrix                    # نفس الخاصية في Vitest
 
 | الفحص | كيف | النتيجة عند الانحراف |
 |---|---|---|
-| متغيّر مقروء غير موثّق | مسح `src/` + `next.config.mjs` + `middleware.ts` لأنماط `process.env.X` · `process.env['X']` · `import.meta.env.X` · `const { X } = process.env` | فشل يسمّي المتغيّر |
+| متغيّر مقروء غير موثّق | مسح `src/` + `next.config.mjs` + `middleware.ts` لأنماط `process.env.X` · `process?.env.X` · وصول بقوس نصّي على process · `process.env['X']` · `import.meta.env.X` · التفكيك من الكائنين · **وغير المباشر** `const e = process.env` ثم `e.X` | فشل يسمّي المتغيّر |
 | مستند يذكر اسمًا غير مقروء | مقارنة أسماء المستند (backticks) بما يقرأه الكود | فشل إلا بسبب في `tools/env_matrix_allowlist.json` |
-| وصول ديناميكي | `process.env[key]` حيث `key` ليس نصًّا حرفيًا | فشل: لا يمكن تدقيق ما لا يُعدّ أسماءً |
-| قيمة سرّية داخل المستند | `sk-` · `gsk_` · `ghp_` · `github_pat_` · `AIza` · `eyJ…` · `-----BEGIN … PRIVATE KEY-----` · `sb_secret_` · `sb_publishable_` | فشل يسمّي النمط |
+| وصول لا يُعدّ | `process.env[key]` بفهرس غير حرفي · `Object.keys/entries/values(process.env)` · `{ ...process.env }` | فشل: لا يمكن تدقيق ما لا يُعدّ أسماءً |
+| قيمة سرّية داخل المستند | `sk-` · `gsk_` · `ghp_` · `github_pat_` · `AIza` · `AKIA` · `xoxb-` · `eyJ…` · `-----BEGIN … PRIVATE KEY-----` · `sb_secret_` · `sb_publishable_` | فشل يسمّي النمط |
 | تقادم الـallowlist | كل مدخل يحتاج سببًا (>15 حرفًا) ويجب أن يبقى مذكورًا في المستند | فشل |
 
-**اختبارات سلبية مُنفَّذة 2026-12-10** (كل واحدة أسقطت الحارس ثم أُزيلت): تفكيك «PROBE_DESTRUCT» من process.env · وصول ديناميكي «process.env[k]» · «import.meta.env.PROBE_META» · «process.env.PROBE_NEXT_CONFIG» داخل next.config.mjs · اسم في المستند بلا كود «PROBE_DOC_ONLY» · قيمة «ghp_…» في المستند.
+**اختبارات سلبية مُنفَّذة 2026-12-10** (كلٌّ منها أسقط الحارس ثم أُزيل): تفكيك اسم من كائن البيئة · وصول بفهرس غير حرفي · عضو من كائن البيئة عبر كائن آخر · تفكيك من `import.meta.env` · متغيّر داخل `next.config.mjs` · اسم في المستند بلا كود · قيمة تشبه مفتاح GitHub في المستند · تعداد مفاتيح الكائن · نشر الكائن بثلاث نقاط.
+
+> قاعدة العضوية: الاسم يُعدّ موثّقًا فقط إذا ظهر **داخل صفّ جدول** بالرمز الدقيق — ذكره في جملة شرح لا يكفي (هذا بالضبط ما كشفته جولة المراجعة الثانية).
 
 ## 11) ما لا يراه الحارس (حدود صريحة)
 
-1. **الوصول غير المباشر عبر معامل `env`:** مثل `resolveUpstashCredentials(env = process.env)` ثم `env.UPSTASH_…` في `src/lib/redis.ts`. هذه الأسماء مُدرجة في `tools/env_matrix_allowlist.json` **بسبب مكتوب**، لا لأن الحارس رآها.
+1. **الوصول غير المباشر عبر معامل `env`:** كان عمىً كاملًا وصار **تغطية جزئية**: الحارس يكتشف `env = process.env` ثم يجمع أسماته من الملف نفسه، فكُشفت بذلك `DEPLOY_CONSENT_SECRET` و`DEPLOY_CONSENT_STORE` و`ENABLE_SEMANTIC_PROBE` (كانت غير موثّقة). يبقى خارج التغطية: تمرير `env` إلى دالة في ملف ثالث، وبناء الاسم من ثابت (`env[CONST]`) كما في `PURGE_OPS_ENABLED` — ولهذين سبب مكتوب في الـallowlist.
 2. **خارج نطاق المسح:** `tools/**` و`.github/workflows/**` و`e2e/**` تقرأ متغيّرات (مثل `L3_WRITE_BASELINE` و`E2E_PORT`) لا تخصّ تشغيل التطبيق، فلا تُوثَّق هنا.
-3. **الصحّة لا الوجود:** الحارس يثبت أن الاسم موثّق، لا أن قيمته صحيحة أو موجودة في Vercel.
+3. **خارج نطاق المسح — أسماء مقروءة في أدوات لا في تشغيل:**
+
+| الاسم | أين يُقرأ | لماذا خارج مصفوفة التشغيل |
+|---|---|---|
+| `L3_WRITE_BASELINE` | `tools/l3Baseline.mjs` | كتابة أرضية انحدار L3 — أداة قياس لا مسار طلب |
+| `E2E_PORT` | `playwright.config.ts` | منفذ خادم اختبار E2E — ليس تهيئة إنتاج |
+
+4. **الصفّ لا الصدق:** الحارس يثبت أن الاسم له صفّ في جدول، **لا أن الصفّ صادق** — صفّ وهمي يُنشأ يدويًا يمرّ. لهذا يبقى `vercel env ls` هو الفاصل بين «موثّق» و«مضبوط»، ولا يُعلَن الإنتاج سليمًا بلا ناتجه.
 4. **القيم المشفّرة:** لا يقرأ الحارس أي قيمة، وهذا مقصود.
 
 ## 12) حالة التهيئة (غير مُتحقَّق منها آليًا)
