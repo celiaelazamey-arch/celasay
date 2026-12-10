@@ -322,7 +322,8 @@ SECTIONS: list[Section] = [
     Section("7. التكلفة والنماذج", [
         Item("عدّاد تكلفة لكل مهمة بسقف صارم", "P1", PARTIAL,
              "سقوف صارمة ثابتة (max_tokens 8192، مهلة 60s، حد معدل) وcostCap في عقد الخلية؛ لا عدّاد تكلفة محسوب لكل مهمة من usage الفعلي.",
-             [P("src/lib/agentEngine.ts", r"MAX_OUTPUT_TOKENS"),
+             [P("src/lib/llmTransport.ts", r"MAX_OUTPUT_TOKENS"),
+              P("src/lib/cells/arabicCell.ts", r"costCap"),
               P("src/lib/cells/contract.ts", r"costCap")]),
         Item("جدولة واعية بالحصص بين المزودين المجانيين", "P1", PARTIAL,
              "الموجّه يجرب المزودين بترتيب (مفتاح المستخدم ثم OpenAI ← Gemini ← OpenRouter) ويرتدع عند 429 بحدود المعدل؛ لا جدولة واعية بحصص مجانية متبقية.",

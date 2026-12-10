@@ -173,7 +173,7 @@ function main(argv) {
 
 // `policy` يمنع رمز 2 أن يُقرأ «صفر» من المشغّلات التي تعتبر كل ما ليس 1 نجاحاً.
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
-  main(process.argv).then(
+  Promise.resolve(main(process.argv)).then(
     (code) => process.exit(code),
     (err) => {
       console.error(`preflight crashed: ${err?.message ?? err}`);

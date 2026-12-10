@@ -1,0 +1,15 @@
+{
+  "_comment": "أسماء موثّقة في docs/ENV-MATRIX.md لكن حارس الشيفرة لا يراها داخل src/ (تُقرأ في tools/ أو workflows أو عبر معامل env، أو موثّقة للحذف). كل مدخل يحتاج سببًا: بلا سبب يُعدّ تقادمًا ويُسقط الحارس.",
+  "allowedWithoutSrcRead": {
+    "UPSTASH_REDIS_REST_URL": "يُقرأ عبر معامل env في src/lib/redis.ts و src/lib/rateLimit.ts و tools/rateLimitBackendProbe.mjs",
+    "UPSTASH_REDIS_REST_TOKEN": "نفس المسار: قراءة عبر معامل env لا عبر process.env مباشرة",
+    "KV_REST_API_URL": "بديل Vercel Marketplace، يُقرأ عبر نفس معامل env",
+    "KV_REST_API_TOKEN": "بديل Vercel Marketplace، يُقرأ عبر نفس معامل env",
+    "VERCEL_DEPLOY_HOOK_URL": "تُقرأ في tools/vercel_deploy_agent.py فقط (خارج src/)",
+    "VERCEL_DEPLOY_HALTED": "مفتاح إيقاف يقرأه tools/vercel_deploy_agent.py وworkflows فقط",
+    "AI_GATEWAY_API_KEY": "غير مستخدم في المستودع إطلاقًا — موثّق هنا ليكون قرار حذفه صريحًا",
+    "HF_TOKEN": "غير مستخدم في المستودع إطلاقًا — موثّق هنا ليكون قرار حذفه صريحًا",
+    "L3_WRITE_BASELINE": "تُقرأ في tools/l3Baseline.mjs فقط لكتابة أرضية الانحدار — لا تخصّ تشغيل التطبيق",
+    "E2E_PORT": "تُقرأ في playwright.config.ts لتحديد منفذ خادم الاختبار — ليست تهيئة إنتاج"
+  }
+}
