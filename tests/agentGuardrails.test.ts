@@ -711,6 +711,9 @@ describe('POST /api/agent route coverage & guardrails', () => {
 
   it('streams SSE with private, no-store header across direct, fallback, timeout skip, agent, and builtin modes', async () => {
     vi.stubEnv('OPENAI_API_KEY', 'srv-openai');
+    // Keep this transport-path test deterministic even when CI injects all live provider secrets.
+    vi.stubEnv('GEMINI_API_KEY', '');
+    vi.stubEnv('OPENROUTER_API_KEY', '');
     mockAuthedUser();
     const encoder = new TextEncoder();
 

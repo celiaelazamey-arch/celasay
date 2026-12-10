@@ -6,7 +6,7 @@
     "tests/councilRoute.test.ts"
   ],
   "testsSha256": {
-    "tests/agentGuardrails.test.ts": "1fabfda090fb6bfea878e9319e9e1b7ef2ffb0007349f77cb6333aa2d6f86ffc",
+    "tests/agentGuardrails.test.ts": "43a6448e02f8255332a13f56aac201b0e9f673bab3fa01786b01c02906f307b2",
     "tests/council.test.ts": "55a9748534ee362c49405c9b65ef79052ce1ce7d43e48f8be56facb0ba260ffe",
     "tests/councilRoute.test.ts": "0b237de338a3facfee987bcb6fa4fb2f01474430509c6cbc3c6d8887bc64f710"
   },
