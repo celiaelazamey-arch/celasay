@@ -5,6 +5,7 @@ import { GET as healthGet } from '@/app/api/health/route';
 import { GET as subsystemsGet } from '@/app/api/health/subsystems/route';
 import { resetSubsystemStateCache } from '@/lib/subsystemStatus';
 import { resetCacheMetrics } from '@/lib/agentMetrics';
+import { recordConnectorMetric, resetConnectorMetrics } from '@/lib/connectorMetrics';
 import { TEST_ACCESS_TOKEN, TEST_USER } from './helpers/authStub';
 
 /**
@@ -78,6 +79,7 @@ const subsystemsRequest = (headers: Record<string, string> = {}) =>
 beforeEach(() => {
   resetSubsystemStateCache();
   resetCacheMetrics();
+  resetConnectorMetrics();
   vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://probe.supabase.co');
   vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'sb_secret_probe_fixture');
   vi.stubEnv('NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY', 'sb_publishable_test');
@@ -110,7 +112,9 @@ describe('GET /api/health — لوحة الأنظمة الفرعية (عامة،
       semanticMemory: 'pending-migration',
       offlineQueue: 'pending-migration',
       metrics: 'memory',
+      connectors: 'no-data',
     });
+    expect(['active', 'no-data', 'degraded']).toContain(data.subsystems.connectors);
     // لا أعداد ولا تنبيهات في الفحص العام.
     expect(data.metrics).toBeUndefined();
     expect(data.alerts).toBeUndefined();
@@ -122,6 +126,17 @@ describe('GET /api/health — لوحة الأنظمة الفرعية (عامة،
     const data = await (await healthGet(healthRequest())).json();
     expect(data.subsystems.semanticMemory).toBe('active');
     expect(data.subsystems.offlineQueue).toBe('active');
+  });
+
+  it('يعرض تدهور الموصلات كحالة مغلقة فقط، بلا أعداد أو نسب أو latency', async () => {
+    stubFetch({ cacheTable: 'present', queueTable: 'present' });
+    for (let index = 0; index < 5; index += 1) {
+      recordConnectorMetric('github', 'timeout', 9000);
+    }
+    const data = await (await healthGet(healthRequest())).json();
+    expect(data.subsystems.connectors).toBe('degraded');
+    const publicSubsystems = JSON.stringify(data.subsystems);
+    expect(publicSubsystems).not.toMatch(/outcomes|failureRate|latency|total|github|timeout/);
   });
 
   it('يحفظ ذاكرة 60 ثانية: لا يضرب القاعدة في كل نبضة', async () => {
@@ -169,6 +184,14 @@ describe('GET /api/health?deep=true — الأعداد والتنبيهات لل
     expect(data.subsystems.offlineQueue).toBe('pending-migration');
     expect(data.metrics.cache).toMatchObject({ source: 'memory', lookups: 0, hitRate: null });
     expect(data.metrics.queue).toMatchObject({ state: 'pending-migration', measured: false });
+    expect(data.metrics.connectors).toMatchObject({
+      source: 'memory',
+      window: 'process',
+      state: 'no-data',
+      total: 0,
+    });
+    expect(data.metrics.connectors.services.github.outcomes.success).toBe(0);
+    expect(data.metrics.connectors.services.github.failureRate).toBeNull();
     expect(data.alerts).toEqual({ level: 'ok', alerts: [] });
   });
 
@@ -239,6 +262,13 @@ describe('GET /api/health/subsystems — المسار المحمي الذي يق
     expect(data.metrics.queue.counts).toEqual({ queued: 0, processing: 0, completed: 0, failed: 0 });
     expect(data.metrics.queue.resumeRate).toBeNull();
     expect(Object.keys(data.metrics.queue.failureReasons)).toHaveLength(7);
+    expect(data.metrics.connectors).toMatchObject({
+      source: 'memory',
+      window: 'process',
+      state: 'no-data',
+      total: 0,
+    });
+    expect(Object.keys(data.metrics.connectors.services)).toHaveLength(10);
     expect(res.headers.get('Cache-Control')).toBe('no-store');
   });
 

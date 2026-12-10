@@ -1,5 +1,10 @@
 import { getCacheStats, type CacheStats } from '@/lib/agentMetrics';
 import {
+  getConnectorMetrics,
+  type ConnectorMetricsReport,
+  type ConnectorMetricsState,
+} from '@/lib/connectorMetrics';
+import {
   QUEUE_TABLE,
   getQueueStats,
   probeQueueTable,
@@ -42,12 +47,15 @@ export interface SubsystemStates {
   offlineQueue: SubsystemState;
   /** مصدر عدّادات الكاش: مشترك (Redis) أو نسخة واحدة (الذاكرة). */
   metrics: 'redis' | 'memory';
+  /** حالة تشغيل الموصلات فقط؛ الأعداد محصورة في التقرير المحمي. */
+  connectors: ConnectorMetricsState;
 }
 
 export interface SubsystemReport {
   states: SubsystemStates;
   cache: CacheStats;
   queue: QueueStats;
+  connectors: ConnectorMetricsReport;
   alerts: AlertReport;
 }
 
@@ -104,14 +112,18 @@ function toState(tableState: QueueTableState): SubsystemState {
  */
 export async function getSubsystemStates(
   now: number = Date.now(),
-  ttlMs: number = SUBSYSTEM_STATE_TTL_MS
+  ttlMs: number = SUBSYSTEM_STATE_TTL_MS,
+  connectorState?: ConnectorMetricsState
 ): Promise<SubsystemStates> {
   if (cachedStates && now - cachedStates.at < ttlMs) return cachedStates.states;
 
   const serviceEnv = resolveServiceEnv();
-  const [cacheState, queueState] = await Promise.all([
+  const [cacheState, queueState, resolvedConnectorState] = await Promise.all([
     probeResponseCacheTable(resolveResponseCacheEnv()),
     probeQueueTable(serviceEnv),
+    connectorState
+      ? Promise.resolve(connectorState)
+      : getConnectorMetrics(now).then((metrics) => metrics.state),
   ]);
 
   const states: SubsystemStates = {
@@ -119,6 +131,7 @@ export async function getSubsystemStates(
     semanticMemory: toState(cacheState),
     offlineQueue: toState(queueState),
     metrics: isRedisConfigured() ? 'redis' : 'memory',
+    connectors: resolvedConnectorState,
   };
   cachedStates = { at: now, states };
   return states;
@@ -129,19 +142,25 @@ export async function getSubsystemStates(
  * لا تُخزَّن مؤقتاً: المراقب يريد اللحظة الحالية لا ذاكرة دقيقة.
  */
 export async function getSubsystemReport(now: number = Date.now()): Promise<SubsystemReport> {
-  const [states, cache, queue] = await Promise.all([
-    getSubsystemStates(now),
+  const connectorMetrics = getConnectorMetrics(now);
+  const [states, cache, queue, connectors] = await Promise.all([
+    connectorMetrics.then((metrics) =>
+      getSubsystemStates(now, SUBSYSTEM_STATE_TTL_MS, metrics.state)
+    ),
     getCacheStats(now),
     getQueueStats(resolveServiceEnv(), now),
+    connectorMetrics,
   ]);
   const resolvedStates: SubsystemStates = {
     ...states,
     metrics: isRedisConfigured() ? 'redis' : 'memory',
+    connectors: connectors.state,
   };
   return {
     states: resolvedStates,
     cache,
     queue,
+    connectors,
     alerts: evaluateSubsystemAlerts({ queue, cache }),
   };
 }

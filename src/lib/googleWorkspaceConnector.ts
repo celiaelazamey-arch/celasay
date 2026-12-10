@@ -1,4 +1,5 @@
 import { readResponseTextWithLimit } from '@/lib/boundedResponse';
+import { observeConnectorOperation } from '@/lib/connectorMetrics';
 import {
   GOOGLE_CALENDAR_READONLY_SCOPE,
   GOOGLE_DOCS_READONLY_SCOPE,
@@ -116,7 +117,7 @@ export interface GmailMessageSummary {
   snippet: string;
 }
 
-export async function listGmailMessages(accessToken: string): Promise<GmailMessageSummary[]> {
+async function listGmailMessagesUnobserved(accessToken: string): Promise<GmailMessageSummary[]> {
   const list = await googleJson<{ messages?: { id?: string; threadId?: string }[] }>(
     'https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=8&q=-in%3Aspam%20-in%3Atrash',
     accessToken
@@ -149,11 +150,17 @@ export async function listGmailMessages(accessToken: string): Promise<GmailMessa
   }));
 }
 
+export function listGmailMessages(accessToken: string): Promise<GmailMessageSummary[]> {
+  return observeConnectorOperation('gmail', 'read', () =>
+    listGmailMessagesUnobserved(accessToken)
+  );
+}
+
 function safeMailHeader(value: string, max: number): string {
   return value.replace(/[\r\n]+/g, ' ').trim().slice(0, max);
 }
 
-export async function createGmailDraft(
+async function createGmailDraftUnobserved(
   accessToken: string,
   input: { to: string; subject: string; body: string }
 ): Promise<{ id: string; messageId: string | null }> {
@@ -181,6 +188,15 @@ export async function createGmailDraft(
   return { id: result.id, messageId: result.message?.id || null };
 }
 
+export function createGmailDraft(
+  accessToken: string,
+  input: { to: string; subject: string; body: string }
+): Promise<{ id: string; messageId: string | null }> {
+  return observeConnectorOperation('gmail', 'write', () =>
+    createGmailDraftUnobserved(accessToken, input)
+  );
+}
+
 export interface CalendarEventSummary {
   id: string;
   summary: string;
@@ -189,7 +205,7 @@ export interface CalendarEventSummary {
   htmlLink: string | null;
 }
 
-export async function listCalendarEvents(accessToken: string): Promise<CalendarEventSummary[]> {
+async function listCalendarEventsUnobserved(accessToken: string): Promise<CalendarEventSummary[]> {
   const params = new URLSearchParams({
     maxResults: '10',
     singleEvents: 'true',
@@ -214,6 +230,12 @@ export async function listCalendarEvents(accessToken: string): Promise<CalendarE
   }));
 }
 
+export function listCalendarEvents(accessToken: string): Promise<CalendarEventSummary[]> {
+  return observeConnectorOperation('calendar', 'read', () =>
+    listCalendarEventsUnobserved(accessToken)
+  );
+}
+
 function collectDocsText(value: unknown, output: string[]): void {
   if (!value || output.join('').length >= MAX_TEXT_CHARS) return;
   if (Array.isArray(value)) {
@@ -229,7 +251,7 @@ function collectDocsText(value: unknown, output: string[]): void {
   }
 }
 
-export async function readGoogleDoc(
+async function readGoogleDocUnobserved(
   accessToken: string,
   documentId: string
 ): Promise<{ id: string; title: string; text: string }> {
@@ -246,7 +268,16 @@ export async function readGoogleDoc(
   };
 }
 
-export async function readGoogleSheet(
+export function readGoogleDoc(
+  accessToken: string,
+  documentId: string
+): Promise<{ id: string; title: string; text: string }> {
+  return observeConnectorOperation('docs', 'read', () =>
+    readGoogleDocUnobserved(accessToken, documentId)
+  );
+}
+
+async function readGoogleSheetUnobserved(
   accessToken: string,
   spreadsheetId: string,
   range: string
@@ -261,6 +292,16 @@ export async function readGoogleSheet(
     (Array.isArray(row) ? row : []).slice(0, 30).map((cell) => String(cell ?? '').slice(0, 1000))
   );
   return { range: String(result.range || range).slice(0, 500), values: rows };
+}
+
+export function readGoogleSheet(
+  accessToken: string,
+  spreadsheetId: string,
+  range: string
+): Promise<{ range: string; values: string[][] }> {
+  return observeConnectorOperation('sheets', 'read', () =>
+    readGoogleSheetUnobserved(accessToken, spreadsheetId, range)
+  );
 }
 
 function collectSlidesText(value: unknown, output: string[]): void {
@@ -278,7 +319,7 @@ function collectSlidesText(value: unknown, output: string[]): void {
   }
 }
 
-export async function readGoogleSlides(
+async function readGoogleSlidesUnobserved(
   accessToken: string,
   presentationId: string
 ): Promise<{ id: string; title: string; slides: number; text: string }> {
@@ -298,4 +339,13 @@ export async function readGoogleSlides(
     slides: Array.isArray(result.slides) ? result.slides.length : 0,
     text: chunks.join('\n').slice(0, MAX_TEXT_CHARS),
   };
+}
+
+export function readGoogleSlides(
+  accessToken: string,
+  presentationId: string
+): Promise<{ id: string; title: string; slides: number; text: string }> {
+  return observeConnectorOperation('slides', 'read', () =>
+    readGoogleSlidesUnobserved(accessToken, presentationId)
+  );
 }

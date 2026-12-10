@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { recordConnectorRateLimit } from '@/lib/connectorMetrics';
 import { requireUser } from '@/lib/requireAuth';
 import { enforceRateLimit } from '@/lib/rateLimit';
 import {
@@ -19,6 +20,7 @@ export async function GET(req: NextRequest) {
 
   const limit = await enforceRateLimit(`dropbox-account-read:${auth.user.id}`, 30, 60_000);
   if (!limit.ok) {
+    recordConnectorRateLimit('dropbox');
     return NextResponse.json(
       { ok: false, error: 'rate-limited', retryAfterSec: limit.retryAfterSec },
       { status: 429, headers: { 'Retry-After': String(limit.retryAfterSec) } }

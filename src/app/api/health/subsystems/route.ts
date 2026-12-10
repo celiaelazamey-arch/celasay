@@ -120,6 +120,7 @@ export async function GET(req: NextRequest) {
         metrics: {
           cache: report.cache,
           queue: report.queue,
+          connectors: report.connectors,
         },
         alerts: report.alerts,
       },

@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto';
+import { observeConnectorOperation } from '@/lib/connectorMetrics';
 import { DEFAULT_SUPABASE_URL } from '@/lib/supabaseConfig';
 import {
   decryptSecret,
@@ -89,65 +90,78 @@ export interface NotionTokenResponse {
   workspace_id?: string;
 }
 
-async function postNotionToken(body: Record<string, string>): Promise<NotionTokenResponse> {
-  const cfg = getNotionConfig();
-  const basic = Buffer.from(`${cfg.clientId}:${cfg.clientSecret}`).toString('base64');
-  const res = await fetch(NOTION_TOKEN_URL, {
-    method: 'POST',
-    headers: {
-      Authorization: `Basic ${basic}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify(body),
-    redirect: 'error',
-    signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+async function postNotionToken(
+  body: Record<string, string>,
+  operation: 'oauth-exchange' | 'refresh'
+): Promise<NotionTokenResponse> {
+  return observeConnectorOperation('notion', operation, async () => {
+    const cfg = getNotionConfig();
+    const basic = Buffer.from(`${cfg.clientId}:${cfg.clientSecret}`).toString('base64');
+    const res = await fetch(NOTION_TOKEN_URL, {
+      method: 'POST',
+      headers: {
+        Authorization: `Basic ${basic}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(body),
+      redirect: 'error',
+      signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+    });
+    if (!res.ok) {
+      throw new Error(`notion-token-${res.status}`);
+    }
+    return (await res.json()) as NotionTokenResponse;
   });
-  if (!res.ok) {
-    throw new Error(`notion-token-${res.status}`);
-  }
-  return (await res.json()) as NotionTokenResponse;
 }
 
 export async function exchangeNotionCode(params: {
   code: string;
   redirectUri: string;
 }): Promise<NotionTokenResponse> {
-  return postNotionToken({
-    grant_type: 'authorization_code',
-    code: params.code,
-    redirect_uri: params.redirectUri,
-  });
+  return postNotionToken(
+    {
+      grant_type: 'authorization_code',
+      code: params.code,
+      redirect_uri: params.redirectUri,
+    },
+    'oauth-exchange'
+  );
 }
 
 export async function refreshNotionToken(refreshToken: string): Promise<NotionTokenResponse> {
-  return postNotionToken({
-    grant_type: 'refresh_token',
-    refresh_token: refreshToken,
-  });
+  return postNotionToken(
+    {
+      grant_type: 'refresh_token',
+      refresh_token: refreshToken,
+    },
+    'refresh'
+  );
 }
 
-export async function fetchNotionAccountEmail(accessToken: string): Promise<string | null> {
-  const res = await fetch(`${NOTION_API_BASE}/users/me`, {
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-      'Notion-Version': NOTION_VERSION,
-    },
-    redirect: 'error',
-    signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+export function fetchNotionAccountEmail(accessToken: string): Promise<string | null> {
+  return observeConnectorOperation('notion', 'read', async () => {
+    const res = await fetch(`${NOTION_API_BASE}/users/me`, {
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        'Notion-Version': NOTION_VERSION,
+      },
+      redirect: 'error',
+      signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+    });
+    if (!res.ok) {
+      throw new Error(`notion-me-${res.status}`);
+    }
+    const data = (await res.json()) as {
+      person?: { email?: string };
+      bot?: { owner?: { user?: { person?: { email?: string } } } };
+    };
+    const direct = typeof data.person?.email === 'string' ? data.person.email : null;
+    const viaBot =
+      typeof data.bot?.owner?.user?.person?.email === 'string'
+        ? data.bot.owner.user.person.email
+        : null;
+    return direct || viaBot;
   });
-  if (!res.ok) {
-    throw new Error(`notion-me-${res.status}`);
-  }
-  const data = (await res.json()) as {
-    person?: { email?: string };
-    bot?: { owner?: { user?: { person?: { email?: string } } } };
-  };
-  const direct = typeof data.person?.email === 'string' ? data.person.email : null;
-  const viaBot =
-    typeof data.bot?.owner?.user?.person?.email === 'string'
-      ? data.bot.owner.user.person.email
-      : null;
-  return direct || viaBot;
 }
 
 export type NotionStoredRecord = StoredConnectorRecord;
@@ -192,13 +206,15 @@ export async function upsertNotionConnectorRecord(params: {
  * removed. Notion exposes no public token-revoke endpoint, so revocation stops
  * at our storage; the status endpoint remains the source of truth.
  */
-export async function deleteNotionConnectorRecord(userId: string): Promise<boolean> {
-  const cfg = getNotionConfig();
-  return deleteConnectorRecord(
-    { supabaseUrl: cfg.supabaseUrl, serviceKey: cfg.serviceKey },
-    userId,
-    NOTION_PROVIDER
-  );
+export function deleteNotionConnectorRecord(userId: string): Promise<boolean> {
+  return observeConnectorOperation('notion', 'revoke', async () => {
+    const cfg = getNotionConfig();
+    return deleteConnectorRecord(
+      { supabaseUrl: cfg.supabaseUrl, serviceKey: cfg.serviceKey },
+      userId,
+      NOTION_PROVIDER
+    );
+  });
 }
 
 /**

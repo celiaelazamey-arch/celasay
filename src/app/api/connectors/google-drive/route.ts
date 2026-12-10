@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { checkCookieSameOrigin } from '@/lib/csrfGuard';
+import { recordConnectorRateLimit } from '@/lib/connectorMetrics';
 import { requireUser } from '@/lib/requireAuth';
 import { enforceRateLimit } from '@/lib/rateLimit';
 import { operationalAudit } from '@/lib/operationalAudit';
@@ -21,6 +22,7 @@ export async function GET(req: NextRequest) {
 
   const limit = await enforceRateLimit(`gdrive-read:${auth.user.id}`, 60, 60_000);
   if (!limit.ok) {
+    recordConnectorRateLimit('google-drive');
     return NextResponse.json(
       { ok: false, error: 'rate-limited', retryAfterSec: limit.retryAfterSec },
       { status: 429, headers: { 'Retry-After': String(limit.retryAfterSec) } }
@@ -131,6 +133,7 @@ export async function POST(req: NextRequest) {
 
   const limit = await enforceRateLimit(`gdrive-write:${auth.user.id}`, 20, 60_000);
   if (!limit.ok) {
+    recordConnectorRateLimit('google-drive');
     return NextResponse.json(
       { ok: false, error: 'rate-limited', retryAfterSec: limit.retryAfterSec },
       { status: 429, headers: { 'Retry-After': String(limit.retryAfterSec) } }

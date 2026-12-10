@@ -1,4 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
+import {
+  classifyConnectorFailure,
+  recordConnectorMetric,
+  recordConnectorRateLimit,
+} from '@/lib/connectorMetrics';
 import { requireUser } from '@/lib/requireAuth';
 import { enforceRateLimit } from '@/lib/rateLimit';
 import {
@@ -17,6 +22,7 @@ export async function GET(req: NextRequest) {
 
   const limit = await enforceRateLimit(`linear-issues-read:${auth.user.id}`, 30, 60_000);
   if (!limit.ok) {
+    recordConnectorRateLimit('linear');
     return NextResponse.json(
       { ok: false, error: 'rate-limited', retryAfterSec: limit.retryAfterSec },
       { status: 429, headers: { 'Retry-After': String(limit.retryAfterSec) } }
@@ -46,6 +52,7 @@ export async function GET(req: NextRequest) {
     );
   }
 
+  const started = Date.now();
   try {
     const res = await fetch('https://api.linear.app/graphql', {
       method: 'POST',
@@ -62,6 +69,11 @@ export async function GET(req: NextRequest) {
       signal: AbortSignal.timeout(10_000),
     });
     if (!res.ok) {
+      recordConnectorMetric(
+        'linear',
+        res.status === 429 ? 'rate-limited' : 'failure',
+        Date.now() - started
+      );
       return finish(
         NextResponse.json(
           { ok: false, error: `linear-api-${res.status}`, connected: true, issues: [] },
@@ -86,13 +98,15 @@ export async function GET(req: NextRequest) {
       url: String(n.url || ''),
       state: n.state?.name ? String(n.state.name) : null,
     }));
+    recordConnectorMetric('linear', 'success', Date.now() - started);
     return finish(
       NextResponse.json(
         { ok: true, configured: true, connected: true, issues },
         { headers: { 'Cache-Control': 'private, no-store' } }
       )
     );
-  } catch {
+  } catch (error) {
+    recordConnectorMetric('linear', classifyConnectorFailure(error, 'read'), Date.now() - started);
     return finish(
       NextResponse.json(
         { ok: false, error: 'linear-api-unavailable', connected: true, issues: [] },
