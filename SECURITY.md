@@ -43,3 +43,31 @@ Supabase → Authentication → Providers → Email قبل أي نشر عام.
 خمسة خطوط حمراء موثقة في `.github/PULL_REQUEST_TEMPLATE.md`: لا تسريب أسرار · رفض
 افتراضي · حراسة `postMessage` وعزل المعاينة · صدق العلامات · تشفير `v1:iv:tag:ct`.
 أي PR يخالفها يُرفض بلا مراجعة تفصيلية.
+
+## درع الحماية السيبرانية المجاني لعام 2027 (Zero-Cost Cyber Shield 2027)
+
+يعتمد النظام على سياسة دفاعية متكاملة عبر 4 طبقات مجانية 100%:
+
+1. **حماية سلسلة التوريد (OpenSSF Scorecard & GitHub Free Security):**
+   - تثبيت كافة إجراءات GitHub Actions بـ SHA40 كامل (17/17 إجراء مثبت).
+   - تدقيق آلي أسبوعي للاعتماديات عبر `Dependabot`.
+   - فحص شجري مستمر عبر `CodeQL SAST` لكل دمج وPR مجدول.
+   - منع تام لتسريب المفاتيح عبر حارس `scan_hardcoded_secrets`.
+
+2. **ترويسات الحماية الصارمة وعزل المتصفح (Strict Security Headers & Dynamic CSP):**
+   - ترويسة CSP ديناميكية مشددة تستخدم تشفير `nonce` فريد لكل طلب مع `strict-dynamic` وحظر `'unsafe-inline'`.
+   - تفعيل `HSTS` لسنتين و `X-Content-Type-Options: nosniff` و `X-Frame-Options: SAMEORIGIN` و `X-Permitted-Cross-Domain-Policies: none`.
+   - عزل بيئة المعاينة التفاعلية داخل `iframe` برمجياً لمنع الوصول إلى `localStorage` أو ملفات تعريف الارتباط أو شبكة الأصل.
+
+3. **حماية مسارات الواجهة واستهلاك الموارد (Edge Rate Limiting & DoS Protection):**
+   - تحديد معدل مزدوج (Upstash Redis الموزع + مخزن بالذاكرة) يغطي كافة مسارات الـ 39 API.
+   - حارس حمولة الطلب على الحافة (`checkRequestBodySize`) يمنع هجمات الإغراق بالذاكرة ويحفظ الحصة المجانية.
+   - إجبار الفشل المغلق `Fail-Closed (401/503)` لأي طلب غير مصرح به.
+
+4. **درع الوكيل الذكي وحراسة الأدوات (AI Guardrails & 2027 Red-Teaming):**
+   - عزل بنيوي لمخرجات الأدوات `isolateToolOutput` وفق معايير AgentDojo.
+   - كشف التمويه بالمحارف غير المرئية (Zero-width character evasion).
+   - رصد حمولات الأوامر المشفرة بـ Base64.
+   - مراقبة فخاخ الكناري (Canary Tokens) للكشف الفوري عن أي محاولة لتسريب سياق النظام.
+   - منع هجمات SSRF عبر تدقيق `assertPublicHttpsBaseUrl` وحظر العناوين الخاصة وبيانات السحابة.
+
