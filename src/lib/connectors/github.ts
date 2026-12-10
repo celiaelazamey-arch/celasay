@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto';
+import { observeConnectorOperation } from '@/lib/connectorMetrics';
 import { DEFAULT_SUPABASE_URL } from '@/lib/supabaseConfig';
 import { decryptSecret, isTokenEncryptionConfigured } from '@/lib/tokenEncryption';
 import {
@@ -78,37 +79,39 @@ export interface GitHubTokenResponse {
   error_description?: string;
 }
 
-export async function exchangeGitHubCode(params: {
+export function exchangeGitHubCode(params: {
   code: string;
   redirectUri: string;
 }): Promise<GitHubTokenResponse> {
-  const cfg = getGitHubConfig();
-  const res = await fetch(GITHUB_TOKEN_URL, {
-    method: 'POST',
-    headers: {
-      Accept: 'application/json',
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      client_id: cfg.clientId,
-      client_secret: cfg.clientSecret,
-      code: params.code,
-      redirect_uri: params.redirectUri,
-    }),
-    redirect: 'error',
-    signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+  return observeConnectorOperation('github', 'oauth-exchange', async () => {
+    const cfg = getGitHubConfig();
+    const res = await fetch(GITHUB_TOKEN_URL, {
+      method: 'POST',
+      headers: {
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        client_id: cfg.clientId,
+        client_secret: cfg.clientSecret,
+        code: params.code,
+        redirect_uri: params.redirectUri,
+      }),
+      redirect: 'error',
+      signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+    });
+    if (!res.ok) {
+      throw new Error(`github-token-${res.status}`);
+    }
+    const data = (await res.json()) as GitHubTokenResponse;
+    if (!data.access_token || data.error) {
+      throw new Error(`github-token-${data.error || 'invalid'}`);
+    }
+    return data;
   });
-  if (!res.ok) {
-    throw new Error(`github-token-${res.status}`);
-  }
-  const data = (await res.json()) as GitHubTokenResponse;
-  if (!data.access_token || data.error) {
-    throw new Error(`github-token-${data.error || 'invalid'}`);
-  }
-  return data;
 }
 
-export async function fetchGitHubAccount(
+async function fetchGitHubAccountUnobserved(
   accessToken: string
 ): Promise<{ login: string | null; email: string | null }> {
   const headers = {
@@ -150,6 +153,14 @@ export async function fetchGitHubAccount(
     }
   }
   return { login: typeof user.login === 'string' ? user.login : null, email };
+}
+
+export function fetchGitHubAccount(
+  accessToken: string
+): Promise<{ login: string | null; email: string | null }> {
+  return observeConnectorOperation('github', 'read', () =>
+    fetchGitHubAccountUnobserved(accessToken)
+  );
 }
 
 export type GitHubStoredRecord = StoredConnectorRecord;
@@ -194,7 +205,7 @@ export async function upsertGitHubConnectorRecord(params: {
 }
 
 /** Best-effort token revocation at GitHub, then authoritative local delete. */
-export async function deleteGitHubConnectorRecord(userId: string): Promise<boolean> {
+async function deleteGitHubConnectorRecordUnobserved(userId: string): Promise<boolean> {
   const cfg = getGitHubConfig();
   try {
     const existing = await getGitHubConnectorRecord(userId);
@@ -222,5 +233,11 @@ export async function deleteGitHubConnectorRecord(userId: string): Promise<boole
     { supabaseUrl: cfg.supabaseUrl, serviceKey: cfg.serviceKey },
     userId,
     GITHUB_CONNECTOR_PROVIDER
+  );
+}
+
+export function deleteGitHubConnectorRecord(userId: string): Promise<boolean> {
+  return observeConnectorOperation('github', 'revoke', () =>
+    deleteGitHubConnectorRecordUnobserved(userId)
   );
 }

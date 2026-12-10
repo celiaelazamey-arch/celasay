@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from 'crypto';
+import { observeConnectorOperation } from '@/lib/connectorMetrics';
 import { decryptSecret, isTokenEncryptionConfigured } from '@/lib/tokenEncryption';
 import {
   deleteConnectorRecord,
@@ -106,7 +107,7 @@ function basicAuth(cfg: DropboxConfig): string {
   return `Basic ${Buffer.from(`${cfg.clientId}:${cfg.clientSecret}`).toString('base64')}`;
 }
 
-export async function exchangeDropboxCode(params: {
+async function exchangeDropboxCodeUnobserved(params: {
   code: string;
   redirectUri: string;
   codeVerifier: string;
@@ -134,8 +135,18 @@ export async function exchangeDropboxCode(params: {
   return parseTokenResponse((await res.json()) as Record<string, unknown>);
 }
 
+export function exchangeDropboxCode(params: {
+  code: string;
+  redirectUri: string;
+  codeVerifier: string;
+}): Promise<DropboxTokenPair> {
+  return observeConnectorOperation('dropbox', 'oauth-exchange', () =>
+    exchangeDropboxCodeUnobserved(params)
+  );
+}
+
 /** Rotates the pair where a refresh token exists (offline access). */
-export async function refreshDropboxAccessToken(refreshToken: string): Promise<DropboxTokenPair> {
+async function refreshDropboxAccessTokenUnobserved(refreshToken: string): Promise<DropboxTokenPair> {
   const cfg = getDropboxConfig();
   if (!cfg.configured) throw new Error('dropbox-not-configured');
   const body = new URLSearchParams({
@@ -157,12 +168,18 @@ export async function refreshDropboxAccessToken(refreshToken: string): Promise<D
   return parseTokenResponse((await res.json()) as Record<string, unknown>);
 }
 
+export function refreshDropboxAccessToken(refreshToken: string): Promise<DropboxTokenPair> {
+  return observeConnectorOperation('dropbox', 'refresh', () =>
+    refreshDropboxAccessTokenUnobserved(refreshToken)
+  );
+}
+
 export interface DropboxAccount {
   login: string;
   email: string | null;
 }
 
-export async function fetchDropboxAccount(accessToken: string): Promise<DropboxAccount> {
+async function fetchDropboxAccountUnobserved(accessToken: string): Promise<DropboxAccount> {
   const res = await fetch(ACCOUNT_URL, {
     method: 'POST',
     headers: { Authorization: `Bearer ${accessToken}` },
@@ -181,6 +198,12 @@ export async function fetchDropboxAccount(accessToken: string): Promise<DropboxA
     login: String(data.name?.display_name || data.account_id || 'dropbox-user'),
     email: data.email ? String(data.email) : null,
   };
+}
+
+export function fetchDropboxAccount(accessToken: string): Promise<DropboxAccount> {
+  return observeConnectorOperation('dropbox', 'read', () =>
+    fetchDropboxAccountUnobserved(accessToken)
+  );
 }
 
 export type DropboxStoredRecord = StoredConnectorRecord;
@@ -224,7 +247,7 @@ export async function upsertDropboxConnectorRecord(params: {
  * Revokes the token pair at Dropbox (documented: revoking the access token
  * also revokes its refresh token), then deletes the row — true outcome.
  */
-export async function deleteDropboxConnectorRecord(userId: string): Promise<boolean> {
+async function deleteDropboxConnectorRecordUnobserved(userId: string): Promise<boolean> {
   const cfg = getDropboxConfig();
   try {
     const record = await getDropboxConnectorRecord(userId);
@@ -248,6 +271,12 @@ export async function deleteDropboxConnectorRecord(userId: string): Promise<bool
     { supabaseUrl: cfg.supabaseUrl, serviceKey: cfg.serviceKey },
     userId,
     'dropbox'
+  );
+}
+
+export function deleteDropboxConnectorRecord(userId: string): Promise<boolean> {
+  return observeConnectorOperation('dropbox', 'revoke', () =>
+    deleteDropboxConnectorRecordUnobserved(userId)
   );
 }
 

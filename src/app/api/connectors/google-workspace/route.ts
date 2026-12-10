@@ -12,6 +12,7 @@ import {
   type GoogleWorkspaceService,
 } from '@/lib/googleWorkspaceConnector';
 import { checkCookieSameOrigin } from '@/lib/csrfGuard';
+import { recordConnectorRateLimit } from '@/lib/connectorMetrics';
 import { operationalAudit } from '@/lib/operationalAudit';
 import { enforceRateLimit } from '@/lib/rateLimit';
 import { requireUser } from '@/lib/requireAuth';
@@ -65,8 +66,11 @@ export async function GET(req: NextRequest) {
   const finish = <T extends Response>(response: T): T =>
     auth.applyCookies ? auth.applyCookies(response) : response;
 
+  const serviceValue = req.nextUrl.searchParams.get('service');
+  const rateLimitedService = parseService(serviceValue);
   const limit = await enforceRateLimit(`google-workspace-read:${auth.user.id}`, 60, 60_000);
   if (!limit.ok) {
+    if (rateLimitedService) recordConnectorRateLimit(rateLimitedService);
     return finish(
       privateJson(
         { ok: false, error: 'rate-limited', retryAfterSec: limit.retryAfterSec },
@@ -75,7 +79,6 @@ export async function GET(req: NextRequest) {
     );
   }
 
-  const serviceValue = req.nextUrl.searchParams.get('service');
   const cfg = getGoogleDriveConfig();
 
   if (!serviceValue || serviceValue === 'status') {
@@ -181,6 +184,7 @@ export async function POST(req: NextRequest) {
 
   const limit = await enforceRateLimit(`google-workspace-write:${auth.user.id}`, 10, 60_000);
   if (!limit.ok) {
+    recordConnectorRateLimit('gmail');
     return finish(
       privateJson(
         { ok: false, error: 'rate-limited', retryAfterSec: limit.retryAfterSec },

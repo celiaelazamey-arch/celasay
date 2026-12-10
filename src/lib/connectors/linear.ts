@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from 'crypto';
+import { observeConnectorOperation } from '@/lib/connectorMetrics';
 import { decryptSecret, isTokenEncryptionConfigured } from '@/lib/tokenEncryption';
 import {
   deleteConnectorRecord,
@@ -103,7 +104,7 @@ function parseTokenResponse(data: Record<string, unknown>): LinearTokenPair {
   return { accessToken, refreshToken, expiresIn, scope };
 }
 
-export async function exchangeLinearCode(params: {
+async function exchangeLinearCodeUnobserved(params: {
   code: string;
   redirectUri: string;
   codeVerifier: string;
@@ -130,8 +131,18 @@ export async function exchangeLinearCode(params: {
   return parseTokenResponse((await res.json()) as Record<string, unknown>);
 }
 
+export function exchangeLinearCode(params: {
+  code: string;
+  redirectUri: string;
+  codeVerifier: string;
+}): Promise<LinearTokenPair> {
+  return observeConnectorOperation('linear', 'oauth-exchange', () =>
+    exchangeLinearCodeUnobserved(params)
+  );
+}
+
 /** Rotates the pair. Returns the NEW pair — the old refresh token is invalid after. */
-export async function refreshLinearAccessToken(refreshToken: string): Promise<LinearTokenPair> {
+async function refreshLinearAccessTokenUnobserved(refreshToken: string): Promise<LinearTokenPair> {
   const cfg = getLinearConfig();
   if (!cfg.configured) throw new Error('linear-not-configured');
   const body = new URLSearchParams({
@@ -152,12 +163,18 @@ export async function refreshLinearAccessToken(refreshToken: string): Promise<Li
   return parseTokenResponse((await res.json()) as Record<string, unknown>);
 }
 
+export function refreshLinearAccessToken(refreshToken: string): Promise<LinearTokenPair> {
+  return observeConnectorOperation('linear', 'refresh', () =>
+    refreshLinearAccessTokenUnobserved(refreshToken)
+  );
+}
+
 export interface LinearAccount {
   login: string;
   email: string | null;
 }
 
-export async function fetchLinearAccount(accessToken: string): Promise<LinearAccount> {
+async function fetchLinearAccountUnobserved(accessToken: string): Promise<LinearAccount> {
   const res = await fetch(GRAPHQL_URL, {
     method: 'POST',
     headers: {
@@ -180,6 +197,12 @@ export async function fetchLinearAccount(accessToken: string): Promise<LinearAcc
     login: String(viewer.name || viewer.id || 'linear-user'),
     email: viewer.email ? String(viewer.email) : null,
   };
+}
+
+export function fetchLinearAccount(accessToken: string): Promise<LinearAccount> {
+  return observeConnectorOperation('linear', 'read', () =>
+    fetchLinearAccountUnobserved(accessToken)
+  );
 }
 
 export type LinearStoredRecord = StoredConnectorRecord;
@@ -239,7 +262,7 @@ async function revokeLinearToken(token: string, hint: 'access_token' | 'refresh_
  * Revokes the current pair at Linear (best-effort, documented /oauth/revoke),
  * then deletes the stored row. Returns the row-delete outcome (true = gone).
  */
-export async function deleteLinearConnectorRecord(userId: string): Promise<boolean> {
+async function deleteLinearConnectorRecordUnobserved(userId: string): Promise<boolean> {
   const cfg = getLinearConfig();
   try {
     const record = await getLinearConnectorRecord(userId);
@@ -262,6 +285,12 @@ export async function deleteLinearConnectorRecord(userId: string): Promise<boole
     { supabaseUrl: cfg.supabaseUrl, serviceKey: cfg.serviceKey },
     userId,
     'linear'
+  );
+}
+
+export function deleteLinearConnectorRecord(userId: string): Promise<boolean> {
+  return observeConnectorOperation('linear', 'revoke', () =>
+    deleteLinearConnectorRecordUnobserved(userId)
   );
 }
 

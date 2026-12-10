@@ -1,5 +1,10 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { buildHeaders } from '@/app/api/supabase/route';
+import {
+  classifyConnectorFailure,
+  observeConnectorOperation,
+  recordConnectorMetric,
+} from '@/lib/connectorMetrics';
 import { DEFAULT_SUPABASE_URL } from '@/lib/supabaseConfig';
 import {
   decryptSecret,
@@ -134,7 +139,7 @@ export interface GoogleTokenPayload {
   scope?: string;
 }
 
-export async function exchangeGoogleDriveCode(params: {
+async function exchangeGoogleDriveCodeUnobserved(params: {
   code: string;
   codeVerifier: string;
   redirectUri: string;
@@ -164,7 +169,17 @@ export async function exchangeGoogleDriveCode(params: {
   return data;
 }
 
-export async function refreshGoogleDriveToken(refreshToken: string): Promise<GoogleTokenPayload> {
+export function exchangeGoogleDriveCode(params: {
+  code: string;
+  codeVerifier: string;
+  redirectUri: string;
+}): Promise<GoogleTokenPayload> {
+  return observeConnectorOperation('google-drive', 'oauth-exchange', () =>
+    exchangeGoogleDriveCodeUnobserved(params)
+  );
+}
+
+async function refreshGoogleDriveTokenUnobserved(refreshToken: string): Promise<GoogleTokenPayload> {
   const cfg = getGoogleDriveConfig();
   const body = new URLSearchParams({
     client_id: cfg.clientId,
@@ -188,17 +203,37 @@ export async function refreshGoogleDriveToken(refreshToken: string): Promise<Goo
   return data;
 }
 
+export function refreshGoogleDriveToken(refreshToken: string): Promise<GoogleTokenPayload> {
+  return observeConnectorOperation('google-drive', 'refresh', () =>
+    refreshGoogleDriveTokenUnobserved(refreshToken)
+  );
+}
+
 export async function fetchGoogleUserEmail(accessToken: string): Promise<string | null> {
+  const started = Date.now();
   try {
     const res = await fetch(GOOGLE_USERINFO_URL, {
       headers: { Authorization: `Bearer ${accessToken}` },
       signal: AbortSignal.timeout(4000),
       redirect: 'error',
     });
-    if (!res.ok) return null;
+    if (!res.ok) {
+      recordConnectorMetric(
+        'google-drive',
+        res.status === 429 ? 'rate-limited' : 'failure',
+        Date.now() - started
+      );
+      return null;
+    }
     const data = (await res.json()) as { email?: string };
+    recordConnectorMetric('google-drive', 'success', Date.now() - started);
     return typeof data?.email === 'string' ? data.email : null;
-  } catch {
+  } catch (error) {
+    recordConnectorMetric(
+      'google-drive',
+      classifyConnectorFailure(error, 'read'),
+      Date.now() - started
+    );
     return null;
   }
 }
@@ -267,7 +302,7 @@ export async function updateDriveFolderCache(
   ).catch(() => {});
 }
 
-export async function deleteDriveConnectorRecord(userId: string): Promise<void> {
+async function deleteDriveConnectorRecordUnobserved(userId: string): Promise<void> {
   const cfg = getGoogleDriveConfig();
   if (!cfg.serviceKey) return;
 
@@ -295,6 +330,12 @@ export async function deleteDriveConnectorRecord(userId: string): Promise<void> 
   if (!ok) {
     throw new Error('supabase-delete-failed');
   }
+}
+
+export function deleteDriveConnectorRecord(userId: string): Promise<void> {
+  return observeConnectorOperation('google-drive', 'revoke', () =>
+    deleteDriveConnectorRecordUnobserved(userId)
+  );
 }
 
 export async function resolveValidDriveAccessToken(
@@ -339,7 +380,7 @@ export interface DriveFileSummary {
   webViewLink?: string;
 }
 
-export async function ensureWorkspaceFolder(
+async function ensureWorkspaceFolderUnobserved(
   accessToken: string,
   cachedFolderId?: string | null
 ): Promise<{ id: string; webViewLink: string }> {
@@ -415,7 +456,16 @@ export async function ensureWorkspaceFolder(
   };
 }
 
-export async function listDriveWorkspaceFiles(
+export function ensureWorkspaceFolder(
+  accessToken: string,
+  cachedFolderId?: string | null
+): Promise<{ id: string; webViewLink: string }> {
+  return observeConnectorOperation('google-drive', 'read', () =>
+    ensureWorkspaceFolderUnobserved(accessToken, cachedFolderId)
+  );
+}
+
+async function listDriveWorkspaceFilesUnobserved(
   accessToken: string,
   folderId: string
 ): Promise<DriveFileSummary[]> {
@@ -439,6 +489,15 @@ export async function listDriveWorkspaceFiles(
   return Array.isArray(data.files) ? data.files : [];
 }
 
+export function listDriveWorkspaceFiles(
+  accessToken: string,
+  folderId: string
+): Promise<DriveFileSummary[]> {
+  return observeConnectorOperation('google-drive', 'read', () =>
+    listDriveWorkspaceFilesUnobserved(accessToken, folderId)
+  );
+}
+
 function contentTypeForPath(path: string): string {
   if (/\.html?$/i.test(path)) return 'text/html; charset=utf-8';
   if (/\.css$/i.test(path)) return 'text/css; charset=utf-8';
@@ -448,7 +507,7 @@ function contentTypeForPath(path: string): string {
   return 'text/plain; charset=utf-8';
 }
 
-export async function syncWorkspaceFilesToDrive(
+async function syncWorkspaceFilesToDriveUnobserved(
   accessToken: string,
   folderId: string,
   files: { path: string; content: string }[]
@@ -506,4 +565,14 @@ export async function syncWorkspaceFilesToDrive(
   }
 
   return synced;
+}
+
+export function syncWorkspaceFilesToDrive(
+  accessToken: string,
+  folderId: string,
+  files: { path: string; content: string }[]
+): Promise<DriveFileSummary[]> {
+  return observeConnectorOperation('google-drive', 'write', () =>
+    syncWorkspaceFilesToDriveUnobserved(accessToken, folderId, files)
+  );
 }
