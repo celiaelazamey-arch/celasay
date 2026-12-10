@@ -154,7 +154,7 @@
       "realtime": "ACTIVE_HEALTHY",
       "storage": "ACTIVE_HEALTHY"
     },
-    "applied_repo_migrations": 14,
+    "applied_repo_migrations": 16,
     "applied_repo_migrations_observed_at": "2026-12-07 (تحديث حي): طُبّق 20261212000000_semantic_probe_samples.sql و20261213000000_function_public_execute.sql على المشروع الحي. القياس الحي كشف أن default privileges على public تمنح anon/authenticated EXECUTE على كل دالة جديدة، فبقيت semantic_probe_rows_today وmatch_response_cache مفتوحتين رغم السحب النصي؛ أُغلقتا بـ revoke من public, anon, authenticated، والقياس بعدهما: anon_exec=false وauth_exec=false وsvc_exec=true على الدوال الثلاث. كما جُدولت مهام pg_cron اثنتان.",
     "latest_migration": {
       "version": "20261213000000",
@@ -386,7 +386,32 @@
         "command": "select public.purge_semantic_probe_samples(30);",
         "active": true
       }
-    ]
+    ],
+    "recovered_from_live_history_2026_12_10": {
+      "$comment": "جرد قراءة فقط لـsupabase_migrations.schema_migrations على المشروع yqzhgogmtscoqejuxplv يوم 2026-12-10: ترحيلان طُبِّقا يدويًا بلا ملف في الشجرة فاستُعيد نصّهما بايتًا ببايت.",
+      "applied_manually_without_file": [
+        {
+          "live_version": "20261203145012",
+          "name": "harden_rls_and_owner_token",
+          "repo_file": "20261203145012_harden_rls_and_owner_token.sql",
+          "md5": "8a390c8c4fe4e16e2c7d952060c66b00"
+        },
+        {
+          "live_version": "20261208000328",
+          "name": "fix_rows_today_revoke",
+          "repo_file": "20261213000001_fix_rows_today_revoke.sql",
+          "md5": "7b1a2943d22a7af394794b9abe310be3",
+          "repo_version_differs_reason": "الاسم يحمل 20261213000001 ليجيء السحب بعد function_public_execute؛ بالإصدار الحيّ 20261208000328 يفشل بناء الشجرة على PGlite."
+        }
+      ],
+      "duplicate_live_row": {
+        "live_version": "20261204165601",
+        "name": "20261204000000_atomic_session_sync",
+        "identical_to_repo_file": true,
+        "md5": "0cce8b0eec7c52f7257d9e8cf1a71d55"
+      },
+      "production_project_note": "الإنتاج يخدم عبر مشروع آخر (redirect_uri = fjvwinhmqrgpegcpkwwb.supabase.co)؛ الأرقام أعلاه تخص المشروع الذي يراه الموصل فقط."
+    }
   },
   "live_production_at_main_head": {
     "source": "Arena fetch_page GET https://celasay.vercel.app/api/health — خارج الصندوق (urllib داخل الصندوق محجوب بـTLS)",
