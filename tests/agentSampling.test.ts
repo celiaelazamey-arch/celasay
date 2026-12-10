@@ -51,16 +51,22 @@ afterEach(() => {
 });
 
 describe('runExternalLLM · generation controls', () => {
-  it('keeps the legacy body byte-compatible when no sampling is requested', async () => {
+  it('uses the GPT-6 reasoning-compatible buffered payload', async () => {
     const { bodies } = captureFetch();
     await runExternalLLM('hello', 'en', 'agent', openAiSettings(), []);
     expect(bodies).toHaveLength(1);
-    expect(bodies[0].temperature).toBe(0.4);
+    expect(bodies[0]).toMatchObject({
+      model: 'gpt-6-luna',
+      reasoning_effort: 'none',
+      temperature: 0.4,
+      max_completion_tokens: 8_192,
+    });
+    expect('max_tokens' in bodies[0]).toBe(false);
     expect('top_p' in bodies[0]).toBe(false);
     expect('seed' in bodies[0]).toBe(false);
   });
 
-  it('forwards temperature, top_p and seed exactly as requested', async () => {
+  it('forwards sampling controls only with explicit GPT-6 reasoning effort none', async () => {
     const { bodies } = captureFetch();
     await runExternalLLM(
       'hello',
@@ -69,7 +75,13 @@ describe('runExternalLLM · generation controls', () => {
       openAiSettings({ temperature: 0.9, topP: 0.5, seed: 42 }),
       []
     );
-    expect(bodies[0]).toMatchObject({ temperature: 0.9, top_p: 0.5, seed: 42 });
+    expect(bodies[0]).toMatchObject({
+      reasoning_effort: 'none',
+      temperature: 0.9,
+      top_p: 0.5,
+      seed: 42,
+      max_completion_tokens: 8_192,
+    });
   });
 
   it('accepts a seed of 0 as a real value instead of treating it as absent', async () => {
@@ -88,6 +100,7 @@ describe('runExternalLLM · generation controls', () => {
     await runExternalLLM('same prompt', 'en', 'agent', openAiSettings({ seed: 7 }), []);
     expect(JSON.stringify(second.bodies[0])).toBe(firstBody);
   });
+
 });
 
 describe('streamExternalLLM · generation controls', () => {
@@ -97,10 +110,17 @@ describe('streamExternalLLM · generation controls', () => {
       { status: 200, headers: { 'Content-Type': 'text/event-stream' } }
     );
 
-  it('keeps 0.5 as the stream default and adds controls only when asked', async () => {
+  it('uses the same GPT-6 capability rules for SSE streaming', async () => {
     const first = captureFetch(sse);
     await streamExternalLLM('hello', 'en', openAiSettings(), [], () => {});
-    expect(first.bodies[0].temperature).toBe(0.5);
+    expect(first.bodies[0]).toMatchObject({
+      model: 'gpt-6-luna',
+      reasoning_effort: 'none',
+      temperature: 0.5,
+      max_completion_tokens: 8_192,
+      stream: true,
+    });
+    expect('max_tokens' in first.bodies[0]).toBe(false);
     expect('top_p' in first.bodies[0]).toBe(false);
     vi.unstubAllGlobals();
 
@@ -112,7 +132,14 @@ describe('streamExternalLLM · generation controls', () => {
       [],
       () => {}
     );
-    expect(second.bodies[0]).toMatchObject({ temperature: 0.2, top_p: 0.8, seed: 11, stream: true });
+    expect(second.bodies[0]).toMatchObject({
+      reasoning_effort: 'none',
+      temperature: 0.2,
+      top_p: 0.8,
+      seed: 11,
+      max_completion_tokens: 8_192,
+      stream: true,
+    });
   });
 });
 

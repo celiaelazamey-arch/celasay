@@ -231,7 +231,10 @@ describe('External LLM transport security & robustness', () => {
     expect(init.redirect).toBe('error');
     const sent = JSON.parse(String(init.body));
     expect(sent.model).toBe('gpt-6-luna');
-    expect(sent.max_tokens).toBeGreaterThan(0);
+    expect(sent.reasoning_effort).toBe('none');
+    expect(sent.temperature).toBe(0.4);
+    expect(sent.max_completion_tokens).toBeGreaterThan(0);
+    expect(sent.max_tokens).toBeUndefined();
     expect(sent.response_format).toEqual({ type: 'json_object' });
     expect(sent.messages.some((m: { content: string }) => m.content === 'build a page')).toBe(true);
     // Workspace files are isolated out of system role into an untrusted user data block.
@@ -291,6 +294,12 @@ describe('External LLM transport security & robustness', () => {
     const secondBody = JSON.parse(String((retryFetch.mock.calls[1][1] as RequestInit).body));
     expect(firstBody.response_format).toEqual({ type: 'json_object' });
     expect(secondBody.response_format).toBeUndefined();
+    for (const payload of [firstBody, secondBody]) {
+      expect(payload.reasoning_effort).toBe('none');
+      expect(payload.temperature).toBe(0.4);
+      expect(payload.max_completion_tokens).toBeGreaterThan(0);
+      expect(payload.max_tokens).toBeUndefined();
+    }
   });
 
   it('streams real upstream SSE deltas and stops when aborted', async () => {

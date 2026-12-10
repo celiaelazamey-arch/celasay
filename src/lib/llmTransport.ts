@@ -49,6 +49,59 @@ export function samplingFields(
   return fields;
 }
 
+interface ChatCompletionPayloadOptions {
+  useJsonMode?: boolean;
+  stream?: boolean;
+}
+
+/**
+ * OpenAI's GPT-6 Chat Completions models default to reasoning effort `medium`,
+ * where sampling fields are rejected. Luna supports effort `none`, so retain
+ * this product's explicit sampling controls by selecting it. For another GPT-6
+ * model that does not advertise `none`, keep reasoning enabled and omit those
+ * fields instead. Custom compatible endpoints and other providers retain their
+ * existing contract.
+ */
+function openAiReasoningChatPolicy(
+  target: ResolvedRequestTarget
+): 'legacy' | 'sampling-with-none' | 'reasoning-without-sampling' {
+  if (
+    target.provider !== 'openai' ||
+    target.isCustomBaseUrl ||
+    !/^gpt-6(?:[.-]|$)/i.test(target.upstreamModel)
+  ) {
+    return 'legacy';
+  }
+  return /^gpt-6-luna(?:-|$)/i.test(target.upstreamModel)
+    ? 'sampling-with-none'
+    : 'reasoning-without-sampling';
+}
+
+/** One payload builder shared by buffered requests, retries, and SSE streaming. */
+export function buildChatCompletionPayload(
+  target: ResolvedRequestTarget,
+  messages: ChatMessagePayload[],
+  apiSettings: Pick<ApiSettings, 'temperature' | 'topP' | 'seed'>,
+  fallbackTemperature: number,
+  options: ChatCompletionPayloadOptions = {}
+): Record<string, unknown> {
+  const reasoningPolicy = openAiReasoningChatPolicy(target);
+  const modernTokenLimit = reasoningPolicy !== 'legacy';
+  return {
+    model: target.upstreamModel,
+    ...(reasoningPolicy === 'sampling-with-none' ? { reasoning_effort: 'none' } : {}),
+    ...(reasoningPolicy === 'reasoning-without-sampling'
+      ? {}
+      : samplingFields(apiSettings, fallbackTemperature)),
+    ...(modernTokenLimit
+      ? { max_completion_tokens: MAX_OUTPUT_TOKENS }
+      : { max_tokens: MAX_OUTPUT_TOKENS }),
+    ...(options.useJsonMode ? { response_format: { type: 'json_object' } } : {}),
+    ...(options.stream ? { stream: true } : {}),
+    messages,
+  };
+}
+
 /**
  * طلب إكمال بصيغة JSON من المزوّد. العنوان مُتحقَّق منه مسبقاً في `resolveTarget`
  * (`assertPublicHttpsBaseUrl` للمزوّد المخصص، وعناوين ثابتة للمزوّدين المعروفين).
@@ -68,13 +121,11 @@ export async function postJsonCompletion(
         'Content-Type': 'application/json',
         Authorization: `Bearer ${target.apiKey}`,
       },
-      body: JSON.stringify({
-        model: target.upstreamModel,
-        ...samplingFields(apiSettings, 0.4),
-        max_tokens: MAX_OUTPUT_TOKENS,
-        ...(useJsonMode ? { response_format: { type: 'json_object' } } : {}),
-        messages,
-      }),
+      body: JSON.stringify(
+        buildChatCompletionPayload(target, messages, apiSettings, 0.4, {
+          useJsonMode,
+        })
+      ),
       signal,
     });
 
