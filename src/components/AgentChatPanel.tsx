@@ -3,11 +3,17 @@
 import React, { useRef, useState, useEffect } from 'react';
 import {
   Send,
-  Paperclip,
+  Plus,
   Bot,
-  Users,
-  Swords,
-  MessageCircle,
+  Sparkles,
+  Globe2,
+  SearchCheck,
+  FileText,
+  ScanSearch,
+  FolderKanban,
+  Mic,
+  MicOff,
+  Command,
   ChevronDown,
   ChevronRight,
   Terminal,
@@ -25,6 +31,7 @@ import {
 import {
   AgentMode,
   ChatMessage,
+  ConnectorApp,
   Language,
   ToolCallStep,
 } from '@/types/arena';
@@ -44,6 +51,9 @@ interface AgentChatPanelProps {
   isRunning: boolean;
   onStop: () => void;
   onOpenMobileMenu?: () => void;
+  onOpenCommandPalette?: () => void;
+  connectors: ConnectorApp[];
+  onOpenConnectors: () => void;
   onSendPrompt: (prompt: string, attachedFiles?: { name: string; content: string }[]) => void;
   onVoteBattle: (messageId: string, vote: 'A' | 'B' | 'tie') => void;
   workspaceOpen: boolean;
@@ -232,6 +242,9 @@ export default function AgentChatPanel({
   isRunning,
   onStop,
   onOpenMobileMenu,
+  onOpenCommandPalette,
+  connectors,
+  onOpenConnectors,
   onSendPrompt,
   onVoteBattle,
   workspaceOpen,
@@ -245,6 +258,7 @@ export default function AgentChatPanel({
   const [pendingFiles, setPendingFiles] = useState<{ name: string; content: string }[]>([]);
   const [openThinkingIds, setOpenThinkingIds] = useState<Record<string, boolean>>({});
   const [attachError, setAttachError] = useState<string | null>(null);
+  const [isListening, setIsListening] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -299,46 +313,144 @@ export default function AgentChatPanel({
     e.target.value = '';
   };
 
+  const startVoiceInput = () => {
+    type SpeechResultEvent = { results: ArrayLike<{ 0: { transcript: string } }> };
+    type SpeechRecognitionLike = {
+      lang: string;
+      interimResults: boolean;
+      maxAlternatives: number;
+      start: () => void;
+      onresult: ((event: SpeechResultEvent) => void) | null;
+      onerror: (() => void) | null;
+      onend: (() => void) | null;
+    };
+    type SpeechRecognitionConstructor = new () => SpeechRecognitionLike;
+    const speechWindow = window as typeof window & {
+      SpeechRecognition?: SpeechRecognitionConstructor;
+      webkitSpeechRecognition?: SpeechRecognitionConstructor;
+    };
+    const Recognition = speechWindow.SpeechRecognition ?? speechWindow.webkitSpeechRecognition;
+    if (!Recognition) {
+      setAttachError(
+        lang === 'ar'
+          ? 'الإدخال الصوتي غير مدعوم في هذا المتصفح. يمكنك الكتابة أو استخدام متصفح حديث.'
+          : 'Voice input is not supported by this browser. You can type or use a modern browser.'
+      );
+      return;
+    }
+
+    const recognition = new Recognition();
+    recognition.lang = lang === 'ar' ? 'ar-EG' : 'en-US';
+    recognition.interimResults = false;
+    recognition.maxAlternatives = 1;
+    recognition.onresult = (event) => {
+      const transcript = event.results[0]?.[0]?.transcript?.trim();
+      if (transcript) setInput((current) => `${current}${current ? ' ' : ''}${transcript}`);
+    };
+    recognition.onerror = () => {
+      setAttachError(
+        lang === 'ar'
+          ? 'تعذّر التقاط الصوت. تحقق من إذن الميكروفون وحاول مرة أخرى.'
+          : 'Could not capture voice input. Check microphone permission and try again.'
+      );
+    };
+    recognition.onend = () => setIsListening(false);
+    setAttachError(null);
+    setIsListening(true);
+    recognition.start();
+  };
+
+  const launcher = messages.length === 0;
+  const quickActionIcons = [Globe2, SearchCheck, FileText, ScanSearch];
+  const shortcutSlugs = ['google_drive', 'gmail', 'github', 'notion'];
+  const shortcutConnectors = shortcutSlugs
+    .map((slug) => connectors.find((connector) => connector.slug === slug))
+    .filter((connector): connector is ConnectorApp => Boolean(connector));
+  const modeHelp: Record<AgentMode, { ar: string; en: string }> = {
+    agent: {
+      ar: 'يخطط وينفّذ المهمة ويستخدم الأدوات عند الحاجة',
+      en: 'Plans and executes the task, using tools when needed',
+    },
+    direct: {
+      ar: 'إجابة سريعة بلا خطوات تنفيذ طويلة',
+      en: 'A quick answer without a long execution workflow',
+    },
+    battle: {
+      ar: 'يقارن إجابتين من نموذجين مختلفين',
+      en: 'Compares answers from two different models',
+    },
+    council: {
+      ar: 'ثلاثة أدوار متخصصة ثم قرار واحد واضح',
+      en: 'Three specialist perspectives, then one clear decision',
+    },
+  };
+
   return (
-    <section className="flex-1 flex flex-col min-w-0 bg-zinc-50 dark:bg-[#0c0e13] text-zinc-900 dark:text-zinc-100">
-      {/* Top Toolbar */}
-      <header className="h-14 px-4 border-b border-zinc-200 dark:border-zinc-800/80 flex items-center justify-between gap-3 bg-white/80 dark:bg-[#101217]/80 backdrop-blur shrink-0">
+    <section
+      data-testid="agent-chat-panel"
+      className={`relative flex-1 flex flex-col min-w-0 overflow-hidden text-zinc-900 dark:text-zinc-100 ${
+        launcher ? 'launcher-surface' : 'bg-zinc-50 dark:bg-[#0c0e13]'
+      }`}
+    >
+      {/* Calm global toolbar: task context stays available without dominating the launcher. */}
+      <header className={`h-14 px-3 md:px-5 flex items-center justify-between gap-3 shrink-0 ${launcher ? 'border-b border-transparent' : 'border-b border-zinc-200 dark:border-zinc-800/80 bg-white/80 dark:bg-[#101217]/80 backdrop-blur'}`}>
         <div className="flex items-center gap-2 overflow-hidden min-w-0">
           {onOpenMobileMenu && (
             <button
               type="button"
               onClick={onOpenMobileMenu}
               aria-label={lang === 'ar' ? 'فتح القائمة والجلسات' : 'Open sessions menu'}
-              className="p-2 rounded-lg text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 lg:hidden shrink-0"
+              className="p-2 rounded-xl text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-white/[.06] lg:hidden shrink-0"
             >
               <Menu className="w-4 h-4" />
             </button>
           )}
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-zinc-100 dark:bg-zinc-800/90 text-xs font-medium">
-            <GitBranch className="w-3.5 h-3.5 text-emerald-500" />
-            <span className="truncate font-mono">{repoName}</span>
-            <span className="text-zinc-400">·</span>
-            <span className="text-indigo-500 dark:text-indigo-400 font-mono truncate max-w-[140px]">
-              {branchName}
+          {launcher ? (
+            <span className="inline-flex items-center gap-2 rounded-full border border-rose-500/15 bg-rose-500/[.07] px-3 py-1.5 text-[11px] font-semibold text-rose-700 dark:text-rose-200">
+              <span className="h-1.5 w-1.5 rounded-full bg-rose-500 shadow-[0_0_12px_rgba(244,63,94,.65)]" />
+              {lang === 'ar' ? 'مساحة خاصة · جاهزة للعمل' : 'Private workspace · Ready'}
             </span>
-          </span>
+          ) : (
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-zinc-100 dark:bg-zinc-800/90 text-xs font-medium">
+              <GitBranch className="w-3.5 h-3.5 text-emerald-500" />
+              <span className="truncate font-mono">{repoName}</span>
+              <span className="text-zinc-400">·</span>
+              <span className="text-indigo-500 dark:text-indigo-400 font-mono truncate max-w-[140px]">
+                {branchName}
+              </span>
+            </span>
+          )}
         </div>
 
-        <button
-          onClick={onToggleWorkspace}
-          className={`flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-semibold border transition ${
-            workspaceOpen
-              ? 'bg-indigo-500/15 border-indigo-500/40 text-indigo-600 dark:text-indigo-300'
-              : 'bg-zinc-100 dark:bg-zinc-800 border-zinc-200 dark:border-zinc-700 text-zinc-700 dark:text-zinc-300'
-          }`}
-        >
-          {workspaceOpen ? (
-            <PanelRightClose className="w-4 h-4" />
-          ) : (
-            <PanelRightOpen className="w-4 h-4" />
+        <div className="flex items-center gap-2">
+          {onOpenCommandPalette && (
+            <button
+              type="button"
+              onClick={onOpenCommandPalette}
+              aria-label={lang === 'ar' ? 'فتح الأوامر السريعة' : 'Open quick commands'}
+              className="hidden sm:inline-flex items-center gap-2 rounded-xl border border-zinc-200 bg-white/70 px-3 py-1.5 text-[11px] text-zinc-500 shadow-sm hover:text-zinc-900 dark:border-white/10 dark:bg-white/[.035] dark:text-zinc-400 dark:hover:text-white"
+            >
+              <Command className="h-3.5 w-3.5" />
+              <span>{lang === 'ar' ? 'أوامر سريعة' : 'Quick commands'}</span>
+              <kbd className="text-[9px] opacity-60">⌘ K</kbd>
+            </button>
           )}
-          <span>{t.workspaceToggle}</span>
-        </button>
+          <button
+            type="button"
+            data-testid="workspace-toggle"
+            onClick={onToggleWorkspace}
+            aria-label={lang === 'ar' ? 'إظهار الملفات والمعاينة والأدوات المتقدمة' : 'Show files, preview, and advanced tools'}
+            title={lang === 'ar' ? 'إظهار الملفات والمعاينة والأدوات المتقدمة' : 'Show files, preview, and advanced tools'}
+            className={`flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-semibold border transition ${
+              workspaceOpen
+                ? 'bg-indigo-500/15 border-indigo-500/40 text-indigo-600 dark:text-indigo-300'
+                : 'border-zinc-200 bg-white/70 text-zinc-600 hover:text-zinc-950 dark:border-white/10 dark:bg-white/[.035] dark:text-zinc-300 dark:hover:text-white'
+            }`}
+          >
+            {workspaceOpen ? <PanelRightClose className="w-4 h-4" /> : <PanelRightOpen className="w-4 h-4" />}
+            <span className="hidden sm:inline">{launcher && lang === 'ar' ? 'المساحة المتقدمة' : launcher ? 'Advanced workspace' : t.workspaceToggle}</span>
+          </button>
+        </div>
       </header>
 
       {/* Main Scrollable Stream */}
@@ -349,33 +461,43 @@ export default function AgentChatPanel({
           if (!el) return;
           stickToBottomRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 120;
         }}
-        className="flex-1 overflow-y-auto px-4 md:px-8 py-6 overscroll-contain"
+        className={`flex-1 overflow-y-auto overscroll-contain ${launcher ? 'px-4 md:px-8' : 'px-4 md:px-8 py-6'}`}
       >
-        {messages.length === 0 ? (
-          <div className="max-w-2xl mx-auto min-h-[68vh] flex flex-col items-center justify-center text-center">
-            <h1 className="text-3xl md:text-4xl font-extrabold tracking-tight text-zinc-950 dark:text-white mb-3">
+        {launcher ? (
+          <div data-testid="launcher-home" className="relative z-10 mx-auto flex min-h-full w-full max-w-5xl flex-col items-center justify-center py-8 text-center md:py-10">
+            <div className="launcher-mark mb-5 grid h-12 w-12 place-items-center rounded-2xl border border-rose-500/20 bg-rose-500/10 text-rose-500 shadow-[0_14px_45px_-18px_rgba(244,63,94,.7)]">
+              <Sparkles className="h-5 w-5" aria-hidden="true" />
+            </div>
+            <h1 className="celasay-heading max-w-3xl text-balance text-3xl font-semibold tracking-[-0.035em] text-zinc-950 dark:text-white md:text-5xl md:leading-[1.12]">
               {t.heroTitle}
             </h1>
-            <p className="text-sm md:text-base text-zinc-500 dark:text-zinc-400 max-w-xl leading-relaxed mb-8">
+            <p className="mt-4 max-w-2xl text-pretty text-sm leading-7 text-zinc-600 dark:text-zinc-400 md:text-[15px]">
               {t.heroSubtitle}
             </p>
 
-            {/* Quick Starter Chips */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 w-full">
-              {t.starterChips.map((chip, idx) => (
-                <button
-                  key={idx}
-                  onClick={() => onSendPrompt(chip.prompt)}
-                  className="text-start px-4 py-3 rounded-2xl border border-zinc-200 dark:border-zinc-800/90 bg-white dark:bg-[#13161f] hover:border-indigo-500/60 dark:hover:border-indigo-500/60 hover:shadow-md transition group"
-                >
-                  <div className="text-xs font-semibold text-zinc-800 dark:text-zinc-100 group-hover:text-indigo-500 dark:group-hover:text-indigo-400 transition">
-                    {chip.label}
-                  </div>
-                  <div className="text-[11px] text-zinc-400 truncate mt-0.5">
-                    {chip.prompt}
-                  </div>
-                </button>
-              ))}
+            <div className="mt-8 grid w-full grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              {t.starterChips.map((chip, idx) => {
+                const Icon = quickActionIcons[idx] ?? Sparkles;
+                return (
+                  <button
+                    key={chip.label}
+                    type="button"
+                    data-testid="quick-action-card"
+                    onClick={() => onSendPrompt(chip.prompt)}
+                    className="launcher-action-card group min-h-32 rounded-2xl border border-zinc-200/80 bg-white/70 p-4 text-start shadow-[0_14px_40px_-30px_rgba(24,24,27,.45)] backdrop-blur transition hover:-translate-y-0.5 hover:border-rose-400/40 hover:shadow-[0_18px_46px_-28px_rgba(225,29,72,.55)] dark:border-white/[.09] dark:bg-white/[.035]"
+                  >
+                    <span className="mb-5 grid h-9 w-9 place-items-center rounded-xl border border-zinc-200 bg-zinc-50 text-zinc-600 transition group-hover:border-rose-400/25 group-hover:bg-rose-500/10 group-hover:text-rose-500 dark:border-white/10 dark:bg-white/[.04] dark:text-zinc-300">
+                      <Icon className="h-4 w-4" aria-hidden="true" />
+                    </span>
+                    <span className="block text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+                      {chip.label}
+                    </span>
+                    <span className="mt-1.5 block text-[11px] leading-5 text-zinc-500 dark:text-zinc-500">
+                      {lang === 'ar' ? 'ابدأ الآن وسنرتّب الخطوات معاً' : 'Start now and we will shape the steps together'}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
           </div>
         ) : (
@@ -602,31 +724,40 @@ export default function AgentChatPanel({
         )}
       </div>
 
-      {/* Composer Box */}
-      <div className="p-3 md:p-4 border-t border-zinc-200 dark:border-zinc-800/80 bg-white/90 dark:bg-[#101217]/90 backdrop-blur">
+      {/* Unified prompt dock: one calm entry point for files, apps, voice, mode, and send. */}
+      <div className={`relative z-20 shrink-0 px-3 md:px-6 ${launcher ? 'pb-4 md:pb-7' : 'border-t border-zinc-200 bg-white/90 py-3 backdrop-blur dark:border-zinc-800/80 dark:bg-[#101217]/90'}`}>
         <form
+          data-testid="prompt-dock"
           onSubmit={handleSubmit}
-          className="max-w-3xl mx-auto rounded-2xl border border-zinc-300 dark:border-zinc-700/90 bg-zinc-50 dark:bg-[#161922] focus-within:border-indigo-500 transition shadow-sm"
+          className={`prompt-dock mx-auto w-full max-w-4xl overflow-hidden border bg-white/90 shadow-[0_24px_80px_-36px_rgba(24,24,27,.55)] backdrop-blur-xl transition focus-within:border-rose-400/50 dark:bg-[#111318]/92 ${launcher ? 'rounded-[26px] border-zinc-200/90 dark:border-white/[.12]' : 'rounded-2xl border-zinc-300 dark:border-zinc-700/90'}`}
         >
+          <div className="flex items-center justify-between gap-3 border-b border-zinc-200/70 px-3 py-2 dark:border-white/[.07]">
+            <div className="flex min-w-0 items-center gap-2 text-[11px] text-zinc-500 dark:text-zinc-400">
+              <FolderKanban className="h-3.5 w-3.5 shrink-0 text-rose-500" aria-hidden="true" />
+              <span className="hidden sm:inline">{lang === 'ar' ? 'المشروع' : 'Project'}</span>
+              <span className="max-w-[12rem] truncate font-medium text-zinc-700 dark:text-zinc-200">{repoName}</span>
+            </div>
+            <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-emerald-500/10 px-2.5 py-1 text-[10px] font-semibold text-emerald-700 dark:text-emerald-400">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+              {lang === 'ar' ? 'سحابة خاصة' : 'Private cloud'}
+            </span>
+          </div>
+
           {attachError && (
-            <p role="alert" className="px-3 pt-2 text-[11px] text-amber-600 dark:text-amber-400">
+            <p role="alert" className="px-4 pt-2.5 text-[11px] text-amber-600 dark:text-amber-400">
               {attachError}
             </p>
           )}
           {pendingFiles.length > 0 && (
-            <div className="px-3 pt-2.5 flex flex-wrap gap-1.5">
-              {pendingFiles.map((f, idx) => (
-                <span
-                  key={idx}
-                  className="inline-flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-lg bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 font-mono"
-                >
-                  {f.name}
+            <div className="flex flex-wrap gap-1.5 px-4 pt-2.5">
+              {pendingFiles.map((file, idx) => (
+                <span key={file.name} className="inline-flex items-center gap-1.5 rounded-lg bg-rose-500/10 px-2.5 py-1 font-mono text-xs text-rose-700 dark:text-rose-300">
+                  {file.name}
                   <button
                     type="button"
-                    onClick={() =>
-                      setPendingFiles((prev) => prev.filter((_, i) => i !== idx))
-                    }
-                    className="hover:text-red-400"
+                    onClick={() => setPendingFiles((current) => current.filter((_, index) => index !== idx))}
+                    className="rounded px-0.5 hover:text-red-500"
+                    aria-label={lang === 'ar' ? `إزالة ${file.name}` : `Remove ${file.name}`}
                   >
                     ×
                   </button>
@@ -636,23 +767,22 @@ export default function AgentChatPanel({
           )}
 
           <textarea
-            rows={2}
+            rows={launcher ? 2 : 2}
             value={input}
-            onChange={(e) => setInput(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && !e.shiftKey) {
-                e.preventDefault();
+            onChange={(event) => setInput(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter' && !event.shiftKey) {
+                event.preventDefault();
                 handleSubmit();
               }
             }}
+            aria-label={lang === 'ar' ? 'صف المهمة التي تريد إنجازها' : 'Describe the task you want completed'}
             placeholder={t.composerPlaceholder}
-            className="w-full px-4 pt-3 pb-2 bg-transparent resize-none focus:outline-none text-sm text-zinc-900 dark:text-zinc-100 placeholder-zinc-400"
+            className={`w-full resize-none bg-transparent px-4 pb-2 pt-3.5 text-zinc-900 placeholder:text-zinc-400 focus:outline-none dark:text-zinc-100 dark:placeholder:text-zinc-600 ${launcher ? 'text-[15px] leading-7 md:px-5 md:pt-4' : 'text-sm'}`}
           />
 
-          {/* Bottom Composer Controls */}
-          <div className="px-3 pb-2.5 flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-1.5">
-              {/* Attach File */}
+          <div className="flex flex-wrap items-center justify-between gap-2 px-3 pb-3">
+            <div className="flex min-w-0 flex-wrap items-center gap-1.5">
               <input
                 ref={fileInputRef}
                 type="file"
@@ -663,112 +793,104 @@ export default function AgentChatPanel({
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="p-2 rounded-xl text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white hover:bg-zinc-200/70 dark:hover:bg-zinc-800 transition"
-                title="Attach files into workspace"
+                aria-label={lang === 'ar' ? 'إرفاق ملفات' : 'Attach files'}
+                title={lang === 'ar' ? 'إرفاق ملفات نصية للمهمة' : 'Attach text files to this task'}
+                className="grid h-8 w-8 place-items-center rounded-xl border border-zinc-200 text-zinc-500 hover:border-rose-400/30 hover:bg-rose-500/10 hover:text-rose-500 dark:border-white/10 dark:text-zinc-400"
               >
-                <Paperclip className="w-4 h-4" />
+                <Plus className="h-4 w-4" />
               </button>
 
-              {/* Mode Switcher */}
-              <div className="inline-flex rounded-xl bg-zinc-200/70 dark:bg-zinc-800/90 p-0.5 text-xs">
-                <button
-                  type="button"
-                  onClick={() => onChangeMode('agent')}
-                  className={`flex items-center gap-1 px-2.5 py-1 rounded-lg font-medium transition ${
-                    mode === 'agent'
-                      ? 'bg-white dark:bg-zinc-950 text-indigo-600 dark:text-indigo-400 shadow-sm'
-                      : 'text-zinc-500 dark:text-zinc-400'
-                  }`}
-                >
-                  <Bot className="w-3.5 h-3.5" />
-                  <span>Agent</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onChangeMode('battle')}
-                  className={`flex items-center gap-1 px-2.5 py-1 rounded-lg font-medium transition ${
-                    mode === 'battle'
-                      ? 'bg-white dark:bg-zinc-950 text-indigo-600 dark:text-indigo-400 shadow-sm'
-                      : 'text-zinc-500 dark:text-zinc-400'
-                  }`}
-                >
-                  <Swords className="w-3.5 h-3.5" />
-                  <span>Battle</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onChangeMode('council')}
-                  className={`flex items-center gap-1 px-2.5 py-1 rounded-lg font-medium transition ${
-                    mode === 'council'
-                      ? 'bg-white dark:bg-zinc-950 text-indigo-600 dark:text-indigo-400 shadow-sm'
-                      : 'text-zinc-500 dark:text-zinc-400'
-                  }`}
-                  title={lang === 'ar' ? 'ثلاثة آراء ثم قرار واحد' : 'Three opinions, one decision'}
-                >
-                  <Users className="w-3.5 h-3.5" />
-                  <span>{lang === 'ar' ? 'مجلس' : 'Council'}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onChangeMode('direct')}
-                  className={`flex items-center gap-1 px-2.5 py-1 rounded-lg font-medium transition ${
-                    mode === 'direct'
-                      ? 'bg-white dark:bg-zinc-950 text-indigo-600 dark:text-indigo-400 shadow-sm'
-                      : 'text-zinc-500 dark:text-zinc-400'
-                  }`}
-                >
-                  <MessageCircle className="w-3.5 h-3.5" />
-                  <span>Direct</span>
-                </button>
+              <div data-testid="connector-shortcuts" className="flex items-center gap-1" aria-label={lang === 'ar' ? 'اختصارات التطبيقات المتصلة' : 'Connected app shortcuts'}>
+                {shortcutConnectors.map((connector) => (
+                  <button
+                    key={connector.slug}
+                    type="button"
+                    onClick={onOpenConnectors}
+                    aria-label={`${connector.name} — ${lang === 'ar' ? 'فتح مركز الربط' : 'open connection center'}`}
+                    title={`${connector.name} · ${connector.connected ? (lang === 'ar' ? 'متصل' : 'connected') : (lang === 'ar' ? 'إعداد الربط' : 'set up connection')}`}
+                    className="relative grid h-8 min-w-8 place-items-center rounded-xl border border-zinc-200 px-1.5 text-[9px] font-black tracking-tight text-zinc-600 hover:border-rose-400/30 hover:bg-rose-500/10 hover:text-rose-600 dark:border-white/10 dark:text-zinc-300"
+                  >
+                    {connector.shortCode}
+                    <span className={`absolute -end-0.5 -top-0.5 h-2 w-2 rounded-full border-2 border-white dark:border-[#111318] ${connector.connected ? 'bg-emerald-500' : 'bg-zinc-400 dark:bg-zinc-600'}`} />
+                  </button>
+                ))}
               </div>
 
-              {/* Model Selector (in Battle mode, two distinct configured models compete) */}
-              {mode === 'council' ? (
-                <span className="px-2.5 py-1.5 rounded-xl text-[11px] font-medium bg-zinc-200/70 dark:bg-zinc-800/90 text-zinc-600 dark:text-zinc-300">
-                  {lang === 'ar' ? '٣ مقاعد · قرار واحد' : '3 seats · 1 decision'}
-                </span>
-              ) : mode === 'battle' ? (
-                <span className="px-2.5 py-1.5 rounded-xl text-[11px] font-medium bg-zinc-200/70 dark:bg-zinc-800/90 text-zinc-600 dark:text-zinc-300">
-                  {lang === 'ar' ? 'نموذجان مختلفان (A vs B)' : '2 distinct models (A vs B)'}
-                </span>
-              ) : (
-                <select
-                  value={selectedModelId}
-                  onChange={(e) => onChangeModel(e.target.value)}
-                  className="px-2.5 py-1.5 rounded-xl text-xs font-medium bg-zinc-200/70 dark:bg-zinc-800/90 text-zinc-800 dark:text-zinc-200 border-0 focus:outline-none cursor-pointer"
-                >
-                  {SELECTABLE_MODELS.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.name}
-                    </option>
-                  ))}
-                </select>
-              )}
-
-            </div>
-
-            {isRunning ? (
               <button
                 type="button"
-                onClick={onStop}
-                aria-label={lang === 'ar' ? 'إيقاف التوليد' : 'Stop generation'}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-white text-xs font-semibold transition shadow-sm"
+                onClick={startVoiceInput}
+                aria-pressed={isListening}
+                aria-label={lang === 'ar' ? 'إدخال صوتي' : 'Voice input'}
+                title={lang === 'ar' ? 'تحدث لكتابة طلبك' : 'Speak to write your request'}
+                className={`grid h-8 w-8 place-items-center rounded-xl border transition ${isListening ? 'border-rose-400/50 bg-rose-500/15 text-rose-500' : 'border-zinc-200 text-zinc-500 hover:border-rose-400/30 hover:bg-rose-500/10 hover:text-rose-500 dark:border-white/10 dark:text-zinc-400'}`}
               >
-                <Square className="w-3.5 h-3.5 fill-current" />
-                <span>{lang === 'ar' ? 'إيقاف' : 'Stop'}</span>
+                {isListening ? <MicOff className="h-3.5 w-3.5" /> : <Mic className="h-3.5 w-3.5" />}
               </button>
-            ) : (
-              <button
-                type="submit"
-                disabled={!input.trim()}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 text-white text-xs font-semibold transition shadow-sm"
+            </div>
+
+            <div className="flex min-w-0 items-center gap-1.5">
+              <select
+                data-testid="mode-select"
+                value={mode}
+                onChange={(event) => onChangeMode(event.target.value as AgentMode)}
+                aria-label={lang === 'ar' ? 'اختيار أسلوب العمل' : 'Choose working mode'}
+                title={modeHelp[mode][lang]}
+                className="max-w-[9.5rem] rounded-xl border border-zinc-200 bg-zinc-50 px-2.5 py-1.5 text-[11px] font-semibold text-zinc-700 outline-none hover:border-rose-400/30 dark:border-white/10 dark:bg-white/[.045] dark:text-zinc-200 sm:max-w-none"
               >
-                <Send className="w-3.5 h-3.5" />
-                <span>{t.send}</span>
-              </button>
-            )}
+                <option value="agent">{lang === 'ar' ? 'وكيل منفّذ' : 'Executing agent'}</option>
+                <option value="direct">{lang === 'ar' ? 'إجابة سريعة' : 'Quick answer'}</option>
+                <option value="battle">{lang === 'ar' ? 'مقارنة نموذجين' : 'Compare two models'}</option>
+                <option value="council">{lang === 'ar' ? 'مجلس الخبراء' : 'Expert council'}</option>
+              </select>
+
+              {mode === 'agent' || mode === 'direct' ? (
+                <select
+                  value={selectedModelId}
+                  onChange={(event) => onChangeModel(event.target.value)}
+                  aria-label={lang === 'ar' ? 'اختيار المحرك' : 'Choose model'}
+                  title={lang === 'ar' ? 'اتركه على تلقائي لتختار Celasay المحرك الأنسب' : 'Leave on Auto so Celasay can choose the best engine'}
+                  className="hidden max-w-[9rem] rounded-xl border border-zinc-200 bg-zinc-50 px-2.5 py-1.5 text-[11px] font-medium text-zinc-600 outline-none dark:border-white/10 dark:bg-white/[.045] dark:text-zinc-300 md:block"
+                >
+                  {SELECTABLE_MODELS.map((model) => (
+                    <option key={model.id} value={model.id}>{model.name}</option>
+                  ))}
+                </select>
+              ) : (
+                <span className="hidden rounded-xl bg-zinc-100 px-2.5 py-1.5 text-[10px] text-zinc-500 dark:bg-white/[.05] sm:inline">
+                  {mode === 'battle'
+                    ? lang === 'ar' ? 'نموذجان مستقلان' : 'Two independent models'
+                    : lang === 'ar' ? '٣ آراء · قرار واحد' : '3 views · 1 decision'}
+                </span>
+              )}
+
+              {isRunning ? (
+                <button
+                  type="button"
+                  onClick={onStop}
+                  aria-label={lang === 'ar' ? 'إيقاف التوليد' : 'Stop generation'}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-red-600 px-3 text-xs font-semibold text-white shadow-sm hover:bg-red-500"
+                >
+                  <Square className="h-3.5 w-3.5 fill-current" />
+                  <span className="hidden sm:inline">{lang === 'ar' ? 'إيقاف' : 'Stop'}</span>
+                </button>
+              ) : (
+                <button
+                  type="submit"
+                  disabled={!input.trim()}
+                  aria-label={lang === 'ar' ? 'إرسال المهمة' : 'Send task'}
+                  className="celasay-send-button grid h-9 w-9 place-items-center rounded-xl bg-rose-600 text-white shadow-[0_8px_22px_-8px_rgba(225,29,72,.8)] transition hover:bg-rose-500 disabled:cursor-not-allowed disabled:opacity-35"
+                >
+                  <Send className="h-4 w-4 rtl:-scale-x-100" />
+                </button>
+              )}
+            </div>
           </div>
         </form>
+        {launcher && (
+          <p className="mt-2.5 text-center text-[10px] text-zinc-400 dark:text-zinc-600">
+            {lang === 'ar' ? 'لن تنفّذ Celasay إجراءً خارجياً حساساً دون موافقتك.' : 'Celasay will not perform a sensitive external action without your approval.'}
+          </p>
+        )}
       </div>
     </section>
   );

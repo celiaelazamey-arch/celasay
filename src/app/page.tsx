@@ -126,7 +126,9 @@ export default function ArenaAgentApp() {
   });
   const [ownerToken, setOwnerToken] = useState<string>('');
 
-  const [workspaceOpen, setWorkspaceOpen] = useState(true);
+  // Keep files, preview, and terminal out of the beginner launcher until the
+  // user asks for them or a build actually returns updated files.
+  const [workspaceOpen, setWorkspaceOpen] = useState(false);
   const [workspaceTab, setWorkspaceTab] = useState<WorkspaceTab>('preview');
   const [selectedFilePath, setSelectedFilePath] = useState('index.html');
   // Per-session running state: one busy session no longer blocks the others.
@@ -1097,6 +1099,10 @@ export default function ArenaAgentApp() {
         onDeleteSession={handleDeleteSession}
         enabledConnectorsCount={connectors.filter((c) => c.enabled).length}
         onOpenConnectors={() => setConnectorsModalOpen(true)}
+        onOpenWorkspace={() => setWorkspaceOpen(true)}
+        onStartTemplate={(prompt) => {
+          void handleSendPrompt(prompt);
+        }}
         onOpenSettings={() => setSettingsModalOpen(true)}
         accountLabel={
           authUser ? authUser.email || authUser.id : null
@@ -1122,10 +1128,6 @@ export default function ArenaAgentApp() {
         />
       ) : (
         <div className="flex-1 flex flex-col min-w-0 overflow-hidden relative">
-          <div className="hidden lg:flex h-12 shrink-0 items-center justify-between border-b border-white/[.07] bg-black/20 px-5">
-            <div className="flex items-center gap-2 text-xs text-zinc-400"><span className="h-1.5 w-1.5 rounded-full bg-rose-400 shadow-[0_0_10px_rgba(251,113,133,.75)]" /><span>{lang === 'ar' ? 'مساحة العمل' : 'Workspace'}</span><span className="text-zinc-700">/</span><span className="text-zinc-500">{lang === 'ar' ? 'بيئة وكيل خاصة' : 'Private agent environment'}</span></div>
-            <button type="button" onClick={() => { setCommandQuery(''); setCommandOpen(true); }} className="group flex w-64 items-center gap-2 rounded-lg border border-white/10 bg-white/[.025] px-3 py-1.5 text-xs text-zinc-500 transition hover:border-rose-400/30 hover:text-zinc-300"><Search className="h-3.5 w-3.5" /><span className="flex-1 text-start">{lang === 'ar' ? 'أوامر سريعة…' : 'Quick commands…'}</span><kbd className="rounded border border-white/10 px-1.5 py-0.5 text-[10px] text-zinc-500">⌘ K</kbd></button>
-          </div>
           {cloudRestoreNotice && (
             <div role="status" className="absolute top-2 inset-x-4 lg:inset-x-auto lg:end-4 z-40 px-3 py-2 rounded-xl bg-emerald-500/15 border border-emerald-500/40 text-emerald-600 dark:text-emerald-300 text-xs font-semibold shadow-lg">
               {cloudRestoreNotice}
@@ -1190,6 +1192,12 @@ export default function ArenaAgentApp() {
             isRunning={activeSessionRunning}
             onStop={() => activeSession && handleStopSession(activeSession.id)}
             onOpenMobileMenu={() => setMobileSidebarOpen(true)}
+            onOpenCommandPalette={() => {
+              setCommandQuery('');
+              setCommandOpen(true);
+            }}
+            connectors={connectors}
+            onOpenConnectors={() => setConnectorsModalOpen(true)}
             onSendPrompt={handleSendPrompt}
             onVoteBattle={handleVoteBattle}
             workspaceOpen={workspaceOpen}

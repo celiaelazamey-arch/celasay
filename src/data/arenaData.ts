@@ -498,18 +498,18 @@ if (themeBtn) {
 export const UI_STRINGS = {
   ar: {
     brandSubtitle: 'وضع الوكيل المستقل',
-    newChat: 'محادثة جديدة',
+    newChat: 'مهمة جديدة',
     leaderboard: 'لوحة الصدارة',
     searchHistory: 'البحث والسجل',
     connectedApps: 'التطبيقات المتصلة',
     settings: 'إعدادات النماذج و API',
     signIn: 'تسجيل الدخول',
     account: 'الحساب',
-    heroTitle: 'اختبر آفاق الذكاء الاصطناعي المستقل',
+    heroTitle: 'ماذا تريد أن ننجز معاً اليوم؟',
     heroSubtitle:
-      'مساحة عمل Celasay متزامنة مع مستودع celiaelazamey-arch/celasay — خطط، اكتب الكود، اربط تطبيقاتك، وعاين النتائج مباشرة.',
+      'صف النتيجة التي تريدها بكلماتك. ستختار Celasay الأدوات المناسبة وتبقي التفاصيل التقنية بعيداً حتى تحتاجها.',
     composerPlaceholder:
-      'اطلب من الوكيل بناء تطبيق، تطوير مستودعك، أو تنفيذ مهمة عبر تطبيقاتك المتصلة...',
+      'اكتب ما تريد إنجازه… مثال: جهّز لي عرضاً، ابحث في موضوع، أو ابنِ موقعاً',
     send: 'إرسال',
     modeAgent: 'وكيل مستقل (Agent)',
     modeBattle: 'مقارنة نموذجين (Battle)',
@@ -521,51 +521,41 @@ export const UI_STRINGS = {
     tabTerminal: 'الطرفية',
     starterChips: [
       {
-        label: 'اقترح تحسينات لمستودعي',
+        label: 'بناء موقع متكامل',
         prompt:
-          'افحص مستودع celiaelazamey-arch/celasay واقترح تحسينات معمارية شاملة مع بناء لوحة متابعة حالة المستودع في المعاينة الحية.',
+          'ابنِ لي موقعاً احترافياً متكاملاً باللغة العربية، سريعاً ومتجاوباً مع الهاتف، وابدأ بسؤالي عن اسم المشروع والجمهور والهدف قبل التنفيذ.',
       },
       {
-        label: 'ابنِ لوحة تحكم SaaS تفاعلية',
+        label: 'تلخيص وبحث موضوع',
         prompt:
-          'صمم وابنِ لوحة تحكم تحليلات SaaS متكاملة باللغة العربية تدعم الفلترة والرسوم البيانية وإدارة المستخدمين في المعاينة الحية.',
+          'أجرِ بحثاً معمقاً ومنظماً عن الموضوع الذي سأحدده، ثم قدّم خلاصة سهلة مع أهم النتائج والأسئلة المفتوحة والمصادر.',
       },
       {
-        label: 'ساعدني في تنظيم ملفات Google Drive',
+        label: 'إعداد مسودة عمل',
         prompt:
-          'اتصل بتطبيق Google Drive وافحص الملفات المبعثرة ونظمها في هيكل مجلدات احترافي مع عرض ملخص بصري.',
+          'ساعدني في إعداد مسودة عمل احترافية. اسألني أولاً إن كانت بريداً أو مستنداً أو عرضاً، ومن هو الجمهور والنتيجة المطلوبة.',
       },
       {
-        label: 'استخرج رسائل البريد المهمة هذا الأسبوع',
+        label: 'مراجعة مشروع',
         prompt:
-          'افحص Gmail وتقويم Google لاستخراج أهم الرسائل والاجتماعات هذا الأسبوع وبناء لوحة ملخص تنفيذي.',
-      },
-      {
-        label: 'ابنِ لوحة مهام شبيهة بـ Linear',
-        prompt:
-          'ابنِ تطبيق إدارة مهام Kanban تفاعلي متكامل مع إمكانية إضافة المهام ونقلها بين الأعمدة وتحديد الأولويات.',
-      },
-      {
-        label: 'صمّم صفحة هبوط عصرية لمنتج تقني',
-        prompt:
-          'صمّم صفحة هبوط احترافية حديثة مع جدول أسعار تفاعلي شهري/سنوي، قسم مميزات، ونموذج اشتراك.',
+          'راجع مشروعي الحالي من منظور الجودة والأمان وتجربة المستخدم، ثم أعطني أولويات واضحة وخطة تحسين قابلة للتنفيذ.',
       },
     ],
   },
   en: {
     brandSubtitle: 'Autonomous Agent Mode',
-    newChat: 'New Chat',
+    newChat: 'New Task',
     leaderboard: 'Leaderboard',
     searchHistory: 'Search & History',
     connectedApps: 'Connected Apps',
     settings: 'Models & API Settings',
     signIn: 'Sign in',
     account: 'Account',
-    heroTitle: 'Experience the frontier',
+    heroTitle: 'What shall we accomplish together today?',
     heroSubtitle:
-      'Your Celasay AI workspace synced with celiaelazamey-arch/celasay — plan, code, connect your tools, and preview live.',
+      'Describe the outcome in your own words. Celasay will choose the right tools and keep technical details out of the way until you need them.',
     composerPlaceholder:
-      'Ask the agent to build an app, improve your repo, or automate tasks across your connected apps...',
+      'Describe what you want done… for example, prepare a deck, research a topic, or build a website',
     send: 'Send',
     modeAgent: 'Agent',
     modeBattle: 'Battle (Side-by-Side)',
@@ -577,34 +567,24 @@ export const UI_STRINGS = {
     tabTerminal: 'Terminal',
     starterChips: [
       {
-        label: 'Suggest improvements to my repo',
+        label: 'Build a complete website',
         prompt:
-          'Inspect celiaelazamey-arch/celasay, suggest architectural improvements, and build an interactive Repo Health Dashboard in the live preview.',
+          'Build me a polished, responsive website. Start by asking for the project name, audience, and desired outcome before you implement it.',
       },
       {
-        label: 'Build a live SaaS Analytics Dashboard',
+        label: 'Research and summarize',
         prompt:
-          'Build a modern interactive SaaS Analytics Dashboard with KPI cards, interactive charts, search filter, and customer table.',
+          'Run structured, in-depth research on a topic I provide, then return an accessible brief with key findings, open questions, and sources.',
       },
       {
-        label: 'Help me organize my Drive files',
+        label: 'Prepare a work draft',
         prompt:
-          'Connect to Google Drive, scan unstructured files, organize them into clean project folders, and render a visual organizer preview.',
+          'Help me prepare a professional work draft. First ask whether it is an email, document, or presentation, who it is for, and what outcome I need.',
       },
       {
-        label: "Find this week's important emails",
+        label: 'Review a project',
         prompt:
-          'Check Gmail and Google Calendar for this week’s high-priority threads and upcoming meetings, and build an executive digest board.',
-      },
-      {
-        label: 'Build an interactive Kanban board',
-        prompt:
-          'Create an interactive Linear-style Kanban task board with Backlog, In Progress, and Done columns, priority badges, and task creation.',
-      },
-      {
-        label: 'Design a modern AI startup landing page',
-        prompt:
-          'Design a sleek product landing page with interactive monthly/annual pricing toggle, feature showcase, and waitlist modal.',
+          'Review my current project for quality, security, and user experience, then give me clear priorities and an actionable improvement plan.',
       },
     ],
   },

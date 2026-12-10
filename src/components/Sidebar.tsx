@@ -1,26 +1,32 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import Image from 'next/image';
 import {
-  Plus,
-  Trophy,
-  Search,
   Blocks,
-  Settings,
-  ShieldCheck,
-  PanelLeftClose,
-  PanelLeftOpen,
-  MessageSquare,
-  Trash2,
-  Globe,
-  Sun,
-  Moon,
-  LogIn,
+  ChevronDown,
   CircleUser,
-  X,
   Cloud,
   FileDiff,
+  FileText,
+  FolderKanban,
+  FolderOpen,
+  Globe,
+  LayoutTemplate,
+  LogIn,
+  MessageSquare,
+  Moon,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Plus,
+  Search,
+  SearchCheck,
+  Settings,
+  ShieldCheck,
+  Sun,
+  Trash2,
+  Trophy,
+  X,
 } from 'lucide-react';
 import { ChatSession, Language, NavSection } from '@/types/arena';
 import { UI_STRINGS } from '@/data/arenaData';
@@ -41,15 +47,30 @@ interface SidebarProps {
   onDeleteSession: (id: string) => void;
   enabledConnectorsCount: number;
   onOpenConnectors: () => void;
+  onOpenWorkspace: () => void;
+  onStartTemplate: (prompt: string) => void;
   onOpenSettings: () => void;
-  /** Email (or id) of the signed-in user; null when signed out. */
   accountLabel: string | null;
   onOpenAuth: () => void;
-  /** Mobile drawer state (<lg screens). */
   mobileOpen?: boolean;
   onCloseMobile?: () => void;
   cloudSyncedIds?: Set<string>;
 }
+
+const exploreItems = {
+  ar: [
+    { label: 'بناء تطبيق أو موقع', icon: LayoutTemplate, prompt: 'ساعدني في بناء تطبيق أو موقع متكامل. ابدأ بسؤالي عن الهدف والجمهور والمحتوى.' },
+    { label: 'تحليل وبحث', icon: SearchCheck, prompt: 'ساعدني في بحث وتحليل موضوع. اسألني عن الموضوع والقرار الذي أريد الوصول إليه.' },
+    { label: 'مسودة بريد أو مستند', icon: FileText, prompt: 'ساعدني في إعداد مسودة بريد أو مستند احترافي. اسألني عن الجمهور والهدف والنبرة.' },
+    { label: 'فحص مشروع', icon: ShieldCheck, prompt: 'راجع مشروعي الحالي للجودة والأمان وتجربة المستخدم، ثم رتب التحسينات حسب الأولوية.' },
+  ],
+  en: [
+    { label: 'Build an app or website', icon: LayoutTemplate, prompt: 'Help me build a complete app or website. Start by asking about the goal, audience, and content.' },
+    { label: 'Analyze and research', icon: SearchCheck, prompt: 'Help me research and analyze a topic. Ask what topic and decision I need to reach.' },
+    { label: 'Draft an email or document', icon: FileText, prompt: 'Help me prepare a professional email or document. Ask about the audience, goal, and tone.' },
+    { label: 'Review a project', icon: ShieldCheck, prompt: 'Review my current project for quality, security, and user experience, then prioritize improvements.' },
+  ],
+};
 
 export default function Sidebar({
   lang,
@@ -67,6 +88,8 @@ export default function Sidebar({
   onDeleteSession,
   enabledConnectorsCount,
   onOpenConnectors,
+  onOpenWorkspace,
+  onStartTemplate,
   onOpenSettings,
   accountLabel,
   onOpenAuth,
@@ -75,237 +98,284 @@ export default function Sidebar({
   cloudSyncedIds,
 }: SidebarProps) {
   const t = UI_STRINGS[lang];
+  const expanded = !collapsed || mobileOpen;
   const [searchQuery, setSearchQuery] = useState('');
+  const [historyOpen, setHistoryOpen] = useState(true);
 
-  const filteredSessions = sessions.filter((s) =>
-    s.title.toLowerCase().includes(searchQuery.toLowerCase())
+  const filteredSessions = useMemo(
+    () => sessions.filter((session) => session.title.toLowerCase().includes(searchQuery.toLowerCase())),
+    [searchQuery, sessions]
   );
+  const activeSession = sessions.find((session) => session.id === activeSessionId) ?? sessions[0];
+
+  const closeMobile = () => onCloseMobile?.();
+  const selectChat = () => {
+    onSelectNav('chat');
+    closeMobile();
+  };
 
   return (
     <>
-    {mobileOpen && (
-      <button
-        type="button"
-        aria-label={lang === 'ar' ? 'إغلاق القائمة' : 'Close navigation'}
-        onClick={onCloseMobile}
-        className="fixed inset-0 z-40 bg-black/50 backdrop-blur-[2px] lg:hidden"
-      />
-    )}
-    <aside
-      className={`flex flex-col border-e transition-transform lg:transition-[width] duration-200 select-none shrink-0
-        fixed inset-y-0 start-0 z-50 w-72 lg:static lg:z-auto lg:translate-x-0 rtl:lg:translate-x-0
-        ${mobileOpen ? 'translate-x-0 rtl:translate-x-0' : '-translate-x-full rtl:translate-x-full'}
-        ${collapsed ? 'lg:w-16' : 'lg:w-72'}
-        bg-white dark:bg-[#101217] border-zinc-200 dark:border-zinc-800/80 text-zinc-900 dark:text-zinc-100`}
-    >
-      {/* Header */}
-      <div className="h-14 px-3 flex items-center justify-between border-b border-zinc-200 dark:border-zinc-800/80">
-        {(!collapsed || mobileOpen) && (
-          <div className="flex items-center gap-2.5 overflow-hidden">
-            <div className="celasay-logo-frame h-11 w-[6.4rem] shrink-0 overflow-hidden rounded-xl">
-              <Image src="/celasay-logo.webp" alt="celasay.pro" width={192} height={128} className="h-full w-full object-contain mix-blend-lighten" priority />
-            </div>
-          </div>
-        )}
+      {mobileOpen && (
         <button
-          onClick={() => {
-            if (typeof window !== 'undefined' && window.innerWidth < 1024) onCloseMobile?.();
-            else onToggleCollapse();
-          }}
-          title="Toggle Sidebar"
-          className="p-2 rounded-lg text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-zinc-800/70 transition mx-auto"
-        >
-          <span className="hidden lg:inline-flex">
-            {collapsed ? (
-              <PanelLeftOpen className="w-4 h-4" />
-            ) : (
-              <PanelLeftClose className="w-4 h-4" />
-            )}
-          </span>
-          <X className="w-4 h-4 lg:hidden" />
-        </button>
-      </div>
-
-      {/* Primary New Chat Action */}
-      <div className="p-3">
-        <button
-          onClick={() => {
-            onNewSession();
-            onSelectNav('chat');
-            onCloseMobile?.();
-          }}
-          className={`celasay-kinetic-button w-full flex items-center justify-center gap-2 rounded-xl font-medium text-sm transition shadow-sm ${
-            collapsed ? 'p-2.5' : 'px-3.5 py-2.5'
-          } bg-zinc-900 hover:bg-zinc-800 text-white dark:bg-zinc-100 dark:hover:bg-white dark:text-zinc-950`}
-        >
-          <Plus className="w-4 h-4 shrink-0" />
-          {(!collapsed || mobileOpen) && <span>{t.newChat}</span>}
-        </button>
-      </div>
-
-      {/* Navigation Links */}
-      <nav className="px-2.5 space-y-1">
-        <button
-          onClick={() => onSelectNav('leaderboard')}
-          className={`w-full flex items-center gap-3 px-3 py-2 rounded-xl text-sm transition ${
-            activeNav === 'leaderboard'
-              ? 'bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 font-semibold'
-              : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800/60'
-          }`}
-        >
-          <Trophy className="w-4 h-4 shrink-0" />
-          {(!collapsed || mobileOpen) && <span>{t.leaderboard}</span>}
-        </button>
-
-        <button
-          onClick={onOpenConnectors}
-          className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-sm text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800/60 transition"
-        >
-          <span className="flex items-center gap-3">
-            <Blocks className="w-4 h-4 shrink-0" />
-            {(!collapsed || mobileOpen) && <span>{t.connectedApps}</span>}
-          </span>
-          {(!collapsed || mobileOpen) && (
-            <span className="text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 font-semibold">
-              {enabledConnectorsCount}
-            </span>
-          )}
-        </button>
-      </nav>
-
-      {/* Search & Session History */}
-      {(!collapsed || mobileOpen) && (
-        <div className="px-3 mt-4 mb-2">
-          <div className="relative">
-            <Search className="w-3.5 h-3.5 text-zinc-400 absolute top-2.5 start-3 pointer-events-none" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder={t.searchHistory}
-              className="w-full ps-8 pe-3 py-1.5 text-xs rounded-lg bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 focus:outline-none focus:border-indigo-500 text-zinc-800 dark:text-zinc-200 placeholder-zinc-400"
-            />
-          </div>
-        </div>
+          type="button"
+          aria-label={lang === 'ar' ? 'إغلاق القائمة' : 'Close navigation'}
+          onClick={closeMobile}
+          className="fixed inset-0 z-40 bg-black/55 backdrop-blur-[2px] lg:hidden"
+        />
       )}
 
-      <div className="flex-1 overflow-y-auto px-2.5 py-1 space-y-1">
-        {(!collapsed || mobileOpen) &&
-          filteredSessions.map((session) => {
-            const isActive = session.id === activeSessionId && activeNav === 'chat';
-            return (
-              <div
-                key={session.id}
-                onClick={() => {
-                  onSelectSession(session.id);
-                  onSelectNav('chat');
-                  onCloseMobile?.();
-                }}
-                className={`group flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs cursor-pointer transition ${
-                  isActive
-                    ? 'bg-zinc-200/80 dark:bg-zinc-800/90 text-zinc-950 dark:text-white font-medium'
-                    : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800/50'
-                }`}
-              >
-                <div className="flex items-center gap-2.5 truncate">
-                  <MessageSquare className="w-3.5 h-3.5 shrink-0 opacity-75" />
-                  <span className="truncate">{session.title}</span>
-                  {cloudSyncedIds?.has(session.id) && (
-                    <Cloud
-                      className="w-3 h-3 text-emerald-500 shrink-0"
-                      aria-label={lang === 'ar' ? 'مزامنة سحابياً' : 'Cloud synced'}
-                    />
-                  )}
-                </div>
-                {sessions.length > 1 && (
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onDeleteSession(session.id);
-                    }}
-                    className="opacity-100 lg:opacity-0 lg:group-hover:opacity-100 focus-visible:opacity-100 p-1 rounded hover:bg-red-500/15 hover:text-red-500 transition"
-                    title="Delete session"
-                  >
-                    <Trash2 className="w-3 h-3" />
-                  </button>
-                )}
-              </div>
-            );
-          })}
-      </div>
-
-      {/* Footer Controls */}
-      <div className="p-2.5 border-t border-zinc-200 dark:border-zinc-800/80">
-        <button
-          onClick={onOpenAuth}
-          title={accountLabel ? `${t.account}: ${accountLabel}` : t.signIn}
-          aria-label={accountLabel ? `${t.account}: ${accountLabel}` : t.signIn}
-          className={`w-full mb-2 flex items-center gap-2 rounded-lg text-xs font-medium transition ${
-            collapsed ? 'justify-center p-2' : 'px-2.5 py-2'
-          } ${
-            accountLabel
-              ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500/20'
-              : 'bg-indigo-600 hover:bg-indigo-500 text-white'
-          }`}
-        >
-          {accountLabel ? (
-            <CircleUser className="w-3.5 h-3.5 shrink-0" />
-          ) : (
-            <LogIn className="w-3.5 h-3.5 shrink-0" />
+      <aside
+        data-testid="sidebar"
+        aria-label={lang === 'ar' ? 'التنقل الرئيسي' : 'Main navigation'}
+        className={`fixed inset-y-0 start-0 z-50 flex w-[18.5rem] shrink-0 select-none flex-col border-e text-zinc-900 transition-transform duration-200 dark:text-zinc-100 lg:static lg:z-auto lg:translate-x-0 lg:transition-[width] rtl:lg:translate-x-0 ${
+          mobileOpen ? 'translate-x-0 rtl:translate-x-0' : '-translate-x-full rtl:translate-x-full'
+        } ${collapsed ? 'lg:w-[4.5rem]' : 'lg:w-[18.5rem]'} bg-white dark:bg-[#0d0f13] border-zinc-200 dark:border-white/[.08]`}
+      >
+        <div className="flex h-16 shrink-0 items-center justify-between px-3">
+          {expanded && (
+            <div className="celasay-logo-frame h-12 w-[7.5rem] overflow-hidden rounded-xl">
+              <Image
+                src="/celasay-logo.webp"
+                alt="Celasay"
+                width={192}
+                height={128}
+                className="h-full w-full object-contain mix-blend-lighten"
+                priority
+              />
+            </div>
           )}
-          {(!collapsed || mobileOpen) && (
-            <span className="truncate" dir={accountLabel ? 'ltr' : undefined}>
-              {accountLabel || t.signIn}
+          <button
+            type="button"
+            onClick={() => {
+              if (typeof window !== 'undefined' && window.innerWidth < 1024) closeMobile();
+              else onToggleCollapse();
+            }}
+            aria-label={lang === 'ar' ? 'طي الشريط الجانبي' : 'Toggle sidebar'}
+            className="mx-auto grid h-9 w-9 place-items-center rounded-xl text-zinc-500 hover:bg-zinc-100 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-white/[.06] dark:hover:text-white"
+          >
+            <span className="hidden lg:inline-flex">
+              {collapsed ? <PanelLeftOpen className="h-4 w-4" /> : <PanelLeftClose className="h-4 w-4" />}
             </span>
-          )}
-        </button>
-        <div className={`flex items-center ${collapsed ? 'flex-col gap-1.5' : 'justify-between gap-1'}`}>
-          <button
-            onClick={onToggleLang}
-            className="flex-1 flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-zinc-100 dark:bg-zinc-800/80 hover:bg-zinc-200 dark:hover:bg-zinc-800 transition"
-            title="Switch Language"
-          >
-            <Globe className="w-3.5 h-3.5 text-indigo-500" />
-            {(!collapsed || mobileOpen) && <span>{lang === 'ar' ? 'English' : 'العربية'}</span>}
-          </button>
-
-          <button
-            onClick={onToggleDarkMode}
-            className="p-2 rounded-lg bg-zinc-100 dark:bg-zinc-800/80 hover:bg-zinc-200 dark:hover:bg-zinc-800 transition"
-            title="Toggle Theme"
-          >
-            {darkMode ? <Sun className="w-3.5 h-3.5 text-amber-400" /> : <Moon className="w-3.5 h-3.5 text-zinc-600" />}
-          </button>
-
-          {/* مدخل حالة الحراس: الأدلة المقيسة في مكان يصل إليه المستخدم. */}
-          <a
-            href="/tools/diff"
-            data-testid="diff-tool-link"
-            className="p-2 rounded-lg bg-zinc-100 dark:bg-zinc-800/80 hover:bg-zinc-200 dark:hover:bg-zinc-800 transition"
-            title={lang === 'ar' ? 'أداة مقارنة الفروق' : 'Diff checker'}
-          >
-            <FileDiff className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
-          </a>
-
-          <a
-            href="/system"
-            data-testid="system-link"
-            className="p-2 rounded-lg bg-zinc-100 dark:bg-zinc-800/80 hover:bg-zinc-200 dark:hover:bg-zinc-800 transition"
-            title={t.settings === 'الإعدادات' ? 'حالة الحراس والأدلة' : 'Guard status & evidence'}
-          >
-            <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-          </a>
-
-          <button
-            onClick={onOpenSettings}
-            className="p-2 rounded-lg bg-zinc-100 dark:bg-zinc-800/80 hover:bg-zinc-200 dark:hover:bg-zinc-800 transition"
-            title={t.settings}
-          >
-            <Settings className="w-3.5 h-3.5 text-zinc-600 dark:text-zinc-300" />
+            <X className="h-4 w-4 lg:hidden" />
           </button>
         </div>
-      </div>
-    </aside>
+
+        <div className="px-3 pb-3">
+          <button
+            type="button"
+            onClick={() => {
+              onNewSession();
+              selectChat();
+            }}
+            aria-label={t.newChat}
+            className={`celasay-kinetic-button flex w-full items-center justify-center gap-2 rounded-2xl bg-rose-600 font-semibold text-white shadow-[0_12px_34px_-16px_rgba(225,29,72,.9)] hover:bg-rose-500 ${expanded ? 'px-4 py-3 text-sm' : 'p-3'}`}
+          >
+            <Plus className="h-4 w-4 shrink-0" />
+            {expanded && <span>{t.newChat}</span>}
+          </button>
+        </div>
+
+        <div className="flex-1 overflow-y-auto px-2.5 pb-3">
+          <nav className="space-y-5">
+            <section aria-labelledby="workspace-nav-heading">
+              {expanded && (
+                <h2 id="workspace-nav-heading" className="px-2.5 pb-1.5 text-[10px] font-bold uppercase tracking-[.16em] text-zinc-400 dark:text-zinc-600">
+                  {lang === 'ar' ? 'مساحتك' : 'Your space'}
+                </h2>
+              )}
+              <div className="space-y-0.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    onOpenWorkspace();
+                    selectChat();
+                  }}
+                  aria-label={lang === 'ar' ? 'المكتبة والملفات' : 'Library and files'}
+                  className="group flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-white/[.055] dark:hover:text-white"
+                >
+                  <FolderOpen className="h-4 w-4 shrink-0 text-zinc-400 group-hover:text-rose-500" />
+                  {expanded && <span>{lang === 'ar' ? 'المكتبة والملفات' : 'Library & files'}</span>}
+                </button>
+                <button
+                  type="button"
+                  onClick={onOpenConnectors}
+                  aria-label={lang === 'ar' ? 'الموصلات والمهارات' : 'Connectors and skills'}
+                  className="group flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-white/[.055] dark:hover:text-white"
+                >
+                  <Blocks className="h-4 w-4 shrink-0 text-zinc-400 group-hover:text-rose-500" />
+                  {expanded && (
+                    <>
+                      <span className="flex-1 text-start">{lang === 'ar' ? 'الموصلات والمهارات' : 'Connectors & skills'}</span>
+                      <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold text-emerald-600 dark:text-emerald-400">{enabledConnectorsCount}</span>
+                    </>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onOpenWorkspace();
+                    selectChat();
+                  }}
+                  aria-label={lang === 'ar' ? 'المشاريع' : 'Projects'}
+                  className="group flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-white/[.055] dark:hover:text-white"
+                >
+                  <FolderKanban className="h-4 w-4 shrink-0 text-zinc-400 group-hover:text-rose-500" />
+                  {expanded && <span>{lang === 'ar' ? 'المشاريع' : 'Projects'}</span>}
+                </button>
+              </div>
+              {expanded && activeSession && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onOpenWorkspace();
+                    selectChat();
+                  }}
+                  className="mx-2 mt-2 flex w-[calc(100%-1rem)] items-center gap-2 rounded-xl border border-zinc-200 bg-zinc-50/80 px-3 py-2 text-start dark:border-white/[.07] dark:bg-white/[.025]"
+                >
+                  <span className="grid h-7 w-7 place-items-center rounded-lg bg-rose-500/10 text-[10px] font-black text-rose-500">C</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[11px] font-semibold text-zinc-700 dark:text-zinc-300">{activeSession.repo}</span>
+                    <span className="block truncate text-[9px] text-zinc-400">{activeSession.branch}</span>
+                  </span>
+                </button>
+              )}
+            </section>
+
+            {expanded && (
+              <section aria-labelledby="explore-heading">
+                <h2 id="explore-heading" className="px-2.5 pb-1.5 text-[10px] font-bold uppercase tracking-[.16em] text-zinc-400 dark:text-zinc-600">
+                  {lang === 'ar' ? 'استكشاف سريع' : 'Quick explore'}
+                </h2>
+                <div className="space-y-0.5">
+                  {exploreItems[lang].map((item) => {
+                    const Icon = item.icon;
+                    return (
+                      <button
+                        key={item.label}
+                        type="button"
+                        onClick={() => {
+                          onStartTemplate(item.prompt);
+                          selectChat();
+                        }}
+                        className="group flex w-full items-center gap-3 rounded-xl px-3 py-2 text-start text-xs text-zinc-500 hover:bg-zinc-100 hover:text-zinc-950 dark:text-zinc-500 dark:hover:bg-white/[.05] dark:hover:text-zinc-200"
+                      >
+                        <Icon className="h-3.5 w-3.5 shrink-0 group-hover:text-rose-500" />
+                        <span>{item.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
+
+            <section aria-labelledby="tasks-heading">
+              <button
+                type="button"
+                onClick={() => setHistoryOpen((open) => !open)}
+                aria-expanded={historyOpen}
+                className={`flex w-full items-center rounded-xl px-3 py-2 text-xs font-semibold text-zinc-500 hover:bg-zinc-100 dark:text-zinc-500 dark:hover:bg-white/[.05] ${expanded ? 'justify-between' : 'justify-center'}`}
+              >
+                <span className="flex items-center gap-2.5">
+                  <MessageSquare className="h-3.5 w-3.5" />
+                  {expanded && <span id="tasks-heading">{lang === 'ar' ? 'المهام السابقة' : 'Previous tasks'}</span>}
+                </span>
+                {expanded && <ChevronDown className={`h-3.5 w-3.5 transition ${historyOpen ? '' : '-rotate-90 rtl:rotate-90'}`} />}
+              </button>
+
+              {expanded && historyOpen && (
+                <div className="mt-1">
+                  <label className="relative mb-1.5 block px-1">
+                    <Search className="pointer-events-none absolute start-3 top-2.5 h-3.5 w-3.5 text-zinc-400" />
+                    <input
+                      type="search"
+                      value={searchQuery}
+                      onChange={(event) => setSearchQuery(event.target.value)}
+                      placeholder={t.searchHistory}
+                      aria-label={t.searchHistory}
+                      className="w-full rounded-xl border border-transparent bg-zinc-100 py-2 pe-3 ps-8 text-xs text-zinc-800 outline-none focus:border-rose-400/40 dark:bg-white/[.035] dark:text-zinc-200"
+                    />
+                  </label>
+                  <div className="space-y-0.5">
+                    {filteredSessions.map((session) => {
+                      const active = session.id === activeSessionId && activeNav === 'chat';
+                      return (
+                        <div
+                          key={session.id}
+                          role="button"
+                          tabIndex={0}
+                          onClick={() => {
+                            onSelectSession(session.id);
+                            selectChat();
+                          }}
+                          onKeyDown={(event) => {
+                            if (event.key === 'Enter' || event.key === ' ') {
+                              event.preventDefault();
+                              onSelectSession(session.id);
+                              selectChat();
+                            }
+                          }}
+                          className={`group flex cursor-pointer items-center gap-2 rounded-xl px-3 py-2 text-xs transition ${active ? 'bg-rose-500/10 font-semibold text-rose-700 dark:text-rose-200' : 'text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-500 dark:hover:bg-white/[.045] dark:hover:text-zinc-200'}`}
+                        >
+                          <MessageSquare className="h-3.5 w-3.5 shrink-0 opacity-70" />
+                          <span className="min-w-0 flex-1 truncate">{session.title}</span>
+                          {cloudSyncedIds?.has(session.id) && <Cloud className="h-3 w-3 shrink-0 text-emerald-500" aria-label={lang === 'ar' ? 'متزامنة سحابياً' : 'Cloud synced'} />}
+                          {sessions.length > 1 && (
+                            <button
+                              type="button"
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                onDeleteSession(session.id);
+                              }}
+                              aria-label={lang === 'ar' ? ['حذف', session.title].join(' ') : ['Delete', session.title].join(' ')}
+                              className="rounded p-1 opacity-100 hover:bg-red-500/10 hover:text-red-500 lg:opacity-0 lg:group-hover:opacity-100 lg:focus-visible:opacity-100"
+                            >
+                              <Trash2 className="h-3 w-3" />
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </section>
+          </nav>
+        </div>
+
+        <div className="shrink-0 border-t border-zinc-200 p-2.5 dark:border-white/[.08]">
+          <button
+            type="button"
+            onClick={() => onSelectNav('leaderboard')}
+            aria-label={t.leaderboard}
+            className={`mb-1 flex w-full items-center gap-3 rounded-xl px-3 py-2 text-xs ${activeNav === 'leaderboard' ? 'bg-rose-500/10 font-semibold text-rose-600 dark:text-rose-300' : 'text-zinc-500 hover:bg-zinc-100 dark:text-zinc-500 dark:hover:bg-white/[.05]'}`}
+          >
+            <Trophy className="h-3.5 w-3.5 shrink-0" />
+            {expanded && <span>{t.leaderboard}</span>}
+          </button>
+          <button
+            type="button"
+            onClick={onOpenAuth}
+            title={accountLabel ? `${t.account}: ${accountLabel}` : t.signIn}
+            aria-label={accountLabel ? `${t.account}: ${accountLabel}` : t.signIn}
+            className={`mb-2 flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-white/[.05] ${expanded ? '' : 'justify-center'}`}
+          >
+            {accountLabel ? <CircleUser className="h-4 w-4 shrink-0 text-emerald-500" /> : <LogIn className="h-4 w-4 shrink-0" />}
+            {expanded && <span className="truncate" dir={accountLabel ? 'ltr' : undefined}>{accountLabel || t.signIn}</span>}
+          </button>
+          <div className={`flex items-center gap-1 ${expanded ? '' : 'flex-col'}`}>
+            <button type="button" onClick={onToggleLang} aria-label={lang === 'ar' ? 'Switch to English' : 'التبديل إلى العربية'} className="grid h-8 min-w-8 flex-1 place-items-center rounded-lg bg-zinc-100 text-zinc-500 hover:text-zinc-950 dark:bg-white/[.045] dark:text-zinc-400 dark:hover:text-white">
+              {expanded ? <span className="flex items-center gap-1.5 text-[10px] font-semibold"><Globe className="h-3.5 w-3.5" />{lang === 'ar' ? 'English' : 'العربية'}</span> : <Globe className="h-3.5 w-3.5" />}
+            </button>
+            <button type="button" onClick={onToggleDarkMode} aria-label={lang === 'ar' ? 'تبديل المظهر' : 'Toggle theme'} className="grid h-8 w-8 place-items-center rounded-lg bg-zinc-100 text-zinc-500 hover:text-zinc-950 dark:bg-white/[.045] dark:text-zinc-400 dark:hover:text-white">
+              {darkMode ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
+            </button>
+            <a href="/tools/diff" data-testid="diff-tool-link" aria-label={lang === 'ar' ? 'أداة مقارنة الفروق' : 'Diff checker'} className="grid h-8 w-8 place-items-center rounded-lg bg-zinc-100 text-zinc-500 hover:text-zinc-950 dark:bg-white/[.045] dark:text-zinc-400 dark:hover:text-white"><FileDiff className="h-3.5 w-3.5" /></a>
+            <a href="/system" data-testid="system-link" aria-label={lang === 'ar' ? 'حالة الحراس والأدلة' : 'Guard status and evidence'} className="grid h-8 w-8 place-items-center rounded-lg bg-zinc-100 text-emerald-600 hover:text-emerald-500 dark:bg-white/[.045] dark:text-emerald-400"><ShieldCheck className="h-3.5 w-3.5" /></a>
+            <button type="button" onClick={onOpenSettings} aria-label={t.settings} className="grid h-8 w-8 place-items-center rounded-lg bg-zinc-100 text-zinc-500 hover:text-zinc-950 dark:bg-white/[.045] dark:text-zinc-400 dark:hover:text-white"><Settings className="h-3.5 w-3.5" /></button>
+          </div>
+        </div>
+      </aside>
     </>
   );
 }
