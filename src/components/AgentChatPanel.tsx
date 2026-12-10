@@ -8,8 +8,6 @@ import {
   Sparkles,
   Globe2,
   SearchCheck,
-  FileText,
-  ScanSearch,
   FolderKanban,
   Mic,
   MicOff,
@@ -29,12 +27,15 @@ import {
   Menu,
   ShieldCheck,
   Zap,
+  Layers,
+  Workflow,
 } from 'lucide-react';
 import {
   AgentMode,
   ChatMessage,
   ConnectorApp,
   Language,
+  NavSection,
   ToolCallStep,
 } from '@/types/arena';
 import CouncilPanel from '@/components/CouncilPanel';
@@ -66,6 +67,7 @@ interface AgentChatPanelProps {
   workspaceOpen: boolean;
   onToggleWorkspace: () => void;
   onFocusFileInStudio: (filePath: string) => void;
+  onSelectNav?: (nav: NavSection) => void;
   repoName: string;
   branchName: string;
 }
@@ -239,6 +241,125 @@ function ToolCallGroup({
   );
 }
 
+function LiveExecutionStepper({
+  lang,
+  onStop,
+}: {
+  lang: Language;
+  onStop: () => void;
+}) {
+  const [elapsed, setElapsed] = useState(0.8);
+  const [activeStep, setActiveStep] = useState(1);
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setElapsed((prev) => {
+        const next = Number((prev + 0.3).toFixed(1));
+        if (next >= 1.5 && next < 3.2) setActiveStep(2);
+        else if (next >= 3.2 && next < 5.0) setActiveStep(3);
+        else if (next >= 5.0) setActiveStep(4);
+        return next;
+      });
+    }, 300);
+    return () => clearInterval(timer);
+  }, []);
+
+  const steps = [
+    {
+      num: 1,
+      title: lang === 'ar' ? 'فهم النوايا والحراس' : 'Intent Analysis',
+      sub: lang === 'ar' ? 'فحص الطلب وحراس الأمان' : 'Guardrails check',
+    },
+    {
+      num: 2,
+      title: lang === 'ar' ? 'التوجيه الذكي (وفر 54%)' : 'Smart Routing (54% off)',
+      sub: lang === 'ar' ? 'تحديد النموذج الأمثل' : 'Cost & speed optimization',
+    },
+    {
+      num: 3,
+      title: lang === 'ar' ? 'التنفيذ المعزول' : 'Sandbox Execution',
+      sub: lang === 'ar' ? 'تشغيل الأدوات في الحاوية' : 'Deterministic isolation',
+    },
+    {
+      num: 4,
+      title: lang === 'ar' ? 'المعاينة الحية' : 'Live Preview',
+      sub: lang === 'ar' ? 'توليد المخرجات الآمنة' : 'Formatting responses',
+    },
+  ];
+
+  return (
+    <div
+      data-testid="live-execution-stepper"
+      className="rounded-2xl border border-indigo-500/25 bg-white/80 dark:bg-[#11131a]/90 backdrop-blur-md p-4 text-xs shadow-xl space-y-3.5 transition-all animate-in fade-in duration-300"
+    >
+      <div className="flex items-center justify-between gap-2 border-b border-zinc-200/60 dark:border-white/[.07] pb-2.5">
+        <div className="flex items-center gap-2 font-semibold text-zinc-900 dark:text-zinc-100">
+          <span className="live-pulse-dot shrink-0" />
+          <span className="text-sm">
+            {lang === 'ar'
+              ? 'الوكيل ينفّذ المهمة بتوجيه تكيفي...'
+              : 'Agent actively executing task...'}
+          </span>
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="px-2 py-0.5 rounded-full bg-indigo-500/10 text-indigo-500 dark:text-indigo-400 font-mono text-[11px] font-bold">
+            {elapsed.toFixed(1)}s
+          </span>
+          <button
+            type="button"
+            onClick={onStop}
+            aria-label={lang === 'ar' ? 'إيقاف التنفيذ' : 'Stop execution'}
+            className="px-2 py-0.5 rounded-lg border border-rose-500/30 text-rose-600 dark:text-rose-400 text-[10px] hover:bg-rose-500/10 transition"
+          >
+            {lang === 'ar' ? 'إيقاف' : 'Stop'}
+          </button>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+        {steps.map((st) => {
+          const isDone = activeStep > st.num;
+          const isCurrent = activeStep === st.num;
+          return (
+            <div
+              key={st.num}
+              className={`rounded-xl p-2.5 transition border ${
+                isCurrent
+                  ? 'bg-indigo-500/10 border-indigo-500/40 text-indigo-600 dark:text-indigo-300 shadow-sm'
+                  : isDone
+                  ? 'bg-emerald-500/[.07] border-emerald-500/25 text-emerald-700 dark:text-emerald-300'
+                  : 'bg-zinc-50 dark:bg-white/[.02] border-zinc-200/50 dark:border-white/[.05] text-zinc-400 dark:text-zinc-500'
+              }`}
+            >
+              <div className="flex items-center gap-1.5 mb-1 font-semibold text-[11px]">
+                {isDone ? (
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                ) : isCurrent ? (
+                  <Loader2 className="w-3.5 h-3.5 text-indigo-500 animate-spin shrink-0" />
+                ) : (
+                  <span className="w-3.5 h-3.5 rounded-full border border-current grid place-items-center text-[9px] shrink-0">
+                    {st.num}
+                  </span>
+                )}
+                <span className="truncate">{st.title}</span>
+              </div>
+              <p className="text-[10px] text-zinc-500 dark:text-zinc-400 truncate">{st.sub}</p>
+            </div>
+          );
+        })}
+      </div>
+      <div className="flex items-center gap-2 pt-1 text-[11px] text-zinc-500 dark:text-zinc-400">
+        <Loader2 className="w-3 h-3 text-indigo-500 animate-spin shrink-0" />
+        <span className="truncate">
+          {lang === 'ar'
+            ? 'جاري فحص السياق وتطبيق درع الأمان وتشغيل الأدوات المعزولة...'
+            : 'Evaluating context, applying security shield, and streaming live preview...'}
+        </span>
+      </div>
+    </div>
+  );
+}
+
 export default function AgentChatPanel({
   lang,
   mode,
@@ -258,6 +379,7 @@ export default function AgentChatPanel({
   workspaceOpen,
   onToggleWorkspace,
   onFocusFileInStudio,
+  onSelectNav,
   repoName,
   branchName,
 }: AgentChatPanelProps) {
@@ -370,7 +492,7 @@ export default function AgentChatPanel({
   };
 
   const launcher = messages.length === 0;
-  const quickActionIcons = [Globe2, SearchCheck, FileText, ScanSearch];
+  const quickActionIcons = [Layers, SearchCheck, Globe2, Workflow];
   const shortcutSlugs = ['google_drive', 'gmail', 'github', 'notion'];
   const connectorLabels: Record<string, string> = {
     google_drive: 'Drive',
@@ -572,17 +694,29 @@ export default function AgentChatPanel({
                     key={chip.label}
                     type="button"
                     data-testid="quick-action-card"
-                    onClick={() => onSendPrompt(chip.prompt)}
-                    className="launcher-action-card group min-h-32 rounded-2xl border border-zinc-200/80 bg-white/70 p-4 text-start shadow-[0_14px_40px_-30px_rgba(24,24,27,.45)] backdrop-blur transition hover:-translate-y-0.5 hover:border-rose-400/40 hover:shadow-[0_18px_46px_-28px_rgba(225,29,72,.55)] dark:border-white/[.09] dark:bg-white/[.035]"
+                    onClick={() => {
+                      if (idx === 0 && onSelectNav) {
+                        onSelectNav('research');
+                      } else {
+                        onSendPrompt(chip.prompt);
+                      }
+                    }}
+                    className="launcher-action-card glass-card group min-h-32 rounded-2xl p-4 text-start shadow-[0_14px_40px_-30px_rgba(24,24,27,.45)] backdrop-blur transition hover:-translate-y-1 hover:border-indigo-400/40 hover:shadow-[0_18px_46px_-28px_rgba(99,102,241,.35)] dark:border-white/[.09] dark:bg-white/[.035]"
                   >
-                    <span className="mb-5 grid h-9 w-9 place-items-center rounded-xl border border-zinc-200 bg-zinc-50 text-zinc-600 transition group-hover:border-rose-400/25 group-hover:bg-rose-500/10 group-hover:text-rose-500 dark:border-white/10 dark:bg-white/[.04] dark:text-zinc-300">
+                    <span className="mb-4 grid h-9 w-9 place-items-center rounded-xl border border-zinc-200 bg-zinc-50 text-zinc-600 transition group-hover:border-indigo-400/25 group-hover:bg-indigo-500/10 group-hover:text-indigo-500 dark:border-white/10 dark:bg-white/[.04] dark:text-zinc-300">
                       <Icon className="h-4 w-4" aria-hidden="true" />
                     </span>
                     <span className="block text-sm font-semibold text-zinc-900 dark:text-zinc-100">
                       {chip.label}
                     </span>
-                    <span className="mt-1.5 block text-[11px] leading-5 text-zinc-500 dark:text-zinc-500">
-                      {lang === 'ar' ? 'ابدأ الآن وسنرتّب الخطوات معاً' : 'Start now and we will shape the steps together'}
+                    <span className="mt-1.5 block text-[11px] leading-5 text-zinc-500 dark:text-zinc-400">
+                      {idx === 0
+                        ? (lang === 'ar' ? 'مقارنة وتحليل مصفوفة شاملة لـ 5 شركات بضغطة واحدة' : 'Compare 5 entities into a unified matrix with 1 click')
+                        : idx === 1
+                        ? (lang === 'ar' ? 'فحص جودة وأمان وهيكلية المشروع وتحديد الأولويات' : 'Inspect architecture, security, and next steps')
+                        : idx === 2
+                        ? (lang === 'ar' ? 'بناء واجهة تفاعلية كاملة مع تشغيل المعاينة الحية' : 'Build interactive UI and boot live preview')
+                        : (lang === 'ar' ? 'جدولة مهام ذكية وتنسيق مهارات الموصلات' : 'Schedule tasks and connect skills')}
                     </span>
                   </button>
                 );
@@ -824,14 +958,7 @@ export default function AgentChatPanel({
             })}
 
             {isRunning && (
-              <div className="rounded-2xl border border-indigo-500/30 bg-white dark:bg-[#12151e] p-4 flex items-center gap-3 text-sm">
-                <Loader2 className="w-4 h-4 text-indigo-500 animate-spin" />
-                <span className="text-zinc-600 dark:text-zinc-300">
-                  {lang === 'ar'
-                    ? 'الوكيل يفكر وينفذ الأدوات ويحدّث المعاينة الحية...'
-                    : 'Agent is reasoning, running tools, and updating Live Preview...'}
-                </span>
-              </div>
+              <LiveExecutionStepper lang={lang} onStop={onStop} />
             )}
 
             <div ref={bottomRef} />

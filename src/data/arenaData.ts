@@ -521,24 +521,24 @@ export const UI_STRINGS = {
     tabTerminal: 'الطرفية',
     starterChips: [
       {
+        label: 'البحث الواسع المتوازي',
+        prompt:
+          'أريد إجراء بحث واسع متوازي لمقارنة عدة كيانات أو منتجات في وقت واحد وتوليد مصفوفة مقارنة شاملة ومفصلة.',
+      },
+      {
+        label: 'تحليل وبحث مشروع',
+        prompt:
+          'أجرِ بحثاً معمقاً ومنظماً (research and analyze) عن المشروع الذي سأحدده، ثم قدّم خلاصة تحليلية مع أهم النتائج والأسئلة المفتوحة والمصادر.',
+      },
+      {
         label: 'بناء موقع متكامل',
         prompt:
           'ابنِ لي موقعاً احترافياً متكاملاً باللغة العربية، سريعاً ومتجاوباً مع الهاتف، وابدأ بسؤالي عن اسم المشروع والجمهور والهدف قبل التنفيذ.',
       },
       {
-        label: 'تلخيص وبحث موضوع',
+        label: 'أتمتة وصياغة عمل',
         prompt:
-          'أجرِ بحثاً معمقاً ومنظماً عن الموضوع الذي سأحدده، ثم قدّم خلاصة سهلة مع أهم النتائج والأسئلة المفتوحة والمصادر.',
-      },
-      {
-        label: 'إعداد مسودة عمل',
-        prompt:
-          'ساعدني في إعداد مسودة عمل احترافية. اسألني أولاً إن كانت بريداً أو مستنداً أو عرضاً، ومن هو الجمهور والنتيجة المطلوبة.',
-      },
-      {
-        label: 'مراجعة مشروع',
-        prompt:
-          'راجع مشروعي الحالي من منظور الجودة والأمان وتجربة المستخدم، ثم أعطني أولويات واضحة وخطة تحسين قابلة للتنفيذ.',
+          'ساعدني في إعداد مسودة عمل احترافية وأتمتة المهام المطلوبة، مع تحديد خطوات التنفيذ الواضحة والأدوات المناسبة.',
       },
     ],
   },
@@ -567,9 +567,9 @@ export const UI_STRINGS = {
     tabTerminal: 'Terminal',
     starterChips: [
       {
-        label: 'Build a complete website',
+        label: 'Wide Parallel Research',
         prompt:
-          'Build me a polished, responsive website. Start by asking for the project name, audience, and desired outcome before you implement it.',
+          'Run wide parallel research to analyze and compare multiple entities simultaneously into a unified comparison matrix.',
       },
       {
         label: 'Research and summarize',
@@ -577,14 +577,14 @@ export const UI_STRINGS = {
           'Run structured, in-depth research on a topic I provide, then return an accessible brief with key findings, open questions, and sources.',
       },
       {
-        label: 'Prepare a work draft',
+        label: 'Build a complete website',
         prompt:
-          'Help me prepare a professional work draft. First ask whether it is an email, document, or presentation, who it is for, and what outcome I need.',
+          'Build me a polished, responsive website. Start by asking for the project name, audience, and desired outcome before you implement it.',
       },
       {
-        label: 'Review a project',
+        label: 'Automate tasks & workflows',
         prompt:
-          'Review my current project for quality, security, and user experience, then give me clear priorities and an actionable improvement plan.',
+          'Help me automate scheduled workflows and draft professional action plans with clear execution steps.',
       },
     ],
   },

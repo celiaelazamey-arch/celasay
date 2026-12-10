@@ -148,6 +148,78 @@ describe('Celasay Workspace UI (Manus-grade Dark Mode + RTL First)', () => {
       expect(screen.getByText('54% (≥ 40% Gate 3)')).toBeDefined();
       expect(screen.getByText('+65% (≥ 30% Gate 3)')).toBeDefined();
     });
+
+    it('renders the interactive 4-step live execution stepper when isRunning is true', () => {
+      render(
+        <AgentChatPanel
+          lang="ar"
+          mode="agent"
+          onChangeMode={vi.fn()}
+          selectedModelId="auto"
+          onChangeModel={vi.fn()}
+          messages={[
+            {
+              id: '1',
+              role: 'user',
+              content: 'hello',
+              timestamp: new Date().toISOString(),
+            },
+          ]}
+          isRunning={true}
+          onStop={vi.fn()}
+          onNewSession={vi.fn()}
+          connectors={[]}
+          onOpenConnectors={vi.fn()}
+          onSendPrompt={vi.fn()}
+          onVoteBattle={vi.fn()}
+          workspaceOpen={false}
+          onToggleWorkspace={vi.fn()}
+          onFocusFileInStudio={vi.fn()}
+          repoName="celasay"
+          branchName="main"
+        />
+      );
+
+      const stepper = screen.getByTestId('live-execution-stepper');
+      expect(stepper).toBeDefined();
+      expect(screen.getByText('فهم النوايا والحراس')).toBeDefined();
+      expect(screen.getByText('التوجيه الذكي (وفر 54%)')).toBeDefined();
+      expect(screen.getByText('التنفيذ المعزول')).toBeDefined();
+      expect(screen.getByText('المعاينة الحية')).toBeDefined();
+    });
+
+    it('navigates directly to wide research view when the first quick card is clicked', () => {
+      const onSelectNav = vi.fn();
+
+      render(
+        <AgentChatPanel
+          lang="ar"
+          mode="agent"
+          onChangeMode={vi.fn()}
+          selectedModelId="auto"
+          onChangeModel={vi.fn()}
+          messages={[]}
+          isRunning={false}
+          onStop={vi.fn()}
+          onNewSession={vi.fn()}
+          connectors={[]}
+          onOpenConnectors={vi.fn()}
+          onSendPrompt={vi.fn()}
+          onVoteBattle={vi.fn()}
+          workspaceOpen={false}
+          onToggleWorkspace={vi.fn()}
+          onFocusFileInStudio={vi.fn()}
+          onSelectNav={onSelectNav}
+          repoName="celasay"
+          branchName="main"
+        />
+      );
+
+      const cards = screen.getAllByTestId('quick-action-card');
+      expect(cards.length).toBe(4);
+      fireEvent.click(cards[0]);
+      expect(onSelectNav).toHaveBeenCalledWith('research');
+    });
   });
 
   describe('WideResearchView', () => {
