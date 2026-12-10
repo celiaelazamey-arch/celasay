@@ -154,7 +154,7 @@
   },
   "proves": [
     "the built-in engine keeps its output contract: 3 files, valid languages, doctype, RTL, no external assets",
-    "every simulated reply still declares itself (⚠️ + honesty phrase)",
+    "every simulated reply still declares itself with a concise honesty phrase",
     "the model-output sanitiser still rejects traversal paths, duplicates, invalid JSON files and flags external assets"
   ],
   "doesNotProve": [

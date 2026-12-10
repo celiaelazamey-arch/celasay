@@ -533,7 +533,9 @@ describe('agentEngine prompt isolation, output verifier, and byte caps', () => {
     ] as const) {
       const demo = runBuiltinAgent(prompt, lang, 'agent', 'auto', ['google_drive']);
       expect(demo.simulated).toBe(true);
-      expect(demo.content).toMatch(/built-in demo engine|illustrative UI|المحرك التجريبي|واجهة توضيحية/i);
+      expect(demo.content).toMatch(
+        /built-in demo engine|sample data|illustrative UI|المحرك التجريبي|بيانات تجريبية|واجهة توضيحية/i
+      );
     }
   });
 
@@ -709,6 +711,9 @@ describe('POST /api/agent route coverage & guardrails', () => {
 
   it('streams SSE with private, no-store header across direct, fallback, timeout skip, agent, and builtin modes', async () => {
     vi.stubEnv('OPENAI_API_KEY', 'srv-openai');
+    // Keep this transport-path test deterministic even when CI injects all live provider secrets.
+    vi.stubEnv('GEMINI_API_KEY', '');
+    vi.stubEnv('OPENROUTER_API_KEY', '');
     mockAuthedUser();
     const encoder = new TextEncoder();
 

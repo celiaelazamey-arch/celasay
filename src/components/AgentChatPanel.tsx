@@ -52,9 +52,14 @@ interface AgentChatPanelProps {
   onStop: () => void;
   onOpenMobileMenu?: () => void;
   onOpenCommandPalette?: () => void;
+  onNewSession: () => void;
   connectors: ConnectorApp[];
   onOpenConnectors: () => void;
-  onSendPrompt: (prompt: string, attachedFiles?: { name: string; content: string }[]) => void;
+  onSendPrompt: (
+    prompt: string,
+    attachedFiles?: { name: string; content: string }[],
+    preferAlternativeProvider?: boolean
+  ) => void;
   onVoteBattle: (messageId: string, vote: 'A' | 'B' | 'tie') => void;
   workspaceOpen: boolean;
   onToggleWorkspace: () => void;
@@ -243,6 +248,7 @@ export default function AgentChatPanel({
   onStop,
   onOpenMobileMenu,
   onOpenCommandPalette,
+  onNewSession,
   connectors,
   onOpenConnectors,
   onSendPrompt,
@@ -268,7 +274,7 @@ export default function AgentChatPanel({
   // earlier messages must never be hijacked by streaming chunks.
   useEffect(() => {
     if (stickToBottomRef.current) {
-      bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+      bottomRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'end' });
     }
   }, [messages, isRunning]);
 
@@ -363,6 +369,12 @@ export default function AgentChatPanel({
   const launcher = messages.length === 0;
   const quickActionIcons = [Globe2, SearchCheck, FileText, ScanSearch];
   const shortcutSlugs = ['google_drive', 'gmail', 'github', 'notion'];
+  const connectorLabels: Record<string, string> = {
+    google_drive: 'Drive',
+    gmail: 'Gmail',
+    github: 'GitHub',
+    notion: 'Notion',
+  };
   const shortcutConnectors = shortcutSlugs
     .map((slug) => connectors.find((connector) => connector.slug === slug))
     .filter((connector): connector is ConnectorApp => Boolean(connector));
@@ -405,21 +417,27 @@ export default function AgentChatPanel({
               <Menu className="w-4 h-4" />
             </button>
           )}
-          {launcher ? (
-            <span className="inline-flex items-center gap-2 rounded-full border border-rose-500/15 bg-rose-500/[.07] px-3 py-1.5 text-[11px] font-semibold text-rose-700 dark:text-rose-200">
-              <span className="h-1.5 w-1.5 rounded-full bg-rose-500 shadow-[0_0_12px_rgba(244,63,94,.65)]" />
-              {lang === 'ar' ? 'مساحة خاصة · جاهزة للعمل' : 'Private workspace · Ready'}
-            </span>
-          ) : (
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-zinc-100 dark:bg-zinc-800/90 text-xs font-medium">
-              <GitBranch className="w-3.5 h-3.5 text-emerald-500" />
-              <span className="truncate font-mono">{repoName}</span>
-              <span className="text-zinc-400">·</span>
-              <span className="text-indigo-500 dark:text-indigo-400 font-mono truncate max-w-[140px]">
-                {branchName}
-              </span>
-            </span>
-          )}
+          <span className="inline-flex min-w-0 items-center gap-1.5 px-2.5 py-1 rounded-lg bg-zinc-100 dark:bg-zinc-800/90 text-xs font-medium">
+            <GitBranch className="w-3.5 h-3.5 shrink-0 text-emerald-500" />
+            <span className="truncate font-mono">{repoName}</span>
+            {!launcher && (
+              <>
+                <span className="text-zinc-400">·</span>
+                <span className="text-indigo-500 dark:text-indigo-400 font-mono truncate max-w-[140px]">
+                  {branchName}
+                </span>
+              </>
+            )}
+          </span>
+          <button
+            type="button"
+            data-testid="header-new-task"
+            onClick={onNewSession}
+            title={lang === 'ar' ? 'العودة إلى شاشة الترحيب وبدء مهمة جديدة' : 'Return home and start a new task'}
+            className="shrink-0 rounded-xl border border-rose-500/20 bg-rose-500/[.07] px-2.5 py-1.5 text-[11px] font-semibold text-rose-700 transition hover:bg-rose-500/15 dark:text-rose-200"
+          >
+            {lang === 'ar' ? 'الرئيسية / مهمة جديدة' : 'Home / New task'}
+          </button>
         </div>
 
         <div className="flex items-center gap-2">
@@ -502,7 +520,7 @@ export default function AgentChatPanel({
           </div>
         ) : (
           <div className="max-w-3xl mx-auto space-y-6">
-            {messages.map((msg) => {
+            {messages.map((msg, messageIndex) => {
               if (msg.role === 'user') {
                 return (
                   <div key={msg.id} className="flex justify-end">
@@ -526,6 +544,9 @@ export default function AgentChatPanel({
               }
 
               const showThinking = !!openThinkingIds[msg.id];
+              const retryPrompt = [...messages.slice(0, messageIndex)]
+                .reverse()
+                .find((candidate) => candidate.role === 'user')?.content;
 
               return (
                 <div
@@ -541,13 +562,14 @@ export default function AgentChatPanel({
                       <span className="text-xs font-bold text-zinc-900 dark:text-zinc-100">
                         {msg.modelLabel || 'Celasay Agent'}
                       </span>
+                      {/* وسم صدق صريح: رد من المحرك التجريبي المدمج، بصياغة واجهة مختصرة أدناه. */}
                       {msg.simulated === true ? (
                         <span
                           className="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400 font-semibold whitespace-nowrap"
                           title={
                             lang === 'ar'
-                              ? 'رد من المحرك التجريبي المدمج — استدعاءات الأدوات محاكاة ولم تُنفَّذ اتصالات فعلية'
-                              : 'Reply from the built-in demo engine — tool calls are simulated, no real calls were made'
+                              ? 'معاينة آمنة من المحرك التجريبي'
+                              : 'Safe preview from the demo engine'
                           }
                         >
                           {lang === 'ar' ? 'محاكاة' : 'Demo'}
@@ -619,6 +641,28 @@ export default function AgentChatPanel({
                   {/* Main Markdown Answer */}
                   <FormattedMarkdown text={msg.content} />
 
+                  {msg.liveFallback && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-500/25 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-700 dark:text-amber-300">
+                      <span>
+                        {lang === 'ar'
+                          ? 'تعذّر الاتصال الآن، لذا نعرض معاينة آمنة.'
+                          : 'Connection is unavailable right now, so this is a safe preview.'}
+                      </span>
+                      {retryPrompt && (
+                        <button
+                          type="button"
+                          onClick={() => onSendPrompt(retryPrompt, undefined, true)}
+                          disabled={isRunning}
+                          className="rounded-lg border border-amber-500/30 bg-white/70 px-2.5 py-1 font-semibold text-amber-800 transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-50 dark:bg-black/20 dark:text-amber-200"
+                        >
+                          {lang === 'ar'
+                            ? 'إعادة المحاولة بمزوّد آخر'
+                            : 'Retry with another provider'}
+                        </button>
+                      )}
+                    </div>
+                  )}
+
                   {/* Battle Side-by-Side Comparison */}
                   {msg.council && <CouncilPanel council={msg.council} lang={lang} />}
 
@@ -627,8 +671,8 @@ export default function AgentChatPanel({
                       {msg.simulated !== false && (
                         <div className="text-[11px] text-amber-600 dark:text-amber-400 bg-amber-500/10 border border-amber-500/25 rounded-xl px-3 py-2">
                           {lang === 'ar'
-                            ? 'وضع تجريبي: المرشحان مولّدان من قوالب المحرك المدمج — ليسا استدعاءات فعلية لنماذج، والأسماء التي تظهر بعد التصويت رمزية.'
-                            : 'Demo mode: both candidates are generated from built-in templates — not live model calls, and revealed names are illustrative.'}
+                            ? 'معاينة تجريبية للمقارنة؛ لم تُنفَّذ اتصالات فعلية.'
+                            : 'Comparison preview; no live model calls were made.'}
                         </div>
                       )}
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -808,10 +852,15 @@ export default function AgentChatPanel({
                     onClick={onOpenConnectors}
                     aria-label={`${connector.name} — ${lang === 'ar' ? 'فتح مركز الربط' : 'open connection center'}`}
                     title={`${connector.name} · ${connector.connected ? (lang === 'ar' ? 'متصل' : 'connected') : (lang === 'ar' ? 'إعداد الربط' : 'set up connection')}`}
-                    className="relative grid h-8 min-w-8 place-items-center rounded-xl border border-zinc-200 px-1.5 text-[9px] font-black tracking-tight text-zinc-600 hover:border-rose-400/30 hover:bg-rose-500/10 hover:text-rose-600 dark:border-white/10 dark:text-zinc-300"
+                    className="relative inline-flex h-8 items-center gap-1 rounded-xl border border-zinc-200 px-2 text-[10px] font-semibold text-zinc-600 hover:border-rose-400/30 hover:bg-rose-500/10 hover:text-rose-600 dark:border-white/10 dark:text-zinc-300"
                   >
-                    {connector.shortCode}
-                    <span className={`absolute -end-0.5 -top-0.5 h-2 w-2 rounded-full border-2 border-white dark:border-[#111318] ${connector.connected ? 'bg-emerald-500' : 'bg-zinc-400 dark:bg-zinc-600'}`} />
+                    {connectorLabels[connector.slug] || connector.name}
+                    {connector.connected && (
+                      <span
+                        aria-label={lang === 'ar' ? 'متصل' : 'connected'}
+                        className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500"
+                      />
+                    )}
                   </button>
                 ))}
               </div>

@@ -465,19 +465,22 @@ describe('page.tsx — one agent turn over SSE', () => {
     });
   });
 
-  it('prepends a fallback notice when the reply came from the demo engine', async () => {
+  it('marks a demo fallback without putting a raw error code in the message', async () => {
     await sendAFrame([
       'event: done\ndata: {"content":"demo reply","updatedFiles":[],"fallbackReason":"upstream-timeout","terminalOutput":[]}\n\n',
     ]);
 
     await waitFor(() => {
-      const messages = (childProps.chat!.messages as { role: string; content: string }[]) || [];
+      const messages =
+        (childProps.chat!.messages as {
+          role: string;
+          content: string;
+          liveFallback?: boolean;
+        }[]) || [];
       const assistant = messages.filter((m) => m.role === 'assistant').at(-1);
-      // Default language is Arabic, so assert on the reason code plus the
-      // banner marker rather than an English phrase that is not emitted here.
-      expect(assistant?.content).toContain('upstream-timeout');
-      expect(assistant?.content).toContain('⚠️');
-      expect(assistant?.content).toContain('demo reply');
+      expect(assistant?.content).toBe('demo reply');
+      expect(assistant?.content).not.toContain('upstream-timeout');
+      expect(assistant?.liveFallback).toBe(true);
     });
   });
 

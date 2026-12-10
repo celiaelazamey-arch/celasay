@@ -27,6 +27,7 @@ function renderLauncher(
         messages={[]}
         isRunning={false}
         onStop={vi.fn()}
+        onNewSession={vi.fn()}
         onSendPrompt={onSendPrompt}
         onVoteBattle={vi.fn()}
         connectors={INITIAL_CONNECTORS}
@@ -127,6 +128,23 @@ describe('beginner launcher', () => {
     expect(onOpenConnectors).toHaveBeenCalledOnce();
   });
 
+  it('shows clear connector names and a green connected indicator only when connected', () => {
+    renderLauncher();
+
+    for (const label of ['Drive', 'Gmail', 'GitHub', 'Notion']) {
+      expect(screen.getByText(label)).toBeTruthy();
+    }
+    expect(screen.getAllByLabelText('connected')).toHaveLength(1);
+  });
+
+  it('returns to a fresh welcome task from the project header', () => {
+    const onNewSession = vi.fn();
+    renderLauncher('ar', { onNewSession });
+
+    fireEvent.click(screen.getByRole('button', { name: 'الرئيسية / مهمة جديدة' }));
+    expect(onNewSession).toHaveBeenCalledOnce();
+  });
+
   it('uses human-language mode names and exposes concise mode help', () => {
     const { onChangeMode } = renderLauncher();
     const mode = screen.getByRole('combobox', { name: 'Choose working mode' });
@@ -146,6 +164,31 @@ describe('beginner launcher', () => {
     expect(screen.getByRole('textbox', { name: 'صف المهمة التي تريد إنجازها' })).toBeTruthy();
     expect((screen.getByRole('button', { name: 'إرسال المهمة' }) as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByRole('button', { name: 'إظهار الملفات والمعاينة والأدوات المتقدمة' })).toBeTruthy();
+  });
+
+  it('shows a concise fallback notice and retries without exposing a raw error code', () => {
+    const messages: React.ComponentProps<typeof AgentChatPanel>['messages'] = [
+      {
+        id: 'user-1',
+        role: 'user',
+        content: 'Build a dashboard',
+        timestamp: '2026-12-09T00:00:00.000Z',
+      },
+      {
+        id: 'assistant-1',
+        role: 'assistant',
+        content: 'Here is a safe preview.',
+        timestamp: '2026-12-09T00:00:01.000Z',
+        simulated: true,
+        liveFallback: true,
+      },
+    ];
+    const { onSendPrompt, container } = renderLauncher('ar', { messages });
+
+    expect(screen.getByText('تعذّر الاتصال الآن، لذا نعرض معاينة آمنة.')).toBeTruthy();
+    expect(container.textContent).not.toContain('upstream-http');
+    fireEvent.click(screen.getByRole('button', { name: 'إعادة المحاولة بمزوّد آخر' }));
+    expect(onSendPrompt).toHaveBeenCalledWith('Build a dashboard', undefined, true);
   });
 });
 

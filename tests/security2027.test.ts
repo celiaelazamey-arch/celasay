@@ -7,10 +7,13 @@ import { assertPublicHttpsBaseUrl } from '@/lib/ssrfGuard';
 import {
   normalizeModelId,
   resolveBattlePair,
+  resolveModelCandidatesForRequest,
   resolveModelForRequest,
   serverKeyForProvider,
 } from '@/lib/models';
 import {
+  isRetryableAutoProviderError,
+  runAgentLoop,
   runExternalLLM,
   safeParseModelOutput,
   streamExternalLLM,
@@ -172,6 +175,35 @@ describe('2027 model catalog & key isolation', () => {
     });
   });
 
+  it('builds an isolated OpenAI → Gemini → OpenRouter chain only for exact Auto mode', () => {
+    vi.stubEnv('OPENAI_API_KEY', 'srv-openai');
+    vi.stubEnv('GEMINI_API_KEY', 'srv-gemini');
+    vi.stubEnv('OPENROUTER_API_KEY', 'srv-openrouter');
+    const auto = {
+      provider: 'auto',
+      apiKey: 'user-openai',
+      baseUrl: '',
+      customModel: '',
+    } as const;
+
+    const targets = resolveModelCandidatesForRequest('auto', auto);
+    expect(targets.map((target) => target.provider)).toEqual(['openai', 'gemini', 'openrouter']);
+    expect(targets.map((target) => target.apiKey)).toEqual([
+      'user-openai',
+      'srv-gemini',
+      'srv-openrouter',
+    ]);
+    expect(
+      resolveModelCandidatesForRequest('auto', auto, ['gemini', 'openrouter', 'openai']).map(
+        (target) => target.provider
+      )
+    ).toEqual(['gemini', 'openrouter', 'openai']);
+    expect(resolveModelCandidatesForRequest('gpt-6-luna', auto)).toHaveLength(1);
+    expect(
+      resolveModelCandidatesForRequest('auto', { ...auto, provider: 'openai' })
+    ).toHaveLength(1);
+  });
+
   it('refuses to send a Gemini key to an OpenAI-only endpoint', () => {
     vi.stubEnv('GEMINI_API_KEY', 'srv-gemini-only');
     vi.stubEnv('OPENAI_API_KEY', '');
@@ -294,12 +326,109 @@ describe('External LLM transport security & robustness', () => {
     const secondBody = JSON.parse(String((retryFetch.mock.calls[1][1] as RequestInit).body));
     expect(firstBody.response_format).toEqual({ type: 'json_object' });
     expect(secondBody.response_format).toBeUndefined();
+    expect(firstBody.reasoning_effort).toBe('none');
+    expect(firstBody.temperature).toBe(0.4);
+    expect(secondBody.reasoning_effort).toBeUndefined();
+    expect(secondBody.temperature).toBeUndefined();
     for (const payload of [firstBody, secondBody]) {
-      expect(payload.reasoning_effort).toBe('none');
-      expect(payload.temperature).toBe(0.4);
       expect(payload.max_completion_tokens).toBeGreaterThan(0);
       expect(payload.max_tokens).toBeUndefined();
     }
+  });
+
+  it('fails over silently across configured Auto providers on HTTP 400', async () => {
+    vi.stubEnv('OPENAI_API_KEY', 'srv-openai');
+    vi.stubEnv('GEMINI_API_KEY', 'srv-gemini');
+    vi.stubEnv('OPENROUTER_API_KEY', 'srv-openrouter');
+    const fetchMock = vi
+      .fn()
+      // OpenAI gets its existing compatibility retry without response_format.
+      .mockResolvedValueOnce(new Response('unsupported', { status: 400 }))
+      .mockResolvedValueOnce(new Response('model unavailable', { status: 400 }))
+      .mockResolvedValueOnce(
+        Response.json({
+          choices: [
+            {
+              message: {
+                content: JSON.stringify({ content: 'Gemini recovered', files: [], suggestions: [] }),
+              },
+            },
+          ],
+        })
+      );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const result = await runExternalLLM(
+      'recover this',
+      'en',
+      'direct',
+      { provider: 'auto', apiKey: '', baseUrl: '', customModel: '' },
+      [],
+      { modelId: 'auto' }
+    );
+
+    expect(result?.content).toBe('Gemini recovered');
+    expect(result?.modelLabel).toBe('gemini-3.6-flash (Gemini)');
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    const urls = fetchMock.mock.calls.map((call) => String(call[0]));
+    expect(urls).toEqual([
+      'https://api.openai.com/v1/chat/completions',
+      'https://api.openai.com/v1/chat/completions',
+      'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions',
+    ]);
+    expect((fetchMock.mock.calls[2][1] as RequestInit).headers).toMatchObject({
+      Authorization: 'Bearer srv-gemini',
+    });
+  });
+
+  it('keeps provider failover active inside the agent tool loop', async () => {
+    vi.stubEnv('OPENAI_API_KEY', 'srv-openai');
+    vi.stubEnv('GEMINI_API_KEY', 'srv-gemini');
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response('not available', { status: 404 }))
+      .mockResolvedValueOnce(
+        Response.json({
+          choices: [
+            {
+              message: {
+                content: JSON.stringify({
+                  action: 'final',
+                  content: 'Agent recovered',
+                  files: [],
+                  suggestions: [],
+                }),
+              },
+            },
+          ],
+        })
+      );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const result = await runAgentLoop(
+      'review the project',
+      'en',
+      { provider: 'auto', apiKey: '', baseUrl: '', customModel: '' },
+      [],
+      { modelId: 'auto' }
+    );
+
+    expect(result?.content).toBe('Agent recovered');
+    expect(result?.modelLabel).toBe('gemini-3.6-flash (Gemini)');
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('classifies only recoverable upstream failures for Auto failover', () => {
+    for (const status of [400, 404, 429, 500, 503]) {
+      expect(
+        isRetryableAutoProviderError(new Error(`LLM API returned HTTP ${status}`)),
+        String(status)
+      ).toBe(true);
+    }
+    expect(isRetryableAutoProviderError(new TypeError('fetch failed'))).toBe(true);
+    expect(isRetryableAutoProviderError(new Error('LLM API returned HTTP 401'))).toBe(false);
+    expect(isRetryableAutoProviderError(new Error('Custom baseUrl must use HTTPS'))).toBe(false);
+    expect(isRetryableAutoProviderError(new Error('aborted'))).toBe(false);
   });
 
   it('streams real upstream SSE deltas and stops when aborted', async () => {
@@ -329,6 +458,39 @@ describe('External LLM transport security & robustness', () => {
     expect(out?.content).toBe('مرحبا بك');
     expect(out?.simulated).toBe(false);
     expect((fetchMock.mock.calls[0][1] as RequestInit).redirect).toBe('error');
+  });
+
+  it('restarts an Auto stream on Gemini when OpenAI rejects before the first token', async () => {
+    vi.stubEnv('OPENAI_API_KEY', 'srv-openai');
+    vi.stubEnv('GEMINI_API_KEY', 'srv-gemini');
+    const encoder = new TextEncoder();
+    const geminiStream = new ReadableStream({
+      start(controller) {
+        controller.enqueue(encoder.encode('data: {"choices":[{"delta":{"content":"recovered"}}]}\n\n'));
+        controller.enqueue(encoder.encode('data: [DONE]\n\n'));
+        controller.close();
+      },
+    });
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response('missing model', { status: 404 }))
+      .mockResolvedValueOnce(new Response(geminiStream, { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+    const deltas: string[] = [];
+
+    const out = await streamExternalLLM(
+      'hello',
+      'en',
+      { provider: 'auto', apiKey: '', baseUrl: '', customModel: '' },
+      [],
+      (delta) => deltas.push(delta),
+      { modelId: 'auto' }
+    );
+
+    expect(deltas).toEqual(['recovered']);
+    expect(out?.content).toBe('recovered');
+    expect(out?.modelLabel).toBe('gemini-3.6-flash (Gemini)');
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 });
 

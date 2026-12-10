@@ -544,23 +544,10 @@ export default function ArenaAgentApp() {
     abortControllersRef.current.get(sessionId)?.abort();
   };
 
-  const withFallbackNotice = (
-    content: string,
-    fallbackReason: unknown,
-    language: Language
-  ): string => {
-    if (typeof fallbackReason !== 'string' || !fallbackReason) return content;
-    if (fallbackReason === 'no-api-key-configured') return content;
-    const banner =
-      language === 'ar'
-        ? `> ⚠️ **لم يكتمل اتصال النموذج الحقيقي** (\`${fallbackReason}\`) — الرد أدناه من المحرك التجريبي (محاكاة).\n\n`
-        : `> ⚠️ **Live model call did not complete** (\`${fallbackReason}\`) — the reply below is from the built-in demo engine.\n\n`;
-    return content.startsWith('> ⚠️') ? content : banner + content;
-  };
-
   const handleSendPrompt = async (
     prompt: string,
-    attachedFiles?: { name: string; content: string }[]
+    attachedFiles?: { name: string; content: string }[],
+    preferAlternativeProvider = false
   ) => {
     if (!activeSession) return;
     const sessionId = activeSession.id;
@@ -590,7 +577,19 @@ export default function ArenaAgentApp() {
     setRunningSessionIds((prev) => [...prev, sessionId]);
     const controller = new AbortController();
     abortControllersRef.current.set(sessionId, controller);
-    const priorHistory = activeSession.messages.slice(-16).map((m) => ({
+    let historyMessages = activeSession.messages;
+    if (
+      preferAlternativeProvider &&
+      historyMessages.at(-1)?.role === 'assistant' &&
+      historyMessages.at(-1)?.liveFallback &&
+      historyMessages.at(-2)?.role === 'user' &&
+      historyMessages.at(-2)?.content === prompt
+    ) {
+      // Do not feed the built-in preview (or a duplicate copy of this prompt)
+      // into the live provider selected by the explicit retry action.
+      historyMessages = historyMessages.slice(0, -2);
+    }
+    const priorHistory = historyMessages.slice(-16).map((m) => ({
       role: m.role,
       content: m.content,
     }));
@@ -614,6 +613,7 @@ export default function ArenaAgentApp() {
           files: mergeAttachments(activeSession.files, attachedFiles),
           apiSettings,
           stream: shouldStream,
+          ...(preferAlternativeProvider ? { preferAlternativeProvider: true } : {}),
           // السياق فقط: القرارات السابقة، لا نصوص الآراء.
           ...(activeSession.mode === 'council' && councilDecisions.length > 0
             ? { priorDecisions: councilDecisions }
@@ -731,17 +731,15 @@ export default function ArenaAgentApp() {
             m.id === streamMsgId
               ? {
                   ...m,
-                  content:
-                    withFallbackNotice(
-                      ((data.content as string) || streamedText || 'Done.') as string,
-                      data.fallbackReason,
-                      lang
-                    ),
+                  content: ((data.content as string) || streamedText || 'Done.') as string,
                   thinking: data.thinking as string | undefined,
                   thinkingDurationMs: data.thinkingDurationMs as number | undefined,
                   toolCalls: data.toolCalls as ChatMessage['toolCalls'],
                   modelLabel: data.modelLabel as string | undefined,
                   simulated: resolvedSimulated,
+                  liveFallback:
+                    typeof data.fallbackReason === 'string' &&
+                    data.fallbackReason !== 'no-api-key-configured',
                   // فحص المخرجات يمرّ إلى الواجهة: يُحسب في المحرك ثم كان يُهمَل.
                   verification: data.verification as ChatMessage['verification'],
                   planShadowChecks: data.planShadowChecks as number | undefined,
@@ -772,13 +770,16 @@ export default function ArenaAgentApp() {
       const assistantMsg: ChatMessage = {
         id: newId('msg'),
         role: 'assistant',
-        content: withFallbackNotice((data.content as string) || 'Done.', data.fallbackReason, lang),
+        content: (data.content as string) || 'Done.',
         timestamp: new Date().toISOString(),
         thinking: data.thinking as string | undefined,
         thinkingDurationMs: data.thinkingDurationMs as number | undefined,
         toolCalls: data.toolCalls as ChatMessage['toolCalls'],
         modelLabel: data.modelLabel as string | undefined,
         simulated: data.simulated !== false,
+        liveFallback:
+          typeof data.fallbackReason === 'string' &&
+          data.fallbackReason !== 'no-api-key-configured',
         suggestions: data.suggestions as string[] | undefined,
         // نفس السبب: نتيجة الفحص دليل، لا زينة تُترك في الخادم.
         verification: data.verification as ChatMessage['verification'],
@@ -1196,6 +1197,7 @@ export default function ArenaAgentApp() {
               setCommandQuery('');
               setCommandOpen(true);
             }}
+            onNewSession={handleNewSession}
             connectors={connectors}
             onOpenConnectors={() => setConnectorsModalOpen(true)}
             onSendPrompt={handleSendPrompt}
