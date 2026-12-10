@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { DEFAULT_REPO } from '@/data/arenaData';
+import { checkCookieSameOrigin } from '@/lib/csrfGuard';
 import { enforceRateLimit } from '@/lib/rateLimit';
 import { requireUser } from '@/lib/requireAuth';
 import {
@@ -79,13 +80,20 @@ export async function POST(req: NextRequest) {
   if (!auth.ok) return auth.response;
   const respond = auth.applyCookies ?? (<T extends Response>(res: T): T => res);
 
+  const csrf = checkCookieSameOrigin(req);
+  if (!csrf.ok) {
+    return respond(
+      NextResponse.json({ ok: false, error: `csrf-${csrf.reason}` }, { status: 403 })
+    );
+  }
+
   const key = auth.user.id;
 
   /**
    * سجل محاولات النشر — **بلا أسرار**.
    *
-   * المحتوى المسموح: الحدث، ومعرّف المستخدم، والنتيجة، والسبب. ومحظور قطعًا:
-   * التوكن، والرمز الموقّع نفسه، وأي ترويسة. ويُسجَّل **بعد** اتخاذ القرار لا
+   * المحتوى المسموح: الحدث، والنتيجة، والسبب، وبيانات تشغيلية محدودة. ومحظور قطعًا:
+   * معرّف المستخدم/الجلسة، والتوكن، والرمز الموقّع نفسه، وأي ترويسة. ويُسجَّل **بعد** اتخاذ القرار لا
    * قبله، فالسجل يحكي ما حدث لا ما نُوي.
    */
   const audit = (event: string, outcome: string, extra: Record<string, unknown> = {}) => {
@@ -94,7 +102,6 @@ export async function POST(req: NextRequest) {
         JSON.stringify({
           at: new Date().toISOString(),
           event,
-          user: key.slice(0, 8), // بادئة معرّف فقط: يكفي للتمييز ولا يكفي للانتحال
           outcome,
           ...extra,
         })

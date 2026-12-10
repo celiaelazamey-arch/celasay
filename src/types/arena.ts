@@ -53,6 +53,10 @@ export interface BattleCandidate {
   modelId: string;
   modelName: string;
   provider: string;
+  /** Only true for a completed upstream-model call with a server-signed receipt. */
+  live?: boolean;
+  /** Repeated on A/B; HMAC receipt binds one unique live battle to the exact pair. */
+  receipt?: string;
   thinking: string;
   toolCalls: ToolCallStep[];
   content: string;
@@ -189,22 +193,18 @@ export interface SelectableModel {
   speed: 'Fast' | 'Balanced' | 'Deep';
 }
 
-export interface LeaderboardEntry {
+export interface LiveLeaderboardEntry {
   rank: number;
+  modelId: string;
   name: string;
   provider: string;
   elo: number;
-  ci: string;
   votes: number;
-  license: 'Proprietary' | 'MIT' | 'Apache 2.0';
-  isOpenWeight: boolean;
-  scores: {
-    overall: number;
-    agent: number;
-    coding: number;
-    vision: number;
-    arabic: number;
-  };
+  wins: number;
+  losses: number;
+  ties: number;
+  /** Human-readable approximate 95% Elo uncertainty band. */
+  ci: string;
 }
 
 export interface ApiSettings {

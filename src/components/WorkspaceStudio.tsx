@@ -595,7 +595,7 @@ export default function WorkspaceStudio({
               celasay@workspace-sandbox:~/celasay ({branchName})$
             </div>
             <div className="text-zinc-500">
-              Simulated terminal — Type &apos;help&apos;, &apos;ls&apos;, &apos;git status&apos;, &apos;git log&apos;, &apos;cat README.md&apos;, or &apos;clear&apos;.
+              Live read-only diagnostics — Type &apos;help&apos;, &apos;ls&apos;, &apos;git status&apos;, &apos;git log&apos;, &apos;checks&apos;, &apos;health&apos;, &apos;cat README.md&apos;, or &apos;clear&apos;. No shell execution.
             </div>
             {terminalLogs.map((line, i) => (
               <div

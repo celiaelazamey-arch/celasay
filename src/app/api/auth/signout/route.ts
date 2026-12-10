@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getPublicSupabaseConfig } from '@/lib/supabaseBrowserAuth';
+import { checkCookieSameOrigin } from '@/lib/csrfGuard';
 import {
   clearSupabaseAuthCookies,
   createSupabaseRouteClient,
@@ -10,6 +11,14 @@ import { clientKey, enforceRateLimit } from '@/lib/rateLimit';
 const NO_STORE = { 'Cache-Control': 'private, no-store' };
 
 export async function POST(req: NextRequest) {
+  const csrf = checkCookieSameOrigin(req);
+  if (!csrf.ok) {
+    return NextResponse.json(
+      { ok: false, error: `csrf-${csrf.reason}` },
+      { status: 403, headers: NO_STORE }
+    );
+  }
+
   const limit = await enforceRateLimit(`auth-signout:${clientKey(req)}`, 30, 60_000);
   if (!limit.ok) {
     return NextResponse.json(

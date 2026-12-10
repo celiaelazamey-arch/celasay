@@ -67,7 +67,7 @@ function createFreshSession(lang: Language = 'ar'): ChatSession {
     terminalLogs: [
       `✓ Connected to repository ${DEFAULT_REPO} (${DEFAULT_BRANCH})`,
       '✓ Live integrations: GitHub (public API) · Supabase & Vercel (when configured in env)',
-      '✓ Demo engine active — simulated tool calls are labeled in chat',
+      '✓ Read-only diagnostics console active — no arbitrary shell execution',
     ],
   };
 }
@@ -838,51 +838,111 @@ export default function ArenaAgentApp() {
     }));
   };
 
-  // NOTE: The sandbox terminal is a demo: commands are mocked locally and
-  // never execute real processes. The help output says so explicitly.
-  const handleRunTerminalCommand = (cmd: string) => {
+  // Read-only diagnostics console. It has no shell and no free-form execution:
+  // local workspace commands inspect the actual browser state; network commands
+  // call authenticated, rate-limited read-only endpoints.
+  const handleRunTerminalCommand = async (cmd: string) => {
     if (!activeSession) return;
-    const sessionId = activeSession.id;
+    const session = activeSession;
+    const sessionId = session.id;
     const trimmed = cmd.trim();
     if (trimmed === 'clear') {
       updateSessionById(sessionId, (s) => ({ ...s, terminalLogs: [] }));
       return;
     }
 
+    updateSessionById(sessionId, (s) => ({
+      ...s,
+      terminalLogs: [...s.terminalLogs, `$ ${trimmed}`],
+    }));
+
     let output = '';
-    if (trimmed === 'help') {
-      output =
-        'Simulated terminal (commands are mocked, nothing executes).\nAvailable: ls, cat <file>, git status, git log, npm run build, vercel --version, clear';
-    } else if (trimmed === 'ls') {
-      output = activeSession.files.map((f) => f.path).join('   ');
-    } else if (trimmed.startsWith('cat ')) {
-      const target = trimmed.slice(4).trim();
-      const found = activeSession.files.find((f) => f.path === target);
-      output = found
-        ? found.content.slice(0, 600)
-        : `cat: ${target}: No such file in workspace`;
-    } else if (trimmed === 'git status') {
-      const modified = activeSession.files.filter(
-        (f) => f.content !== f.originalContent
-      );
-      output =
-        modified.length === 0
-          ? `On branch ${activeSession.branch}\nnothing to commit, working tree clean`
-          : `On branch ${activeSession.branch}\nChanges not staged for commit:\n` +
-            modified.map((m) => `  modified:   ${m.path}`).join('\n');
-    } else if (trimmed === 'git log') {
-      output = `commit 03298d6 (origin/main)\nAuthor: celiaelazamey-arch\n    Initial commit — simulated history`;
-    } else if (trimmed === 'npm run build') {
-      output = `✓ Creating an optimized production build...\n✓ Compiled successfully (0 errors)\n✓ Ready for Vercel deployment`;
-    } else if (trimmed.startsWith('vercel')) {
-      output = `Vercel CLI 39.2.0 — Linked to ${DEFAULT_REPO} (simulated)`;
-    } else {
-      output = `✓ Executed (simulated): ${trimmed}`;
+    try {
+      if (trimmed === 'help') {
+        output =
+          'Live read-only diagnostics console (no shell execution).\nAllowed: ls, cat <workspace-file>, git status, git log, checks, health, clear';
+      } else if (trimmed === 'ls') {
+        output = session.files.length ? session.files.map((file) => file.path).join('\n') : '(empty workspace)';
+      } else if (trimmed.startsWith('cat ')) {
+        const target = trimmed.slice(4).trim();
+        const found = session.files.find((file) => file.path === target);
+        output = found
+          ? found.content.slice(0, 4000) + (found.content.length > 4000 ? '\n… [truncated]' : '')
+          : `cat: ${target}: No such workspace file`;
+      } else if (trimmed === 'git status') {
+        const modified = session.files.filter((file) => file.content !== file.originalContent);
+        output =
+          modified.length === 0
+            ? `Workspace branch ${session.branch}\nlocal workspace snapshot clean`
+            : `Workspace branch ${session.branch}\nLocal workspace changes:\n${modified
+                .map((file) => `  modified:   ${file.path}`)
+                .join('\n')}`;
+      } else if (trimmed === 'git log') {
+        const res = await fetch(`/api/github?repo=${encodeURIComponent(session.repo)}`, {
+          cache: 'no-store',
+        });
+        const data = (await res.json()) as {
+          synced?: boolean;
+          error?: string;
+          commits?: { sha?: string; message?: string; author?: string; date?: string }[];
+        };
+        if (!res.ok || data.synced !== true) throw new Error(data.error || `http-${res.status}`);
+        output = (data.commits || [])
+          .map(
+            (commit) =>
+              `${commit.sha || 'unknown'}  ${String(commit.message || '').split('\n')[0]}\n` +
+              `  ${commit.author || 'unknown'} · ${commit.date || 'unknown date'}`
+          )
+          .join('\n');
+        if (!output) output = '(no commits returned by GitHub)';
+      } else if (trimmed === 'checks') {
+        const params = new URLSearchParams({ repo: session.repo, branch: session.branch });
+        const res = await fetch(`/api/diagnostics?${params}`, { cache: 'no-store' });
+        const data = (await res.json()) as {
+          ok?: boolean;
+          error?: string;
+          commitSha?: string;
+          combinedStatus?: string;
+          statuses?: { context?: string; state?: string; description?: string }[];
+          workflows?: { name?: string; status?: string; conclusion?: string | null }[];
+        };
+        if (!res.ok || data.ok !== true) throw new Error(data.error || `http-${res.status}`);
+        const lines = [
+          `commit: ${data.commitSha || 'unknown'}`,
+          `combined status: ${data.combinedStatus || 'unknown'}`,
+          ...(data.statuses || []).map(
+            (status) => `status  ${status.context || 'check'}: ${status.state || 'unknown'}${status.description ? ` — ${status.description}` : ''}`
+          ),
+          ...(data.workflows || []).map(
+            (workflow) => `workflow  ${workflow.name || 'workflow'}: ${workflow.conclusion || workflow.status || 'unknown'}`
+          ),
+        ];
+        output = lines.join('\n');
+      } else if (trimmed === 'health') {
+        const res = await fetch('/api/health', { cache: 'no-store' });
+        const data = (await res.json()) as {
+          ok?: boolean;
+          status?: string;
+          commitSha?: string | null;
+          checks?: { liveLlmProviders?: string[]; distributedRateLimit?: boolean };
+        };
+        if (!res.ok || data.ok !== true) throw new Error(`http-${res.status}`);
+        output = [
+          `status: ${data.status || 'unknown'}`,
+          `commit: ${data.commitSha || 'unknown'}`,
+          `LLM providers: ${(data.checks?.liveLlmProviders || []).join(', ') || 'none'}`,
+          `distributed rate limit: ${data.checks?.distributedRateLimit ? 'configured' : 'local fallback'}`,
+        ].join('\n');
+      } else {
+        output = `Rejected: command is outside the read-only allowlist. Type "help".`;
+      }
+    } catch (cause) {
+      output = `Diagnostic failed: ${cause instanceof Error ? cause.message : 'request-failed'}`;
     }
 
     updateSessionById(sessionId, (s) => ({
       ...s,
-      terminalLogs: [...s.terminalLogs, `$ ${trimmed}`, output],
+      terminalLogs: [...s.terminalLogs, output],
     }));
   };
 
@@ -1000,7 +1060,11 @@ export default function ArenaAgentApp() {
         <LeaderboardView
           lang={lang}
           onBackToChat={() => setActiveNav('chat')}
-          onSelectModelForChat={() => {
+          onSelectModelForChat={(modelId) => {
+            if (activeSession) {
+              const sessionId = activeSession.id;
+              updateSessionById(sessionId, (session) => ({ ...session, modelId }));
+            }
             setActiveNav('chat');
           }}
         />
@@ -1136,8 +1200,8 @@ export default function ArenaAgentApp() {
                   files: s.files.map((f) => ({ ...f, originalContent: f.content })),
                   terminalLogs: [
                     ...s.terminalLogs,
-                    `$ git commit -am "${message}"`,
-                    `✓ [${s.branch}] ${message} (simulated snapshot)`,
+                    `$ workspace snapshot "${message}"`,
+                    `✓ [${s.branch}] ${message} (local workspace snapshot; not pushed)`,
                   ],
                 }));
               }}

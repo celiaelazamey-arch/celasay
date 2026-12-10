@@ -175,7 +175,7 @@ function InventoryExplorer() {
 
         <ul className="mt-4 divide-y divide-arena-border rounded-xl border border-arena-border bg-arena-surface">
           {shown.map((row) => (
-            <li key={row.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5">
+            <li key={`${row.id}-${row.page}`} className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5">
               <div className="flex min-w-0 items-center gap-2">
                 <span className="truncate text-sm text-white">{row.label}</span>
                 <span className="shrink-0 font-mono text-[10px] text-slate-500">{row.id}</span>

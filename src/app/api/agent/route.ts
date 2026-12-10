@@ -37,6 +37,8 @@ import { AgentMode, ApiSettings, BattleCandidate, Language, WorkspaceFile } from
 import { languageForPath, sanitizeWorkspacePath } from '@/lib/workspace';
 import { requireUser } from '@/lib/requireAuth';
 import { normalizeModelId, resolveBattlePair, resolveModelForRequest } from '@/lib/models';
+import { createBattleReceipt } from '@/lib/battleReceipt';
+import { checkCookieSameOrigin } from '@/lib/csrfGuard';
 import {
   createPiiVault,
   createStreamRehydrator,
@@ -363,6 +365,7 @@ async function runRealBattle(
     return null;
   }
 
+  const receipt = createBattleReceipt(pair[0], pair[1]);
   const toCandidate = (
     slot: 'A' | 'B',
     modelId: string,
@@ -371,7 +374,9 @@ async function runRealBattle(
     slot,
     modelId,
     modelName: turn.modelLabel,
-    provider: turn.modelLabel,
+    provider: resolveModelForRequest(modelId, apiSettings)?.provider || 'unknown',
+    live: Boolean(receipt),
+    ...(receipt ? { receipt } : {}),
     thinking: turn.thinking,
     toolCalls: turn.toolCalls,
     content: turn.content,
@@ -405,6 +410,13 @@ export async function POST(req: NextRequest) {
 
   const withCookies = <T extends Response>(res: T): T =>
     (auth.applyCookies ?? ((r: T) => r))(res);
+
+  const csrf = checkCookieSameOrigin(req);
+  if (!csrf.ok) {
+    return withCookies(
+      NextResponse.json({ error: `csrf-${csrf.reason}` }, { status: 403 })
+    );
+  }
 
   // 2. Distributed per-user rate limit (Upstash Redis when configured), plus a
   //    per-IP burst guard so shared-account abuse from one IP is also bounded.

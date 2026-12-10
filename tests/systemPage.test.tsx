@@ -39,6 +39,15 @@ describe('/system — أرقام من الملفات لا من النص', () => 
     expect(existsSync('docs/evidence/agent-eval.json')).toBe(true);
   });
 
+  it('يحصر تتبّع الملفات في تبعيات أدلة ثابتة، لا مسارًا ديناميكيًا من جذر المشروع', () => {
+    const source = readFileSync('src/app/system/page.tsx', 'utf8');
+    expect(source).toContain("path.join(process.cwd(), 'docs/evidence/cvab-report.json')");
+    expect(source).toContain("path.join(process.cwd(), 'docs/evidence/output-verification.json')");
+    expect(source).toContain("path.join(process.cwd(), 'docs/evidence/agent-eval.json')");
+    expect(source).not.toMatch(/path\.join\(ROOT,\s*rel\)/);
+    expect(source).not.toContain('readFileSync(path.join(process.cwd(), rel)');
+  });
+
   it('النطاق المعلن يُعرض — لا تُخفى حدود المعيار', () => {
     const raw = JSON.parse(readFileSync(CVAB, 'utf8')) as { scope?: string };
     const html = renderToStaticMarkup(createElement(SystemPage));

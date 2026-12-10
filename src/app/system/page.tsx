@@ -18,13 +18,40 @@ import { ShieldCheck, ShieldAlert, GitBranch, FlaskConical } from 'lucide-react'
 
 export const dynamic = 'force-dynamic';
 
-const ROOT = process.cwd();
+type EvidenceRead<T> = { data: T | null; error: string | null };
 
-function readJson<T>(rel: string): { data: T | null; error: string | null } {
+// Keep every filesystem call literal and statically scoped. Passing even one of
+// these paths through a dynamic helper makes Turbopack trace the whole project.
+function readCvabReport(): EvidenceRead<CvabReport> {
+  const label = 'docs/evidence/cvab-report.json';
   try {
-    return { data: JSON.parse(readFileSync(path.join(ROOT, rel), 'utf8')) as T, error: null };
+    const raw = readFileSync(path.join(process.cwd(), 'docs/evidence/cvab-report.json'), 'utf8');
+    return { data: JSON.parse(raw) as CvabReport, error: null };
   } catch {
-    return { data: null, error: rel };
+    return { data: null, error: label };
+  }
+}
+
+function readVerificationReport(): EvidenceRead<VerificationReport> {
+  const label = 'docs/evidence/output-verification.json';
+  try {
+    const raw = readFileSync(
+      path.join(process.cwd(), 'docs/evidence/output-verification.json'),
+      'utf8'
+    );
+    return { data: JSON.parse(raw) as VerificationReport, error: null };
+  } catch {
+    return { data: null, error: label };
+  }
+}
+
+function readEvalReport(): EvidenceRead<EvalReport> {
+  const label = 'docs/evidence/agent-eval.json';
+  try {
+    const raw = readFileSync(path.join(process.cwd(), 'docs/evidence/agent-eval.json'), 'utf8');
+    return { data: JSON.parse(raw) as EvalReport, error: null };
+  } catch {
+    return { data: null, error: label };
   }
 }
 
@@ -63,9 +90,9 @@ const PILL_BAD =
 const MUTED = 'text-[11px] text-zinc-500 dark:text-zinc-400';
 
 export default function SystemPage() {
-  const cvab = readJson<CvabReport>('docs/evidence/cvab-report.json');
-  const verify = readJson<VerificationReport>('docs/evidence/output-verification.json');
-  const evalReport = readJson<EvalReport>('docs/evidence/agent-eval.json');
+  const cvab = readCvabReport();
+  const verify = readVerificationReport();
+  const evalReport = readEvalReport();
 
   const cases = cvab.data?.cases ?? [];
   const passedCases = cases.filter((c) => c.pass).length;

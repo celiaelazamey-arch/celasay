@@ -7,6 +7,7 @@ import {
   getDropboxConfig,
 } from '@/lib/connectors/dropbox';
 import { sealOAuthState } from '@/lib/connectorAuth';
+import { operationalAudit } from '@/lib/operationalAudit';
 import { isHttpsRequest } from '@/lib/supabaseServerAuth';
 
 export const DROPBOX_OAUTH_COOKIE = 'celasay_dropbox_oauth';
@@ -54,5 +55,10 @@ export async function GET(req: NextRequest) {
     maxAge: 600,
   });
   res.headers.set('Cache-Control', 'private, no-store');
+  operationalAudit({
+    component: 'dropbox',
+    action: 'connect-started',
+    outcome: 'succeeded',
+  });
   return auth.applyCookies ? auth.applyCookies(res) : res;
 }

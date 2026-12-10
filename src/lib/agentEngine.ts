@@ -2027,7 +2027,7 @@ I inspected the repository and built a live **Repo Health Monitor** in the previ
           status: 'completed',
           durationMs: 190,
           input: JSON.stringify({ service: isDrive ? 'google_drive' : 'gmail' }),
-          output: 'Status: demo connector (simulated — not linked to a real account)',
+          output: 'Status: built-in template preview (simulated — does not invoke live account connectors)',
         },
         {
           id: uid('tc'),
@@ -2060,11 +2060,11 @@ I inspected the repository and built a live **Repo Health Monitor** in the previ
       content:
         lang === 'ar'
           ? isDrive
-            ? `### تنظيم تجريبي لملفات Google Drive\n\nعرضتُ هيكل مجلدات قياسياً (**4 مجلدات**: \`01_Engineering\`, \`02_Design_Assets\`, \`03_Database\`, \`04_Reports\`) مع بحث فوري في **المعاينة الحية** — باستخدام **بيانات تجريبية** وليست ملفاتك الحقيقية.\n\n> ⚠️ التكامل مع Google Drive هنا واجهة توضيحية؛ لربط حسابك الحقيقي يلزم خادم OAuth.`
-            : `### ملخص تنفيذي تجريبي للبريد والاجتماعات\n\nاستخرجتُ **4 عناصر نموذجية** من Gmail وتقويم Google (بيانات تجريبية) ورتبتها في لوحة تفاعلية قابلة للبحث داخل المعاينة الحية.\n\n> ⚠️ التكامل مع Gmail هنا واجهة توضيحية؛ لربط بريدك الحقيقي يلزم خادم OAuth.`
+            ? `### تنظيم تجريبي لملفات Google Drive\n\nعرضتُ هيكل مجلدات قياسياً (**4 مجلدات**: \`01_Engineering\`, \`02_Design_Assets\`, \`03_Database\`, \`04_Reports\`) مع بحث فوري في **المعاينة الحية** — باستخدام **بيانات تجريبية** وليست ملفاتك الحقيقية.\n\n> ⚠️ هذه واجهة توضيحية قالبية لا تستدعي موصل Google Drive الحقيقي؛ استخدم مركز التكامل بعد موافقة OAuth لقراءة حسابك.`
+            : `### ملخص تنفيذي تجريبي للبريد والاجتماعات\n\nاستخرجتُ **4 عناصر نموذجية** من Gmail وتقويم Google (بيانات تجريبية) ورتبتها في لوحة تفاعلية قابلة للبحث داخل المعاينة الحية.\n\n> ⚠️ هذه واجهة توضيحية قالبية لا تستدعي موصل Gmail الحقيقي؛ استخدم بطاقة Google Workspace بعد موافقة OAuth لقراءة بريدك أو إنشاء مسودة.`
           : isDrive
-          ? `### Demo: Google Drive Organization\n\nRendered a **4-folder** structure (\`01_Engineering\`, \`02_Design_Assets\`, \`03_Database\`, \`04_Reports\`) with instant search in Live Preview — using **sample data**, not your real files.\n\n> ⚠️ The Drive integration here is an illustrative UI; a real connection requires an OAuth backend.`
-          : `### Demo: Weekly Priority Inbox & Calendar Digest\n\nExtracted **4 sample action items & meetings** (demo data) into an interactive searchable digest in the Live Preview.\n\n> ⚠️ The Gmail integration here is an illustrative UI; a real connection requires an OAuth backend.`,
+          ? `### Demo: Google Drive Organization\n\nRendered a **4-folder** structure (\`01_Engineering\`, \`02_Design_Assets\`, \`03_Database\`, \`04_Reports\`) with instant search in Live Preview — using **sample data**, not your real files.\n\n> ⚠️ This illustrative UI does not invoke the live Drive connector; use the Integration Center after OAuth consent to read your account.`
+          : `### Demo: Weekly Priority Inbox & Calendar Digest\n\nExtracted **4 sample action items & meetings** (demo data) into an interactive searchable digest in the Live Preview.\n\n> ⚠️ This illustrative UI does not invoke the live Gmail connector; use the Google Workspace card after OAuth consent to read mail or create a draft.`,
       suggestions:
         lang === 'ar'
           ? ['صدّر الملخص إلى صفحة Notion', 'ابنِ لوحة مهام Kanban من هذه العناصر']
@@ -2232,6 +2232,7 @@ function buildBattleResponse(
     modelId: 'claude-sonnet-4-6',
     modelName: 'Claude Sonnet 4.6',
     provider: 'Anthropic',
+    live: false,
     thinking:
       lang === 'ar'
         ? 'التركيز على معمارية نظيفة قابلة للتوسع مع فصل منطق الحالة عن التصميم.'
@@ -2248,6 +2249,7 @@ function buildBattleResponse(
     modelId: 'gemini-3.6-flash',
     modelName: 'Gemini 3.6 Flash',
     provider: 'Google',
+    live: false,
     thinking:
       lang === 'ar'
         ? 'التركيز على سرعة الأداء الفوري والتكامل الشامل مع الخدمات السحابية المتصلة.'

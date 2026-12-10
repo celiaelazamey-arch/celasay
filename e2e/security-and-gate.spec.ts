@@ -149,7 +149,7 @@ test.describe('Isolated /preview-tab XSS & network containment (P0 regression)',
 });
 
 /**
- * سطح موصّلات OAuth: 22 مسارًا تحت /api/connectors.
+ * سطح الموصلات: 23 مسارًا تحت /api/connectors، ومنها واجهة Workspace الموحّدة.
  *
  * القائمة تُشتق من الشجرة نفسها لا من نسخة مكتوبة بيد، فأي مسار جديد يظهر هنا
  * تلقائيًا ويُفحص. الغرض إثبات أن «العقد الموحّد» ليس وعدًا في التوثيق: كل مسار
@@ -176,8 +176,9 @@ test.describe('Connector OAuth surface fails closed', () => {
     .sort((a, b) => a.path.localeCompare(b.path));
 
   test('discovers the full connector surface (guards against a silently dropped route)', () => {
-    expect(routes.length).toBe(22);
+    expect(routes.length).toBe(23);
     expect(routes.map((r) => r.path)).toContain('/api/connectors/google-drive/status');
+    expect(routes.map((r) => r.path)).toContain('/api/connectors/google-workspace');
   });
 
   // مسار يُصدّر POST فقط يردّ على GET بـ405 من الإطار نفسه — وهذا سلوك صحيح

@@ -9,6 +9,7 @@ import {
   upsertLinearConnectorRecord,
 } from '@/lib/connectors/linear';
 import { openSealedOAuthState } from '@/lib/connectorAuth';
+import { operationalAudit } from '@/lib/operationalAudit';
 import { isHttpsRequest } from '@/lib/supabaseServerAuth';
 import { LINEAR_OAUTH_COOKIE } from '@/app/api/connectors/linear/connect/route';
 
@@ -84,8 +85,18 @@ export async function GET(req: NextRequest) {
     });
 
     const res = redirectWithClearedCookie(req, '/?connector_connected=linear');
+    operationalAudit({
+      component: 'linear',
+      action: 'connect-completed',
+      outcome: 'succeeded',
+    });
     return auth.applyCookies ? auth.applyCookies(res) : res;
   } catch {
+    operationalAudit({
+      component: 'linear',
+      action: 'connect-completed',
+      outcome: 'failed',
+    });
     return redirectWithClearedCookie(req, '/?connector_error=linear_connect_failed');
   }
 }

@@ -38,6 +38,8 @@ describe('/api/health?deep=true (admin-gated deep probe)', () => {
     vi.stubEnv('GOOGLE_CLIENT_SECRET', '');
     vi.stubEnv('TOKEN_ENCRYPTION_KEY', '');
     vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'test-service-role-key');
+    vi.stubEnv('BATTLE_VOTE_SECRET', '');
+    vi.stubEnv('BATTLE_VOTE_SECRET_PREVIOUS', '');
     const authFetch = stubSupabaseAuth('valid');
     vi.stubGlobal(
       'fetch',
@@ -112,6 +114,8 @@ describe('/api/health?deep=true (admin-gated deep probe)', () => {
       githubConfigured: false,
       linearConfigured: false,
       dropboxConfigured: false,
+      battleReceiptSigning: true,
+      battleReceiptPreviousKey: false,
     });
     const raw = JSON.stringify(data);
     expect(raw).not.toContain('sb_publishable_test');
@@ -120,6 +124,18 @@ describe('/api/health?deep=true (admin-gated deep probe)', () => {
     expect(raw).not.toContain('test-notion-secret');
     expect(raw).not.toContain(TEST_TOKEN_KEY);
     expect(raw).not.toContain('ADMIN_USER_IDS');
+  });
+
+  it('reports a verification-only Battle predecessor by presence, never value', async () => {
+    vi.stubEnv('ADMIN_USER_IDS', TEST_USER.id);
+    stubConfiguredDriveEnv();
+    const previous = 'previous-battle-secret-with-at-least-32-characters';
+    vi.stubEnv('BATTLE_VOTE_SECRET_PREVIOUS', previous);
+    const res = await healthGet(deepRequest(TEST_ACCESS_TOKEN));
+    expect(res.status).toBe(200);
+    const raw = await res.text();
+    expect(JSON.parse(raw).checks.config.battleReceiptPreviousKey).toBe(true);
+    expect(raw).not.toContain(previous);
   });
 
   it('pinpoints the exact missing variable (booleans only)', async () => {
@@ -140,6 +156,8 @@ describe('/api/health?deep=true (admin-gated deep probe)', () => {
       githubConfigured: false,
       linearConfigured: false,
       dropboxConfigured: false,
+      battleReceiptSigning: true,
+      battleReceiptPreviousKey: false,
     });
     const raw = JSON.stringify(data);
     expect(raw).not.toContain('test-google-secret');

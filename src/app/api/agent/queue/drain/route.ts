@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 
 import { runAgentLoop, runExternalLLM, sanitizeFallbackReason } from '@/lib/agentEngine';
 import { safeEquals } from '@/lib/connectorAuth';
+import { checkCookieSameOrigin } from '@/lib/csrfGuard';
 import {
   QUEUE_DRAIN_BATCH,
   drainOfflineQueue,
@@ -86,6 +87,12 @@ export async function POST(req: NextRequest) {
     const auth = await requireUser(req);
     if (!auth.ok) return auth.response;
     applyCookies = auth.applyCookies ?? applyCookies;
+    const csrf = checkCookieSameOrigin(req);
+    if (!csrf.ok) {
+      return applyCookies(
+        NextResponse.json({ error: `csrf-${csrf.reason}` }, { status: 403 })
+      );
+    }
     const [userLimit, ipLimit] = await Promise.all([
       enforceRateLimit(`drain:user:${auth.user.id}`, DRAIN_RATE_LIMIT, DRAIN_RATE_WINDOW_MS),
       enforceRateLimit(`drain:ip:${clientKey(req)}`, DRAIN_RATE_LIMIT * 2, DRAIN_RATE_WINDOW_MS),

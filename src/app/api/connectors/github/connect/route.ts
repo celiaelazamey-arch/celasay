@@ -7,6 +7,7 @@ import {
   getGitHubConfig,
 } from '@/lib/connectors/github';
 import { sealOAuthState } from '@/lib/connectorAuth';
+import { operationalAudit } from '@/lib/operationalAudit';
 import { isHttpsRequest } from '@/lib/supabaseServerAuth';
 
 export const GITHUB_OAUTH_COOKIE = 'celasay_github_oauth';
@@ -51,5 +52,10 @@ export async function GET(req: NextRequest) {
     maxAge: 600,
   });
   res.headers.set('Cache-Control', 'private, no-store');
+  operationalAudit({
+    component: 'github',
+    action: 'connect-started',
+    outcome: 'succeeded',
+  });
   return auth.applyCookies ? auth.applyCookies(res) : res;
 }

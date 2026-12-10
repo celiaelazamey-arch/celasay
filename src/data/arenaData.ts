@@ -1,8 +1,4 @@
-import {
-  ConnectorApp,
-  LeaderboardEntry,
-  WorkspaceFile,
-} from '@/types/arena';
+import { ConnectorApp, WorkspaceFile } from '@/types/arena';
 
 export { SELECTABLE_MODELS } from '@/lib/models';
 
@@ -17,8 +13,8 @@ export const INITIAL_CONNECTORS: ConnectorApp[] = [
     name: 'GitHub',
     nameAr: 'جيت هب (GitHub)',
     category: 'dev',
-    description: 'Live read-only GitHub REST API (public repo metadata & recent commits). PR/branch writes run via authenticated GitHub tooling, not from browser keys.',
-    descriptionAr: 'قراءة حية من GitHub REST API العام (بيانات المستودع وآخر الالتزامات). عمليات الكتابة والـ PR تتطلب صلاحيات خادم موثقة.',
+    description: 'Live read-only GitHub REST API for public repository metadata and recent commits; this connector exposes no branch or pull-request writes.',
+    descriptionAr: 'قراءة حية فقط من GitHub REST API العام لبيانات المستودع وآخر الالتزامات؛ لا يعرّض هذا الموصل كتابة فروع أو طلبات سحب.',
     enabled: true,
     connected: true,
     badgeColor: '#f4f4f5',
@@ -28,7 +24,6 @@ export const INITIAL_CONNECTORS: ConnectorApp[] = [
     tools: [
       { name: 'get_repository', description: 'Inspect repository metadata and default branch' },
       { name: 'list_commits', description: 'Fetch recent commit history from branch' },
-      { name: 'create_pull_request', description: 'Create a pull request from active working branch' },
     ],
   },
   {
@@ -43,9 +38,9 @@ export const INITIAL_CONNECTORS: ConnectorApp[] = [
     badgeColor: '#ffffff',
     shortCode: '▲',
     tools: [
-      { name: 'list_projects', description: 'List Vercel projects linked to GitHub' },
-      { name: 'get_deployments', description: 'Inspect preview & production deployment status' },
-      { name: 'deploy_project', description: 'Trigger a new deployment from Git branch' },
+      { name: 'get_deployment_status', description: 'Inspect the configured production deployment status' },
+      { name: 'request_deploy_consent', description: 'Issue a short-lived, commit-bound approval for an authorized admin' },
+      { name: 'deploy_approved_commit', description: 'Deploy only the approved commit after one-time consent validation' },
     ],
   },
   {
@@ -62,9 +57,8 @@ export const INITIAL_CONNECTORS: ConnectorApp[] = [
     liveResourceUrl: 'https://supabase.com/dashboard/project/yqzhgogmtscoqejuxplv',
     liveResourceLabel: 'DB: yqzhgogmtscoqejuxplv',
     tools: [
-      { name: 'list_projects', description: 'List Supabase database projects' },
-      { name: 'execute_query', description: 'Execute SQL query on yqzhgogmtscoqejuxplv' },
-      { name: 'create_migration', description: 'Apply versioned DDL migration to Postgres' },
+      { name: 'list_sessions', description: 'Read only the signed-in user’s cloud sessions' },
+      { name: 'sync_session', description: 'Atomically sync the signed-in user’s bounded session snapshot' },
     ],
   },
   {
@@ -72,8 +66,8 @@ export const INITIAL_CONNECTORS: ConnectorApp[] = [
     name: 'Linear',
     nameAr: 'لينير (Linear)',
     category: 'dev',
-    description: 'Demo connector · Team "celia-s" resources and Issue CEL-12.',
-    descriptionAr: 'وصلة توضيحية · موارد فريق "celia-s" والمهمة CEL-12.',
+    description: 'Live Linear OAuth connector with PKCE, rotating tokens, and read-only assigned-issue access.',
+    descriptionAr: 'موصّل Linear حي عبر OAuth وPKCE مع تدوير الرموز وقراءة المهام المسندة فقط.',
     enabled: true,
     connected: false,
     badgeColor: '#5e6ad2',
@@ -81,8 +75,7 @@ export const INITIAL_CONNECTORS: ConnectorApp[] = [
     liveResourceUrl: 'https://linear.app/celia-s/issue/CEL-12/launch-celasay-arena-agent-production-and-full-ecosystem-sync',
     liveResourceLabel: 'Linear · CEL-12',
     tools: [
-      { name: 'list_issues', description: 'Query active issues and sprint backlog' },
-      { name: 'create_issue', description: 'Create a tracked engineering issue' },
+      { name: 'list_assigned_issues', description: 'Read the connected user’s assigned Linear issues' },
     ],
   },
   {
@@ -108,8 +101,8 @@ export const INITIAL_CONNECTORS: ConnectorApp[] = [
     name: 'Gmail',
     nameAr: 'جيميل (Gmail)',
     category: 'productivity',
-    description: 'Demo connector · Gmail drafts-style digest UI (not linked to any mailbox).',
-    descriptionAr: 'وصلة توضيحية · واجهة ملخص بريد بنمط مسودات Gmail (غير متصلة بأي بريد).',
+    description: 'Live Google OAuth connector: read mail and create drafts only; sending is not implemented.',
+    descriptionAr: 'موصّل Google OAuth حي: قراءة البريد وإنشاء المسودات فقط؛ لا توجد عملية إرسال.',
     enabled: true,
     connected: false,
     badgeColor: '#ea4335',
@@ -117,7 +110,7 @@ export const INITIAL_CONNECTORS: ConnectorApp[] = [
     liveResourceUrl: 'https://mail.google.com/mail/u/0/#drafts',
     liveResourceLabel: 'Gmail Drafts',
     tools: [
-      { name: 'list_messages', description: 'Filter emails by sender, label, or date range' },
+      { name: 'list_messages', description: 'Read metadata for up to eight recent non-spam messages' },
       { name: 'create_draft', description: 'Prepare a reply draft without sending unexpectedly' },
     ],
   },
@@ -126,8 +119,8 @@ export const INITIAL_CONNECTORS: ConnectorApp[] = [
     name: 'Google Calendar',
     nameAr: 'تقويم جوجل',
     category: 'productivity',
-    description: 'Demo connector · Africa/Cairo calendar event shortcuts (read-only links).',
-    descriptionAr: 'وصلة توضيحية · اختصارات أحداث تقويم القاهرة (روابط للقراءة فقط).',
+    description: 'Live Google Calendar API connector for read-only upcoming-event access.',
+    descriptionAr: 'موصّل حي لواجهة Google Calendar لقراءة الأحداث القادمة فقط.',
     enabled: true,
     connected: false,
     badgeColor: '#4285f4',
@@ -135,8 +128,7 @@ export const INITIAL_CONNECTORS: ConnectorApp[] = [
     liveResourceUrl: 'https://www.google.com/calendar/event?eid=NXJhNGV1dWVwYmp0ZWZuam4wN2dibzl2dWsgY2VsaWFlbGF6YW1leUBt',
     liveResourceLabel: 'Launch Event (Calendar)',
     tools: [
-      { name: 'list_events', description: 'List calendar events in a date window' },
-      { name: 'create_event', description: 'Schedule a new meeting or reminder' },
+      { name: 'list_events', description: 'Read upcoming calendar events in a bounded window' },
     ],
   },
   {
@@ -144,8 +136,8 @@ export const INITIAL_CONNECTORS: ConnectorApp[] = [
     name: 'Notion',
     nameAr: 'نوشن (Notion)',
     category: 'productivity',
-    description: 'Demo connector · Celasay documentation hub page (link only).',
-    descriptionAr: 'وصلة توضيحية · صفحة توثيق Celasay المركزية (رابط فقط).',
+    description: 'Live Notion OAuth connector with encrypted per-user token storage and unified status/connect/disconnect routes.',
+    descriptionAr: 'موصّل Notion OAuth حي بتخزين مشفّر لكل مستخدم ومسارات موحّدة للحالة والربط والفصل.',
     enabled: true,
     connected: false,
     badgeColor: '#e4e4e7',
@@ -153,8 +145,7 @@ export const INITIAL_CONNECTORS: ConnectorApp[] = [
     liveResourceUrl: 'https://app.notion.com/p/Celasay-Arena-Agent-Hub-42bf7e409712813b9ca8e09e2f16d25f',
     liveResourceLabel: 'Notion Hub Page',
     tools: [
-      { name: 'search', description: 'Search Notion pages and data sources' },
-      { name: 'create_page', description: 'Create structured documentation pages' },
+      { name: 'get_connection_status', description: 'Read the connected Notion account status' },
     ],
   },
   {
@@ -162,8 +153,8 @@ export const INITIAL_CONNECTORS: ConnectorApp[] = [
     name: 'Dropbox',
     nameAr: 'دروب بوكس',
     category: 'cloud',
-    description: 'Demo connector · Backup folder /Celasay-Workspace (link only).',
-    descriptionAr: 'وصلة توضيحية · مجلد النسخ الاحتياطي /Celasay-Workspace (رابط فقط).',
+    description: 'Live Dropbox OAuth connector with PKCE, rotating offline tokens, and read-only account identity.',
+    descriptionAr: 'موصّل Dropbox OAuth حي مع PKCE ورموز offline مدوّرة وقراءة هوية الحساب فقط.',
     enabled: true,
     connected: false,
     badgeColor: '#0061ff',
@@ -171,8 +162,7 @@ export const INITIAL_CONNECTORS: ConnectorApp[] = [
     liveResourceUrl: 'https://www.dropbox.com/home/Celasay-Workspace',
     liveResourceLabel: '/Celasay-Workspace',
     tools: [
-      { name: 'list_folder', description: 'List Dropbox directory contents' },
-      { name: 'upload_file', description: 'Sync workspace files to Dropbox' },
+      { name: 'get_account', description: 'Read the connected Dropbox account identity' },
     ],
   },
   {
@@ -180,8 +170,8 @@ export const INITIAL_CONNECTORS: ConnectorApp[] = [
     name: 'Google Docs',
     nameAr: 'مستندات جوجل',
     category: 'productivity',
-    description: 'Demo connector · Document "Celasay · Architecture & Cloud Integration Guide" (link only).',
-    descriptionAr: 'وصلة توضيحية · مستند "Celasay · Architecture & Cloud Integration Guide" (رابط فقط).',
+    description: 'Live Google Docs API connector for reading a user-selected document by URL or ID.',
+    descriptionAr: 'موصّل حي لواجهة Google Docs لقراءة مستند يختاره المستخدم عبر الرابط أو المعرّف.',
     enabled: true,
     connected: false,
     badgeColor: '#4285f4',
@@ -195,8 +185,8 @@ export const INITIAL_CONNECTORS: ConnectorApp[] = [
     name: 'Google Sheets',
     nameAr: 'جداول جوجل',
     category: 'productivity',
-    description: 'Demo connector · Celasay tracker sheet (link only).',
-    descriptionAr: 'وصلة توضيحية · جدول متابعة Celasay (رابط فقط).',
+    description: 'Live Google Sheets API connector for reading a bounded user-selected cell range.',
+    descriptionAr: 'موصّل حي لواجهة Google Sheets لقراءة نطاق خلايا محدود يختاره المستخدم.',
     enabled: true,
     connected: false,
     badgeColor: '#0f9d58',
@@ -210,8 +200,8 @@ export const INITIAL_CONNECTORS: ConnectorApp[] = [
     name: 'Google Slides',
     nameAr: 'عروض جوجل التقديمية',
     category: 'productivity',
-    description: 'Demo connector · Deck "Celasay · Autonomous Agent Platform Deck" (link only).',
-    descriptionAr: 'وصلة توضيحية · عرض "Celasay · Autonomous Agent Platform Deck" (رابط فقط).',
+    description: 'Live Google Slides API connector for reading a user-selected presentation by URL or ID.',
+    descriptionAr: 'موصّل حي لواجهة Google Slides لقراءة عرض يختاره المستخدم عبر الرابط أو المعرّف.',
     enabled: true,
     connected: false,
     badgeColor: '#f4b400',
@@ -219,97 +209,6 @@ export const INITIAL_CONNECTORS: ConnectorApp[] = [
     liveResourceUrl: 'https://docs.google.com/presentation/d/1tDKJL-j3JhBRRzfb7rE3WBBxR9orsVUQDbZplg9Ggk4/edit',
     liveResourceLabel: 'Platform Deck',
     tools: [{ name: 'get_presentation', description: 'Read presentation slides' }],
-  },
-];
-
-export const LEADERBOARD_DATA: LeaderboardEntry[] = [
-  {
-    rank: 1,
-    name: 'Claude Sonnet 4 (Thinking)',
-    provider: 'Anthropic',
-    elo: 1414,
-    ci: '+6 / -6',
-    votes: 48920,
-    license: 'Proprietary',
-    isOpenWeight: false,
-    scores: { overall: 1408, agent: 1432, coding: 1429, vision: 1384, arabic: 1395 },
-  },
-  {
-    rank: 2,
-    name: 'Gemini 2.5 Pro',
-    provider: 'Google',
-    elo: 1410,
-    ci: '+5 / -5',
-    votes: 62410,
-    license: 'Proprietary',
-    isOpenWeight: false,
-    scores: { overall: 1412, agent: 1415, coding: 1409, vision: 1421, arabic: 1416 },
-  },
-  {
-    rank: 3,
-    name: 'GPT-4.1',
-    provider: 'OpenAI',
-    elo: 1401,
-    ci: '+6 / -5',
-    votes: 55380,
-    license: 'Proprietary',
-    isOpenWeight: false,
-    scores: { overall: 1402, agent: 1406, coding: 1411, vision: 1399, arabic: 1392 },
-  },
-  {
-    rank: 4,
-    name: 'o3',
-    provider: 'OpenAI',
-    elo: 1398,
-    ci: '+7 / -7',
-    votes: 31800,
-    license: 'Proprietary',
-    isOpenWeight: false,
-    scores: { overall: 1396, agent: 1419, coding: 1422, vision: 1390, arabic: 1384 },
-  },
-  {
-    rank: 5,
-    name: 'DeepSeek R1 (0528)',
-    provider: 'DeepSeek',
-    elo: 1385,
-    ci: '+6 / -6',
-    votes: 44190,
-    license: 'MIT',
-    isOpenWeight: true,
-    scores: { overall: 1386, agent: 1382, coding: 1398, vision: 1320, arabic: 1376 },
-  },
-  {
-    rank: 6,
-    name: 'Qwen 3 235B A22B',
-    provider: 'Alibaba',
-    elo: 1379,
-    ci: '+7 / -6',
-    votes: 29450,
-    license: 'Apache 2.0',
-    isOpenWeight: true,
-    scores: { overall: 1377, agent: 1380, coding: 1392, vision: 1352, arabic: 1388 },
-  },
-  {
-    rank: 7,
-    name: 'Llama 4 Maverick 17B-128E',
-    provider: 'Meta',
-    elo: 1358,
-    ci: '+6 / -6',
-    votes: 38120,
-    license: 'Proprietary',
-    isOpenWeight: true,
-    scores: { overall: 1359, agent: 1351, coding: 1355, vision: 1364, arabic: 1350 },
-  },
-  {
-    rank: 8,
-    name: 'Mistral Large 2.1',
-    provider: 'Mistral AI',
-    elo: 1344,
-    ci: '+8 / -8',
-    votes: 22910,
-    license: 'Proprietary',
-    isOpenWeight: false,
-    scores: { overall: 1344, agent: 1348, coding: 1352, vision: 1331, arabic: 1362 },
   },
 ];
 
@@ -345,7 +244,7 @@ export function createInitialWorkspaceFiles(): WorkspaceFile[] {
         <div class="stat-card">
           <span class="stat-label">التطبيقات</span>
           <strong class="stat-value" id="appsCount">12</strong>
-          <span class="stat-sub">3 حية (GitHub · Vercel · Supabase) · 9 واجهات توضيحية</span>
+          <span class="stat-sub">12 عقد اتصال فعلي · الحالة الحية بعد إعداد الخادم وموافقة الحساب</span>
         </div>
         <div class="stat-card">
           <span class="stat-label">حالة الفرع النشط</span>
@@ -594,6 +493,7 @@ if (themeBtn) {
     },
   ];
 }
+
 
 export const UI_STRINGS = {
   ar: {
