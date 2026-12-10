@@ -24,11 +24,11 @@
 
 | الإشارة | القيمة | الأمر / الدليل |
 |---|---|---|
-| اختبارات ناجحة | **1687 / 1687** في 128 ملفًا (+13 `node:test` +256 `unittest` (واحد منها skip)) | `npm test` |
+| اختبارات ناجحة | **1727 / 1727** في 137 ملفًا (+13 `node:test` +256 `unittest` (واحد منها skip)) | `npm test` |
 | ترحيلات Postgres في الشجرة ومختبرة على PGlite | **15** — منها 14 مطبَّقة حيًا؛ `20261214000000_purge_preview.sql` معلّق وغير مطبّق حتى تأهيل Staging | `tests/purgePreviewSql.test.ts` · `tools/evidence/real-verification-2026-12-06.json` |
 | إعادة محاولة عبر الـ route الحقيقي بلا كتابة مكررة | مثبَتة (النقل محاكى) | `tests/claimRetryThroughRoute.test.ts` |
-| مسارات API محمية بالمصادقة | **29 / 29** (+6 مسارات مصادقة مستثناة صراحةً) | `tools/readinessScore.mjs` |
-| موصّلات بعقد `status` موحّد | **5 / 5** (GitHub · Google Drive · Notion · Linear · Dropbox) | `src/app/api/connectors/*/status/route.ts` |
+| مسارات API محمية بالمصادقة | **33 / 33** (+6 مسارات مصادقة مستثناة صراحةً) | `tools/readinessScore.mjs` |
+| أسطح حالة الموصّلات الحية | **6**: العقد الموحّد لـGitHub/Drive/Notion/Linear/Dropbox + حالة Google Workspace ونطاقاته | `src/app/api/connectors/*/status/route.ts` · `src/app/api/connectors/google-workspace/route.ts` |
 | بوابات CI | **7 / 7** على Node 24 و26 + CodeQL + e2e | `.github/workflows/ci.yml` |
 | ثغرات الاعتماديات (high/critical) | **0** | `npm audit --audit-level=high` |
 | جاهزية مُولَّدة ومحمية بـ `git diff --exit-code` | **8 / 8** | `docs/PROOF-OF-READINESS.md` |
@@ -53,7 +53,7 @@
 
 **مؤجَّل بقرار:** قوالب/حزم مستقلة (`npm`/Marketplace) حتى استقرار النواة وحسم `LICENSE`؛ Discussions حتى يوجد مجتمع حقيقي؛ GitHub Pages/Container Registry (لا مستهلك).
 
-**حدود تُقال صراحةً:** التحقق على PGlite محلي لا Supabase/PostgREST حي، ولا اختبار اختراق؛ ثلاثة موصّلات (Notion · GitHub OAuth · Linear) تعرض «غير مهيأ» حتى تُضاف مفاتيحها في Vercel؛ ولا سياسة احتياج/انتهاء لمفاتيح idempotency بعد.
+**حدود تُقال صراحةً:** التحقق على PGlite محلي لا Supabase/PostgREST حي، ولا اختبار اختراق؛ موصّلات Notion وGitHub OAuth وLinear وDropbox وGoogle Workspace تعرض «غير مهيأ» حتى تُضاف إعدادات OAuth في Production ويوافق المستخدم؛ Gmail يملك واجهة قراءة/مسودة بلا إرسال لكن scope `gmail.compose` نفسه أوسع عند Google؛ ولا سياسة احتياج/انتهاء لمفاتيح idempotency بعد.
 
 ## 6. الملكية والربح
 

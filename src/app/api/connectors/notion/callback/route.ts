@@ -10,6 +10,7 @@ import {
   upsertNotionConnectorRecord,
 } from '@/lib/notionConnector';
 import { openSealedOAuthState } from '@/lib/connectorAuth';
+import { operationalAudit } from '@/lib/operationalAudit';
 import { decryptSecret } from '@/lib/tokenEncryption';
 import { isHttpsRequest } from '@/lib/supabaseServerAuth';
 import { NOTION_OAUTH_COOKIE } from '@/app/api/connectors/notion/connect/route';
@@ -94,8 +95,18 @@ export async function GET(req: NextRequest) {
     });
 
     const res = redirectWithClearedCookie(req, '/?connector_connected=notion');
+    operationalAudit({
+      component: 'notion',
+      action: 'connect-completed',
+      outcome: 'succeeded',
+    });
     return auth.applyCookies ? auth.applyCookies(res) : res;
   } catch {
+    operationalAudit({
+      component: 'notion',
+      action: 'connect-completed',
+      outcome: 'failed',
+    });
     return redirectWithClearedCookie(req, '/?connector_error=notion_connect_failed');
   }
 }

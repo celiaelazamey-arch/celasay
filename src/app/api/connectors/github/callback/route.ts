@@ -9,6 +9,7 @@ import {
   upsertGitHubConnectorRecord,
 } from '@/lib/connectors/github';
 import { openSealedOAuthState } from '@/lib/connectorAuth';
+import { operationalAudit } from '@/lib/operationalAudit';
 import { isHttpsRequest } from '@/lib/supabaseServerAuth';
 import { GITHUB_OAUTH_COOKIE } from '@/app/api/connectors/github/connect/route';
 
@@ -75,8 +76,18 @@ export async function GET(req: NextRequest) {
     });
 
     const res = redirectWithClearedCookie(req, '/?connector_connected=github');
+    operationalAudit({
+      component: 'github',
+      action: 'connect-completed',
+      outcome: 'succeeded',
+    });
     return auth.applyCookies ? auth.applyCookies(res) : res;
   } catch {
+    operationalAudit({
+      component: 'github',
+      action: 'connect-completed',
+      outcome: 'failed',
+    });
     return redirectWithClearedCookie(req, '/?connector_error=github_connect_failed');
   }
 }

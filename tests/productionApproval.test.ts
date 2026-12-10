@@ -416,6 +416,8 @@ describe('سجل المحاولات — بلا أسرار', () => {
     expect(logged).toContain('"outcome":"issued"');
     // الأهم: لا أسرار في السجل
     expect(logged).not.toContain('SECRET-USER-TOKEN');
+    expect(logged).not.toContain(TEST_USER.id);
+    expect(logged).not.toContain(TEST_USER.id.slice(0, 8));
     expect(logged).not.toContain(consent);
     expect(logged).not.toContain(CONSENT_SECRET);
     spy.mockRestore();

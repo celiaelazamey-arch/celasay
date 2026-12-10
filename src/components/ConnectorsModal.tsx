@@ -29,6 +29,9 @@ import {
 } from '@/lib/vercelStatus';
 import { trapDialogFocus } from '@/lib/focusTrap';
 import { syncSessionToCloud } from '@/lib/cloudSync';
+import GoogleWorkspaceCard, {
+  type GoogleWorkspaceStatus,
+} from '@/components/GoogleWorkspaceCard';
 
 interface ConnectorsModalProps {
   open: boolean;
@@ -114,6 +117,8 @@ export default function ConnectorsModal({
   const [vercelBusy, setVercelBusy] = useState(false);
   const [sbData, setSbData] = useState<SupabaseData | null>(null);
   const [driveData, setDriveData] = useState<GoogleDriveData | null>(null);
+  const [googleWorkspaceData, setGoogleWorkspaceData] =
+    useState<GoogleWorkspaceStatus | null>(null);
   const [syncingDb, setSyncingDb] = useState(false);
   const [syncSuccess, setSyncSuccess] = useState(false);
   const [syncError, setSyncError] = useState<string | null>(null);
@@ -510,8 +515,8 @@ export default function ConnectorsModal({
               </h2>
               <p className="text-xs text-zinc-500 dark:text-zinc-400">
                 {lang === 'ar'
-                  ? 'الربط الحي الفعلي: GitHub API وOAuth وLinear وDropbox وSupabase وVercel وGoogle Drive وNotion — بقية التطبيقات واجهات توضيحية (Demo) وليست متصلة بحساباتك'
-                  : 'Live integrations: GitHub API & OAuth, Linear, Dropbox, Supabase, Vercel, Google Drive & Notion — the remaining apps are illustrative demos, not connected to your accounts'}
+                  ? 'تكاملات حية بعقود حالة صادقة: GitHub وLinear وDropbox وSupabase وVercel وNotion وGoogle Workspace؛ الاتصال الفعلي يتطلب إعداد الخادم وموافقة حسابك'
+                  : 'Live integrations with honest status contracts: GitHub, Linear, Dropbox, Supabase, Vercel, Notion, and Google Workspace; an active connection requires server setup and your account consent'}
               </p>
             </div>
           </div>
@@ -828,7 +833,10 @@ export default function ConnectorsModal({
             )}
           </div>
 
-          {/* 2c. Notion Connector Card (unified contract: status/connect/disconnect) */}
+          {/* 2c. Google Workspace least-privilege upgrade: Gmail drafts + read-only services. */}
+          <GoogleWorkspaceCard lang={lang} onStatusChange={setGoogleWorkspaceData} />
+
+          {/* 2d. Notion Connector Card (unified contract: status/connect/disconnect) */}
           <div
             className={`rounded-2xl border p-4 space-y-3 ${
               notionData?.connected
@@ -1197,6 +1205,16 @@ export default function ConnectorsModal({
                   ? Boolean(linearData?.connected)
                   : app.slug === 'dropbox'
                   ? Boolean(dropboxData?.connected)
+                  : app.slug === 'gmail'
+                  ? Boolean(googleWorkspaceData?.services?.gmail)
+                  : app.slug === 'google_calendar'
+                  ? Boolean(googleWorkspaceData?.services?.calendar)
+                  : app.slug === 'google_docs'
+                  ? Boolean(googleWorkspaceData?.services?.docs)
+                  : app.slug === 'google_sheets'
+                  ? Boolean(googleWorkspaceData?.services?.sheets)
+                  : app.slug === 'google_slides'
+                  ? Boolean(googleWorkspaceData?.services?.slides)
                   : false;
               return (
               <div
@@ -1207,8 +1225,10 @@ export default function ConnectorsModal({
                 className={`rounded-2xl border p-4 cursor-pointer transition flex flex-col justify-between ${
                   selectedSlug === app.slug
                     ? 'border-indigo-500 ring-1 ring-indigo-500/40 bg-indigo-500/[0.04] dark:bg-[#181d2b]'
-                    : app.enabled
+                    : app.enabled && liveConnected
                     ? 'border-emerald-500/40 bg-emerald-500/[0.03] dark:bg-[#161b26]'
+                    : app.enabled
+                    ? 'border-blue-500/25 bg-blue-500/[0.02] dark:bg-[#121722]'
                     : 'border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-[#0f1219] opacity-70'
                 }`}
               >
@@ -1225,8 +1245,8 @@ export default function ConnectorsModal({
                         <div className="text-xs font-bold flex items-center gap-1.5">
                           <span>{lang === 'ar' ? app.nameAr : app.name}</span>
                           {app.enabled && !liveConnected && (
-                            <span className="text-[9px] px-1.5 py-px rounded-full bg-amber-500/15 text-amber-500 font-semibold uppercase">
-                              Demo
+                            <span className="text-[9px] px-1.5 py-px rounded-full bg-blue-500/15 text-blue-500 font-semibold uppercase">
+                              {lang === 'ar' ? 'جاهز للربط' : 'Ready'}
                             </span>
                           )}
                         </div>
@@ -1235,7 +1255,7 @@ export default function ConnectorsModal({
                             app.enabled && liveConnected
                               ? 'text-emerald-500'
                               : app.enabled
-                              ? 'text-amber-500'
+                              ? 'text-blue-500'
                               : 'text-zinc-400'
                           }`}
                         >
@@ -1249,8 +1269,8 @@ export default function ConnectorsModal({
                           ) : app.enabled ? (
                             <span>
                               {lang === 'ar'
-                                ? 'مفعّل · واجهة توضيحية'
-                                : 'Enabled · Demo interface'}
+                                ? 'متاح · ينتظر الإعداد أو الموافقة'
+                                : 'Available · awaiting setup or consent'}
                             </span>
                           ) : (
                             <span>{lang === 'ar' ? 'موقوف' : 'Paused'}</span>
@@ -1312,8 +1332,8 @@ export default function ConnectorsModal({
                 <Wrench className="w-3.5 h-3.5" />
                 <span>
                   {lang === 'ar'
-                    ? `أدوات MCP مقترحة لـ \`${inspected.slug}\` (توضيحية — غير مفعّلة فعلياً):`
-                    : `Suggested MCP tools for \`${inspected.slug}\` (illustrative — not active):`}
+                    ? `عقد القدرات لـ \`${inspected.slug}\` — التوفر الفعلي تحكمه حالة الربط أعلاه:`
+                    : `Capability contract for \`${inspected.slug}\` — actual availability follows the live connection state above:`}
                 </span>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2" dir="ltr">

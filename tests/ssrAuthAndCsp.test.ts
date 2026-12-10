@@ -164,6 +164,7 @@ describe('@supabase/ssr HttpOnly cookie auth routes', () => {
       method: 'POST',
       headers: {
         cookie: `${COOKIE_NAME}=${encodedCookieSession()}`,
+        origin: 'https://celasay.vercel.app',
         'x-forwarded-proto': 'https',
       },
     });

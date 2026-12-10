@@ -95,7 +95,7 @@ describe('ConnectorsModal — request contract', () => {
     const calls = installFetch();
     renderModal();
 
-    await waitFor(() => expect(calls.length).toBeGreaterThanOrEqual(8));
+    await waitFor(() => expect(calls.length).toBeGreaterThanOrEqual(9));
 
     const byUrl = (fragment: string) => calls.find((c) => c.url.includes(fragment));
 
@@ -107,6 +107,7 @@ describe('ConnectorsModal — request contract', () => {
     expect(byUrl('/api/supabase')).toBeTruthy();
     expect(byUrl('/api/connectors/google-drive/status')).toMatchObject({ method: 'GET' });
     expect(byUrl('/api/connectors/google-drive?listFiles=1')).toBeTruthy();
+    expect(byUrl('/api/connectors/google-workspace?service=status')).toBeTruthy();
     expect(byUrl('/api/connectors/notion/status')).toBeTruthy();
     expect(byUrl('/api/connectors/github/status')).toBeTruthy();
     expect(byUrl('/api/connectors/linear/status')).toBeTruthy();
@@ -117,14 +118,14 @@ describe('ConnectorsModal — request contract', () => {
     const calls = installFetch();
     renderModal({ ownerToken: '' });
 
-    await waitFor(() => expect(calls.length).toBeGreaterThanOrEqual(7));
+    await waitFor(() => expect(calls.length).toBeGreaterThanOrEqual(8));
     expect(calls.find((c) => c.url === '/api/supabase')).toBeUndefined();
   });
 
   it('re-probes when authUserId changes', async () => {
     const calls = installFetch();
     const { rerender, props } = renderModal({ authUserId: null });
-    await waitFor(() => expect(calls.length).toBeGreaterThanOrEqual(8));
+    await waitFor(() => expect(calls.length).toBeGreaterThanOrEqual(9));
 
     const before = calls.length;
     rerender(React.createElement(ConnectorsModal, { ...props, authUserId: 'user-1' }));
@@ -140,12 +141,36 @@ describe('ConnectorsModal — request contract', () => {
 });
 
 describe('ConnectorsModal — rendered states', () => {
-  it('shows the live-integration disclaimer without claiming demos are connected', () => {
+  it('shows the live-integration boundary without claiming unconsented accounts are connected', async () => {
     installFetch();
     renderModal();
     const dialog = screen.getByRole('dialog');
     expect(dialog.getAttribute('aria-modal')).toBe('true');
-    expect(dialog.textContent).toContain('illustrative demos');
+    expect(dialog.textContent).toContain('server setup and your account consent');
+    await waitFor(() => expect(dialog.textContent).toContain('Available · awaiting setup or consent'));
+    expect(dialog.textContent).not.toContain('Enabled · Demo interface');
+  });
+
+  it('maps granted Google Workspace services to five live connector states', async () => {
+    installFetch({
+      '/api/connectors/google-workspace?service=status': {
+        ok: true,
+        configured: true,
+        connected: true,
+        fullyGranted: true,
+        services: { gmail: true, calendar: true, docs: true, sheets: true, slides: true },
+      },
+    });
+    renderModal({
+      connectors: [
+        connector('gmail', 'Gmail'),
+        connector('google_calendar', 'Google Calendar'),
+        connector('google_docs', 'Google Docs'),
+        connector('google_sheets', 'Google Sheets'),
+        connector('google_slides', 'Google Slides'),
+      ],
+    });
+    await waitFor(() => expect(screen.getAllByText('Live · Connected')).toHaveLength(5));
   });
 
   it('renders Arabic copy when lang is ar', () => {

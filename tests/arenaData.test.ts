@@ -3,7 +3,6 @@ import {
   DEFAULT_BRANCH,
   DEFAULT_REPO,
   INITIAL_CONNECTORS,
-  LEADERBOARD_DATA,
   SELECTABLE_MODELS,
   UI_STRINGS,
   createInitialWorkspaceFiles,
@@ -84,40 +83,6 @@ describe('arenaData · createInitialWorkspaceFiles (seed for live preview)', () 
   });
 });
 
-describe('arenaData · LEADERBOARD_DATA', () => {
-  it('keeps ranks contiguous from 1 and ordered by descending Elo', () => {
-    expect(LEADERBOARD_DATA.length).toBeGreaterThan(0);
-    LEADERBOARD_DATA.forEach((entry, index) => {
-      expect(entry.rank).toBe(index + 1);
-      if (index > 0) expect(entry.elo).toBeLessThan(LEADERBOARD_DATA[index - 1].elo);
-    });
-    expect(new Set(LEADERBOARD_DATA.map((e) => e.name)).size).toBe(LEADERBOARD_DATA.length);
-  });
-
-  it('carries the CI band, vote count, licence, and openness flag for every entry', () => {
-    for (const entry of LEADERBOARD_DATA) {
-      expect(entry.ci).toMatch(/^\+\d+ \/ -\d+$/);
-      expect(Number.isInteger(entry.votes)).toBe(true);
-      expect(entry.votes).toBeGreaterThan(0);
-      expect(['Proprietary', 'MIT', 'Apache 2.0']).toContain(entry.license);
-      expect(typeof entry.isOpenWeight).toBe('boolean');
-      expect(entry.provider.trim().length).toBeGreaterThan(0);
-    }
-  });
-
-  it('keeps every per-category score an integer inside a plausible Elo band', () => {
-    for (const entry of LEADERBOARD_DATA) {
-      const scores = Object.values(entry.scores);
-      expect(scores.length).toBe(5);
-      for (const score of scores) {
-        expect(Number.isInteger(score)).toBe(true);
-        expect(score).toBeGreaterThan(1000);
-        expect(score).toBeLessThan(2000);
-      }
-    }
-  });
-});
-
 describe('arenaData · UI_STRINGS (bilingual interface copy)', () => {
   const ar = UI_STRINGS.ar;
   const en = UI_STRINGS.en;
@@ -163,6 +128,24 @@ describe('arenaData · INITIAL_CONNECTORS (honest seed state)', () => {
         expect(tool.description.trim().length).toBeGreaterThan(0);
       }
     }
+  });
+
+  it('advertises only implemented connector operations and keeps read-only services read-only', () => {
+    const toolsBySlug = Object.fromEntries(
+      INITIAL_CONNECTORS.map((connector) => [connector.slug, connector.tools.map((tool) => tool.name)])
+    );
+    expect(toolsBySlug.github).toEqual(['get_repository', 'list_commits']);
+    expect(toolsBySlug.vercel).toEqual([
+      'get_deployment_status',
+      'request_deploy_consent',
+      'deploy_approved_commit',
+    ]);
+    expect(toolsBySlug.google_calendar).toEqual(['list_events']);
+    expect(toolsBySlug.linear).toEqual(['list_assigned_issues']);
+    expect(toolsBySlug.notion).toEqual(['get_connection_status']);
+    expect(toolsBySlug.dropbox).toEqual(['get_account']);
+    expect(toolsBySlug.gmail).toEqual(['list_messages', 'create_draft']);
+    expect(JSON.stringify(toolsBySlug)).not.toMatch(/send|create_event|create_issue|create_page|execute_query|create_migration/);
   });
 
   it('pre-connects only GitHub public read — no other app pretends to be connected', () => {

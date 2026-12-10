@@ -9,6 +9,10 @@ import { requireUser } from '@/lib/requireAuth';
 import { getRedis, isRedisConfigured } from '@/lib/redis';
 import { isTokenEncryptionConfigured } from '@/lib/tokenEncryption';
 import { getSubsystemReport, getSubsystemStates } from '@/lib/subsystemStatus';
+import {
+  isBattleReceiptConfigured,
+  isBattleReceiptPreviousSecretConfigured,
+} from '@/lib/battleReceipt';
 
 export const dynamic = 'force-dynamic';
 
@@ -129,6 +133,8 @@ export async function GET(req: NextRequest) {
             githubConfigured: isGitHubConfigured(),
             linearConfigured: isLinearConfigured(),
             dropboxConfigured: isDropboxConfigured(),
+            battleReceiptSigning: isBattleReceiptConfigured(),
+            battleReceiptPreviousKey: isBattleReceiptPreviousSecretConfigured(),
           },
         },
         // لوحة الأنظمة الفرعية: حالات + مقاييس + تنبيهات. أعداد فقط — لا نصوص
@@ -169,11 +175,13 @@ export async function GET(req: NextRequest) {
         distributedRateLimit: isDistributedRateLimitConfigured(),
         vercelApiConfigured: Boolean((process.env.VERCEL_TOKEN || '').trim()),
         googleDriveConnectorConfigured: isGoogleDriveConfigured(),
+        googleWorkspaceConnectorConfigured: isGoogleDriveConfigured(),
         githubConnectorConfigured: isGitHubConfigured(),
         notionConnectorConfigured: getNotionConfig().configured,
         linearConnectorConfigured: isLinearConfigured(),
         dropboxConnectorConfigured: isDropboxConfigured(),
         liveLlmProviders: providers,
+        battleLeaderboardSigningConfigured: isBattleReceiptConfigured(),
       },
       subsystems,
     },

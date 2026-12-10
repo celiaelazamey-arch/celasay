@@ -34,14 +34,14 @@ Stack: **Next.js 16.5 (Turbopack) · React 19.3 · TypeScript 6.0 (strict) · Ta
 
 | | Signal | Measured | Evidence |
 |---|---|---|---|
-| ✅ | اختبارات معلنة (ثابتة بلا حلقات) | 1527 / 250 | `128 ملفات في tests/` |
-| ✅ | مسارات API محمية بـ requireUser | 100% | `30/30 مسار (+6 سطح مصادقة مستثنى صراحةً)` |
+| ✅ | اختبارات معلنة (ثابتة بلا حلقات) | 1554 / 250 | `137 ملفات في tests/` |
+| ✅ | مسارات API محمية بـ requireUser | 100% | `33/33 مسار (+6 سطح مصادقة مستثنى صراحةً)` |
 | ✅ | بوابات CI مفعّلة | 11 / 11 | `.github/workflows/ci.yml` |
 | ✅ | actions مثبّتة بـ SHA | 100% | `17/17 مرجع في 7 ملف` |
 | ✅ | موصّلات بعقد status موحّد | 5 / 5 | `src/app/api/connectors/*/status/route.ts` |
 | ✅ | حدود موثقة صراحة | 3 / 1 | `docs/real-verification-2026-12-05.md §9` |
-| ✅ | مستندات + SECURITY + CONTRIBUTING | 69 / 10 | `docs/*.md + SECURITY.md + CONTRIBUTING.md` |
-| ✅ | مكوّنات تحمل وسوم صدق صريحة | 3 / 1 | `src/components/*.tsx` |
+| ✅ | مستندات + SECURITY + CONTRIBUTING | 71 / 10 | `docs/*.md + SECURITY.md + CONTRIBUTING.md` |
+| ✅ | مكوّنات تحمل وسوم صدق صريحة | 2 / 1 | `src/components/*.tsx` |
 
 > Counts declared tests and file-level discipline only. `npm test` remains the source of truth for passing tests (see CI).
 
@@ -79,7 +79,7 @@ Stack: **Next.js 16.5 (Turbopack) · React 19.3 · TypeScript 6.0 (strict) · Ta
 | تكامل **GitHub** | ✅ حقيقي (قراءة عامة) | `/api/github` يجلب بيانات المستودع وآخر الـ commits من GitHub REST API العام، ويفشل بصدق عند التعطل |
 | **المحرك الخارجي LLM** | ✅ حقيقي | نماذج 2027: `gpt-6-luna` (OpenAI)، `gemini-3.6-flash` (Gemini)، `claude-sonnet-4-6` / `claude-sonnet-5-5` (عبر OpenRouter). اختيار النموذج في الواجهة يُرسل فعلياً للمزوّد مع سجل المحادثة ومحتويات الملفات (بحدود حجم). الوضع `agent` يعمل **بحلقة أدوات حقيقية** (plan ← execute ← verify): حتى 5 خطوات قراءة-فقط (`read_file` + خلايا عربية)، بميزانية 45s وقائية وكاشف حلقات ببصمة canonical، وكل حد يُعلن برمز صادق |
 | **البث المباشر SSE + الإيقاف** | ✅ حقيقي | وضع `Direct` يبث توكنات المزوّد فورياً (SSE)؛ زر **إيقاف** يُلغي الطلب فعلياً عبر `AbortController` حتى المزوّد. وضع `Agent` يستخدم JSON للتحقق الذري من ملفات المشروع ثم يعرض الرد تدريجياً |
-| وضع **Battle** | ✅ حقيقي (بمزوّدَين) / ⚠️ Demo | عند توفر **مزوّدين مختلفين** (مثلاً `GEMINI_API_KEY` + `OPENAI_API_KEY` أو `OPENROUTER_API_KEY`) تُستدعى نماذج مختلفة فعلاً (A ≠ B). إن توفر مزوّد واحد أو لا شيء، يُعرض بصدق أن العرض **محاكاة** ولا يُدّعى تشغيل نفس النموذج مرتين |
+| وضع **Battle** | ✅ حي عند توفر مزوّدَين | عند توفر **مزوّدين مختلفين** (مثلاً `GEMINI_API_KEY` + `OPENAI_API_KEY` أو `OPENROUTER_API_KEY`) تُستدعى نماذج مختلفة فعلاً (A ≠ B). إذا هبطت الجاهزية عن مزوّدين يُعزل العرض القالبي ولا تدخل أصواته لوحة الصدارة الحية |
 | **حفظ واستعادة Supabase** | ✅ حقيقي | عبر `/api/supabase` والدالة الذرية `sync_owned_session` (`service_role` فقط). استعادة الجلسات والرسائل والملفات تلقائياً عند الدخول من جهاز جديد |
 | **Vercel** | ✅ حقيقي (برابط/توكن) | رابط استيراد بنقرة واحدة دائماً؛ استدعاءات API المباشرة تتطلب `VERCEL_TOKEN` — وبدونه يعرض «غير متصل» بصدق |
 | **Google Drive** | ✅ حقيقي (OAuth 2.0 + PKCE) | ربط فعلي بحساب المستخدم بعد موافقته عبر `/api/connectors/google-drive/*` — نطاق `drive.file` (ملفات التطبيق فقط) + `userinfo.email`؛ الرموز تُخزَّن مشفَّرة (AES-256-GCM) في `user_connectors` (RLS) |
@@ -89,10 +89,11 @@ Stack: **Next.js 16.5 (Turbopack) · React 19.3 · TypeScript 6.0 (strict) · Ta
 | **Dropbox (OAuth + PKCE)** | ✅ حقيقي (OAuth2 + PKCE S256) — غير مهيأ بعد | نطاق `account_info.read` فقط؛ `token_access_type=offline` بزوج مُدوَّر مشفَّر وإبطال فعلي للزوج عند الفصل (`/2/auth/token/revoke`)؛ يتطلب `DROPBOX_CLIENT_ID`/`DROPBOX_CLIENT_SECRET` |
 | **المعاينة الحية** | ✅ حقيقي (HTML/CSS/JS) | تغليف الملفات في iframe بـ `sandbox="allow-scripts"` (بدون `allow-same-origin`) وCSP صارمة تمنع كل الشبكات (`connect-src 'none'`). ملفات `.tsx/.ts` بدون `index.html` تعرض إشعاراً صادقاً بأنها تحتاج Bundler |
 | **تنقية PII قبل النماذج** | ✅ حقيقي | `piiGuard` يستبدل البريد والهواتف (المصرية/الدولية) والرقم القومي والبطاقات (Luhn) والأسرار برموز `[KIND_n]` قبل أي استدعاء خارجي في `/api/agent` — بما فيه السجل والملفات — ويستعيدها محلياً في الرد (حتى أثناء البث)؛ الـ vault لا يغادر الطلب، وسطر إفصاح بلا قيم يظهر في الطرفية |
-| محرك الوكيل **المدمج (`builtin`)** | ⚠️ توضيحي (Demo) | ردود بقوالب مضمّنة واستدعاءات أدوات محاكاة — **موسومة «محاكاة»**، وأي فشل في الاتصال بالمزوّد الحقيقي يظهر مع سببه أعلى الرد |
-| **لوحة الصدارة** | ⚠️ لقطة ثابتة | بيانات تجريبية موسومة «Static demo snapshot» |
-| **الطرفية** | ⚠️ محاكاة | الأوامر mocked محلياً — `help` يوضح ذلك صراحة |
-| 9 تكاملات سحابية (Gmail, Notion, Linear, …) | ⚠️ واجهات توضيحية | أزرار تبديل + روابط خارجية؛ **ليست متصلة بحساباتك** (شارة `connected` تُشتق من الفحص الحي لـ Supabase/Vercel/GitHub/Google Drive فقط) |
+| محرك الوكيل **المدمج (`builtin`)** | ℹ️ fallback محلي معلَن | مولّد قوالب حتمي يبقى بديلًا عند تعذر المزوّد الخارجي؛ لا يُقدَّم كنموذج LLM ولا تُخلط مواجهاته مع القياس الحي |
+| **لوحة الصدارة** | ✅ حية | `/api/leaderboard` يجمع أحدث 5,000 صوت A/B مخزن في Supabase (حد 20MB)، ويتحقق من إيصال HMAC يربط الزوج الحي ويمنع إعادة احتسابه داخل نافذة التجميع، ثم يحسب Elo حتميًا ويستبعد المواجهات القالبية |
+| **وحدة التشخيص** | ✅ حقيقية للقراءة فقط | `ls`/`cat`/حالة مساحة العمل تقرأ الحالة الفعلية؛ `git log`/`checks`/`health` تقرأ GitHub والصحة الحية عبر مسارات مصادقة ومحدودة المعدل. لا يوجد shell حر ولا مخرجات نجاح مختلقة |
+| **Google Workspace** (Gmail, Calendar, Docs, Sheets, Slides) | ✅ منفّذ — يتطلب OAuth | موافقة تدريجية: Gmail قراءة + إنشاء مسودة بلا إرسال؛ Calendar/Docs/Sheets/Slides قراءة فقط. الرموز مشفرة، والواجهة تعرض الحالة والبيانات الحية فقط بعد موافقة المستخدم |
+| **Notion / GitHub OAuth / Linear / Dropbox** | ✅ موصّلات حقيقية — تتطلب إعداد Production | عقود `status/connect/callback/disconnect` وتخزين رموز مشفّر؛ Linear يعرض المهام قراءة فقط وDropbox يقرأ هوية الحساب. لا تُعلن `connected` قبل الإعداد والموافقة |
 
 ---
 
@@ -205,15 +206,15 @@ npm run build        # بناء إنتاجي (Next 16 Turbopack)
 npm run start        # تشغيل البناء الإنتاجي
 npm run lint         # ESLint 10 flat config + قواعد React 19
 npm run typecheck    # tsc --noEmit (TypeScript 6.0)
-npm test             # Vitest 5.1 — 1687 حالة منفَّذة؛ 1527 اختباراً في 128 ملفاً مُعلناً في الشجرة
+npm test             # Vitest 5.1 — 1727 حالة منفَّذة؛ 1554 اختباراً في 137 ملفاً مُعلناً في الشجرة
                      # تشمل PGlite لترحيلات Postgres والـ RPC الذرية؛ `.each` يُعدّ كل حالة على حدة
                      # الرقمان ليسا تناقضاً: الثاني عدد التصريحات الثابتة في الشجرة
                      # (`it(`/`test(` بلا حلقات) ويقرأه tools/readinessScore.mjs،
-                     # والأول ما تطبعه Vitest. الفرق 160 حالة من `it.each` وغيرها.
+                     # والأول ما تطبعه Vitest. الفرق 173 حالة من `it.each` وغيرها.
                      # لا يُستبدل أحدهما بالآخر: نقل الرقم المنفَّذ في خانة المصرَّح
                      # يجعل الحارس يمرّ برقم لا يقيسه هو.
 npm run test:coverage # تغطية Vitest (v8) بعتبات حاجبة صريحة: statements 78 · branches 65 · functions 69 · lines 80
-npm run test:e2e     # Playwright (Chromium سطح مكتب + جوال، 20 اختباراً): ترويسات الأمان، بوابة الدخول، احتواء XSS في المعاينة
+npm run test:e2e     # Playwright (Chromium سطح مكتب + جوال، 22 اختباراً): ترويسات الأمان، بوابة الدخول، احتواء XSS في المعاينة
 npm run test:postgres # اختياري: عزل Postgres حقيقي محلي (POSTGRES_BIN — يخرج 2 إن غاب، لا 1)
 npm run proof:retry   # دليل واحد قابل للمشاركة: إعادة محاولة بعد ضياع الرد ⇒ لا كتابة ثانية (docs/evidence/retry-proof.json)
 npm run eval:agent    # تقييم حتمي لمخرجات الوكيل: 24 مهمة · 580 تحقّقًا · بلا شبكة (docs/evidence/agent-eval.json)
@@ -228,7 +229,7 @@ node tools/distributedRateLimitProbe.mjs --url https://celasay.vercel.app \
 ```
 
 **CI** (`.github/workflows/ci.yml`):
-- مهمة `verify` على مصفوفة **Node 24 و26**: `npm ci` → `npm audit --audit-level=high` (حالياً **0 ثغرات**) → lint → typecheck → 1687 اختباراً (وعتبات تغطية) → مسح بايثون الثابت + `unittest` → حارس تكرار تقرير جولة Manus → بناء إنتاجي بدون تمرير مفاتيح LLM لعملية البناء.
+- مهمة `verify` على مصفوفة **Node 24 و26**: `npm ci` → `npm audit --audit-level=high` (حالياً **0 ثغرات**) → lint → typecheck → 1727 اختباراً (وعتبات تغطية) → مسح بايثون الثابت + `unittest` → حارس تكرار تقرير جولة Manus → بناء إنتاجي بدون تمرير مفاتيح LLM لعملية البناء.
 - مهمة `e2e` على Node 24: تثبيت Chromium وتشغيل اختبارات Playwright.
 
 ---
@@ -245,6 +246,9 @@ src/
 │       ├── agent/route.ts    # requireUser → Upstash limit → SSE/Battle/Agent JSON
 │       ├── github/route.ts   # GitHub API حقيقي (redirect:error + حد مستخدم)
 │       ├── health/route.ts   # فحص جاهزية بقيم منطقية فقط (بلا أسرار) + ?deep=true إداري (بوابة ADMIN_USER_IDS: حالة Supabase/Redis وزمن الاستجابة)
+│       ├── diagnostics/      # GitHub checks/workflows حية للقراءة فقط
+│       ├── leaderboard/      # Elo من أصوات Battle الموقعة والمخزنة
+│       ├── connectors/google-workspace/ # Gmail draft + Google APIs للقراءة فقط
 │       ├── supabase/route.ts # قراءة/استعادة مقيدة بـ user_id + RPC sync_owned_session
 │       └── vercel/route.ts   # رابط استيراد / API بتوكن + حدود نشر
 ├── lib/
@@ -280,4 +284,4 @@ src/
 
 ## English summary
 
-A Celasay AI workspace built with: Next.js 16.5 (Turbopack), React 19.3, Tailwind 4.3, ESLint 10 flat, Vitest 5.1, TypeScript 6.0, Node 24/26. **Real:** mandatory Supabase sign-in on every API route; 2027 models (`gpt-6-luna`, `gemini-3.6-flash`, `claude-sonnet-4-6`/`5-5`) wired end-to-end with conversation history and bounded workspace context; real upstream SSE streaming and `AbortController` stop; true 2-distinct-model Battle when ≥2 providers are configured; atomic `sync_owned_session` Supabase RPC + cross-device cloud restore; opaque-origin zero-network preview (including `/preview-tab` instead of same-origin `blob:`); Upstash Redis distributed rate limiting; DNS-aware SSRF protection with `redirect: 'error'`; strict path/ZIP traversal rejection; zero `npm audit` vulnerabilities. **Clearly labeled Demo:** built-in scripted engine (with visible fallback reasons), static leaderboard snapshot, simulated terminal, and link-only cloud connectors.
+A Celasay AI workspace built with: Next.js 16.5 (Turbopack), React 19.3, Tailwind 4.3, ESLint 10 flat, Vitest 5.1, TypeScript 6.0, Node 24/26. **Real:** mandatory Supabase sign-in on every API route; 2027 models (`gpt-6-luna`, `gemini-3.6-flash`, `claude-sonnet-4-6`/`5-5`) wired end-to-end with conversation history and bounded workspace context; real upstream SSE streaming and `AbortController` stop; true 2-distinct-model Battle when ≥2 providers are configured; atomic `sync_owned_session` Supabase RPC + cross-device cloud restore; opaque-origin zero-network preview (including `/preview-tab` instead of same-origin `blob:`); Upstash Redis distributed rate limiting; DNS-aware SSRF protection with `redirect: 'error'`; strict path/ZIP traversal rejection; zero `npm audit` vulnerabilities. **Bounded fallback:** the built-in deterministic template engine remains explicitly labelled and never enters live Battle rankings. **Live product surfaces:** persisted Battle-vote leaderboard, read-only diagnostics backed by actual workspace/GitHub/health data, and least-privilege Google Workspace APIs (Gmail drafts without send; Calendar/Docs/Sheets/Slides read-only), all gated by authentication, server configuration, and user consent.

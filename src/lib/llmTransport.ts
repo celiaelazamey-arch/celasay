@@ -1,5 +1,6 @@
 import type { ApiSettings } from '@/types/arena';
 import type { ResolvedRequestTarget } from '@/lib/models';
+import { readResponseTextWithLimit } from '@/lib/boundedResponse';
 
 /**
  * النقل الصادر نحو مزوّدي النماذج — قناة واحدة للمسارين (الدور الواحد وحلقة
@@ -46,37 +47,6 @@ export function samplingFields(
   if (typeof settings.topP === 'number') fields.top_p = settings.topP;
   if (typeof settings.seed === 'number') fields.seed = settings.seed;
   return fields;
-}
-
-/** Reads a Response body as UTF-8 while enforcing a strict streaming byte cap. */
-async function readResponseTextWithLimit(res: Response, maxBytes: number): Promise<string> {
-  if (!res.body) {
-    const text = await res.text();
-    if (new TextEncoder().encode(text).byteLength > maxBytes) {
-      throw new Error('upstream-response-too-large');
-    }
-    return text;
-  }
-  const reader = res.body.getReader();
-  const decoder = new TextDecoder();
-  let totalBytes = 0;
-  let text = '';
-  try {
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      totalBytes += value.byteLength;
-      if (totalBytes > maxBytes) {
-        await reader.cancel().catch(() => {});
-        throw new Error('upstream-response-too-large');
-      }
-      text += decoder.decode(value, { stream: true });
-    }
-    text += decoder.decode();
-    return text;
-  } finally {
-    reader.releaseLock();
-  }
 }
 
 /**

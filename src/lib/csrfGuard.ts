@@ -1,4 +1,5 @@
 import type { NextRequest } from 'next/server';
+import { hasSupabaseAuthCookie } from '@/lib/supabaseServerAuth';
 
 /**
  * حارس نفس-الأصل لطلبات التغيير الحسّاسة (مثل حذف كل بيانات المستخدم).
@@ -76,4 +77,11 @@ export function checkSameOrigin(
   // لا أصل ولا مُحيل. الحكم يعتمد على نوع الاعتماد:
   if (options.cookieSession) return { ok: false, reason: 'missing-origin-with-cookie-session' };
   return { ok: true };
+}
+
+/** Cookie-backed browser writes require same-origin; bearer-only clients do not. */
+export function checkCookieSameOrigin(
+  req: NextRequest
+): { ok: true } | { ok: false; reason: CsrfRejection } {
+  return checkSameOrigin(req, { cookieSession: hasSupabaseAuthCookie(req) });
 }

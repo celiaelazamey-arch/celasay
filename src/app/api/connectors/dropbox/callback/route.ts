@@ -9,6 +9,7 @@ import {
   upsertDropboxConnectorRecord,
 } from '@/lib/connectors/dropbox';
 import { openSealedOAuthState } from '@/lib/connectorAuth';
+import { operationalAudit } from '@/lib/operationalAudit';
 import { isHttpsRequest } from '@/lib/supabaseServerAuth';
 import { DROPBOX_OAUTH_COOKIE } from '@/app/api/connectors/dropbox/connect/route';
 
@@ -84,8 +85,18 @@ export async function GET(req: NextRequest) {
     });
 
     const res = redirectWithClearedCookie(req, '/?connector_connected=dropbox');
+    operationalAudit({
+      component: 'dropbox',
+      action: 'connect-completed',
+      outcome: 'succeeded',
+    });
     return auth.applyCookies ? auth.applyCookies(res) : res;
   } catch {
+    operationalAudit({
+      component: 'dropbox',
+      action: 'connect-completed',
+      outcome: 'failed',
+    });
     return redirectWithClearedCookie(req, '/?connector_error=dropbox_connect_failed');
   }
 }

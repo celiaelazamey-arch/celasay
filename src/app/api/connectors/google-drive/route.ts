@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { checkCookieSameOrigin } from '@/lib/csrfGuard';
 import { requireUser } from '@/lib/requireAuth';
 import { enforceRateLimit } from '@/lib/rateLimit';
+import { operationalAudit } from '@/lib/operationalAudit';
 import {
   GOOGLE_DRIVE_SCOPE,
   deleteDriveConnectorRecord,
@@ -117,6 +119,15 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   const auth = await requireUser(req);
   if (!auth.ok) return auth.response;
+  const finish = <T extends Response>(res: T): T =>
+    auth.applyCookies ? auth.applyCookies(res) : res;
+
+  const csrf = checkCookieSameOrigin(req);
+  if (!csrf.ok) {
+    return finish(
+      NextResponse.json({ ok: false, error: `csrf-${csrf.reason}` }, { status: 403 })
+    );
+  }
 
   const limit = await enforceRateLimit(`gdrive-write:${auth.user.id}`, 20, 60_000);
   if (!limit.ok) {
@@ -125,9 +136,6 @@ export async function POST(req: NextRequest) {
       { status: 429, headers: { 'Retry-After': String(limit.retryAfterSec) } }
     );
   }
-
-  const finish = <T extends Response>(res: T): T =>
-    auth.applyCookies ? auth.applyCookies(res) : res;
 
   let body: { action?: unknown; files?: unknown };
   try {
@@ -153,8 +161,14 @@ export async function POST(req: NextRequest) {
   if (body.action === 'disconnect') {
     try {
       await deleteDriveConnectorRecord(auth.user.id);
+      operationalAudit({
+        component: 'google-drive',
+        action: 'disconnected',
+        outcome: 'succeeded',
+      });
       return finish(NextResponse.json({ ok: true, connected: false }));
     } catch {
+      operationalAudit({ component: 'google-drive', action: 'disconnected', outcome: 'failed' });
       return finish(
         NextResponse.json({ ok: false, error: 'disconnect-failed' }, { status: 502 })
       );

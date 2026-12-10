@@ -11,6 +11,7 @@ import {
   upsertDriveConnectorRecord,
 } from '@/lib/googleDriveConnector';
 import { decryptSecret } from '@/lib/tokenEncryption';
+import { operationalAudit } from '@/lib/operationalAudit';
 import { isHttpsRequest } from '@/lib/supabaseServerAuth';
 import { GDRIVE_OAUTH_COOKIE } from '@/app/api/connectors/google-drive/connect/route';
 
@@ -76,30 +77,42 @@ export async function GET(req: NextRequest) {
       redirectUri,
     });
 
+    const existing = await getDriveConnectorRecord(auth.user.id);
     let refreshToken = tokens.refresh_token || '';
-    if (!refreshToken) {
-      const existing = await getDriveConnectorRecord(auth.user.id);
-      if (existing?.encrypted_refresh_token) {
-        refreshToken = decryptSecret(existing.encrypted_refresh_token);
-      }
+    if (!refreshToken && existing?.encrypted_refresh_token) {
+      refreshToken = decryptSecret(existing.encrypted_refresh_token);
     }
     if (!refreshToken) {
       return redirectWithClearedCookie(req, '/?connector_error=missing_refresh_token');
     }
 
     const accountEmail = await fetchGoogleUserEmail(tokens.access_token);
+    const mergedScope = Array.from(
+      new Set(`${existing?.scope || ''} ${tokens.scope || ''}`.trim().split(/\s+/).filter(Boolean))
+    ).join(' ');
     await upsertDriveConnectorRecord({
       userId: auth.user.id,
       accountEmail,
-      scope: tokens.scope || GOOGLE_DRIVE_SCOPE,
+      scope: mergedScope || GOOGLE_DRIVE_SCOPE,
       refreshToken,
       accessToken: tokens.access_token,
       expiresInSec: tokens.expires_in,
+      driveFolderId: existing?.drive_folder_id,
     });
 
     const res = redirectWithClearedCookie(req, '/?connector_connected=google_drive');
+    operationalAudit({
+      component: 'google-drive',
+      action: 'connect-completed',
+      outcome: 'succeeded',
+    });
     return auth.applyCookies ? auth.applyCookies(res) : res;
   } catch {
+    operationalAudit({
+      component: 'google-drive',
+      action: 'connect-completed',
+      outcome: 'failed',
+    });
     return redirectWithClearedCookie(req, '/?connector_error=google_drive_connect_failed');
   }
 }
