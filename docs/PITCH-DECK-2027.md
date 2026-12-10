@@ -1,7 +1,7 @@
 # Celasay.pro — Executive Pitch Deck (2027)
 ## الملف التعريفي الاستثماري والتسويقي لجمهورية سيلاسي
 
-**Official URL:** [https://celasay.pro](https://celasay.pro)  
+**Official Production URL:** [https://celasay.vercel.app/](https://celasay.vercel.app/)  
 **Live Production Platform:** Autonomous Agent Workspace · Zero-Trust Isolated Sandbox · RTL-First Experience  
 **Status:** 100% Verified Production Ready (1,797 Automated Tests · 0 Failures · 0 Vulnerabilities)
 
@@ -154,6 +154,6 @@ python3 tools/nation_builder.py --check
 
 **Celasay.pro** is not just an autonomous AI agent; it is an accountable, high-discipline digital workforce operating under mathematical and cryptographic guarantees.
 
-- **Website:** [https://celasay.pro](https://celasay.pro)
+- **Website (Live Production):** [https://celasay.vercel.app/](https://celasay.vercel.app/)
 - **Code Repository:** [https://github.com/celiaelazamey-arch/celasay](https://github.com/celiaelazamey-arch/celasay)
 - **Security Invariants:** Zero data leaks, zero unauthorized migrations, 100% fail-closed authentication.

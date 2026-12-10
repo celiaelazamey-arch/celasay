@@ -1,7 +1,7 @@
 # Celasay.pro — Investor One-Pager (2027)
 ## وثيقة المستثمرين التنفيذية المختصرة — صفحة واحدة
 
-**Official Production URL:** [https://celasay.pro](https://celasay.pro)  
+**Official Production URL:** [https://celasay.vercel.app/](https://celasay.vercel.app/)  
 **Sector:** Autonomous AI Agent OS · Enterprise Zero-Trust Workspace · MENA & Global  
 **Round:** Seed / Angel / Strategic Partnerships  
 **Audited Engineering Status:** 1,797 Automated Tests · 143 Test Suites · 0 Security Vulnerabilities
@@ -69,6 +69,6 @@
 ---
 
 ### Investment & Partnership Inquiries
-- **Live Demo & Workspace:** [https://celasay.pro](https://celasay.pro)
+- **Live Demo & Workspace:** [https://celasay.vercel.app/](https://celasay.vercel.app/)
 - **Repository & Codebase:** [github.com/celiaelazamey-arch/celasay](https://github.com/celiaelazamey-arch/celasay)
 - **Contact:** Founders & Core Engineering Team (`celiaelazamey@gmail.com`)
