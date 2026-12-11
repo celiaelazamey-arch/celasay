@@ -15,6 +15,9 @@ import {
   Download,
   Archive,
   Check,
+  X,
+  ShieldCheck,
+  AlertTriangle,
   GitCommit,
   FolderOpen,
 } from 'lucide-react';
@@ -28,6 +31,87 @@ import {
 } from '@/lib/previewBundle';
 import { buildZipArchive } from '@/lib/zipExport';
 import { sanitizeWorkspacePath } from '@/lib/workspace';
+import {
+  compactAtomicHunks,
+  compareText,
+  type AtomicPatchSummary,
+  type DiffRow,
+} from '@/lib/diffEngine';
+import type { PendingWorkspacePatch } from '@/lib/patchProposal';
+
+function renderAtomicRowLines(row: DiffRow): { prefix: '-' | '+' | ' '; text: string; tone: string }[] {
+  if (row.kind === 'equal') {
+    return [{ prefix: ' ', text: row.newLine ?? row.oldLine ?? '', tone: 'text-zinc-400' }];
+  }
+  if (row.kind === 'removed') {
+    return [{ prefix: '-', text: row.oldLine ?? '', tone: 'bg-rose-500/15 text-rose-300' }];
+  }
+  if (row.kind === 'added') {
+    return [{ prefix: '+', text: row.newLine ?? '', tone: 'bg-emerald-500/15 text-emerald-300' }];
+  }
+  return [
+    { prefix: '-', text: row.oldLine ?? '', tone: 'bg-rose-500/15 text-rose-300' },
+    { prefix: '+', text: row.newLine ?? '', tone: 'bg-emerald-500/15 text-emerald-300' },
+  ];
+}
+
+function AtomicPatchView({
+  atomic,
+  lang,
+}: {
+  atomic: AtomicPatchSummary;
+  lang: Language;
+}) {
+  if (atomic.isNoOp || atomic.hunks.length === 0) {
+    return (
+      <div className="p-3 bg-[#090b10] text-[11px] font-mono text-zinc-400">
+        {lang === 'ar'
+          ? 'لا توجد فروق نصية بعد حذف الأسطر المتطابقة (المقابلة).'
+          : 'No line differences after compacting identical lines.'}
+      </div>
+    );
+  }
+  return (
+    <div className="bg-[#090b10] text-[11px] font-mono overflow-x-auto max-h-64 divide-y divide-zinc-800/70" dir="ltr">
+      {atomic.hunks.map((hunk, hIdx) => (
+        <div key={hIdx}>
+          {hunk.collapsedBefore > 0 && (
+            <div className="px-3 py-1 bg-zinc-900/90 text-[10px] text-zinc-500">
+              ⋯ {hunk.collapsedBefore}{' '}
+              {lang === 'ar'
+                ? 'سطر مطابق طُوي بالمقابلة'
+                : 'identical line(s) compacted'}
+            </div>
+          )}
+          <div className="px-3 py-1 bg-indigo-950/40 text-[10px] text-indigo-300">
+            @@ -{hunk.oldStart},{hunk.oldCount} +{hunk.newStart},{hunk.newCount} @@
+          </div>
+          <div className="py-1">
+            {hunk.rows.flatMap((row, rIdx) =>
+              renderAtomicRowLines(row).map((line, lIdx) => (
+                <div
+                  key={`${rIdx}-${lIdx}`}
+                  className={`px-3 py-0.5 whitespace-pre ${line.tone}`}
+                >
+                  <span className="select-none opacity-75 mr-2">{line.prefix}</span>
+                  <span>{line.text}</span>
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+      ))}
+      {atomic.collapsedAfter > 0 && (
+        <div className="px-3 py-1 bg-zinc-900/90 text-[10px] text-zinc-500">
+          ⋯ {atomic.collapsedAfter}{' '}
+          {lang === 'ar'
+            ? 'سطر مطابق متبقٍ في نهاية الملف'
+            : 'trailing identical line(s) compacted'}
+        </div>
+      )}
+    </div>
+  );
+}
 
 interface GithubSyncInfo {
   synced?: boolean;
@@ -52,6 +136,10 @@ interface WorkspaceStudioProps {
   onRunTerminalCommand: (cmd: string) => void;
   repoName: string;
   branchName: string;
+  pendingPatch?: PendingWorkspacePatch | null;
+  patchConflictError?: string | null;
+  onApplyPendingPatch?: () => void;
+  onRejectPendingPatch?: () => void;
 }
 
 export default function WorkspaceStudio({
@@ -68,6 +156,10 @@ export default function WorkspaceStudio({
   onRunTerminalCommand,
   repoName,
   branchName,
+  pendingPatch = null,
+  patchConflictError = null,
+  onApplyPendingPatch,
+  onRejectPendingPatch,
 }: WorkspaceStudioProps) {
   const t = UI_STRINGS[lang];
   const [viewport, setViewport] = useState<'desktop' | 'tablet' | 'mobile'>('desktop');
@@ -126,7 +218,29 @@ export default function WorkspaceStudio({
   const activeFile =
     files.find((f) => f.path === selectedFilePath) || files[0] || null;
 
-  const modifiedFiles = files.filter((f) => f.content !== f.originalContent);
+  const modifiedFiles = useMemo(
+    () => files.filter((f) => f.content !== f.originalContent),
+    [files]
+  );
+
+  const modifiedWithAtomic = useMemo(
+    () =>
+      modifiedFiles.map((f) => ({
+        file: f,
+        atomic: compactAtomicHunks(compareText(f.originalContent, f.content), 2),
+      })),
+    [modifiedFiles]
+  );
+
+  const pendingBadgeCount = pendingPatch
+    ? Math.max(1, pendingPatch.entries.length)
+    : 0;
+  const canApplyPatch = Boolean(
+    pendingPatch &&
+      pendingPatch.entries.length > 0 &&
+      pendingPatch.jabr.ok &&
+      !patchConflictError
+  );
 
   const handleOpenExternalPreview = () => {
     // NEVER open a same-origin Blob/data URL: untrusted LLM JS would inherit
@@ -214,10 +328,16 @@ export default function WorkspaceStudio({
           >
             <GitCompare className="w-3.5 h-3.5" />
             <span>{t.tabDiff}</span>
-            {modifiedFiles.length > 0 && (
-              <span className="px-1.5 py-0.2 rounded-full bg-amber-500/20 text-amber-400 text-[10px]">
-                {modifiedFiles.length}
+            {pendingBadgeCount > 0 ? (
+              <span className="px-1.5 py-0.2 rounded-full bg-rose-500/25 text-rose-300 text-[10px] font-bold">
+                {pendingBadgeCount}
               </span>
+            ) : (
+              modifiedFiles.length > 0 && (
+                <span className="px-1.5 py-0.2 rounded-full bg-amber-500/20 text-amber-400 text-[10px]">
+                  {modifiedFiles.length}
+                </span>
+              )
             )}
           </button>
 
@@ -251,6 +371,44 @@ export default function WorkspaceStudio({
           </button>
         </div>
       </div>
+
+      {pendingPatch && activeTab !== 'diff' && (
+        <div
+          role="region"
+          aria-label={lang === 'ar' ? 'معاينة التعديلات المعلقة' : 'Pending patch approval'}
+          className="px-3 py-2 border-b border-amber-500/30 bg-amber-500/10 flex flex-wrap items-center justify-between gap-2 text-xs"
+        >
+          <span className="font-semibold text-amber-600 dark:text-amber-300">
+            {lang === 'ar'
+              ? `رقعة تعديل معلّقة (${pendingPatch.entries.length} ملف · بصمة #${pendingPatch.patchFingerprint.slice(0, 8)}) — لم تُطبّق بعد`
+              : `Pending patch (${pendingPatch.entries.length} file(s) · #${pendingPatch.patchFingerprint.slice(0, 8)}) — awaiting approval`}
+          </span>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => onSelectTab('diff')}
+              className="px-2.5 py-1 rounded-lg bg-zinc-900 dark:bg-zinc-800 text-white font-semibold hover:opacity-90 transition"
+            >
+              {lang === 'ar' ? 'مراجعة الفروقات' : 'Review Diff'}
+            </button>
+            <button
+              type="button"
+              disabled={!canApplyPatch}
+              onClick={onApplyPendingPatch}
+              className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white font-semibold transition"
+            >
+              {lang === 'ar' ? 'تطبيق' : 'Apply'}
+            </button>
+            <button
+              type="button"
+              onClick={onRejectPendingPatch}
+              className="px-2.5 py-1 rounded-lg bg-rose-600/80 hover:bg-rose-600 text-white font-semibold transition"
+            >
+              {lang === 'ar' ? 'رفض' : 'Reject'}
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* TAB 1: LIVE PREVIEW */}
       {activeTab === 'preview' && (
@@ -450,6 +608,141 @@ export default function WorkspaceStudio({
       {/* TAB 3: GITHUB SYNC & DIFF */}
       {activeTab === 'diff' && (
         <div className="flex-1 overflow-y-auto p-4 space-y-4">
+          {/* Pending Agent Patch Gate (Al-Jabr & Al-Muqabala) */}
+          {pendingPatch && (
+            <section
+              data-testid="pending-patch-panel"
+              aria-label={lang === 'ar' ? 'بوابة اعتماد التعديلات المقترحة' : 'Proposed patch approval gate'}
+              className="rounded-2xl border border-indigo-500/40 bg-zinc-50 dark:bg-[#131620] p-4 space-y-3 shadow-sm"
+            >
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-xs font-bold text-indigo-600 dark:text-indigo-300">
+                      {lang === 'ar'
+                        ? 'معاينة التعديلات المقترحة (الجبر والمقابلة)'
+                        : 'Proposed Atomic Patch (Al-Jabr & Al-Muqabala)'}
+                    </span>
+                    <code className="text-[10px] px-2 py-0.5 rounded bg-indigo-500/15 text-indigo-400">
+                      #{pendingPatch.patchFingerprint.slice(0, 10)}
+                    </code>
+                  </div>
+                  <div className="text-[11px] text-zinc-600 dark:text-zinc-400">
+                    {lang === 'ar'
+                      ? `${pendingPatch.entries.length} ملف مقترح · ${pendingPatch.totalTouchedLines} سطر متأثر · ${pendingPatch.totalEliminatedLines} سطر مطابق حُذف بالمقابلة · نسبة التعديل ${Math.round(pendingPatch.aggregateChangeRatio * 100)}%`
+                      : `${pendingPatch.entries.length} proposed file(s) · ${pendingPatch.totalTouchedLines} touched line(s) · ${pendingPatch.totalEliminatedLines} identical line(s) compacted · ${Math.round(pendingPatch.aggregateChangeRatio * 100)}% change ratio`}
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    data-testid="apply-pending-patch"
+                    disabled={!canApplyPatch}
+                    onClick={onApplyPendingPatch}
+                    className="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white text-xs font-semibold transition flex items-center gap-1.5"
+                  >
+                    <Check className="w-3.5 h-3.5" />
+                    <span>{lang === 'ar' ? 'تطبيق التعديلات' : 'Apply Patch'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="reject-pending-patch"
+                    onClick={onRejectPendingPatch}
+                    className="px-3.5 py-1.5 rounded-xl bg-rose-600/85 hover:bg-rose-600 text-white text-xs font-semibold transition flex items-center gap-1.5"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                    <span>{lang === 'ar' ? 'رفض' : 'Reject'}</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Al-Jabr Deterministic Integrity Verdict */}
+              {pendingPatch.jabr.ok && !patchConflictError ? (
+                <div className="flex items-center gap-2 text-[11px] text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 border border-emerald-500/25 rounded-xl px-3 py-2">
+                  <ShieldCheck className="w-4 h-4 shrink-0" />
+                  <span>
+                    {lang === 'ar'
+                      ? 'فحص الجبر المحلي: سليم (المسارات معقمة، بنية JSON صحيحة، التبعيات المحلية مكتملة، وبصمة الملفات الأصلية مطابقة).'
+                      : 'Local Al-Jabr check passed: sanitized paths, valid JSON, complete local file references, and intact base snapshot.'}
+                  </span>
+                </div>
+              ) : (
+                <div
+                  role="alert"
+                  className="space-y-1.5 text-[11px] text-rose-600 dark:text-rose-300 bg-rose-500/10 border border-rose-500/30 rounded-xl px-3 py-2"
+                >
+                  <div className="flex items-center gap-1.5 font-semibold">
+                    <AlertTriangle className="w-4 h-4 shrink-0" />
+                    <span>
+                      {lang === 'ar'
+                        ? 'أوقفت بوابة الجبر زر التطبيق حتى تُعالج المشكلات التالية:'
+                        : 'Al-Jabr gate blocked Apply due to the following integrity issues:'}
+                    </span>
+                  </div>
+                  <ul className="list-disc ps-5 space-y-0.5">
+                    {patchConflictError && <li>{patchConflictError}</li>}
+                    {pendingPatch.jabr.rejectedPaths.length > 0 && (
+                      <li>
+                        {lang === 'ar' ? 'مسارات مرفوضة أمنياً: ' : 'Rejected paths: '}
+                        <code>{pendingPatch.jabr.rejectedPaths.join(', ')}</code>
+                      </li>
+                    )}
+                    {pendingPatch.jabr.duplicatePaths.length > 0 && (
+                      <li>
+                        {lang === 'ar' ? 'مسارات مكررة في نفس الرقعة: ' : 'Duplicate target paths: '}
+                        <code>{pendingPatch.jabr.duplicatePaths.join(', ')}</code>
+                      </li>
+                    )}
+                    {pendingPatch.jabr.invalidJsonFiles.length > 0 && (
+                      <li>
+                        {lang === 'ar' ? 'بنية JSON غير صالحة: ' : 'Invalid JSON syntax: '}
+                        <code>{pendingPatch.jabr.invalidJsonFiles.join(', ')}</code>
+                      </li>
+                    )}
+                    {pendingPatch.jabr.missingLocalRefs.map((ref, idx) => (
+                      <li key={idx}>
+                        {lang === 'ar' ? 'تبعية محلية مفقودة: ' : 'Missing local reference: '}
+                        <code>{ref.fromPath}</code> → <code>{ref.missingPath}</code>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {pendingPatch.jabr.externalAssetWarnings.length > 0 && (
+                <div className="text-[11px] text-amber-600 dark:text-amber-300 bg-amber-500/10 border border-amber-500/25 rounded-xl px-3 py-2">
+                  {lang === 'ar'
+                    ? `تنبيه صندوق العزل: مراجع خارجية ستُحجب بواسطة CSP في المعاينة (${pendingPatch.jabr.externalAssetWarnings.map((w) => w.path).join(', ')}).`
+                    : `Sandbox CSP note: external asset URLs in ${pendingPatch.jabr.externalAssetWarnings.map((w) => w.path).join(', ')} are blocked inside the isolated preview.`}
+                </div>
+              )}
+
+              <div className="space-y-3">
+                {pendingPatch.entries.map((entry) => (
+                  <div
+                    key={entry.path}
+                    className="rounded-xl border border-zinc-200 dark:border-zinc-800 overflow-hidden"
+                  >
+                    <div
+                      className="px-3 py-1.5 bg-zinc-200/60 dark:bg-zinc-900 flex flex-wrap items-center justify-between gap-2 text-xs font-mono"
+                      dir="ltr"
+                    >
+                      <span className="font-semibold">
+                        {entry.status === 'added' ? 'A' : 'M'} {entry.path}
+                      </span>
+                      <span className="text-[10px] text-zinc-500">
+                        +{entry.diff.added} / -{entry.diff.removed} ·{' '}
+                        {Math.round(entry.atomic.changeRatio * 100)}% touched
+                      </span>
+                    </div>
+                    <AtomicPatchView atomic={entry.atomic} lang={lang} />
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+
           {/* Live GitHub Repo Card */}
           <div className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-[#131620] p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -565,22 +858,19 @@ export default function WorkspaceStudio({
               </div>
             )}
 
-            {modifiedFiles.map((f) => (
+            {modifiedWithAtomic.map(({ file: f, atomic }) => (
               <div
                 key={f.path}
                 className="rounded-xl border border-zinc-200 dark:border-zinc-800 overflow-hidden"
                 dir="ltr"
               >
-                <div className="px-3 py-1.5 bg-zinc-200/60 dark:bg-zinc-900 text-xs font-mono font-semibold">
-                  M {f.path}
+                <div className="px-3 py-1.5 bg-zinc-200/60 dark:bg-zinc-900 flex items-center justify-between gap-2 text-xs font-mono">
+                  <span className="font-semibold">M {f.path}</span>
+                  <span className="text-[10px] text-zinc-500">
+                    {atomic.touchedLines} touched · {Math.round(atomic.changeRatio * 100)}%
+                  </span>
                 </div>
-                <pre className="p-3 bg-[#090b10] text-[11px] font-mono overflow-x-auto text-emerald-400 max-h-44">
-                  {f.content
-                    .split('\n')
-                    .slice(0, 18)
-                    .map((line) => `+ ${line}`)
-                    .join('\n')}
-                </pre>
+                <AtomicPatchView atomic={atomic} lang={lang} />
               </div>
             ))}
           </div>

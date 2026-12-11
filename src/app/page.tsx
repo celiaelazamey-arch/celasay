@@ -60,6 +60,11 @@ import {
   newId,
   UpdatedFileInput,
 } from '@/lib/workspace';
+import {
+  buildPendingPatch,
+  verifyAndApplyPendingPatch,
+  type PendingWorkspacePatch,
+} from '@/lib/patchProposal';
 import { normalizeModelId } from '@/lib/models';
 
 function createFreshSession(lang: Language = 'ar'): ChatSession {
@@ -136,6 +141,12 @@ export default function ArenaAgentApp() {
   const [workspaceOpen, setWorkspaceOpen] = useState(false);
   const [workspaceTab, setWorkspaceTab] = useState<WorkspaceTab>('preview');
   const [selectedFilePath, setSelectedFilePath] = useState('index.html');
+  const [pendingPatches, setPendingPatches] = useState<
+    Record<string, PendingWorkspacePatch>
+  >({});
+  const [patchConflictErrors, setPatchConflictErrors] = useState<
+    Record<string, string>
+  >({});
   // Per-session running state: one busy session no longer blocks the others.
   const [runningSessionIds, setRunningSessionIds] = useState<string[]>([]);
   const [cloudSyncedIds, setCloudSyncedIds] = useState<Set<string>>(new Set());
@@ -540,9 +551,98 @@ export default function ArenaAgentApp() {
       remaining.length > 0 ? remaining : [createFreshSession(lang)];
     setSessions(next);
     setRunningSessionIds((prev) => prev.filter((sid) => sid !== id));
+    setPendingPatches((prev) => {
+      if (!(id in prev)) return prev;
+      const copy = { ...prev };
+      delete copy[id];
+      return copy;
+    });
+    setPatchConflictErrors((prev) => {
+      if (!(id in prev)) return prev;
+      const copy = { ...prev };
+      delete copy[id];
+      return copy;
+    });
     if (id === activeSessionId || remaining.length === 0) {
       setActiveSessionId(next[0].id);
     }
+  };
+
+  const handleApplyPendingPatch = (sessionId: string) => {
+    const patch = pendingPatches[sessionId];
+    const target = sessionsRef.current.find((s) => s.id === sessionId);
+    if (!patch || !target) return;
+
+    const outcome = verifyAndApplyPendingPatch(target.files, patch);
+    if (!outcome.ok) {
+      const conflictMsg =
+        outcome.reason === 'stale-base-conflict'
+          ? lang === 'ar'
+            ? `تغيّر محتوى الملف يدوياً بعد اقتراح الرقعة (${outcome.stalePaths.join(', ')}). مُنعت الكتابة الصامتة لحماية تعديلاتك.`
+            : `Target file(s) changed after this patch was proposed (${outcome.stalePaths.join(', ')}). Silent overwrite blocked.`
+          : lang === 'ar'
+            ? 'رفضت بوابة الجبر تطبيق الرقعة لوجود خلل بنيوي.'
+            : 'Al-Jabr gate blocked patch application due to structural issues.';
+      setPatchConflictErrors((prev) => ({ ...prev, [sessionId]: conflictMsg }));
+      updateSessionById(sessionId, (s) => ({
+        ...s,
+        terminalLogs: [...s.terminalLogs, ...outcome.auditLines],
+      }));
+      return;
+    }
+
+    updateSessionById(sessionId, (s) => {
+      const verified = verifyAndApplyPendingPatch(s.files, patch);
+      if (!verified.ok) {
+        return {
+          ...s,
+          terminalLogs: [...s.terminalLogs, ...verified.auditLines],
+        };
+      }
+      return {
+        ...s,
+        updatedAt: new Date().toISOString(),
+        files: verified.files,
+        terminalLogs: [...s.terminalLogs, ...verified.auditLines],
+      };
+    });
+    setPendingPatches((prev) => {
+      const copy = { ...prev };
+      delete copy[sessionId];
+      return copy;
+    });
+    setPatchConflictErrors((prev) => {
+      const copy = { ...prev };
+      delete copy[sessionId];
+      return copy;
+    });
+    if (patch.entries[0]?.path) {
+      setSelectedFilePath(patch.entries[0].path);
+    }
+    setWorkspaceTab('preview');
+  };
+
+  const handleRejectPendingPatch = (sessionId: string) => {
+    const patch = pendingPatches[sessionId];
+    if (!patch) return;
+    setPendingPatches((prev) => {
+      const copy = { ...prev };
+      delete copy[sessionId];
+      return copy;
+    });
+    setPatchConflictErrors((prev) => {
+      const copy = { ...prev };
+      delete copy[sessionId];
+      return copy;
+    });
+    updateSessionById(sessionId, (s) => ({
+      ...s,
+      terminalLogs: [
+        ...s.terminalLogs,
+        `$ patch reject ${patch.patchFingerprint}`,
+        '✓ Rejected proposed patch — workspace files unchanged',
+      ],
+    }));
   };
 
   const handleStopSession = (sessionId: string) => {
@@ -569,6 +669,8 @@ export default function ArenaAgentApp() {
       })),
     };
 
+    const turnBaseFiles = mergeAttachments(activeSession.files, attachedFiles);
+
     // All workspace/message mutations go through functional updaters so edits
     // made while the agent runs are never overwritten by a stale snapshot.
     updateSessionById(sessionId, (s) => ({
@@ -578,6 +680,29 @@ export default function ArenaAgentApp() {
       files: mergeAttachments(s.files, attachedFiles),
       messages: [...s.messages, userMsg],
     }));
+
+    const stageProposedUpdates = (
+      rawUpdates: UpdatedFileInput[]
+    ): { proposal: PendingWorkspacePatch | null; auditLines: string[] } => {
+      if (rawUpdates.length === 0) {
+        return { proposal: null, auditLines: [] };
+      }
+      const proposal = buildPendingPatch(turnBaseFiles, rawUpdates);
+      if (proposal.entries.length === 0 && proposal.jabr.ok) {
+        return {
+          proposal: null,
+          auditLines: [
+            '✓ [muqabala] 0 line changes after compacting identical file output',
+          ],
+        };
+      }
+      return {
+        proposal,
+        auditLines: [
+          `$ patch staged #${proposal.patchFingerprint.slice(0, 10)} (${proposal.entries.length} file(s), jabr=${proposal.jabr.ok ? 'pass' : 'blocked'}) — awaiting Apply / Reject`,
+        ],
+      };
+    };
 
     setRunningSessionIds((prev) => [...prev, sessionId]);
     const controller = new AbortController();
@@ -615,7 +740,7 @@ export default function ArenaAgentApp() {
           enabledConnectors: connectors
             .filter((c) => c.enabled)
             .map((c) => c.slug),
-          files: mergeAttachments(activeSession.files, attachedFiles),
+          files: turnBaseFiles,
           apiSettings,
           stream: shouldStream,
           ...(preferAlternativeProvider ? { preferAlternativeProvider: true } : {}),
@@ -724,13 +849,15 @@ export default function ArenaAgentApp() {
             ? data.simulated
             : (streamSimulated ?? true);
 
+        const staged = stageProposedUpdates(updatedFiles);
+
         updateSessionById(sessionId, (s) => ({
           ...s,
           updatedAt: new Date().toISOString(),
-          files: applyUpdatedFiles(s.files, updatedFiles),
           terminalLogs: [
             ...s.terminalLogs,
             ...(Array.isArray(data.terminalOutput) ? data.terminalOutput : []),
+            ...staged.auditLines,
           ],
           messages: s.messages.map((m) =>
             m.id === streamMsgId
@@ -759,9 +886,19 @@ export default function ArenaAgentApp() {
         }));
 
         streamMsgIdsRef.current.delete(sessionId);
-        if (updatedFiles.length > 0) {
+        if (staged.proposal) {
+          setPendingPatches((prev) => ({
+            ...prev,
+            [sessionId]: staged.proposal!,
+          }));
+          setPatchConflictErrors((prev) => {
+            if (!(sessionId in prev)) return prev;
+            const copy = { ...prev };
+            delete copy[sessionId];
+            return copy;
+          });
           setWorkspaceOpen(true);
-          setWorkspaceTab('preview');
+          setWorkspaceTab('diff');
           if (window.innerWidth < 1024) setMobileView('studio');
         }
         return;
@@ -814,20 +951,32 @@ export default function ArenaAgentApp() {
         );
       }
 
+      const staged = stageProposedUpdates(updatedFiles);
+
       updateSessionById(sessionId, (s) => ({
         ...s,
         updatedAt: new Date().toISOString(),
-        files: applyUpdatedFiles(s.files, updatedFiles),
         messages: [...s.messages, assistantMsg],
         terminalLogs: [
           ...s.terminalLogs,
           ...(Array.isArray(data.terminalOutput) ? data.terminalOutput : []),
+          ...staged.auditLines,
         ],
       }));
 
-      if (updatedFiles.length > 0) {
+      if (staged.proposal) {
+        setPendingPatches((prev) => ({
+          ...prev,
+          [sessionId]: staged.proposal!,
+        }));
+        setPatchConflictErrors((prev) => {
+          if (!(sessionId in prev)) return prev;
+          const copy = { ...prev };
+          delete copy[sessionId];
+          return copy;
+        });
         setWorkspaceOpen(true);
-        setWorkspaceTab('preview');
+        setWorkspaceTab('diff');
         if (window.innerWidth < 1024) setMobileView('studio');
       }
     } catch (err) {
@@ -1325,6 +1474,10 @@ export default function ArenaAgentApp() {
               onRunTerminalCommand={handleRunTerminalCommand}
               repoName={activeSession.repo}
               branchName={activeSession.branch}
+              pendingPatch={pendingPatches[activeSession.id] ?? null}
+              patchConflictError={patchConflictErrors[activeSession.id] ?? null}
+              onApplyPendingPatch={() => handleApplyPendingPatch(activeSession.id)}
+              onRejectPendingPatch={() => handleRejectPendingPatch(activeSession.id)}
             />
             </div>
           )}
