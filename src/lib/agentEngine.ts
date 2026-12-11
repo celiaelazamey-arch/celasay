@@ -68,9 +68,10 @@ import {
 import {
   classifyLocalTask,
   extractArithmeticExpression,
-  runLocalAlgorithmicTurn,
   type SanitizedLearningOutcome,
 } from '@/lib/localLearningLoop';
+import { LocalTierController } from '@/lib/localTaskCompletionBenchmark';
+import type { PendingWorkspacePatch } from '@/lib/patchProposal';
 import {
   buildShadowProof,
   sha256Hex,
@@ -183,6 +184,14 @@ export interface AgentTurnResult {
   taskLifecycle?: TaskLifecycleReport;
   /** إيصال منقّح لحلقة التعلم المحلية الخوارزمية (بلا API وبلا نصوص خام). */
   localLearningReceipt?: SanitizedLearningOutcome;
+  /** رقعة تعديل محلية معروضة للمعاينة وبانتظار موافقة المستخدم الصريحة قبل التطبيق. */
+  proposedPatch?: PendingWorkspacePatch;
+}
+
+const defaultLocalTierController = new LocalTierController();
+
+export function getDefaultLocalTierController(): LocalTierController {
+  return defaultLocalTierController;
 }
 
 export type AgentIntent =
@@ -2399,22 +2408,34 @@ export function runBuiltinAgent(
     };
   }
 
-  // Phase 7 — المسار الخوارزمي المحلي الحتمي (`0 API`) للمهام الحسابية والبحث داخل المشروع
+  // Phase 7 & 8 — المسار الخوارزمي المحلي متدرّج المستويات (`0 API`) مع إمكانية الترقية المشروطة والرجوع الفوري
   if (mode === 'agent' || mode === 'direct') {
     const localClassification = classifyLocalTask(prompt);
+    const activeLocalTier = defaultLocalTierController.getActiveTier();
     const shouldSolveLocally =
       extractArithmeticExpression(prompt) !== null ||
-      (localClassification.taskKind === 'workspace-search' && currentFiles.length > 0);
+      (localClassification.taskKind === 'workspace-search' &&
+        currentFiles.length > 0) ||
+      (activeLocalTier !== 'deterministic-rules' &&
+        localClassification.taskKind === 'code-edit' &&
+        currentFiles.length > 0);
     if (shouldSolveLocally) {
-      const localTurn = runLocalAlgorithmicTurn(prompt, currentFiles, { lang });
-      if (localTurn.status === 'solved-verified') {
+      const localTurn = defaultLocalTierController.executeTurn(
+        prompt,
+        currentFiles,
+        { lang }
+      );
+      if (
+        localTurn.status === 'solved-verified' ||
+        localTurn.status === 'patch-awaiting-approval'
+      ) {
         return {
           thinking:
             lang === 'ar'
-              ? `تنفيذ خوارزمي محلي حتمي (\`${localTurn.solverUsed}\`) بلا أي اتصال خارجي (\`0 API\`).`
-              : `Executed deterministic local solver (\`${localTurn.solverUsed}\`) with zero external API calls.`,
+              ? `تنفيذ محلي عبر المستوى \`${localTurn.executionTierUsed}\` (\`${localTurn.solverUsed}\` · تصحيحات: ${localTurn.repairAttempts}) بلا أي اتصال خارجي (\`0 API\`).`
+              : `Executed local tier \`${localTurn.executionTierUsed}\` (\`${localTurn.solverUsed}\` · repairs: ${localTurn.repairAttempts}) with zero external API calls.`,
           thinkingDurationMs: localTurn.durationMs,
-          modelLabel: `Local Deterministic (${localTurn.solverUsed})`,
+          modelLabel: `Local (${localTurn.executionTierUsed} · ${localTurn.solverUsed})`,
           simulated: false,
           toolCalls: [
             {
@@ -2423,13 +2444,18 @@ export function runBuiltinAgent(
               title: `${localTurn.solverUsed} · verified`,
               status: 'completed',
               durationMs: localTurn.durationMs,
-              input: JSON.stringify({ kind: localTurn.taskKind }),
+              input: JSON.stringify({
+                kind: localTurn.taskKind,
+                tier: localTurn.executionTierUsed,
+                repairs: localTurn.repairAttempts,
+              }),
               output: localTurn.verificationNotes.join(', '),
             },
           ],
           updatedFiles: [],
+          proposedPatch: localTurn.pendingPatch ?? undefined,
           terminalOutput: [
-            `$ local-loop · kind:${localTurn.taskKind} · solver:${localTurn.solverUsed} · verified:${localTurn.verificationPassed} · cpuSteps:${localTurn.resources.cpuSteps} · memBytes:${localTurn.resources.memoryBytes} · apiCalls:0 · inlineWeightMutation:false`,
+            `$ local-loop · tier:${localTurn.executionTierUsed} · kind:${localTurn.taskKind} · solver:${localTurn.solverUsed} · repairs:${localTurn.repairAttempts} · verified:${localTurn.verificationPassed} · cpuSteps:${localTurn.resources.cpuSteps} · memBytes:${localTurn.resources.memoryBytes} · apiCalls:0 · inlineWeightMutation:false`,
           ],
           content: localTurn.answer,
           localLearningReceipt: localTurn.sanitizedOutcome,

@@ -1,0 +1,257 @@
+{
+  "schemaVersion": 1,
+  "phase": "phase-8-local-end-to-end-completion",
+  "generativeModelMetadata": {
+    "version": "1.0.0",
+    "architecture": "corpus-trained-ngram-patch-and-fact-synthesizer",
+    "notLargePretrainedLlm": true,
+    "trainedFromItemCount": 14,
+    "parameterCount": 144
+  },
+  "holdoutSuiteSize": 60,
+  "holdoutDisjointVerified": true,
+  "tiers": {
+    "deterministic-rules": {
+      "tier": "deterministic-rules",
+      "totalCases": 60,
+      "completedCount": 32,
+      "completionRate": 0.5333,
+      "totalRepairAttempts": 0,
+      "meanRepairAttempts": 0,
+      "repairedAndCompletedCount": 0,
+      "meanCpuSteps": 5.52,
+      "meanMemoryBytes": 915,
+      "maxMemoryBytes": 1775,
+      "generativeInvocationsCount": 0,
+      "generativeSolvedCount": 0,
+      "blockedEgressAttempts": 0,
+      "perCategory": {
+        "calculation": {
+          "totalCases": 12,
+          "completedCount": 12,
+          "completionRate": 1,
+          "totalRepairAttempts": 0,
+          "repairedAndCompletedCount": 0,
+          "meanCpuSteps": 8.58,
+          "maxMemoryBytes": 218,
+          "generativeInvocationsCount": 0,
+          "generativeSolvedCount": 0
+        },
+        "workspace-search": {
+          "totalCases": 12,
+          "completedCount": 8,
+          "completionRate": 0.6667,
+          "totalRepairAttempts": 0,
+          "repairedAndCompletedCount": 0,
+          "meanCpuSteps": 16,
+          "maxMemoryBytes": 1757,
+          "generativeInvocationsCount": 0,
+          "generativeSolvedCount": 0
+        },
+        "code-edit": {
+          "totalCases": 12,
+          "completedCount": 0,
+          "completionRate": 0,
+          "totalRepairAttempts": 0,
+          "repairedAndCompletedCount": 0,
+          "meanCpuSteps": 1,
+          "maxMemoryBytes": 1775,
+          "generativeInvocationsCount": 0,
+          "generativeSolvedCount": 0
+        },
+        "question": {
+          "totalCases": 12,
+          "completedCount": 0,
+          "completionRate": 0,
+          "totalRepairAttempts": 0,
+          "repairedAndCompletedCount": 0,
+          "meanCpuSteps": 1,
+          "maxMemoryBytes": 584,
+          "generativeInvocationsCount": 0,
+          "generativeSolvedCount": 0
+        },
+        "other": {
+          "totalCases": 12,
+          "completedCount": 12,
+          "completionRate": 1,
+          "totalRepairAttempts": 0,
+          "repairedAndCompletedCount": 0,
+          "meanCpuSteps": 1,
+          "maxMemoryBytes": 544,
+          "generativeInvocationsCount": 0,
+          "generativeSolvedCount": 0
+        }
+      }
+    },
+    "memory-retrieval": {
+      "tier": "memory-retrieval",
+      "totalCases": 60,
+      "completedCount": 40,
+      "completionRate": 0.6667,
+      "totalRepairAttempts": 0,
+      "meanRepairAttempts": 0,
+      "repairedAndCompletedCount": 0,
+      "meanCpuSteps": 17.37,
+      "meanMemoryBytes": 8618,
+      "maxMemoryBytes": 9553,
+      "generativeInvocationsCount": 0,
+      "generativeSolvedCount": 0,
+      "blockedEgressAttempts": 0,
+      "perCategory": {
+        "calculation": {
+          "totalCases": 12,
+          "completedCount": 12,
+          "completionRate": 1,
+          "totalRepairAttempts": 0,
+          "repairedAndCompletedCount": 0,
+          "meanCpuSteps": 19.58,
+          "maxMemoryBytes": 7898,
+          "generativeInvocationsCount": 0,
+          "generativeSolvedCount": 0
+        },
+        "workspace-search": {
+          "totalCases": 12,
+          "completedCount": 10,
+          "completionRate": 0.8333,
+          "totalRepairAttempts": 0,
+          "repairedAndCompletedCount": 0,
+          "meanCpuSteps": 27,
+          "maxMemoryBytes": 9553,
+          "generativeInvocationsCount": 0,
+          "generativeSolvedCount": 0
+        },
+        "code-edit": {
+          "totalCases": 12,
+          "completedCount": 3,
+          "completionRate": 0.25,
+          "totalRepairAttempts": 0,
+          "repairedAndCompletedCount": 0,
+          "meanCpuSteps": 16.25,
+          "maxMemoryBytes": 9463,
+          "generativeInvocationsCount": 0,
+          "generativeSolvedCount": 0
+        },
+        "question": {
+          "totalCases": 12,
+          "completedCount": 3,
+          "completionRate": 0.25,
+          "totalRepairAttempts": 0,
+          "repairedAndCompletedCount": 0,
+          "meanCpuSteps": 12,
+          "maxMemoryBytes": 8266,
+          "generativeInvocationsCount": 0,
+          "generativeSolvedCount": 0
+        },
+        "other": {
+          "totalCases": 12,
+          "completedCount": 12,
+          "completionRate": 1,
+          "totalRepairAttempts": 0,
+          "repairedAndCompletedCount": 0,
+          "meanCpuSteps": 12,
+          "maxMemoryBytes": 8224,
+          "generativeInvocationsCount": 0,
+          "generativeSolvedCount": 0
+        }
+      }
+    },
+    "hybrid-small-generative": {
+      "tier": "hybrid-small-generative",
+      "totalCases": 60,
+      "completedCount": 47,
+      "completionRate": 0.7833,
+      "totalRepairAttempts": 2,
+      "meanRepairAttempts": 0.0333,
+      "repairedAndCompletedCount": 2,
+      "meanCpuSteps": 21.75,
+      "meanMemoryBytes": 9708,
+      "maxMemoryBytes": 12907,
+      "generativeInvocationsCount": 19,
+      "generativeSolvedCount": 7,
+      "blockedEgressAttempts": 0,
+      "perCategory": {
+        "calculation": {
+          "totalCases": 12,
+          "completedCount": 12,
+          "completionRate": 1,
+          "totalRepairAttempts": 0,
+          "repairedAndCompletedCount": 0,
+          "meanCpuSteps": 19.58,
+          "maxMemoryBytes": 7898,
+          "generativeInvocationsCount": 0,
+          "generativeSolvedCount": 0
+        },
+        "workspace-search": {
+          "totalCases": 12,
+          "completedCount": 10,
+          "completionRate": 0.8333,
+          "totalRepairAttempts": 0,
+          "repairedAndCompletedCount": 0,
+          "meanCpuSteps": 27,
+          "maxMemoryBytes": 9553,
+          "generativeInvocationsCount": 0,
+          "generativeSolvedCount": 0
+        },
+        "code-edit": {
+          "totalCases": 12,
+          "completedCount": 9,
+          "completionRate": 0.75,
+          "totalRepairAttempts": 2,
+          "repairedAndCompletedCount": 2,
+          "meanCpuSteps": 33.5,
+          "maxMemoryBytes": 12907,
+          "generativeInvocationsCount": 9,
+          "generativeSolvedCount": 6
+        },
+        "question": {
+          "totalCases": 12,
+          "completedCount": 4,
+          "completionRate": 0.3333,
+          "totalRepairAttempts": 0,
+          "repairedAndCompletedCount": 0,
+          "meanCpuSteps": 16.5,
+          "maxMemoryBytes": 11784,
+          "generativeInvocationsCount": 9,
+          "generativeSolvedCount": 1
+        },
+        "other": {
+          "totalCases": 12,
+          "completedCount": 12,
+          "completionRate": 1,
+          "totalRepairAttempts": 0,
+          "repairedAndCompletedCount": 0,
+          "meanCpuSteps": 12.17,
+          "maxMemoryBytes": 11662,
+          "generativeInvocationsCount": 1,
+          "generativeSolvedCount": 0
+        }
+      }
+    }
+  },
+  "promotion": {
+    "verdict": "promote",
+    "tier1CompletionRate": 0.5333,
+    "tier2CompletionRate": 0.6667,
+    "tier3CompletionRate": 0.7833,
+    "completionDeltaVsTier2": 0.1166,
+    "newCasesSolvedIds": [
+      "ho8-edit-04",
+      "ho8-edit-05",
+      "ho8-edit-06",
+      "ho8-edit-07",
+      "ho8-edit-08",
+      "ho8-edit-09",
+      "ho8-q-06"
+    ],
+    "regressedCaseIds": [],
+    "zeroCategoryRegression": true,
+    "categoryDeltasVsTier2": {
+      "calculation": 0,
+      "workspace-search": 0,
+      "code-edit": 0.5,
+      "question": 0.0833,
+      "other": 0
+    },
+    "rollbackAvailable": true
+  }
+}
