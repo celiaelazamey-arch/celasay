@@ -8,7 +8,7 @@ import subprocess
 
 import tools.auto_ship as auto_ship
 
-from tools.auto_ship import COMMIT_PATTERN, scan_files
+from tools.auto_ship import COMMIT_PATTERN, ROOT as REPO_ROOT, scan_files
 
 
 class AutoShipScannerTests(unittest.TestCase):
@@ -123,6 +123,69 @@ class AutoShipScannerTests(unittest.TestCase):
     def test_commit_message_is_conventional(self) -> None:
         self.assertRegex("feat(2027): establish release automation", COMMIT_PATTERN)
         self.assertNotRegex("ship everything now", COMMIT_PATTERN)
+
+
+    # --- The cases the previous round of tests missed (found in review). ------
+
+    def test_real_key_wrapped_in_readable_words_is_still_detected(self) -> None:
+        """A readable prefix must never launder a key past the scan.
+
+        This is the exact bypass the first version had: the word filter looked
+        at the whole value, so "prod-secret-key-<real key>" was skipped.
+        """
+        secret = "aB3dE5gH7jK9mN1pQ3sT5vX7zA9cE1gI"
+        wrappers = [
+            "prod-secret-key-" + secret,
+            "my-app-live-token-" + secret,
+            "acme-corp-api-secret-" + secret,
+            "staging-oauth-refresh-" + secret,
+        ]
+        for wrapped in wrappers:
+            with self.subTest(wrapped=wrapped[:30]):
+                findings = self.scan("src/s.ts", f'API_KEY = "{wrapped}"'.encode())
+                self.assertTrue(findings, f"wrapped key escaped: {wrapped}")
+
+    def test_long_english_prose_is_not_a_secret(self) -> None:
+        """A long hyphenated English sentence must not fail the scan."""
+        prose = (
+            'const description = "the-old-battle-vote-secret-with-at-least-32-'
+            'characters-is-kept-for-backward-compatibility-with-earlier-votes";'
+        )
+        self.assertEqual(self.scan("src/s.ts", prose.encode()), [])
+
+    def test_low_entropy_secret_of_unknown_provider_is_detected(self) -> None:
+        """Named-shape patterns need no entropy; unknown providers get a floor."""
+        # 32 chars, only 12 distinct symbols — below the old 3.4 bit threshold
+        # for some bodies, still unmistakably a key rather than a word.
+        value = "a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4"
+        findings = self.scan("src/s.ts", f'SERVICE_TOKEN = "{value}"'.encode())
+        self.assertTrue(findings, "low-variety token escaped")
+
+    def test_hex_digest_assigned_to_non_secret_name_is_not_blocked(self) -> None:
+        content = 'const sha256 = "9f2c7e1a4b8d3f6e0a5c2b9d7e4f1a8c9f2c7e1a4b8d3f6e";'
+        self.assertEqual(self.scan("src/s.ts", content.encode()), [])
+
+    def test_allowlist_is_exact_paths_never_patterns(self) -> None:
+        """The allowlist must name files; a directory or glob would hide files."""
+        for entry in auto_ship.SCAN_ALLOWLIST:
+            with self.subTest(entry=entry):
+                self.assertNotIn("*", entry)
+                self.assertFalse(entry.endswith("/"), "directory-wide allowlist")
+                self.assertTrue(entry.endswith(".py") or entry.endswith(".tsx") or entry.endswith(".ts"))
+                # An allowlisted path must exist in the tree.
+                self.assertTrue((REPO_ROOT / entry).is_file(), f"stale allowlist entry: {entry}")
+
+    def test_allowlisted_file_still_gets_the_blob_url_check(self) -> None:
+        """Allowlisting a file skips credential shapes, not unrelated safety."""
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "tests").mkdir(parents=True)
+            (root / "tests/piiGuard.test.ts").write_text(
+                "const url = " + "bl" + "ob:https://example.test/x;", encoding="utf-8"
+            )
+            with patch("tools.auto_ship.ROOT", root):
+                findings = scan_files([Path("tests/piiGuard.test.ts")])
+        self.assertTrue(any("unisolated blob URL" in f for f in findings))
 
 
 class GitShipMergeGuardTests(unittest.TestCase):

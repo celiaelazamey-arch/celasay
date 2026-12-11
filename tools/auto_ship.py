@@ -82,27 +82,61 @@ def entropy(value: bytes) -> float:
     return -sum((c / length) * math.log2(c / length) for c in counts.values())
 
 
-# Hyphen-separated runs of English words ("old-battle-vote-secret-with-...",
-# "cron-secret-fixture-drain-state-1234") are test fixtures and prose. Real keys
-# do not spell words. A run means 3+ segments of purely alphabetic 3+ chars.
-WORD_RUN = re.compile(rb"(?:[A-Za-z]{3,}[-_]){2,}[A-Za-z]{3,}")
+# Providers prefix keys with readable names ("prod-secret-key-...", "my-app-live-
+# token-..."). That prefix says nothing about the secret part, so it is stripped
+# before judging. Otherwise a hyphenated word launders a real key past the scan.
+HERALD = re.compile(rb"^(?:[A-Za-z]{2,12}[-_]){1,6}")
+
+
+def split_herald(value: bytes) -> tuple[bytes, bytes]:
+    """Split a readable name prefix from the random-looking part of a value."""
+    match = HERALD.match(value)
+    if not match:
+        return b"", value
+    return value[: match.end()], value[match.end():]
 
 
 def looks_like_secret(value: bytes) -> bool:
-    """Random-looking enough to be a real key rather than a placeholder."""
+    """Random-looking enough to be a real key rather than a placeholder.
+
+    Judged on the tail, after the readable name prefix: a prefix is naming, not
+    entropy, and must never be enough to hide the key that follows it.
+
+    Two shapes are accepted, because two real shapes exist:
+      * opaque  — one unbroken run with digits mixed in (the normal case)
+      * hex     — no lowercase letters at all (digests, hex secrets)
+    Prose is excluded by structure, not by guessing at words: a hyphenated
+    sentence has separator density and almost no digits.
+    """
     lowered = value.lower()
     if any(
         marker in lowered
         for marker in (b"example", b"placeholder", b"changeme", b"fixture", b"dummy")
     ):
         return False
-    # Human-readable placeholders repeat: sk_test_AAAA..., xxxx, 0000.
-    if len(set(lowered)) < 12:
+
+    _, tail = split_herald(value)
+    if len(tail) < 12:
         return False
-    # Spelling words is not entropy: this is a sentence, not a key.
-    if WORD_RUN.search(value):
+    # Repeated characters: AAAA..., xxxx, 0000 are placeholders.
+    if len(set(tail)) < 8:
         return False
-    return entropy(value) >= 3.4
+
+    separators = sum(1 for c in tail if c in b"-_")
+    density = separators / len(tail)
+    digits = sum(1 for c in tail if 0x30 <= c <= 0x39)
+    has_digit = digits > 0
+
+    if entropy(tail) < 3.2:
+        return False
+
+    # A word-per-segment value is a sentence. Real keys do not read as words.
+    if density > 0.06 and sum(1 for c in tail if c in b"-_") >= 2:
+        return False
+    # An unbroken run needs digit variety to be a key rather than a word.
+    if not has_digit and entropy(tail) < 3.7:
+        return False
+    return True
 
 
 # Files whose purpose is to contain secret-shaped strings (redaction tests and
@@ -173,21 +207,26 @@ def scan_files(paths: Sequence[Path]) -> list[str]:
         except OSError as exc:
             findings.append(f"{rel.as_posix()}: cannot read changed file ({exc})")
             continue
-        allow_empty = rel.as_posix() in SCAN_ALLOWLIST
-        for pattern in SECRET_PATTERNS:
-            if not allow_empty and pattern.search(data):
-                findings.append(f"{rel.as_posix()}: forbidden credential marker detected")
-                break
-        else:
-            for match in (() if allow_empty else ASSIGNMENT.finditer(data)):
-                if NOT_A_SECRET_NAME.search(match.group(0)):
-                    continue
-                if looks_like_secret(match.group(1)):
-                    findings.append(
-                        f"{rel.as_posix()}: high-entropy value assigned to a credential name"
-                    )
+        # The allowlist excuses a file from *credential* shapes only, because a
+        # redaction test must contain them. It does not excuse a file from any
+        # other check: an allowlisted file with an unisolated blob URL is still
+        # a leak. Narrowing this was the point of the review.
+        skip_credential_shapes = rel.as_posix() in SCAN_ALLOWLIST
+        if not skip_credential_shapes:
+            for pattern in SECRET_PATTERNS:
+                if pattern.search(data):
+                    findings.append(f"{rel.as_posix()}: forbidden credential marker detected")
                     break
-        if not allow_empty and BLOB_URI.search(data):
+            else:
+                for match in ASSIGNMENT.finditer(data):
+                    if NOT_A_SECRET_NAME.search(match.group(0)):
+                        continue
+                    if looks_like_secret(match.group(1)):
+                        findings.append(
+                            f"{rel.as_posix()}: high-entropy value assigned to a credential name"
+                        )
+                        break
+        if BLOB_URI.search(data):
             # Require a lifecycle variable created and revoked by the same module.
             source = data.decode("utf-8", errors="ignore")
             created = set(re.findall(r"\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*URL\.createObjectURL\s*\(", source))
