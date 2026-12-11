@@ -7,8 +7,8 @@ branch checked out at invocation. Run from the repository root via ``npm run shi
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
-import math
 import os
 import re
 import subprocess
@@ -63,7 +63,7 @@ SECRET_PATTERNS = (
 # what it is — so commit hashes and fixture ids do not trip it.
 ASSIGNMENT = re.compile(
     rb"[A-Za-z0-9_.]*(?:api[_-]?key|secret|token|passw(?:or)?d|credential)[A-Za-z0-9_.]*"
-    rb"\s*[:=]\s*[\"']([A-Za-z0-9_\-+/=]{32,})[\"']",
+    rb"\s*[:=]\s*[\"']([A-Za-z0-9_\-+/=.]{8,})[\"']",
     re.IGNORECASE,
 )
 # Names that describe a non-secret even when the value looks random.
@@ -73,79 +73,27 @@ NOT_A_SECRET_NAME = re.compile(
 )
 
 
-def entropy(value: bytes) -> float:
-    """Shannon entropy per character, in bits."""
-    if not value:
-        return 0.0
-    counts = Counter(value)
-    length = len(value)
-    return -sum((c / length) * math.log2(c / length) for c in counts.values())
+# ---------------------------------------------------------------------------
+# Credential scanning
+#
+# Design rule, adopted after review: the scanner never skips a value because of
+# how it *looks* ("reads like a word", "low entropy", "looks like a fixture").
+# Any such rule is a bypass with extra steps — a real key shaped that way passes
+# silently. Instead:
+#
+#   1. Named provider shapes are always reported.
+#   2. Any literal assigned to a credential-sounding name is reported.
+#   3. A specific value is silenced only by a recorded waiver: path + value
+#      hash + reason. A waiver names one value in one file, so it can never
+#      cover a key added later, and stale waivers are reported for review.
+#
+# The bias is deliberate: a false alarm costs minutes, a missed key costs the
+# whole repository. GATE: a false alarm is cheap, a leak is not.
+# ---------------------------------------------------------------------------
 
+WAIVERS_PATH = "tools/secret-waivers.tsv"
+WAIVER_HEADER = "path\tvalue_sha256\treason"  # ledger column order
 
-# Providers prefix keys with readable names ("prod-secret-key-...", "my-app-live-
-# token-..."). That prefix says nothing about the secret part, so it is stripped
-# before judging. Otherwise a hyphenated word launders a real key past the scan.
-HERALD = re.compile(rb"^(?:[A-Za-z]{2,12}[-_]){1,6}")
-
-
-def split_herald(value: bytes) -> tuple[bytes, bytes]:
-    """Split a readable name prefix from the random-looking part of a value."""
-    match = HERALD.match(value)
-    if not match:
-        return b"", value
-    return value[: match.end()], value[match.end():]
-
-
-def looks_like_secret(value: bytes) -> bool:
-    """Random-looking enough to be a real key rather than a placeholder.
-
-    Judged on the tail, after the readable name prefix: a prefix is naming, not
-    entropy, and must never be enough to hide the key that follows it.
-
-    Two shapes are accepted, because two real shapes exist:
-      * opaque  — one unbroken run with digits mixed in (the normal case)
-      * hex     — no lowercase letters at all (digests, hex secrets)
-    Prose is excluded by structure, not by guessing at words: a hyphenated
-    sentence has separator density and almost no digits.
-    """
-    lowered = value.lower()
-    if any(
-        marker in lowered
-        for marker in (b"example", b"placeholder", b"changeme", b"fixture", b"dummy")
-    ):
-        return False
-
-    _, tail = split_herald(value)
-    if len(tail) < 12:
-        return False
-    # Repeated characters: AAAA..., xxxx, 0000 are placeholders.
-    if len(set(tail)) < 8:
-        return False
-
-    separators = sum(1 for c in tail if c in b"-_")
-    density = separators / len(tail)
-    digits = sum(1 for c in tail if 0x30 <= c <= 0x39)
-    has_digit = digits > 0
-
-    if entropy(tail) < 3.2:
-        return False
-
-    # A word-per-segment value is a sentence. Real keys do not read as words.
-    if density > 0.06 and sum(1 for c in tail if c in b"-_") >= 2:
-        return False
-    # An unbroken run needs digit variety to be a key rather than a word.
-    if not has_digit and entropy(tail) < 3.7:
-        return False
-    return True
-
-
-# Files whose purpose is to contain secret-shaped strings (redaction tests and
-# the scanner's own fixtures). Named explicitly so the exception is reviewable.
-SCAN_ALLOWLIST = {
-    "tests/sentinelNotify.test.ts",
-    "tests/piiGuard.test.ts",
-    "tests/test_auto_ship.py",
-}
 
 BLOB_URI = re.compile(rb"\bblob:(?:https?|null)://[^\s\"'<>`]+", re.IGNORECASE)
 COMMIT_PATTERN = re.compile(r"^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([a-z0-9._/-]+\))?: .{3,100}$")
@@ -158,6 +106,9 @@ GATES: tuple[tuple[str, ...], ...] = (
     ("node", "tools/readinessScore.mjs", "--json"),
     ("python3", "tools/nation_builder.py", "--write"),
     ("npm", "run", "build"),
+    # A waiver that matches nothing is dead weight; a waiver that is missing is
+    # a leak. Both must be caught before a push, not after.
+    ("python3", "tools/secret_waiver_audit.py"),
 )
 
 
@@ -189,51 +140,100 @@ def changed_paths() -> list[Path]:
     return [unique[name] for name in sorted(unique)]
 
 
+def value_hash(value: bytes) -> str:
+    """Stable identity of one literal, so a waiver cannot cover its neighbours."""
+    return hashlib.sha256(value).hexdigest()[:16]
+
+
+def load_waivers(path: Path | None = None) -> dict[tuple[str, str], str]:
+    """Read the waiver ledger. Missing file means no waivers, not a bypass."""
+    source = path or (ROOT / WAIVERS_PATH)
+    if not source.is_file():
+        return {}
+    waivers: dict[tuple[str, str], str] = {}
+    for number, raw in enumerate(source.read_text(encoding="utf-8").splitlines(), 1):
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        if line.split("\t")[0] == "path":  # the documented header row
+            continue
+        parts = line.split("\t")
+        if len(parts) < 3:
+            raise ShipError(f"malformed waiver at {WAIVERS_PATH}:{number}")
+        rel, digest, reason = parts[0], parts[1], parts[2]
+        if not reason.strip():
+            raise ShipError(f"waiver without a reason at {WAIVERS_PATH}:{number}")
+        waivers[(rel, digest)] = reason
+    return waivers
+
+
+def candidate_assignments(data: bytes) -> list[bytes]:
+    """Every literal assigned to a credential-sounding name, unjudged."""
+    return [m.group(1) for m in ASSIGNMENT.finditer(data)]
+
+
 def scan_files(paths: Sequence[Path]) -> list[str]:
-    """Scan all changed files; return stable, actionable findings."""
+    """Scan all changed files; return stable, actionable findings.
+
+    Nothing is skipped on appearance. A value is silenced only by a waiver that
+    names this exact path and this exact value hash.
+    """
     findings: list[str] = []
+    waivers = load_waivers()
     for rel in paths:
+        name = rel.as_posix()
         if rel.name.startswith(".env"):
-            findings.append(f"{rel.as_posix()}: environment file is not shippable")
+            findings.append(f"{name}: environment file is not shippable")
             continue
         full = ROOT / rel
         if full.is_symlink():
-            findings.append(f"{rel.as_posix()}: symlinked source is not shippable")
+            findings.append(f"{name}: symlinked source is not shippable")
             continue
         if not full.exists() or not full.is_file():
             continue
         try:
             data = full.read_bytes()
         except OSError as exc:
-            findings.append(f"{rel.as_posix()}: cannot read changed file ({exc})")
+            findings.append(f"{name}: cannot read changed file ({exc})")
             continue
-        # The allowlist excuses a file from *credential* shapes only, because a
-        # redaction test must contain them. It does not excuse a file from any
-        # other check: an allowlisted file with an unisolated blob URL is still
-        # a leak. Narrowing this was the point of the review.
-        skip_credential_shapes = rel.as_posix() in SCAN_ALLOWLIST
-        if not skip_credential_shapes:
-            for pattern in SECRET_PATTERNS:
-                if pattern.search(data):
-                    findings.append(f"{rel.as_posix()}: forbidden credential marker detected")
-                    break
-            else:
-                for match in ASSIGNMENT.finditer(data):
-                    if NOT_A_SECRET_NAME.search(match.group(0)):
-                        continue
-                    if looks_like_secret(match.group(1)):
-                        findings.append(
-                            f"{rel.as_posix()}: high-entropy value assigned to a credential name"
-                        )
-                        break
+
+        # 1. Named provider shapes. Always reported: a documented key shape is
+        #    not a judgement call.
+        for pattern in SECRET_PATTERNS:
+            for match in pattern.finditer(data):
+                value = match.group(0)
+                digest = value_hash(value)
+                if (name, digest) in waivers:
+                    continue
+                line = data[: match.start()].count(b"\n") + 1
+                findings.append(
+                    f"{name}:{line}: credential shape detected "
+                    f"(sha256:{digest})"
+                )
+
+        # 2. Literal assigned to a credential-sounding name. No entropy floor,
+        #    no word filter, no digit requirement: the name is the claim.
+        for value in candidate_assignments(data):
+            digest = value_hash(value)
+            if (name, digest) in waivers:
+                continue
+            findings.append(
+                f"{name}: value assigned to a credential name "
+                f"(sha256:{digest})"
+            )
+
+        # 3. Unrelated safety checks are never waived by a credential waiver.
         if BLOB_URI.search(data):
             # Require a lifecycle variable created and revoked by the same module.
             source = data.decode("utf-8", errors="ignore")
             created = set(re.findall(r"\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*URL\.createObjectURL\s*\(", source))
             revoked = set(re.findall(r"\bURL\.revokeObjectURL\s*\(\s*([A-Za-z_$][\w$]*)\s*\)", source))
             if not created.intersection(revoked):
-                findings.append(f"{rel.as_posix()}: unisolated blob URL detected")
+                findings.append(f"{name}: unisolated blob URL detected")
+
+    # Findings for one file can repeat the same value; keep them stable.
     return findings
+
 
 
 def secret_gate() -> list[str]:
