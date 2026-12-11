@@ -156,10 +156,41 @@ describe('بنية deploy-production.yml', () => {
     const readiness = jobs.readiness;
     expect(readiness).toBeTruthy();
     expect(readiness).not.toContain('secrets.');
+    expect(readiness).not.toContain('environment:');
     expect(readiness).not.toContain('vercelDeploy.mjs');
     expect(readiness).not.toContain('VERCEL_TOKEN');
     expect(readiness).toContain('/api/health');
     expect(readiness).not.toMatch(/--method\s+POST/i);
+  });
+
+  it('job النشر مربوط ببيئة Production لعزل أسرار النشر على مستوى المنصّة', () => {
+    expect(jobs.deploy).toMatch(/^ {4}environment:\s*Production\s*$/m);
+  });
+
+  it('بوابة ci.yml حتمية بالكامل ولا تقرأ أي سر من secrets.* في أي خطوة', () => {
+    const ci = readFileSync('.github/workflows/ci.yml', 'utf8');
+    expect(ci).not.toContain('secrets.');
+    expect(ci).toContain("OPENAI_API_KEY: ''");
+    expect(ci).toContain("OPENROUTER_API_KEY: ''");
+    expect(ci).toContain("GEMINI_API_KEY: ''");
+  });
+
+  it('أسرار النشر (VERCEL_TOKEN وVERCEL_DEPLOY_HOOK_URL) محصورة في deploy-production.yml وحده', () => {
+    const otherWorkflows = [
+      '.github/workflows/ci.yml',
+      '.github/workflows/codeql.yml',
+      '.github/workflows/post-deploy-verify.yml',
+      '.github/workflows/queue-drain.yml',
+      '.github/workflows/sentinel.yml',
+      '.github/workflows/welcome.yml',
+    ];
+    for (const wf of otherWorkflows) {
+      const content = readFileSync(wf, 'utf8');
+      expect(content, `${wf} must not reference VERCEL_TOKEN`).not.toContain('VERCEL_TOKEN');
+      expect(content, `${wf} must not reference VERCEL_DEPLOY_HOOK_URL`).not.toContain(
+        'VERCEL_DEPLOY_HOOK_URL'
+      );
+    }
   });
 
   /**

@@ -34,7 +34,7 @@ Stack: **Next.js 16.5 (Turbopack) · React 19.3 · TypeScript 6.0 (strict) · Ta
 
 | | Signal | Measured | Evidence |
 |---|---|---|---|
-| ✅ | اختبارات معلنة (ثابتة بلا حلقات) | 1639 / 250 | `145 ملفات في tests/` |
+| ✅ | اختبارات معلنة (ثابتة بلا حلقات) | 1647 / 250 | `145 ملفات في tests/` |
 | ✅ | مسارات API محمية بـ requireUser | 100% | `33/33 مسار (+6 سطح مصادقة مستثنى صراحةً)` |
 | ✅ | بوابات CI مفعّلة | 11 / 11 | `.github/workflows/ci.yml` |
 | ✅ | actions مثبّتة بـ SHA | 100% | `17/17 مرجع في 7 ملف` |
@@ -142,7 +142,7 @@ npm run dev                  # http://localhost:3000
 | المتغير | إلزامي؟ | الوظيفة |
 |---|---|---|
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | **إلزامي للدخول** | من **Settings → API Keys**: مفتاح المتصفح العام (`sb_publishable_...` أو `NEXT_PUBLIC_SUPABASE_ANON_KEY`) — بدونه تُغلق كل المسارات بـ 503 |
-| `SUPABASE_SERVICE_ROLE_KEY` | للمزامنة السحابية | من **Supabase → Settings → API Keys**: يُفضّل المفتاح السري الجديد `sb_secret_...` (يُرسل في `apikey` فقط) أو `service_role` JWT القديم |
+| `SUPABASE_SERVICE_ROLE_KEY` | للمزامنة السحابية | من **Supabase → Settings → API Keys**: يُفضّل المفتاح السري الحديث (Secret API key — يُرسل في `apikey` فقط) أو `service_role` JWT القديم |
 | `NEXT_PUBLIC_SUPABASE_URL` | اختياري | الافتراضي `https://yqzhgogmtscoqejuxplv.supabase.co` |
 | `GEMINI_API_KEY` | اختياري | تشغيل `gemini-3.6-flash` الحقيقي (مستقل عن OpenAI) |
 | `OPENAI_API_KEY` | اختياري | تشغيل `gpt-6-luna` الحقيقي |
@@ -206,7 +206,7 @@ npm run build        # بناء إنتاجي (Next 16 Turbopack)
 npm run start        # تشغيل البناء الإنتاجي
 npm run lint         # ESLint 10 flat config + قواعد React 19
 npm run typecheck    # tsc --noEmit (TypeScript 6.0)
-npm test             # Vitest 5.1 — 1812 حالة منفَّذة؛ 1639 اختباراً في 145 ملفاً مُعلناً في الشجرة
+npm test             # Vitest 5.1 — 1820 حالة منفَّذة؛ 1647 اختباراً في 145 ملفاً مُعلناً في الشجرة
                      # تشمل PGlite لترحيلات Postgres والـ RPC الذرية؛ `.each` يُعدّ كل حالة على حدة
                      # الرقمان ليسا تناقضاً: الثاني عدد التصريحات الثابتة في الشجرة
                      # (`it(`/`test(` بلا حلقات) ويقرأه tools/readinessScore.mjs،
@@ -229,7 +229,7 @@ node tools/distributedRateLimitProbe.mjs --url https://celasay.vercel.app \
 ```
 
 **CI** (`.github/workflows/ci.yml`):
-- مهمة `verify` على مصفوفة **Node 24 و26**: `npm ci` → `npm audit --audit-level=high` (حالياً **0 ثغرات**) → lint → typecheck → 1765 اختباراً (وعتبات تغطية) → مسح بايثون الثابت + `unittest` → حارس تكرار تقرير جولة Manus → بناء إنتاجي بدون تمرير مفاتيح LLM لعملية البناء.
+- مهمة `verify` على مصفوفة **Node 24 و26**: حتمية بالكامل بصفر مفاتيح مزوّدين (`OPENAI_API_KEY` / `OPENROUTER_API_KEY` / `GEMINI_API_KEY` مفرَّغة في كامل الوظيفة) — `npm ci` → `npm audit --audit-level=high` (حالياً **0 ثغرات**) → lint → typecheck → 1820 اختباراً (وعتبات تغطية) → مسح بايثون الثابت + `unittest` → حارس تكرار تقرير جولة Manus → بناء إنتاجي.
 - مهمة `e2e` على Node 24: تثبيت Chromium وتشغيل اختبارات Playwright.
 
 ---
