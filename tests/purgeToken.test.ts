@@ -15,7 +15,9 @@ const PREVIEW = hashPreviewTargets(['session:a', 'connector:1']);
 describe('purgeToken', () => {
   beforeEach(() => {
     vi.stubEnv('PURGE_TOKEN_SECRET', SECRET);
+    vi.stubEnv('PURGE_TOKEN_SECRET_PREVIOUS', '');
     vi.stubEnv('TOKEN_ENCRYPTION_KEY', '');
+    vi.stubEnv('TOKEN_ENCRYPTION_KEY_PREVIOUS', '');
   });
   afterEach(() => vi.unstubAllEnvs());
 
@@ -69,11 +71,41 @@ describe('purgeToken', () => {
     expect(await verifyPurgeToken('abc.def', USER)).toEqual({ ok: false, reason: 'missing-secret' });
   });
 
-  it('يقبل سرًا مشتقًا من TOKEN_ENCRYPTION_KEY عند غياب السرّ المخصّص', async () => {
+  it('يرفض خلط مفاتيح التشفير بمفاتيح التوقيع (لا يشتق من TOKEN_ENCRYPTION_KEY أو TOKEN_ENCRYPTION_KEY_PREVIOUS)', async () => {
     vi.stubEnv('PURGE_TOKEN_SECRET', '');
+    vi.stubEnv('PURGE_TOKEN_SECRET_PREVIOUS', '');
     vi.stubEnv('TOKEN_ENCRYPTION_KEY', SECRET);
-    const token = await signPurgeToken(USER, PREVIEW);
-    expect((await verifyPurgeToken(token, USER)).ok).toBe(true);
+    vi.stubEnv('TOKEN_ENCRYPTION_KEY_PREVIOUS', SECRET);
+    await expect(signPurgeToken(USER, PREVIEW)).rejects.toThrow('purge-token-secret-missing');
+    expect(await verifyPurgeToken('abc.def', USER)).toEqual({ ok: false, reason: 'missing-secret' });
+  });
+
+  it('يدعم PURGE_TOKEN_SECRET_PREVIOUS للتحقق فقط أثناء التدوير دون إصدار تواقيع جديدة به', async () => {
+    const oldSecret = createHash('sha256').update('celasay/purge-token/old-v1').digest('base64url');
+    const newSecret = createHash('sha256').update('celasay/purge-token/new-v2').digest('base64url');
+
+    vi.stubEnv('PURGE_TOKEN_SECRET', oldSecret);
+    const inFlightToken = await signPurgeToken(USER, PREVIEW);
+
+    // بعد التدوير بدون المفتاح السابق يُرفض الرمز القديم
+    vi.stubEnv('PURGE_TOKEN_SECRET', newSecret);
+    vi.stubEnv('PURGE_TOKEN_SECRET_PREVIOUS', '');
+    expect(await verifyPurgeToken(inFlightToken, USER)).toEqual({
+      ok: false,
+      reason: 'invalid-token',
+    });
+
+    // مع ضبط المفتاح السابق للتحقق المؤقت يُقبل الرمز الجاري، وتُوقَّع الرموز الجديدة بالمفتاح الجديد وحده
+    vi.stubEnv('PURGE_TOKEN_SECRET_PREVIOUS', oldSecret);
+    expect((await verifyPurgeToken(inFlightToken, USER)).ok).toBe(true);
+
+    const freshToken = await signPurgeToken(USER, PREVIEW);
+    vi.stubEnv('PURGE_TOKEN_SECRET_PREVIOUS', '');
+    expect((await verifyPurgeToken(freshToken, USER)).ok).toBe(true);
+    expect(await verifyPurgeToken(inFlightToken, USER)).toEqual({
+      ok: false,
+      reason: 'invalid-token',
+    });
   });
 
   it('يرفض سرًا قصيرًا (أقل من 32 حرفًا) بدل قبوله', async () => {

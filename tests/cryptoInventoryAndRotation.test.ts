@@ -4,12 +4,24 @@ import { join, relative } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { openSealedOAuthState, sealOAuthState } from '../src/lib/connectorAuth';
 import {
+  createBattleReceipt,
+  isBattleReceiptConfigured,
+  verifyBattleReceipt,
+} from '../src/lib/battleReceipt';
+import {
   deleteDropboxConnectorRecord,
   resolveDropboxAccessToken,
 } from '../src/lib/connectors/dropbox';
 import { EVIDENCE_PROVENANCE_ALGORITHM } from '../src/lib/evidenceProvenance';
 import { sha256Hex } from '../src/lib/executionProof';
 import { resolveValidDriveAccessToken } from '../src/lib/googleDriveConnector';
+import { resolveValidNotionAccessToken } from '../src/lib/notionConnector';
+import { hashPreviewTargets } from '../src/lib/purgeControl';
+import {
+  isPurgeTokenConfigured,
+  signPurgeToken,
+  verifyPurgeToken,
+} from '../src/lib/purgeToken';
 import {
   canDecryptWithActiveKeyOnly,
   decryptSecret,
@@ -29,17 +41,32 @@ import {
   verifyAllConnectorsRotatedToActiveKey,
   type StoredConnectorRecord,
 } from '../src/lib/userConnectorsStore';
+import {
+  parseRotationCliArgs,
+  runConnectorKeyRotationCli,
+} from '../tools/rotateConnectorKeys.mjs';
 
 const ROOT = process.cwd();
 const INVENTORY_DOC = join(ROOT, 'docs/CRYPTO-INVENTORY.md');
 
-/** Helper to evaluate PostgREST `col=eq.val` / `col=is.null` filters in mock Supabase. */
+/** Helper to evaluate PostgREST `col=eq.val`, `col=is.null`, and composite keyset `or=(...)` filters. */
 function matchesPostgrestQuery(row: StoredConnectorRecord, url: string): boolean {
   const queryStart = url.indexOf('?');
   if (queryStart === -1) return true;
   const params = new URLSearchParams(url.slice(queryStart + 1));
   for (const [col, expr] of params.entries()) {
     if (col === 'select' || col === 'order' || col === 'limit' || col === 'offset' || col === 'on_conflict') {
+      continue;
+    }
+    if (col === 'or') {
+      const keysetMatch = expr.match(
+        /^\(user_id\.gt\.([^,]+),and\(user_id\.eq\.([^,]+),provider\.gt\.([^)]+)\)\)$/
+      );
+      if (!keysetMatch) return false;
+      const [, gtUser, eqUser, gtProvider] = keysetMatch;
+      const afterCursor =
+        row.user_id > gtUser || (row.user_id === eqUser && row.provider > gtProvider);
+      if (!afterCursor) return false;
       continue;
     }
     const actual = (row as unknown as Record<string, unknown>)[col];
@@ -164,6 +191,7 @@ describe('Gate 2 — Secret non-storage & CI workflow log protection', () => {
       'VERCEL_TOKEN',
       'DEPLOY_CONSENT_SECRET',
       'PURGE_TOKEN_SECRET',
+      'PURGE_TOKEN_SECRET_PREVIOUS',
       'TOKEN_ENCRYPTION_KEY',
       'TOKEN_ENCRYPTION_KEY_PREVIOUS',
       'GOOGLE_CLIENT_SECRET',
@@ -794,5 +822,323 @@ describe('Gate 4 — Connector Restore/Disconnect/Reconnect, CAS concurrency, an
     vi.stubEnv('TOKEN_ENCRYPTION_KEY_PREVIOUS', '');
     expect(decryptSecret(storedRow!.encrypted_refresh_token)).toBe('dbx-reconnected-rt-v2');
     expect(decryptSecret(storedRow!.encrypted_access_token!)).toBe('dbx-reconnected-at-v2');
+  });
+
+  it('enforces strict key separation (never using TOKEN_ENCRYPTION_KEY/_PREVIOUS for HMAC) with explicit verification-only transition', async () => {
+    const encActive = randomBytes(32).toString('hex');
+    const encPrev = randomBytes(32).toString('hex');
+    vi.stubEnv('TOKEN_ENCRYPTION_KEY', encActive);
+    vi.stubEnv('TOKEN_ENCRYPTION_KEY_PREVIOUS', encPrev);
+    vi.stubEnv('BATTLE_VOTE_SECRET', '');
+    vi.stubEnv('BATTLE_VOTE_SECRET_PREVIOUS', '');
+    vi.stubEnv('PURGE_TOKEN_SECRET', '');
+    vi.stubEnv('PURGE_TOKEN_SECRET_PREVIOUS', '');
+
+    // Neither Battle receipts nor Purge tokens may borrow encryption keys automatically.
+    expect(isBattleReceiptConfigured()).toBe(false);
+    expect(createBattleReceipt('gpt-6-luna', 'gemini-3.6-flash')).toBeNull();
+    expect(isPurgeTokenConfigured()).toBe(false);
+    const previewHash = hashPreviewTargets(['connector:dropbox']);
+    await expect(signPurgeToken(USER_ID, previewHash)).rejects.toThrow(
+      'purge-token-secret-missing'
+    );
+
+    // Explicit legacy transition for Battle receipts: dedicated active secret + verification-only predecessor.
+    const legacyDerivedBattleKey = `token-encryption:${encPrev}`;
+    vi.stubEnv('BATTLE_VOTE_SECRET', legacyDerivedBattleKey);
+    const historicReceipt = createBattleReceipt('gpt-6-luna', 'gemini-3.6-flash');
+    expect(historicReceipt).toBeTruthy();
+
+    const dedicatedBattleSecret = randomBytes(32).toString('hex');
+    vi.stubEnv('BATTLE_VOTE_SECRET', dedicatedBattleSecret);
+    vi.stubEnv('BATTLE_VOTE_SECRET_PREVIOUS', legacyDerivedBattleKey);
+    expect(
+      verifyBattleReceipt(historicReceipt!, {
+        modelA: 'gpt-6-luna',
+        modelB: 'gemini-3.6-flash',
+      })
+    ).not.toBeNull();
+
+    // New receipts are signed ONLY with dedicatedBattleSecret, never with BATTLE_VOTE_SECRET_PREVIOUS.
+    const freshReceipt = createBattleReceipt('gpt-6-luna', 'gemini-3.6-flash');
+    vi.stubEnv('BATTLE_VOTE_SECRET_PREVIOUS', '');
+    expect(
+      verifyBattleReceipt(freshReceipt!, {
+        modelA: 'gpt-6-luna',
+        modelB: 'gemini-3.6-flash',
+      })
+    ).not.toBeNull();
+    expect(
+      verifyBattleReceipt(historicReceipt!, {
+        modelA: 'gpt-6-luna',
+        modelB: 'gemini-3.6-flash',
+      })
+    ).toBeNull();
+
+    // Explicit verification-only transition for Purge tokens as well.
+    const legacyPurgeSecret = `purge:${encPrev}`;
+    vi.stubEnv('PURGE_TOKEN_SECRET', legacyPurgeSecret);
+    const historicPurgeToken = await signPurgeToken(USER_ID, previewHash);
+    const dedicatedPurgeSecret = randomBytes(32).toString('hex');
+    vi.stubEnv('PURGE_TOKEN_SECRET', dedicatedPurgeSecret);
+    vi.stubEnv('PURGE_TOKEN_SECRET_PREVIOUS', legacyPurgeSecret);
+    expect((await verifyPurgeToken(historicPurgeToken, USER_ID)).ok).toBe(true);
+    vi.stubEnv('PURGE_TOKEN_SECRET_PREVIOUS', '');
+    expect((await verifyPurgeToken(historicPurgeToken, USER_ID)).ok).toBe(false);
+  });
+
+  it('never skips boundary rows under concurrent DELETE during keyset sweep, and rotates non-expiring Notion tokens on read', async () => {
+    vi.stubEnv('NOTION_CLIENT_ID', 'notion-client-id');
+    vi.stubEnv('NOTION_CLIENT_SECRET', 'notion-client-secret');
+    vi.stubEnv('TOKEN_ENCRYPTION_KEY', KEY_OLD);
+    vi.stubEnv('TOKEN_ENCRYPTION_KEY_PREVIOUS', '');
+
+    const row1: StoredConnectorRecord = {
+      user_id: '10000000-0000-4000-8000-000000000001',
+      provider: 'dropbox',
+      account_email: 'u1@example.com',
+      scope: 'read',
+      encrypted_refresh_token: encryptSecret('rt-1'),
+      encrypted_access_token: encryptSecret('at-1'),
+      access_token_expires_at: null,
+      updated_at: '2026-12-01T00:00:00.000Z',
+    };
+    const row2: StoredConnectorRecord = {
+      user_id: '20000000-0000-4000-8000-000000000002',
+      provider: 'github',
+      account_email: 'u2@example.com',
+      scope: 'read:user',
+      encrypted_refresh_token: encryptSecret(''),
+      encrypted_access_token: encryptSecret('at-2'),
+      access_token_expires_at: null,
+      updated_at: '2026-12-01T00:00:00.000Z',
+    };
+    // row3 would be skipped by OFFSET=2 if row1 is deleted after Page 0!
+    const row3: StoredConnectorRecord = {
+      user_id: '30000000-0000-4000-8000-000000000003',
+      provider: 'notion',
+      account_email: 'u3@example.com',
+      scope: 'notion',
+      encrypted_refresh_token: encryptSecret(''),
+      encrypted_access_token: encryptSecret('notion-workspace-token-3'),
+      access_token_expires_at: null,
+      updated_at: '2026-12-01T00:00:00.000Z',
+    };
+
+    vi.stubEnv('TOKEN_ENCRYPTION_KEY', KEY_NEW);
+    vi.stubEnv('TOKEN_ENCRYPTION_KEY_PREVIOUS', KEY_OLD);
+
+    const dbRows = [row1, row2, row3];
+    let getPageCount = 0;
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        const method = (init?.method || 'GET').toUpperCase();
+        const params = new URLSearchParams(url.slice(url.indexOf('?') + 1));
+
+        if (url.includes('/rest/v1/user_connectors') && method === 'GET') {
+          if (params.get('select')?.includes('account_email')) {
+            // Single-row lookup from getNotionConnectorRecord
+            const matched = dbRows.filter((r) => matchesPostgrestQuery(r, url));
+            return new Response(JSON.stringify(matched), { status: 200 });
+          }
+          getPageCount += 1;
+          if (getPageCount === 2) {
+            // Simulate concurrent user disconnect deleting row1 right before Page 1!
+            const idx = dbRows.findIndex((r) => r.user_id === row1.user_id);
+            if (idx !== -1) dbRows.splice(idx, 1);
+          }
+          const sorted = [...dbRows].sort((a, b) =>
+            `${a.user_id}:${a.provider}`.localeCompare(`${b.user_id}:${b.provider}`)
+          );
+          const limit = Number(params.get('limit') || sorted.length);
+          const page = sorted.filter((r) => matchesPostgrestQuery(r, url)).slice(0, limit);
+          return new Response(JSON.stringify(page), { status: 200 });
+        }
+
+        if (url.includes('/rest/v1/user_connectors') && method === 'PATCH') {
+          const body = JSON.parse(String(init?.body || '{}')) as Partial<StoredConnectorRecord>;
+          const updated: Array<{ user_id: string; provider: string }> = [];
+          for (let i = 0; i < dbRows.length; i += 1) {
+            if (matchesPostgrestQuery(dbRows[i], url)) {
+              dbRows[i] = { ...dbRows[i], ...body };
+              updated.push({ user_id: dbRows[i].user_id, provider: dbRows[i].provider });
+            }
+          }
+          return new Response(JSON.stringify(updated), { status: 200 });
+        }
+        return new Response('unexpected', { status: 500 });
+      })
+    );
+
+    // First verify Notion non-expiring token (expires_at=null, refresh='') rotates on read!
+    const notionAccess = await resolveValidNotionAccessToken(row3.user_id);
+    expect(notionAccess).toBe('notion-workspace-token-3');
+    expect(canDecryptWithActiveKeyOnly(dbRows[2].encrypted_access_token!)).toBe(true);
+
+    // Reset row3 to old key to test full keyset sweep under concurrent delete of row1 on page boundary!
+    dbRows[2] = { ...row3 };
+    const env = { supabaseUrl: SUPABASE_URL, serviceKey: SERVICE_KEY };
+    const sweepReport = await sweepAndRotateDormantConnectors(env, { pageSize: 2 });
+    expect(sweepReport.complete).toBe(true);
+    // row1 + row2 rotated on Page 0 (then row1 concurrently deleted), and row3 MUST NOT be skipped on Page 1!
+    expect(sweepReport.rotatedCount).toBe(3);
+
+    const check = await verifyAllConnectorsRotatedToActiveKey(env, { pageSize: 2 });
+    expect(check).toEqual({
+      safeToRemovePreviousKey: true,
+      totalRows: 2,
+      activeKeyReadyRows: 2,
+      stillRequiresPreviousKeyRows: 0,
+      unreadableRows: 0,
+      complete: true,
+    });
+  });
+
+  it('validates tools/rotateConnectorKeys.mjs preview-by-default, idempotent execute, scoped DB key, zero secret leak, and hard retirement gate', async () => {
+    expect(parseRotationCliArgs([])).toMatchObject({ mode: 'preview' });
+    expect(parseRotationCliArgs(['--dry-run'])).toMatchObject({ mode: 'preview' });
+    expect(parseRotationCliArgs(['--execute', '--page-size', '2'])).toMatchObject({
+      mode: 'execute',
+      pageSize: 2,
+    });
+
+    vi.stubEnv('TOKEN_ENCRYPTION_KEY', KEY_OLD);
+    vi.stubEnv('TOKEN_ENCRYPTION_KEY_PREVIOUS', '');
+    const secretPlaintext = 'ultra-secret-dormant-refresh-token-do-not-print';
+    const dormantA: StoredConnectorRecord = {
+      user_id: '11111111-1111-4111-8111-aaaaaaaaaaaa',
+      provider: 'dropbox',
+      account_email: 'private-user@example.com',
+      scope: 'account_info.read',
+      encrypted_refresh_token: encryptSecret(secretPlaintext),
+      encrypted_access_token: encryptSecret('dormant-at-a'),
+      access_token_expires_at: null,
+      updated_at: '2026-11-10T00:00:00.000Z',
+    };
+
+    vi.stubEnv('TOKEN_ENCRYPTION_KEY', KEY_NEW);
+    const activeB: StoredConnectorRecord = {
+      user_id: '22222222-2222-4222-8222-bbbbbbbbbbbb',
+      provider: 'linear',
+      account_email: 'active-user@example.com',
+      scope: 'read',
+      encrypted_refresh_token: encryptSecret('active-rt-b'),
+      encrypted_access_token: encryptSecret('active-at-b'),
+      access_token_expires_at: null,
+      updated_at: '2026-12-10T00:00:00.000Z',
+    };
+
+    const dbRows = [dormantA, activeB];
+    let patchCalls = 0;
+    const scopedKey = 'scoped-connector-rotation-role-key-only';
+
+    const mockFetch: typeof fetch = async (input, init) => {
+      const url = String(input);
+      const method = (init?.method || 'GET').toUpperCase();
+      const params = new URLSearchParams(url.slice(url.indexOf('?') + 1));
+      if (method === 'GET') {
+        const sorted = [...dbRows].sort((a, b) =>
+          `${a.user_id}:${a.provider}`.localeCompare(`${b.user_id}:${b.provider}`)
+        );
+        const limit = Number(params.get('limit') || sorted.length);
+        const page = sorted.filter((r) => matchesPostgrestQuery(r, url)).slice(0, limit);
+        return new Response(JSON.stringify(page), { status: 200 });
+      }
+      if (method === 'PATCH') {
+        patchCalls += 1;
+        const body = JSON.parse(String(init?.body || '{}')) as Partial<StoredConnectorRecord>;
+        const updated: Array<{ user_id: string; provider: string }> = [];
+        for (let i = 0; i < dbRows.length; i += 1) {
+          if (matchesPostgrestQuery(dbRows[i], url)) {
+            dbRows[i] = { ...dbRows[i], ...body };
+            updated.push({ user_id: dbRows[i].user_id, provider: dbRows[i].provider });
+          }
+        }
+        return new Response(JSON.stringify(updated), { status: 200 });
+      }
+      return new Response('forbidden-method', { status: 405 });
+    };
+
+    const cliEnv = {
+      NEXT_PUBLIC_SUPABASE_URL: SUPABASE_URL,
+      CONNECTOR_ROTATION_SUPABASE_KEY: scopedKey,
+      TOKEN_ENCRYPTION_KEY: KEY_NEW,
+      TOKEN_ENCRYPTION_KEY_PREVIOUS: KEY_OLD,
+    };
+
+    // 1. Default mode is read-only preview: zero PATCH calls, zero leaked secrets/tokens/emails/userIds.
+    const previewReport = await runConnectorKeyRotationCli(['--page-size', '1'], {
+      env: cliEnv,
+      fetchImpl: mockFetch,
+    });
+    expect(patchCalls).toBe(0);
+    expect(previewReport).toEqual({
+      ok: true,
+      exitCode: 0,
+      mode: 'preview',
+      writesPerformed: false,
+      usingScopedDbKey: true,
+      activeKeyValid32Bytes: true,
+      previousKeyConfigured: true,
+      verification: {
+        safeToRemovePreviousKey: false,
+        totalRows: 2,
+        activeKeyReadyRows: 1,
+        stillRequiresPreviousKeyRows: 1,
+        unreadableRows: 0,
+        complete: true,
+      },
+    });
+    const serializedPreview = JSON.stringify(previewReport);
+    expect(serializedPreview).not.toContain(KEY_NEW);
+    expect(serializedPreview).not.toContain(KEY_OLD);
+    expect(serializedPreview).not.toContain(scopedKey);
+    expect(serializedPreview).not.toContain(secretPlaintext);
+    expect(serializedPreview).not.toContain('private-user@example.com');
+    expect(serializedPreview).not.toContain(dormantA.user_id);
+
+    // 2. Retirement gate MUST fail (exitCode 1) while dormantA still needs KEY_OLD.
+    const blockedRetire = await runConnectorKeyRotationCli(['--verify-retirement'], {
+      env: cliEnv,
+      fetchImpl: mockFetch,
+    });
+    expect(blockedRetire.ok).toBe(false);
+    expect(blockedRetire.exitCode).toBe(1);
+    expect(blockedRetire.blockedReason).toBe('rows-still-require-previous-key');
+    expect(patchCalls).toBe(0);
+
+    // 3. Execute mode rotates dormantA (1 PATCH) and verifies safeToRemovePreviousKey === true.
+    const execPass1 = await runConnectorKeyRotationCli(['--execute', '--page-size', '1'], {
+      env: cliEnv,
+      fetchImpl: mockFetch,
+    });
+    expect(execPass1.ok).toBe(true);
+    expect(execPass1.exitCode).toBe(0);
+    expect(execPass1.writesPerformed).toBe(true);
+    expect(patchCalls).toBe(1);
+    expect(execPass1.verification?.safeToRemovePreviousKey).toBe(true);
+
+    // 4. Re-running execute is strictly idempotent: 0 additional PATCH writes!
+    const execPass2 = await runConnectorKeyRotationCli(['--execute', '--page-size', '1'], {
+      env: cliEnv,
+      fetchImpl: mockFetch,
+    });
+    expect(execPass2.ok).toBe(true);
+    expect(execPass2.exitCode).toBe(0);
+    expect(execPass2.writesPerformed).toBe(false);
+    expect(execPass2.sweep?.alreadyCurrentCount).toBe(2);
+    expect(patchCalls).toBe(1);
+
+    // 5. Retirement gate now passes (exitCode 0).
+    const safeRetire = await runConnectorKeyRotationCli(['--verify-retirement'], {
+      env: cliEnv,
+      fetchImpl: mockFetch,
+    });
+    expect(safeRetire.ok).toBe(true);
+    expect(safeRetire.exitCode).toBe(0);
+    expect(safeRetire.blockedReason).toBeNull();
   });
 });

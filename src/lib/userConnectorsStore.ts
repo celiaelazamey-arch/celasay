@@ -3,6 +3,7 @@ import {
   canDecryptWithActiveKeyOnly,
   decryptSecretWithMetadata,
   encryptSecret,
+  isTokenEncryptionConfigured,
   reencryptSecretIfNeeded,
 } from '@/lib/tokenEncryption';
 
@@ -248,16 +249,42 @@ export interface DormantConnectorSweepReport {
 const ROTATION_PAGE_FIELDS =
   'user_id,provider,encrypted_refresh_token,encrypted_access_token,updated_at';
 
+interface ConnectorPageCursor {
+  userId: string;
+  provider: string;
+}
+
+/**
+ * Builds deterministic keyset cursor query on `(user_id, provider)` so
+ * concurrent connector disconnects (`DELETE`) never shift page offsets or skip
+ * boundary rows mid-sweep.
+ */
+function buildKeysetPageQuery(pageSize: number, cursor: ConnectorPageCursor | null): string {
+  const parts = [
+    `select=${ROTATION_PAGE_FIELDS}`,
+    'order=user_id.asc,provider.asc',
+    `limit=${pageSize}`,
+  ];
+  if (cursor) {
+    const uid = encodeURIComponent(cursor.userId);
+    const prv = encodeURIComponent(cursor.provider);
+    parts.push(`or=(user_id.gt.${uid},and(user_id.eq.${uid},provider.gt.${prv}))`);
+  }
+  return parts.join('&');
+}
+
 /**
  * Sweeps stored `user_connectors` rows (including dormant accounts that have
  * not initiated live traffic during the rotation window) and re-encrypts any
- * row still sealed under `TOKEN_ENCRYPTION_KEY_PREVIOUS` using CAS-guarded PATCH.
+ * row still sealed under `TOKEN_ENCRYPTION_KEY_PREVIOUS` using CAS-guarded PATCH
+ * and keyset cursor pagination.
  */
 export async function sweepAndRotateDormantConnectors(
   env: ConnectorStoreEnv,
   options?: { pageSize?: number; maxPages?: number }
 ): Promise<DormantConnectorSweepReport> {
   if (!env.serviceKey) throw new Error('supabase-not-configured');
+  if (!isTokenEncryptionConfigured()) throw new Error('token-encryption-not-configured');
   const pageSize = Math.max(1, Math.min(options?.pageSize ?? 100, 500));
   const maxPages = Math.max(1, options?.maxPages ?? 100);
 
@@ -267,18 +294,16 @@ export async function sweepAndRotateDormantConnectors(
   let casSkippedCount = 0;
   let failedCount = 0;
   let complete = false;
+  let cursor: ConnectorPageCursor | null = null;
 
   for (let page = 0; page < maxPages; page += 1) {
-    const offset = page * pageSize;
-    const res = await fetch(
-      `${env.supabaseUrl}/rest/v1/user_connectors?select=${ROTATION_PAGE_FIELDS}&order=user_id.asc,provider.asc&limit=${pageSize}&offset=${offset}`,
-      {
-        headers: buildHeaders(env.serviceKey),
-        cache: 'no-store',
-        redirect: 'error',
-        signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
-      }
-    );
+    const query = buildKeysetPageQuery(pageSize, cursor);
+    const res = await fetch(`${env.supabaseUrl}/rest/v1/user_connectors?${query}`, {
+      headers: buildHeaders(env.serviceKey),
+      cache: 'no-store',
+      redirect: 'error',
+      signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+    });
     if (!res.ok) {
       throw new Error(`supabase-read-${res.status}`);
     }
@@ -308,6 +333,9 @@ export async function sweepAndRotateDormantConnectors(
         failedCount += 1;
       }
     }
+
+    const lastRow = rows[rows.length - 1];
+    cursor = { userId: lastRow.user_id, provider: lastRow.provider };
 
     if (rows.length < pageSize) {
       complete = true;
@@ -351,6 +379,7 @@ export async function verifyAllConnectorsRotatedToActiveKey(
   options?: { pageSize?: number; maxPages?: number }
 ): Promise<PreviousKeyRetirementCheck> {
   if (!env.serviceKey) throw new Error('supabase-not-configured');
+  if (!isTokenEncryptionConfigured()) throw new Error('token-encryption-not-configured');
   const pageSize = Math.max(1, Math.min(options?.pageSize ?? 100, 500));
   const maxPages = Math.max(1, options?.maxPages ?? 100);
 
@@ -359,18 +388,16 @@ export async function verifyAllConnectorsRotatedToActiveKey(
   let stillRequiresPreviousKeyRows = 0;
   let unreadableRows = 0;
   let complete = false;
+  let cursor: ConnectorPageCursor | null = null;
 
   for (let page = 0; page < maxPages; page += 1) {
-    const offset = page * pageSize;
-    const res = await fetch(
-      `${env.supabaseUrl}/rest/v1/user_connectors?select=${ROTATION_PAGE_FIELDS}&order=user_id.asc,provider.asc&limit=${pageSize}&offset=${offset}`,
-      {
-        headers: buildHeaders(env.serviceKey),
-        cache: 'no-store',
-        redirect: 'error',
-        signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
-      }
-    );
+    const query = buildKeysetPageQuery(pageSize, cursor);
+    const res = await fetch(`${env.supabaseUrl}/rest/v1/user_connectors?${query}`, {
+      headers: buildHeaders(env.serviceKey),
+      cache: 'no-store',
+      redirect: 'error',
+      signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+    });
     if (!res.ok) {
       throw new Error(`supabase-read-${res.status}`);
     }
@@ -410,6 +437,9 @@ export async function verifyAllConnectorsRotatedToActiveKey(
         unreadableRows += 1;
       }
     }
+
+    const lastRow = rows[rows.length - 1];
+    cursor = { userId: lastRow.user_id, provider: lastRow.provider };
 
     if (rows.length < pageSize) {
       complete = true;

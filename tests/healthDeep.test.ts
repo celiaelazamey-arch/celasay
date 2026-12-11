@@ -23,6 +23,7 @@ function stubConfiguredDriveEnv() {
   vi.stubEnv('NOTION_CLIENT_SECRET', 'test-notion-secret');
   vi.stubEnv('TOKEN_ENCRYPTION_KEY', TEST_TOKEN_KEY);
   vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'test-service-role-key');
+  vi.stubEnv('BATTLE_VOTE_SECRET', 'test-dedicated-battle-vote-secret-at-least-32-chars');
 }
 
 describe('/api/health?deep=true (admin-gated deep probe)', () => {
@@ -125,7 +126,21 @@ describe('/api/health?deep=true (admin-gated deep probe)', () => {
     expect(raw).not.toContain('test-google-secret');
     expect(raw).not.toContain('test-notion-secret');
     expect(raw).not.toContain(TEST_TOKEN_KEY);
+    expect(raw).not.toContain('test-dedicated-battle-vote-secret-at-least-32-chars');
     expect(raw).not.toContain('ADMIN_USER_IDS');
+  });
+
+  it('does not silently enable battleReceiptSigning from TOKEN_ENCRYPTION_KEY when BATTLE_VOTE_SECRET is unset', async () => {
+    vi.stubEnv('ADMIN_USER_IDS', TEST_USER.id);
+    stubConfiguredDriveEnv();
+    vi.stubEnv('BATTLE_VOTE_SECRET', '');
+    vi.stubEnv('BATTLE_VOTE_SECRET_PREVIOUS', 'previous-battle-secret-with-at-least-32-characters');
+    const res = await healthGet(deepRequest(TEST_ACCESS_TOKEN));
+    expect(res.status).toBe(200);
+    const data = await res.json();
+    expect(data.checks.config.tokenEncryption).toBe(true);
+    expect(data.checks.config.battleReceiptSigning).toBe(false);
+    expect(data.checks.config.battleReceiptPreviousKey).toBe(false);
   });
 
   it('reports a verification-only Battle predecessor by presence, never value', async () => {

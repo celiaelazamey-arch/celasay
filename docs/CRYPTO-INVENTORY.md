@@ -33,13 +33,13 @@
 |---|---|---|---|---|
 | `src/lib/evidenceProvenance.ts` | `ECDSA` على المنحنى `P-256` مع `SHA-256` عبر WebCrypto (`EVIDENCE_PROVENANCE_ALGORITHM = 'ECDSA_P256_SHA256'`) | إثبات مصدر سجلات الأدلة وقرارات المراجعة البشرية (`Evidence & Decision v1`) بلا أي سلطة تنفيذ شبكي | مفاتيح `CryptoKey` يمرّرها المُستدعي صراحةً مع معرّف `keyId` موثوق في سجل المفاتيح | يتأثر نظريًا بـ Shor كمفتاح عام مستقبلي، لكنه توقيع نزاهة لا سرّية نقل — **خارج نطاق التعديل الحالي بقرار صريح (ينتقل لاحقًا عبر `schemaVersion: 2` عند نضج دعم `ML-DSA` في WebCrypto)** |
 
-### ج) رموز مصادقة الرسائل (`HMAC-SHA256` + `timingSafeEqual`)
+### ج) رموز مصادقة الرسائل (`HMAC-SHA256` + `timingSafeEqual`) — مفصولة صارمًا عن مفاتيح التشفير
 
 | الموضع في الشيفرة | الخوارزمية والصيغة | الغرض | مكان المفتاح والجهة المالكة | الأثر الكمومي والقرار الحالي |
 |---|---|---|---|---|
-| `src/lib/battleReceipt.ts` | `HMAC-SHA256` (`celasay:battle:v1:...`) + `timingSafeEqual` + `randomUUID` | توقيع والتحقق من إيصالات مواجهات النماذج `A/B` لمنع تزوير التصويت، مع دعم مفتاح سابق `BATTLE_VOTE_SECRET_PREVIOUS` | سرّ التطبيق في Vercel (`BATTLE_VOTE_SECRET` و`BATTLE_VOTE_SECRET_PREVIOUS`، أو اشتقاق معزول النطاق عند غيابه) | متماثل (Grover فقط) — **يبقى كما هو مع دعم التدوير القائم** |
+| `src/lib/battleReceipt.ts` | `HMAC-SHA256` (`celasay:battle:v1:...`) + `timingSafeEqual` + `randomUUID` | توقيع والتحقق من إيصالات مواجهات النماذج `A/B` لمنع تزوير التصويت، مع فصل كامل عن مفاتيح التشفير ودعم مفتاح انتقال/تدوير للتحقق فقط (`BATTLE_VOTE_SECRET_PREVIOUS`) | سرّ التطبيق المخصّص في Vercel (`BATTLE_VOTE_SECRET` للتوقيع والتحقق، و`BATTLE_VOTE_SECRET_PREVIOUS` للتحقق المؤقت فقط — بلا أي اشتقاق من `TOKEN_ENCRYPTION_KEY` أو `TOKEN_ENCRYPTION_KEY_PREVIOUS`) | متماثل (Grover فقط) — **يبقى كما هو مع فصل المفاتيح ودعم الانتقال الآمن** |
 | `src/lib/deployConsent.ts` | `HMAC-SHA256` + `timingSafeEqual` + `randomUUID` | إصدار والتحقق من رمز موافقة نشر إنتاجي قصير العمر وأحادي الاستهلاك (`jti` ذرّي) | سرّ التطبيق (`DEPLOY_CONSENT_SECRET` في Vercel Production) | متماثل (Grover فقط) — **يبقى كما هو (يفشل مغلقًا عند غياب السر أو ضعفه)** |
-| `src/lib/purgeToken.ts` | `HMAC-SHA256` + `timingSafeEqual` + `crypto.randomUUID` | توقيع رمز التأكيد ثنائي الخطوة لحذف بيانات المستخدم (`POST /api/supabase/purge`) | سرّ التطبيق (`PURGE_TOKEN_SECRET` أو اشتقاق من `TOKEN_ENCRYPTION_KEY`) | متماثل (Grover فقط) — **يبقى كما هو (يفشل مغلقًا بغياب السرّين)** |
+| `src/lib/purgeToken.ts` | `HMAC-SHA256` + `timingSafeEqual` + `crypto.randomUUID` | توقيع رمز التأكيد ثنائي الخطوة لحذف بيانات المستخدم (`POST /api/supabase/purge`) بفصل كامل عن مفاتيح التشفير ودعم مفتاح سابق للتحقق فقط (`PURGE_TOKEN_SECRET_PREVIOUS`) | سرّ التطبيق المخصّص (`PURGE_TOKEN_SECRET` للتوقيع والتحقق، و`PURGE_TOKEN_SECRET_PREVIOUS` للتحقق المؤقت خلال مهلة الـ65 ثانية فقط — بلا أي اشتقاق من `TOKEN_ENCRYPTION_KEY` أو `TOKEN_ENCRYPTION_KEY_PREVIOUS`) | متماثل (Grover فقط) — **يفشل مغلقًا عند غياب `PURGE_TOKEN_SECRET`** |
 
 ### د) التجزئة التشفيرية (`SHA-256` بدون مفتاح) و`PKCE S256`
 
@@ -75,6 +75,7 @@
 |---|---|---|
 | `tools/rsa_lab.py` · `tools/quantum_lattice_lab.py` · `tools/solve_lock2_ecm.py` | مختبرات تعليمية/رياضية أوفلاين لدراسة تحليل `RSA` وشبكات `LWE` وتجزئة `SHA-256` في الاختبارات | **معزولة كليًا عن `src/` وعن مسارات `/api/*`**؛ لا يُستورد منها أي كود في التطبيق (انظر `docs/QUANTUM-LATTICE-LAB-AR.md`) |
 | `tools/tls_pq_probe.py` | أداة قراءة فقط تفحص عبر `openssl s_client` ما إذا كان الخادم يفاوض `X25519MLKEM768` أم `CLASSICAL_ONLY` مع إعلان قدرة عميل OpenSSL أولًا | أداة تشخيص خارجي مستقلّة (انظر `docs/TLS-PQ-PROBE-AR.md`) |
+| `tools/rotateConnectorKeys.mjs` | أداة تشغيلية محدودة الصلاحيات وقابلة لإعادة التشغيل لمعاينة (`--preview` افتراضيًا دون أي كتابة) وتدوير (`--execute` بـ `CAS PATCH` وترقيم `Keyset Cursor`) والتحقق النهائي (`--verify-retirement` يمنع إزالة المفتاح السابق ما دام أي سجل يحتاجه) دون طباعة أي أسرار أو رموز | أداة تشغيلية للمالك/المشغّل أثناء تدوير `TOKEN_ENCRYPTION_KEY` (تقبل مفتاح دور مقيّد `CONNECTOR_ROTATION_SUPABASE_KEY`) |
 | `tools/proofRetry.mjs` · `tools/proofVerification.mjs` · `tools/verify_real.py` · `tools/vercel_deploy_agent.py` | بصمات `SHA-256` لحزم الأدلة الثابتة، واتصال `ssl.create_default_context()` القياسي في أداة النشر | أدوات CI وتشغيل أوفلاين؛ لا خوارزميات مخصّصة |
 
 ---
@@ -115,11 +116,22 @@
    - تعيد مسارات الموصّلات النشطة تشفير السجل عند القراءة أو التجديد عبر `rotateConnectorRecordSnapshot`، والتي تستخدم طلب `PATCH` مشروطًا بـ `Compare-And-Swap` (`WHERE updated_at = ... AND encrypted_refresh_token = ... AND encrypted_access_token = ...`):
      - إذا حدّث طلب متزامن الرمزَ أثناء إعادة التشفير، يفشل شرط `CAS` (`0` صفوف محدَّثة) **فلا يُستبدل الرمز الأحدث أبدًا**.
      - إذا فصل المستخدم الموصّل (`DELETE`) بالتزامن مع إعادة التشفير، لا يُعيد `PATCH` إنشاء السجل المحذوف أبدًا (`skippedReason: 'concurrent-modification-or-delete'`).
-   - لتغطية **السجلات الخاملة (`Dormant Records`)** التي لم يفتح أصحابها التطبيق، شغّل `sweepAndRotateDormantConnectors(env)` لمسح جميع صفوف `public.user_connectors` على دفعات وإعادة تشفيرها بـ `CAS`.
-5. **المرحلة ٤ — بوابة التحقق قبل حذف `TOKEN_ENCRYPTION_KEY_PREVIOUS`:**
+   - لتغطية **السجلات الخاملة (`Dormant Records`)** التي لم يفتح أصحابها التطبيق، شغّل الأداة محدودة الصلاحيات في وضع المعاينة أولًا ثم وضع التنفيذ القابل لإعادة التشغيل:
+     ```bash
+     node tools/rotateConnectorKeys.mjs --preview
+     node tools/rotateConnectorKeys.mjs --execute
+     ```
+     حيث يمسح `sweepAndRotateDormantConnectors` جميع صفوف `public.user_connectors` بترقيم المؤشر الترتيبي (`Keyset Cursor` على `user_id,provider` فلا يتخطّى أي صف عند حدوث حذف متزامن) ويعيد تشفيرها بـ `CAS PATCH` دون طباعة أي رموز أو مفاتيح.
+5. **المرحلة ٤ — بوابة التحقق الصارمة قبل حذف `TOKEN_ENCRYPTION_KEY_PREVIOUS`:**
    - **محظور حذف `TOKEN_ENCRYPTION_KEY_PREVIOUS` لمجرد نجاح اختبارات CI أو عمل حساب واحد.**
-   - شغّل `verifyAllConnectorsRotatedToActiveKey(env)` للتحقق من أن `100%` من صفوف `public.user_connectors` (النشطة والخاملة) تُفكّ بالمفتاح النشط `K_new` وحده (`canDecryptWithActiveKeyOnly` ⇐ `stillRequiresPreviousKeyRows === 0` و`unreadableRows === 0` و`safeToRemovePreviousKey === true`).
+   - شغّل بوابة التقاعد (`node tools/rotateConnectorKeys.mjs --verify-retirement` / `verifyAllConnectorsRotatedToActiveKey(env)`) للتحقق من أن `100%` من صفوف `public.user_connectors` (النشطة والخاملة) تُفكّ بالمفتاح النشط `K_new` وحده (`canDecryptWithActiveKeyOnly` ⇐ `stillRequiresPreviousKeyRows === 0` و`unreadableRows === 0` و`complete === true` و`safeToRemovePreviousKey === true`)؛ تعيد الأداة رمز خروج `1` وتمنع الحذف ما دام سجل واحد يحتاجه.
    - عندها فقط يُحذف `TOKEN_ENCRYPTION_KEY_PREVIOUS` من إعدادات البيئة في Vercel ويُتحقق من عودة `tokenEncryptionPreviousKey: false`.
+
+### ج) فصل مفاتيح التوقيع عن التشفير وخطة الانتقال للتواقيع القديمة (`HMAC Transition Plan`)
+
+- **حظر خلط الاستخدام:** لا يُستخدم `TOKEN_ENCRYPTION_KEY` ولا `TOKEN_ENCRYPTION_KEY_PREVIOUS` مطلقًا لتوقيع أو التحقق من تواقيع `HMAC` في `src/lib/battleReceipt.ts` أو `src/lib/purgeToken.ts`.
+- **انتقال إيصالات `Battle` التاريخية (`battleReceipt.ts`):** كل إيصال جديد يُوقَّع حصريًا بـ `BATTLE_VOTE_SECRET` (≥`32` حرفًا). إذا كانت بيئة قديمة قد أصدرت إيصالات تاريخية قبل ضبط `BATTLE_VOTE_SECRET` (عبر الصيغة القديمة `token-encryption:<old_key>`)، يُضبط `BATTLE_VOTE_SECRET` بسرّ عشوائي مستقل جديد، وتوضع السلسلة القديمة صراحةً في `BATTLE_VOTE_SECRET_PREVIOUS` للتحقق المؤقت فقط دون إصدار أي توقيع جديد بها، ثم تُحذف بعد انتهاء نافذة القبول.
+- **انتقال وتدوير رموز تأكيد الحذف (`purgeToken.ts`):** كل رمز تأكيد جديد يُوقَّع حصريًا بـ `PURGE_TOKEN_SECRET` (≥`32` حرفًا، وعمره الكلي `65` ثانية شاملة هامش الساعة). عند تدوير السرّ (أو الانتقال من بيئة قديمة)، يوضع السرّ السابق في `PURGE_TOKEN_SECRET_PREVIOUS` للتحقق فقط ريثما تنقضي مهلة الـ`65` ثانية للرموز الجارية، ثم يُحذف فورًا.
 
 ### ب) خطة التراجع الآمن (`Rollback Runbook`) — تحذير حرج
 
