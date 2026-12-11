@@ -177,8 +177,14 @@ export interface CapabilityProfileSpec {
 export const CONTEXT_SAFETY_FACTOR: number =
   capabilityProfilesConfig.contextSafetyFactor;
 
+export interface ModelCapabilitySpec {
+  maxContextTokens: number;
+  supportsToolLoop?: boolean;
+  supportsStructuredJson?: boolean;
+}
+
 export const MODEL_CAPABILITIES: Readonly<
-  Record<string, { maxContextTokens: number }>
+  Record<string, ModelCapabilitySpec>
 > = capabilityProfilesConfig.modelCapabilities;
 
 export const CAPABILITY_PROFILES: Readonly<

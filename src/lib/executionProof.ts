@@ -421,6 +421,27 @@ export interface SkippedCandidateEvidence {
   safeLimitTokens: number;
 }
 
+export interface AdaptiveRoutingAuditEvidence {
+  mode: 'shadow' | 'canary';
+  taskCategory: 'qa-brief' | 'code-edit' | 'multi-step-analysis' | 'verification-audit';
+  requiresToolLoop: boolean;
+  requiresStructuredJson: boolean;
+  staticPrimaryModelId: string;
+  shadowSelectedModelId: string | null;
+  invokedModelId: string;
+  invokedProvider: string;
+  decisionStatus:
+    | 'shadow-insufficient-data'
+    | 'shadow-agrees-with-static'
+    | 'shadow-diverges-from-static'
+    | 'canary-applied'
+    | 'canary-fallback-to-static';
+  fallbackReason: string | null;
+  excludedCandidates: { modelId: string; provider: string; reason: string }[];
+  baselineModelId: string;
+  measuredCostDeltaPctVsBaseline: number | null;
+}
+
 export interface ModelRoutingEvidence {
   taskComplexity: 'simple' | 'moderate' | 'complex';
   profileId?: string;
@@ -428,12 +449,15 @@ export interface ModelRoutingEvidence {
   routedModelId: string;
   /** النموذج الموصى به ابتداءً من مصنّف التعقيد. */
   intendedModelId?: string;
+  /** المزوّد الفعلي الذي نفّذ الاستجابة. */
+  invokedProvider?: string;
   fallbackApplied?: boolean;
   recommendedTier: string;
   rateCardVersion?: string;
   rateCardStatus?: 'fresh' | 'stale';
   rateCardSnapshotHash?: string;
   skippedCandidates?: SkippedCandidateEvidence[];
+  adaptiveRouting?: AdaptiveRoutingAuditEvidence;
   unitCostReductionPct: number | null;
   measuredTokens: boolean;
   observedDurationMs?: number | null;
@@ -664,6 +688,13 @@ export async function buildShadowProof(input: ShadowProofInput): Promise<ShadowP
     for (const skipped of input.modelRouting.skippedCandidates ?? []) {
       evidenceRefs.push(
         `routing:skipped/${skipped.modelId}/${skipped.reason}/in:${skipped.estimatedInputTokens}/limit:${skipped.safeLimitTokens}`
+      );
+    }
+    if (input.modelRouting.adaptiveRouting) {
+      const ar = input.modelRouting.adaptiveRouting;
+      const shadowPick = ar.shadowSelectedModelId ?? 'none';
+      evidenceRefs.push(
+        `routing:adaptive/${ar.mode}/${ar.decisionStatus}/pick:${shadowPick}/invoked:${ar.invokedModelId}@${ar.invokedProvider}`
       );
     }
   }

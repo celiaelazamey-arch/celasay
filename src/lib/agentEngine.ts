@@ -54,8 +54,17 @@ import {
   resolveModelCandidatesForRequest,
   safeContextLimitTokens,
   type CapabilityProfileId,
+  type ModelCapabilitySpec,
   type ResolvedRequestTarget,
 } from '@/lib/models';
+import {
+  classifyAdaptiveTaskConstraints,
+  finalizeAdaptiveRoutingAudit,
+  planAdaptiveRouting,
+  recordEmpiricalModelOutcome,
+  type AdaptiveRoutingPolicy,
+  type EmpiricalRoutingLedgerSnapshot,
+} from '@/lib/adaptiveRouter';
 import {
   buildShadowProof,
   sha256Hex,
@@ -1198,6 +1207,14 @@ export interface AgentLoopOptions extends ExternalLLMOptions {
   };
   /** تجاوز اختياري لسقف سياق النماذج (لاختبارات حارس السياق والنماذج المقيدة). */
   modelContextOverrides?: Readonly<Record<string, number>>;
+  /** تجاوز اختياري لقدرات النماذج (الأدوات / صيغة JSON) لاختبارات استبعاد القيود. */
+  modelCapabilityOverrides?: Readonly<Record<string, Partial<ModelCapabilitySpec>>>;
+  /** سياسة التوجيه التكيفي (الافتراضي: `mode: 'shadow'`). */
+  adaptivePolicy?: Partial<AdaptiveRoutingPolicy>;
+  /** لقطة قياس فعلية اختيارية لحقن سجل المعايرة دون تلويث الحالة العالمية. */
+  empiricalLedger?: EmpiricalRoutingLedgerSnapshot;
+  /** تسجيل الملاحظات الفعلية في السجل المرحلي بالذاكرة (الافتراضي: `true`). */
+  recordEmpiricalTelemetry?: boolean;
 }
 
 /** يفك مغلّف الحلقة بنفس تسامح المُنقّح القائم (أسوار ``` + استخراج أول كائن). */
@@ -1305,7 +1322,7 @@ export async function runAgentLoop(
     options.preferAlternativeProvider,
     requestedModelId === 'auto' ? complexityClass.capabilityProfileId : undefined
   );
-  const targets = options.modelContextOverrides
+  const baseTargets = options.modelContextOverrides
     ? rawTargets.map((candidate) => {
         const override =
           options.modelContextOverrides?.[catalogIdFromTarget(candidate)];
@@ -1314,7 +1331,8 @@ export async function runAgentLoop(
           : candidate;
       })
     : rawTargets;
-  if (targets.length === 0) return null;
+  if (baseTargets.length === 0) return null;
+  let targets = baseTargets;
   let targetIndex = 0;
   let target = targets[targetIndex];
   let invokedTarget: ResolvedRequestTarget | null = null;
@@ -1480,6 +1498,29 @@ export async function runAgentLoop(
   }
   messages.push({ role: 'user', content: prompt });
 
+  const adaptiveConstraints = classifyAdaptiveTaskConstraints(prompt, {
+    filesCount: currentFiles.length,
+    estimatedInputTokens: estimateMessagesTokens(messages),
+    requiresToolLoop: true,
+    requiresStructuredJson: true,
+  });
+  const plannedAdaptive =
+    requestedModelId === 'auto'
+      ? planAdaptiveRouting({
+          candidates: baseTargets,
+          constraints: adaptiveConstraints,
+          ledger: options.empiricalLedger,
+          policy: options.adaptivePolicy,
+          capabilityOverrides: options.modelCapabilityOverrides,
+        })
+      : null;
+  if (plannedAdaptive) {
+    targets = plannedAdaptive.orderedTargets;
+    if (targets.length === 0) return null;
+    targetIndex = 0;
+    target = targets[targetIndex];
+  }
+
   /** يلحق خطوات الحلقة وملاحظة التتبع بأي نتيجة نهائية. */
   /** مخرجات أداة صُنِّفت مشتبهة/عدائية — تُعلَن في نهاية الحلقة لا تُخفى. */
   const injectedFlags: { tool: string; patterns: string[]; risk: OutputRisk }[] = [];
@@ -1634,6 +1675,17 @@ export async function runAgentLoop(
           })
         : null;
 
+      const invokedCatalogId = invokedTarget
+        ? catalogIdFromTarget(invokedTarget)
+        : null;
+      const adaptiveRoutingEvidence =
+        plannedAdaptive && invokedTarget && invokedCatalogId
+          ? finalizeAdaptiveRoutingAudit(plannedAdaptive, {
+              invokedModelId: invokedCatalogId,
+              invokedProvider: invokedTarget.provider,
+            })
+          : undefined;
+
       const proof = await buildShadowProof({
         taskId: traceId,
         goalText: prompt,
@@ -1651,12 +1703,14 @@ export async function runAgentLoop(
               profileId: routingMetrics.profileId,
               routedModelId: routingMetrics.routedModelId,
               intendedModelId: routingMetrics.intendedModelId,
+              invokedProvider: invokedTarget?.provider,
               fallbackApplied: routingMetrics.fallbackApplied,
               recommendedTier: complexityClass.recommendedTier,
               rateCardVersion: routingMetrics.rateCardVersion,
               rateCardStatus: routingMetrics.rateCardStatus,
               rateCardSnapshotHash: routingMetrics.rateCardSnapshotHash,
               ...(skippedCandidates.length > 0 ? { skippedCandidates } : {}),
+              ...(adaptiveRoutingEvidence ? { adaptiveRouting: adaptiveRoutingEvidence } : {}),
               unitCostReductionPct: routingMetrics.unitCostReductionPct,
               measuredTokens: routingMetrics.measuredTokens,
               observedDurationMs: routingMetrics.observedDurationMs,
@@ -1677,6 +1731,23 @@ export async function runAgentLoop(
           : undefined,
       });
       result.executionProof = proof;
+      if (
+        options.recordEmpiricalTelemetry !== false &&
+        invokedTarget &&
+        invokedCatalogId
+      ) {
+        recordEmpiricalModelOutcome({
+          complexity: complexityClass.complexity,
+          taskCategory: adaptiveConstraints.taskCategory,
+          modelId: invokedCatalogId,
+          provider: invokedTarget.provider,
+          passed: !stopReason && stateCounts.failed === 0 && proof.proofVerdict !== 'FAIL',
+          failed: false,
+          costMicroUsd:
+            routingMetrics?.measuredTokens ? routingMetrics.estimatedCostMicroUsd : null,
+          latencyMs: routingMetrics?.observedDurationMs ?? Math.max(0, Date.now() - started),
+        });
+      }
       const costSummary = routingMetrics
         ? routingMetrics.unitCostReductionPct === null
           ? 'unrated'
@@ -1688,6 +1759,11 @@ export async function runAgentLoop(
         ...(routingMetrics
           ? [
               `· routing: ${complexityClass.complexity} -> ${routingMetrics.routedModelId} [profile:${routingMetrics.profileId}]${routingMetrics.fallbackApplied ? ` (fallback from ${routingMetrics.intendedModelId})` : ''} · cost-delta: ${costSummary} · ratecard: ${routingMetrics.rateCardStatus} · duration: ${routingMetrics.observedDurationMs ?? 0}ms · quality: ${routingMetrics.qualityPreserved ? 'PRESERVED' : 'DEGRADED'}`,
+            ]
+          : []),
+        ...(adaptiveRoutingEvidence
+          ? [
+              `· adaptive-router (${adaptiveRoutingEvidence.mode}): ${adaptiveRoutingEvidence.decisionStatus} · pick:${adaptiveRoutingEvidence.shadowSelectedModelId ?? 'none'} · invoked:${adaptiveRoutingEvidence.invokedModelId}@${adaptiveRoutingEvidence.invokedProvider}${adaptiveRoutingEvidence.fallbackReason ? ` · fallback:${adaptiveRoutingEvidence.fallbackReason}` : ''}`,
             ]
           : []),
         ...skippedCandidates.map(
@@ -1767,6 +1843,18 @@ export async function runAgentLoop(
         return raw;
       } catch (error) {
         lastError = error;
+        if (options.recordEmpiricalTelemetry !== false && !options.signal?.aborted) {
+          recordEmpiricalModelOutcome({
+            complexity: complexityClass.complexity,
+            taskCategory: adaptiveConstraints.taskCategory,
+            modelId: catalogIdFromTarget(candidate),
+            provider: candidate.provider,
+            passed: false,
+            failed: true,
+            costMicroUsd: null,
+            latencyMs: Math.max(0, Date.now() - started),
+          });
+        }
         if (
           options.signal?.aborted ||
           index === targets.length - 1 ||
