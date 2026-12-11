@@ -195,13 +195,19 @@ def git_ship(message: str, gate_results: list[dict[str, object]]) -> dict[str, o
     if not staged_paths:
         return {"status": "no_changes", "branch": branch, "commit": run(("git", "rev-parse", "HEAD"), capture=True).stdout.strip(), "files": [], "gates": gate_results, "push_attempts": 0}
     run(("git", "commit", "-m", message))
-    run(("git", "fetch", "origin", branch))
-    # Deliberately target the checked-out branch, never main or a caller-selected branch.
-    try:
-        run(("git", "pull", "--rebase", "origin", branch))
-    except subprocess.CalledProcessError:
-        run(("git", "rebase", "--abort"), check=False)
-        raise
+    # A first push of a new branch has no remote ref yet: fetching it would fail.
+    remote_ref = run(
+        ("git", "ls-remote", "--heads", "origin", branch), capture=True, check=False
+    )
+    has_remote = bool(remote_ref.returncode == 0 and remote_ref.stdout.strip())
+    if has_remote:
+        run(("git", "fetch", "origin", branch))
+        # Deliberately target the checked-out branch, never main or a caller-selected branch.
+        try:
+            run(("git", "pull", "--rebase", "origin", branch))
+        except subprocess.CalledProcessError:
+            run(("git", "rebase", "--abort"), check=False)
+            raise
     commit = run(("git", "rev-parse", "HEAD"), capture=True).stdout.strip()
     last_error = ""
     for attempt in range(1, 4):
@@ -218,7 +224,8 @@ def git_ship(message: str, gate_results: list[dict[str, object]]) -> dict[str, o
         print(f"  push failed: {last_error}", file=sys.stderr, flush=True)
         if attempt < 3:
             time.sleep(attempt)
-            run(("git", "fetch", "origin", branch))
+            if run(("git", "ls-remote", "--heads", "origin", branch), capture=True, check=False).stdout.strip():
+                run(("git", "fetch", "origin", branch))
             try:
                 run(("git", "pull", "--rebase", "origin", branch))
             except subprocess.CalledProcessError:
