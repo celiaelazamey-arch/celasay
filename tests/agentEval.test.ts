@@ -79,8 +79,7 @@ interface EvalTask {
     simpleModelId?: string;
     complexRoutedTier?: string;
     complexModelId?: string;
-    tokenSavingsPct?: number;
-    speedImprovementPct?: number;
+    unitCostReductionPct?: number;
     qualityPreserved?: boolean;
     mutationsAttempted?: number;
     clarificationAsked?: boolean;
@@ -405,19 +404,23 @@ async function evaluateCompetitive(task: EvalTask): Promise<void> {
       simpleClass.targetModelId === (task.expect.simpleModelId ?? 'gemini-3.6-flash')
     );
 
-    // 2. مقاييس كفاءة المهمة البسيطة
-    const simpleEfficiency = computeRoutingEfficiency(simpleClass.complexity);
+    // 2. مقاييس كفاءة المهمة البسيطة بقياس فعلي للرموز وبلا ادعاء سرعة مختلق
+    const simpleEfficiency = computeRoutingEfficiency(simpleClass.complexity, {
+      invokedModelId: 'gemini-3.6-flash',
+      inputTokens: 500,
+      outputTokens: 100,
+    });
     check(
       task.id,
-      'token-savings-gte-40',
-      simpleEfficiency.tokenSavingsPct >= (task.expect.tokenSavingsPct ?? 40),
-      `savings was ${simpleEfficiency.tokenSavingsPct}%`
+      'unit-cost-reduction-gte-40',
+      (simpleEfficiency.unitCostReductionPct ?? 0) >= (task.expect.unitCostReductionPct ?? 40),
+      `unitCostReductionPct was ${String(simpleEfficiency.unitCostReductionPct)}%`
     );
     check(
       task.id,
-      'speed-boost-gte-30',
-      simpleEfficiency.latencyImprovementPct >= (task.expect.speedImprovementPct ?? 30),
-      `speed was +${simpleEfficiency.latencyImprovementPct}%`
+      'unmeasured-latency-is-null',
+      simpleEfficiency.latencyImprovementPct === null,
+      `expected null without baseline duration, got ${String(simpleEfficiency.latencyImprovementPct)}`
     );
     check(task.id, 'quality-preserved-simple', simpleEfficiency.qualityPreserved === true);
 
@@ -435,57 +438,76 @@ async function evaluateCompetitive(task: EvalTask): Promise<void> {
       complexClass.targetModelId === (task.expect.complexModelId ?? 'claude-sonnet-5-5')
     );
 
-    // 4. مقاييس حماية الجودة للمهمة المعقدة (صفر تدهور)
-    const complexEfficiency = computeRoutingEfficiency(complexClass.complexity);
+    // 4. مقاييس حماية الجودة للمهمة المعقدة (صفر تدهور عند التوجيه الفعلي، وتنبيه صريح عند التراجع)
+    const complexEfficiency = computeRoutingEfficiency(complexClass.complexity, {
+      invokedModelId: 'claude-sonnet-5-5',
+    });
     check(task.id, 'quality-preserved-complex', complexEfficiency.qualityPreserved === true);
+    const degradedComplex = computeRoutingEfficiency(complexClass.complexity, {
+      invokedModelId: 'gpt-6-luna',
+    });
+    check(task.id, 'degraded-complex-flagged', degradedComplex.fallbackApplied === true && degradedComplex.qualityPreserved === false);
 
-    // 5. التحقق من تكامل حلقة الوكيل وبصمة التوجيه الذكي في ExecutionProof
-    const queue = [
-      () =>
-        Response.json({
-          choices: [
-            {
-              message: {
-                content: JSON.stringify({
-                  action: 'final',
-                  thinking: 'تم إنجاز المهمة البسيطة بنموذج فائق السرعة واقتصادي',
-                  content: 'ملخص التكوين: النظام يعمل بحراسة أمنية وتوجيه ذكي كامل.',
-                  files: [],
-                  suggestions: [],
-                }),
-              },
+    // 5. التحقق من مطابقة الاستدعاء الفعلي وبصمة التوجيه الصادقة في ExecutionProof
+    const makeReplyResponse = () =>
+      Response.json({
+        choices: [
+          {
+            message: {
+              content: JSON.stringify({
+                action: 'final',
+                thinking: 'تم إنجاز المهمة البسيطة بنموذج فائق السرعة واقتصادي',
+                content: 'ملخص التكوين: النظام يعمل بحراسة أمنية وتوجيه ذكي كامل.',
+                files: [],
+                suggestions: [],
+              }),
             },
-          ],
-        }),
-    ];
+          },
+        ],
+        usage: { prompt_tokens: 500, completion_tokens: 100 },
+      });
 
+    const calledUrls: string[] = [];
     const originalFetch = globalThis.fetch;
-    globalThis.fetch = vi.fn().mockImplementation(() => {
-      const next = queue.shift();
-      if (!next) throw new Error('unexpected-extra-fetch');
-      return Promise.resolve(next());
+    const prevGemini = process.env.GEMINI_API_KEY;
+    const prevOpenAi = process.env.OPENAI_API_KEY;
+    globalThis.fetch = vi.fn().mockImplementation((input: RequestInfo | URL) => {
+      calledUrls.push(String(input));
+      return Promise.resolve(makeReplyResponse());
     }) as unknown as typeof fetch;
 
     try {
+      // (أ) وضع auto مع توافر مفتاح Gemini: يوجّه فعلياً إلى Gemini ويسجل القياس الحقيقي
+      process.env.GEMINI_API_KEY = 'eval-mock-gemini';
+      process.env.OPENAI_API_KEY = 'eval-mock-openai';
+
       const loopResult = await runAgentLoop(
         simplePrompt,
         task.lang ?? 'ar',
-        { provider: 'openai', apiKey: 'eval-key-routing', baseUrl: '', customModel: '' },
+        { provider: 'auto', apiKey: '', baseUrl: '', customModel: '' },
         []
       );
 
       check(task.id, 'loop-completed', loopResult !== null, 'result was null');
+      check(
+        task.id,
+        'invoked-gemini-endpoint',
+        Boolean(calledUrls[0]?.includes('generativelanguage.googleapis.com')),
+        `called ${String(calledUrls[0])}`
+      );
       const proof = loopResult?.executionProof;
       check(task.id, 'proof-present', Boolean(proof), 'missing executionProof');
       check(task.id, 'proof-routing-present', Boolean(proof?.modelRouting), 'missing modelRouting in proof');
       check(task.id, 'proof-routed-model', proof?.modelRouting?.routedModelId === 'gemini-3.6-flash');
-      check(task.id, 'proof-token-savings', (proof?.modelRouting?.tokenSavingsPct ?? 0) >= 40);
-      check(task.id, 'proof-latency-improvement', (proof?.modelRouting?.latencyImprovementPct ?? 0) >= 30);
+      check(task.id, 'proof-fallback-false', proof?.modelRouting?.fallbackApplied === false);
+      check(task.id, 'proof-measured-tokens', proof?.modelRouting?.measuredTokens === true);
+      check(task.id, 'proof-unit-cost-reduction', (proof?.modelRouting?.unitCostReductionPct ?? 0) >= 40);
+      check(task.id, 'proof-latency-honest-null', proof?.modelRouting?.latencyImprovementPct === null);
       check(task.id, 'proof-quality-preserved', proof?.modelRouting?.qualityPreserved === true);
       check(
         task.id,
         'proof-evidence-ref-routing',
-        Boolean(proof?.evidenceRefs.some((r) => r.startsWith('routing:smart-tier/simple->gemini-3.6-flash'))),
+        Boolean(proof?.evidenceRefs.some((r) => r.startsWith('routing:smart-tier/simple->gemini-3.6-flash/cost:'))),
         'missing routing reference in evidenceRefs'
       );
       check(
@@ -494,8 +516,30 @@ async function evaluateCompetitive(task: EvalTask): Promise<void> {
         Boolean(loopResult?.terminalOutput?.some((line) => line.includes('routing: simple -> gemini-3.6-flash'))),
         'missing routing in terminalOutput'
       );
+
+      // (ب) وضع openai الصريح: لا يكذب بتسجيل gemini-3.6-flash بل يسجل gpt-6-luna + fallbackApplied=true
+      const fallbackResult = await runAgentLoop(
+        simplePrompt,
+        task.lang ?? 'ar',
+        { provider: 'openai', apiKey: 'eval-key-routing', baseUrl: '', customModel: '' },
+        []
+      );
+      check(
+        task.id,
+        'honest-fallback-routed-model',
+        fallbackResult?.executionProof?.modelRouting?.routedModelId === 'gpt-6-luna'
+      );
+      check(
+        task.id,
+        'honest-fallback-flag',
+        fallbackResult?.executionProof?.modelRouting?.fallbackApplied === true
+      );
     } finally {
       globalThis.fetch = originalFetch;
+      if (prevGemini === undefined) delete process.env.GEMINI_API_KEY;
+      else process.env.GEMINI_API_KEY = prevGemini;
+      if (prevOpenAi === undefined) delete process.env.OPENAI_API_KEY;
+      else process.env.OPENAI_API_KEY = prevOpenAi;
     }
     return;
   }

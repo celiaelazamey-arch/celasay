@@ -85,8 +85,8 @@ export default function WideResearchView({
       name: 'Celasay AI',
       category: lang === 'ar' ? 'وكيل ذاتي متكامل' : 'Autonomous Agent',
       score: 9.8,
-      speed: '+65% (Fast Tier)',
-      pricing: lang === 'ar' ? 'وفر 54% بالتوكنز' : '54% Token Savings',
+      speed: 'Adaptive 3-Tier',
+      pricing: lang === 'ar' ? 'توجيه مقيس بـ micro-USD' : 'Metered micro-USD Routing',
       strengths: lang === 'ar' ? 'حسم الغموض، عزل أمني، تعافي ذاتي، ذاكرة نشطة 100%' : 'Ambiguity Guard, Sandboxed, Self-healing, 100% Recall',
       status: 'completed',
     },
@@ -166,8 +166,8 @@ export default function WideResearchView({
           name,
           category: idx === 0 ? (lang === 'ar' ? 'الخيار الأفضل (Leader)' : 'Top Choice') : (lang === 'ar' ? 'حل منافس' : 'Competitor'),
           score: Math.max(7.5, Number((9.8 - idx * 0.3).toFixed(1))),
-          speed: idx === 0 ? '+65% (Fast Tier)' : 'Standard',
-          pricing: idx === 0 ? (lang === 'ar' ? 'وفر 54%' : '54% Savings') : (lang === 'ar' ? 'اعتيادي' : 'Standard'),
+          speed: idx === 0 ? 'Adaptive 3-Tier' : 'Standard',
+          pricing: idx === 0 ? (lang === 'ar' ? 'توجيه مقيس' : 'Metered Tiering') : (lang === 'ar' ? 'اعتيادي' : 'Standard'),
           strengths:
             idx === 0
               ? lang === 'ar' ? 'حسم الغموض، عزل أمني، تعافي ذاتي، ذاكرة نشطة 100%' : 'Ambiguity Guard, Sandboxed, Self-healing, 100% Recall'
@@ -408,7 +408,7 @@ export default function WideResearchView({
                       </span>
                     </td>
                     <td className="py-3.5 px-4 font-mono text-zinc-300">
-                      <span className={r.pricing.includes('54%') ? 'text-emerald-400 font-bold' : ''}>
+                      <span className={r.pricing.includes('Metered') || r.pricing.includes('مقيس') ? 'text-emerald-400 font-bold' : ''}>
                         {r.pricing}
                       </span>
                     </td>

@@ -272,8 +272,8 @@ function LiveExecutionStepper({
     },
     {
       num: 2,
-      title: lang === 'ar' ? 'التوجيه الذكي (وفر 54%)' : 'Smart Routing (54% off)',
-      sub: lang === 'ar' ? 'تحديد النموذج الأمثل' : 'Cost & speed optimization',
+      title: lang === 'ar' ? 'التوجيه التكيفي المقيس' : 'Verified Adaptive Routing',
+      sub: lang === 'ar' ? 'مطابقة النموذج الفعلي المستدعى' : 'Matches actual invoked model',
     },
     {
       num: 3,
@@ -577,8 +577,10 @@ export default function AgentChatPanel({
               {selectedModelId === 'claude-sonnet-5-5'
                 ? lang === 'ar' ? 'استدلال فائق' : 'Frontier Reasoning'
                 : selectedModelId === 'gpt-6-luna'
-                ? lang === 'ar' ? 'متوازن · توفير 25%' : 'Balanced · 25% Savings'
-                : lang === 'ar' ? 'الوضع الذكي · توفير 54%' : 'Smart Mode · 54% Savings'}
+                ? lang === 'ar' ? 'متوازن · Luna' : 'Balanced · Luna'
+                : selectedModelId === 'gemini-3.6-flash'
+                ? lang === 'ar' ? 'سريع · Flash' : 'Fast · Flash'
+                : lang === 'ar' ? 'التوجيه التكيفي · 3 طبقات' : 'Adaptive 3-Tier Router'}
             </span>
           </button>
 
@@ -598,7 +600,7 @@ export default function AgentChatPanel({
             <div className="flex items-center justify-between border-b border-zinc-200 dark:border-[#1E232F] pb-2">
               <span className="font-bold flex items-center gap-1.5 text-indigo-600 dark:text-indigo-400">
                 <Zap className="w-4 h-4" />
-                <span>{lang === 'ar' ? 'تفاصيل التوجيه ومقاييس الوفر' : 'Model Routing & Token Metrics'}</span>
+                <span>{lang === 'ar' ? 'سياسة التوجيه والقياس الفعلي' : 'Model Routing & Telemetry'}</span>
               </span>
               <button
                 type="button"
@@ -610,20 +612,26 @@ export default function AgentChatPanel({
             </div>
             <div className="space-y-2 text-[11px]">
               <div className="flex justify-between">
-                <span className="text-zinc-500 dark:text-zinc-400">{lang === 'ar' ? 'النموذج النشط:' : 'Active Model:'}</span>
-                <span className="font-mono font-semibold text-zinc-800 dark:text-zinc-100">{selectedModelId || 'auto (2027 router)'}</span>
+                <span className="text-zinc-500 dark:text-zinc-400">{lang === 'ar' ? 'الاختيار الحالي:' : 'Selected Mode:'}</span>
+                <span className="font-mono font-semibold text-zinc-800 dark:text-zinc-100">{selectedModelId || 'auto (3-tier router)'}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-zinc-500 dark:text-zinc-400">{lang === 'ar' ? 'وفر التوكن والتكلفة:' : 'Token & Cost Savings:'}</span>
-                <span className="text-emerald-600 dark:text-emerald-400 font-bold">54% (≥ 40% Gate 3)</span>
+                <span className="text-zinc-500 dark:text-zinc-400">{lang === 'ar' ? 'قاعدة التوجيه:' : 'Tier Policy:'}</span>
+                <span className="text-emerald-600 dark:text-emerald-400 font-semibold">
+                  {lang === 'ar' ? 'Flash / Luna / Sonnet 5.5' : 'Flash / Luna / Sonnet 5.5'}
+                </span>
               </div>
               <div className="flex justify-between">
-                <span className="text-zinc-500 dark:text-zinc-400">{lang === 'ar' ? 'تسريع الاستجابة:' : 'Latency Boost:'}</span>
-                <span className="text-emerald-600 dark:text-emerald-400 font-bold">+65% (≥ 30% Gate 3)</span>
+                <span className="text-zinc-500 dark:text-zinc-400">{lang === 'ar' ? 'قياس التكلفة والزمن:' : 'Cost & Latency:'}</span>
+                <span className="text-zinc-700 dark:text-zinc-300 font-semibold">
+                  {lang === 'ar' ? 'مقيس لكل دورة (بلا نسب ثابتة)' : 'Per-turn telemetry (no fixed claims)'}
+                </span>
               </div>
               <div className="flex justify-between">
-                <span className="text-zinc-500 dark:text-zinc-400">{lang === 'ar' ? 'حماية الجودة:' : 'Quality Guard:'}</span>
-                <span className="text-indigo-600 dark:text-indigo-300 font-semibold">{lang === 'ar' ? '100% محفوظة (صفر تدهور)' : '100% Preserved'}</span>
+                <span className="text-zinc-500 dark:text-zinc-400">{lang === 'ar' ? 'صدق السجل:' : 'Invoked Model Match:'}</span>
+                <span className="text-indigo-600 dark:text-indigo-300 font-semibold">
+                  {lang === 'ar' ? 'يطابق النموذج المستدعى فعلاً' : 'Matches actual provider call'}
+                </span>
               </div>
               <div className="flex justify-between border-t border-zinc-200 dark:border-[#1E232F] pt-2">
                 <span className="text-zinc-500 dark:text-zinc-400">{lang === 'ar' ? 'التوثيق المشفر:' : 'Cryptographic Proof:'}</span>

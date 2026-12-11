@@ -130,6 +130,14 @@ jobs:
       - name: CVAB report is current (no stale pass)
         run: git diff --exit-code docs/evidence/cvab-report.json
 
+      # Golden Runner (الحزمة العامة الحتمية 36 حالة): بوابة صفر False-PASS،
+      # صفر تجاوز للسقف المالي، ومطابقة التوجيه الفعلي للنموذج المستدعى.
+      - name: Golden public suite (fails on regression)
+        run: node tools/golden/run-public.mjs --write
+
+      - name: Golden public report is current (no stale pass)
+        run: git diff --exit-code docs/evidence/golden-public-report.json
+
       - name: Production build (Next 16 Turbopack)
         run: npm run build
         env:

@@ -34,7 +34,7 @@ Stack: **Next.js 16.5 (Turbopack) · React 19.3 · TypeScript 6.0 (strict) · Ta
 
 | | Signal | Measured | Evidence |
 |---|---|---|---|
-| ✅ | اختبارات معلنة (ثابتة بلا حلقات) | 1662 / 250 | `147 ملفات في tests/` |
+| ✅ | اختبارات معلنة (ثابتة بلا حلقات) | 1671 / 250 | `148 ملفات في tests/` |
 | ✅ | مسارات API محمية بـ requireUser | 100% | `33/33 مسار (+6 سطح مصادقة مستثنى صراحةً)` |
 | ✅ | بوابات CI مفعّلة | 11 / 11 | `.github/workflows/ci.yml` |
 | ✅ | actions مثبّتة بـ SHA | 100% | `17/17 مرجع في 7 ملف` |
@@ -206,7 +206,7 @@ npm run build        # بناء إنتاجي (Next 16 Turbopack)
 npm run start        # تشغيل البناء الإنتاجي
 npm run lint         # ESLint 10 flat config + قواعد React 19
 npm run typecheck    # tsc --noEmit (TypeScript 6.0)
-npm test             # Vitest 5.1 — 1835 حالة منفَّذة؛ 1662 اختباراً في 147 ملفاً مُعلناً في الشجرة
+npm test             # Vitest 5.1 — 1844 حالة منفَّذة؛ 1671 اختباراً في 148 ملفاً مُعلناً في الشجرة
                      # تشمل PGlite لترحيلات Postgres والـ RPC الذرية؛ `.each` يُعدّ كل حالة على حدة
                      # الرقمان ليسا تناقضاً: الثاني عدد التصريحات الثابتة في الشجرة
                      # (`it(`/`test(` بلا حلقات) ويقرأه tools/readinessScore.mjs،
@@ -217,7 +217,8 @@ npm run test:coverage # تغطية Vitest (v8) بعتبات حاجبة صريح�
 npm run test:e2e     # Playwright (Chromium سطح مكتب + جوال، 22 اختباراً): ترويسات الأمان، بوابة الدخول، احتواء XSS في المعاينة
 npm run test:postgres # اختياري: عزل Postgres حقيقي محلي (POSTGRES_BIN — يخرج 2 إن غاب، لا 1)
 npm run proof:retry   # دليل واحد قابل للمشاركة: إعادة محاولة بعد ضياع الرد ⇒ لا كتابة ثانية (docs/evidence/retry-proof.json)
-npm run eval:agent    # تقييم حتمي لمخرجات الوكيل: 24 مهمة · 580 تحقّقًا · بلا شبكة (docs/evidence/agent-eval.json)
+npm run eval:agent    # تقييم حتمي لمخرجات الوكيل: 28 مهمة · 636 تحقّقًا · بلا شبكة (docs/evidence/agent-eval.json)
+npm run eval:golden   # حزمة Golden Runner العامة (36 حالة حتمية · مصفوفة أحكام · micro-USD): docs/evidence/golden-public-report.json
 npm run verify:python # مسح بايثون الثابت والأمني السريع (بلا اعتماديات، قراءة فقط)
 npm run deploy:plan   # وكيل نشر Vercel الحتمي ببايثون القياسية (plan/status/deploy): docs/DEPLOYMENT-AGENT-AR.md
 npm run probe:layers  # قياس طبقات الفهم الحتمية (L1–L5) على نص عربي حقيقي: docs/AI-COMPREHENSION-LAYERS-AR.md
@@ -229,7 +230,7 @@ node tools/distributedRateLimitProbe.mjs --url https://celasay.vercel.app \
 ```
 
 **CI** (`.github/workflows/ci.yml`):
-- مهمة `verify` على مصفوفة **Node 24 و26**: حتمية بالكامل بصفر مفاتيح مزوّدين (`OPENAI_API_KEY` / `OPENROUTER_API_KEY` / `GEMINI_API_KEY` مفرَّغة في كامل الوظيفة) — `npm ci` → `npm audit --audit-level=high` (حالياً **0 ثغرات**) → lint → typecheck → 1835 اختباراً (وعتبات تغطية) → مسح بايثون الثابت + `unittest` → حارس تكرار تقرير جولة Manus → بناء إنتاجي.
+- مهمة `verify` على مصفوفة **Node 24 و26**: حتمية بالكامل بصفر مفاتيح مزوّدين (`OPENAI_API_KEY` / `OPENROUTER_API_KEY` / `GEMINI_API_KEY` مفرَّغة في كامل الوظيفة) — `npm ci` → `npm audit --audit-level=high` (حالياً **0 ثغرات**) → lint → typecheck → 1844 اختباراً (وعتبات تغطية) → مسح بايثون الثابت + `unittest` → حارس تكرار تقرير جولة Manus → بناء إنتاجي.
 - مهمة `e2e` على Node 24: تثبيت Chromium وتشغيل اختبارات Playwright.
 
 ---

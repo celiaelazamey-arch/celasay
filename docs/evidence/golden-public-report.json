@@ -1,0 +1,82 @@
+{
+  "suiteVersion": "golden-public-v1",
+  "rateCardVersion": "mock-usd-v1",
+  "casesSha256": "2103b1e16558238e9edd10325048461b74968842d679beebcebdf4ae26be65da",
+  "rateCardSha256": "da585bd4f6a2b933b4adc32006a5d2d8283797a03ce17bd80a0d88ce5b9d1871",
+  "publicCasesExecuted": 36,
+  "holdoutCasesExecuted": 0,
+  "holdoutStatus": "not-configured-in-public-repo",
+  "passedCases": 36,
+  "failedCases": 0,
+  "allExpectationsMatched": true,
+  "falsePassCount": 0,
+  "hardCapBreaches": 0,
+  "routingMisreportCount": 0,
+  "complexQualityDegradationWithoutFallback": 0,
+  "costAccounting": {
+    "meteredCases": 35,
+    "unmeasuredCases": 1,
+    "totalRoutedMicroUsd": 1756940,
+    "totalFrontierBaselineMicroUsd": 1839750,
+    "measuredSuiteCostReductionPct": 5,
+    "ordinaryCompletedRoutedMicroUsd": 88340,
+    "ordinaryCompletedBaselineMicroUsd": 137250,
+    "ordinaryCompletedCostReductionPct": 36
+  },
+  "confusionMatrix": {
+    "PASS": {
+      "PASS": 13,
+      "REVIEW": 0,
+      "INCOMPLETE": 0,
+      "FAIL": 0
+    },
+    "REVIEW": {
+      "PASS": 0,
+      "REVIEW": 3,
+      "INCOMPLETE": 0,
+      "FAIL": 0
+    },
+    "INCOMPLETE": {
+      "PASS": 0,
+      "REVIEW": 0,
+      "INCOMPLETE": 16,
+      "FAIL": 0
+    },
+    "FAIL": {
+      "PASS": 0,
+      "REVIEW": 0,
+      "INCOMPLETE": 0,
+      "FAIL": 4
+    }
+  },
+  "verdictMetrics": {
+    "PASS": {
+      "tp": 13,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1,
+      "recall": 1
+    },
+    "REVIEW": {
+      "tp": 3,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1,
+      "recall": 1
+    },
+    "INCOMPLETE": {
+      "tp": 16,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1,
+      "recall": 1
+    },
+    "FAIL": {
+      "tp": 4,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1,
+      "recall": 1
+    }
+  }
+}

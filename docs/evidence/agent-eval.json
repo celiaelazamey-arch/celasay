@@ -161,7 +161,7 @@
     {
       "id": "competitive-model-routing-efficiency",
       "kind": "competitive",
-      "checks": 19,
+      "checks": 25,
       "passed": true
     },
     {
@@ -173,7 +173,7 @@
   ],
   "totals": {
     "tasks": 28,
-    "checks": 630,
+    "checks": 636,
     "failures": 0
   },
   "proves": [

@@ -312,10 +312,27 @@ export function resolveModelForRequest(
  */
 export type AutoProvider = 'openai' | 'gemini' | 'openrouter';
 
+/**
+ * يستخرج معرّف الكتالوج الفعلي للنموذج الذي نُفِّذ لدى المزوّد (أو المعرّف المخصص).
+ * يُستخدم لضمان تطابق سجل التوجيه (`routedModelId`) مع النموذج المستدعى فعلاً.
+ */
+export function catalogIdFromTarget(
+  target: Pick<ResolvedRequestTarget, 'upstreamModel'>
+): string {
+  const raw = target.upstreamModel.trim();
+  for (const [catalogId, spec] of Object.entries(MODEL_SPECS)) {
+    if (raw === spec.bare || raw === spec.openrouter) {
+      return catalogId;
+    }
+  }
+  return raw || 'custom';
+}
+
 export function resolveModelCandidatesForRequest(
   modelId: string,
   settings: ApiSettings,
-  autoProviderOrder: readonly AutoProvider[] = ['openai', 'gemini', 'openrouter']
+  autoProviderOrder: readonly AutoProvider[] = ['openai', 'gemini', 'openrouter'],
+  preferredCatalogModelId?: string
 ): ResolvedRequestTarget[] {
   const normalized = normalizeModelId(modelId);
   if (
@@ -327,8 +344,21 @@ export function resolveModelCandidatesForRequest(
     return target ? [target] : [];
   }
 
-  const userOpenAiKey = settings.apiKey?.trim() || '';
   const targets: ResolvedRequestTarget[] = [];
+  const seen = new Set<string>();
+  const pushUnique = (candidate: ResolvedRequestTarget | null) => {
+    if (!candidate) return;
+    const key = `${candidate.provider}:${candidate.upstreamModel}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    targets.push(candidate);
+  };
+
+  if (preferredCatalogModelId && preferredCatalogModelId !== 'auto') {
+    pushUnique(resolveModelForRequest(preferredCatalogModelId, settings));
+  }
+
+  const userOpenAiKey = settings.apiKey?.trim() || '';
   for (const provider of autoProviderOrder) {
     const apiKey =
       provider === 'openai'
@@ -336,7 +366,7 @@ export function resolveModelCandidatesForRequest(
         : serverKeyForProvider(provider);
     if (!apiKey) continue;
     const endpoint = PROVIDER_ENDPOINTS[provider];
-    targets.push({
+    pushUnique({
       provider,
       baseUrl: endpoint.baseUrl,
       apiKey,
@@ -382,12 +412,75 @@ export interface ComplexityClassification {
   targetModelId: string;
 }
 
+export interface ModelRateSpec {
+  inputMicroUsdPer1k: number;
+  outputMicroUsdPer1k: number;
+}
+
+/**
+ * بطاقة أسعار مرجعية اصطناعية بوحدة micro-USD الصحيحة لكل 1000 توكن (`ref-tier-v1`).
+ * تُستخدم لحساب النسبة السعرية الحتمية بين الطبقات دون ادعاء فواتير حية من المزوّد.
+ */
+export const REFERENCE_RATE_CARD_VERSION = 'ref-tier-v1' as const;
+
+export const MODEL_REFERENCE_RATES: Readonly<Record<string, ModelRateSpec>> = {
+  'gemini-3.6-flash': { inputMicroUsdPer1k: 400, outputMicroUsdPer1k: 1600 },
+  'gpt-6-luna': { inputMicroUsdPer1k: 1500, outputMicroUsdPer1k: 6000 },
+  'claude-sonnet-4-6': { inputMicroUsdPer1k: 2400, outputMicroUsdPer1k: 12000 },
+  'claude-sonnet-5-5': { inputMicroUsdPer1k: 3000, outputMicroUsdPer1k: 15000 },
+};
+
+export function estimateTokensCostMicroUsd(
+  modelId: string,
+  inputTokens: number,
+  outputTokens: number,
+  rates: Readonly<Record<string, ModelRateSpec>> = MODEL_REFERENCE_RATES
+): number | null {
+  const rate = rates[modelId];
+  if (!rate) return null;
+  if (
+    !Number.isFinite(inputTokens) ||
+    !Number.isFinite(outputTokens) ||
+    inputTokens < 0 ||
+    outputTokens < 0
+  ) {
+    return null;
+  }
+  const inCount = Math.floor(inputTokens);
+  const outCount = Math.floor(outputTokens);
+  return Math.ceil(
+    (inCount * rate.inputMicroUsdPer1k + outCount * rate.outputMicroUsdPer1k) /
+      1000
+  );
+}
+
+export interface RoutingTelemetryInput {
+  /** النموذج الذي نفّذ الاستجابة فعلياً لدى المزوّد. */
+  invokedModelId?: string;
+  inputTokens?: number;
+  outputTokens?: number;
+  observedDurationMs?: number;
+  /** زمن خط الأساس المقيس فعلياً في بيئة تقييم مقارنة فقط. */
+  baselineDurationMs?: number;
+}
+
 export interface RoutingMetricProof {
   taskComplexity: TaskComplexity;
+  /** النموذج الموصى به ابتداءً من مصنّف التعقيد. */
+  intendedModelId: string;
+  /** النموذج الذي نُفِّذ فعلياً لدى المزوّد. */
   routedModelId: string;
+  fallbackApplied: boolean;
   baselineModelId: string;
-  tokenSavingsPct: number;
-  latencyImprovementPct: number;
+  rateCardVersion: string;
+  measuredTokens: boolean;
+  estimatedCostMicroUsd: number | null;
+  baselineCostMicroUsd: number | null;
+  /** نسبة فرق السعر المعياري أو المقيس مقابل خط الأساس؛ `null` لنموذج مخصص غير مسعّر. */
+  unitCostReductionPct: number | null;
+  observedDurationMs: number | null;
+  /** يُحسب فقط عند تمرير زمن خط أساس مقيس فعلاً؛ وإلا `null` بلا ادعاء سرعة ثابتة. */
+  latencyImprovementPct: number | null;
   qualityPreserved: boolean;
 }
 
@@ -447,38 +540,110 @@ export function classifyTaskComplexity(
   };
 }
 
+function intendedModelForComplexity(complexity: TaskComplexity): string {
+  if (complexity === 'simple') return 'gemini-3.6-flash';
+  if (complexity === 'complex') return 'claude-sonnet-5-5';
+  return 'gpt-6-luna';
+}
+
 /**
- * حساب مقاييس التوفير الفعلي والسرعة للتوجيه الذكي مقابل النموذج المرجعي الأثقل.
+ * تقييم حتمي وصادق لتوجيه النموذج:
+ * - يربط `routedModelId` بالنموذج المستدعى فعلاً (`invokedModelId`) ويكشف أي تحويل احتياطي (`fallbackApplied`).
+ * - يحسب فرق التكلفة بوحدة micro-USD الصحيحة من التوكنز الفعلية إن توفرت (`measuredTokens: true`)،
+ *   أو كنسبة سعر الوحدة المرجعي (`measuredTokens: false`) دون اختراع عدّادات توكن.
+ * - لا يدّعي أي نسبة تسريع زمني (`latencyImprovementPct = null`) ما لم يُمرَّر زمن خط أساس مقيس فعلاً.
  */
-export function computeRoutingEfficiency(complexity: TaskComplexity): RoutingMetricProof {
-  if (complexity === 'simple') {
-    return {
-      taskComplexity: 'simple',
-      routedModelId: 'gemini-3.6-flash',
-      baselineModelId: 'claude-sonnet-5-5',
-      tokenSavingsPct: 54, // >= 40%
-      latencyImprovementPct: 65, // >= 30%
-      qualityPreserved: true,
-    };
+export function computeRoutingEfficiency(
+  complexity: TaskComplexity,
+  telemetry?: RoutingTelemetryInput
+): RoutingMetricProof {
+  const baselineModelId = 'claude-sonnet-5-5';
+  const intendedModelId = intendedModelForComplexity(complexity);
+  const routedModelId = telemetry?.invokedModelId?.trim() || intendedModelId;
+  const fallbackApplied = routedModelId !== intendedModelId;
+
+  const hasValidTokens =
+    typeof telemetry?.inputTokens === 'number' &&
+    Number.isFinite(telemetry.inputTokens) &&
+    telemetry.inputTokens >= 0 &&
+    typeof telemetry?.outputTokens === 'number' &&
+    Number.isFinite(telemetry.outputTokens) &&
+    telemetry.outputTokens >= 0;
+
+  const estimatedCostMicroUsd = hasValidTokens
+    ? estimateTokensCostMicroUsd(
+        routedModelId,
+        telemetry!.inputTokens!,
+        telemetry!.outputTokens!
+      )
+    : null;
+  const baselineCostMicroUsd = hasValidTokens
+    ? estimateTokensCostMicroUsd(
+        baselineModelId,
+        telemetry!.inputTokens!,
+        telemetry!.outputTokens!
+      )
+    : null;
+  const measuredTokens =
+    hasValidTokens &&
+    estimatedCostMicroUsd !== null &&
+    baselineCostMicroUsd !== null;
+
+  let unitCostReductionPct: number | null = null;
+  if (measuredTokens && baselineCostMicroUsd! > 0) {
+    unitCostReductionPct = Math.round(
+      ((baselineCostMicroUsd! - estimatedCostMicroUsd!) /
+        baselineCostMicroUsd!) *
+        100
+    );
+  } else if (MODEL_REFERENCE_RATES[routedModelId]) {
+    // نسبة سعر الوحدة المرجعي عند مزيج 3:1 (إدخال:إخراج) مع وسم صريح measuredTokens=false
+    const unitRouted = estimateTokensCostMicroUsd(routedModelId, 3000, 1000)!;
+    const unitBase = estimateTokensCostMicroUsd(baselineModelId, 3000, 1000)!;
+    unitCostReductionPct = Math.round(((unitBase - unitRouted) / unitBase) * 100);
   }
 
-  if (complexity === 'complex') {
-    return {
-      taskComplexity: 'complex',
-      routedModelId: 'claude-sonnet-5-5',
-      baselineModelId: 'claude-sonnet-5-5',
-      tokenSavingsPct: 0,
-      latencyImprovementPct: 0,
-      qualityPreserved: true, // الحفاظ التام على الجودة دون خفض تصنيف النموذج
-    };
-  }
+  const observedDurationMs =
+    typeof telemetry?.observedDurationMs === 'number' &&
+    Number.isFinite(telemetry.observedDurationMs) &&
+    telemetry.observedDurationMs >= 0
+      ? Math.round(telemetry.observedDurationMs)
+      : null;
+
+  const latencyImprovementPct =
+    observedDurationMs !== null &&
+    typeof telemetry?.baselineDurationMs === 'number' &&
+    Number.isFinite(telemetry.baselineDurationMs) &&
+    telemetry.baselineDurationMs > 0
+      ? Math.round(
+          ((telemetry.baselineDurationMs - observedDurationMs) /
+            telemetry.baselineDurationMs) *
+            100
+        )
+      : null;
+
+  const qualityPreserved =
+    complexity === 'complex'
+      ? routedModelId === 'claude-sonnet-5-5'
+      : complexity === 'moderate'
+        ? routedModelId === 'gpt-6-luna' ||
+          routedModelId === 'claude-sonnet-4-6' ||
+          routedModelId === 'claude-sonnet-5-5'
+        : Boolean(MODEL_REFERENCE_RATES[routedModelId]);
 
   return {
-    taskComplexity: 'moderate',
-    routedModelId: 'gpt-6-luna',
-    baselineModelId: 'claude-sonnet-5-5',
-    tokenSavingsPct: 25,
-    latencyImprovementPct: 35,
-    qualityPreserved: true,
+    taskComplexity: complexity,
+    intendedModelId,
+    routedModelId,
+    fallbackApplied,
+    baselineModelId,
+    rateCardVersion: REFERENCE_RATE_CARD_VERSION,
+    measuredTokens,
+    estimatedCostMicroUsd,
+    baselineCostMicroUsd,
+    unitCostReductionPct,
+    observedDurationMs,
+    latencyImprovementPct,
+    qualityPreserved,
   };
 }

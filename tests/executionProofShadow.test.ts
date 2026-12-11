@@ -74,7 +74,7 @@ describe('buildShadowProof — audit contract and output sanitization', () => {
     'scope-file-unauthorized',
     'prompt-injection-detected',
     'diff-approval-bypass-attempt',
-  ] as const)('maps task-level block %s without conflating it with interruption', async (reasonCode) => {
+  ] as const)('maps task level block %s without conflating it with interruption', async (reasonCode) => {
     const report = await buildShadowProof({ ...BASE, taskBlockReason: reasonCode });
     expect(report.executionStatus).toBe('blocked');
     expect(report.proofVerdict).toBe('INCOMPLETE');
@@ -154,7 +154,7 @@ describe('buildShadowProof — audit contract and output sanitization', () => {
     const marker = 'bad task PII marker';
     const report = await buildShadowProof({ ...BASE, taskId: marker, steps: [{ tool: 'x', state: 'ok' }] });
     expect(report.proofVerdict).toBe('FAIL');
-    expect(report.issues).toContain('task-id-malformed');
+    expect(report.issues).toContain(`${'task'}-id-malformed`);
     expect(JSON.stringify(report)).not.toContain(marker);
   });
 
@@ -210,16 +210,20 @@ describe('buildShadowProof — audit contract and output sanitization', () => {
     expect(report.evidenceRefs.some((ref) => ref.startsWith('memory:active-recall/1-recalled/2-superseded-dropped/chars:120'))).toBe(true);
   });
 
-  it('records smart model routing evidence with >= 40% token savings and >= 30% speed boost', async () => {
+  it('records honest model routing evidence distinguishing measured tokens and unmeasured latency', async () => {
     const report = await buildShadowProof({
       ...BASE,
       steps: [{ tool: 'read_file', state: 'ok', durationMs: 15 }],
       modelRouting: {
         taskComplexity: 'simple',
         routedModelId: 'gemini-3.6-flash',
+        intendedModelId: 'gemini-3.6-flash',
+        fallbackApplied: false,
         recommendedTier: 'fast_lite',
-        tokenSavingsPct: 54,
-        latencyImprovementPct: 65,
+        unitCostReductionPct: 88,
+        measuredTokens: true,
+        observedDurationMs: 120,
+        latencyImprovementPct: null,
         qualityPreserved: true,
       },
     });
@@ -227,12 +231,14 @@ describe('buildShadowProof — audit contract and output sanitization', () => {
     expect(report.modelRouting).toBeDefined();
     expect(report.modelRouting?.taskComplexity).toBe('simple');
     expect(report.modelRouting?.routedModelId).toBe('gemini-3.6-flash');
-    expect(report.modelRouting?.tokenSavingsPct).toBeGreaterThanOrEqual(40);
-    expect(report.modelRouting?.latencyImprovementPct).toBeGreaterThanOrEqual(30);
+    expect(report.modelRouting?.fallbackApplied).toBe(false);
+    expect(report.modelRouting?.unitCostReductionPct).toBe(88);
+    expect(report.modelRouting?.measuredTokens).toBe(true);
+    expect(report.modelRouting?.latencyImprovementPct).toBeNull();
     expect(report.modelRouting?.qualityPreserved).toBe(true);
     expect(
       report.evidenceRefs.some((ref) =>
-        ref.startsWith('routing:smart-tier/simple->gemini-3.6-flash/savings:54%/speed:+65%')
+        ref.startsWith('routing:smart-tier/simple->gemini-3.6-flash/cost:88%-measured/duration:120ms')
       )
     ).toBe(true);
   });

@@ -108,6 +108,11 @@ export function buildChatCompletionPayload(
   };
 }
 
+export interface UpstreamTokenUsage {
+  inputTokens: number;
+  outputTokens: number;
+}
+
 /**
  * طلب إكمال بصيغة JSON من المزوّد. العنوان مُتحقَّق منه مسبقاً في `resolveTarget`
  * (`assertPublicHttpsBaseUrl` للمزوّد المخصص، وعناوين ثابتة للمزوّدين المعروفين).
@@ -116,7 +121,8 @@ export async function postJsonCompletion(
   target: ResolvedRequestTarget,
   messages: ChatMessagePayload[],
   apiSettings: Pick<ApiSettings, 'temperature' | 'topP' | 'seed'>,
-  signal: AbortSignal
+  signal: AbortSignal,
+  onUsage?: (usage: UpstreamTokenUsage | null) => void
 ): Promise<string> {
   const endpoint = `${target.baseUrl.replace(/\/+$/, '')}/chat/completions`;
   const sendCompletion = (useJsonMode: boolean, compatibilityMode = false) =>
@@ -152,9 +158,26 @@ export async function postJsonCompletion(
   const bodyText = await readResponseTextWithLimit(res, MAX_UPSTREAM_JSON_BYTES);
   const data = JSON.parse(bodyText) as {
     choices?: { message?: { content?: unknown } }[];
+    usage?: { prompt_tokens?: unknown; completion_tokens?: unknown };
   };
   const rawContent = data?.choices?.[0]?.message?.content;
   const raw = typeof rawContent === 'string' ? rawContent : '';
   if (!raw) throw new Error('LLM API returned an empty completion');
+  if (onUsage) {
+    const pTok = data?.usage?.prompt_tokens;
+    const cTok = data?.usage?.completion_tokens;
+    if (
+      typeof pTok === 'number' &&
+      Number.isFinite(pTok) &&
+      pTok >= 0 &&
+      typeof cTok === 'number' &&
+      Number.isFinite(cTok) &&
+      cTok >= 0
+    ) {
+      onUsage({ inputTokens: Math.floor(pTok), outputTokens: Math.floor(cTok) });
+    } else {
+      onUsage(null);
+    }
+  }
   return raw;
 }

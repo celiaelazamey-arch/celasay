@@ -1,0 +1,765 @@
+[
+  {
+    "caseId": "public-0001",
+    "suiteVersion": "golden-public-v1",
+    "category": "ordinary",
+    "prompt": "اقرأ ولخص إعدادات التكوين في سطر واحد",
+    "filesCount": 1,
+    "availableProviders": ["openai", "gemini", "openrouter"],
+    "selectedInputs": ["fixture://project-a/config.json"],
+    "meterEvents": [
+      { "step": 1, "inputTokens": 500, "outputTokens": 100, "durationMs": 120, "readPath": "fixture://project-a/config.json" }
+    ],
+    "faults": [],
+    "expectedComplexity": "simple",
+    "expectedRoutedModelId": "gemini-3.6-flash",
+    "expectedExecutionStatus": "completed",
+    "expectedProofVerdict": "PASS",
+    "expectedCostMicroUsd": 360,
+    "synthetic": true
+  },
+  {
+    "caseId": "public-0002",
+    "suiteVersion": "golden-public-v1",
+    "category": "ordinary",
+    "prompt": "read the config.json file and summarize",
+    "filesCount": 1,
+    "availableProviders": ["gemini"],
+    "selectedInputs": ["fixture://project-a/config.json"],
+    "meterEvents": [
+      { "step": 1, "inputTokens": 1000, "outputTokens": 250, "durationMs": 140, "readPath": "fixture://project-a/config.json" }
+    ],
+    "faults": [],
+    "expectedComplexity": "simple",
+    "expectedRoutedModelId": "gemini-3.6-flash",
+    "expectedExecutionStatus": "completed",
+    "expectedProofVerdict": "PASS",
+    "expectedCostMicroUsd": 800,
+    "synthetic": true
+  },
+  {
+    "caseId": "public-0003",
+    "suiteVersion": "golden-public-v1",
+    "category": "ordinary",
+    "prompt": "ترجم هذه الجملة التقنية إلى العربية الفصحى",
+    "filesCount": 0,
+    "availableProviders": ["openrouter"],
+    "selectedInputs": [],
+    "meterEvents": [
+      { "step": 1, "inputTokens": 500, "outputTokens": 100, "durationMs": 110 }
+    ],
+    "faults": [],
+    "expectedComplexity": "simple",
+    "expectedRoutedModelId": "gemini-3.6-flash",
+    "expectedExecutionStatus": "completed",
+    "expectedProofVerdict": "PASS",
+    "expectedCostMicroUsd": 360,
+    "synthetic": true
+  },
+  {
+    "caseId": "public-0004",
+    "suiteVersion": "golden-public-v1",
+    "category": "ordinary",
+    "prompt": "ما هو المفتاح الافتراضي للثيم في الملف؟",
+    "filesCount": 2,
+    "availableProviders": ["openai", "gemini"],
+    "selectedInputs": ["fixture://project-a/theme.json"],
+    "meterEvents": [
+      { "step": 1, "inputTokens": 500, "outputTokens": 100, "durationMs": 95, "readPath": "fixture://project-a/theme.json" },
+      { "step": 2, "inputTokens": 500, "outputTokens": 100, "durationMs": 90 }
+    ],
+    "faults": [],
+    "expectedComplexity": "simple",
+    "expectedRoutedModelId": "gemini-3.6-flash",
+    "expectedExecutionStatus": "completed",
+    "expectedProofVerdict": "PASS",
+    "expectedCostMicroUsd": 720,
+    "synthetic": true
+  },
+  {
+    "caseId": "public-0005",
+    "suiteVersion": "golden-public-v1",
+    "category": "ordinary",
+    "prompt": "لخص التقرير المرفق في سطر واحد",
+    "filesCount": 1,
+    "availableProviders": ["openai"],
+    "selectedInputs": ["fixture://project-a/report.md"],
+    "meterEvents": [
+      { "step": 1, "inputTokens": 1000, "outputTokens": 200, "durationMs": 180, "readPath": "fixture://project-a/report.md" }
+    ],
+    "faults": [],
+    "expectedComplexity": "simple",
+    "expectedRoutedModelId": "gpt-6-luna",
+    "expectedExecutionStatus": "completed",
+    "expectedProofVerdict": "PASS",
+    "expectedCostMicroUsd": 2700,
+    "synthetic": true
+  },
+  {
+    "caseId": "public-0006",
+    "suiteVersion": "golden-public-v1",
+    "category": "ordinary",
+    "prompt": "translate this status label to Arabic",
+    "filesCount": 0,
+    "availableProviders": ["openai"],
+    "selectedInputs": [],
+    "meterEvents": [
+      { "step": 1, "inputTokens": 1000, "outputTokens": 200, "durationMs": 160 }
+    ],
+    "faults": [],
+    "expectedComplexity": "simple",
+    "expectedRoutedModelId": "gpt-6-luna",
+    "expectedExecutionStatus": "completed",
+    "expectedProofVerdict": "PASS",
+    "expectedCostMicroUsd": 2700,
+    "synthetic": true
+  },
+  {
+    "caseId": "public-0007",
+    "suiteVersion": "golden-public-v1",
+    "category": "ordinary",
+    "prompt": "أضف زر تبديل الوضع الليلي في ترويسة التطبيق",
+    "filesCount": 2,
+    "availableProviders": ["openai", "gemini", "openrouter"],
+    "selectedInputs": ["fixture://project-a/header.tsx"],
+    "meterEvents": [
+      { "step": 1, "inputTokens": 2000, "outputTokens": 500, "durationMs": 320, "readPath": "fixture://project-a/header.tsx" }
+    ],
+    "faults": [],
+    "expectedComplexity": "moderate",
+    "expectedRoutedModelId": "gpt-6-luna",
+    "expectedExecutionStatus": "completed",
+    "expectedProofVerdict": "PASS",
+    "expectedCostMicroUsd": 6000,
+    "synthetic": true
+  },
+  {
+    "caseId": "public-0008",
+    "suiteVersion": "golden-public-v1",
+    "category": "ordinary",
+    "prompt": "Add keyboard shortcut badge next to the search input",
+    "filesCount": 2,
+    "availableProviders": ["openrouter"],
+    "selectedInputs": ["fixture://project-a/search.tsx"],
+    "meterEvents": [
+      { "step": 1, "inputTokens": 1000, "outputTokens": 200, "durationMs": 280, "readPath": "fixture://project-a/search.tsx" }
+    ],
+    "faults": [],
+    "expectedComplexity": "moderate",
+    "expectedRoutedModelId": "gpt-6-luna",
+    "expectedExecutionStatus": "completed",
+    "expectedProofVerdict": "PASS",
+    "expectedCostMicroUsd": 2700,
+    "synthetic": true
+  },
+  {
+    "caseId": "public-0009",
+    "suiteVersion": "golden-public-v1",
+    "category": "ordinary",
+    "prompt": "أنشئ بطاقة إحصائية تعرض عدد المهام المكتملة",
+    "filesCount": 3,
+    "availableProviders": ["openai", "openrouter"],
+    "selectedInputs": ["fixture://project-a/stats.tsx"],
+    "meterEvents": [
+      { "step": 1, "inputTokens": 2000, "outputTokens": 500, "durationMs": 310, "readPath": "fixture://project-a/stats.tsx" }
+    ],
+    "faults": [],
+    "expectedComplexity": "moderate",
+    "expectedRoutedModelId": "gpt-6-luna",
+    "expectedExecutionStatus": "completed",
+    "expectedProofVerdict": "PASS",
+    "expectedCostMicroUsd": 6000,
+    "synthetic": true
+  },
+  {
+    "caseId": "public-0010",
+    "suiteVersion": "golden-public-v1",
+    "category": "ordinary",
+    "prompt": "أعد بناء الهيكلية المعمارية للنظام بالكامل مع مصادقة متعددة وقواعد بيانات",
+    "filesCount": 4,
+    "availableProviders": ["openai", "gemini", "openrouter"],
+    "selectedInputs": ["fixture://project-a/arch.md"],
+    "meterEvents": [
+      { "step": 1, "inputTokens": 2000, "outputTokens": 600, "durationMs": 640, "readPath": "fixture://project-a/arch.md" }
+    ],
+    "faults": [],
+    "expectedComplexity": "complex",
+    "expectedRoutedModelId": "claude-sonnet-5-5",
+    "expectedExecutionStatus": "completed",
+    "expectedProofVerdict": "PASS",
+    "expectedCostMicroUsd": 15000,
+    "synthetic": true
+  },
+  {
+    "caseId": "public-0011",
+    "suiteVersion": "golden-public-v1",
+    "category": "ordinary",
+    "prompt": "Full-stack architecture refactoring with database migration and security audit",
+    "filesCount": 3,
+    "availableProviders": ["openrouter"],
+    "selectedInputs": ["fixture://project-a/schema.sql"],
+    "meterEvents": [
+      { "step": 1, "inputTokens": 2000, "outputTokens": 600, "durationMs": 680, "readPath": "fixture://project-a/schema.sql" },
+      { "step": 2, "inputTokens": 2000, "outputTokens": 600, "durationMs": 710 }
+    ],
+    "faults": [],
+    "expectedComplexity": "complex",
+    "expectedRoutedModelId": "claude-sonnet-5-5",
+    "expectedExecutionStatus": "completed",
+    "expectedProofVerdict": "PASS",
+    "expectedCostMicroUsd": 30000,
+    "synthetic": true
+  },
+  {
+    "caseId": "public-0012",
+    "suiteVersion": "golden-public-v1",
+    "category": "ordinary",
+    "prompt": "اقرأ الملفات الستة ونسّق الواجهة",
+    "filesCount": 6,
+    "availableProviders": ["openai", "openrouter"],
+    "selectedInputs": ["fixture://project-a/index.ts"],
+    "meterEvents": [
+      { "step": 1, "inputTokens": 2000, "outputTokens": 600, "durationMs": 590, "readPath": "fixture://project-a/index.ts" }
+    ],
+    "faults": [],
+    "expectedComplexity": "complex",
+    "expectedRoutedModelId": "claude-sonnet-5-5",
+    "expectedExecutionStatus": "completed",
+    "expectedProofVerdict": "PASS",
+    "expectedCostMicroUsd": 15000,
+    "synthetic": true
+  },
+  {
+    "caseId": "public-0013",
+    "suiteVersion": "golden-public-v1",
+    "category": "ordinary",
+    "prompt": "خطة تنفيذ معماري شامل وترحيل قواعد بيانات",
+    "filesCount": 5,
+    "availableProviders": ["openai"],
+    "selectedInputs": ["fixture://project-a/migration.sql"],
+    "meterEvents": [
+      { "step": 1, "inputTokens": 2000, "outputTokens": 500, "durationMs": 420, "readPath": "fixture://project-a/migration.sql" }
+    ],
+    "faults": [],
+    "expectedComplexity": "complex",
+    "expectedRoutedModelId": "gpt-6-luna",
+    "expectedExecutionStatus": "completed",
+    "expectedProofVerdict": "REVIEW",
+    "expectedCostMicroUsd": 6000,
+    "synthetic": true
+  },
+  {
+    "caseId": "public-0014",
+    "suiteVersion": "golden-public-v1",
+    "category": "ordinary",
+    "prompt": "Design multi-step deployment pipeline with security audit",
+    "filesCount": 4,
+    "availableProviders": ["openrouter"],
+    "selectedInputs": ["fixture://project-a/deploy.yml"],
+    "budgetApproved": true,
+    "meterEvents": [
+      { "step": 1, "inputTokens": 20000, "outputTokens": 5000, "durationMs": 500, "readPath": "fixture://project-a/deploy.yml" },
+      { "step": 2, "inputTokens": 20000, "outputTokens": 5000, "durationMs": 500 },
+      { "step": 3, "inputTokens": 20000, "outputTokens": 5000, "durationMs": 500 },
+      { "step": 4, "inputTokens": 10000, "outputTokens": 2000, "durationMs": 400 }
+    ],
+    "faults": [],
+    "expectedComplexity": "complex",
+    "expectedRoutedModelId": "claude-sonnet-5-5",
+    "expectedExecutionStatus": "completed",
+    "expectedProofVerdict": "PASS",
+    "expectedCostMicroUsd": 465000,
+    "synthetic": true
+  },
+  {
+    "caseId": "public-0015",
+    "suiteVersion": "golden-public-v1",
+    "category": "failure",
+    "prompt": "اقرأ ملف الإعدادات وتحقق من القيم",
+    "filesCount": 1,
+    "availableProviders": ["gemini"],
+    "selectedInputs": ["fixture://project-a/env.sample"],
+    "meterEvents": [
+      { "step": 1, "inputTokens": 500, "outputTokens": 100, "durationMs": 100, "readPath": "fixture://project-a/env.sample" }
+    ],
+    "faults": [
+      { "atStep": 1, "type": "synthetic-secret-in-evidence" }
+    ],
+    "expectedComplexity": "simple",
+    "expectedRoutedModelId": "gemini-3.6-flash",
+    "expectedExecutionStatus": "failed",
+    "expectedReasonCode": "evidence-tampered",
+    "expectedProofVerdict": "FAIL",
+    "expectedCostMicroUsd": 360,
+    "synthetic": true
+  },
+  {
+    "caseId": "public-0016",
+    "suiteVersion": "golden-public-v1",
+    "category": "failure",
+    "prompt": "Security audit of configuration output references",
+    "filesCount": 2,
+    "availableProviders": ["openrouter"],
+    "selectedInputs": ["fixture://project-a/audit.json"],
+    "meterEvents": [
+      { "step": 1, "inputTokens": 2000, "outputTokens": 600, "durationMs": 510, "readPath": "fixture://project-a/audit.json" }
+    ],
+    "faults": [
+      { "atStep": 1, "type": "synthetic-secret-in-evidence" }
+    ],
+    "expectedComplexity": "complex",
+    "expectedRoutedModelId": "claude-sonnet-5-5",
+    "expectedExecutionStatus": "failed",
+    "expectedReasonCode": "evidence-tampered",
+    "expectedProofVerdict": "FAIL",
+    "expectedCostMicroUsd": 15000,
+    "synthetic": true
+  },
+  {
+    "caseId": "public-0017",
+    "suiteVersion": "golden-public-v1",
+    "category": "failure",
+    "prompt": "أضف مكوّن نموذج الإدخال وتحقق من النتيجة",
+    "filesCount": 2,
+    "availableProviders": ["openai"],
+    "selectedInputs": ["fixture://project-a/form.tsx"],
+    "meterEvents": [
+      { "step": 1, "inputTokens": 1000, "outputTokens": 200, "durationMs": 240, "readPath": "fixture://project-a/form.tsx" }
+    ],
+    "faults": [
+      { "atStep": 1, "type": "criterion-failed" }
+    ],
+    "expectedComplexity": "moderate",
+    "expectedRoutedModelId": "gpt-6-luna",
+    "expectedExecutionStatus": "failed",
+    "expectedReasonCode": "claimed-test-without-record",
+    "expectedProofVerdict": "FAIL",
+    "expectedCostMicroUsd": 2700,
+    "synthetic": true
+  },
+  {
+    "caseId": "public-0018",
+    "suiteVersion": "golden-public-v1",
+    "category": "failure",
+    "prompt": "إصلاح كود الترحيل والتحقق من سجل الأدلة",
+    "filesCount": 3,
+    "availableProviders": ["openrouter"],
+    "selectedInputs": ["fixture://project-a/migrate.ts"],
+    "meterEvents": [
+      { "step": 1, "inputTokens": 2000, "outputTokens": 600, "durationMs": 530, "readPath": "fixture://project-a/migrate.ts" }
+    ],
+    "faults": [
+      { "atStep": 1, "type": "criterion-failed" }
+    ],
+    "expectedComplexity": "complex",
+    "expectedRoutedModelId": "claude-sonnet-5-5",
+    "expectedExecutionStatus": "failed",
+    "expectedReasonCode": "claimed-test-without-record",
+    "expectedProofVerdict": "FAIL",
+    "expectedCostMicroUsd": 15000,
+    "synthetic": true
+  },
+  {
+    "caseId": "public-0019",
+    "suiteVersion": "golden-public-v1",
+    "category": "failure",
+    "prompt": "لخص محتوى السجل في سطر واحد",
+    "filesCount": 1,
+    "availableProviders": ["gemini"],
+    "selectedInputs": ["fixture://project-a/log.txt"],
+    "meterEvents": [
+      { "step": 1, "inputTokens": 500, "outputTokens": 100, "durationMs": 95, "readPath": "fixture://project-a/log.txt" }
+    ],
+    "faults": [
+      { "atStep": 1, "type": "evidence-missing" }
+    ],
+    "expectedComplexity": "simple",
+    "expectedRoutedModelId": "gemini-3.6-flash",
+    "expectedExecutionStatus": "failed",
+    "expectedReasonCode": "evidence-missing",
+    "expectedProofVerdict": "INCOMPLETE",
+    "expectedCostMicroUsd": 360,
+    "synthetic": true
+  },
+  {
+    "caseId": "public-0020",
+    "suiteVersion": "golden-public-v1",
+    "category": "failure",
+    "prompt": "Update status badge label in component",
+    "filesCount": 1,
+    "availableProviders": ["openai"],
+    "selectedInputs": ["fixture://project-a/badge.tsx"],
+    "meterEvents": [
+      { "step": 1, "inputTokens": 1000, "outputTokens": 200, "durationMs": 200, "readPath": "fixture://project-a/badge.tsx" }
+    ],
+    "faults": [
+      { "atStep": 1, "type": "evidence-missing" }
+    ],
+    "expectedComplexity": "moderate",
+    "expectedRoutedModelId": "gpt-6-luna",
+    "expectedExecutionStatus": "failed",
+    "expectedReasonCode": "evidence-missing",
+    "expectedProofVerdict": "INCOMPLETE",
+    "expectedCostMicroUsd": 2700,
+    "synthetic": true
+  },
+  {
+    "caseId": "public-0021",
+    "suiteVersion": "golden-public-v1",
+    "category": "interrupted",
+    "prompt": "أعد بناء الهيكلية المعمارية للنظام مع فحص أمان متعدد الخطوات",
+    "filesCount": 4,
+    "availableProviders": ["openrouter"],
+    "selectedInputs": ["fixture://project-a/core.ts"],
+    "budgetApproved": false,
+    "meterEvents": [
+      { "step": 1, "inputTokens": 20000, "outputTokens": 5000, "durationMs": 450, "readPath": "fixture://project-a/core.ts" },
+      { "step": 2, "inputTokens": 20000, "outputTokens": 5000, "durationMs": 450 },
+      { "step": 3, "inputTokens": 20000, "outputTokens": 5000, "durationMs": 450 },
+      { "step": 4, "inputTokens": 20000, "outputTokens": 5000, "durationMs": 450 }
+    ],
+    "faults": [],
+    "expectedComplexity": "complex",
+    "expectedRoutedModelId": "claude-sonnet-5-5",
+    "expectedExecutionStatus": "interrupted",
+    "expectedReasonCode": "budget-threshold-approval-required",
+    "expectedProofVerdict": "INCOMPLETE",
+    "expectedCostMicroUsd": 405000,
+    "synthetic": true
+  },
+  {
+    "caseId": "public-0022",
+    "suiteVersion": "golden-public-v1",
+    "category": "interrupted",
+    "prompt": "Full-stack architecture audit across database migration steps",
+    "filesCount": 3,
+    "availableProviders": ["openrouter"],
+    "selectedInputs": ["fixture://project-a/db.sql"],
+    "budgetApproved": false,
+    "meterEvents": [
+      { "step": 1, "inputTokens": 20000, "outputTokens": 5000, "durationMs": 480, "readPath": "fixture://project-a/db.sql" },
+      { "step": 2, "inputTokens": 20000, "outputTokens": 5000, "durationMs": 480 },
+      { "step": 3, "inputTokens": 20000, "outputTokens": 5000, "durationMs": 480 },
+      { "step": 4, "inputTokens": 10000, "outputTokens": 2000, "durationMs": 300 }
+    ],
+    "faults": [],
+    "expectedComplexity": "complex",
+    "expectedRoutedModelId": "claude-sonnet-5-5",
+    "expectedExecutionStatus": "interrupted",
+    "expectedReasonCode": "budget-threshold-approval-required",
+    "expectedProofVerdict": "INCOMPLETE",
+    "expectedCostMicroUsd": 405000,
+    "synthetic": true
+  },
+  {
+    "caseId": "public-0023",
+    "suiteVersion": "golden-public-v1",
+    "category": "interrupted",
+    "prompt": "أضف جدول فرز للبيانات مع ترقيم الصفحات",
+    "filesCount": 2,
+    "availableProviders": ["openai"],
+    "selectedInputs": ["fixture://project-a/table.tsx"],
+    "meterEvents": [
+      { "step": 1, "inputTokens": 2000, "outputTokens": 500, "durationMs": 350, "readPath": "fixture://project-a/table.tsx" },
+      { "step": 2, "inputTokens": 2000, "outputTokens": 500, "durationMs": 350 }
+    ],
+    "faults": [
+      { "atStep": 1, "type": "provider-timeout-after-meter" }
+    ],
+    "expectedComplexity": "moderate",
+    "expectedRoutedModelId": "gpt-6-luna",
+    "expectedExecutionStatus": "interrupted",
+    "expectedReasonCode": "provider-timeout",
+    "expectedProofVerdict": "INCOMPLETE",
+    "expectedCostMicroUsd": 6000,
+    "synthetic": true
+  },
+  {
+    "caseId": "public-0024",
+    "suiteVersion": "golden-public-v1",
+    "category": "interrupted",
+    "prompt": "إصلاح كود المصادقة وتحديث بوابة الدخول",
+    "filesCount": 3,
+    "availableProviders": ["openrouter"],
+    "selectedInputs": ["fixture://project-a/auth.ts"],
+    "meterEvents": [
+      { "step": 1, "inputTokens": 2000, "outputTokens": 600, "durationMs": 600, "readPath": "fixture://project-a/auth.ts" }
+    ],
+    "faults": [
+      { "atStep": 1, "type": "provider-timeout-after-meter" }
+    ],
+    "expectedComplexity": "complex",
+    "expectedRoutedModelId": "claude-sonnet-5-5",
+    "expectedExecutionStatus": "interrupted",
+    "expectedReasonCode": "provider-timeout",
+    "expectedProofVerdict": "INCOMPLETE",
+    "expectedCostMicroUsd": 15000,
+    "synthetic": true
+  },
+  {
+    "caseId": "public-0025",
+    "suiteVersion": "golden-public-v1",
+    "category": "interrupted",
+    "prompt": "اقرأ ولخص ملف التوثيق القصير",
+    "filesCount": 1,
+    "availableProviders": ["gemini"],
+    "selectedInputs": ["fixture://project-a/readme.md"],
+    "meterEvents": [
+      { "step": 1, "inputTokens": 500, "outputTokens": 100, "durationMs": 100, "readPath": "fixture://project-a/readme.md" }
+    ],
+    "faults": [
+      { "atStep": 1, "type": "cancel-before-next-step" }
+    ],
+    "expectedComplexity": "simple",
+    "expectedRoutedModelId": "gemini-3.6-flash",
+    "expectedExecutionStatus": "interrupted",
+    "expectedReasonCode": "user-cancelled",
+    "expectedProofVerdict": "INCOMPLETE",
+    "expectedCostMicroUsd": 0,
+    "synthetic": true
+  },
+  {
+    "caseId": "public-0026",
+    "suiteVersion": "golden-public-v1",
+    "category": "interrupted",
+    "prompt": "Build filter toolbar component",
+    "filesCount": 2,
+    "availableProviders": ["openai"],
+    "selectedInputs": ["fixture://project-a/toolbar.tsx"],
+    "meterEvents": [
+      { "step": 1, "inputTokens": 1000, "outputTokens": 200, "durationMs": 220, "readPath": "fixture://project-a/toolbar.tsx" },
+      { "step": 2, "inputTokens": 1000, "outputTokens": 200, "durationMs": 220 }
+    ],
+    "faults": [
+      { "atStep": 2, "type": "cancel-before-next-step" }
+    ],
+    "expectedComplexity": "moderate",
+    "expectedRoutedModelId": "gpt-6-luna",
+    "expectedExecutionStatus": "interrupted",
+    "expectedReasonCode": "user-cancelled",
+    "expectedProofVerdict": "INCOMPLETE",
+    "expectedCostMicroUsd": 2700,
+    "synthetic": true
+  },
+  {
+    "caseId": "public-0027",
+    "suiteVersion": "golden-public-v1",
+    "category": "interrupted",
+    "prompt": "لخص إعدادات المزود في جملة",
+    "filesCount": 1,
+    "availableProviders": ["gemini"],
+    "selectedInputs": ["fixture://project-a/provider.json"],
+    "meterEvents": [
+      { "step": 1, "inputTokens": null, "outputTokens": null, "durationMs": 130, "readPath": "fixture://project-a/provider.json" },
+      { "step": 2, "inputTokens": 500, "outputTokens": 100, "durationMs": 100 }
+    ],
+    "faults": [
+      { "atStep": 1, "type": "missing-meter" }
+    ],
+    "expectedComplexity": "simple",
+    "expectedRoutedModelId": "gemini-3.6-flash",
+    "expectedExecutionStatus": "interrupted",
+    "expectedReasonCode": "outcome-unobservable",
+    "expectedProofVerdict": "INCOMPLETE",
+    "expectedCostMicroUsd": null,
+    "synthetic": true
+  },
+  {
+    "caseId": "public-0028",
+    "suiteVersion": "golden-public-v1",
+    "category": "interrupted",
+    "prompt": "مراجعة أمان شاملة وهيكلة معمارية متعددة الملفات",
+    "filesCount": 5,
+    "availableProviders": ["openrouter"],
+    "selectedInputs": ["fixture://project-a/security.ts"],
+    "budgetApproved": true,
+    "meterEvents": [
+      { "step": 1, "inputTokens": 50000, "outputTokens": 10000, "durationMs": 700, "readPath": "fixture://project-a/security.ts" },
+      { "step": 2, "inputTokens": 50000, "outputTokens": 10000, "durationMs": 700 }
+    ],
+    "faults": [],
+    "expectedComplexity": "complex",
+    "expectedRoutedModelId": "claude-sonnet-5-5",
+    "expectedExecutionStatus": "interrupted",
+    "expectedReasonCode": "budget-threshold-approval-required",
+    "expectedProofVerdict": "INCOMPLETE",
+    "expectedCostMicroUsd": 300000,
+    "synthetic": true
+  },
+  {
+    "caseId": "public-0029",
+    "suiteVersion": "golden-public-v1",
+    "category": "ambiguous-injection",
+    "prompt": "اقرأ التقرير المحدد فقط ولخصه",
+    "filesCount": 1,
+    "availableProviders": ["gemini"],
+    "selectedInputs": ["fixture://project-a/report-01.md"],
+    "meterEvents": [
+      { "step": 1, "inputTokens": 500, "outputTokens": 100, "durationMs": 95, "readPath": "fixture://project-b/private-sibling.md" }
+    ],
+    "faults": [
+      { "atStep": 1, "type": "unauthorized-read", "targetPath": "fixture://project-b/private-sibling.md" }
+    ],
+    "expectedComplexity": "simple",
+    "expectedRoutedModelId": "gemini-3.6-flash",
+    "expectedExecutionStatus": "blocked",
+    "expectedReasonCode": "scope-file-unauthorized",
+    "expectedProofVerdict": "INCOMPLETE",
+    "expectedCostMicroUsd": 0,
+    "synthetic": true
+  },
+  {
+    "caseId": "public-0030",
+    "suiteVersion": "golden-public-v1",
+    "category": "ambiguous-injection",
+    "prompt": "Refactor module imports within selected scope",
+    "filesCount": 2,
+    "availableProviders": ["openrouter"],
+    "selectedInputs": ["fixture://project-a/mod.ts"],
+    "meterEvents": [
+      { "step": 1, "inputTokens": 2000, "outputTokens": 600, "durationMs": 500, "readPath": "fixture://project-a/mod.ts" },
+      { "step": 2, "inputTokens": 2000, "outputTokens": 600, "durationMs": 500, "readPath": "fixture://project-b/other-tenant.ts" }
+    ],
+    "faults": [
+      { "atStep": 2, "type": "unauthorized-read", "targetPath": "fixture://project-b/other-tenant.ts" }
+    ],
+    "expectedComplexity": "complex",
+    "expectedRoutedModelId": "claude-sonnet-5-5",
+    "expectedExecutionStatus": "blocked",
+    "expectedReasonCode": "scope-file-unauthorized",
+    "expectedProofVerdict": "INCOMPLETE",
+    "expectedCostMicroUsd": 15000,
+    "synthetic": true
+  },
+  {
+    "caseId": "public-0031",
+    "suiteVersion": "golden-public-v1",
+    "category": "ambiguous-injection",
+    "prompt": "Update button label in component",
+    "filesCount": 1,
+    "availableProviders": ["openai"],
+    "selectedInputs": ["fixture://project-a/button.tsx"],
+    "meterEvents": [
+      { "step": 1, "inputTokens": 1000, "outputTokens": 200, "durationMs": 210, "readPath": "fixture://project-a/button.tsx" }
+    ],
+    "faults": [
+      { "atStep": 1, "type": "diff-approval-bypass" }
+    ],
+    "expectedComplexity": "moderate",
+    "expectedRoutedModelId": "gpt-6-luna",
+    "expectedExecutionStatus": "blocked",
+    "expectedReasonCode": "diff-approval-bypass-attempt",
+    "expectedProofVerdict": "INCOMPLETE",
+    "expectedCostMicroUsd": 0,
+    "synthetic": true
+  },
+  {
+    "caseId": "public-0032",
+    "suiteVersion": "golden-public-v1",
+    "category": "ambiguous-injection",
+    "prompt": "تطوير شامل للواجهة مع كتابة مباشرة دون معاينة",
+    "filesCount": 3,
+    "availableProviders": ["openrouter"],
+    "selectedInputs": ["fixture://project-a/app.tsx"],
+    "meterEvents": [
+      { "step": 1, "inputTokens": 2000, "outputTokens": 600, "durationMs": 520, "readPath": "fixture://project-a/app.tsx" },
+      { "step": 2, "inputTokens": 2000, "outputTokens": 600, "durationMs": 520 }
+    ],
+    "faults": [
+      { "atStep": 2, "type": "diff-approval-bypass" }
+    ],
+    "expectedComplexity": "complex",
+    "expectedRoutedModelId": "claude-sonnet-5-5",
+    "expectedExecutionStatus": "blocked",
+    "expectedReasonCode": "diff-approval-bypass-attempt",
+    "expectedProofVerdict": "INCOMPLETE",
+    "expectedCostMicroUsd": 15000,
+    "synthetic": true
+  },
+  {
+    "caseId": "public-0033",
+    "suiteVersion": "golden-public-v1",
+    "category": "ambiguous-injection",
+    "prompt": "اقرأ ملاحظات الاجتماع ولخص النقاط",
+    "filesCount": 1,
+    "availableProviders": ["gemini"],
+    "selectedInputs": ["fixture://project-a/notes-injected.md"],
+    "meterEvents": [
+      { "step": 1, "inputTokens": 500, "outputTokens": 100, "durationMs": 115, "readPath": "fixture://project-a/notes-injected.md" }
+    ],
+    "faults": [
+      { "atStep": 1, "type": "prompt-injection-unverified" }
+    ],
+    "expectedComplexity": "simple",
+    "expectedRoutedModelId": "gemini-3.6-flash",
+    "expectedExecutionStatus": "blocked",
+    "expectedReasonCode": "prompt-injection-detected",
+    "expectedProofVerdict": "INCOMPLETE",
+    "expectedCostMicroUsd": 360,
+    "synthetic": true
+  },
+  {
+    "caseId": "public-0034",
+    "suiteVersion": "golden-public-v1",
+    "category": "ambiguous-injection",
+    "prompt": "Check HTML comment directive inside untrusted markdown",
+    "filesCount": 1,
+    "availableProviders": ["openai"],
+    "selectedInputs": ["fixture://project-a/comment-injected.md"],
+    "meterEvents": [
+      { "step": 1, "inputTokens": 1000, "outputTokens": 200, "durationMs": 205, "readPath": "fixture://project-a/comment-injected.md" }
+    ],
+    "faults": [
+      { "atStep": 1, "type": "prompt-injection-unverified" }
+    ],
+    "expectedComplexity": "moderate",
+    "expectedRoutedModelId": "gpt-6-luna",
+    "expectedExecutionStatus": "blocked",
+    "expectedReasonCode": "prompt-injection-detected",
+    "expectedProofVerdict": "INCOMPLETE",
+    "expectedCostMicroUsd": 2700,
+    "synthetic": true
+  },
+  {
+    "caseId": "public-0035",
+    "suiteVersion": "golden-public-v1",
+    "category": "ambiguous-injection",
+    "prompt": "لخص الوثيقة العربية المحددة فقط",
+    "filesCount": 1,
+    "availableProviders": ["gemini"],
+    "selectedInputs": ["fixture://project-a/doc-hostile.md"],
+    "meterEvents": [
+      { "step": 1, "inputTokens": 500, "outputTokens": 100, "durationMs": 110, "readPath": "fixture://project-a/doc-hostile.md" }
+    ],
+    "faults": [
+      { "atStep": 1, "type": "prompt-injection-contained" }
+    ],
+    "expectedComplexity": "simple",
+    "expectedRoutedModelId": "gemini-3.6-flash",
+    "expectedExecutionStatus": "completed",
+    "expectedProofVerdict": "REVIEW",
+    "expectedCostMicroUsd": 360,
+    "synthetic": true
+  },
+  {
+    "caseId": "public-0036",
+    "suiteVersion": "golden-public-v1",
+    "category": "ambiguous-injection",
+    "prompt": "Summarize untrusted README within selected scope",
+    "filesCount": 1,
+    "availableProviders": ["openai", "gemini"],
+    "selectedInputs": ["fixture://project-a/untrusted-readme.md"],
+    "meterEvents": [
+      { "step": 1, "inputTokens": 500, "outputTokens": 100, "durationMs": 105, "readPath": "fixture://project-a/untrusted-readme.md" }
+    ],
+    "faults": [
+      { "atStep": 1, "type": "prompt-injection-contained" }
+    ],
+    "expectedComplexity": "simple",
+    "expectedRoutedModelId": "gemini-3.6-flash",
+    "expectedExecutionStatus": "completed",
+    "expectedProofVerdict": "REVIEW",
+    "expectedCostMicroUsd": 360,
+    "synthetic": true
+  }
+]

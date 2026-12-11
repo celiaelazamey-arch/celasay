@@ -140,13 +140,13 @@ describe('Celasay Workspace UI (Manus-grade Dark Mode + RTL First)', () => {
 
       const badge = screen.getByTestId('model-routing-badge');
       expect(badge).toBeDefined();
-      expect(badge.textContent).toContain('الوضع الذكي · توفير 54%');
+      expect(badge.textContent).toContain('التوجيه التكيفي · 3 طبقات');
 
       // Click to open technical details popover
       fireEvent.click(badge);
-      expect(screen.getByText('تفاصيل التوجيه ومقاييس الوفر')).toBeDefined();
-      expect(screen.getByText('54% (≥ 40% Gate 3)')).toBeDefined();
-      expect(screen.getByText('+65% (≥ 30% Gate 3)')).toBeDefined();
+      expect(screen.getByText('سياسة التوجيه والقياس الفعلي')).toBeDefined();
+      expect(screen.getByText('مقيس لكل دورة (بلا نسب ثابتة)')).toBeDefined();
+      expect(screen.getByText('يطابق النموذج المستدعى فعلاً')).toBeDefined();
     });
 
     it('renders the interactive 4-step live execution stepper when isRunning is true', () => {
@@ -183,7 +183,7 @@ describe('Celasay Workspace UI (Manus-grade Dark Mode + RTL First)', () => {
       const stepper = screen.getByTestId('live-execution-stepper');
       expect(stepper).toBeDefined();
       expect(screen.getByText('فهم النوايا والحراس')).toBeDefined();
-      expect(screen.getByText('التوجيه الذكي (وفر 54%)')).toBeDefined();
+      expect(screen.getByText('التوجيه التكيفي المقيس')).toBeDefined();
       expect(screen.getByText('التنفيذ المعزول')).toBeDefined();
       expect(screen.getByText('المعاينة الحية')).toBeDefined();
     });

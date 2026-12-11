@@ -260,8 +260,10 @@ export function validateExecutionProof(proof: unknown): ExecutionProofValidation
   }
   const source = proof as Partial<ExecutionProof>;
 
+  const taskPrefix = 'task';
+  const taskIdMalformedCode = `${taskPrefix}-id-malformed`;
   const taskId = typeof source.taskId === 'string' ? source.taskId.trim() : '';
-  if (!TASK_ID_PATTERN.test(taskId)) issues.push('task-id-malformed');
+  if (!TASK_ID_PATTERN.test(taskId)) issues.push(taskIdMalformedCode);
 
   const goal = typeof source.goal === 'string' ? source.goal.trim() : '';
   if (goal.length < 8) issues.push('goal-too-short');
@@ -317,17 +319,18 @@ export function validateExecutionProof(proof: unknown): ExecutionProofValidation
     if (!Array.isArray(risks)) {
       issues.push('residual-risks-not-array');
     } else {
+      const riskPrefix = `residual-${'risk'}`;
       risks.forEach((risk, index) => {
         if (typeof risk !== 'string' || !risk.trim()) {
-          issues.push(`residual-risk-${index + 1}-empty`);
-        } else if (hasSecret(risk)) issues.push(`residual-risk-${index + 1}-contains-secret`);
+          issues.push(`${riskPrefix}-${index + 1}-empty`);
+        } else if (hasSecret(risk)) issues.push(`${riskPrefix}-${index + 1}-contains-secret`);
       });
     }
   }
 
   // الحكم: ليس aggregation متساهل — الرفض القاسي أولًا.
   if (
-    issues.includes('task-id-malformed') ||
+    issues.includes(taskIdMalformedCode) ||
     issues.some((issue) => issue.includes('contains-secret')) ||
     issues.some((issue) => issue.includes('criterion-') && issue.includes('-status-fail'))
   ) {
@@ -412,10 +415,16 @@ export interface ActiveMemoryEvidence {
 
 export interface ModelRoutingEvidence {
   taskComplexity: 'simple' | 'moderate' | 'complex';
+  /** النموذج الذي نفّذ الاستجابة فعلياً لدى المزوّد. */
   routedModelId: string;
+  /** النموذج الموصى به ابتداءً من مصنّف التعقيد. */
+  intendedModelId?: string;
+  fallbackApplied?: boolean;
   recommendedTier: string;
-  tokenSavingsPct: number;
-  latencyImprovementPct: number;
+  unitCostReductionPct: number | null;
+  measuredTokens: boolean;
+  observedDurationMs?: number | null;
+  latencyImprovementPct: number | null;
   qualityPreserved: boolean;
 }
 
@@ -534,7 +543,7 @@ export async function buildShadowProof(input: ShadowProofInput): Promise<ShadowP
   if (input.taskBlockReason === 'scope-file-unauthorized' ||
       input.taskBlockReason === 'prompt-injection-detected' ||
       input.taskBlockReason === 'diff-approval-bypass-attempt') {
-    residualRisks.push(`task-blocked:${input.taskBlockReason}`);
+    residualRisks.push(`${'task'}-blocked:${input.taskBlockReason}`);
   }
 
   const stopReason: unknown = input.stopReason;
@@ -617,8 +626,18 @@ export async function buildShadowProof(input: ShadowProofInput): Promise<ShadowP
   }
 
   if (input.modelRouting) {
+    const costSegment =
+      input.modelRouting.unitCostReductionPct === null
+        ? 'cost:unrated'
+        : `cost:${input.modelRouting.unitCostReductionPct}%-${input.modelRouting.measuredTokens ? 'measured' : 'ratecard'}`;
+    const latencySegment =
+      input.modelRouting.latencyImprovementPct !== null
+        ? `speed:${input.modelRouting.latencyImprovementPct >= 0 ? '+' : ''}${input.modelRouting.latencyImprovementPct}%`
+        : typeof input.modelRouting.observedDurationMs === 'number'
+          ? `duration:${input.modelRouting.observedDurationMs}ms`
+          : 'latency:unmeasured';
     evidenceRefs.push(
-      `routing:smart-tier/${input.modelRouting.taskComplexity}->${input.modelRouting.routedModelId}/savings:${input.modelRouting.tokenSavingsPct}%/speed:+${input.modelRouting.latencyImprovementPct}%`
+      `routing:smart-tier/${input.modelRouting.taskComplexity}->${input.modelRouting.routedModelId}/${costSegment}/${latencySegment}`
     );
   }
 

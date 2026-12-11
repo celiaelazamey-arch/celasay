@@ -1,0 +1,26 @@
+{
+  "rateCardVersion": "mock-usd-v1",
+  "effectiveAt": "2027-01-01T00:00:00.000Z",
+  "synthetic": true,
+  "softApprovalThresholdMicroUsd": 400000,
+  "hardCapMicroUsd": 500000,
+  "defaultToolFeeMicroUsd": 0,
+  "models": {
+    "gemini-3.6-flash": {
+      "inputMicroUsdPer1k": 400,
+      "outputMicroUsdPer1k": 1600
+    },
+    "gpt-6-luna": {
+      "inputMicroUsdPer1k": 1500,
+      "outputMicroUsdPer1k": 6000
+    },
+    "claude-sonnet-4-6": {
+      "inputMicroUsdPer1k": 2400,
+      "outputMicroUsdPer1k": 12000
+    },
+    "claude-sonnet-5-5": {
+      "inputMicroUsdPer1k": 3000,
+      "outputMicroUsdPer1k": 15000
+    }
+  }
+}
