@@ -8,27 +8,41 @@ interface BattleReceiptPayload {
   issuedAt: string;
 }
 
+/**
+ * Strict key-purpose separation (one secret per cryptographic purpose):
+ * - New Battle receipts are signed EXCLUSIVELY with `BATTLE_VOTE_SECRET` (>= 32 chars).
+ * - Never falls back to `TOKEN_ENCRYPTION_KEY`, `TOKEN_ENCRYPTION_KEY_PREVIOUS`,
+ *   or `SUPABASE_SERVICE_ROLE_KEY`.
+ * - Legacy transition plan: if migrating an older environment whose historic
+ *   receipts were signed before `BATTLE_VOTE_SECRET` existed (using the legacy
+ *   `token-encryption:<old_key>` string), set `BATTLE_VOTE_SECRET` to a fresh
+ *   dedicated 32-byte random secret and explicitly place that legacy string into
+ *   `BATTLE_VOTE_SECRET_PREVIOUS` for verification-only acceptance during the
+ *   transition window, then remove `BATTLE_VOTE_SECRET_PREVIOUS`.
+ */
 function configuredSecret(): string | null {
   const explicit = (process.env.BATTLE_VOTE_SECRET || '').trim();
-  if (explicit.length >= 32) return explicit;
-  const encryption = (process.env.TOKEN_ENCRYPTION_KEY || '').trim();
-  if (encryption.length >= 16) return `token-encryption:${encryption}`;
-  const service = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
-  if (service.length >= 16) return `supabase-service:${service}`;
-  return null;
+  return explicit.length >= 32 ? explicit : null;
 }
 
-function previousSecret(): string | null {
+function previousSecret(current: string | null): string | null {
   const previous = (process.env.BATTLE_VOTE_SECRET_PREVIOUS || '').trim();
-  return previous.length >= 32 ? previous : null;
+  if (previous.length < 32) return null;
+  if (current) {
+    const prevBuf = Buffer.from(previous, 'utf8');
+    const currBuf = Buffer.from(current, 'utf8');
+    if (prevBuf.length === currBuf.length && timingSafeEqual(prevBuf, currBuf)) {
+      return null;
+    }
+  }
+  return previous;
 }
 
 function verificationSecrets(): string[] {
   const current = configuredSecret();
-  const previous = previousSecret();
-  return [current, previous].filter(
-    (value, index, values): value is string => Boolean(value) && values.indexOf(value) === index
-  );
+  if (!current) return [];
+  const previous = previousSecret(current);
+  return previous ? [current, previous] : [current];
 }
 
 export function isBattleReceiptConfigured(): boolean {
@@ -37,7 +51,9 @@ export function isBattleReceiptConfigured(): boolean {
 
 /** Presence only; exposed in admin diagnostics to make safe rotation observable. */
 export function isBattleReceiptPreviousSecretConfigured(): boolean {
-  return previousSecret() !== null;
+  const current = configuredSecret();
+  if (!current) return false;
+  return previousSecret(current) !== null;
 }
 
 function signature(payload: string, secret: string): string {

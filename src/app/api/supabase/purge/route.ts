@@ -230,7 +230,7 @@ export async function POST(req: NextRequest) {
       });
     } catch {
       return reply(
-        { ok: false, error: 'purge-not-configured', hint: 'اضبط PURGE_TOKEN_SECRET أو TOKEN_ENCRYPTION_KEY.' },
+        { ok: false, error: 'purge-not-configured', hint: 'اضبط PURGE_TOKEN_SECRET.' },
         503
       );
     }

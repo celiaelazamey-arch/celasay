@@ -5,13 +5,19 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
  * وبصمة مجموعة الأهداف وبمهلة قصيرة وبمعرّف فريد أحادي الاستخدام.
  *
  * القرارات:
- * 1. **موقّع بـHMAC**، والسرّ من بيئة الخادم (`PURGE_TOKEN_SECRET`، أو مشتق
- *    من `TOKEN_ENCRYPTION_KEY` عند غيابه). لا سرّ ⟵ لا حذف (fail closed).
- * 2. **مقيَّد بالمستخدم** (`sub`) وبالمعاينة (`previewHash`) وبمهلة (`exp`)
+ * 1. **فصل صارم لأغراض المفاتيح**: يُوقَّع الرمز بـHMAC-SHA256 باستخدام سرّ
+ *    مستقل مخصّص (`PURGE_TOKEN_SECRET` بطول ≥ 32 حرفًا)، ولا يشتق أبدًا من
+ *    `TOKEN_ENCRYPTION_KEY` أو `TOKEN_ENCRYPTION_KEY_PREVIOUS`. لا سرّ ⟵ لا حذف
+ *    (fail closed).
+ * 2. **انتقال/تدوير آمن للتحقق فقط**: يقبل `verifyPurgeToken` مؤقتًا مفتاحًا
+ *    سابقًا مستقلًا (`PURGE_TOKEN_SECRET_PREVIOUS` بطول ≥ 32 حرفًا) للتحقق من
+ *    الرموز الصادرة خلال نافذة الـ65 ثانية السابقة دون إصدار أي توقيع جديد به،
+ *    ثم يُحذف بعد انقضاء مهلة الرمز القصيرة.
+ * 3. **مقيَّد بالمستخدم** (`sub`) وبالمعاينة (`previewHash`) وبمهلة (`exp`)
  *    وبمعرّف فريد (`jti`). تغيير أي هدف بعد المعاينة يبطل الموافقة.
- * 3. **الاستهلاك خارج هذا الملف**: المسار يربط user+jti+previewHash ثم يستهلك
+ * 4. **الاستهلاك خارج هذا الملف**: المسار يربط user+jti+previewHash ثم يستهلك
  *    المفتاح ذرّيًا عبر `purgeControl.ts` قبل أي حذف.
- * 4. **نمط الفشل صريح**: `missing-secret` ليست `invalid-token`، لأن الأول عطل
+ * 5. **نمط الفشل صريح**: `missing-secret` ليست `invalid-token`، لأن الأول عطل
  *    تشغيلي والثاني قيمة غير موثوقة.
  */
 
@@ -38,12 +44,38 @@ export type VerifyResult =
   | { ok: true; payload: PurgeTokenPayload }
   | { ok: false; reason: PurgeTokenFailure };
 
-function secret(): string {
+function activeSecret(): string {
   const explicit = (process.env.PURGE_TOKEN_SECRET || '').trim();
-  if (explicit.length >= 32) return explicit;
-  const fallback = (process.env.TOKEN_ENCRYPTION_KEY || '').trim();
-  if (fallback.length >= 32) return `purge:${fallback}`;
-  return '';
+  return explicit.length >= 32 ? explicit : '';
+}
+
+function previousSecret(active: string): string {
+  if (!active) return '';
+  const previous = (process.env.PURGE_TOKEN_SECRET_PREVIOUS || '').trim();
+  if (previous.length < 32) return '';
+  const prevBuf = Buffer.from(previous, 'utf8');
+  const activeBuf = Buffer.from(active, 'utf8');
+  if (prevBuf.length === activeBuf.length && timingSafeEqual(prevBuf, activeBuf)) {
+    return '';
+  }
+  return previous;
+}
+
+function verificationSecrets(): string[] {
+  const active = activeSecret();
+  if (!active) return [];
+  const previous = previousSecret(active);
+  return previous ? [active, previous] : [active];
+}
+
+export function isPurgeTokenConfigured(): boolean {
+  return activeSecret().length > 0;
+}
+
+export function isPurgeTokenPreviousSecretConfigured(): boolean {
+  const active = activeSecret();
+  if (!active) return false;
+  return previousSecret(active).length > 0;
 }
 
 function b64url(input: Buffer | string): string {
@@ -66,7 +98,7 @@ export async function signPurgeToken(
   previewHash: string,
   ttlMs = PURGE_TOKEN_TTL_MS
 ): Promise<string> {
-  const key = secret();
+  const key = activeSecret();
   if (!key) throw new Error('purge-token-secret-missing');
   if (!SHA256_PATTERN.test(previewHash)) throw new Error('purge-preview-hash-invalid');
   const payload: PurgeTokenPayload = {
@@ -84,12 +116,13 @@ export async function verifyPurgeToken(
   expectedUserId: string,
   now = Date.now()
 ): Promise<VerifyResult> {
-  const key = secret();
-  if (!key) return { ok: false, reason: 'missing-secret' };
+  const keys = verificationSecrets();
+  if (keys.length === 0) return { ok: false, reason: 'missing-secret' };
 
   const [body, signature, ...rest] = token.split('.');
   if (!body || !signature || rest.length > 0) return { ok: false, reason: 'invalid-token' };
-  if (!safeEqual(signature, sign(body, key))) return { ok: false, reason: 'invalid-token' };
+  const matchesAny = keys.map((key) => safeEqual(signature, sign(body, key))).some(Boolean);
+  if (!matchesAny) return { ok: false, reason: 'invalid-token' };
 
   let payload: PurgeTokenPayload;
   try {

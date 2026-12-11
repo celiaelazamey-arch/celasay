@@ -2,12 +2,13 @@ import { randomBytes } from 'node:crypto';
 import { observeConnectorOperation } from '@/lib/connectorMetrics';
 import { DEFAULT_SUPABASE_URL } from '@/lib/supabaseConfig';
 import {
-  decryptSecret,
+  decryptSecretWithMetadata,
   isTokenEncryptionConfigured,
 } from '@/lib/tokenEncryption';
 import {
   deleteConnectorRecord,
   getConnectorRecord,
+  rotateConnectorRecordSnapshot,
   upsertConnectorRecord,
   type StoredConnectorRecord,
 } from '@/lib/userConnectorsStore';
@@ -224,16 +225,53 @@ export function deleteNotionConnectorRecord(userId: string): Promise<boolean> {
 export async function resolveValidNotionAccessToken(userId: string): Promise<string | null> {
   const record = await getNotionConnectorRecord(userId);
   if (!record?.encrypted_access_token) return null;
-  const accessToken = decryptSecret(record.encrypted_access_token);
+
+  const rotateSnapshotIfNeeded = async (needsRotation: boolean): Promise<void> => {
+    if (!needsRotation) return;
+    const cfg = getNotionConfig();
+    if (cfg.serviceKey) {
+      await rotateConnectorRecordSnapshot(
+        { supabaseUrl: cfg.supabaseUrl, serviceKey: cfg.serviceKey },
+        record
+      ).catch(() => {});
+    }
+  };
+
+  let accessToken: string | null = null;
+  let accessNeedsRotation = false;
+  try {
+    const opened = decryptSecretWithMetadata(record.encrypted_access_token);
+    accessToken = opened.plaintext;
+    accessNeedsRotation = opened.needsReencryption;
+  } catch {
+    // Fall through to refresh-token recovery when available.
+  }
+
   const expiringSoon =
     !record.access_token_expires_at ||
     Date.parse(record.access_token_expires_at) - Date.now() < 60_000;
-  if (!expiringSoon) return accessToken;
+  if (accessToken !== null && !expiringSoon) {
+    await rotateSnapshotIfNeeded(accessNeedsRotation);
+    return accessToken;
+  }
 
-  const refreshToken = record.encrypted_refresh_token
-    ? decryptSecret(record.encrypted_refresh_token)
-    : '';
-  if (!refreshToken) return accessToken;
+  let refreshToken = '';
+  let refreshNeedsRotation = false;
+  if (record.encrypted_refresh_token) {
+    try {
+      const openedRefresh = decryptSecretWithMetadata(record.encrypted_refresh_token);
+      refreshToken = openedRefresh.plaintext;
+      refreshNeedsRotation = openedRefresh.needsReencryption;
+    } catch {
+      refreshToken = '';
+    }
+  }
+  if (!refreshToken) {
+    if (accessToken !== null) {
+      await rotateSnapshotIfNeeded(accessNeedsRotation || refreshNeedsRotation);
+    }
+    return accessToken;
+  }
   try {
     const tokens = await refreshNotionToken(refreshToken);
     await upsertNotionConnectorRecord({

@@ -14,7 +14,7 @@
 
 | الحالة | العدد | التفصيل |
 |---|---|---|
-| متغيّرات يقرأها كود الإنتاج (`src/`) | **36** | كلها موثّقة أدناه |
+| متغيّرات يقرأها كود الإنتاج (`src/`) | **47** | كلها موثّقة أدناه |
 | مذكورة في قائمة أسرار GitHub الحالية | 12 | منها **2 غير مستخدمين إطلاقًا** (يُحذفان) |
 | مذكورة في لوحة Vercel (نطاق Production) | 6 | نطاق Preview غير مُهيَّأ |
 | جرد آلي من Vercel عبر الموصّل | **تعذّر** | الموصّل لا يرى المشروع: `404 Project not found` وقائمة مشاريع فارغة — يحتاج إعادة ربط بصلاحية الفريق |
@@ -37,12 +37,14 @@
 
 | المتغيّر | إلزامي؟ | أين | ماذا يتعطّل بغيابه | الدليل |
 |---|---|---|---|---|
-| `TOKEN_ENCRYPTION_KEY` | **إلزامي** (≥16 حرفًا) | Vercel — Production + Preview | تشفير رموز الموصّلات AES-256-GCM (`v1:iv:tag:ct`) يُرفض، وتوقيع Battle يفقد مفتاحه | `src/lib/battleReceipt.ts` |
-| `BATTLE_VOTE_SECRET` | موصى به | Vercel — Production | توقيع أصوات Battle يُعطَّل ويُعلن `/api/health` أن `battleLeaderboardSigningConfigured=false` | `src/lib/battleReceipt.ts` |
-| `BATTLE_VOTE_SECRET_PREVIOUS` | اختياري | Vercel — Production | تدوير المفتاح بلا قطع الخدمة (يُحذف بعد انتهاء صلاحية القديم) | `src/lib/battleReceipt.ts` |
+| `TOKEN_ENCRYPTION_KEY` | **إلزامي** (≥16 حرفًا، ويُوصى بـ32 بايت عشوائيًا `openssl rand -hex 32`) | Vercel — Production + Preview | تشفير رموز الموصّلات AES-256-GCM (`v1:iv:tag:ct`) يُرفض (مفصول تمامًا عن تواقيع HMAC) | `src/lib/tokenEncryption.ts` |
+| `TOKEN_ENCRYPTION_KEY_PREVIOUS` | اختياري (فكّ تشفير فقط أثناء التدوير) | Vercel — Production + Preview | غيابه يمنع فكّ الرموز القديمة بعد تدوير `TOKEN_ENCRYPTION_KEY` قبل إعادة تشفيرها؛ لا يُشفَّر به أي رمز جديد ولا يُستخدم لأي توقيع HMAC، ويُحذف فقط بعد التحقق من اكتمال مسح جميع السجلات | `src/lib/tokenEncryption.ts` · `src/lib/userConnectorsStore.ts` |
+| `BATTLE_VOTE_SECRET` | موصى به (≥32 حرفًا، مستقل للتوقيع فقط) | Vercel — Production | توقيع أصوات Battle يُعطَّل ويُعلن `/api/health` أن `battleLeaderboardSigningConfigured=false` (بلا اشتقاق احتياطي من مفاتيح التشفير) | `src/lib/battleReceipt.ts` |
+| `BATTLE_VOTE_SECRET_PREVIOUS` | اختياري (≥32 حرفًا، للتحقق فقط أثناء التدوير/الانتقال) | Vercel — Production | تدوير سرّ Battle أو التحقق المؤقت من التواقيع التاريخية بلا قطع الخدمة ولا إصدار تواقيع جديدة به (يُحذف بعد انتهاء نافذة الانتقال) | `src/lib/battleReceipt.ts` |
 | `SENTINEL_SECRET` | موصى به | GitHub Actions secret + Vercel Production | تصريف الطابور `POST /api/agent/queue/drain` و`GET /api/health/subsystems` يبقيان no-op صادقًا | `src/app/api/agent/queue/drain/route.ts` |
 | `CRON_SECRET` | بديل مكافئ لـ`SENTINEL_SECRET` | Vercel Production | نفس الأثر — الكود يقبل أحدهما | `src/app/api/agent/queue/drain/route.ts` |
-| `PURGE_TOKEN_SECRET` | اختياري | Vercel Production | رمز تأكيد الحذف يُشتق من مفتاح آخر بدلًا منه (لا يفشل) | `src/lib/purgeToken.ts` |
+| `PURGE_TOKEN_SECRET` | موصى به (≥32 حرفًا، إلزامي عند تفعيل الحذف) | Vercel Production | يفشل مسار الحذف مغلقًا (`503 purge-not-configured`) بلا أي اشتقاق من مفاتيح التشفير | `src/lib/purgeToken.ts` |
+| `PURGE_TOKEN_SECRET_PREVIOUS` | اختياري (≥32 حرفًا، للتحقق فقط أثناء التدوير) | Vercel Production | التحقق المؤقت من رموز تأكيد الحذف الصادرة خلال نافذة الـ65 ثانية السابقة دون إصدار تواقيع جديدة به (يُحذف بعد انقضاء النافذة) | `src/lib/purgeToken.ts` |
 | `PREVIEW_FRAME_ANCESTORS` | اختياري | بيئة التشغيل (لا Vercel) | بلا قيمته تبقى الصفحة غير قابلة للتأطير (`SAMEORIGIN` + `frame-ancestors 'self'`) — يُفعَّل للمعاينة فقط: `https://*.e2b.app` | `src/proxy.ts` · `docs/PREVIEW-FRAME-ANCESTORS.md` |
 
 ## 2) قاعدة البيانات والهوية (Supabase)
