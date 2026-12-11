@@ -573,7 +573,7 @@ export async function POST(req: NextRequest) {
       if (battle && battle !== 'needs-second-model') {
         return withCookies(NextResponse.json(rehydratePayload(battle, piiVault)));
       }
-      const builtin = runBuiltinAgent(prompt, lang, mode, modelId, enabledConnectors);
+      const builtin = runBuiltinAgent(prompt, lang, mode, modelId, enabledConnectors, currentFiles);
       const fallbackReason =
         battle === 'needs-second-model'
           ? lang === 'ar'
@@ -634,7 +634,7 @@ export async function POST(req: NextRequest) {
                   streamErrCode === 'invalid-custom-base-url' ||
                   Date.now() - streamStartedAt >= STREAM_FALLBACK_BUDGET_MS;
                 if (skipBufferedRetry) {
-                  const builtin = runBuiltinAgent(prompt, lang, mode, modelId, enabledConnectors);
+                  const builtin = runBuiltinAgent(prompt, lang, mode, modelId, enabledConnectors, currentFiles);
                   finishWith({ ...builtin, fallbackReason: streamErrCode });
                   return;
                 }
@@ -683,13 +683,13 @@ export async function POST(req: NextRequest) {
             } catch (err) {
               if (signal.aborted) return;
               const reason = sanitizeFallbackReason(err);
-              const builtin = runBuiltinAgent(prompt, lang, mode, modelId, enabledConnectors);
+              const builtin = runBuiltinAgent(prompt, lang, mode, modelId, enabledConnectors, currentFiles);
               finishWith({ ...builtin, fallbackReason: reason });
               return;
             }
           }
 
-          const builtin = runBuiltinAgent(prompt, lang, mode, modelId, enabledConnectors);
+          const builtin = runBuiltinAgent(prompt, lang, mode, modelId, enabledConnectors, currentFiles);
           const words = builtin.content.split(/(\s+)/);
           let buf = '';
           for (let i = 0; i < words.length; i++) {
@@ -830,7 +830,7 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    const result = runBuiltinAgent(prompt, lang, mode, modelId, enabledConnectors);
+    const result = runBuiltinAgent(prompt, lang, mode, modelId, enabledConnectors, currentFiles);
     return withCookies(NextResponse.json(rehydratePayload({ ...result, fallbackReason }, piiVault)));
   } catch (error) {
     console.error('Agent route error:', sanitizeFallbackReason(error));
