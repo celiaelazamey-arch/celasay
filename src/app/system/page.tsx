@@ -86,7 +86,7 @@ const CARD =
 const PILL_OK =
   'text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 font-semibold';
 const PILL_BAD =
-  'text-[10px] px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-500 font-semibold';
+  'text-[10px] px-2 py-0.5 rounded-full bg-brand-red-500/15 text-brand-red-500 font-semibold';
 const MUTED = 'text-[11px] text-zinc-500 dark:text-zinc-400';
 
 export default function SystemPage() {
@@ -108,7 +108,7 @@ export default function SystemPage() {
     >
       <div className="max-w-4xl mx-auto space-y-8">
         <header className="space-y-3">
-          <Link href="/" className="text-xs text-indigo-500 hover:underline">
+          <Link href="/" className="text-xs text-brand-red-500 hover:underline">
             ← العودة إلى الواجهة
           </Link>
           <h1 className="text-2xl md:text-3xl font-black tracking-tight">
@@ -122,7 +122,7 @@ export default function SystemPage() {
 
         <section className={CARD}>
           <div className="flex items-center gap-2 flex-wrap">
-            <FlaskConical className="w-4 h-4 text-indigo-500" />
+            <FlaskConical className="w-4 h-4 text-brand-red-500" />
             <h2 className="text-sm font-bold">CVAB — معيار الوكلاء المُتحقَّق</h2>
             {cvab.error ? (
               <span className={PILL_BAD}>ملف الدليل غائب</span>

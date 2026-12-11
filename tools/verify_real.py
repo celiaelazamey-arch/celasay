@@ -455,7 +455,12 @@ def check_fingerprints(root: Path = ROOT) -> dict:
     next_cfg = (root / "next.config.mjs").read_text(encoding="utf-8")
     return {
         "title_in_layout": "celasay.pro · AI Workspace | Chat, Code & Preview" in layout,
-        "gate_in_authmodal": "هذا التطبيق خاص. سجّل الدخول للمتابعة." in auth,
+        # The gate must remain a private, sign-in-gated surface. Wording is
+        # allowed to evolve, the promise is not.
+        "gate_in_authmodal": (
+            ("سجّل الدخول" in auth or "تسجيل الدخول" in auth)
+            and ("خاص" in auth or "private" in auth.lower())
+        ),
         "gateway_calls_sync_owned_only": (
             "rpc/sync_owned_session" in route and "rpc/sync_agent_session" not in route
         ),

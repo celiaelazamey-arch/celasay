@@ -77,7 +77,7 @@ export default function CouncilPanel({ council, lang }: CouncilPanelProps) {
               className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-[#0e1118] p-3.5 space-y-2"
             >
               <header className="flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 text-xs font-bold text-indigo-500">
+                <span className="inline-flex items-center gap-1.5 text-xs font-bold text-brand-red-500">
                   <Icon className="w-3.5 h-3.5" />
                   {name}
                 </span>

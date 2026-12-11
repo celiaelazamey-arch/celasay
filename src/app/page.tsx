@@ -353,18 +353,6 @@ export default function ArenaAgentApp() {
   }, [lang, darkMode]);
 
   useEffect(() => {
-    const shell = document.querySelector<HTMLElement>('.celasay-app');
-    if (!shell) return;
-    const trackPointer = (event: PointerEvent) => {
-      const bounds = shell.getBoundingClientRect();
-      shell.style.setProperty('--pointer-x', `${((event.clientX - bounds.left) / bounds.width) * 100}%`);
-      shell.style.setProperty('--pointer-y', `${((event.clientY - bounds.top) / bounds.height) * 100}%`);
-    };
-    shell.addEventListener('pointermove', trackPointer, { passive: true });
-    return () => shell.removeEventListener('pointermove', trackPointer);
-  }, [authUser, hydrated]);
-
-  useEffect(() => {
     const onShortcut = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault();
@@ -1201,7 +1189,7 @@ export default function ArenaAgentApp() {
         aria-busy="true"
         className="h-dvh w-screen flex items-center justify-center bg-zinc-50 dark:bg-[#0c0e13]"
       >
-        <Loader2 className="w-6 h-6 animate-spin text-indigo-500" />
+        <Loader2 className="w-6 h-6 animate-spin text-zinc-500" />
       </div>
     );
   }
@@ -1342,7 +1330,7 @@ export default function ArenaAgentApp() {
                 <button
                   type="button"
                   onClick={() => setMobileView('chat')}
-                  className={`flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg font-semibold transition ${mobileView === 'chat' ? 'bg-white dark:bg-zinc-950 text-indigo-600 dark:text-indigo-400 shadow-sm' : 'text-zinc-500'}`}
+                  className={`flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg font-semibold transition ${mobileView === 'chat' ? 'bg-white dark:bg-zinc-950 text-brand-red-600 dark:text-brand-red-400 shadow-sm' : 'text-zinc-500'}`}
                 >
                   <MessageSquare className="w-3.5 h-3.5" />
                   <span>{lang === 'ar' ? 'المحادثة' : 'Chat'}</span>
@@ -1350,7 +1338,7 @@ export default function ArenaAgentApp() {
                 <button
                   type="button"
                   onClick={() => setMobileView('studio')}
-                  className={`flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg font-semibold transition ${mobileView === 'studio' ? 'bg-white dark:bg-zinc-950 text-indigo-600 dark:text-indigo-400 shadow-sm' : 'text-zinc-500'}`}
+                  className={`flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg font-semibold transition ${mobileView === 'studio' ? 'bg-white dark:bg-zinc-950 text-brand-red-600 dark:text-brand-red-400 shadow-sm' : 'text-zinc-500'}`}
                 >
                   <Eye className="w-3.5 h-3.5" />
                   <span>{lang === 'ar' ? 'المعاينة والملفات' : 'Studio'}</span>
@@ -1486,10 +1474,10 @@ export default function ArenaAgentApp() {
       )}
 
       {commandOpen && (
-        <div className="fixed inset-0 z-[70] flex items-start justify-center bg-black/65 backdrop-blur-md px-4 pt-[12vh]" onMouseDown={(event) => { if (event.target === event.currentTarget) setCommandOpen(false); }}>
-          <section role="dialog" aria-modal="true" aria-label={lang === 'ar' ? 'لوحة الأوامر' : 'Command palette'} className="celasay-command w-full max-w-xl overflow-hidden rounded-2xl border border-white/10 shadow-2xl">
+        <div className="fixed inset-0 z-[70] flex items-start justify-center bg-black/75 px-4 pt-[12vh]" onMouseDown={(event) => { if (event.target === event.currentTarget) setCommandOpen(false); }}>
+          <section role="dialog" aria-modal="true" aria-label={lang === 'ar' ? 'لوحة الأوامر' : 'Command palette'} className="celasay-command w-full max-w-xl overflow-hidden rounded-lg border border-white/10 shadow-2xl">
             <div className="flex items-center gap-3 border-b border-white/10 px-4 py-4">
-              <Search className="h-4 w-4 text-rose-300" />
+              <Search className="h-4 w-4 text-brand-red-300" />
               <input autoFocus value={commandQuery} onChange={(event) => setCommandQuery(event.target.value)} placeholder={lang === 'ar' ? 'ابحث عن أمر أو مساحة عمل…' : 'Search commands and workspace…'} className="min-w-0 flex-1 bg-transparent text-sm text-white outline-none placeholder:text-zinc-500" />
               <button type="button" onClick={() => setCommandOpen(false)} aria-label={lang === 'ar' ? 'إغلاق' : 'Close'} className="rounded-lg p-1.5 text-zinc-400 hover:bg-white/10"><X className="h-4 w-4" /></button>
             </div>
@@ -1503,7 +1491,7 @@ export default function ArenaAgentApp() {
                     onClick={() => { item.run(); setCommandOpen(false); }}
                     className="group flex w-full items-center gap-3 rounded-xl px-3 py-3 text-start text-sm text-zinc-200 transition hover:bg-white/[.07] hover:text-white"
                   >
-                    <span className="grid h-9 w-9 place-items-center rounded-lg border border-white/10 bg-white/[.03] text-rose-300 group-hover:border-rose-400/30">
+                    <span className="grid h-9 w-9 place-items-center rounded-lg border border-white/10 bg-white/[.03] text-brand-red-300 group-hover:border-brand-red-500/30">
                       <Icon className="h-4 w-4" />
                     </span>
                     <span className="flex-1">{item.label}</span>

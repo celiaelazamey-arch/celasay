@@ -59,11 +59,11 @@ function SettingsDialog({
         aria-modal="true"
         aria-label={lang === 'ar' ? 'إعدادات محرك الذكاء الاصطناعي' : 'AI Provider Settings'}
         tabIndex={-1}
-        className="w-full max-w-lg max-h-[90dvh] overflow-y-auto rounded-3xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#12151e] text-zinc-900 dark:text-zinc-100 shadow-2xl focus:outline-none"
+        className="w-full max-w-lg max-h-[90dvh] overflow-y-auto rounded-lg border border-zinc-200 bg-white text-zinc-900 shadow-2xl focus:outline-none dark:border-brand-silver-800 dark:bg-[#111114] dark:text-zinc-100"
       >
         <div className="px-6 py-4 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <KeyRound className="w-5 h-5 text-indigo-500" />
+            <KeyRound className="w-5 h-5 text-brand-red-500" />
             <h2 className="text-base font-bold">
               {lang === 'ar' ? 'إعدادات محرك الذكاء الاصطناعي ومفاتيح API' : 'AI Provider & API Key Settings'}
             </h2>
@@ -101,7 +101,7 @@ function SettingsDialog({
               onChange={(e) =>
                 setDraft({ ...draft, provider: e.target.value as ApiSettings['provider'] })
               }
-              className="w-full px-3 py-2.5 rounded-xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 focus:outline-none focus:border-indigo-500"
+              className="w-full px-3 py-2.5 rounded-md bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 focus:outline-none focus:border-brand-red-500"
             >
               <option value="auto">
                 {lang === 'ar'
@@ -121,7 +121,7 @@ function SettingsDialog({
 
           {draft.provider !== 'builtin' && (
             <>
-              <div className="flex items-start gap-2 px-3 py-2.5 rounded-xl bg-amber-500/10 border border-amber-500/25 text-amber-600 dark:text-amber-400 leading-relaxed">
+              <div className="flex items-start gap-2 px-3 py-2.5 rounded-md bg-amber-500/10 border border-amber-500/25 text-amber-600 dark:text-amber-400 leading-relaxed">
                 <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" />
                 <span>
                   {lang === 'ar'
@@ -148,7 +148,7 @@ function SettingsDialog({
                   value={draft.apiKey}
                   onChange={(e) => setDraft({ ...draft, apiKey: e.target.value })}
                   placeholder="sk-..."
-                  className="w-full px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 font-mono focus:outline-none focus:border-indigo-500"
+                  className="w-full px-3 py-2 rounded-md bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 font-mono focus:outline-none focus:border-brand-red-500"
                 />
               </div>
 
@@ -164,7 +164,7 @@ function SettingsDialog({
                     value={draft.baseUrl}
                     onChange={(e) => setDraft({ ...draft, baseUrl: e.target.value })}
                     placeholder="https://openrouter.ai/api/v1"
-                    className="w-full px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 font-mono focus:outline-none focus:border-indigo-500"
+                    className="w-full px-3 py-2 rounded-md bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 font-mono focus:outline-none focus:border-brand-red-500"
                   />
                 </div>
               )}
@@ -180,7 +180,7 @@ function SettingsDialog({
                   value={draft.customModel}
                   onChange={(e) => setDraft({ ...draft, customModel: e.target.value })}
                   placeholder="gpt-6-luna / gemini-3.6-flash / anthropic/claude-sonnet-4-6"
-                  className="w-full px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 font-mono focus:outline-none focus:border-indigo-500"
+                  className="w-full px-3 py-2 rounded-md bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 font-mono focus:outline-none focus:border-brand-red-500"
                 />
               </div>
 
@@ -208,7 +208,7 @@ function SettingsDialog({
                       })
                     }
                     placeholder={lang === 'ar' ? 'افتراضي 0.4' : 'default 0.4'}
-                    className="w-full px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 font-mono focus:outline-none focus:border-indigo-500"
+                    className="w-full px-3 py-2 rounded-md bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 font-mono focus:outline-none focus:border-brand-red-500"
                   />
                 </div>
                 <div>
@@ -227,7 +227,7 @@ function SettingsDialog({
                       setDraft({ ...draft, topP: e.target.value === '' ? undefined : Number(e.target.value) })
                     }
                     placeholder={lang === 'ar' ? 'افتراضي المزوّد' : 'provider default'}
-                    className="w-full px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 font-mono focus:outline-none focus:border-indigo-500"
+                    className="w-full px-3 py-2 rounded-md bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 font-mono focus:outline-none focus:border-brand-red-500"
                   />
                 </div>
                 <div>
@@ -246,7 +246,7 @@ function SettingsDialog({
                       setDraft({ ...draft, seed: e.target.value === '' ? undefined : Number(e.target.value) })
                     }
                     placeholder={lang === 'ar' ? 'اتركه فارغاً لعشوائية المزوّد' : 'empty = provider default'}
-                    className="w-full px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 font-mono focus:outline-none focus:border-indigo-500"
+                    className="w-full px-3 py-2 rounded-md bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 font-mono focus:outline-none focus:border-brand-red-500"
                   />
                 </div>
               </div>
@@ -260,7 +260,7 @@ function SettingsDialog({
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-800 text-xs font-semibold"
+            className="px-4 py-2 rounded-md bg-zinc-100 dark:bg-zinc-800 text-xs font-semibold"
           >
             {lang === 'ar' ? 'إلغاء' : 'Cancel'}
           </button>
@@ -284,7 +284,7 @@ function SettingsDialog({
               });
               onClose();
             }}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md bg-brand-red-500 hover:bg-brand-red-400 text-white text-xs font-semibold"
           >
             <Check className="w-4 h-4" />
             <span>{lang === 'ar' ? 'حفظ الإعدادات' : 'Save Settings'}</span>

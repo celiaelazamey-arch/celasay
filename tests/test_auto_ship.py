@@ -25,9 +25,17 @@ class AutoShipScannerTests(unittest.TestCase):
         self.assertIn("environment file", findings[0])
 
     def test_secret_marker_is_blocked(self) -> None:
-        candidate = ("ghp" + "_" + "exampletoken").encode()
+        candidate = ("ghp" + "_" + "a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8").encode()
         findings = self.scan("src/sample.ts", candidate)
         self.assertIn("credential marker", findings[0])
+
+    def test_placeholder_and_words_containing_sk_are_not_blocked(self) -> None:
+        self.assertEqual(self.scan("src/sample.tsx", b'placeholder="sk-..."'), [])
+        self.assertEqual(self.scan("package-lock.json", b"queue-microtask-1.2.3.tgz"), [])
+
+    def test_openai_shaped_key_is_blocked(self) -> None:
+        candidate = ("sk" + "-" + "a1B2c3D4e5F6g7H8i9J0").encode()
+        self.assertIn("credential marker", self.scan("src/sample.ts", candidate)[0])
 
     def test_blob_url_requires_lifecycle_isolation(self) -> None:
         uri = ("bl" + "ob" + ":https://example.test/id").encode()

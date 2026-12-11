@@ -493,7 +493,7 @@ export default function ConnectorsModal({
       };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-sm p-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
       <div
         ref={dialogRef}
         role="dialog"
@@ -502,15 +502,15 @@ export default function ConnectorsModal({
           lang === 'ar' ? 'مركز التكامل السحابي' : 'Cloud Integration Center'
         }
         tabIndex={-1}
-        className="w-full max-w-4xl max-h-[90vh] flex flex-col rounded-3xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#12151e] text-zinc-900 dark:text-zinc-100 shadow-2xl overflow-hidden focus:outline-none"
+        className="w-full max-w-4xl max-h-[90vh] flex flex-col rounded-lg border border-zinc-200 bg-white text-zinc-900 shadow-2xl overflow-hidden focus:outline-none dark:border-brand-silver-800 dark:bg-[#111114] dark:text-zinc-100"
       >
-        <div className="px-6 py-4 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between">
+        <div className="px-6 py-4 border-b border-zinc-200 dark:border-brand-silver-800 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-emerald-500/15 text-emerald-500 flex items-center justify-center">
+            <div className="w-9 h-9 rounded bg-brand-red-500/10 text-brand-red-500 flex items-center justify-center">
               <Blocks className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="text-base font-bold">
+              <h2 className="text-base font-semibold">
                 {lang === 'ar' ? 'مركز التكامل السحابي الموحّد' : 'Unified Cloud Integration Center'}
               </h2>
               <p className="text-xs text-zinc-500 dark:text-zinc-400">
@@ -524,7 +524,7 @@ export default function ConnectorsModal({
           <button
             onClick={onClose}
             aria-label={lang === 'ar' ? 'إغلاق' : 'Close'}
-            className="p-2 rounded-xl hover:bg-zinc-100 dark:hover:bg-zinc-800 transition"
+            className="p-2 rounded-md hover:bg-zinc-100 dark:hover:bg-white/[.06] transition"
           >
             <X className="w-4 h-4" />
           </button>
@@ -536,7 +536,7 @@ export default function ConnectorsModal({
           {(() => {
             const vercelStatus = resolveVercelStatus(vercelData, lang);
             return (
-          <div className="rounded-2xl border border-indigo-500/35 bg-gradient-to-r from-indigo-500/10 via-zinc-900/5 to-emerald-500/10 p-4 flex flex-wrap items-center justify-between gap-4">
+          <div className="rounded border border-brand-red-500/35 bg-brand-red-500/[.06] p-4 flex flex-wrap items-center justify-between gap-4">
             <div className="space-y-1">
               <div
                 className={`flex flex-wrap items-center gap-2 text-xs font-bold ${
@@ -546,7 +546,7 @@ export default function ConnectorsModal({
                 <GitBranch className="w-3.5 h-3.5" />
                 <span>{vercelStatus.label}</span>
                 {vercelStatus.isLive && (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-indigo-500/15 text-indigo-400 text-[10px]">
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-brand-red-500/12 text-brand-red-400 text-[10px]">
                     <Gauge className="w-3 h-3" />
                     Speed Insights Enabled
                   </span>
@@ -565,7 +565,7 @@ export default function ConnectorsModal({
                       {ghData?.fullName || DEFAULT_REPO}
                     </span>{' '}
                     <span className="text-zinc-400">·</span>{' '}
-                    <span className="font-mono text-indigo-400">
+                    <span className="font-mono text-brand-red-400">
                       branch: {ghData?.defaultBranch || 'main'}
                     </span>
                   </>
@@ -589,7 +589,7 @@ export default function ConnectorsModal({
                   href={vercelStatus.url}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition shadow-sm"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-brand-red-500 hover:bg-brand-red-400 text-white text-xs font-semibold transition shadow-sm"
                 >
                   <Rocket className="w-3.5 h-3.5" />
                   <span>{lang === 'ar' ? 'فتح الموقع الحي' : 'Open Live App'}</span>
@@ -601,7 +601,7 @@ export default function ConnectorsModal({
                 type="button"
                 onClick={refreshVercelStatus}
                 disabled={vercelBusy}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-zinc-300 dark:border-zinc-700 bg-white/70 dark:bg-zinc-900/70 hover:bg-zinc-100 dark:hover:bg-zinc-800 disabled:opacity-60 text-xs font-semibold transition"
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-md border border-zinc-300 dark:border-zinc-700 bg-white/70 dark:bg-zinc-900/70 hover:bg-zinc-100 dark:hover:bg-zinc-800 disabled:opacity-60 text-xs font-semibold transition"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${vercelBusy ? 'animate-spin' : ''}`} />
                 <span>{lang === 'ar' ? 'إعادة فحص Vercel' : 'Re-check Vercel'}</span>
@@ -611,7 +611,7 @@ export default function ConnectorsModal({
                 href={VERCEL_DOMAINS_SETTINGS_URL}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-zinc-900 dark:bg-zinc-800 hover:bg-zinc-700 text-white text-xs font-semibold transition"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-zinc-900 dark:bg-zinc-800 hover:bg-zinc-700 text-white text-xs font-semibold transition"
               >
                 <Globe className="w-3.5 h-3.5" />
                 <span>{lang === 'ar' ? 'إدارة النطاق (Domains)' : 'Custom Domains'}</span>
@@ -622,7 +622,7 @@ export default function ConnectorsModal({
           })()}
 
           {/* 2. Supabase PostgreSQL Cloud Persistence Card (honest status) */}
-          <div className={`rounded-2xl border ${supabaseStatus.border} ${supabaseStatus.bg} p-4 flex flex-wrap items-center justify-between gap-4`}>
+          <div className={`rounded border ${supabaseStatus.border} ${supabaseStatus.bg} p-4 flex flex-wrap items-center justify-between gap-4`}>
             <div className="space-y-1">
               <div className={`flex items-center gap-2 text-xs font-bold ${supabaseStatus.color}`}>
                 <Database className="w-3.5 h-3.5" />
@@ -654,7 +654,7 @@ export default function ConnectorsModal({
                 type="button"
                 onClick={handleSyncToSupabase}
                 disabled={syncingDb}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-60 text-white text-xs font-semibold transition"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-brand-red-500 hover:bg-brand-red-400 disabled:opacity-60 text-white text-xs font-semibold transition"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${syncingDb ? 'animate-spin' : ''}`} />
                 <span>
@@ -672,7 +672,7 @@ export default function ConnectorsModal({
                 href="https://supabase.com/dashboard/project/yqzhgogmtscoqejuxplv/editor"
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-zinc-900 dark:bg-zinc-800 hover:bg-zinc-700 text-white text-xs font-semibold transition"
+                className="inline-flex items-center gap-1 px-3 py-2 rounded-md bg-zinc-900 dark:bg-zinc-800 hover:bg-zinc-700 text-white text-xs font-semibold transition"
               >
                 <span>Table Editor</span>
                 <ExternalLink className="w-3 h-3" />
@@ -683,10 +683,10 @@ export default function ConnectorsModal({
           {connectorNotice && (
             <div
               role="status"
-              className={`rounded-2xl border px-4 py-3 text-xs flex items-center justify-between gap-3 ${
+              className={`rounded border px-4 py-3 text-xs flex items-center justify-between gap-3 ${
                 connectorNotice.kind === 'success'
                   ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-400'
-                  : 'border-red-500/40 bg-red-500/10 text-red-400'
+                  : 'border-brand-red-500/40 bg-brand-red-500/10 text-brand-red-400'
               }`}
             >
               <span>{connectorNotice.message}</span>
@@ -706,7 +706,7 @@ export default function ConnectorsModal({
 
           {/* 2b. Google Drive Incremental Consent Card (drive.file scope only) */}
           <div
-            className={`rounded-2xl border p-4 space-y-3 ${
+            className={`rounded border p-4 space-y-3 ${
               driveData?.connected
                 ? 'border-emerald-500/35 bg-emerald-500/[0.05]'
                 : 'border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-[#0f1219]'
@@ -758,7 +758,7 @@ export default function ConnectorsModal({
                       type="button"
                       onClick={handleSyncToDrive}
                       disabled={syncingDrive || !activeSession}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-white text-xs font-semibold transition"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-brand-red-500 hover:bg-brand-red-400 disabled:opacity-60 text-white text-xs font-semibold transition"
                     >
                       <UploadCloud className={`w-3.5 h-3.5 ${syncingDrive ? 'animate-pulse' : ''}`} />
                       <span>
@@ -770,7 +770,7 @@ export default function ConnectorsModal({
                         href={driveData.folderUrl}
                         target="_blank"
                         rel="noreferrer"
-                        className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-zinc-900 dark:bg-zinc-800 hover:bg-zinc-700 text-white text-xs font-semibold transition"
+                        className="inline-flex items-center gap-1 px-3 py-2 rounded-md bg-zinc-900 dark:bg-zinc-800 hover:bg-zinc-700 text-white text-xs font-semibold transition"
                       >
                         <span>Drive Folder</span>
                         <ExternalLink className="w-3 h-3" />
@@ -780,7 +780,7 @@ export default function ConnectorsModal({
                       type="button"
                       onClick={handleDisconnectDrive}
                       disabled={syncingDrive}
-                      className="inline-flex items-center gap-1 px-3 py-2 rounded-xl border border-red-500/40 text-red-400 hover:bg-red-500/10 text-xs font-semibold transition"
+                      className="inline-flex items-center gap-1 px-3 py-2 rounded-md border border-brand-red-500/40 text-brand-red-400 hover:bg-brand-red-500/10 text-xs font-semibold transition"
                     >
                       <Unlink className="w-3.5 h-3.5" />
                       <span>{lang === 'ar' ? 'فصل' : 'Disconnect'}</span>
@@ -790,7 +790,7 @@ export default function ConnectorsModal({
                   <button
                     type="button"
                     disabled
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 disabled:opacity-50 text-white text-xs font-semibold"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-brand-red-500 disabled:opacity-50 text-white text-xs font-semibold"
                   >
                     <HardDrive className="w-3.5 h-3.5" />
                     <span>
@@ -802,7 +802,7 @@ export default function ConnectorsModal({
                 ) : (
                   <a
                     href="/api/connectors/google-drive/connect"
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-brand-red-500 hover:bg-brand-red-400 text-white text-xs font-semibold transition"
                   >
                     <HardDrive className="w-3.5 h-3.5" />
                     <span>
@@ -838,7 +838,7 @@ export default function ConnectorsModal({
 
           {/* 2d. Notion Connector Card (unified contract: status/connect/disconnect) */}
           <div
-            className={`rounded-2xl border p-4 space-y-3 ${
+            className={`rounded border p-4 space-y-3 ${
               notionData?.connected
                 ? 'border-emerald-500/35 bg-emerald-500/[0.05]'
                 : 'border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-[#0f1219]'
@@ -881,7 +881,7 @@ export default function ConnectorsModal({
                     type="button"
                     onClick={handleDisconnectNotion}
                     disabled={notionBusy}
-                    className="inline-flex items-center gap-1 px-3 py-2 rounded-xl border border-red-500/40 text-red-400 hover:bg-red-500/10 text-xs font-semibold transition"
+                    className="inline-flex items-center gap-1 px-3 py-2 rounded-md border border-brand-red-500/40 text-brand-red-400 hover:bg-brand-red-500/10 text-xs font-semibold transition"
                   >
                     <Unlink className="w-3.5 h-3.5" />
                     <span>{lang === 'ar' ? 'فصل' : 'Disconnect'}</span>
@@ -890,7 +890,7 @@ export default function ConnectorsModal({
                   <button
                     type="button"
                     disabled
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-600 disabled:opacity-50 text-white text-xs font-semibold"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-brand-red-500 disabled:opacity-50 text-white text-xs font-semibold"
                   >
                     <FileText className="w-3.5 h-3.5" />
                     <span>{lang === 'ar' ? 'ربط Notion' : 'Connect Notion'}</span>
@@ -898,7 +898,7 @@ export default function ConnectorsModal({
                 ) : (
                   <a
                     href="/api/connectors/notion/connect"
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold transition"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-brand-red-500 hover:bg-brand-red-400 text-white text-xs font-semibold transition"
                   >
                     <FileText className="w-3.5 h-3.5" />
                     <span>{lang === 'ar' ? 'ربط Notion' : 'Connect Notion'}</span>
@@ -910,7 +910,7 @@ export default function ConnectorsModal({
 
           {/* 2d. GitHub Account Card (unified contract: status/connect/callback/disconnect) */}
           <div
-            className={`rounded-2xl border p-4 space-y-3 ${
+            className={`rounded border p-4 space-y-3 ${
               ghOauthData?.connected
                 ? 'border-emerald-500/35 bg-emerald-500/[0.05]'
                 : 'border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-[#0f1219]'
@@ -953,7 +953,7 @@ export default function ConnectorsModal({
                     type="button"
                     onClick={handleDisconnectGitHubOAuth}
                     disabled={ghOauthBusy}
-                    className="inline-flex items-center gap-1 px-3 py-2 rounded-xl border border-red-500/40 text-red-400 hover:bg-red-500/10 text-xs font-semibold transition"
+                    className="inline-flex items-center gap-1 px-3 py-2 rounded-md border border-brand-red-500/40 text-brand-red-400 hover:bg-brand-red-500/10 text-xs font-semibold transition"
                   >
                     <Unlink className="w-3.5 h-3.5" />
                     <span>{lang === 'ar' ? 'فصل' : 'Disconnect'}</span>
@@ -962,7 +962,7 @@ export default function ConnectorsModal({
                   <button
                     type="button"
                     disabled
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-zinc-900 dark:bg-zinc-800 disabled:opacity-50 text-white text-xs font-semibold"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-zinc-900 dark:bg-zinc-800 disabled:opacity-50 text-white text-xs font-semibold"
                   >
                     <GitBranch className="w-3.5 h-3.5" />
                     <span>{lang === 'ar' ? 'ربط حساب GitHub' : 'Connect GitHub account'}</span>
@@ -970,7 +970,7 @@ export default function ConnectorsModal({
                 ) : (
                   <a
                     href="/api/connectors/github/connect"
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-zinc-900 dark:bg-zinc-800 hover:bg-zinc-700 text-white text-xs font-semibold transition"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-zinc-900 dark:bg-zinc-800 hover:bg-zinc-700 text-white text-xs font-semibold transition"
                   >
                     <GitBranch className="w-3.5 h-3.5" />
                     <span>{lang === 'ar' ? 'ربط حساب GitHub' : 'Connect GitHub account'}</span>
@@ -982,7 +982,7 @@ export default function ConnectorsModal({
 
           {/* 2e. Linear Card (unified contract + PKCE + rotating refresh pair) */}
           <div
-            className={`rounded-2xl border p-4 space-y-3 ${
+            className={`rounded border p-4 space-y-3 ${
               linearData?.connected
                 ? 'border-emerald-500/35 bg-emerald-500/[0.05]'
                 : 'border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-[#0f1219]'
@@ -1025,7 +1025,7 @@ export default function ConnectorsModal({
                     type="button"
                     onClick={handleDisconnectLinear}
                     disabled={linearBusy}
-                    className="inline-flex items-center gap-1 px-3 py-2 rounded-xl border border-red-500/40 text-red-400 hover:bg-red-500/10 text-xs font-semibold transition"
+                    className="inline-flex items-center gap-1 px-3 py-2 rounded-md border border-brand-red-500/40 text-brand-red-400 hover:bg-brand-red-500/10 text-xs font-semibold transition"
                   >
                     <Unlink className="w-3.5 h-3.5" />
                     <span>{lang === 'ar' ? 'فصل' : 'Disconnect'}</span>
@@ -1034,7 +1034,7 @@ export default function ConnectorsModal({
                   <button
                     type="button"
                     disabled
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-zinc-900 dark:bg-zinc-800 disabled:opacity-50 text-white text-xs font-semibold"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-zinc-900 dark:bg-zinc-800 disabled:opacity-50 text-white text-xs font-semibold"
                   >
                     <Layers className="w-3.5 h-3.5" />
                     <span>{lang === 'ar' ? 'ربط Linear' : 'Connect Linear'}</span>
@@ -1042,7 +1042,7 @@ export default function ConnectorsModal({
                 ) : (
                   <a
                     href="/api/connectors/linear/connect"
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-zinc-900 dark:bg-zinc-800 hover:bg-zinc-700 text-white text-xs font-semibold transition"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-zinc-900 dark:bg-zinc-800 hover:bg-zinc-700 text-white text-xs font-semibold transition"
                   >
                     <Layers className="w-3.5 h-3.5" />
                     <span>{lang === 'ar' ? 'ربط Linear' : 'Connect Linear'}</span>
@@ -1051,7 +1051,7 @@ export default function ConnectorsModal({
               </div>
 
               {linearData?.connected ? (
-                <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 p-3 space-y-2">
+                <div className="rounded-md border border-zinc-200 dark:border-zinc-800 p-3 space-y-2">
                   <div className="flex items-center justify-between gap-2">
                     <div className="text-[11px] font-bold text-zinc-700 dark:text-zinc-200">
                       {lang === 'ar' ? 'مهامك المُسندة (قراءة فقط)' : 'Your assigned issues (read-only)'}
@@ -1104,7 +1104,7 @@ export default function ConnectorsModal({
 
           {/* 2f. Dropbox Card (unified contract + PKCE + offline refresh pair) */}
           <div
-            className={`rounded-2xl border p-4 space-y-3 ${
+            className={`rounded border p-4 space-y-3 ${
               dropboxData?.connected
                 ? 'border-emerald-500/35 bg-emerald-500/[0.05]'
                 : 'border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-[#0f1219]'
@@ -1148,7 +1148,7 @@ export default function ConnectorsModal({
                       type="button"
                       onClick={handleDisconnectDropbox}
                       disabled={dropboxBusy}
-                      className="inline-flex items-center gap-1 px-3 py-2 rounded-xl border border-red-500/40 text-red-400 hover:bg-red-500/10 text-xs font-semibold transition"
+                      className="inline-flex items-center gap-1 px-3 py-2 rounded-md border border-brand-red-500/40 text-brand-red-400 hover:bg-brand-red-500/10 text-xs font-semibold transition"
                     >
                       <Unlink className="w-3.5 h-3.5" />
                       <span>{lang === 'ar' ? 'فصل' : 'Disconnect'}</span>
@@ -1156,7 +1156,7 @@ export default function ConnectorsModal({
                     <button
                       type="button"
                       onClick={refreshDropboxAccount}
-                      className="inline-flex items-center gap-1 px-3 py-2 rounded-xl border border-zinc-300 dark:border-zinc-700 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-xs font-semibold transition"
+                      className="inline-flex items-center gap-1 px-3 py-2 rounded-md border border-zinc-300 dark:border-zinc-700 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-xs font-semibold transition"
                     >
                       <RefreshCw className="w-3.5 h-3.5" />
                       <span>{lang === 'ar' ? 'تحديث الهوية' : 'Refresh identity'}</span>
@@ -1166,7 +1166,7 @@ export default function ConnectorsModal({
                   <button
                     type="button"
                     disabled
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-zinc-900 dark:bg-zinc-800 disabled:opacity-50 text-white text-xs font-semibold"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-zinc-900 dark:bg-zinc-800 disabled:opacity-50 text-white text-xs font-semibold"
                   >
                     <Box className="w-3.5 h-3.5" />
                     <span>{lang === 'ar' ? 'ربط Dropbox' : 'Connect Dropbox'}</span>
@@ -1174,7 +1174,7 @@ export default function ConnectorsModal({
                 ) : (
                   <a
                     href="/api/connectors/dropbox/connect"
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-zinc-900 dark:bg-zinc-800 hover:bg-zinc-700 text-white text-xs font-semibold transition"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-zinc-900 dark:bg-zinc-800 hover:bg-zinc-700 text-white text-xs font-semibold transition"
                   >
                     <Box className="w-3.5 h-3.5" />
                     <span>{lang === 'ar' ? 'ربط Dropbox' : 'Connect Dropbox'}</span>
@@ -1222,9 +1222,9 @@ export default function ConnectorsModal({
                 onClick={() =>
                   setSelectedSlug(selectedSlug === app.slug ? null : app.slug)
                 }
-                className={`rounded-2xl border p-4 cursor-pointer transition flex flex-col justify-between ${
+                className={`rounded border p-4 cursor-pointer transition flex flex-col justify-between ${
                   selectedSlug === app.slug
-                    ? 'border-indigo-500 ring-1 ring-indigo-500/40 bg-indigo-500/[0.04] dark:bg-[#181d2b]'
+                    ? 'border-brand-red-500 ring-1 ring-brand-red-500/40 bg-brand-red-500/[0.04] dark:bg-[#181d2b]'
                     : app.enabled && liveConnected
                     ? 'border-emerald-500/40 bg-emerald-500/[0.03] dark:bg-[#161b26]'
                     : app.enabled
@@ -1236,7 +1236,7 @@ export default function ConnectorsModal({
                   <div className="flex items-center justify-between gap-2 mb-2.5">
                     <div className="flex items-center gap-2.5">
                       <span
-                        className="w-8 h-8 rounded-xl flex items-center justify-center text-xs font-extrabold text-zinc-950 shrink-0"
+                        className="w-8 h-8 rounded-md flex items-center justify-center text-xs font-extrabold text-zinc-950 shrink-0"
                         style={{ backgroundColor: app.badgeColor }}
                       >
                         {app.shortCode}
@@ -1314,7 +1314,7 @@ export default function ConnectorsModal({
                     target="_blank"
                     rel="noreferrer"
                     onClick={(e) => e.stopPropagation()}
-                    className="inline-flex items-center justify-between gap-1.5 px-2.5 py-1.5 rounded-xl bg-zinc-100 dark:bg-[#0e1118] hover:bg-indigo-500/15 border border-zinc-200 dark:border-zinc-800 text-[11px] font-medium text-indigo-500 dark:text-indigo-400 transition"
+                    className="inline-flex items-center justify-between gap-1.5 px-2.5 py-1.5 rounded-md bg-zinc-100 dark:bg-[#0e1118] hover:bg-brand-red-500/15 border border-zinc-200 dark:border-zinc-800 text-[11px] font-medium text-brand-red-600 dark:text-brand-red-400 transition"
                   >
                     <span className="truncate">
                       {app.liveResourceLabel || 'Open Resource'}
@@ -1327,8 +1327,8 @@ export default function ConnectorsModal({
           </div>
 
           {inspected && (
-            <div className="rounded-2xl border border-indigo-500/30 bg-indigo-500/5 p-4 space-y-2">
-              <div className="flex items-center gap-2 text-xs font-bold text-indigo-400">
+            <div className="rounded border border-brand-red-500/30 bg-brand-red-500/5 p-4 space-y-2">
+              <div className="flex items-center gap-2 text-xs font-bold text-brand-red-400">
                 <Wrench className="w-3.5 h-3.5" />
                 <span>
                   {lang === 'ar'
@@ -1340,9 +1340,9 @@ export default function ConnectorsModal({
                 {inspected.tools.map((tool) => (
                   <div
                     key={tool.name}
-                    className="px-3 py-2 rounded-xl bg-white dark:bg-[#0e1118] border border-zinc-200 dark:border-zinc-800 text-xs"
+                    className="px-3 py-2 rounded-md bg-white dark:bg-[#0e1118] border border-zinc-200 dark:border-zinc-800 text-xs"
                   >
-                    <code className="text-indigo-500 font-semibold">{tool.name}</code>
+                    <code className="text-brand-red-500 font-semibold">{tool.name}</code>
                     <div className="text-zinc-500 text-[11px] mt-0.5">
                       {tool.description}
                     </div>

@@ -44,13 +44,13 @@ function renderAtomicRowLines(row: DiffRow): { prefix: '-' | '+' | ' '; text: st
     return [{ prefix: ' ', text: row.newLine ?? row.oldLine ?? '', tone: 'text-zinc-400' }];
   }
   if (row.kind === 'removed') {
-    return [{ prefix: '-', text: row.oldLine ?? '', tone: 'bg-rose-500/15 text-rose-300' }];
+    return [{ prefix: '-', text: row.oldLine ?? '', tone: 'bg-brand-red-500/15 text-brand-red-300' }];
   }
   if (row.kind === 'added') {
     return [{ prefix: '+', text: row.newLine ?? '', tone: 'bg-emerald-500/15 text-emerald-300' }];
   }
   return [
-    { prefix: '-', text: row.oldLine ?? '', tone: 'bg-rose-500/15 text-rose-300' },
+    { prefix: '-', text: row.oldLine ?? '', tone: 'bg-brand-red-500/15 text-brand-red-300' },
     { prefix: '+', text: row.newLine ?? '', tone: 'bg-emerald-500/15 text-emerald-300' },
   ];
 }
@@ -83,7 +83,7 @@ function AtomicPatchView({
                 : 'identical line(s) compacted'}
             </div>
           )}
-          <div className="px-3 py-1 bg-indigo-950/40 text-[10px] text-indigo-300">
+          <div className="px-3 py-1 bg-brand-silver-950 text-[10px] text-brand-silver-300">
             @@ -{hunk.oldStart},{hunk.oldCount} +{hunk.newStart},{hunk.newCount} @@
           </div>
           <div className="py-1">
@@ -297,7 +297,7 @@ export default function WorkspaceStudio({
             onClick={() => onSelectTab('preview')}
             className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition ${
               activeTab === 'preview'
-                ? 'bg-indigo-600 text-white'
+                ? 'bg-brand-red-500 text-white'
                 : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-200/70 dark:hover:bg-zinc-800'
             }`}
           >
@@ -309,7 +309,7 @@ export default function WorkspaceStudio({
             onClick={() => onSelectTab('code')}
             className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition ${
               activeTab === 'code'
-                ? 'bg-indigo-600 text-white'
+                ? 'bg-brand-red-500 text-white'
                 : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-200/70 dark:hover:bg-zinc-800'
             }`}
           >
@@ -322,14 +322,14 @@ export default function WorkspaceStudio({
             onClick={() => onSelectTab('diff')}
             className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition ${
               activeTab === 'diff'
-                ? 'bg-indigo-600 text-white'
+                ? 'bg-brand-red-500 text-white'
                 : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-200/70 dark:hover:bg-zinc-800'
             }`}
           >
             <GitCompare className="w-3.5 h-3.5" />
             <span>{t.tabDiff}</span>
             {pendingBadgeCount > 0 ? (
-              <span className="px-1.5 py-0.2 rounded-full bg-rose-500/25 text-rose-300 text-[10px] font-bold">
+              <span className="px-1.5 py-0.2 rounded-full bg-brand-red-500/25 text-brand-red-300 text-[10px] font-bold">
                 {pendingBadgeCount}
               </span>
             ) : (
@@ -345,7 +345,7 @@ export default function WorkspaceStudio({
             onClick={() => onSelectTab('terminal')}
             className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition ${
               activeTab === 'terminal'
-                ? 'bg-indigo-600 text-white'
+                ? 'bg-brand-red-500 text-white'
                 : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-200/70 dark:hover:bg-zinc-800'
             }`}
           >
@@ -395,14 +395,14 @@ export default function WorkspaceStudio({
               type="button"
               disabled={!canApplyPatch}
               onClick={onApplyPendingPatch}
-              className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white font-semibold transition"
+              className="px-2.5 py-1 rounded-lg bg-brand-red-500 hover:bg-brand-red-400 disabled:opacity-40 text-white font-semibold transition"
             >
               {lang === 'ar' ? 'تطبيق' : 'Apply'}
             </button>
             <button
               type="button"
               onClick={onRejectPendingPatch}
-              className="px-2.5 py-1 rounded-lg bg-rose-600/80 hover:bg-rose-600 text-white font-semibold transition"
+              className="px-2.5 py-1 rounded-lg bg-brand-red-500 hover:bg-brand-red-400 text-white font-semibold transition"
             >
               {lang === 'ar' ? 'رفض' : 'Reject'}
             </button>
@@ -420,7 +420,7 @@ export default function WorkspaceStudio({
                 onClick={() => setViewport('desktop')}
                 className={`p-1.5 rounded-lg ${
                   viewport === 'desktop'
-                    ? 'bg-indigo-500/15 text-indigo-500'
+                    ? 'bg-brand-red-500/12 text-brand-red-500'
                     : 'text-zinc-400 hover:text-zinc-200'
                 }`}
                 title="Desktop View"
@@ -431,7 +431,7 @@ export default function WorkspaceStudio({
                 onClick={() => setViewport('tablet')}
                 className={`p-1.5 rounded-lg ${
                   viewport === 'tablet'
-                    ? 'bg-indigo-500/15 text-indigo-500'
+                    ? 'bg-brand-red-500/12 text-brand-red-500'
                     : 'text-zinc-400 hover:text-zinc-200'
                 }`}
                 title="Tablet View"
@@ -442,7 +442,7 @@ export default function WorkspaceStudio({
                 onClick={() => setViewport('mobile')}
                 className={`p-1.5 rounded-lg ${
                   viewport === 'mobile'
-                    ? 'bg-indigo-500/15 text-indigo-500'
+                    ? 'bg-brand-red-500/12 text-brand-red-500'
                     : 'text-zinc-400 hover:text-zinc-200'
                 }`}
                 title="Mobile View"
@@ -498,7 +498,7 @@ export default function WorkspaceStudio({
           <div className="w-48 border-r border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-[#11141c] flex flex-col">
             <div className="px-3 py-2 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between text-xs font-semibold text-zinc-500">
               <span className="flex items-center gap-1.5">
-                <FolderOpen className="w-3.5 h-3.5 text-indigo-500" />
+                <FolderOpen className="w-3.5 h-3.5 text-brand-red-500" />
                 FILES
               </span>
               <button
@@ -556,7 +556,7 @@ export default function WorkspaceStudio({
                     onClick={() => onSelectFile(file.path)}
                     className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs font-mono transition ${
                       selected
-                        ? 'bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 font-semibold'
+                        ? 'bg-brand-red-500/12 text-brand-red-600 dark:text-brand-red-300 font-semibold'
                         : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-200/60 dark:hover:bg-zinc-800/60'
                     }`}
                   >
@@ -576,7 +576,7 @@ export default function WorkspaceStudio({
               <>
                 <div className="px-4 py-2 border-b border-zinc-800 flex items-center justify-between text-xs font-mono text-zinc-400 bg-[#10131c]">
                   <span>{activeFile.path}</span>
-                  <span className="uppercase text-[10px] px-2 py-0.5 rounded bg-zinc-800 text-indigo-300">
+                  <span className="uppercase text-[10px] px-2 py-0.5 rounded bg-zinc-800 text-brand-silver-300">
                     {activeFile.language}
                   </span>
                 </div>
@@ -613,17 +613,17 @@ export default function WorkspaceStudio({
             <section
               data-testid="pending-patch-panel"
               aria-label={lang === 'ar' ? 'بوابة اعتماد التعديلات المقترحة' : 'Proposed patch approval gate'}
-              className="rounded-2xl border border-indigo-500/40 bg-zinc-50 dark:bg-[#131620] p-4 space-y-3 shadow-sm"
+              className="rounded-2xl border border-brand-red-500/40 bg-zinc-50 dark:bg-[#131620] p-4 space-y-3 shadow-sm"
             >
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-xs font-bold text-indigo-600 dark:text-indigo-300">
+                    <span className="text-xs font-bold text-brand-red-600 dark:text-brand-red-300">
                       {lang === 'ar'
                         ? 'معاينة التعديلات المقترحة (الجبر والمقابلة)'
                         : 'Proposed Atomic Patch (Al-Jabr & Al-Muqabala)'}
                     </span>
-                    <code className="text-[10px] px-2 py-0.5 rounded bg-indigo-500/15 text-indigo-400">
+                    <code className="text-[10px] px-2 py-0.5 rounded bg-brand-red-500/12 text-brand-red-400">
                       #{pendingPatch.patchFingerprint.slice(0, 10)}
                     </code>
                   </div>
@@ -640,7 +640,7 @@ export default function WorkspaceStudio({
                     data-testid="apply-pending-patch"
                     disabled={!canApplyPatch}
                     onClick={onApplyPendingPatch}
-                    className="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white text-xs font-semibold transition flex items-center gap-1.5"
+                    className="px-3.5 py-1.5 rounded-xl bg-brand-red-500 hover:bg-brand-red-400 disabled:opacity-40 text-white text-xs font-semibold transition flex items-center gap-1.5"
                   >
                     <Check className="w-3.5 h-3.5" />
                     <span>{lang === 'ar' ? 'تطبيق التعديلات' : 'Apply Patch'}</span>
@@ -649,7 +649,7 @@ export default function WorkspaceStudio({
                     type="button"
                     data-testid="reject-pending-patch"
                     onClick={onRejectPendingPatch}
-                    className="px-3.5 py-1.5 rounded-xl bg-rose-600/85 hover:bg-rose-600 text-white text-xs font-semibold transition flex items-center gap-1.5"
+                    className="px-3.5 py-1.5 rounded-xl bg-brand-red-500 hover:bg-brand-red-400 text-white text-xs font-semibold transition flex items-center gap-1.5"
                   >
                     <X className="w-3.5 h-3.5" />
                     <span>{lang === 'ar' ? 'رفض' : 'Reject'}</span>
@@ -670,7 +670,7 @@ export default function WorkspaceStudio({
               ) : (
                 <div
                   role="alert"
-                  className="space-y-1.5 text-[11px] text-rose-600 dark:text-rose-300 bg-rose-500/10 border border-rose-500/30 rounded-xl px-3 py-2"
+                  className="space-y-1.5 text-[11px] text-brand-red-600 dark:text-brand-red-300 bg-brand-red-500/10 border border-brand-red-500/30 rounded-xl px-3 py-2"
                 >
                   <div className="flex items-center gap-1.5 font-semibold">
                     <AlertTriangle className="w-4 h-4 shrink-0" />
@@ -767,13 +767,13 @@ export default function WorkspaceStudio({
                   href={githubInfo?.htmlUrl || `https://github.com/${repoName}`}
                   target="_blank"
                   rel="noreferrer"
-                  className="text-sm font-bold font-mono hover:text-indigo-400 transition"
+                  className="text-sm font-bold font-mono hover:text-brand-red-400 transition"
                 >
                   {githubInfo?.fullName || repoName} ↗
                 </a>
               </div>
               <div className="flex items-center gap-2">
-                <span className="text-xs font-mono px-2.5 py-1 rounded-lg bg-indigo-500/15 text-indigo-400">
+                <span className="text-xs font-mono px-2.5 py-1 rounded-lg bg-brand-red-500/12 text-brand-red-400">
                   {githubInfo?.defaultBranch || 'main'}
                 </span>
                 {(() => {
@@ -811,8 +811,8 @@ export default function WorkspaceStudio({
                     className="flex items-center justify-between text-xs bg-white dark:bg-[#0d1017] px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800/80"
                   >
                     <div className="flex items-center gap-2 truncate">
-                      <GitCommit className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
-                      <code className="text-indigo-400">{c.sha}</code>
+                      <GitCommit className="w-3.5 h-3.5 text-brand-red-400 shrink-0" />
+                      <code className="text-brand-red-400">{c.sha}</code>
                       <span className="truncate">{c.message}</span>
                     </div>
                     <span className="text-[11px] text-zinc-500 shrink-0">{c.author}</span>
@@ -854,7 +854,7 @@ export default function WorkspaceStudio({
               <button
                 type="submit"
                 disabled={modifiedFiles.length === 0 || !commitMsg.trim()}
-                className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white text-xs font-semibold transition flex items-center gap-1.5"
+                className="px-4 py-2 rounded-xl bg-brand-red-500 hover:bg-brand-red-400 disabled:opacity-40 text-white text-xs font-semibold transition flex items-center gap-1.5"
               >
                 <Check className="w-3.5 h-3.5" />
                 <span>{lang === 'ar' ? 'حفظ' : 'Commit'}</span>
@@ -901,7 +901,7 @@ export default function WorkspaceStudio({
                 key={i}
                 className={
                   line.startsWith('$')
-                    ? 'text-indigo-300 font-semibold pt-1'
+                    ? 'text-brand-silver-300 font-semibold pt-1'
                     : line.startsWith('✓')
                     ? 'text-emerald-400'
                     : 'text-zinc-300 whitespace-pre-wrap'

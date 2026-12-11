@@ -35,7 +35,7 @@ function DiffPane({ rows, side, mode }: { rows: DiffRow[]; side: 'old' | 'new'; 
       const parts = side === 'old' ? row.oldParts : row.newParts;
       const visible = text !== null;
       const color = row.kind === 'removed' && side === 'old'
-        ? 'bg-rose-500/15 text-rose-100'
+        ? 'bg-brand-red-500/15 text-brand-red-100'
         : row.kind === 'added' && side === 'new'
           ? 'bg-emerald-500/15 text-emerald-100'
           : row.kind === 'changed'
@@ -73,8 +73,8 @@ export default function DiffCheckerPage() {
       <header className="mb-7 flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <Link href="/" className="rounded-lg border border-white/10 p-2 text-zinc-400 transition hover:bg-white/5 hover:text-white" aria-label="العودة للمساحة"><ArrowLeftRight className="h-4 w-4" /></Link>
-          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-indigo-500/15 text-indigo-300"><FileDiff className="h-5 w-5" /></div>
-          <div><p className="text-xs font-semibold uppercase tracking-[.16em] text-indigo-300">CELASAY · DEVELOPER TOOLS</p><h1 className="text-xl font-bold sm:text-2xl">أداة مقارنة الفروق</h1></div>
+          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-brand-red-500/12 text-brand-silver-300"><FileDiff className="h-5 w-5" /></div>
+          <div><p className="text-xs font-semibold uppercase tracking-[.16em] text-brand-silver-300">CELASAY · DEVELOPER TOOLS</p><h1 className="text-xl font-bold sm:text-2xl">أداة مقارنة الفروق</h1></div>
         </div>
         <div className="flex items-center gap-2 rounded-full border border-emerald-500/20 bg-emerald-500/5 px-3 py-1.5 text-xs text-emerald-300"><ShieldCheck className="h-4 w-4" /> المقارنة محليًا — لا يُرسل النص</div>
       </header>
@@ -82,10 +82,10 @@ export default function DiffCheckerPage() {
       <section className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-white/[.025] p-3">
         <div className="flex flex-wrap items-center gap-2">
           <div className="inline-flex rounded-xl bg-black/30 p-1" role="group" aria-label="وضع المقارنة">
-            {(['line', 'word'] as const).map((value) => <button key={value} onClick={() => setMode(value)} className={`rounded-lg px-3 py-2 text-sm transition ${mode === value ? 'bg-indigo-500 text-white shadow' : 'text-zinc-400 hover:text-white'}`}>{value === 'line' ? 'سطر' : 'كلمة'}</button>)}
+            {(['line', 'word'] as const).map((value) => <button key={value} onClick={() => setMode(value)} className={`rounded-lg px-3 py-2 text-sm transition ${mode === value ? 'bg-brand-red-500 text-white shadow' : 'text-zinc-400 hover:text-white'}`}>{value === 'line' ? 'سطر' : 'كلمة'}</button>)}
           </div>
-          <label className="flex cursor-pointer items-center gap-2 px-2 text-sm text-zinc-300"><input type="checkbox" checked={ignoreCase} onChange={(event) => setIgnoreCase(event.target.checked)} className="accent-indigo-500" />تجاهل حالة الأحرف</label>
-          <label className="flex cursor-pointer items-center gap-2 px-2 text-sm text-zinc-300"><input type="checkbox" checked={trimWhitespace} onChange={(event) => setTrimWhitespace(event.target.checked)} className="accent-indigo-500" />تقليم مسافات السطر</label>
+          <label className="flex cursor-pointer items-center gap-2 px-2 text-sm text-zinc-300"><input type="checkbox" checked={ignoreCase} onChange={(event) => setIgnoreCase(event.target.checked)} className="accent-brand-red-500" />تجاهل حالة الأحرف</label>
+          <label className="flex cursor-pointer items-center gap-2 px-2 text-sm text-zinc-300"><input type="checkbox" checked={trimWhitespace} onChange={(event) => setTrimWhitespace(event.target.checked)} className="accent-brand-red-500" />تقليم مسافات السطر</label>
         </div>
         <div className="flex items-center gap-2">
           <button onClick={swap} className="inline-flex items-center gap-2 rounded-lg border border-white/10 px-3 py-2 text-sm text-zinc-300 hover:bg-white/5"><ArrowLeftRight className="h-4 w-4" />تبديل الجانبين</button>
@@ -94,19 +94,19 @@ export default function DiffCheckerPage() {
       </section>
 
       <section className="grid gap-4 lg:grid-cols-2">
-        <label className="min-w-0"><span className="mb-2 flex items-center justify-between text-sm font-semibold text-zinc-200"><span>الأصلي</span><span className="text-xs font-normal text-zinc-500">{original.split('\n').length} سطر</span></span><textarea value={original} onChange={(event) => setOriginal(event.target.value)} spellCheck={false} dir="auto" aria-label="النص الأصلي" placeholder="ألصق النص الأصلي هنا…" className="h-56 w-full resize-y rounded-xl border border-white/10 bg-[#0d1119] p-4 font-mono text-sm leading-6 text-zinc-200 outline-none transition placeholder:text-zinc-600 focus:border-indigo-400/60" /></label>
-        <label className="min-w-0"><span className="mb-2 flex items-center justify-between text-sm font-semibold text-zinc-200"><span>المعدل</span><span className="text-xs font-normal text-zinc-500">{modified.split('\n').length} سطر</span></span><textarea value={modified} onChange={(event) => setModified(event.target.value)} spellCheck={false} dir="auto" aria-label="النص المعدل" placeholder="ألصق النص المعدل هنا…" className="h-56 w-full resize-y rounded-xl border border-white/10 bg-[#0d1119] p-4 font-mono text-sm leading-6 text-zinc-200 outline-none transition placeholder:text-zinc-600 focus:border-indigo-400/60" /></label>
+        <label className="min-w-0"><span className="mb-2 flex items-center justify-between text-sm font-semibold text-zinc-200"><span>الأصلي</span><span className="text-xs font-normal text-zinc-500">{original.split('\n').length} سطر</span></span><textarea value={original} onChange={(event) => setOriginal(event.target.value)} spellCheck={false} dir="auto" aria-label="النص الأصلي" placeholder="ألصق النص الأصلي هنا…" className="h-56 w-full resize-y rounded-xl border border-white/10 bg-[#0d1119] p-4 font-mono text-sm leading-6 text-zinc-200 outline-none transition placeholder:text-zinc-600 focus:border-brand-red-500/60" /></label>
+        <label className="min-w-0"><span className="mb-2 flex items-center justify-between text-sm font-semibold text-zinc-200"><span>المعدل</span><span className="text-xs font-normal text-zinc-500">{modified.split('\n').length} سطر</span></span><textarea value={modified} onChange={(event) => setModified(event.target.value)} spellCheck={false} dir="auto" aria-label="النص المعدل" placeholder="ألصق النص المعدل هنا…" className="h-56 w-full resize-y rounded-xl border border-white/10 bg-[#0d1119] p-4 font-mono text-sm leading-6 text-zinc-200 outline-none transition placeholder:text-zinc-600 focus:border-brand-red-500/60" /></label>
       </section>
 
       <section className="mt-7">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-          <div><h2 className="text-lg font-bold">الفرق</h2><p className="mt-0.5 text-sm text-zinc-400"><span className="text-emerald-400">+{result.added}</span> <span className="text-rose-400">−{result.removed}</span> · {result.unchanged} دون تغيير{result.changed ? ` · ${result.changed} معدّلة` : ''}</p></div>
+          <div><h2 className="text-lg font-bold">الفرق</h2><p className="mt-0.5 text-sm text-zinc-400"><span className="text-emerald-400">+{result.added}</span> <span className="text-brand-red-400">−{result.removed}</span> · {result.unchanged} دون تغيير{result.changed ? ` · ${result.changed} معدّلة` : ''}</p></div>
           <button onClick={copyDiff} className="inline-flex items-center gap-2 rounded-lg border border-white/10 px-3 py-2 text-sm text-zinc-300 hover:bg-white/5"><Copy className="h-4 w-4" />{copied ? 'نُسخ الفرق' : 'نسخ الفرق'}</button>
         </div>
         {result.truncated && <p className="mb-2 rounded-lg bg-amber-500/10 p-3 text-sm text-amber-200">المدخل كبير؛ عُرضت أول 20,000 سطر فقط حفاظًا على أداء المتصفح.</p>}
         <div className="mb-2 grid grid-cols-2 gap-3 text-xs font-semibold text-zinc-400"><span>الأصلي</span><span>المعدل</span></div>
         <div className="grid grid-cols-2 gap-3"><DiffPane rows={result.rows} side="old" mode={mode} /><DiffPane rows={result.rows} side="new" mode={mode} /></div>
-        <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-xs text-zinc-400"><span><i className="ml-1 inline-block h-2.5 w-2.5 rounded-sm bg-rose-400" />محذوف</span><span><i className="ml-1 inline-block h-2.5 w-2.5 rounded-sm bg-emerald-400" />مضاف</span><span><i className="ml-1 inline-block h-2.5 w-2.5 rounded-sm bg-amber-300" />تغيير داخل السطر</span></div>
+        <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-xs text-zinc-400"><span><i className="ml-1 inline-block h-2.5 w-2.5 rounded-sm bg-brand-red-500" />محذوف</span><span><i className="ml-1 inline-block h-2.5 w-2.5 rounded-sm bg-emerald-400" />مضاف</span><span><i className="ml-1 inline-block h-2.5 w-2.5 rounded-sm bg-amber-300" />تغيير داخل السطر</span></div>
       </section>
       <footer className="mt-8 flex items-center justify-between border-t border-white/10 pt-4 text-xs text-zinc-500"><span className="flex items-center gap-1.5"><Code2 className="h-3.5 w-3.5" /> أداة تطوير ضمن Celasay</span><button onClick={clear} className="inline-flex items-center gap-1 hover:text-zinc-300"><X className="h-3.5 w-3.5" />مسح المحتوى</button></footer>
     </div>

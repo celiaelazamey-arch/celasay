@@ -18,14 +18,26 @@ from typing import Sequence
 
 ROOT = Path(__file__).resolve().parents[1]
 EXPECTED_ORIGIN = "https://github.com/celiaelazamey-arch/celasay.git"
-SECRET_MARKERS = (
-    ("sk" + "-"),
-    ("sb_secret" + "_"),
-    ("AI" + "za"),
-    ("ghp" + "_"),
-    ("ey" + "J"),
-    ("-----BEGIN " + "PRIVATE KEY-----"),
+# Credential shapes, not bare prefixes. Prefixes alone appear in scanner regexes
+# (tools/verify_real.py) and inside ordinary words ("queue-microtask", "sk-...").
+SECRET_PATTERNS = (
+    # OpenAI/Anthropic style
+    re.compile(rb"\bsk-[A-Za-z0-9_-]{16,}\b"),
+    re.compile(rb"\bsk-ant-[A-Za-z0-9_-]{16,}\b"),
+    # GitHub tokens
+    re.compile(rb"\bgh[pousr]_[A-Za-z0-9]{20,}\b"),
+    # Google API keys
+    re.compile(rb"\bAIza[0-9A-Za-z_-]{35}\b"),
+    # Supabase secret keys
+    re.compile(rb"\bsb_secret_[A-Za-z0-9_-]{16,}\b"),
+    # JWTs (three base64url segments; header must decode to a JOSE header)
+    re.compile(rb"\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b"),
+    # Private keys
+    re.compile(rb"-----BEGIN [A-Z ]{0,20}PRIVATE KEY-----"),
 )
+# Documentation placeholders are not credentials.
+PLACEHOLDER = re.compile(rb"sk-\.\.\.|sk-x{4,}|sk-\*{3,}")
+
 BLOB_URI = re.compile(rb"\bblob:(?:https?|null)://[^\s\"'<>`]+", re.IGNORECASE)
 COMMIT_PATTERN = re.compile(r"^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([a-z0-9._/-]+\))?: .{3,100}$")
 GATES: tuple[tuple[str, ...], ...] = (
@@ -86,8 +98,10 @@ def scan_files(paths: Sequence[Path]) -> list[str]:
         except OSError as exc:
             findings.append(f"{rel.as_posix()}: cannot read changed file ({exc})")
             continue
-        for marker in SECRET_MARKERS:
-            if marker.encode("ascii") in data:
+        # Quoted placeholders are documentation, not credentials.
+        body = PLACEHOLDER.sub(b"", data)
+        for pattern in SECRET_PATTERNS:
+            if pattern.search(body):
                 findings.append(f"{rel.as_posix()}: forbidden credential marker detected")
                 break
         if BLOB_URI.search(data):

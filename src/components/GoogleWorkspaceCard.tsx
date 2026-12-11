@@ -154,11 +154,11 @@ export default function GoogleWorkspaceCard({
         </div>
         {!ready ? (
           status?.configured === false ? (
-            <button disabled className="rounded-xl bg-blue-600 px-3 py-2 text-xs font-semibold text-white opacity-50">
+            <button disabled className="rounded-md bg-brand-red-500 px-3 py-2 text-xs font-semibold text-white opacity-50">
               {ar ? 'يلزم إعداد Google OAuth' : 'Google OAuth setup required'}
             </button>
           ) : (
-            <a href="/api/connectors/google-drive/connect?workspace=1" className="rounded-xl bg-blue-600 hover:bg-blue-500 px-3 py-2 text-xs font-semibold text-white transition">
+            <a href="/api/connectors/google-drive/connect?workspace=1" className="rounded-xl bg-brand-red-500 hover:bg-brand-red-400 px-3 py-2 text-xs font-semibold text-white transition">
               {status?.connected
                 ? ar ? 'ترقية الصلاحيات الآمنة' : 'Upgrade safe permissions'
                 : ar ? 'ربط Google Workspace' : 'Connect Google Workspace'}
@@ -212,7 +212,7 @@ export default function GoogleWorkspaceCard({
               <input required value={draft.subject} onChange={(event) => setDraft((value) => ({ ...value, subject: event.target.value }))} placeholder={ar ? 'الموضوع' : 'Subject'} className="rounded-lg border border-zinc-300 dark:border-zinc-700 bg-transparent px-2.5 py-2 text-xs" />
             </div>
             <textarea required value={draft.body} onChange={(event) => setDraft((value) => ({ ...value, body: event.target.value }))} placeholder={ar ? 'نص المسودة' : 'Draft body'} rows={3} className="rounded-lg border border-zinc-300 dark:border-zinc-700 bg-transparent px-2.5 py-2 text-xs" />
-            <button disabled={Boolean(busy)} className="justify-self-start rounded-lg bg-red-600 hover:bg-red-500 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">
+            <button disabled={Boolean(busy)} className="justify-self-start rounded-md border border-brand-red-500/50 px-3 py-2 text-xs font-semibold text-brand-red-600 transition hover:bg-brand-red-500/10 disabled:opacity-50 dark:text-brand-red-400">
               {busy === 'draft' ? '…' : ar ? 'حفظ كمسودة فقط' : 'Save draft only'}
             </button>
           </form>

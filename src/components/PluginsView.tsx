@@ -79,11 +79,11 @@ export default function PluginsView({
           </button>
           <div>
             <div className="flex items-center gap-2">
-              <Blocks className="w-5 h-5 text-indigo-400" />
+              <Blocks className="w-5 h-5 text-brand-red-400" />
               <h1 className="text-lg font-bold tracking-tight">
                 {lang === 'ar' ? 'الإضافات والمهارات (Plugins & Skills)' : 'Plugins & Skills'}
               </h1>
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-indigo-500/10 text-indigo-400 border border-indigo-500/20">
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-brand-red-500/10 text-brand-red-400 border border-brand-red-500/20">
                 Manus-Grade
               </span>
             </div>
@@ -99,7 +99,7 @@ export default function PluginsView({
           <button
             type="button"
             onClick={onOpenConnectorsModal}
-            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold shadow-lg shadow-indigo-600/20 transition"
+            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-brand-red-500 hover:bg-brand-red-400 text-white text-xs font-semibold shadow-lg shadow-brand-red-600/20 transition"
           >
             <Sliders className="w-3.5 h-3.5" />
             <span>{lang === 'ar' ? 'إعداد الموصلات' : 'Configure Connectors'}</span>
@@ -119,7 +119,7 @@ export default function PluginsView({
                 onClick={() => setSelectedCategory(cat.id)}
                 className={`px-3.5 py-1.5 rounded-lg text-xs font-medium transition ${
                   selectedCategory === cat.id
-                    ? 'bg-indigo-600 text-white shadow-sm font-semibold'
+                    ? 'bg-brand-red-500 text-white shadow-sm font-semibold'
                     : 'text-zinc-400 hover:text-zinc-200'
                 }`}
               >
@@ -135,19 +135,19 @@ export default function PluginsView({
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder={lang === 'ar' ? 'بحث في الإضافات والمهارات...' : 'Search plugins and skills...'}
-              className="w-full ps-9 pe-4 py-2 rounded-xl bg-[#12151C] border border-[#1E232F] text-xs text-zinc-100 placeholder-zinc-500 outline-none focus:border-indigo-500/50 transition"
+              className="w-full ps-9 pe-4 py-2 rounded-xl bg-[#12151C] border border-[#1E232F] text-xs text-zinc-100 placeholder-zinc-500 outline-none focus:border-brand-red-500/50 transition"
             />
           </div>
         </div>
 
         {/* Highlight Banner */}
-        <div className="p-4 rounded-2xl bg-gradient-to-r from-indigo-950/40 via-purple-950/20 to-emerald-950/30 border border-indigo-500/20 flex items-center justify-between gap-4">
+        <div className="p-4 rounded-2xl bg-gradient-to-r from-brand-silver-950/60 via-brand-silver-900/40 to-brand-silver-900/30 border border-brand-red-500/20 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3.5">
-            <div className="w-10 h-10 rounded-xl bg-indigo-500/10 border border-indigo-500/30 grid place-items-center shrink-0">
-              <ShieldCheck className="w-5 h-5 text-indigo-400" />
+            <div className="w-10 h-10 rounded-xl bg-brand-red-500/10 border border-brand-red-500/30 grid place-items-center shrink-0">
+              <ShieldCheck className="w-5 h-5 text-brand-red-400" />
             </div>
             <div>
-              <h3 className="text-xs font-bold text-indigo-200">
+              <h3 className="text-xs font-bold text-brand-red-200">
                 {lang === 'ar' ? 'حماية كاملة وعزل حتمي (Sandbox Isolation)' : 'Deterministic Sandbox Isolation'}
               </h3>
               <p className="text-[11px] text-zinc-400 mt-0.5">
@@ -169,7 +169,7 @@ export default function PluginsView({
             return (
               <div
                 key={c.slug}
-                className="group relative flex flex-col justify-between p-5 rounded-2xl bg-[#12151C] border border-[#1E232F] hover:border-indigo-500/40 hover:bg-[#161922] transition duration-200 shadow-sm"
+                className="group relative flex flex-col justify-between p-5 rounded-2xl bg-[#12151C] border border-[#1E232F] hover:border-brand-red-500/40 hover:bg-[#161922] transition duration-200 shadow-sm"
               >
                 <div>
                   <div className="flex items-start justify-between gap-3 mb-3">
@@ -185,7 +185,7 @@ export default function PluginsView({
                         {c.shortCode}
                       </div>
                       <div>
-                        <h4 className="text-sm font-semibold text-white group-hover:text-indigo-300 transition">
+                        <h4 className="text-sm font-semibold text-white group-hover:text-brand-red-300 transition">
                           {lang === 'ar' && c.nameAr ? c.nameAr : c.name}
                         </h4>
                         <span className="text-[10px] text-zinc-500 font-mono">
