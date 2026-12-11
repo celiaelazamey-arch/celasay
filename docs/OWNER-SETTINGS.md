@@ -78,6 +78,54 @@ gh api repos/celiaelazamey-arch/celasay/rulesets --jq '.[].name'
 
 **تحذير مقصود:** `required_approving_review_count = 0` لأن المستودع يدار بمالك واحد؛ رفعه إلى `1` سيوقف كل PR بلا مراجع ثانٍ. و`strict_required_status_checks_policy = true` يعني أن الفرع يجب أن يكون محدّثًا مع `main` قبل الدمج.
 
+## 3-ب. تقييد بيئة `Production` بفرع `main` ونقل أسرار النشر إليها
+
+- **الحالة المقاسة (2026-12-10):** `GET /repos/celiaelazamey-arch/celasay/environments/Production` أعاد `"deployment_branch_policy": null` و`"protection_rules": []`، بينما أعاد `PUT .../environments/Production` و`GET .../actions/secrets` الرمز `403 Resource not accessible by integration` رغم `admin: true` (نفس القيد الموثّق في §8).
+- **لماذا هذا الإعداد حاسم:** ربط وظيفة `deploy` في `.github/workflows/deploy-production.yml` بـ `environment: Production` لا يكفي وحده إذا بقيت البيئة مفتوحة لكل الفروع أو بقي `VERCEL_TOKEN` في **Repository Secrets** (لأن فرعًا معدّلًا قد يحذف سطر `environment:` ويقرأ سر المستودع). اكتمال العزل يتطلب خطوتين بيد المالك:
+
+### الخطوة أ — قصر بيئة `Production` على فرع `main` فقط
+
+```bash
+gh api -X PUT repos/celiaelazamey-arch/celasay/environments/Production --input - <<'JSON'
+{
+  "deployment_branch_policy": {
+    "protected_branches": false,
+    "custom_branch_policies": true
+  }
+}
+JSON
+
+gh api -X POST repos/celiaelazamey-arch/celasay/environments/Production/deployment-branch-policies \
+  -f name=main -f type=branch
+```
+
+البديل من الواجهة: **Settings → Environments → Production → Deployment branches and tags → Selected branches and tags → Add deployment branch or tag rule: `main` → Save protection rules**.
+
+### الخطوة ب — نقل أسرار النشر إلى `Production` وحذف نسخها من مستوى المستودع
+
+```bash
+# 1) سجّل القيم داخل بيئة Production فقط (سيطلب gh إدخال القيمة بأمان دون طباعتها):
+gh secret set VERCEL_TOKEN --env Production --repo celiaelazamey-arch/celasay
+# وإن كنت تستخدم مسار الـ Hook أو إشعارات النشر، انقلها كذلك إلى البيئة نفسها:
+# gh secret set VERCEL_DEPLOY_HOOK_URL --env Production --repo celiaelazamey-arch/celasay
+# gh secret set SLACK_WEBHOOK_URL --env Production --repo celiaelazamey-arch/celasay
+# gh secret set TELEGRAM_BOT_TOKEN --env Production --repo celiaelazamey-arch/celasay
+
+# 2) احذف النسخة العامة من Repository Secrets كي لا يصل إليها أي فرع أو workflow آخر:
+gh secret delete VERCEL_TOKEN --repo celiaelazamey-arch/celasay
+# gh secret delete VERCEL_DEPLOY_HOOK_URL --repo celiaelazamey-arch/celasay
+```
+
+### التحقق السلوكي بعد التطبيق (الفرع مقابل `main`)
+
+```bash
+# 1) فحص السياسة آليًا (يجب أن يطبع [PASS] Production environment restricted to main):
+npm run verify:owner-settings
+
+# 2) اختبار سلبي — تشغيل النشر من فرع غير main يجب أن يرفضه GitHub قبل تسليم أي سر:
+gh workflow run deploy-production.yml --ref arena/<branch> --repo celiaelazamey-arch/celasay
+```
+
 ## 4. ما **لا** يُنفَّذ (قرار سابق لا نُعيد فتحه)
 
 | الإعداد | القيمة | السبب |

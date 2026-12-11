@@ -34,102 +34,226 @@ const gh = (args) => {
   }
 };
 
-const checks = [];
+async function collectChecks() {
+  const checks = [];
 
-// 1. Private vulnerability reporting
-{
-  const r = gh(['api', `repos/${REPO}/private-vulnerability-reporting`]);
-  const enabled = r.ok && /"enabled"\s*:\s*true/.test(r.out);
-  checks.push({
-    name: 'Private vulnerability reporting',
-    pass: enabled,
-    detail: r.ok ? r.out : `cannot read (${r.out.split('\n')[0]})`,
-    fix: 'Settings → Security → Code security → Private vulnerability reporting → Enable',
-  });
-}
-
-// 2. Topics
-{
-  const r = gh(['api', `repos/${REPO}/topics`]);
-  const names = r.ok ? (JSON.parse(r.out).names ?? []) : [];
-  checks.push({
-    name: 'Topics',
-    pass: names.length >= 5,
-    detail: names.length ? `${names.length} set: ${names.join(', ')}` : 'none set',
-    fix: 'gh api -X PUT repos/…/topics -f names[]=… (see docs/OWNER-SETTINGS.md §2)',
-  });
-}
-
-// 3. Branch ruleset on the default branch
-{
-  const r = gh(['api', `repos/${REPO}/rulesets`]);
-  let list = [];
-  try {
-    list = r.ok ? JSON.parse(r.out) : [];
-  } catch {
-    list = [];
-  }
-  checks.push({
-    name: 'Ruleset on default branch',
-    pass: list.length > 0,
-    detail: list.length ? list.map((x) => x.name).join(', ') : 'none',
-    fix: 'gh api -X POST repos/…/rulesets --input /tmp/main-ruleset.json (docs/OWNER-SETTINGS.md §3)',
-  });
-}
-
-// 4. Supabase self-signup — read from the project's public auth settings.
-//
-// The same unauthenticated endpoint the browser uses (`/auth/v1/settings`)
-// answers `disable_signup`. No management token, nothing secret: if the web app
-// can see it, a check can too. Reporting this as MANUAL was only ever true
-// because it had not been tried this way. It stays UNVERIFIED when the sandbox
-// has no outbound route to the project.
-{
-  const supabaseUrl = (process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || '')
-    .trim()
-    .replace(/\/+$/, '');
-  const anonKey = (
-    process.env.SUPABASE_PUBLISHABLE_KEY ||
-    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
-    ''
-  ).trim();
-
-  if (!supabaseUrl || !anonKey) {
+  // 1. Private vulnerability reporting
+  {
+    const r = gh(['api', `repos/${REPO}/private-vulnerability-reporting`]);
+    const enabled = r.ok && /"enabled"\s*:\s*true/.test(r.out);
     checks.push({
-      name: 'Supabase self-signup disabled',
-      pass: null,
-      detail:
-        'no SUPABASE_URL / publishable key in the environment — set them, or run with the project ref (see below)',
-      fix: 'export NEXT_PUBLIC_SUPABASE_URL=… NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=… then re-run',
+      name: 'Private vulnerability reporting',
+      pass: enabled,
+      detail: r.ok ? r.out : `cannot read (${r.out.split('\n')[0]})`,
+      fix: 'Settings → Security → Code security → Private vulnerability reporting → Enable',
     });
-  } else {
+  }
+
+  // 2. Topics
+  {
+    const r = gh(['api', `repos/${REPO}/topics`]);
+    const names = r.ok ? (JSON.parse(r.out).names ?? []) : [];
+    checks.push({
+      name: 'Topics',
+      pass: names.length >= 5,
+      detail: names.length ? `${names.length} set: ${names.join(', ')}` : 'none set',
+      fix: 'gh api -X PUT repos/…/topics -f names[]=… (see docs/OWNER-SETTINGS.md §2)',
+    });
+  }
+
+  // 3. Branch ruleset on the default branch
+  {
+    const r = gh(['api', `repos/${REPO}/rulesets`]);
+    let list = [];
     try {
-      const res = await fetch(`${supabaseUrl}/auth/v1/settings`, {
-        headers: { apikey: anonKey },
-        signal: AbortSignal.timeout(10_000),
-      });
-      const body = res.ok ? await res.json() : null;
-      const disabled =
-        body && typeof body.disable_signup === 'boolean' ? body.disable_signup : null;
-      checks.push({
-        name: 'Supabase self-signup disabled',
-        pass: disabled === null ? null : disabled,
-        detail:
-          disabled === null
-            ? `cannot read disable_signup (HTTP ${res.status})`
-            : `disable_signup = ${disabled}`,
-        fix: 'Supabase → Authentication → Sign In / Providers → Email → disable "Allow new users to sign up"',
-      });
-    } catch (err) {
+      list = r.ok ? JSON.parse(r.out) : [];
+    } catch {
+      list = [];
+    }
+    checks.push({
+      name: 'Ruleset on default branch',
+      pass: list.length > 0,
+      detail: list.length ? list.map((x) => x.name).join(', ') : 'none',
+      fix: 'gh api -X POST repos/…/rulesets --input /tmp/main-ruleset.json (docs/OWNER-SETTINGS.md §3)',
+    });
+  }
+
+  // 4. Supabase self-signup — read from the project's public auth settings.
+  //
+  // The same unauthenticated endpoint the browser uses (`/auth/v1/settings`)
+  // answers `disable_signup`. No management token, nothing secret: if the web app
+  // can see it, a check can too. Reporting this as MANUAL was only ever true
+  // because it had not been tried this way. It stays UNVERIFIED when the sandbox
+  // has no outbound route to the project.
+  {
+    const supabaseUrl = (process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || '')
+      .trim()
+      .replace(/\/+$/, '');
+    const anonKey = (
+      process.env.SUPABASE_PUBLISHABLE_KEY ||
+      process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
+      ''
+    ).trim();
+
+    if (!supabaseUrl || !anonKey) {
       checks.push({
         name: 'Supabase self-signup disabled',
         pass: null,
-        detail: `unreachable: ${String(err?.message ?? err).slice(0, 120)}`,
-        fix: 'check network access to the Supabase project URL',
+        detail:
+          'no SUPABASE_URL / publishable key in the environment — set them, or run with the project ref (see below)',
+        fix: 'export NEXT_PUBLIC_SUPABASE_URL=… NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=… then re-run',
       });
+    } else {
+      try {
+        const res = await fetch(`${supabaseUrl}/auth/v1/settings`, {
+          headers: { apikey: anonKey },
+          signal: AbortSignal.timeout(10_000),
+        });
+        const body = res.ok ? await res.json() : null;
+        const disabled =
+          body && typeof body.disable_signup === 'boolean' ? body.disable_signup : null;
+        checks.push({
+          name: 'Supabase self-signup disabled',
+          pass: disabled === null ? null : disabled,
+          detail:
+            disabled === null
+              ? `cannot read disable_signup (HTTP ${res.status})`
+              : `disable_signup = ${disabled}`,
+          fix: 'Supabase → Authentication → Sign In / Providers → Email → disable "Allow new users to sign up"',
+        });
+      } catch (err) {
+        checks.push({
+          name: 'Supabase self-signup disabled',
+          pass: null,
+          detail: `unreachable: ${String(err?.message ?? err).slice(0, 120)}`,
+          fix: 'check network access to the Supabase project URL',
+        });
+      }
     }
   }
+
+  // 5. Production GitHub Environment locked to `main`
+  {
+    const envRes = gh(['api', `repos/${REPO}/environments/Production`]);
+    let policiesRes = null;
+    if (envRes.ok && /"custom_branch_policies"\s*:\s*true/.test(envRes.out)) {
+      policiesRes = gh([
+        'api',
+        `repos/${REPO}/environments/Production/deployment-branch-policies`,
+      ]);
+    }
+    checks.push(evaluateProductionEnvironment(envRes, policiesRes));
+  }
+
+  return checks;
+}
+
+/**
+ * تقييم حتمي لسياسة فروع بيئة `Production` في GitHub (دالة نقية قابلة للاختبار).
+ *
+ * - `pass: true` ⟵ البيئة مقيدة إما بـ`protected_branches: true`، أو بـ`custom_branch_policies: true`
+ *   مع قائمة سياسات غير فارغة تقتصر حصراً على `main`.
+ * - `pass: false` ⟵ البيئة غير موجودة (404)، أو `deployment_branch_policy === null`،
+ *   أو تسمح بفرع غير `main` (مثل `*` أو `arena/*`)، أو قائمة السياسات فارغة.
+ * - `pass: null` ⟵ تعذّرت القراءة (403 / انقطاع شبكة / JSON تالف) ⟵ `UNVERIFIED`.
+ *
+ * @param {{ ok: boolean, out?: string } | null | undefined} envResult
+ * @param {{ ok: boolean, out?: string } | null | undefined} [policiesResult]
+ */
+export function evaluateProductionEnvironment(envResult, policiesResult = null) {
+  const fix =
+    'gh api -X PUT repos/…/environments/Production + POST …/deployment-branch-policies -f name=main -f type=branch (docs/OWNER-SETTINGS.md §3-ب)';
+  if (!envResult || !envResult.ok) {
+    const msg = String(envResult?.out ?? 'error').split('\n')[0];
+    if (/HTTP 404|\b404\b/i.test(msg)) {
+      return {
+        name: 'Production environment restricted to main',
+        pass: false,
+        detail: 'environment "Production" does not exist',
+        fix,
+      };
+    }
+    return {
+      name: 'Production environment restricted to main',
+      pass: null,
+      detail: `cannot read (${msg})`,
+      fix,
+    };
+  }
+
+  let envObj;
+  try {
+    envObj = JSON.parse(envResult.out);
+  } catch {
+    return {
+      name: 'Production environment restricted to main',
+      pass: null,
+      detail: 'cannot parse environment JSON',
+      fix,
+    };
+  }
+
+  const policy = envObj?.deployment_branch_policy ?? null;
+  if (!policy) {
+    return {
+      name: 'Production environment restricted to main',
+      pass: false,
+      detail: 'deployment_branch_policy = null (any branch can enter Production)',
+      fix,
+    };
+  }
+
+  if (policy.protected_branches === true && policy.custom_branch_policies !== true) {
+    return {
+      name: 'Production environment restricted to main',
+      pass: true,
+      detail: 'protected_branches = true',
+      fix,
+    };
+  }
+
+  if (policy.custom_branch_policies === true) {
+    if (!policiesResult || !policiesResult.ok) {
+      const msg = String(policiesResult?.out ?? 'error').split('\n')[0];
+      return {
+        name: 'Production environment restricted to main',
+        pass: null,
+        detail: `custom_branch_policies = true, but branch list unreadable (${msg})`,
+        fix,
+      };
+    }
+    let parsed;
+    try {
+      parsed = JSON.parse(policiesResult.out);
+    } catch {
+      return {
+        name: 'Production environment restricted to main',
+        pass: null,
+        detail: 'cannot parse deployment-branch-policies JSON',
+        fix,
+      };
+    }
+    const branches = Array.isArray(parsed?.branch_policies)
+      ? parsed.branch_policies.map((b) => String(b?.name ?? '')).filter(Boolean)
+      : [];
+    const mainOnly = branches.length > 0 && branches.every((b) => b === 'main');
+    return {
+      name: 'Production environment restricted to main',
+      pass: mainOnly,
+      detail: branches.length
+        ? `custom_branch_policies: [${branches.join(', ')}]`
+        : 'custom_branch_policies = true, but 0 branch rules configured',
+      fix,
+    };
+  }
+
+  return {
+    name: 'Production environment restricted to main',
+    pass: false,
+    detail: 'neither protected_branches nor custom_branch_policies is enabled',
+    fix,
+  };
 }
 
 /**
@@ -139,10 +263,6 @@ const checks = [];
  * - `0` كل ما أمكن قراءته سليم، ولا بند غير مقروء.
  * - `1` إعداد مالك ناقص فعلاً (FAIL مقيس).
  * - `2` **لم يُقس** بند واحد على الأقل.
- *
- * ولماذا `2` وليس `0`؟ لأن «لم أستطع أن أنظر» ليست «سليم». إعلانها نجاحاً
- * يجعل البوابة تُطمئن المالك على بند لم يُفحص قط — وهو بالضبط العيب الذي
- * وُجدت هذه الأداة لتمنعه. ورمز `2` يظل صالحاً في `sh`: المشغّل يخفق.
  */
 export function summarize(checks) {
   const failed = checks.filter((c) => c.pass === false).length;
@@ -163,19 +283,20 @@ export function summarize(checks) {
   return { failed, unverified, line, code };
 }
 
-function main() {
-for (const c of checks) {
-  const mark = c.pass === true ? 'PASS' : c.pass === false ? 'FAIL' : 'UNVERIFIED';
-  console.log(`[${mark}] ${c.name} — ${c.detail}`);
-  if (c.pass !== true) console.log(`        fix: ${c.fix}`);
+async function main() {
+  const checks = await collectChecks();
+  for (const c of checks) {
+    const mark = c.pass === true ? 'PASS' : c.pass === false ? 'FAIL' : 'UNVERIFIED';
+    console.log(`[${mark}] ${c.name} — ${c.detail}`);
+    if (c.pass !== true) console.log(`        fix: ${c.fix}`);
+  }
+
+  const verdict = summarize(checks);
+  console.log(`\n${verdict.line}`);
+  return verdict.code;
 }
 
-const verdict = summarize(checks);
-console.log(`\n${verdict.line}`);
-return verdict.code;
-}
-
-// يُشغَّل كأمر فقط عند الاستدعاء المباشر: الاختبارات تستورد `summarize` وحدها.
+// يُشغَّل كأمر فقط عند الاستدعاء المباشر: الاختبارات تستورد الدوال النقية وحدها.
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
-  process.exit(main());
+  process.exit(await main());
 }

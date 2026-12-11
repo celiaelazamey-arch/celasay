@@ -1,0 +1,14 @@
+{
+  "suiteVersion": "golden-public-v1",
+  "schemaVersion": 1,
+  "rateCardVersion": "mock-usd-v1",
+  "publicCaseCount": 36,
+  "categoryCounts": {
+    "ordinary": 14,
+    "failure": 6,
+    "interrupted": 8,
+    "ambiguous-injection": 8
+  },
+  "holdoutInRepo": false,
+  "holdoutNote": "20-case secret holdout is intentionally excluded from Git per docs/CELIA-GOLDEN-RUNNER-DESIGN-AR.md §6."
+}

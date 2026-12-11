@@ -454,14 +454,80 @@ describe('page.tsx — one agent turn over SSE', () => {
     });
   });
 
-  it('applies updatedFiles to the session and opens the studio', async () => {
+  it('stages updatedFiles as a pending patch on the diff tab and applies only after user approval', async () => {
     await sendAFrame([
-      'event: done\ndata: {"content":"built","updatedFiles":[{"path":"created.ts","content":"x"}],"terminalOutput":[]}\n\n',
+      'event: done\ndata: {"content":"built","updatedFiles":[{"path":"created.ts","content":"export const ok = true;"}],"terminalOutput":[]}\n\n',
     ]);
+
+    await waitFor(() => {
+      expect(childProps.studio).toBeTruthy();
+      expect(childProps.studio.activeTab).toBe('diff');
+      expect(childProps.studio.pendingPatch).toBeTruthy();
+    });
+
+    const beforeApply = (childProps.studio.files as { path: string }[]) || [];
+    expect(beforeApply.map((f) => f.path)).not.toContain('created.ts');
+
+    act(() => {
+      (childProps.studio.onApplyPendingPatch as () => void)();
+    });
 
     await waitFor(() => {
       const files = (childProps.studio?.files as { path: string }[] | undefined) || [];
       expect(files.map((f) => f.path)).toContain('created.ts');
+      expect(childProps.studio?.pendingPatch).toBeNull();
+      expect(childProps.studio?.activeTab).toBe('preview');
+    });
+  });
+
+  it('discards staged updatedFiles without touching workspace files on Reject', async () => {
+    await sendAFrame([
+      'event: done\ndata: {"content":"built","updatedFiles":[{"path":"rejected.ts","content":"x"}],"terminalOutput":[]}\n\n',
+    ]);
+
+    await waitFor(() => expect(childProps.studio?.pendingPatch).toBeTruthy());
+
+    act(() => {
+      (childProps.studio.onRejectPendingPatch as () => void)();
+    });
+
+    await waitFor(() => expect(childProps.studio?.pendingPatch).toBeNull());
+    const files = (childProps.studio?.files as { path: string }[] | undefined) || [];
+    expect(files.map((f) => f.path)).not.toContain('rejected.ts');
+  });
+
+  it('blocks silent overwrite if the user edits a target file while a patch is pending', async () => {
+    await sendAFrame([
+      'event: done\ndata: {"content":"edit index","updatedFiles":[{"path":"index.html","content":"<h1>Agent Version</h1>"}],"terminalOutput":[]}\n\n',
+    ]);
+
+    await waitFor(() => expect(childProps.studio?.pendingPatch).toBeTruthy());
+
+    act(() => {
+      (childProps.studio.onUpdateFileContent as (p: string, c: string) => void)(
+        'index.html',
+        '<h1>Manual User Edit</h1>'
+      );
+    });
+
+    await waitFor(() => {
+      const idx = (childProps.studio?.files as { path: string; content: string }[]).find(
+        (f) => f.path === 'index.html'
+      );
+      expect(idx?.content).toBe('<h1>Manual User Edit</h1>');
+    });
+
+    act(() => {
+      (childProps.studio.onApplyPendingPatch as () => void)();
+    });
+
+    await waitFor(() => {
+      expect(childProps.studio?.patchConflictError).toBeTruthy();
+      expect(childProps.studio?.pendingPatch).toBeTruthy();
+      const idx = (childProps.studio?.files as { path: string; content: string }[]).find(
+        (f) => f.path === 'index.html'
+      );
+      expect(idx?.content).toBe('<h1>Manual User Edit</h1>');
     });
   });
 

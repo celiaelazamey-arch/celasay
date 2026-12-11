@@ -102,12 +102,12 @@ export default function SandboxesView({ lang, onBackToChat }: SandboxesViewProps
 
           <div className="p-5 rounded-2xl bg-[#12151C] border border-[#1E232F]">
             <div className="flex items-center justify-between text-zinc-400 mb-2">
-              <span className="text-xs font-medium">{lang === 'ar' ? 'توجيه النماذج الذكي' : 'Model Routing'}</span>
+              <span className="text-xs font-medium">{lang === 'ar' ? 'توجيه النماذج التكيفي' : 'Adaptive Model Routing'}</span>
               <Activity className="w-4 h-4 text-rose-500" />
             </div>
-            <div className="text-xl font-bold text-white">54% Savings</div>
+            <div className="text-xl font-bold text-white">3-Tier Verified</div>
             <span className="text-[11px] text-rose-400 font-mono mt-1 block">
-              {lang === 'ar' ? '+65% تسريع بالاستجابة' : '+65% Latency Boost'}
+              {lang === 'ar' ? 'مطابق للنموذج المستدعى فعلاً' : 'Bound to actual invoked model'}
             </span>
           </div>
 
@@ -192,7 +192,9 @@ export default function SandboxesView({ lang, onBackToChat }: SandboxesViewProps
                   {lang === 'ar' ? '2. التوجيه الذكي للنماذج (Gate 3)' : '2. Smart Model Routing (Gate 3)'}
                 </div>
                 <div className="text-zinc-400 text-[11px] mt-0.5">
-                  {lang === 'ar' ? 'وفر 54% توكنز + تسريع 65% مع حماية جودة المهام المعقدة' : '54% token savings + 65% speed boost with zero complex degradation'}
+                  {lang === 'ar'
+                    ? 'توجيه ثلاثي الطبقات مسجَّل بالنموذج المستدعى فعلاً ومفحوص عبر Golden Runner (بلا نسب وفر ثابتة)'
+                    : '3-tier routing bound to the actual invoked model and evaluated via Golden Runner (no hardcoded savings claims)'}
                 </div>
               </div>
 

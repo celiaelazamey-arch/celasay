@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 1,
+  "contextSafetyFactor": 0.9,
+  "rateCardPolicy": {
+    "rateCardVersion": "ref-tier-v1",
+    "effectiveFrom": "2026-12-01T00:00:00.000Z",
+    "maxAgeDays": 90
+  },
+  "modelCapabilities": {
+    "gemini-3.6-flash": {
+      "maxContextTokens": 1000000
+    },
+    "gpt-6-luna": {
+      "maxContextTokens": 128000
+    },
+    "claude-sonnet-4-6": {
+      "maxContextTokens": 200000
+    },
+    "claude-sonnet-5-5": {
+      "maxContextTokens": 200000
+    }
+  },
+  "profiles": {
+    "tier-fast": {
+      "profileId": "tier-fast",
+      "legacyTier": "fast_lite",
+      "orderedModelIds": [
+        "gemini-3.6-flash",
+        "gpt-6-luna",
+        "claude-sonnet-4-6"
+      ]
+    },
+    "tier-balanced": {
+      "profileId": "tier-balanced",
+      "legacyTier": "balanced",
+      "orderedModelIds": [
+        "gpt-6-luna",
+        "claude-sonnet-4-6",
+        "gemini-3.6-flash"
+      ]
+    },
+    "tier-deep": {
+      "profileId": "tier-deep",
+      "legacyTier": "reasoning_frontier",
+      "orderedModelIds": [
+        "claude-sonnet-5-5",
+        "claude-sonnet-4-6",
+        "gpt-6-luna"
+      ]
+    }
+  }
+}

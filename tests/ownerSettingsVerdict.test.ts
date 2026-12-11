@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
 // ملف .mjs: الاستيراد من مسار نسبي، والنوع مستنتَج تلقائياً.
-import { summarize } from '../tools/ownerSettingsCheck.mjs';
+import {
+  evaluateProductionEnvironment,
+  summarize,
+} from '../tools/ownerSettingsCheck.mjs';
 
 /**
  * حارس رمز الخروج: البوابة كانت تخرج `0` وهي تُعلن `UNVERIFIED`، وتُنهي
@@ -54,3 +57,86 @@ describe('summarize — ثلاث نتائج لا نتيجتان', () => {
     expect(v.line).not.toContain('All readable checks pass');
   });
 });
+
+describe('evaluateProductionEnvironment — حراسة بيئة النشر بفرع main', () => {
+  it('يرفض بيئة Production المفتوحة لكل الفروع (deployment_branch_policy = null)', () => {
+    const r = evaluateProductionEnvironment({
+      ok: true,
+      out: JSON.stringify({ name: 'Production', deployment_branch_policy: null }),
+    });
+    expect(r.pass).toBe(false);
+    expect(r.detail).toContain('deployment_branch_policy = null');
+  });
+
+  it('يقبل custom_branch_policies المقيدة بفرع main وحده', () => {
+    const r = evaluateProductionEnvironment(
+      {
+        ok: true,
+        out: JSON.stringify({
+          name: 'Production',
+          deployment_branch_policy: { protected_branches: false, custom_branch_policies: true },
+        }),
+      },
+      {
+        ok: true,
+        out: JSON.stringify({ branch_policies: [{ name: 'main', type: 'branch' }] }),
+      }
+    );
+    expect(r.pass).toBe(true);
+    expect(r.detail).toContain('[main]');
+  });
+
+  it('يرفض custom_branch_policies إذا تضمنت فرعاً إضافياً غير main أو كانت فارغة', () => {
+    const wide = evaluateProductionEnvironment(
+      {
+        ok: true,
+        out: JSON.stringify({
+          name: 'Production',
+          deployment_branch_policy: { protected_branches: false, custom_branch_policies: true },
+        }),
+      },
+      {
+        ok: true,
+        out: JSON.stringify({
+          branch_policies: [{ name: 'main' }, { name: 'arena/*' }],
+        }),
+      }
+    );
+    expect(wide.pass).toBe(false);
+
+    const empty = evaluateProductionEnvironment(
+      {
+        ok: true,
+        out: JSON.stringify({
+          name: 'Production',
+          deployment_branch_policy: { protected_branches: false, custom_branch_policies: true },
+        }),
+      },
+      { ok: true, out: JSON.stringify({ branch_policies: [] }) }
+    );
+    expect(empty.pass).toBe(false);
+  });
+
+  it('يقبل protected_branches = true حين تكون الفروع المحمية مفعّلة', () => {
+    const r = evaluateProductionEnvironment({
+      ok: true,
+      out: JSON.stringify({
+        name: 'Production',
+        deployment_branch_policy: { protected_branches: true, custom_branch_policies: false },
+      }),
+    });
+    expect(r.pass).toBe(true);
+  });
+
+  it('يرفض غياب بيئة Production (404) ويعيد UNVERIFIED (null) عند انقطاع القراءة (403)', () => {
+    const missing = evaluateProductionEnvironment({ ok: false, out: 'gh: Not Found (HTTP 404)' });
+    expect(missing.pass).toBe(false);
+
+    const forbidden = evaluateProductionEnvironment({
+      ok: false,
+      out: 'gh: Resource not accessible by integration (HTTP 403)',
+    });
+    expect(forbidden.pass).toBeNull();
+  });
+});
+

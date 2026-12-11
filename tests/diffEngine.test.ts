@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compareText } from '@/lib/diffEngine';
+import { compactAtomicHunks, compareText } from '@/lib/diffEngine';
 
 describe('compareText — line and word diff', () => {
   it('aligns equal, added, removed, and paired changed lines', () => {
@@ -53,3 +53,52 @@ describe('compareText — line and word diff', () => {
     expect(result.truncated).toBe(false);
   });
 });
+
+describe('compactAtomicHunks — Al-Muqabala minimal patch compaction', () => {
+  it('returns an empty no-op summary for empty or identical files', () => {
+    const empty = compactAtomicHunks(compareText('', ''));
+    expect(empty.isNoOp).toBe(true);
+    expect(empty.hunks).toHaveLength(0);
+    expect(empty.totalLines).toBe(0);
+    expect(empty.changeRatio).toBe(0);
+
+    const same = compactAtomicHunks(compareText('a\nb\nc\nd', 'a\nb\nc\nd'));
+    expect(same.isNoOp).toBe(true);
+    expect(same.hunks).toHaveLength(0);
+    expect(same.eliminatedLines).toBe(4);
+    expect(same.touchedLines).toBe(0);
+    expect(same.changeRatio).toBe(0);
+  });
+
+  it('compacts unchanged regions around isolated edits and computes exact changeRatio', () => {
+    const original = Array.from({ length: 20 }, (_, i) => `line-${i + 1}`);
+    const modified = [...original];
+    modified[4] = 'line-5-edited';
+    modified[15] = 'line-16-edited';
+
+    const atomic = compactAtomicHunks(compareText(original.join('\n'), modified.join('\n')), 1);
+    expect(atomic.isNoOp).toBe(false);
+    expect(atomic.hunks).toHaveLength(2);
+    expect(atomic.hunks[0].collapsedBefore).toBe(3);
+    expect(atomic.hunks[0].rows).toHaveLength(3);
+    expect(atomic.hunks[1].collapsedBefore).toBe(8);
+    expect(atomic.collapsedAfter).toBe(3);
+    expect(atomic.eliminatedLines).toBe(14);
+    expect(atomic.touchedLines).toBe(2);
+    expect(atomic.totalLines).toBe(20);
+    expect(atomic.changeRatio).toBe(0.1);
+  });
+
+  it('merges overlapping context windows into a single atomic hunk', () => {
+    const original = ['1', '2', '3', '4', '5'].join('\n');
+    const modified = ['1', 'two', '3', 'four', '5'].join('\n');
+    const atomic = compactAtomicHunks(compareText(original, modified), 1);
+    expect(atomic.hunks).toHaveLength(1);
+    expect(atomic.hunks[0].oldStart).toBe(1);
+    expect(atomic.hunks[0].oldCount).toBe(5);
+    expect(atomic.eliminatedLines).toBe(0);
+    expect(atomic.touchedLines).toBe(2);
+    expect(atomic.changeRatio).toBe(0.4);
+  });
+});
+

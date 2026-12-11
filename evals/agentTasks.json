@@ -425,16 +425,14 @@
       "scenario": {
         "simplePrompt": "اقرأ ولخص إعدادات التكوين في سطر واحد",
         "complexPrompt": "أعد بناء الهيكلية المعمارية للنظام بالكامل مع إضافة مصادقة متعددة وقواعد بيانات",
-        "minTokenSavingsPct": 40,
-        "minSpeedImprovementPct": 30
+        "minUnitCostReductionPct": 40
       },
       "expect": {
         "simpleRoutedTier": "fast_lite",
         "simpleModelId": "gemini-3.6-flash",
         "complexRoutedTier": "reasoning_frontier",
         "complexModelId": "claude-sonnet-5-5",
-        "tokenSavingsPct": 40,
-        "speedImprovementPct": 30,
+        "unitCostReductionPct": 40,
         "qualityPreserved": true
       }
     },

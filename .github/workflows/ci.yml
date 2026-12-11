@@ -23,9 +23,10 @@ jobs:
       matrix:
         node: [24, 26]
     env:
-      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
-      OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
-      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      # بوابات CI كلها حتمية أوفلاين: لا تُمرَّر مفاتيح المزوّدين الحية إلى الاختبارات أو التثبيت.
+      OPENAI_API_KEY: ''
+      OPENROUTER_API_KEY: ''
+      GEMINI_API_KEY: ''
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -128,6 +129,14 @@ jobs:
 
       - name: CVAB report is current (no stale pass)
         run: git diff --exit-code docs/evidence/cvab-report.json
+
+      # Golden Runner (الحزمة العامة الحتمية 36 حالة): بوابة صفر False-PASS،
+      # صفر تجاوز للسقف المالي، ومطابقة التوجيه الفعلي للنموذج المستدعى.
+      - name: Golden public suite (fails on regression)
+        run: node tools/golden/run-public.mjs --write
+
+      - name: Golden public report is current (no stale pass)
+        run: git diff --exit-code docs/evidence/golden-public-report.json
 
       - name: Production build (Next 16 Turbopack)
         run: npm run build

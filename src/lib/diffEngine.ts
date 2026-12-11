@@ -30,6 +30,28 @@ export interface DiffResult {
   truncated: boolean;
 }
 
+export interface AtomicDiffHunk {
+  oldStart: number;
+  oldCount: number;
+  newStart: number;
+  newCount: number;
+  /** عدد الأسطر المتطابقة التي طوتها عملية «المقابلة» قبل هذه الرقعة. */
+  collapsedBefore: number;
+  rows: DiffRow[];
+}
+
+export interface AtomicPatchSummary {
+  hunks: AtomicDiffHunk[];
+  /** عدد الأسطر المتطابقة المطوية بعد آخر رقعة في الملف. */
+  collapsedAfter: number;
+  totalLines: number;
+  touchedLines: number;
+  eliminatedLines: number;
+  /** نسبة السطور المتأثرة فعلياً من إجمالي سطور المقارنة (0..1). */
+  changeRatio: number;
+  isNoOp: boolean;
+}
+
 const MAX_MATRIX_CELLS = 4_000_000;
 const MAX_LINES = 20_000;
 
@@ -184,3 +206,104 @@ export function compareText(original: string, modified: string, options: DiffOpt
   }
   return { rows, added, removed, unchanged, changed, truncated };
 }
+
+/**
+ * «المقابلة» (Al-Muqabala): حذف الأسطر المتطابقة بين الأصل والتعديل المقترح
+ * والاقتصار على أصغر رقع ذرية (Minimal Atomic Hunks) محاطة بسياق محدود.
+ */
+export function compactAtomicHunks(
+  diff: DiffResult,
+  contextLines = 2
+): AtomicPatchSummary {
+  const ctx = Math.max(0, Math.min(20, Math.floor(contextLines)));
+  const rows = diff.rows;
+
+  if (
+    rows.length === 0 ||
+    (rows.length === 1 &&
+      rows[0].kind === 'equal' &&
+      rows[0].oldLine === '' &&
+      rows[0].newLine === '')
+  ) {
+    return {
+      hunks: [],
+      collapsedAfter: 0,
+      totalLines: 0,
+      touchedLines: 0,
+      eliminatedLines: 0,
+      changeRatio: 0,
+      isNoOp: true,
+    };
+  }
+
+  const changedIndices: number[] = [];
+  for (let i = 0; i < rows.length; i += 1) {
+    if (rows[i].kind !== 'equal') changedIndices.push(i);
+  }
+
+  const totalLines = rows.length;
+  const touchedLines = changedIndices.length;
+
+  if (touchedLines === 0) {
+    return {
+      hunks: [],
+      collapsedAfter: totalLines,
+      totalLines,
+      touchedLines: 0,
+      eliminatedLines: totalLines,
+      changeRatio: 0,
+      isNoOp: true,
+    };
+  }
+
+  const intervals: [number, number][] = [];
+  for (const idx of changedIndices) {
+    const start = Math.max(0, idx - ctx);
+    const end = Math.min(rows.length - 1, idx + ctx);
+    const prev = intervals.at(-1);
+    if (prev && start <= prev[1] + 1) {
+      prev[1] = Math.max(prev[1], end);
+    } else {
+      intervals.push([start, end]);
+    }
+  }
+
+  const hunks: AtomicDiffHunk[] = [];
+  let cursor = 0;
+  for (const [start, end] of intervals) {
+    const collapsedBefore = start - cursor;
+    const slice = rows.slice(start, end + 1);
+    const oldNums = slice
+      .map((r) => r.oldLineNumber)
+      .filter((n): n is number => n !== null);
+    const newNums = slice
+      .map((r) => r.newLineNumber)
+      .filter((n): n is number => n !== null);
+
+    hunks.push({
+      oldStart: oldNums[0] ?? 1,
+      oldCount: oldNums.length,
+      newStart: newNums[0] ?? 1,
+      newCount: newNums.length,
+      collapsedBefore,
+      rows: slice,
+    });
+    cursor = end + 1;
+  }
+
+  const collapsedAfter = rows.length - cursor;
+  const eliminatedLines =
+    collapsedAfter + hunks.reduce((sum, h) => sum + h.collapsedBefore, 0);
+  const changeRatio = Number((touchedLines / Math.max(1, totalLines)).toFixed(4));
+
+  return {
+    hunks,
+    collapsedAfter,
+    totalLines,
+    touchedLines,
+    eliminatedLines,
+    changeRatio,
+    isNoOp: false,
+  };
+}
+
