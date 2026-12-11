@@ -1,3 +1,4 @@
+import capabilityProfilesConfig from '../../config/capability-profiles.json';
 import type { ApiSettings, SelectableModel } from '@/types/arena';
 
 /**
@@ -165,6 +166,84 @@ export function hasCustomEndpointOverride(settings: ApiSettings): boolean {
  *     has no key while OpenRouter does, route through OpenRouter and report
  *     the real routed model label.
  */
+export type CapabilityProfileId = 'tier-fast' | 'tier-balanced' | 'tier-deep';
+
+export interface CapabilityProfileSpec {
+  profileId: CapabilityProfileId;
+  legacyTier: 'fast_lite' | 'balanced' | 'reasoning_frontier';
+  orderedModelIds: readonly string[];
+}
+
+export const CONTEXT_SAFETY_FACTOR: number =
+  capabilityProfilesConfig.contextSafetyFactor;
+
+export const MODEL_CAPABILITIES: Readonly<
+  Record<string, { maxContextTokens: number }>
+> = capabilityProfilesConfig.modelCapabilities;
+
+export const CAPABILITY_PROFILES: Readonly<
+  Record<CapabilityProfileId, CapabilityProfileSpec>
+> = capabilityProfilesConfig.profiles as unknown as Record<
+  CapabilityProfileId,
+  CapabilityProfileSpec
+>;
+
+export function isCapabilityProfileId(
+  value: string | null | undefined
+): value is CapabilityProfileId {
+  return (
+    value === 'tier-fast' ||
+    value === 'tier-balanced' ||
+    value === 'tier-deep'
+  );
+}
+
+export function getCapabilityProfile(
+  profileId: CapabilityProfileId
+): CapabilityProfileSpec {
+  return CAPABILITY_PROFILES[profileId];
+}
+
+export function maxContextTokensForModel(modelId: string): number | undefined {
+  return MODEL_CAPABILITIES[modelId]?.maxContextTokens;
+}
+
+export function estimateMessagesTokens(
+  messages: readonly { content: string }[]
+): number {
+  let totalChars = 0;
+  for (const msg of messages) {
+    if (typeof msg?.content === 'string') {
+      totalChars += msg.content.length;
+    }
+  }
+  return Math.ceil(totalChars / 3.5) + messages.length * 6;
+}
+
+export function safeContextLimitTokens(
+  maxContextTokens: number | undefined,
+  safetyFactor: number = CONTEXT_SAFETY_FACTOR
+): number | null {
+  if (
+    typeof maxContextTokens !== 'number' ||
+    !Number.isFinite(maxContextTokens) ||
+    maxContextTokens <= 0
+  ) {
+    return null;
+  }
+  return Math.floor(maxContextTokens * safetyFactor);
+}
+
+export function exceedsModelContextWindow(
+  estimatedInputTokens: number,
+  maxContextTokens: number | undefined,
+  safetyFactor: number = CONTEXT_SAFETY_FACTOR
+): boolean {
+  const limit = safeContextLimitTokens(maxContextTokens, safetyFactor);
+  if (limit === null) return false;
+  return estimatedInputTokens > limit;
+}
+
 type ConcreteProvider = 'openai' | 'gemini' | 'openrouter';
 
 export interface ResolvedRequestTarget {
@@ -175,6 +254,15 @@ export interface ResolvedRequestTarget {
   displayName: string;
   vendor: 'openai' | 'gemini' | 'anthropic';
   isCustomBaseUrl: boolean;
+  maxContextTokens?: number;
+}
+
+function attachContextBudget(target: ResolvedRequestTarget): ResolvedRequestTarget {
+  if (target.isCustomBaseUrl || target.maxContextTokens !== undefined) {
+    return target;
+  }
+  const maxCtx = maxContextTokensForModel(catalogIdFromTarget(target));
+  return maxCtx !== undefined ? { ...target, maxContextTokens: maxCtx } : target;
 }
 
 export function resolveModelForRequest(
@@ -220,7 +308,7 @@ export function resolveModelForRequest(
       const key = userKey || serverKeyForProvider(settings.provider);
       if (!key) return null;
       const ep = PROVIDER_ENDPOINTS[settings.provider];
-      return {
+      return attachContextBudget({
         provider: settings.provider,
         baseUrl: ep.baseUrl,
         apiKey: key,
@@ -228,13 +316,13 @@ export function resolveModelForRequest(
         displayName: ep.defaultModel,
         vendor: ep.vendor,
         isCustomBaseUrl: false,
-      };
+      });
     }
     // Auto router: user BYOK key first (OpenAI-compatible), else first
     // configured server key among OpenAI → Gemini → OpenRouter.
     if (userKey) {
       const ep = PROVIDER_ENDPOINTS.openai;
-      return {
+      return attachContextBudget({
         provider: 'openai',
         baseUrl: ep.baseUrl,
         apiKey: userKey,
@@ -242,13 +330,13 @@ export function resolveModelForRequest(
         displayName: ep.defaultModel,
         vendor: 'openai',
         isCustomBaseUrl: false,
-      };
+      });
     }
     for (const p of ['openai', 'gemini', 'openrouter'] as const) {
       const key = serverKeyForProvider(p);
       if (!key) continue;
       const ep = PROVIDER_ENDPOINTS[p];
-      return {
+      return attachContextBudget({
         provider: p,
         baseUrl: ep.baseUrl,
         apiKey: key,
@@ -256,7 +344,7 @@ export function resolveModelForRequest(
         displayName: ep.defaultModel,
         vendor: ep.vendor,
         isCustomBaseUrl: false,
-      };
+      });
     }
     return null;
   }
@@ -287,7 +375,7 @@ export function resolveModelForRequest(
     const key = (useUserKey ? userKey : '') || serverKeyForProvider(p);
     if (!key) continue;
     const upstreamModel = p === 'openrouter' ? spec.openrouter : spec.bare;
-    return {
+    return attachContextBudget({
       provider: p,
       baseUrl: PROVIDER_ENDPOINTS[p].baseUrl,
       apiKey: key,
@@ -295,7 +383,7 @@ export function resolveModelForRequest(
       displayName: meta ? `${meta.name} (${p === 'openrouter' ? 'OpenRouter' : p})` : upstreamModel,
       vendor: spec.vendor,
       isCustomBaseUrl: false,
-    };
+    });
   }
 
   return null;
@@ -332,7 +420,7 @@ export function resolveModelCandidatesForRequest(
   modelId: string,
   settings: ApiSettings,
   autoProviderOrder: readonly AutoProvider[] = ['openai', 'gemini', 'openrouter'],
-  preferredCatalogModelId?: string
+  capabilityProfileOrModelId?: CapabilityProfileId | string
 ): ResolvedRequestTarget[] {
   const normalized = normalizeModelId(modelId);
   if (
@@ -348,14 +436,32 @@ export function resolveModelCandidatesForRequest(
   const seen = new Set<string>();
   const pushUnique = (candidate: ResolvedRequestTarget | null) => {
     if (!candidate) return;
-    const key = `${candidate.provider}:${candidate.upstreamModel}`;
+    const providerLabel =
+      candidate.provider === 'openai'
+        ? 'OpenAI'
+        : candidate.provider === 'gemini'
+          ? 'Gemini'
+          : 'OpenRouter';
+    const enriched = attachContextBudget({
+      ...candidate,
+      displayName: `${candidate.upstreamModel} (${providerLabel})`,
+    });
+    const key = `${enriched.provider}:${enriched.upstreamModel}`;
     if (seen.has(key)) return;
     seen.add(key);
-    targets.push(candidate);
+    targets.push(enriched);
   };
 
-  if (preferredCatalogModelId && preferredCatalogModelId !== 'auto') {
-    pushUnique(resolveModelForRequest(preferredCatalogModelId, settings));
+  if (isCapabilityProfileId(capabilityProfileOrModelId)) {
+    const profile = getCapabilityProfile(capabilityProfileOrModelId);
+    for (const candidateModelId of profile.orderedModelIds) {
+      pushUnique(resolveModelForRequest(candidateModelId, settings));
+    }
+  } else if (
+    capabilityProfileOrModelId &&
+    capabilityProfileOrModelId !== 'auto'
+  ) {
+    pushUnique(resolveModelForRequest(capabilityProfileOrModelId, settings));
   }
 
   const userOpenAiKey = settings.apiKey?.trim() || '';
@@ -408,6 +514,7 @@ export type TaskComplexity = 'simple' | 'moderate' | 'complex';
 export interface ComplexityClassification {
   complexity: TaskComplexity;
   reason: string;
+  capabilityProfileId: CapabilityProfileId;
   recommendedTier: 'fast_lite' | 'balanced' | 'reasoning_frontier';
   targetModelId: string;
 }
@@ -417,11 +524,22 @@ export interface ModelRateSpec {
   outputMicroUsdPer1k: number;
 }
 
+export type RateCardStatus = 'fresh' | 'stale';
+
+export interface ReferenceRateCardMetadata {
+  rateCardVersion: string;
+  effectiveFrom: string;
+  maxAgeDays: number;
+}
+
 /**
- * بطاقة أسعار مرجعية اصطناعية بوحدة micro-USD الصحيحة لكل 1000 توكن (`ref-tier-v1`).
- * تُستخدم لحساب النسبة السعرية الحتمية بين الطبقات دون ادعاء فواتير حية من المزوّد.
+ * بطاقة أسعار مرجعية اصطناعية بوحدة micro-USD الصحيحة لكل 1000 توكن (`ref-tier-v1`)،
+ * مع بيانات صلاحية (`effectiveFrom`, `maxAgeDays`) لكشف تقادم البطاقة في الإنتاج.
  */
 export const REFERENCE_RATE_CARD_VERSION = 'ref-tier-v1' as const;
+
+export const REFERENCE_RATE_CARD_METADATA: Readonly<ReferenceRateCardMetadata> =
+  capabilityProfilesConfig.rateCardPolicy;
 
 export const MODEL_REFERENCE_RATES: Readonly<Record<string, ModelRateSpec>> = {
   'gemini-3.6-flash': { inputMicroUsdPer1k: 400, outputMicroUsdPer1k: 1600 },
@@ -429,6 +547,56 @@ export const MODEL_REFERENCE_RATES: Readonly<Record<string, ModelRateSpec>> = {
   'claude-sonnet-4-6': { inputMicroUsdPer1k: 2400, outputMicroUsdPer1k: 12000 },
   'claude-sonnet-5-5': { inputMicroUsdPer1k: 3000, outputMicroUsdPer1k: 15000 },
 };
+
+function hashDeterministicSnapshot(canonicalText: string): string {
+  let h1 = 0x811c9dc5;
+  let h2 = 0x811c9dc5 ^ 0x9e3779b9;
+  for (let i = 0; i < canonicalText.length; i += 1) {
+    const code = canonicalText.charCodeAt(i);
+    h1 ^= code & 0xff;
+    h1 = Math.imul(h1, 0x01000193) >>> 0;
+    h2 ^= (code >>> 8) ^ (code & 0xff);
+    h2 = Math.imul(h2, 0x01000193) >>> 0;
+  }
+  return (
+    h1.toString(16).padStart(8, '0') + h2.toString(16).padStart(8, '0')
+  );
+}
+
+export function computeRateCardSnapshotHash(
+  metadata: Readonly<ReferenceRateCardMetadata> = REFERENCE_RATE_CARD_METADATA,
+  rates: Readonly<Record<string, ModelRateSpec>> = MODEL_REFERENCE_RATES
+): string {
+  const sortedModels = Object.keys(rates)
+    .sort()
+    .map((id) => `${id}:${rates[id].inputMicroUsdPer1k}:${rates[id].outputMicroUsdPer1k}`)
+    .join('|');
+  const canonical = `${metadata.rateCardVersion}|${metadata.effectiveFrom}|${metadata.maxAgeDays}|${sortedModels}`;
+  return hashDeterministicSnapshot(canonical);
+}
+
+export function evaluateRateCardFreshness(
+  evaluatedAtMs?: number,
+  metadata: Readonly<ReferenceRateCardMetadata> = REFERENCE_RATE_CARD_METADATA,
+  rates: Readonly<Record<string, ModelRateSpec>> = MODEL_REFERENCE_RATES
+): {
+  rateCardStatus: RateCardStatus;
+  rateCardSnapshotHash: string;
+} {
+  const snapshotHash = computeRateCardSnapshotHash(metadata, rates);
+  const effectiveMs = Date.parse(metadata.effectiveFrom);
+  if (!Number.isFinite(effectiveMs)) {
+    return { rateCardStatus: 'stale', rateCardSnapshotHash: snapshotHash };
+  }
+  const refMs =
+    typeof evaluatedAtMs === 'number' && Number.isFinite(evaluatedAtMs)
+      ? evaluatedAtMs
+      : effectiveMs;
+  const maxAgeMs = Math.max(0, metadata.maxAgeDays) * 86_400_000;
+  const rateCardStatus: RateCardStatus =
+    refMs > effectiveMs + maxAgeMs ? 'stale' : 'fresh';
+  return { rateCardStatus, rateCardSnapshotHash: snapshotHash };
+}
 
 export function estimateTokensCostMicroUsd(
   modelId: string,
@@ -462,17 +630,22 @@ export interface RoutingTelemetryInput {
   observedDurationMs?: number;
   /** زمن خط الأساس المقيس فعلياً في بيئة تقييم مقارنة فقط. */
   baselineDurationMs?: number;
+  /** لحظة التقييم لفحص صلاحية بطاقة الأسعار في بيئة التشغيل الحية. */
+  evaluatedAtMs?: number;
 }
 
 export interface RoutingMetricProof {
   taskComplexity: TaskComplexity;
-  /** النموذج الموصى به ابتداءً من مصنّف التعقيد. */
+  profileId: CapabilityProfileId;
+  /** النموذج الموصى به ابتداءً من ملف القدرات (`CapabilityProfile`). */
   intendedModelId: string;
   /** النموذج الذي نُفِّذ فعلياً لدى المزوّد. */
   routedModelId: string;
   fallbackApplied: boolean;
   baselineModelId: string;
   rateCardVersion: string;
+  rateCardStatus: RateCardStatus;
+  rateCardSnapshotHash: string;
   measuredTokens: boolean;
   estimatedCostMicroUsd: number | null;
   baselineCostMicroUsd: number | null;
@@ -484,11 +657,35 @@ export interface RoutingMetricProof {
   qualityPreserved: boolean;
 }
 
+export function capabilityProfileForComplexity(
+  complexity: TaskComplexity
+): CapabilityProfileId {
+  if (complexity === 'simple') return 'tier-fast';
+  if (complexity === 'complex') return 'tier-deep';
+  return 'tier-balanced';
+}
+
+function buildClassificationFromProfile(
+  complexity: TaskComplexity,
+  reason: string
+): ComplexityClassification {
+  const capabilityProfileId = capabilityProfileForComplexity(complexity);
+  const profile = getCapabilityProfile(capabilityProfileId);
+  return {
+    complexity,
+    reason,
+    capabilityProfileId,
+    recommendedTier: profile.legacyTier,
+    targetModelId: profile.orderedModelIds[0],
+  };
+}
+
 /**
- * يصنف تعقيد المهمة حتمياً ومحلياً (0ms، $0، بلا شبكة) لتوجيهها إلى النموذج الأنسب:
- * - المهام البسيطة (استعلام، قراءة، تلخيص، ترجمة) ⟵ Fast/Lite Tier (Gemini 3.6 Flash)
- * - المهام المعقدة (هندسة معمارية، تصحيح كود، مصادقة، نشر) ⟵ Frontier Reasoning Tier (Claude Sonnet 5.5)
- * - المهام القياسية ⟵ Balanced Tier (GPT-6 Luna)
+ * يصنف تعقيد المهمة حتمياً ومحلياً (0ms، $0، بلا شبكة) ويربطه بملف قدرات مجرد (`CapabilityProfile`)
+ * مفصول تماماً عن أسماء النماذج الثابتة عبر `config/capability-profiles.json`:
+ * - المهام البسيطة (استعلام، قراءة، تلخيص، ترجمة) ⟵ `tier-fast`
+ * - المهام المعقدة (هندسة معمارية، تصحيح كود، مصادقة، نشر) ⟵ `tier-deep`
+ * - المهام القياسية ⟵ `tier-balanced`
  */
 export function classifyTaskComplexity(
   prompt: string,
@@ -515,40 +712,34 @@ export function classifyTaskComplexity(
   const hasSimple = SIMPLE_TRIGGERS.some((t) => normalized.includes(t));
 
   if (hasComplex) {
-    return {
-      complexity: 'complex',
-      reason: 'Requires deep multi-file reasoning, architectural planning, or security isolation',
-      recommendedTier: 'reasoning_frontier',
-      targetModelId: 'claude-sonnet-5-5',
-    };
+    return buildClassificationFromProfile(
+      'complex',
+      'Requires deep multi-file reasoning, architectural planning, or security isolation'
+    );
   }
 
   if (hasSimple && p.length < 120 && filesCount <= 2) {
-    return {
-      complexity: 'simple',
-      reason: 'Lightweight lookup, single-file reading, summarization, or lexical normalization',
-      recommendedTier: 'fast_lite',
-      targetModelId: 'gemini-3.6-flash',
-    };
+    return buildClassificationFromProfile(
+      'simple',
+      'Lightweight lookup, single-file reading, summarization, or lexical normalization'
+    );
   }
 
-  return {
-    complexity: 'moderate',
-    reason: 'Standard interactive code and chat operation',
-    recommendedTier: 'balanced',
-    targetModelId: 'gpt-6-luna',
-  };
+  return buildClassificationFromProfile(
+    'moderate',
+    'Standard interactive code and chat operation'
+  );
 }
 
 function intendedModelForComplexity(complexity: TaskComplexity): string {
-  if (complexity === 'simple') return 'gemini-3.6-flash';
-  if (complexity === 'complex') return 'claude-sonnet-5-5';
-  return 'gpt-6-luna';
+  const profile = getCapabilityProfile(capabilityProfileForComplexity(complexity));
+  return profile.orderedModelIds[0];
 }
 
 /**
  * تقييم حتمي وصادق لتوجيه النموذج:
- * - يربط `routedModelId` بالنموذج المستدعى فعلاً (`invokedModelId`) ويكشف أي تحويل احتياطي (`fallbackApplied`).
+ * - يربط `routedModelId` بالنموذج المستدعى فعلاً (`invokedModelId`) بجانب `profileId` ويكشف أي تحويل احتياطي (`fallbackApplied`).
+ * - يتحقق من صلاحية بطاقة الأسعار (`rateCardStatus`) ويثبّت بصمتها (`rateCardSnapshotHash`).
  * - يحسب فرق التكلفة بوحدة micro-USD الصحيحة من التوكنز الفعلية إن توفرت (`measuredTokens: true`)،
  *   أو كنسبة سعر الوحدة المرجعي (`measuredTokens: false`) دون اختراع عدّادات توكن.
  * - لا يدّعي أي نسبة تسريع زمني (`latencyImprovementPct = null`) ما لم يُمرَّر زمن خط أساس مقيس فعلاً.
@@ -557,10 +748,14 @@ export function computeRoutingEfficiency(
   complexity: TaskComplexity,
   telemetry?: RoutingTelemetryInput
 ): RoutingMetricProof {
-  const baselineModelId = 'claude-sonnet-5-5';
+  const profileId = capabilityProfileForComplexity(complexity);
+  const baselineModelId = getCapabilityProfile('tier-deep').orderedModelIds[0];
   const intendedModelId = intendedModelForComplexity(complexity);
   const routedModelId = telemetry?.invokedModelId?.trim() || intendedModelId;
   const fallbackApplied = routedModelId !== intendedModelId;
+  const { rateCardStatus, rateCardSnapshotHash } = evaluateRateCardFreshness(
+    telemetry?.evaluatedAtMs
+  );
 
   const hasValidTokens =
     typeof telemetry?.inputTokens === 'number' &&
@@ -622,22 +817,25 @@ export function computeRoutingEfficiency(
         )
       : null;
 
+  const balancedAllowed = getCapabilityProfile('tier-balanced').orderedModelIds.slice(0, 2);
   const qualityPreserved =
     complexity === 'complex'
-      ? routedModelId === 'claude-sonnet-5-5'
+      ? routedModelId === baselineModelId
       : complexity === 'moderate'
-        ? routedModelId === 'gpt-6-luna' ||
-          routedModelId === 'claude-sonnet-4-6' ||
-          routedModelId === 'claude-sonnet-5-5'
+        ? balancedAllowed.includes(routedModelId) ||
+          routedModelId === baselineModelId
         : Boolean(MODEL_REFERENCE_RATES[routedModelId]);
 
   return {
     taskComplexity: complexity,
+    profileId,
     intendedModelId,
     routedModelId,
     fallbackApplied,
     baselineModelId,
     rateCardVersion: REFERENCE_RATE_CARD_VERSION,
+    rateCardStatus,
+    rateCardSnapshotHash,
     measuredTokens,
     estimatedCostMicroUsd,
     baselineCostMicroUsd,

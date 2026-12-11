@@ -131,5 +131,20 @@ describe('Golden Runner — Deterministic Public Suite v1', () => {
 
     expect(existsSync(REPORT_PATH)).toBe(true);
     expect(readFileSync(REPORT_PATH, 'utf8')).toBe(serialized);
+
+    const externalHoldoutPath = process.env.GOLDEN_HOLDOUT_CASES_PATH?.trim();
+    if (externalHoldoutPath) {
+      const holdoutCases = JSON.parse(
+        readFileSync(resolve(externalHoldoutPath), 'utf8')
+      ) as GoldenCaseSpec[];
+      const withHoldout = evaluateGoldenSuite(
+        cases,
+        rateCard,
+        manifest.suiteVersion,
+        holdoutCases
+      );
+      expect(withHoldout.holdoutStatus).toBe('verified-external');
+      expect(withHoldout.allExpectationsMatched).toBe(true);
+    }
   });
 });

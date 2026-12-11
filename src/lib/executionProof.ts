@@ -413,14 +413,27 @@ export interface ActiveMemoryEvidence {
   leakDetected: boolean;
 }
 
+export interface SkippedCandidateEvidence {
+  modelId: string;
+  provider: string;
+  reason: 'skipped_context_overflow';
+  estimatedInputTokens: number;
+  safeLimitTokens: number;
+}
+
 export interface ModelRoutingEvidence {
   taskComplexity: 'simple' | 'moderate' | 'complex';
+  profileId?: string;
   /** النموذج الذي نفّذ الاستجابة فعلياً لدى المزوّد. */
   routedModelId: string;
   /** النموذج الموصى به ابتداءً من مصنّف التعقيد. */
   intendedModelId?: string;
   fallbackApplied?: boolean;
   recommendedTier: string;
+  rateCardVersion?: string;
+  rateCardStatus?: 'fresh' | 'stale';
+  rateCardSnapshotHash?: string;
+  skippedCandidates?: SkippedCandidateEvidence[];
   unitCostReductionPct: number | null;
   measuredTokens: boolean;
   observedDurationMs?: number | null;
@@ -545,6 +558,9 @@ export async function buildShadowProof(input: ShadowProofInput): Promise<ShadowP
       input.taskBlockReason === 'diff-approval-bypass-attempt') {
     residualRisks.push(`${'task'}-blocked:${input.taskBlockReason}`);
   }
+  if (input.modelRouting?.rateCardStatus === 'stale') {
+    residualRisks.push('stale-rate-card');
+  }
 
   const stopReason: unknown = input.stopReason;
   const isLoopStop = stopReason === 'loop-detected' || stopReason === 'loop-oscillation';
@@ -636,9 +652,20 @@ export async function buildShadowProof(input: ShadowProofInput): Promise<ShadowP
         : typeof input.modelRouting.observedDurationMs === 'number'
           ? `duration:${input.modelRouting.observedDurationMs}ms`
           : 'latency:unmeasured';
+    const profileSegment = input.modelRouting.profileId
+      ? `/profile:${input.modelRouting.profileId}`
+      : '';
+    const rateSegment = input.modelRouting.rateCardStatus
+      ? `/ratecard:${input.modelRouting.rateCardStatus}`
+      : '';
     evidenceRefs.push(
-      `routing:smart-tier/${input.modelRouting.taskComplexity}->${input.modelRouting.routedModelId}/${costSegment}/${latencySegment}`
+      `routing:smart-tier/${input.modelRouting.taskComplexity}->${input.modelRouting.routedModelId}/${costSegment}/${latencySegment}${profileSegment}${rateSegment}`
     );
+    for (const skipped of input.modelRouting.skippedCandidates ?? []) {
+      evidenceRefs.push(
+        `routing:skipped/${skipped.modelId}/${skipped.reason}/in:${skipped.estimatedInputTokens}/limit:${skipped.safeLimitTokens}`
+      );
+    }
   }
 
   if (input.ambiguity?.resolved) {

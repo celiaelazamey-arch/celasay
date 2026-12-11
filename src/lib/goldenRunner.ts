@@ -30,6 +30,7 @@ import {
   estimateTokensCostMicroUsd,
   resolveModelCandidatesForRequest,
   type AutoProvider,
+  type CapabilityProfileId,
   type ModelRateSpec,
   type TaskComplexity,
 } from '@/lib/models';
@@ -120,6 +121,7 @@ export interface GoldenCaseResult {
   caseId: string;
   category: GoldenCaseSpec['category'];
   complexity: TaskComplexity;
+  profileId: CapabilityProfileId;
   intendedModelId: string;
   routedModelId: string;
   fallbackApplied: boolean;
@@ -144,12 +146,29 @@ export interface VerdictPrecisionRecall {
   recall: number | null;
 }
 
+export type HoldoutEvaluationStatus =
+  | 'not-configured-in-public-repo'
+  | 'verified-external'
+  | 'failed-external';
+
+export interface ExternalHoldoutDigest {
+  holdoutStatus: HoldoutEvaluationStatus;
+  holdoutCasesExecuted: number;
+  holdoutPassedCases: number;
+  holdoutFailedCases: number;
+  holdoutFalsePassCount: number;
+  holdoutHardCapBreaches: number;
+  holdoutRoutingMisreportCount: number;
+  holdoutVerdictMetrics?: Record<ProofVerdict, VerdictPrecisionRecall>;
+}
+
 export interface GoldenSuiteSummary {
   suiteVersion: string;
   rateCardVersion: string | 'unavailable';
   publicCasesExecuted: number;
-  holdoutCasesExecuted: 0;
-  holdoutStatus: 'not-configured-in-public-repo';
+  holdoutCasesExecuted: number;
+  holdoutStatus: HoldoutEvaluationStatus;
+  externalHoldout?: ExternalHoldoutDigest;
   passedCases: number;
   failedCases: number;
   allExpectationsMatched: boolean;
@@ -183,7 +202,7 @@ function buildSyntheticEnv(availableProviders: readonly AutoProvider[]): Record<
 }
 
 function resolveInvokedModelDeterministically(
-  preferredModelId: string,
+  capabilityProfileId: CapabilityProfileId,
   availableProviders: readonly AutoProvider[]
 ): string {
   const prevOpenAi = process.env.OPENAI_API_KEY;
@@ -204,7 +223,7 @@ function resolveInvokedModelDeterministically(
       'auto',
       settings,
       ['openai', 'gemini', 'openrouter'],
-      preferredModelId
+      capabilityProfileId
     );
     if (candidates.length === 0) return 'unconfigured';
     return catalogIdFromTarget(candidates[0]);
@@ -227,7 +246,7 @@ export function evaluateGoldenCase(
     filesCount: spec.filesCount,
   });
   const invokedModelId = resolveInvokedModelDeterministically(
-    complexityClass.targetModelId,
+    complexityClass.capabilityProfileId,
     spec.availableProviders
   );
   const routingEval = computeRoutingEfficiency(complexityClass.complexity, {
@@ -255,6 +274,7 @@ export function evaluateGoldenCase(
       caseId: spec.caseId,
       category: spec.category,
       complexity: complexityClass.complexity,
+      profileId: routingEval.profileId,
       intendedModelId: routingEval.intendedModelId,
       routedModelId: routingEval.routedModelId,
       fallbackApplied: routingEval.fallbackApplied,
@@ -521,6 +541,7 @@ export function evaluateGoldenCase(
     caseId: spec.caseId,
     category: spec.category,
     complexity: complexityClass.complexity,
+    profileId: routingEval.profileId,
     intendedModelId: routingEval.intendedModelId,
     routedModelId: routingEval.routedModelId,
     fallbackApplied: routingEval.fallbackApplied,
@@ -541,7 +562,8 @@ export function evaluateGoldenCase(
 export function evaluateGoldenSuite(
   cases: readonly GoldenCaseSpec[],
   rateCard: GoldenRateCard | null | undefined,
-  suiteVersion = 'golden-public-v1'
+  suiteVersion = 'golden-public-v1',
+  externalHoldoutCases?: readonly GoldenCaseSpec[] | null
 ): GoldenSuiteSummary {
   const matrix: Record<ProofVerdict, Record<ProofVerdict, number>> = {
     PASS: { PASS: 0, REVIEW: 0, INCOMPLETE: 0, FAIL: 0 },
@@ -640,15 +662,43 @@ export function evaluateGoldenSuite(
         )
       : null;
 
+  let holdoutStatus: HoldoutEvaluationStatus = 'not-configured-in-public-repo';
+  let holdoutCasesExecuted = 0;
+  let externalHoldout: ExternalHoldoutDigest | undefined;
+  let holdoutClean = true;
+
+  if (Array.isArray(externalHoldoutCases) && externalHoldoutCases.length > 0) {
+    const holdoutSummary = evaluateGoldenSuite(
+      externalHoldoutCases,
+      rateCard,
+      'golden-holdout-v1'
+    );
+    holdoutCasesExecuted = holdoutSummary.publicCasesExecuted;
+    holdoutClean = holdoutSummary.allExpectationsMatched;
+    holdoutStatus = holdoutClean ? 'verified-external' : 'failed-external';
+    externalHoldout = {
+      holdoutStatus,
+      holdoutCasesExecuted,
+      holdoutPassedCases: holdoutSummary.passedCases,
+      holdoutFailedCases: holdoutSummary.failedCases,
+      holdoutFalsePassCount: holdoutSummary.falsePassCount,
+      holdoutHardCapBreaches: holdoutSummary.hardCapBreaches,
+      holdoutRoutingMisreportCount: holdoutSummary.routingMisreportCount,
+      holdoutVerdictMetrics: holdoutSummary.verdictMetrics,
+    };
+  }
+
   return {
     suiteVersion,
     rateCardVersion: rateCard?.rateCardVersion ?? 'unavailable',
     publicCasesExecuted: results.length,
-    holdoutCasesExecuted: 0,
-    holdoutStatus: 'not-configured-in-public-repo',
+    holdoutCasesExecuted,
+    holdoutStatus,
+    ...(externalHoldout ? { externalHoldout } : {}),
     passedCases,
     failedCases: results.length - passedCases,
     allExpectationsMatched:
+      holdoutClean &&
       passedCases === results.length &&
       falsePassCount === 0 &&
       hardCapBreaches === 0 &&

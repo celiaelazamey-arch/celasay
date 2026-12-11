@@ -706,6 +706,15 @@ export default function WorkspaceStudio({
                         <code>{ref.fromPath}</code> → <code>{ref.missingPath}</code>
                       </li>
                     ))}
+                    {(pendingPatch.jabr.missingNamedExports ?? []).map((sym, idx) => (
+                      <li key={`export-${idx}`}>
+                        {lang === 'ar'
+                          ? 'رمز مستورد غير مُصدَّر (المقابلة الرمزية): '
+                          : 'Missing named export in local module: '}
+                        <code>{sym.fromPath}</code> → <code>{sym.targetPath}</code> (
+                        <code>{sym.symbolName}</code>)
+                      </li>
+                    ))}
                   </ul>
                 </div>
               )}

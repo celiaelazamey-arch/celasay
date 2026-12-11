@@ -144,4 +144,38 @@ describe('WorkspaceStudio — Pending Patch Reviewer & Atomic Diff UI', () => {
     fireEvent.click(screen.getByText('Review Diff'));
     expect(onSelectTab).toHaveBeenCalledWith('diff');
   });
+
+  it('disables Apply and renders missingNamedExports alert when importing an unexported symbol', () => {
+    const brokenExportPatch = buildPendingPatch(baseFiles, [
+      { path: 'src/math.ts', content: 'export function sum(a: number, b: number) { return a + b; }' },
+      { path: 'src/index.ts', content: "import { sum, subtract } from './math';\nconsole.log(sum, subtract);" },
+    ]);
+
+    render(
+      <WorkspaceStudio
+        lang="ar"
+        activeTab="diff"
+        onSelectTab={vi.fn()}
+        files={baseFiles}
+        selectedFilePath="index.html"
+        onSelectFile={vi.fn()}
+        onUpdateFileContent={vi.fn()}
+        onCreateFile={vi.fn()}
+        onCommitSnapshot={vi.fn()}
+        terminalLogs={[]}
+        onRunTerminalCommand={vi.fn()}
+        repoName="celiaelazamey-arch/celasay"
+        branchName="main"
+        pendingPatch={brokenExportPatch}
+        onApplyPendingPatch={vi.fn()}
+        onRejectPendingPatch={vi.fn()}
+      />
+    );
+
+    const applyBtn = screen.getByTestId('apply-pending-patch') as HTMLButtonElement;
+    expect(applyBtn.disabled).toBe(true);
+    const alertText = screen.getByRole('alert').textContent ?? '';
+    expect(alertText).toContain('subtract');
+    expect(alertText).toContain('src/math.ts');
+  });
 });

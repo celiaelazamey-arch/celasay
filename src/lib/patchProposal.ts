@@ -42,12 +42,19 @@ export interface MissingLocalRef {
   missingPath: string;
 }
 
+export interface MissingNamedExport {
+  fromPath: string;
+  targetPath: string;
+  symbolName: string;
+}
+
 export interface PatchJabrReport {
   ok: boolean;
   rejectedPaths: string[];
   duplicatePaths: string[];
   invalidJsonFiles: string[];
   missingLocalRefs: MissingLocalRef[];
+  missingNamedExports: MissingNamedExport[];
   externalAssetWarnings: { path: string; urls: string[] }[];
 }
 
@@ -156,13 +163,222 @@ export function resolveLocalWorkspaceRef(
   return candidate ?? `__invalid__:${clean}`;
 }
 
+const MODULE_EXT_CANDIDATES = [
+  '',
+  '.ts',
+  '.tsx',
+  '.js',
+  '.jsx',
+  '.json',
+  '.css',
+  '/index.ts',
+  '/index.tsx',
+  '/index.js',
+  '/index.jsx',
+] as const;
+
+const JS_LIKE_LANGUAGES = new Set<WorkspaceFile['language']>([
+  'javascript',
+  'typescript',
+]);
+
+/**
+ * إزالة التعليقات النصية (`//` و`/* ... *\/`) خطياً O(n) دون تعبيرات نمطية متداخلة.
+ */
+function stripJsCommentsLinear(source: string): string {
+  let out = '';
+  let i = 0;
+  const n = source.length;
+  let quote: '"' | "'" | '`' | null = null;
+
+  while (i < n) {
+    const ch = source[i];
+    const next = i + 1 < n ? source[i + 1] : '';
+
+    if (quote !== null) {
+      out += ch;
+      if (ch === '\\' && i + 1 < n) {
+        out += next;
+        i += 2;
+        continue;
+      }
+      if (ch === quote) {
+        quote = null;
+      }
+      i += 1;
+      continue;
+    }
+
+    if (ch === '"' || ch === "'" || ch === '`') {
+      quote = ch;
+      out += ch;
+      i += 1;
+      continue;
+    }
+
+    if (ch === '/' && next === '/') {
+      i += 2;
+      while (i < n && source[i] !== '\n') i += 1;
+      continue;
+    }
+
+    if (ch === '/' && next === '*') {
+      i += 2;
+      while (i + 1 < n && !(source[i] === '*' && source[i + 1] === '/')) {
+        if (source[i] === '\n') out += '\n';
+        i += 1;
+      }
+      i += 2;
+      continue;
+    }
+
+    out += ch;
+    i += 1;
+  }
+  return out;
+}
+
+function resolveLocalModuleTarget(
+  fromPath: string,
+  specifier: string,
+  existingPaths: ReadonlySet<string>
+): { resolvedPath: string | null; normalizedCandidate: string } {
+  const rawResolved = resolveLocalWorkspaceRef(fromPath, specifier);
+  if (!rawResolved || rawResolved.startsWith('__invalid__:')) {
+    return {
+      resolvedPath: null,
+      normalizedCandidate: (rawResolved ?? specifier).replace(/^__invalid__:/, ''),
+    };
+  }
+  for (const suffix of MODULE_EXT_CANDIDATES) {
+    const candidate = `${rawResolved}${suffix}`;
+    if (existingPaths.has(candidate)) {
+      return { resolvedPath: candidate, normalizedCandidate: rawResolved };
+    }
+  }
+  return { resolvedPath: null, normalizedCandidate: rawResolved };
+}
+
+interface ExtractedExports {
+  names: Set<string>;
+  hasDynamicExport: boolean;
+}
+
+const DECL_EXPORT_RE =
+  /\bexport\s+(?:declare\s+)?(?:async\s+)?(?:function\*?|class|const|let|var|type|interface|enum)\s+([A-Za-z_$][\w$]*)/g;
+const NAMED_EXPORT_BLOCK_RE =
+  /\bexport\s+(?:type\s+)?\{([^}]{1,2000})\}(?:\s*from\s*(['"])([^'"]{1,300})\2)?/g;
+const NAMESPACE_REEXPORT_RE =
+  /\bexport\s*\*\s*as\s+([A-Za-z_$][\w$]*)\s+from\s*(['"])([^'"]{1,300})\2/g;
+const WILDCARD_REEXPORT_RE =
+  /\bexport\s*\*\s*from\s*(['"])([^'"]{1,300})\1/g;
+const DESTRUCTURED_EXPORT_RE = /\bexport\s+(?:const|let|var)\s*[\[{]/;
+const CJS_EXPORT_RE = /\b(?:module\.exports|exports\.[A-Za-z_$])/;
+
+const RELATIVE_IMPORT_SPEC_RE =
+  /\b(?:import|export)\s+(?:[^'"{};]{1,200}\s+from\s+|\{[^}]{1,2000}\}\s*from\s+)?(['"])(\.{1,2}\/[^'"]{1,300})\1/g;
+const NAMED_RELATIVE_IMPORT_RE =
+  /\bimport\s+(?:type\s+)?(?:[A-Za-z_$][\w$]*\s*,\s*)?\{([^}]{1,2000})\}\s*from\s*(['"])(\.{1,2}\/[^'"]{1,300})\2/g;
+
+function extractModuleExports(
+  targetPath: string,
+  filesByPath: ReadonlyMap<string, WorkspaceFile>,
+  existingPaths: ReadonlySet<string>,
+  cache: Map<string, ExtractedExports>,
+  visiting: Set<string> = new Set()
+): ExtractedExports {
+  const cached = cache.get(targetPath);
+  if (cached) return cached;
+
+  const empty: ExtractedExports = { names: new Set(), hasDynamicExport: false };
+  if (visiting.has(targetPath)) return empty;
+  const file = filesByPath.get(targetPath);
+  if (!file || !JS_LIKE_LANGUAGES.has(file.language)) {
+    return { names: new Set(), hasDynamicExport: true };
+  }
+
+  visiting.add(targetPath);
+  const stripped = stripJsCommentsLinear(file.content);
+  const names = new Set<string>();
+  let hasDynamicExport =
+    DESTRUCTURED_EXPORT_RE.test(stripped) || CJS_EXPORT_RE.test(stripped);
+
+  if (/\bexport\s+default\b/.test(stripped)) {
+    names.add('default');
+  }
+
+  DECL_EXPORT_RE.lastIndex = 0;
+  let match: RegExpExecArray | null;
+  while ((match = DECL_EXPORT_RE.exec(stripped)) !== null) {
+    names.add(match[1]);
+  }
+
+  NAMESPACE_REEXPORT_RE.lastIndex = 0;
+  while ((match = NAMESPACE_REEXPORT_RE.exec(stripped)) !== null) {
+    names.add(match[1]);
+  }
+
+  NAMED_EXPORT_BLOCK_RE.lastIndex = 0;
+  while ((match = NAMED_EXPORT_BLOCK_RE.exec(stripped)) !== null) {
+    const rawList = match[1];
+    for (const part of rawList.split(',')) {
+      const cleaned = part.trim().replace(/^type\s+/, '').trim();
+      if (!cleaned) continue;
+      const asParts = cleaned.split(/\s+as\s+/);
+      const exportedSymbol = (asParts[1] ?? asParts[0]).trim();
+      if (exportedSymbol) names.add(exportedSymbol);
+    }
+  }
+
+  WILDCARD_REEXPORT_RE.lastIndex = 0;
+  while ((match = WILDCARD_REEXPORT_RE.exec(stripped)) !== null) {
+    const spec = match[2];
+    if (spec.startsWith('./') || spec.startsWith('../')) {
+      const { resolvedPath } = resolveLocalModuleTarget(
+        targetPath,
+        spec,
+        existingPaths
+      );
+      if (resolvedPath) {
+        const sub = extractModuleExports(
+          resolvedPath,
+          filesByPath,
+          existingPaths,
+          cache,
+          visiting
+        );
+        for (const sym of sub.names) {
+          if (sym !== 'default') names.add(sym);
+        }
+        if (sub.hasDynamicExport) hasDynamicExport = true;
+      } else {
+        hasDynamicExport = true;
+      }
+    } else {
+      hasDynamicExport = true;
+    }
+  }
+
+  visiting.delete(targetPath);
+  const result: ExtractedExports = { names, hasDynamicExport };
+  cache.set(targetPath, result);
+  return result;
+}
+
 function collectAssetsAndRefs(
   postApplyFiles: WorkspaceFile[],
   touchedPaths: ReadonlySet<string>
-): Pick<PatchJabrReport, 'missingLocalRefs' | 'externalAssetWarnings'> {
+): Pick<
+  PatchJabrReport,
+  'missingLocalRefs' | 'missingNamedExports' | 'externalAssetWarnings'
+> {
   const existingPaths = new Set(postApplyFiles.map((f) => f.path));
+  const filesByPath = new Map(postApplyFiles.map((f) => [f.path, f]));
+  const exportsCache = new Map<string, ExtractedExports>();
   const missingLocalRefs: MissingLocalRef[] = [];
   const seenMissing = new Set<string>();
+  const missingNamedExports: MissingNamedExport[] = [];
+  const seenMissingExports = new Set<string>();
   const externalAssetWarnings: { path: string; urls: string[] }[] = [];
 
   for (const file of postApplyFiles) {
@@ -242,10 +458,71 @@ function collectAssetsAndRefs(
           urls: [...externalUrls].slice(0, 10),
         });
       }
+    } else if (JS_LIKE_LANGUAGES.has(file.language)) {
+      const stripped = stripJsCommentsLinear(file.content);
+
+      RELATIVE_IMPORT_SPEC_RE.lastIndex = 0;
+      let match: RegExpExecArray | null;
+      while ((match = RELATIVE_IMPORT_SPEC_RE.exec(stripped)) !== null) {
+        const specifier = match[2];
+        const { resolvedPath, normalizedCandidate } = resolveLocalModuleTarget(
+          file.path,
+          specifier,
+          existingPaths
+        );
+        if (!resolvedPath) {
+          const missingKey = `${file.path}->${normalizedCandidate}`;
+          if (!seenMissing.has(missingKey)) {
+            seenMissing.add(missingKey);
+            missingLocalRefs.push({
+              fromPath: file.path,
+              missingPath: normalizedCandidate,
+            });
+          }
+        }
+      }
+
+      NAMED_RELATIVE_IMPORT_RE.lastIndex = 0;
+      while ((match = NAMED_RELATIVE_IMPORT_RE.exec(stripped)) !== null) {
+        const rawSpecifiers = match[1];
+        const specifier = match[3];
+        const { resolvedPath } = resolveLocalModuleTarget(
+          file.path,
+          specifier,
+          existingPaths
+        );
+        if (!resolvedPath) continue;
+
+        const targetExports = extractModuleExports(
+          resolvedPath,
+          filesByPath,
+          existingPaths,
+          exportsCache
+        );
+        if (targetExports.hasDynamicExport) continue;
+
+        for (const item of rawSpecifiers.split(',')) {
+          const cleaned = item.trim().replace(/^type\s+/, '').trim();
+          if (!cleaned) continue;
+          const importedSymbol = cleaned.split(/\s+as\s+/)[0]?.trim() ?? '';
+          if (!importedSymbol) continue;
+          if (!targetExports.names.has(importedSymbol)) {
+            const key = `${file.path}->${resolvedPath}:${importedSymbol}`;
+            if (!seenMissingExports.has(key)) {
+              seenMissingExports.add(key);
+              missingNamedExports.push({
+                fromPath: file.path,
+                targetPath: resolvedPath,
+                symbolName: importedSymbol,
+              });
+            }
+          }
+        }
+      }
     }
   }
 
-  return { missingLocalRefs, externalAssetWarnings };
+  return { missingLocalRefs, missingNamedExports, externalAssetWarnings };
 }
 
 export function buildPendingPatch(
@@ -326,16 +603,15 @@ export function buildPendingPatch(
     now
   );
   const touchedSet = new Set(entries.map((e) => e.path));
-  const { missingLocalRefs, externalAssetWarnings } = collectAssetsAndRefs(
-    postApplyFiles,
-    touchedSet
-  );
+  const { missingLocalRefs, missingNamedExports, externalAssetWarnings } =
+    collectAssetsAndRefs(postApplyFiles, touchedSet);
 
   const ok =
     rejectedPaths.length === 0 &&
     duplicatePaths.length === 0 &&
     invalidJsonFiles.length === 0 &&
-    missingLocalRefs.length === 0;
+    missingLocalRefs.length === 0 &&
+    missingNamedExports.length === 0;
 
   const canonical = entries
     .map((e) => `${e.path}|${e.baseHash}|${e.nextHash}`)
@@ -364,6 +640,7 @@ export function buildPendingPatch(
       duplicatePaths,
       invalidJsonFiles,
       missingLocalRefs,
+      missingNamedExports,
       externalAssetWarnings,
     },
   };
@@ -389,6 +666,13 @@ export function verifyAndApplyPendingPatch(
       reasons.push(
         `missing-ref=${patch.jabr.missingLocalRefs
           .map((r) => `${r.fromPath}->${r.missingPath}`)
+          .join(',')}`
+      );
+    }
+    if (patch.jabr.missingNamedExports.length > 0) {
+      reasons.push(
+        `missing-export=${patch.jabr.missingNamedExports
+          .map((m) => `${m.fromPath}->${m.targetPath}#${m.symbolName}`)
           .join(',')}`
       );
     }

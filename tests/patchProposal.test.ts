@@ -150,4 +150,69 @@ describe('patchProposal — Al-Jabr & Al-Muqabala deterministic patch gate', () 
       expect(outcome.stalePaths).toEqual(['app.ts', 'newFile.ts']);
     }
   });
+
+  it('enforces Al-Muqabala named export matching across relative TS/JS modules while ignoring comments', () => {
+    const base = [
+      makeFile(
+        'utils/math.ts',
+        [
+          '// export function commentedOutGhost() {}',
+          'export function add(a: number, b: number) { return a + b; }',
+          'export const PI = 3.14159;',
+          'export type Scalar = number;',
+        ].join('\n'),
+        'typescript'
+      ),
+    ];
+
+    const brokenImportPatch = buildPendingPatch(base, [
+      {
+        path: 'feature.ts',
+        content: [
+          "import { add, subtract, type Scalar } from './utils/math';",
+          "import { ghost } from './utils/nonExistent';",
+          'export const val: Scalar = add(1, 2);',
+        ].join('\n'),
+      },
+    ]);
+
+    expect(brokenImportPatch.jabr.ok).toBe(false);
+    expect(brokenImportPatch.jabr.missingLocalRefs).toEqual([
+      { fromPath: 'feature.ts', missingPath: 'utils/nonExistent' },
+    ]);
+    expect(brokenImportPatch.jabr.missingNamedExports).toEqual([
+      {
+        fromPath: 'feature.ts',
+        targetPath: 'utils/math.ts',
+        symbolName: 'subtract',
+      },
+    ]);
+
+    const blocked = verifyAndApplyPendingPatch(base, brokenImportPatch);
+    expect(blocked.ok).toBe(false);
+    if (!blocked.ok) {
+      expect(blocked.auditLines.join('\n')).toContain(
+        'missing-export=feature.ts->utils/math.ts#subtract'
+      );
+    }
+
+    const validImportPatch = buildPendingPatch(base, [
+      {
+        path: 'utils/index.ts',
+        content: "export * from './math';\nexport { add as sumAlias } from './math';\n",
+      },
+      {
+        path: 'feature.ts',
+        content: [
+          "// import { fakeInComment } from './utils';",
+          "import { PI, sumAlias, type Scalar } from './utils';",
+          'export const total: Scalar = sumAlias(PI, 1);',
+        ].join('\n'),
+      },
+    ]);
+
+    expect(validImportPatch.jabr.ok).toBe(true);
+    expect(validImportPatch.jabr.missingLocalRefs).toEqual([]);
+    expect(validImportPatch.jabr.missingNamedExports).toEqual([]);
+  });
 });

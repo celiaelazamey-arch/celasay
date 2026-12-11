@@ -49,7 +49,11 @@ import {
   catalogIdFromTarget,
   classifyTaskComplexity,
   computeRoutingEfficiency,
+  estimateMessagesTokens,
+  exceedsModelContextWindow,
   resolveModelCandidatesForRequest,
+  safeContextLimitTokens,
+  type CapabilityProfileId,
   type ResolvedRequestTarget,
 } from '@/lib/models';
 import {
@@ -58,6 +62,7 @@ import {
   type ActiveMemoryEvidence,
   type ShadowProofReport,
   type ShadowProofStep,
+  type SkippedCandidateEvidence,
 } from '@/lib/executionProof';
 import { assertPublicHttpsBaseUrl } from '@/lib/ssrfGuard';
 import {
@@ -360,7 +365,7 @@ async function resolveTargets(
   modelId: string,
   apiSettings: ApiSettings,
   preferAlternativeProvider = false,
-  preferredCatalogModelId?: string
+  capabilityProfileOrModelId?: CapabilityProfileId | string
 ): Promise<ResolvedRequestTarget[]> {
   const targets = resolveModelCandidatesForRequest(
     modelId,
@@ -368,7 +373,7 @@ async function resolveTargets(
     preferAlternativeProvider
       ? ['gemini', 'openrouter', 'openai']
       : ['openai', 'gemini', 'openrouter'],
-    preferAlternativeProvider ? undefined : preferredCatalogModelId
+    preferAlternativeProvider ? undefined : capabilityProfileOrModelId
   );
   for (const target of targets) {
     if (target.isCustomBaseUrl) {
@@ -829,9 +834,19 @@ export async function runExternalLLM(
 
   const started = Date.now();
   const deadline = started + LLM_TIMEOUT_MS;
+  const estimatedInputTokens = estimateMessagesTokens(messages);
   let lastError: unknown;
   for (let index = 0; index < targets.length; index += 1) {
     const target = targets[index];
+    if (
+      exceedsModelContextWindow(
+        estimatedInputTokens,
+        target.maxContextTokens
+      )
+    ) {
+      lastError = new Error('skipped_context_overflow');
+      continue;
+    }
     const linked = createLinkedSignal(
       autoAttemptTimeout(deadline, targets.length - index),
       options.signal
@@ -1181,6 +1196,8 @@ export interface AgentLoopOptions extends ExternalLLMOptions {
     payload: string;
     evidence: ActiveMemoryEvidence;
   };
+  /** تجاوز اختياري لسقف سياق النماذج (لاختبارات حارس السياق والنماذج المقيدة). */
+  modelContextOverrides?: Readonly<Record<string, number>>;
 }
 
 /** يفك مغلّف الحلقة بنفس تسامح المُنقّح القائم (أسوار ``` + استخراج أول كائن). */
@@ -1279,15 +1296,24 @@ export async function runAgentLoop(
   currentFiles: WorkspaceFile[],
   options: AgentLoopOptions = {}
 ): Promise<AgentTurnResult | null> {
-  // تصنيف تعقيد المهمة قبل اختيار المزوّد كي يُوجَّه الوضع التلقائي فعلياً إلى الطبقة الموصى بها
+  // تصنيف تعقيد المهمة قبل اختيار المزوّد كي يُوجَّه الوضع التلقائي عبر سجل ملفات القدرات (Capability Profiles)
   const complexityClass = classifyTaskComplexity(prompt, { filesCount: currentFiles.length });
   const requestedModelId = options.modelId || 'auto';
-  const targets = await resolveTargets(
+  const rawTargets = await resolveTargets(
     requestedModelId,
     apiSettings,
     options.preferAlternativeProvider,
-    requestedModelId === 'auto' ? complexityClass.targetModelId : undefined
+    requestedModelId === 'auto' ? complexityClass.capabilityProfileId : undefined
   );
+  const targets = options.modelContextOverrides
+    ? rawTargets.map((candidate) => {
+        const override =
+          options.modelContextOverrides?.[catalogIdFromTarget(candidate)];
+        return typeof override === 'number'
+          ? { ...candidate, maxContextTokens: override }
+          : candidate;
+      })
+    : rawTargets;
   if (targets.length === 0) return null;
   let targetIndex = 0;
   let target = targets[targetIndex];
@@ -1296,6 +1322,7 @@ export async function runAgentLoop(
   let totalOutputTokens = 0;
   let llmCallCount = 0;
   let missingUsageCalls = 0;
+  const skippedCandidates: SkippedCandidateEvidence[] = [];
 
   const budgetMs = options.budgetMs ?? LOOP_BUDGET_MS;
   const started = Date.now();
@@ -1603,6 +1630,7 @@ export async function runAgentLoop(
                 }
               : {}),
             observedDurationMs: Math.max(0, Date.now() - started),
+            evaluatedAtMs: started,
           })
         : null;
 
@@ -1620,10 +1648,15 @@ export async function runAgentLoop(
         modelRouting: routingMetrics
           ? {
               taskComplexity: complexityClass.complexity,
+              profileId: routingMetrics.profileId,
               routedModelId: routingMetrics.routedModelId,
               intendedModelId: routingMetrics.intendedModelId,
               fallbackApplied: routingMetrics.fallbackApplied,
               recommendedTier: complexityClass.recommendedTier,
+              rateCardVersion: routingMetrics.rateCardVersion,
+              rateCardStatus: routingMetrics.rateCardStatus,
+              rateCardSnapshotHash: routingMetrics.rateCardSnapshotHash,
+              ...(skippedCandidates.length > 0 ? { skippedCandidates } : {}),
               unitCostReductionPct: routingMetrics.unitCostReductionPct,
               measuredTokens: routingMetrics.measuredTokens,
               observedDurationMs: routingMetrics.observedDurationMs,
@@ -1654,9 +1687,13 @@ export async function runAgentLoop(
         `· proof (shadow): ${proof.proofVerdict} · trace ${traceId} · advisory — no enforcement`,
         ...(routingMetrics
           ? [
-              `· routing: ${complexityClass.complexity} -> ${routingMetrics.routedModelId}${routingMetrics.fallbackApplied ? ` (fallback from ${routingMetrics.intendedModelId})` : ''} · cost-delta: ${costSummary} · duration: ${routingMetrics.observedDurationMs ?? 0}ms · quality: ${routingMetrics.qualityPreserved ? 'PRESERVED' : 'DEGRADED'}`,
+              `· routing: ${complexityClass.complexity} -> ${routingMetrics.routedModelId} [profile:${routingMetrics.profileId}]${routingMetrics.fallbackApplied ? ` (fallback from ${routingMetrics.intendedModelId})` : ''} · cost-delta: ${costSummary} · ratecard: ${routingMetrics.rateCardStatus} · duration: ${routingMetrics.observedDurationMs ?? 0}ms · quality: ${routingMetrics.qualityPreserved ? 'PRESERVED' : 'DEGRADED'}`,
             ]
           : []),
+        ...skippedCandidates.map(
+          (sc) =>
+            `· routing-guard: skipped ${sc.modelId} (${sc.provider}) -> ${sc.reason} (${sc.estimatedInputTokens} > ${sc.safeLimitTokens} tokens)`
+        ),
         ...(ambiguityCheck.isAmbiguous
           ? ['· ambiguity: RESOLVED_VIA_CLARIFICATION · 0 mutations attempted · single decisive question issued']
           : []),
@@ -1680,9 +1717,28 @@ export async function runAgentLoop(
 
   const callOnce = async (msgs: ChatMessagePayload[]): Promise<string> => {
     if (options.signal?.aborted) throw options.signal.reason ?? new Error('aborted');
+    const estimatedInputTokens = estimateMessagesTokens(msgs);
     let lastError: unknown;
     for (let index = targetIndex; index < targets.length; index += 1) {
-      target = targets[index];
+      const candidate = targets[index];
+      if (
+        exceedsModelContextWindow(
+          estimatedInputTokens,
+          candidate.maxContextTokens
+        )
+      ) {
+        const safeLimit = safeContextLimitTokens(candidate.maxContextTokens) ?? 0;
+        skippedCandidates.push({
+          modelId: catalogIdFromTarget(candidate),
+          provider: candidate.provider,
+          reason: 'skipped_context_overflow',
+          estimatedInputTokens,
+          safeLimitTokens: safeLimit,
+        });
+        lastError = new Error('skipped_context_overflow');
+        continue;
+      }
+      target = candidate;
       const linked = createLinkedSignal(
         Math.min(
           LLM_TIMEOUT_MS,
