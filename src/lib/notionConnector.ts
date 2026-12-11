@@ -9,7 +9,7 @@ import {
 import {
   deleteConnectorRecord,
   getConnectorRecord,
-  rotateConnectorRecordTokens,
+  rotateConnectorRecordSnapshot,
   upsertConnectorRecord,
   type StoredConnectorRecord,
 } from '@/lib/userConnectorsStore';
@@ -235,10 +235,9 @@ export async function resolveValidNotionAccessToken(userId: string): Promise<str
     if (opened.needsReencryption) {
       const cfg = getNotionConfig();
       if (cfg.serviceKey) {
-        await rotateConnectorRecordTokens(
+        await rotateConnectorRecordSnapshot(
           { supabaseUrl: cfg.supabaseUrl, serviceKey: cfg.serviceKey },
-          userId,
-          NOTION_PROVIDER
+          record
         ).catch(() => {});
       }
     }

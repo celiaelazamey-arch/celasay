@@ -8,7 +8,7 @@ import {
 import {
   deleteConnectorRecord,
   getConnectorRecord,
-  rotateConnectorRecordTokens,
+  rotateConnectorRecordSnapshot,
   upsertConnectorRecord,
   type StoredConnectorRecord,
 } from '@/lib/userConnectorsStore';
@@ -322,10 +322,9 @@ export async function resolveLinearAccessToken(
       if (opened.needsReencryption) {
         const cfg = getLinearConfig();
         if (cfg.serviceKey) {
-          await rotateConnectorRecordTokens(
+          await rotateConnectorRecordSnapshot(
             { supabaseUrl: cfg.supabaseUrl, serviceKey: cfg.serviceKey },
-            userId,
-            'linear'
+            record
           ).catch(() => {});
         }
       }

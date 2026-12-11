@@ -14,7 +14,7 @@ import {
 import {
   deleteConnectorRecord,
   getConnectorRecord,
-  rotateConnectorRecordTokens,
+  rotateConnectorRecordSnapshot,
   upsertConnectorRecord,
   type StoredConnectorRecord,
 } from '@/lib/userConnectorsStore';
@@ -356,10 +356,9 @@ export async function resolveValidDriveAccessToken(
       if (opened.needsReencryption) {
         const cfg = getGoogleDriveConfig();
         if (cfg.serviceKey) {
-          await rotateConnectorRecordTokens(
+          await rotateConnectorRecordSnapshot(
             { supabaseUrl: cfg.supabaseUrl, serviceKey: cfg.serviceKey },
-            userId,
-            GOOGLE_DRIVE_PROVIDER
+            record
           ).catch(() => {});
         }
       }

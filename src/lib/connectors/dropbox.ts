@@ -8,7 +8,7 @@ import {
 import {
   deleteConnectorRecord,
   getConnectorRecord,
-  rotateConnectorRecordTokens,
+  rotateConnectorRecordSnapshot,
   upsertConnectorRecord,
   type StoredConnectorRecord,
 } from '@/lib/userConnectorsStore';
@@ -308,10 +308,9 @@ export async function resolveDropboxAccessToken(
       if (opened.needsReencryption) {
         const cfg = getDropboxConfig();
         if (cfg.serviceKey) {
-          await rotateConnectorRecordTokens(
+          await rotateConnectorRecordSnapshot(
             { supabaseUrl: cfg.supabaseUrl, serviceKey: cfg.serviceKey },
-            userId,
-            'dropbox'
+            record
           ).catch(() => {});
         }
       }

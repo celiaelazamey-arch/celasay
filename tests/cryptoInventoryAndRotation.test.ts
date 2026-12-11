@@ -11,22 +11,47 @@ import { EVIDENCE_PROVENANCE_ALGORITHM } from '../src/lib/evidenceProvenance';
 import { sha256Hex } from '../src/lib/executionProof';
 import { resolveValidDriveAccessToken } from '../src/lib/googleDriveConnector';
 import {
-  assessTokenEncryptionKeyStrength,
+  canDecryptWithActiveKeyOnly,
   decryptSecret,
   decryptSecretWithMetadata,
   encryptSecret,
   isTokenEncryptionConfigured,
   isTokenEncryptionPreviousKeyConfigured,
+  parseStrict32ByteKey,
   reencryptSecretIfNeeded,
+  validateTokenEncryptionKeyFormat,
 } from '../src/lib/tokenEncryption';
 import {
+  rotateConnectorRecordSnapshot,
   rotateConnectorRecordTokens,
+  sweepAndRotateDormantConnectors,
   upsertConnectorRecord,
+  verifyAllConnectorsRotatedToActiveKey,
   type StoredConnectorRecord,
 } from '../src/lib/userConnectorsStore';
 
 const ROOT = process.cwd();
 const INVENTORY_DOC = join(ROOT, 'docs/CRYPTO-INVENTORY.md');
+
+/** Helper to evaluate PostgREST `col=eq.val` / `col=is.null` filters in mock Supabase. */
+function matchesPostgrestQuery(row: StoredConnectorRecord, url: string): boolean {
+  const queryStart = url.indexOf('?');
+  if (queryStart === -1) return true;
+  const params = new URLSearchParams(url.slice(queryStart + 1));
+  for (const [col, expr] of params.entries()) {
+    if (col === 'select' || col === 'order' || col === 'limit' || col === 'offset' || col === 'on_conflict') {
+      continue;
+    }
+    const actual = (row as unknown as Record<string, unknown>)[col];
+    if (expr === 'is.null') {
+      if (actual !== null && actual !== undefined) return false;
+    } else if (expr.startsWith('eq.')) {
+      const expected = expr.slice(3);
+      if (String(actual ?? '') !== expected) return false;
+    }
+  }
+  return true;
+}
 
 function walkFiles(dir: string, exts: Set<string>): string[] {
   const found: string[] = [];
@@ -79,7 +104,7 @@ describe('Gate 1 — Crypto Inventory completeness & PQC scope boundaries', () =
     ).toEqual([]);
   });
 
-  it('preserves AES-256-GCM for stored tokens, forbids custom API-route ciphers, and keeps SHA-256 & ECDSA provenance intact', async () => {
+  it('preserves AES-256-GCM for stored tokens, forbids custom API-route ciphers, keeps SHA-256 & ECDSA intact, and marks PQ-TLS unmeasured', async () => {
     const tokenEncSrc = readFileSync(join(ROOT, 'src/lib/tokenEncryption.ts'), 'utf8');
     expect(tokenEncSrc).toContain("'aes-256-gcm'");
     expect(tokenEncSrc.toLowerCase()).not.toContain('ml-kem');
@@ -102,7 +127,7 @@ describe('Gate 1 — Crypto Inventory completeness & PQC scope boundaries', () =
     const digest = await sha256Hex('celasay-audit-chain-anchor');
     expect(digest).toMatch(/^[0-9a-f]{64}$/);
 
-    // Platform & upstream TLS peers + honest unmeasured PQ status in inventory.
+    // Platform & upstream TLS peers + explicit UNMEASURED PQ-TLS boundary.
     const doc = readFileSync(INVENTORY_DOC, 'utf8');
     for (const peer of [
       'celasay.vercel.app',
@@ -121,6 +146,7 @@ describe('Gate 1 — Crypto Inventory completeness & PQC scope boundaries', () =
       expect(doc).toContain(peer);
     }
     expect(doc).toContain('غير مقيس');
+    expect(doc).toContain('UNMEASURED');
   });
 });
 
@@ -182,7 +208,7 @@ describe('Gate 2 — Secret non-storage & CI workflow log protection', () => {
     }
   });
 
-  it('never leaks key material or plaintext tokens in error messages or strength reports', () => {
+  it('never leaks key material or plaintext tokens in error messages or format reports', () => {
     const rawKey = randomBytes(32).toString('hex');
     const prevKey = randomBytes(32).toString('hex');
     const secretToken = 'oauth-refresh-ultra-sensitive-token-value-998877';
@@ -191,7 +217,7 @@ describe('Gate 2 — Secret non-storage & CI workflow log protection', () => {
     vi.stubEnv('TOKEN_ENCRYPTION_KEY_PREVIOUS', prevKey);
 
     try {
-      const report = assessTokenEncryptionKeyStrength();
+      const report = validateTokenEncryptionKeyFormat();
       expect(JSON.stringify(report)).not.toContain(rawKey);
 
       const sealed = encryptSecret(secretToken);
@@ -215,101 +241,173 @@ describe('Gate 2 — Secret non-storage & CI workflow log protection', () => {
   });
 });
 
-describe('Gate 3 — TOKEN_ENCRYPTION_KEY strength audit & dual-key rotation primitives', () => {
+describe('Gate 3 — Decoded 32-byte key validation, forward rotation & operational rollback', () => {
   afterEach(() => {
     vi.unstubAllEnvs();
   });
 
-  it('distinguishes genuine 256-bit random keys from weak, short, or placeholder values', () => {
-    expect(assessTokenEncryptionKeyStrength('').reason).toBe('unconfigured');
-    expect(assessTokenEncryptionKeyStrength('short-key').reason).toBe('too-short');
-    expect(assessTokenEncryptionKeyStrength('a'.repeat(64))).toMatchObject({
-      configured: true,
-      meetsMinimumLength: true,
-      strongRandom256Bit: false,
-      reason: 'placeholder-or-repeated',
-    });
-    expect(
-      assessTokenEncryptionKeyStrength('change-me-production-key-0123456789abcdef')
-    ).toMatchObject({
-      configured: true,
-      strongRandom256Bit: false,
-      reason: 'placeholder-or-repeated',
+  it('enforces canonical 32-byte decoded hex/base64 format, rejects periodic repeating patterns, and never claims post-hoc randomness proof', () => {
+    expect(validateTokenEncryptionKeyFormat('')).toMatchObject({
+      configured: false,
+      validStrict32ByteKey: false,
+      cryptographicRandomnessProven: false,
+      reason: 'unconfigured',
     });
 
-    const strongHex = '4f9c2e71a8b306d5e1f4902bc7385ad6190ef24cb87a3d56019ef42cb87a3d91';
-    const strongReport = assessTokenEncryptionKeyStrength(strongHex);
-    expect(strongReport).toMatchObject({
+    expect(validateTokenEncryptionKeyFormat('short-key')).toMatchObject({
+      configured: false,
+      validStrict32ByteKey: false,
+      cryptographicRandomnessProven: false,
+      reason: 'too-short',
+    });
+
+    // All-identical hex bytes -> rejected
+    expect(validateTokenEncryptionKeyFormat('a'.repeat(64))).toMatchObject({
+      configured: true,
+      encoding: 'hex-32-bytes',
+      decodedBytes: 32,
+      hasTrivialPattern: true,
+      validStrict32ByteKey: false,
+      cryptographicRandomnessProven: false,
+      reason: 'trivial-pattern-or-placeholder',
+    });
+
+    // Periodic 8-byte pattern ('0123456789abcdef' x 4) -> high char variety yet ZERO randomness; must be rejected!
+    const periodicHex = '0123456789abcdef'.repeat(4);
+    expect(validateTokenEncryptionKeyFormat(periodicHex)).toMatchObject({
+      configured: true,
+      encoding: 'hex-32-bytes',
+      decodedBytes: 32,
+      hasTrivialPattern: true,
+      validStrict32ByteKey: false,
+      cryptographicRandomnessProven: false,
+      reason: 'trivial-pattern-or-placeholder',
+    });
+    expect(() => parseStrict32ByteKey(periodicHex)).toThrow(
+      'Encryption key exhibits a trivial repeating or placeholder byte pattern.'
+    );
+
+    // Arbitrary UTF-8 passphrase -> not raw 32-byte encoded key
+    const passphrase = 'arbitrary-human-passphrase-2026-not-32-raw-bytes';
+    expect(validateTokenEncryptionKeyFormat(passphrase)).toMatchObject({
+      configured: true,
+      encoding: 'legacy-passphrase-sha256',
+      decodedBytes: null,
+      validStrict32ByteKey: false,
+      cryptographicRandomnessProven: false,
+      reason: 'legacy-passphrase-not-raw-32-bytes',
+    });
+    expect(() => parseStrict32ByteKey(passphrase)).toThrow(
+      'Encryption key must decode to exactly 32 bytes'
+    );
+
+    // CSPRNG 32-byte hex & base64 -> valid 32-byte format, while STILL honestly reporting cryptographicRandomnessProven: false
+    const csprngBytes = randomBytes(32);
+    const hexReport = validateTokenEncryptionKeyFormat(csprngBytes.toString('hex'));
+    expect(hexReport).toEqual({
       configured: true,
       meetsMinimumLength: true,
-      strongRandom256Bit: true,
-      reason: 'strong-256bit',
+      encoding: 'hex-32-bytes',
+      decodedBytes: 32,
+      hasTrivialPattern: false,
+      validStrict32ByteKey: true,
+      cryptographicRandomnessProven: false,
+      reason: 'valid-32-byte-encoded-key',
     });
-    expect(strongReport.entropyBits).toBeGreaterThanOrEqual(128);
+    expect(parseStrict32ByteKey(csprngBytes.toString('hex')).equals(csprngBytes)).toBe(true);
+
+    const b64Report = validateTokenEncryptionKeyFormat(csprngBytes.toString('base64'));
+    expect(b64Report).toEqual({
+      configured: true,
+      meetsMinimumLength: true,
+      encoding: 'base64-32-bytes',
+      decodedBytes: 32,
+      hasTrivialPattern: false,
+      validStrict32ByteKey: true,
+      cryptographicRandomnessProven: false,
+      reason: 'valid-32-byte-encoded-key',
+    });
+    expect(parseStrict32ByteKey(csprngBytes.toString('base64')).equals(csprngBytes)).toBe(true);
   });
 
-  it('decrypts old tokens via TOKEN_ENCRYPTION_KEY_PREVIOUS while encrypting new and rotated tokens strictly with the active key', () => {
-    const keyOld = '1029384756abcdef1029384756abcdef1029384756abcdef1029384756abcdef';
-    const keyNew = 'fedcba6543210987fedcba6543210987fedcba6543210987fedcba6543210987';
-    const keyUnrelated = '99887766554433221100ffeeddccbbaa99887766554433221100ffeeddccbbaa';
+  it('supports forward dual-key rotation AND safe env rollback (swapping K_old/K_new without breaking rows written during cutover)', () => {
+    const keyOld = '4f9c2e71a8b306d5e1f4902bc7385ad6190ef24cb87a3d56718293a4b5c6d7e8';
+    const keyNew = '9a8b7c6d5e4f30211928374655647382c1d2e3f405162738495a6b7c8d9e0f12';
+    const keyUnrelated = '7766554433221100ffeeddccbbaa9988123456789abcdef0fedcba9876543210';
 
-    // Phase A: Seal under old key before rotation.
+    // Stage 0: Initial state under keyOld.
     vi.stubEnv('TOKEN_ENCRYPTION_KEY', keyOld);
     vi.stubEnv('TOKEN_ENCRYPTION_KEY_PREVIOUS', '');
     expect(isTokenEncryptionConfigured()).toBe(true);
     expect(isTokenEncryptionPreviousKeyConfigured()).toBe(false);
-    const legacyCiphertext = encryptSecret('refresh-token-v1-legacy');
+    const dormantOldCiphertext = encryptSecret('dormant-token-from-k-old');
+    const soonRotatedCiphertext = encryptSecret('active-token-from-k-old');
 
-    // Phase B: Cutover to keyNew with keyOld in TOKEN_ENCRYPTION_KEY_PREVIOUS.
+    // Stage 1: Cutover to keyNew (keyOld as decryption-only predecessor).
     vi.stubEnv('TOKEN_ENCRYPTION_KEY', keyNew);
     vi.stubEnv('TOKEN_ENCRYPTION_KEY_PREVIOUS', keyOld);
     expect(isTokenEncryptionPreviousKeyConfigured()).toBe(true);
+    expect(canDecryptWithActiveKeyOnly(dormantOldCiphertext)).toBe(false);
 
-    // Same key in both slots is ignored as a non-distinct predecessor.
+    const rotatedDuringCutover = reencryptSecretIfNeeded(soonRotatedCiphertext);
+    expect(rotatedDuringCutover.rotated).toBe(true);
+    expect(canDecryptWithActiveKeyOnly(rotatedDuringCutover.ciphertext)).toBe(true);
+
+    const newlyConnectedDuringCutover = encryptSecret('new-token-minted-under-k-new');
+    expect(canDecryptWithActiveKeyOnly(newlyConnectedDuringCutover)).toBe(true);
+
+    // Proof of rollback hazard on legacy single-key code: reverting to keyOld WITHOUT keyNew in PREVIOUS breaks cutover rows!
+    vi.stubEnv('TOKEN_ENCRYPTION_KEY', keyOld);
+    vi.stubEnv('TOKEN_ENCRYPTION_KEY_PREVIOUS', '');
+    expect(() => decryptSecret(newlyConnectedDuringCutover)).toThrow(
+      'Unable to authenticate encrypted token.'
+    );
+    expect(() => decryptSecret(rotatedDuringCutover.ciphertext)).toThrow(
+      'Unable to authenticate encrypted token.'
+    );
+
+    // Documented safe rollback on dual-key code: TOKEN_ENCRYPTION_KEY = keyOld, TOKEN_ENCRYPTION_KEY_PREVIOUS = keyNew.
+    vi.stubEnv('TOKEN_ENCRYPTION_KEY', keyOld);
     vi.stubEnv('TOKEN_ENCRYPTION_KEY_PREVIOUS', keyNew);
-    expect(isTokenEncryptionPreviousKeyConfigured()).toBe(false);
-    vi.stubEnv('TOKEN_ENCRYPTION_KEY_PREVIOUS', keyOld);
-
-    const legacyOpened = decryptSecretWithMetadata(legacyCiphertext);
-    expect(legacyOpened).toEqual({
-      plaintext: 'refresh-token-v1-legacy',
+    expect(decryptSecretWithMetadata(dormantOldCiphertext)).toEqual({
+      plaintext: 'dormant-token-from-k-old',
+      keySlot: 'current',
+      needsReencryption: false,
+    });
+    expect(decryptSecretWithMetadata(newlyConnectedDuringCutover)).toEqual({
+      plaintext: 'new-token-minted-under-k-new',
+      keySlot: 'previous',
+      needsReencryption: true,
+    });
+    expect(decryptSecretWithMetadata(rotatedDuringCutover.ciphertext)).toEqual({
+      plaintext: 'active-token-from-k-old',
       keySlot: 'previous',
       needsReencryption: true,
     });
 
-    const freshCiphertext = encryptSecret('refresh-token-v2-fresh');
-    expect(decryptSecretWithMetadata(freshCiphertext)).toEqual({
-      plaintext: 'refresh-token-v2-fresh',
-      keySlot: 'current',
-      needsReencryption: false,
-    });
-    expect(reencryptSecretIfNeeded(freshCiphertext)).toEqual({
-      ciphertext: freshCiphertext,
-      rotated: false,
-    });
+    // Re-seal the cutover rows back to keyOld, then safely remove keyNew!
+    const rolledBackNew = reencryptSecretIfNeeded(newlyConnectedDuringCutover);
+    const rolledBackRotated = reencryptSecretIfNeeded(rotatedDuringCutover.ciphertext);
+    expect(rolledBackNew.rotated).toBe(true);
+    expect(rolledBackRotated.rotated).toBe(true);
 
-    const rotated = reencryptSecretIfNeeded(legacyCiphertext);
-    expect(rotated.rotated).toBe(true);
-    expect(rotated.ciphertext).not.toBe(legacyCiphertext);
-
-    // Phase C: Retire TOKEN_ENCRYPTION_KEY_PREVIOUS — rotated & fresh survive; unrotated fails closed.
     vi.stubEnv('TOKEN_ENCRYPTION_KEY_PREVIOUS', '');
-    expect(decryptSecret(freshCiphertext)).toBe('refresh-token-v2-fresh');
-    expect(decryptSecret(rotated.ciphertext)).toBe('refresh-token-v1-legacy');
-    expect(() => decryptSecret(legacyCiphertext)).toThrow('Unable to authenticate encrypted token.');
+    expect(decryptSecret(dormantOldCiphertext)).toBe('dormant-token-from-k-old');
+    expect(decryptSecret(rolledBackNew.ciphertext)).toBe('new-token-minted-under-k-new');
+    expect(decryptSecret(rolledBackRotated.ciphertext)).toBe('active-token-from-k-old');
 
-    // Ciphertext from an unrelated key never authenticates even during rotation.
+    // Unrelated key never authenticates.
     vi.stubEnv('TOKEN_ENCRYPTION_KEY', keyUnrelated);
-    const rogueCiphertext = encryptSecret('rogue-token');
+    const rogueCiphertext = encryptSecret('rogue');
     vi.stubEnv('TOKEN_ENCRYPTION_KEY', keyNew);
     vi.stubEnv('TOKEN_ENCRYPTION_KEY_PREVIOUS', keyOld);
     expect(() => decryptSecret(rogueCiphertext)).toThrow('Unable to authenticate encrypted token.');
   });
 });
 
-describe('Gate 4 — Connector Restore, Disconnect, and Reconnect across key rotation', () => {
-  const KEY_OLD = '11223344556677889900aabbccddeeff11223344556677889900aabbccddeeff';
-  const KEY_NEW = 'ffeeddccbbaa00998877665544332211ffeeddccbbaa00998877665544332211';
+describe('Gate 4 — Connector Restore/Disconnect/Reconnect, CAS concurrency, and dormant sweep before removing previous key', () => {
+  const KEY_OLD = '4f9c2e71a8b306d5e1f4902bc7385ad6190ef24cb87a3d56718293a4b5c6d7e8';
+  const KEY_NEW = '9a8b7c6d5e4f30211928374655647382c1d2e3f405162738495a6b7c8d9e0f12';
   const SUPABASE_URL = 'https://test-project.supabase.co';
   const SERVICE_KEY = 'test-service-role-key-for-rotation';
   const USER_ID = '22222222-2222-4222-8222-222222222222';
@@ -328,14 +426,14 @@ describe('Gate 4 — Connector Restore, Disconnect, and Reconnect across key rot
     vi.unstubAllEnvs();
   });
 
-  it('restores active Dropbox & Google Drive connectors during rotation, re-encrypts stored tokens to the new key, and survives retiring the old key', async () => {
+  it('restores active Dropbox & Google Drive connectors during rotation, re-encrypts via CAS PATCH, and survives retiring the old key', async () => {
     vi.stubEnv('TOKEN_ENCRYPTION_KEY', KEY_OLD);
     vi.stubEnv('TOKEN_ENCRYPTION_KEY_PREVIOUS', '');
 
     const futureIso = new Date(Date.now() + 3_600_000).toISOString();
     const rows = new Map<string, StoredConnectorRecord>([
       [
-        'dropbox',
+        `${USER_ID}:dropbox`,
         {
           user_id: USER_ID,
           provider: 'dropbox',
@@ -344,11 +442,11 @@ describe('Gate 4 — Connector Restore, Disconnect, and Reconnect across key rot
           encrypted_refresh_token: encryptSecret('dbx-old-refresh-token'),
           encrypted_access_token: encryptSecret('dbx-old-access-token'),
           access_token_expires_at: futureIso,
-          updated_at: new Date().toISOString(),
+          updated_at: '2026-12-10T10:00:00.000Z',
         },
       ],
       [
-        'google_drive',
+        `${USER_ID}:google_drive`,
         {
           user_id: USER_ID,
           provider: 'google_drive',
@@ -358,7 +456,7 @@ describe('Gate 4 — Connector Restore, Disconnect, and Reconnect across key rot
           encrypted_access_token: encryptSecret('gdrive-old-access-token'),
           access_token_expires_at: futureIso,
           drive_folder_id: 'folder-123',
-          updated_at: new Date().toISOString(),
+          updated_at: '2026-12-10T10:00:00.000Z',
         },
       ],
     ]);
@@ -369,27 +467,26 @@ describe('Gate 4 — Connector Restore, Disconnect, and Reconnect across key rot
       vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
         const url = String(input);
         const method = (init?.method || 'GET').toUpperCase();
-        const providerMatch = url.match(/provider=eq\.([a-z_]+)/);
-        const provider = providerMatch?.[1] || '';
-
         if (url.includes('/rest/v1/user_connectors') && method === 'GET') {
-          const row = rows.get(provider);
-          return new Response(JSON.stringify(row ? [row] : []), { status: 200 });
+          const matched = [...rows.values()].filter((r) => matchesPostgrestQuery(r, url));
+          return new Response(JSON.stringify(matched), { status: 200 });
         }
         if (url.includes('/rest/v1/user_connectors') && method === 'PATCH') {
           patchCalls += 1;
           const body = JSON.parse(String(init?.body || '{}')) as Partial<StoredConnectorRecord>;
-          const existing = rows.get(provider);
-          if (existing) {
-            rows.set(provider, { ...existing, ...body });
+          const updated: Array<{ user_id: string; provider: string }> = [];
+          for (const [k, existing] of rows.entries()) {
+            if (matchesPostgrestQuery(existing, url)) {
+              rows.set(k, { ...existing, ...body });
+              updated.push({ user_id: existing.user_id, provider: existing.provider });
+            }
           }
-          return new Response(null, { status: 204 });
+          return new Response(JSON.stringify(updated), { status: 200 });
         }
         return new Response('unexpected', { status: 500 });
       })
     );
 
-    // Cutover to KEY_NEW with KEY_OLD as predecessor.
     vi.stubEnv('TOKEN_ENCRYPTION_KEY', KEY_NEW);
     vi.stubEnv('TOKEN_ENCRYPTION_KEY_PREVIOUS', KEY_OLD);
 
@@ -400,21 +497,220 @@ describe('Gate 4 — Connector Restore, Disconnect, and Reconnect across key rot
     expect(driveResolved?.accessToken).toBe('gdrive-old-access-token');
     expect(patchCalls).toBe(2);
 
-    // Both rows are now sealed under KEY_NEW; a second rotation check is a 0-write no-op.
     const secondPass = await rotateConnectorRecordTokens(
       { supabaseUrl: SUPABASE_URL, serviceKey: SERVICE_KEY },
       USER_ID,
       'dropbox'
     );
-    expect(secondPass).toEqual({ found: true, rotated: false });
+    expect(secondPass).toEqual({
+      found: true,
+      rotated: false,
+      skippedReason: 'already-current',
+    });
     expect(patchCalls).toBe(2);
 
-    // Retire KEY_OLD completely — both connectors still restore cleanly under KEY_NEW alone!
     vi.stubEnv('TOKEN_ENCRYPTION_KEY_PREVIOUS', '');
     const dbxAfterRetire = await resolveDropboxAccessToken(USER_ID);
     const driveAfterRetire = await resolveValidDriveAccessToken(USER_ID);
     expect(dbxAfterRetire?.accessToken).toBe('dbx-old-access-token');
     expect(driveAfterRetire?.accessToken).toBe('gdrive-old-access-token');
+  });
+
+  it('prevents concurrent re-encryption from overwriting a freshly refreshed token or resurrecting a disconnected connector (CAS guard)', async () => {
+    vi.stubEnv('TOKEN_ENCRYPTION_KEY', KEY_OLD);
+    vi.stubEnv('TOKEN_ENCRYPTION_KEY_PREVIOUS', '');
+
+    const staleSnapshot: StoredConnectorRecord = {
+      user_id: USER_ID,
+      provider: 'dropbox',
+      account_email: 'owner@example.com',
+      scope: 'account_info.read',
+      encrypted_refresh_token: encryptSecret('stale-rt-v1'),
+      encrypted_access_token: encryptSecret('stale-at-v1'),
+      access_token_expires_at: '2026-12-11T20:00:00.000Z',
+      updated_at: '2026-12-11T19:00:00.000Z',
+    };
+
+    // Cutover to KEY_NEW + KEY_OLD.
+    vi.stubEnv('TOKEN_ENCRYPTION_KEY', KEY_NEW);
+    vi.stubEnv('TOKEN_ENCRYPTION_KEY_PREVIOUS', KEY_OLD);
+
+    // Race 1: Before staleSnapshot's re-encryption PATCH runs, a concurrent OAuth refresh wrote v2 tokens!
+    const refreshedRowInDb: StoredConnectorRecord = {
+      ...staleSnapshot,
+      encrypted_refresh_token: encryptSecret('freshly-rotated-rt-v2-DO-NOT-CLOBBER'),
+      encrypted_access_token: encryptSecret('freshly-rotated-at-v2-DO-NOT-CLOBBER'),
+      updated_at: '2026-12-11T19:00:02.000Z',
+    };
+    let currentDbRow: StoredConnectorRecord | null = refreshedRowInDb;
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        const method = (init?.method || 'GET').toUpperCase();
+        if (url.includes('/rest/v1/user_connectors') && method === 'PATCH') {
+          if (currentDbRow && matchesPostgrestQuery(currentDbRow, url)) {
+            const body = JSON.parse(String(init?.body || '{}')) as Partial<StoredConnectorRecord>;
+            currentDbRow = { ...currentDbRow, ...body };
+            return new Response(
+              JSON.stringify([{ user_id: currentDbRow.user_id, provider: currentDbRow.provider }]),
+              { status: 200 }
+            );
+          }
+          return new Response(JSON.stringify([]), { status: 200 });
+        }
+        return new Response('unexpected', { status: 500 });
+      })
+    );
+
+    const race1Outcome = await rotateConnectorRecordSnapshot(
+      { supabaseUrl: SUPABASE_URL, serviceKey: SERVICE_KEY },
+      staleSnapshot
+    );
+    expect(race1Outcome).toEqual({
+      found: true,
+      rotated: false,
+      skippedReason: 'concurrent-modification-or-delete',
+    });
+    // Freshly refreshed v2 tokens MUST remain untouched in DB!
+    expect(decryptSecret(currentDbRow!.encrypted_refresh_token)).toBe(
+      'freshly-rotated-rt-v2-DO-NOT-CLOBBER'
+    );
+    expect(decryptSecret(currentDbRow!.encrypted_access_token!)).toBe(
+      'freshly-rotated-at-v2-DO-NOT-CLOBBER'
+    );
+
+    // Race 2: Concurrent user disconnect deleted the row before staleSnapshot's PATCH ran.
+    currentDbRow = null;
+    const race2Outcome = await rotateConnectorRecordSnapshot(
+      { supabaseUrl: SUPABASE_URL, serviceKey: SERVICE_KEY },
+      staleSnapshot
+    );
+    expect(race2Outcome).toEqual({
+      found: true,
+      rotated: false,
+      skippedReason: 'concurrent-modification-or-delete',
+    });
+    // Deleted row MUST remain null (never recreated)!
+    expect(currentDbRow).toBeNull();
+  });
+
+  it('blocks removing TOKEN_ENCRYPTION_KEY_PREVIOUS while dormant rows exist, sweeps dormant rows, and then certifies safe retirement', async () => {
+    vi.stubEnv('TOKEN_ENCRYPTION_KEY', KEY_OLD);
+    vi.stubEnv('TOKEN_ENCRYPTION_KEY_PREVIOUS', '');
+
+    const dormantRow1: StoredConnectorRecord = {
+      user_id: '11111111-1111-4111-8111-111111111111',
+      provider: 'github',
+      account_email: 'dormant1@example.com',
+      scope: 'read:user',
+      encrypted_refresh_token: encryptSecret(''),
+      encrypted_access_token: encryptSecret('dormant-gh-token-1'),
+      access_token_expires_at: null,
+      updated_at: '2026-11-01T00:00:00.000Z',
+    };
+    const dormantRow2: StoredConnectorRecord = {
+      user_id: '33333333-3333-4333-8333-333333333333',
+      provider: 'notion',
+      account_email: 'dormant2@example.com',
+      scope: 'notion',
+      encrypted_refresh_token: encryptSecret('dormant-notion-rt-2'),
+      encrypted_access_token: encryptSecret('dormant-notion-at-2'),
+      access_token_expires_at: null,
+      updated_at: '2026-11-05T00:00:00.000Z',
+    };
+
+    // Cutover to KEY_NEW + KEY_OLD, with 1 active row already on KEY_NEW and 2 dormant rows still on KEY_OLD.
+    vi.stubEnv('TOKEN_ENCRYPTION_KEY', KEY_NEW);
+    vi.stubEnv('TOKEN_ENCRYPTION_KEY_PREVIOUS', KEY_OLD);
+
+    const activeRow: StoredConnectorRecord = {
+      user_id: USER_ID,
+      provider: 'linear',
+      account_email: 'active@example.com',
+      scope: 'read',
+      encrypted_refresh_token: encryptSecret('active-linear-rt'),
+      encrypted_access_token: encryptSecret('active-linear-at'),
+      access_token_expires_at: '2026-12-12T00:00:00.000Z',
+      updated_at: '2026-12-11T19:00:00.000Z',
+    };
+
+    const dbRows = [dormantRow1, activeRow, dormantRow2];
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        const method = (init?.method || 'GET').toUpperCase();
+        const params = new URLSearchParams(url.slice(url.indexOf('?') + 1));
+
+        if (url.includes('/rest/v1/user_connectors') && method === 'GET') {
+          const sorted = [...dbRows].sort((a, b) =>
+            `${a.user_id}:${a.provider}`.localeCompare(`${b.user_id}:${b.provider}`)
+          );
+          const offset = Number(params.get('offset') || '0');
+          const limit = Number(params.get('limit') || sorted.length);
+          const page = sorted
+            .filter((r) => matchesPostgrestQuery(r, url))
+            .slice(offset, offset + limit);
+          return new Response(JSON.stringify(page), { status: 200 });
+        }
+        if (url.includes('/rest/v1/user_connectors') && method === 'PATCH') {
+          const body = JSON.parse(String(init?.body || '{}')) as Partial<StoredConnectorRecord>;
+          const updated: Array<{ user_id: string; provider: string }> = [];
+          for (let i = 0; i < dbRows.length; i += 1) {
+            if (matchesPostgrestQuery(dbRows[i], url)) {
+              dbRows[i] = { ...dbRows[i], ...body };
+              updated.push({ user_id: dbRows[i].user_id, provider: dbRows[i].provider });
+            }
+          }
+          return new Response(JSON.stringify(updated), { status: 200 });
+        }
+        return new Response('unexpected', { status: 500 });
+      })
+    );
+
+    const env = { supabaseUrl: SUPABASE_URL, serviceKey: SERVICE_KEY };
+
+    // Before sweep: retirement gate MUST block removing TOKEN_ENCRYPTION_KEY_PREVIOUS!
+    const preCheck = await verifyAllConnectorsRotatedToActiveKey(env, { pageSize: 2 });
+    expect(preCheck).toEqual({
+      safeToRemovePreviousKey: false,
+      totalRows: 3,
+      activeKeyReadyRows: 1,
+      stillRequiresPreviousKeyRows: 2,
+      unreadableRows: 0,
+      complete: true,
+    });
+
+    // Sweep dormant rows across pages.
+    const sweepReport = await sweepAndRotateDormantConnectors(env, { pageSize: 2 });
+    expect(sweepReport).toEqual({
+      scannedCount: 3,
+      rotatedCount: 2,
+      alreadyCurrentCount: 1,
+      casSkippedCount: 0,
+      failedCount: 0,
+      complete: true,
+    });
+
+    // Post-sweep retirement check: 100% of rows authenticate under KEY_NEW alone!
+    const postCheck = await verifyAllConnectorsRotatedToActiveKey(env, { pageSize: 2 });
+    expect(postCheck).toEqual({
+      safeToRemovePreviousKey: true,
+      totalRows: 3,
+      activeKeyReadyRows: 3,
+      stillRequiresPreviousKeyRows: 0,
+      unreadableRows: 0,
+      complete: true,
+    });
+
+    // Retire TOKEN_ENCRYPTION_KEY_PREVIOUS and verify every dormant + active row decrypts cleanly.
+    vi.stubEnv('TOKEN_ENCRYPTION_KEY_PREVIOUS', '');
+    expect(decryptSecret(dbRows[0].encrypted_access_token!)).toBe('dormant-gh-token-1');
+    expect(decryptSecret(dbRows[1].encrypted_access_token!)).toBe('active-linear-at');
+    expect(decryptSecret(dbRows[2].encrypted_refresh_token)).toBe('dormant-notion-rt-2');
   });
 
   it('disconnects an old-key connector during rotation (revoking upstream + deleting row) and reconnects cleanly under the new key', async () => {
@@ -432,7 +728,6 @@ describe('Gate 4 — Connector Restore, Disconnect, and Reconnect across key rot
       updated_at: new Date().toISOString(),
     };
 
-    // In-flight OAuth state cookie issued seconds BEFORE rotation cutover.
     const inFlightCookie = sealOAuthState({
       state: 'pkce-state-before-cutover',
       userId: USER_ID,
@@ -467,17 +762,14 @@ describe('Gate 4 — Connector Restore, Disconnect, and Reconnect across key rot
       })
     );
 
-    // Cutover to KEY_NEW + KEY_OLD as predecessor.
     vi.stubEnv('TOKEN_ENCRYPTION_KEY', KEY_NEW);
     vi.stubEnv('TOKEN_ENCRYPTION_KEY_PREVIOUS', KEY_OLD);
 
-    // 1) Disconnect: decrypts legacy token via KEY_OLD, revokes at Dropbox, deletes row.
     const deleted = await deleteDropboxConnectorRecord(USER_ID);
     expect(deleted).toBe(true);
     expect(revokedBearerHeaders).toEqual(['Bearer dbx-legacy-at-to-revoke']);
     expect(storedRow).toBeNull();
 
-    // 2) Reconnect: in-flight OAuth state cookie unseals via KEY_OLD, and new row seals under KEY_NEW.
     const unsealedState = openSealedOAuthState(inFlightCookie, {
       state: 'pkce-state-before-cutover',
       userId: USER_ID,
@@ -499,7 +791,6 @@ describe('Gate 4 — Connector Restore, Disconnect, and Reconnect across key rot
     );
     expect(storedRow).not.toBeNull();
 
-    // Retire KEY_OLD — newly reconnected tokens decrypt cleanly under KEY_NEW alone!
     vi.stubEnv('TOKEN_ENCRYPTION_KEY_PREVIOUS', '');
     expect(decryptSecret(storedRow!.encrypted_refresh_token)).toBe('dbx-reconnected-rt-v2');
     expect(decryptSecret(storedRow!.encrypted_access_token!)).toBe('dbx-reconnected-at-v2');
