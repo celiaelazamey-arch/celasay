@@ -1,0 +1,72 @@
+#!/usr/bin/env node
+/**
+ * Guard against stale generated artefacts.
+ *
+ * Two modes, because a pre-commit hook and CI need different questions:
+ *
+ *   (default)  Hook: regenerate, then fail if anything changed. The changes are
+ *              staged, so the author re-commits with the correct content.
+ *
+ *   --check    CI: regenerate, then fail if the working tree differs from HEAD.
+ *              This works in a clean checkout, where `git diff` alone would be
+ *              empty and the gate would be decorative.
+ */
+import { execFileSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
+
+const checkOnly = process.argv.includes('--check');
+
+const GENERATORS = [
+  { label: 'readiness block', cmd: ['node', 'tools/readinessScore.mjs', '--write', 'README.md'], watch: ['README.md'] },
+  { label: 'state dossier', cmd: ['python3', 'tools/nation_builder.py', '--write'], watch: ['docs/STATE-DOSSIER-AR.md', 'docs/assets/nation-map.svg'] },
+  { label: 'theories gate', cmd: ['python3', 'tools/theories_gate.py', '--write'], watch: ['docs/AI-THEORY-TO-SYSTEM-AR.md'] },
+];
+
+function run(cmd) {
+  try {
+    return execFileSync(cmd[0], cmd.slice(1), { encoding: 'utf8', stdio: 'pipe' });
+  } catch (error) {
+    return `${error.stdout ?? ''}${error.stderr ?? ''}`;
+  }
+}
+
+const dirty = () => {
+  // Hook mode: unstaged changes. CI mode: compare the working tree against what
+  // would be committed (the index), which also works before the first commit.
+  const args = checkOnly
+    ? ['git', 'diff', '--name-only', '--cached']
+    : ['git', 'diff', '--name-only'];
+  return run(args).split('\n').filter(Boolean);
+};
+
+const drifted = [];
+
+for (const generator of GENERATORS) {
+  if (!existsSync(generator.cmd[1])) continue;
+  run(generator.cmd);
+  const touched = generator.watch.filter((path) => dirty().includes(path));
+  if (touched.length) {
+    drifted.push({ label: generator.label, files: touched });
+    // In hook mode, stage the regenerated content so the commit carries it.
+    if (!checkOnly) run(['git', 'add', ...touched]);
+  }
+}
+
+if (drifted.length) {
+  if (checkOnly) {
+    console.error('\n  Generated artefacts are stale (CI would fail on drift):\n');
+  } else {
+    console.error('\n  Generated artefacts were stale and have been regenerated:\n');
+  }
+  for (const { label, files } of drifted) {
+    console.error(`    ${label}: ${files.join(', ')}`);
+  }
+  console.error(
+    checkOnly
+      ? '\n  Run `npm run precommit` locally and commit the result.\n'
+      : '\n  They are now staged. Re-run your commit; CI will agree with you.\n'
+  );
+  process.exit(1);
+}
+
+console.log('precommit: generated artefacts are current');

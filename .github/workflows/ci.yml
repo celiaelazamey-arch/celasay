@@ -61,6 +61,11 @@ jobs:
           node tools/readinessScore.mjs --write README.md
           git diff --exit-code README.md
 
+      # The pre-commit hook regenerates these locally, but a hook can be missing
+      # (fresh clone, CI image, --no-verify). This is the invariant CI owns.
+      - name: Generated artefacts are current (same check as the local hook)
+        run: node tools/precommit.mjs --check
+
       - name: Readiness logic tests (node:test, no network)
         run: node --test tests/readinessScore.test.mjs
 

@@ -30,7 +30,9 @@
     "test:e2e": "playwright test",
     "preflight:ingest": "node tools/ingestPreflight.mjs",
     "proof:verify": "node tools/proofVerification.mjs",
-    "gate:cvab": "node tools/cvab.mjs"
+    "gate:cvab": "node tools/cvab.mjs",
+    "precommit": "node tools/precommit.mjs",
+    "prepare": "node tools/installHooks.mjs"
   },
   "dependencies": {
     "@fontsource-variable/ibm-plex-sans": "^5.3.1",
