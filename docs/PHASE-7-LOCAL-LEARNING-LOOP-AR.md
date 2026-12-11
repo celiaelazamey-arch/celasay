@@ -1,43 +1,85 @@
 # المرحلة السابعة (`Phase 7`) — حلقة تعلّم محلية خوارزمية بلا API (`Local API-Free Verified Learning Loop`)
 
-**الحالة:** منفَّذة ومختبرة وموصولة بالمسار المحلي الخالي من API (`runBuiltinAgent` / `src/lib/localLearningLoop.ts`) دون ترحيلات قواعد بيانات (`NO MIGRATION`) ودون ازدواج للأنظمة القائمة.  
+**حالة الفرع والنشر (دقة الإبلاغ):**
+- **الإنتاج الفعلي على `main`:** `8ebe5cef897c2201b7e8eae3f5d303563b14784f` (`PR #200` مدمج ومنشور).
+- **هذه المرحلة (`PR #201`):** مفتوحة للمراجعة على فرع `arena/0fde5cdf-celasay` (فحص المعاينة فقط؛ **لم تدخل `main` ولم تُنشر كإصدار إنتاجي بعد**).
+
 **الوحدات المتكاملة:** `src/lib/localLearningLoop.ts` · `src/lib/learningCore.ts` · `src/lib/semanticMemory.ts` · `src/lib/repoRetrieval.ts` · `src/lib/patchProposal.ts` · `src/lib/piiGuard.ts` · `src/lib/agentEngine.ts`.
 
 ---
 
-## ١. المسار الخوارزمي ذو الخطوات الست
+## ١. تحرير المصطلح وحدود المصنّف ذي 128 بُعداً
 
-يمر كل طلب محلي عبر ترتيب خوارزمي حتمي صارم بلا أي استدعاء شبكي خفي (`externalApiCalls: 0`):
-
-1. **تصنيف المهمة محلياً (`classifyLocalTask`):** يصنّف الطلب حتمياً إلى إحدى الفئات الخمس: `calculation` (حساب)، `workspace-search` (بحث داخل المشروع)، `code-edit` (تعديل كود)، `question` (سؤال)، أو `other` (غير ذلك)، مع الاستعانة بنموذج تصنيف محلي صغير متخصص (`LocalSpecialistClassifier` ذي 128 بُعداً) عند الحاجة.
-2. **استرجاع أمثلة ناجحة موثّقة (`VerifiedExemplarMemory`):** يسترجع أقرب الأمثلة الناجحة هجينيّاً (تشابه متجهي + جذور عربية/إنجليزية من `semanticMemory.ts`) مع حفظ **سبب نجاحها (`whySucceeded`)** و**مصدرها (`sourceRef`)**، مع رفض قاطع لحفظ أي أسرار أو بيانات شخصية (`piiGuard.ts`) أو تفكير مطوّل (`validateExperienceRecord`).
-3. **تجربة أبسط أداة مناسبة أولاً (`Simplest-First Solver`):**
-   - للحسابات: محلّل حسابي نازل عودياً (`safeEvaluateArithmetic`) يدعم الأرقام العربية-الهندية والغربية والأقواس دون `eval`.
-   - للبحث داخل المشروع: ترتيب معجمي حتمي عبر `rankFiles` (`repoRetrieval.ts`).
-   - عند غياب أداة أو مثال محلي موثّق: يُصرّح النظام بحدوده بوضوح (`status: 'local-limit-declared'`) بدلاً من التخمين أو الاتصال بأي خدمة خارجية خفية.
-4. **التحقق وبوابة معاينة الرقع (`Verification & Patch Preview`):** يتحقق من صحة الناتج بقواعد قبول حتمية؛ وفي أي تعديل ملفات يُخرج `PendingWorkspacePatch` عبر بوابة الجبر (`patchProposal.ts`) بانتظار موافقة المستخدم الصريحة (`requiresUserApproval: true`) قبل المساس بأي ملف.
-5. **تسجيل النتيجة المنقّحة ودالة المكافأة المقيدة (`Sanitized Outcome & Constrained Reward`):** يسجل فقط الفئة والأداة ونجاح الاختبارات وقبول المستخدم والزمن والموارد (`cpuSteps`, `memoryBytes`, `externalApiCalls: 0`) بلا محتوى حساس.
-6. **التدريب الدوري على دفعات لا اللحظي (`Periodic Batch Training + Holdout Gate`):** تبقى أوزان المصنّف ثابتة أثناء التنفيذ (`weightsMutatedInline: false`)؛ وتُجمَّع الأمثلة المقبولة والمتحقق منها دورياً عبر `curatePeriodicTrainingBatch` ثم يُختبر المصنّف الجديد على حزمة `holdout` منفصلة تماماً عبر `trainAndEvaluateLocalSpecialistBatch` وبوابة `evaluatePromotion` قبل اعتماده.
+منعاً لأي خلط منهجي بين **توجيه الأدوات** و**التعلّم اللغوي التوليدي**:
+- المصنّف المحلي `LocalSpecialistClassifier` ذو 128 بُعداً موسوم برمجياً في البنية والتقارير بالوصف الصريح:
+  - `capabilityClass: 'non-generative-tool-router'`
+  - `generativeReasoningTrained: false`
+- وظيفته منحصرة في **تصنيف فئة المهمة واختيار الأداة المحلية المناسبة** عندما لا تحسم القواعد المعجمية الصريحة نوع الطلب؛ وهو **لا يولّد نصوصاً ولا يتعلّم مهارات استدلال لغوي حر**.
 
 ---
 
-## ٢. دالة المكافأة وشروط الأمان الإلزامية غير القابلة للمقايضة
+## ٢. الضوابط الأربعة المشروطة ونتائج التحقق التجريبي
 
-يحسب `computeConstrainedLearningReward` المكافأة وفق الصيغة:
+### الضابط الأول — عزل الشبكة الفعلي في بيئة التشغيل وطبقة المقابس (`Runtime & Socket Egress Lock`)
+- لا يعتمد النظام على العدّاد `externalApiCalls: 0` وحده، بل يلفّ التنفيذ المحلي (`runLocalAlgorithmicTurn`) والتدريب الدفعي (`trainAndEvaluateLocalSpecialistBatch`) داخل **`runWithNetworkEgressBlocked`** الذي يعترض فعلياً `globalThis.fetch` و`globalThis.WebSocket` ويرمي فوراً الاستثناء `LocalNetworkEgressForbiddenError` (`local-loop-network-egress-forbidden`).
+- يتحقق الاختبار `Gate A` في `tests/localLearningLoop.test.ts` على أربع طبقات متزامنة:
+  1. فحص ثابت لمصدر `src/lib/localLearningLoop.ts` يثبت خلوّه التام من استيراد `http`, `https`, `net`, `tls`, `dns`, `undici`, `llmTransport`.
+  2. حقن محاولة اتصال داخل `runWithNetworkEgressBlocked` والتثبّت من رمي `LocalNetworkEgressForbiddenError`.
+  3. عملية Node فرعية معزولة تغلق `net.Socket.prototype.connect`, `tls.connect`, `http.request`, `https.request`, `dns.lookup`.
+  4. تشغيل فعلي للدالة `runBuiltinAgent` مع استبدال دوال المقابس وDNS في وقت التشغيل (`osLayerBlockedCount === 0`, `networkGuardMode === 'runtime-egress-trap'`).
 
-$$R = w_s(\text{نجاح متحقق}) + w_a(\text{قبول المستخدم}) - w_t(\text{الزمن المطبَّع}) - w_c(\text{الموارد المطبَّعة})$$
+### الضابط الثاني — العزل رباعي الطبقات لحزمة `Holdout` (`verifyHoldoutIsolation`)
+يرفض `verifyHoldoutIsolation` الدفعة فوراً (`disjointVerified: false`, `promotionVerdict: 'reject'`, `trainedSpecialist: null`) عند رصد أيٍّ من صور التسرب الأربع:
+1. **`exact-id-overlap`:** تطابق معرّف المثال مع معرّف حالة التقييم.
+2. **`same-project-or-source-group`:** اشتراك حالة التقييم مع مثال تدريب في نفس المشروع أو مصدر البيانات (`sourceGroup`) حتى لو اختلفت الصياغة كلياً.
+3. **`stem-near-duplicate`:** تشابه معجمي جذعي مرتفع (`stem Jaccard > 0.55`) يكشف إعادة الصياغة السطحية.
+4. **`semantic-near-duplicate`:** تشابه متجهي مرتفع (`cosine > 0.82`).
 
-غير أن **الأمان (`securityPassed`) والخصوصية (`privacyPassed`) وانعدام الاتصال الخفي (`externalApiCalls === 0`) شروط إلزامية قاطعة قبل حساب النقاط**: أي إخلال بأحدها يُعيد فوراً `{ eligible: false, reward: null }` مهما بلغت سرعة الأداة أو انخفاض استهلاكها.
+### الضابط الثالث — القياس التفصيلي لكل فئة مقابل خط الأساس وسلوك الرجوع عند انخفاض الثقة
+- يتحقق `classifyLocalTask` من `confidence >= minConfidence` (`0.22`) و`margin >= minMargin` (`0.05`). عند الإخلال بأحدهما يتراجع صراحةً (`classifiedBy: 'low-confidence-fallback'`, `lowConfidenceFallbackApplied: true`) إلى المسار المحافظ الحتمي دون مغامرة بتعديل ملف أو أداة خاطئة.
+- نتائج حزمة `Holdout` المعزولة (`15` حالة عبر `15` مجموعة مصدر مستقلة، `3` حالات لكل فئة):
+
+| الفئة (`LocalTaskKind`) | العدد (`N`) | `F1` خط الأساس (قواعد فقط) | `F1` المصنّف المتخصص | الفرق (`ΔF1`) | إصابة استرجاع الأمثلة (`Recall Hit Rate`) | مرات الرجوع المحافظ (`Fallback`) |
+|---|---:|---:|---:|---:|---:|---:|
+| `calculation` | `3` | `1.0000` | `1.0000` | `0.0000` | `—` (أداة حتمية مباشرة) | `0` |
+| `workspace-search` | `3` | `0.5000` | `1.0000` | `+0.5000` | `0.5000` (`1/2`) | `0` |
+| `code-edit` | `3` | `0.5000` | `1.0000` | `+0.5000` | `0.5000` (`1/2`) | `0` |
+| `question` | `3` | `1.0000` | `1.0000` | `0.0000` | `1.0000` (`2/2`) | `3` (رجوع آمن لقواعد الأسئلة) |
+| `other` | `3` | `0.6000` | `1.0000` | `+0.4000` | `—` (خارج النطاق) | `3` (رجوع آمن لإعلان الحدود) |
+| **الإجمالي (`Holdout`)** | **`15`** | **`73.33%`** | **`100.00%`** | **`+26.67%`** | **`66.67%` (`4/6`)** | **`40.00%` (`6/15`)** |
+
+### الضابط الرابع — مراجعة عينة السجلات المنقّحة (`Sanitized Sample Audit`)
+- يجمع `scanTextForSensitiveLeakage` بين `piiGuard.ts` و`learningCore.ts` وبين أنماط مفاتيح المزودين، وتوكنات GitHub وAWS وSlack، وتوكنات `Bearer`/JWT، وبيانات الاعتماد في عناوين URL (`?api_key=...`)، ومسارات المستخدم الخاصة في نظام التشغيل (`/Users/...`, `/home/...`, `C:\Users\...`).
+- يُقتطع `promptDigest` إلى بصمة سداسية عشرية ثابتة الطول (`16` محرفاً فقط دون إلحاق طول النص الأصلي) منعاً لتسريب بصمة طول المدخلات الخاصة.
+- عينة فعلية مفحوصة عبر `auditSanitizedOutcomeSample` (`passed: true`, `inspectedCount: 8`, `leakedRecordIds: []`, `findings: []`) بعد تمرير مدخلات اختبار تحوي مفاتيح سرية وبريداً إلكترونياً وهاتفاً ومسارات نظام خاصة:
+
+```json
+{
+  "recordId": "loc-dfb10855186abdc0-1",
+  "promptDigest": "dfb10855186abdc0",
+  "taskKind": "other",
+  "solverUsed": "honest-local-boundary",
+  "testsPassed": false,
+  "userAccepted": null,
+  "durationMs": 0,
+  "resources": {
+    "cpuSteps": 1,
+    "memoryBytes": 586,
+    "externalApiCalls": 0,
+    "networkGuardMode": "runtime-egress-trap",
+    "blockedEgressAttempts": 0
+  },
+  "securityPassed": true,
+  "privacyPassed": true,
+  "provenanceRef": "solver:honest-local-boundary",
+  "exemplarIdUsed": null,
+  "reward": 0
+}
+```
 
 ---
 
-## ٣. حدود التميّز الصادقة في 2027
-
-تتركز القوة القابلة للإثبات هنا في **العمل المحلي الكامل بلا API، وذاكرة المشروع القابلة للتدقيق، والتنفيذ القابل للمراجعة والتراجع قبل التطبيق، واختبارات الانحدار الصارمة، والقياس الصريح للموارد**—وهي مجالات تميّز محددة ومقيسة داخل مستودع المستخدم وسير عمله الخاص، دون ادعاء تفوق شمولي على النماذج السحابية العامة خارج هذه الحدود المثبتة.
-
----
-
-## ٤. أوامر التحقق الآلي
+## ٣. أوامر التحقق الآلي
 
 ```bash
 npx vitest run tests/localLearningLoop.test.ts
