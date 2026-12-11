@@ -33,6 +33,8 @@ describe('patchProposal — Al-Jabr & Al-Muqabala deterministic patch gate', () 
     expect(resolveLocalWorkspaceRef('pages/about.html', '/main.js')).toBe('main.js');
     expect(resolveLocalWorkspaceRef('index.html', 'https://cdn.example.com/app.js')).toBeNull();
     expect(resolveLocalWorkspaceRef('index.html', 'data:text/javascript,1')).toBeNull();
+    expect(resolveLocalWorkspaceRef('index.html', 'javascript:void(0)')).toBeNull();
+    expect(resolveLocalWorkspaceRef('index.html', 'vbscript:msgbox(1)')).toBeNull();
     expect(resolveLocalWorkspaceRef('index.html', '../../etc/passwd')).toBe(
       '__invalid__:../../etc/passwd'
     );

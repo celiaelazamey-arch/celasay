@@ -59,18 +59,21 @@ export function starterContentForPath(path: string): string {
   }
 }
 
-/** Collision-safe ID generator (crypto.randomUUID with a graceful fallback). */
+let fallbackIdCounter = 0;
+
+/** Collision-safe ID generator backed by Web Crypto CSPRNG (no Math.random). */
 export function newId(prefix: string): string {
-  let rand: string;
-  try {
-    rand =
-      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
-        ? crypto.randomUUID()
-        : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
-  } catch {
-    rand = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
+  if (typeof globalThis.crypto?.randomUUID === 'function') {
+    return `${prefix}-${globalThis.crypto.randomUUID()}`;
   }
-  return `${prefix}-${rand}`;
+  if (typeof globalThis.crypto?.getRandomValues === 'function') {
+    const bytes = new Uint8Array(16);
+    globalThis.crypto.getRandomValues(bytes);
+    const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+    return `${prefix}-${hex}`;
+  }
+  fallbackIdCounter += 1;
+  return `${prefix}-${Date.now().toString(36)}-${fallbackIdCounter.toString(36)}`;
 }
 
 export interface UpdatedFileInput {

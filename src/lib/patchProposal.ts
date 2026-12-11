@@ -20,7 +20,6 @@ import {
 import {
   applyUpdatedFiles,
   languageForPath,
-  newId,
   sanitizeWorkspacePath,
   type UpdatedFileInput,
 } from '@/lib/workspace';
@@ -106,27 +105,21 @@ const STYLESHEET_LINK_RE =
 const ANY_LINK_HREF_RE = /<link\b[^>]*\bhref\s*=\s*(['"])([^'"]+)\1[^>]*>/gi;
 const CSS_URL_RE = /url\(\s*['"]?(https?:\/\/[^'")\s]+)['"]?\s*\)/gi;
 
+const URI_SCHEME_RE = /^[a-z][a-z0-9+.-]*:/i;
+
 function isExternalUrl(raw: string): boolean {
   const trimmed = raw.trim();
   return /^https?:\/\//i.test(trimmed) || trimmed.startsWith('//');
 }
 
-function isIgnoredProtocol(raw: string): boolean {
-  const trimmed = raw.trim().toLowerCase();
-  return (
-    !trimmed ||
-    trimmed.startsWith('#') ||
-    trimmed.startsWith('data:') ||
-    trimmed.startsWith('blob:') ||
-    trimmed.startsWith('mailto:') ||
-    trimmed.startsWith('tel:') ||
-    trimmed.startsWith('javascript:')
-  );
+function isNonWorkspaceUri(raw: string): boolean {
+  const trimmed = raw.trim();
+  return !trimmed || trimmed.startsWith('#') || URI_SCHEME_RE.test(trimmed);
 }
 
 /**
  * يحوّل مرجعاً محلياً داخل ملف HTML إلى مسار قياسي داخل مساحة العمل.
- * يعيد `null` للمراجع الخارجية أو البروتوكولات غير الملفية، ويعيد علامة هروب
+ * يعيد `null` للمراجع الخارجية أو مخططات URI غير الملفية، ويعيد علامة هروب
  * صريحة إذا حاول المرجع الخروج من جذر مساحة العمل (`..`).
  */
 export function resolveLocalWorkspaceRef(
@@ -134,7 +127,7 @@ export function resolveLocalWorkspaceRef(
   rawRef: string
 ): string | null {
   const clean = rawRef.trim().split(/[?#]/, 1)[0]?.trim() ?? '';
-  if (!clean || isExternalUrl(clean) || isIgnoredProtocol(clean)) {
+  if (!clean || isExternalUrl(clean) || isNonWorkspaceUri(clean)) {
     return null;
   }
 
@@ -357,7 +350,7 @@ export function buildPendingPatch(
       : Number((totalTouchedLines / totalComparedLines).toFixed(4));
 
   return {
-    id: newId('patch'),
+    id: `patch-${patchFingerprint}`,
     createdAt: now,
     patchFingerprint,
     entries,
