@@ -199,7 +199,7 @@ describe('Smart Model Routing & Honest Telemetry (Stage 4)', () => {
       );
 
       expect(res).not.toBeNull();
-      expect(calledUrls[0]).toContain('generativelanguage.googleapis.com');
+      expect(new URL(calledUrls[0]!).hostname).toBe('generativelanguage.googleapis.com');
       expect(res?.executionProof?.modelRouting?.routedModelId).toBe('gemini-3.6-flash');
       expect(res?.executionProof?.modelRouting?.fallbackApplied).toBe(false);
       expect(res?.executionProof?.modelRouting?.measuredTokens).toBe(true);
@@ -243,7 +243,7 @@ describe('Smart Model Routing & Honest Telemetry (Stage 4)', () => {
       );
 
       expect(res).not.toBeNull();
-      expect(calledUrls[0]).toContain('api.openai.com');
+      expect(new URL(calledUrls[0]!).hostname).toBe('api.openai.com');
       expect(res?.executionProof?.modelRouting?.intendedModelId).toBe('gemini-3.6-flash');
       expect(res?.executionProof?.modelRouting?.routedModelId).toBe('gpt-6-luna');
       expect(res?.executionProof?.modelRouting?.fallbackApplied).toBe(true);

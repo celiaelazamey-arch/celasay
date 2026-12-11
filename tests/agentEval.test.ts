@@ -492,7 +492,7 @@ async function evaluateCompetitive(task: EvalTask): Promise<void> {
       check(
         task.id,
         'invoked-gemini-endpoint',
-        Boolean(calledUrls[0]?.includes('generativelanguage.googleapis.com')),
+        Boolean(calledUrls[0] && new URL(calledUrls[0]).hostname === 'generativelanguage.googleapis.com'),
         `called ${String(calledUrls[0])}`
       );
       const proof = loopResult?.executionProof;
