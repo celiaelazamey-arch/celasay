@@ -59,7 +59,7 @@ const TONE_CLASS: Record<Tone, string> = {
   open: 'border-amber-700/60 bg-amber-950/30 text-amber-300',
   derived: 'border-emerald-700/60 bg-emerald-950/40 text-emerald-300',
   quoted: 'border-sky-700/60 bg-sky-950/40 text-sky-300',
-  nonvisual: 'border-rose-700/60 bg-rose-950/30 text-rose-300',
+  nonvisual: 'border-brand-red-700/60 bg-brand-red-950/40 text-brand-red-300',
 };
 
 function Tag({ tone = 'neutral', children }: { tone?: Tone; children: React.ReactNode }) {
@@ -267,7 +267,7 @@ function PageSpine() {
               <span className="w-24 shrink-0 truncate text-xs text-slate-300">{kind}</span>
               <span className="h-2 flex-1 overflow-hidden rounded-full bg-arena-elevated">
                 <span
-                  className="block h-full rounded-full bg-gradient-to-l from-indigo-500 to-sky-400"
+                  className="block h-full rounded-full bg-gradient-to-l from-brand-red-500 to-brand-silver-400"
                   style={{ width: `${width}%` }}
                 />
               </span>

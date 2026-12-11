@@ -139,11 +139,11 @@ export default function AutomationsView({
           </button>
           <div>
             <div className="flex items-center gap-2">
-              <Workflow className="w-5 h-5 text-rose-500" />
+              <Workflow className="w-5 h-5 text-brand-red-500" />
               <h1 className="text-lg font-bold tracking-tight">
                 {lang === 'ar' ? 'الأتمتة الذكية (Automations)' : 'Agent Automations'}
               </h1>
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-rose-500/10 text-rose-400 border border-rose-500/20">
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-brand-red-500/10 text-brand-red-400 border border-brand-red-500/20">
                 Manus 3-Path Architecture
               </span>
             </div>
@@ -173,13 +173,13 @@ export default function AutomationsView({
             {/* 1. Schedule */}
             <div
               onClick={() => setCreatingType('schedule')}
-              className="group cursor-pointer p-6 rounded-2xl bg-[#12151C] border border-[#1E232F] hover:border-rose-500/50 hover:bg-[#161922] transition duration-200 flex flex-col justify-between"
+              className="group cursor-pointer p-6 rounded-2xl bg-[#12151C] border border-[#1E232F] hover:border-brand-red-500/50 hover:bg-[#161922] transition duration-200 flex flex-col justify-between"
             >
               <div>
-                <div className="w-12 h-12 rounded-2xl bg-rose-500/10 border border-rose-500/30 grid place-items-center mb-4 text-rose-500 group-hover:scale-105 transition">
+                <div className="w-12 h-12 rounded-2xl bg-brand-red-500/10 border border-brand-red-500/30 grid place-items-center mb-4 text-brand-red-500 group-hover:scale-105 transition">
                   <Calendar className="w-6 h-6" />
                 </div>
-                <h3 className="text-base font-bold text-white group-hover:text-rose-400 transition">
+                <h3 className="text-base font-bold text-white group-hover:text-brand-red-400 transition">
                   {lang === 'ar' ? 'جدولة زمنية (Schedule)' : 'Time-based Schedule'}
                 </h3>
                 <p className="text-xs text-zinc-400 mt-2 leading-relaxed">
@@ -188,7 +188,7 @@ export default function AutomationsView({
                     : 'Run tasks on recurring schedules (daily, weekly) for reporting, backups, and file sync.'}
                 </p>
               </div>
-              <div className="mt-6 flex items-center justify-between text-xs font-semibold text-rose-400">
+              <div className="mt-6 flex items-center justify-between text-xs font-semibold text-brand-red-400">
                 <span>{lang === 'ar' ? 'إنشاء جدولة جديدة +' : '+ New Schedule'}</span>
                 <Clock className="w-4 h-4" />
               </div>
@@ -221,13 +221,13 @@ export default function AutomationsView({
             {/* 3. Natural Language */}
             <div
               onClick={() => setCreatingType('natural_language')}
-              className="group cursor-pointer p-6 rounded-2xl bg-[#12151C] border border-[#1E232F] hover:border-indigo-500/50 hover:bg-[#161922] transition duration-200 flex flex-col justify-between"
+              className="group cursor-pointer p-6 rounded-2xl bg-[#12151C] border border-[#1E232F] hover:border-brand-red-500/50 hover:bg-[#161922] transition duration-200 flex flex-col justify-between"
             >
               <div>
-                <div className="w-12 h-12 rounded-2xl bg-indigo-500/10 border border-indigo-500/30 grid place-items-center mb-4 text-indigo-400 group-hover:scale-105 transition">
+                <div className="w-12 h-12 rounded-2xl bg-brand-red-500/10 border border-brand-red-500/30 grid place-items-center mb-4 text-brand-red-400 group-hover:scale-105 transition">
                   <Bot className="w-6 h-6" />
                 </div>
-                <h3 className="text-base font-bold text-white group-hover:text-indigo-300 transition">
+                <h3 className="text-base font-bold text-white group-hover:text-brand-red-300 transition">
                   {lang === 'ar' ? 'أتمتة ذكية متقدمة' : 'Advanced Natural Automation'}
                 </h3>
                 <p className="text-xs text-zinc-400 mt-2 leading-relaxed">
@@ -236,7 +236,7 @@ export default function AutomationsView({
                     : 'Describe what you need in plain Arabic or English; Celasay compiles the autonomous loop.'}
                 </p>
               </div>
-              <div className="mt-6 flex items-center justify-between text-xs font-semibold text-indigo-400">
+              <div className="mt-6 flex items-center justify-between text-xs font-semibold text-brand-red-400">
                 <span>{lang === 'ar' ? 'أتمتة باللغة الطبيعية +' : '+ Create via Prompt'}</span>
                 <Sparkles className="w-4 h-4" />
               </div>
@@ -246,10 +246,10 @@ export default function AutomationsView({
 
         {/* Modal / Quick Creation Form */}
         {creatingType && (
-          <div className="p-6 rounded-2xl bg-[#151922] border border-indigo-500/40 shadow-xl space-y-4 animate-in fade-in zoom-in-95">
+          <div className="p-6 rounded-2xl bg-[#151922] border border-brand-red-500/40 shadow-xl space-y-4 animate-in fade-in zoom-in-95">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                <Plus className="w-4 h-4 text-indigo-400" />
+                <Plus className="w-4 h-4 text-brand-red-400" />
                 <span>
                   {creatingType === 'schedule'
                     ? lang === 'ar' ? 'إضافة مهمة مجدولة جديدة' : 'Add New Scheduled Task'
@@ -278,7 +278,7 @@ export default function AutomationsView({
                   value={newTitle}
                   onChange={(e) => setNewTitle(e.target.value)}
                   placeholder={lang === 'ar' ? 'مثال: مزامنة يومية لملفات المشروع' : 'e.g., Daily repository health review'}
-                  className="w-full px-3.5 py-2 rounded-xl bg-[#0B0D11] border border-[#1E232F] text-xs text-white placeholder-zinc-600 outline-none focus:border-indigo-500"
+                  className="w-full px-3.5 py-2 rounded-xl bg-[#0B0D11] border border-[#1E232F] text-xs text-white placeholder-zinc-600 outline-none focus:border-brand-red-500"
                 />
               </div>
 
@@ -292,7 +292,7 @@ export default function AutomationsView({
                   value={newPrompt}
                   onChange={(e) => setNewPrompt(e.target.value)}
                   placeholder={lang === 'ar' ? 'اكتب ما تود أن ينفذه الوكيل تلقائياً...' : 'Describe what the agent should execute...'}
-                  className="w-full px-3.5 py-2 rounded-xl bg-[#0B0D11] border border-[#1E232F] text-xs text-white placeholder-zinc-600 outline-none focus:border-indigo-500 resize-none"
+                  className="w-full px-3.5 py-2 rounded-xl bg-[#0B0D11] border border-[#1E232F] text-xs text-white placeholder-zinc-600 outline-none focus:border-brand-red-500 resize-none"
                 />
               </div>
 
@@ -306,7 +306,7 @@ export default function AutomationsView({
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 rounded-xl text-xs font-semibold bg-rose-600 hover:bg-rose-500 text-white shadow-lg transition"
+                  className="px-4 py-2 rounded-xl text-xs font-semibold bg-brand-red-500 hover:bg-brand-red-400 text-white shadow-lg transition"
                 >
                   {lang === 'ar' ? 'حفظ الأتمتة' : 'Save Automation'}
                 </button>
@@ -336,10 +336,10 @@ export default function AutomationsView({
                   <div
                     className={`w-10 h-10 rounded-xl grid place-items-center shrink-0 ${
                       a.type === 'schedule'
-                        ? 'bg-rose-500/10 text-rose-500 border border-rose-500/20'
+                        ? 'bg-brand-red-500/10 text-brand-red-500 border border-brand-red-500/20'
                         : a.type === 'trigger'
                         ? 'bg-amber-500/10 text-amber-500 border border-amber-500/20'
-                        : 'bg-indigo-500/10 text-indigo-400 border border-indigo-500/20'
+                        : 'bg-brand-red-500/10 text-brand-red-400 border border-brand-red-500/20'
                     }`}
                   >
                     {a.type === 'schedule' ? <Clock className="w-5 h-5" /> : a.type === 'trigger' ? <Zap className="w-5 h-5" /> : <Bot className="w-5 h-5" />}

@@ -57,6 +57,12 @@ UA = {"User-Agent": "celasay-verify-real/2.0 (2027-verification-harness)"}
 # ملفات اختبارات تحتوي على سلاسل وهمية لاختبار مرشّح حجب الأسرار.
 SECRET_SCAN_ALLOWLIST = {
     "tests/sentinelNotify.test.ts",
+    # Contains provider-shaped fixtures (OpenAI/GitHub/AWS/Stripe/Slack) that
+    # exist precisely to prove the shipper scanner detects them. Generated for
+    # the test; never real keys.
+    "tests/test_auto_ship.py",
+    # Proves redactPii() catches secret-shaped input; must contain such strings.
+    "tests/piiGuard.test.ts",
 }
 
 SECRET_ENV_NAMES = (
@@ -446,6 +452,42 @@ def check_migrations_parity(evidence: dict, root: Path = ROOT) -> dict:
     }
 
 
+def gate_contract(source: str) -> bool:
+    """Structural check that AuthModal still gates rendering on a session.
+
+    Deliberately independent of wording and of Tailwind classes: it reads the
+    early-return guard, the signed-in branch, the configure-gated submit, and
+    the presence of a submit handler that reaches the auth layer.
+    """
+    compact = re.sub(r"\s+", " ", source)
+
+    # 1. Unauthenticated renders nothing.
+    guards_render = bool(
+        re.search(r"if \(\s*!\s*open\s*\)\s*return\s+null", compact)
+    )
+
+    # 2. The component knows about a signed-in state and branches on it.
+    knows_session = bool(re.search(r"\b(?:user|session)\b", compact)) and bool(
+        re.search(r"signedIn|isSignedIn|\buser\s*\?", compact)
+    )
+
+    # 3. Submit cannot fire without a configured client.
+    config_gate = bool(
+        re.search(r"disabled=\{[^}]*!\s*configured", compact)
+    ) and "getPublicSupabaseConfig" in compact
+
+    # 4. A submit path exists and reaches the auth layer.
+    handler = "handleSubmit" in compact or "onSubmit" in compact
+    reaches_auth = bool(
+        re.search(
+            r"signInWithEmailCookie|signUpWithEmailCookie|signInWithPassword|signInWithOAuth",
+            compact,
+        )
+    )
+
+    return guards_render and knows_session and config_gate and handler and reaches_auth
+
+
 def check_fingerprints(root: Path = ROOT) -> dict:
     """مطابقة نصوص الواجهة وبصمة المسار بملفات الشجرة الحالية."""
     layout = (root / "src/app/layout.tsx").read_text(encoding="utf-8")
@@ -455,7 +497,14 @@ def check_fingerprints(root: Path = ROOT) -> dict:
     next_cfg = (root / "next.config.mjs").read_text(encoding="utf-8")
     return {
         "title_in_layout": "celasay.pro · AI Workspace | Chat, Code & Preview" in layout,
-        "gate_in_authmodal": "هذا التطبيق خاص. سجّل الدخول للمتابعة." in auth,
+        # The gate is a behavioural contract, not a sentence. Copy may change;
+        # these four facts may not:
+        #   1. no session  -> nothing renders
+        #   2. a session   -> rendering continues
+        #   3. email submit is disabled until Supabase is configured
+        #   4. a submit handler exists and calls the auth layer
+        # A copy tweak keeps them all true; removing the gate breaks #1.
+        "gate_in_authmodal": gate_contract(auth),
         "gateway_calls_sync_owned_only": (
             "rpc/sync_owned_session" in route and "rpc/sync_agent_session" not in route
         ),

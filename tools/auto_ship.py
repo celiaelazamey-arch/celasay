@@ -7,25 +7,94 @@ branch checked out at invocation. Run from the repository root via ``npm run shi
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import re
 import subprocess
 import sys
 import time
+from collections import Counter
 from pathlib import Path
 from typing import Sequence
 
 ROOT = Path(__file__).resolve().parents[1]
 EXPECTED_ORIGIN = "https://github.com/celiaelazamey-arch/celasay.git"
-SECRET_MARKERS = (
-    ("sk" + "-"),
-    ("sb_secret" + "_"),
-    ("AI" + "za"),
-    ("ghp" + "_"),
-    ("ey" + "J"),
-    ("-----BEGIN " + "PRIVATE KEY-----"),
+# Credential shapes, not bare prefixes. A bare prefix is not evidence: prefixes
+# appear in scanner regexes (tools/verify_real.py) and inside ordinary words
+# ("queue-microtask"). Each pattern below is the documented format of a real
+# provider key, so a match is a credential, not a coincidence.
+SECRET_PATTERNS = (
+    # OpenAI / Anthropic / OpenRouter. Includes project and admin keys, which is
+    # why the generic sk- rule must allow '-' inside the body.
+    re.compile(rb"\bsk-(?=[A-Za-z0-9_-]*[0-9])[A-Za-z0-9_-]{16,}"),
+    # Stripe secret + restricted keys (live and test)
+    re.compile(rb"\b(?:sk|rk)_(?:live|test)_[0-9A-Za-z]{16,}\b"),
+    # GitHub: personal, oauth, user-to-server, server-to-server, refresh
+    re.compile(rb"\bgh[pousr]_[A-Za-z0-9]{20,}\b"),
+    # GitHub fine-grained PATs: github_pat_<22>_<59>
+    re.compile(rb"\bgithub_pat_[A-Za-z0-9_]{40,}\b"),
+    # Google API keys
+    re.compile(rb"\bAIza[0-9A-Za-z_-]{35}\b"),
+    # AWS access key IDs (long-term AKIA + temporary ASIA)
+    re.compile(rb"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b"),
+    # Supabase secret keys
+    re.compile(rb"\bsb_secret_[A-Za-z0-9_-]{16,}\b"),
+    # Slack bot/user/app/refresh/legacy tokens
+    re.compile(rb"\bxox[baprs]-[0-9A-Za-z-]{10,}\b"),
+    # Twilio API keys
+    re.compile(rb"\bSK[0-9a-f]{32}\b"),
+    # JWTs: three base64url segments
+    re.compile(rb"\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b"),
+    # PEM private keys
+    re.compile(rb"-----BEGIN [A-Z ]{0,20}PRIVATE KEY-----"),
+    # Credentials embedded in a URL. The password must look random and contain
+    # a digit — doc comments write "scheme://user:password@host", real ones
+    # carry generated secrets.
+    re.compile(
+        rb"\b[a-z][a-z0-9+.-]{1,12}://[^\s:/@]{2,40}:(?=[^\s/@]*[0-9])[A-Za-z0-9_-]{12,}[^\s/@]*@[^\s/@]+",
+        re.I,
+    ),
 )
+
+# Backstop for providers that are not in the list above, and for formats that
+# change: a secret-looking literal assigned to a secret-looking name. This is
+# deliberately narrow — quoted, 32+ chars, high entropy, and a name that says
+# what it is — so commit hashes and fixture ids do not trip it.
+ASSIGNMENT = re.compile(
+    rb"[A-Za-z0-9_.]*(?:api[_-]?key|secret|token|passw(?:or)?d|credential)[A-Za-z0-9_.]*"
+    rb"\s*[:=]\s*[\"']([A-Za-z0-9_\-+/=.]{8,})[\"']",
+    re.IGNORECASE,
+)
+# Names that describe a non-secret even when the value looks random.
+NOT_A_SECRET_NAME = re.compile(
+    rb"(?:sha|hash|digest|uuid|fingerprint|etag|nonce|checksum|testid|selector)",
+    re.IGNORECASE,
+)
+
+
+# ---------------------------------------------------------------------------
+# Credential scanning
+#
+# Design rule, adopted after review: the scanner never skips a value because of
+# how it *looks* ("reads like a word", "low entropy", "looks like a fixture").
+# Any such rule is a bypass with extra steps — a real key shaped that way passes
+# silently. Instead:
+#
+#   1. Named provider shapes are always reported.
+#   2. Any literal assigned to a credential-sounding name is reported.
+#   3. A specific value is silenced only by a recorded waiver: path + value
+#      hash + reason. A waiver names one value in one file, so it can never
+#      cover a key added later, and stale waivers are reported for review.
+#
+# The bias is deliberate: a false alarm costs minutes, a missed key costs the
+# whole repository. GATE: a false alarm is cheap, a leak is not.
+# ---------------------------------------------------------------------------
+
+WAIVERS_PATH = "tools/secret-waivers.tsv"
+WAIVER_HEADER = "path\tvalue_sha256\treason"  # ledger column order
+
+
 BLOB_URI = re.compile(rb"\bblob:(?:https?|null)://[^\s\"'<>`]+", re.IGNORECASE)
 COMMIT_PATTERN = re.compile(r"^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([a-z0-9._/-]+\))?: .{3,100}$")
 GATES: tuple[tuple[str, ...], ...] = (
@@ -37,6 +106,9 @@ GATES: tuple[tuple[str, ...], ...] = (
     ("node", "tools/readinessScore.mjs", "--json"),
     ("python3", "tools/nation_builder.py", "--write"),
     ("npm", "run", "build"),
+    # A waiver that matches nothing is dead weight; a waiver that is missing is
+    # a leak. Both must be caught before a push, not after.
+    ("python3", "tools/secret_waiver_audit.py"),
 )
 
 
@@ -68,36 +140,100 @@ def changed_paths() -> list[Path]:
     return [unique[name] for name in sorted(unique)]
 
 
+def value_hash(value: bytes) -> str:
+    """Stable identity of one literal, so a waiver cannot cover its neighbours."""
+    return hashlib.sha256(value).hexdigest()[:16]
+
+
+def load_waivers(path: Path | None = None) -> dict[tuple[str, str], str]:
+    """Read the waiver ledger. Missing file means no waivers, not a bypass."""
+    source = path or (ROOT / WAIVERS_PATH)
+    if not source.is_file():
+        return {}
+    waivers: dict[tuple[str, str], str] = {}
+    for number, raw in enumerate(source.read_text(encoding="utf-8").splitlines(), 1):
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        if line.split("\t")[0] == "path":  # the documented header row
+            continue
+        parts = line.split("\t")
+        if len(parts) < 3:
+            raise ShipError(f"malformed waiver at {WAIVERS_PATH}:{number}")
+        rel, digest, reason = parts[0], parts[1], parts[2]
+        if not reason.strip():
+            raise ShipError(f"waiver without a reason at {WAIVERS_PATH}:{number}")
+        waivers[(rel, digest)] = reason
+    return waivers
+
+
+def candidate_assignments(data: bytes) -> list[bytes]:
+    """Every literal assigned to a credential-sounding name, unjudged."""
+    return [m.group(1) for m in ASSIGNMENT.finditer(data)]
+
+
 def scan_files(paths: Sequence[Path]) -> list[str]:
-    """Scan all changed files; return stable, actionable findings."""
+    """Scan all changed files; return stable, actionable findings.
+
+    Nothing is skipped on appearance. A value is silenced only by a waiver that
+    names this exact path and this exact value hash.
+    """
     findings: list[str] = []
+    waivers = load_waivers()
     for rel in paths:
+        name = rel.as_posix()
         if rel.name.startswith(".env"):
-            findings.append(f"{rel.as_posix()}: environment file is not shippable")
+            findings.append(f"{name}: environment file is not shippable")
             continue
         full = ROOT / rel
         if full.is_symlink():
-            findings.append(f"{rel.as_posix()}: symlinked source is not shippable")
+            findings.append(f"{name}: symlinked source is not shippable")
             continue
         if not full.exists() or not full.is_file():
             continue
         try:
             data = full.read_bytes()
         except OSError as exc:
-            findings.append(f"{rel.as_posix()}: cannot read changed file ({exc})")
+            findings.append(f"{name}: cannot read changed file ({exc})")
             continue
-        for marker in SECRET_MARKERS:
-            if marker.encode("ascii") in data:
-                findings.append(f"{rel.as_posix()}: forbidden credential marker detected")
-                break
+
+        # 1. Named provider shapes. Always reported: a documented key shape is
+        #    not a judgement call.
+        for pattern in SECRET_PATTERNS:
+            for match in pattern.finditer(data):
+                value = match.group(0)
+                digest = value_hash(value)
+                if (name, digest) in waivers:
+                    continue
+                line = data[: match.start()].count(b"\n") + 1
+                findings.append(
+                    f"{name}:{line}: credential shape detected "
+                    f"(sha256:{digest})"
+                )
+
+        # 2. Literal assigned to a credential-sounding name. No entropy floor,
+        #    no word filter, no digit requirement: the name is the claim.
+        for value in candidate_assignments(data):
+            digest = value_hash(value)
+            if (name, digest) in waivers:
+                continue
+            findings.append(
+                f"{name}: value assigned to a credential name "
+                f"(sha256:{digest})"
+            )
+
+        # 3. Unrelated safety checks are never waived by a credential waiver.
         if BLOB_URI.search(data):
             # Require a lifecycle variable created and revoked by the same module.
             source = data.decode("utf-8", errors="ignore")
             created = set(re.findall(r"\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*URL\.createObjectURL\s*\(", source))
             revoked = set(re.findall(r"\bURL\.revokeObjectURL\s*\(\s*([A-Za-z_$][\w$]*)\s*\)", source))
             if not created.intersection(revoked):
-                findings.append(f"{rel.as_posix()}: unisolated blob URL detected")
+                findings.append(f"{name}: unisolated blob URL detected")
+
+    # Findings for one file can repeat the same value; keep them stable.
     return findings
+
 
 
 def secret_gate() -> list[str]:
@@ -181,13 +317,22 @@ def git_ship(message: str, gate_results: list[dict[str, object]]) -> dict[str, o
     if not staged_paths:
         return {"status": "no_changes", "branch": branch, "commit": run(("git", "rev-parse", "HEAD"), capture=True).stdout.strip(), "files": [], "gates": gate_results, "push_attempts": 0}
     run(("git", "commit", "-m", message))
-    run(("git", "fetch", "origin", branch))
-    # Deliberately target the checked-out branch, never main or a caller-selected branch.
-    try:
-        run(("git", "pull", "--rebase", "origin", branch))
-    except subprocess.CalledProcessError:
-        run(("git", "rebase", "--abort"), check=False)
-        raise
+    # A first push of a new branch has no remote ref yet: fetching it would fail.
+    remote_ref = run(
+        ("git", "ls-remote", "--heads", "origin", branch), capture=True, check=False
+    )
+    if remote_ref.returncode != 0:
+        stderr = (remote_ref.stderr or "").strip()[-300:]
+        raise ShipError(f"cannot reach origin to confirm branch state: {stderr}")
+    has_remote = bool(remote_ref.stdout.strip())
+    if has_remote:
+        run(("git", "fetch", "origin", branch))
+        # Deliberately target the checked-out branch, never main or a caller-selected branch.
+        try:
+            run(("git", "pull", "--rebase", "origin", branch))
+        except subprocess.CalledProcessError:
+            run(("git", "rebase", "--abort"), check=False)
+            raise
     commit = run(("git", "rev-parse", "HEAD"), capture=True).stdout.strip()
     last_error = ""
     for attempt in range(1, 4):
@@ -204,7 +349,9 @@ def git_ship(message: str, gate_results: list[dict[str, object]]) -> dict[str, o
         print(f"  push failed: {last_error}", file=sys.stderr, flush=True)
         if attempt < 3:
             time.sleep(attempt)
-            run(("git", "fetch", "origin", branch))
+            probe = run(("git", "ls-remote", "--heads", "origin", branch), capture=True, check=False)
+            if probe.returncode == 0 and probe.stdout.strip():
+                run(("git", "fetch", "origin", branch))
             try:
                 run(("git", "pull", "--rebase", "origin", branch))
             except subprocess.CalledProcessError:

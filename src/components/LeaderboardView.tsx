@@ -102,7 +102,7 @@ export default function LeaderboardView({
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
               {ar ? 'تحديث' : 'Refresh'}
             </button>
-            <button onClick={onBackToChat} className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold transition">
+            <button onClick={onBackToChat} className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-brand-red-500 hover:bg-brand-red-400 text-white text-xs font-semibold transition">
               <ArrowLeft className="w-3.5 h-3.5" />
               <span>{ar ? 'العودة إلى الوكيل' : 'Back to Agent'}</span>
             </button>
@@ -154,7 +154,7 @@ export default function LeaderboardView({
                 <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800/70">
                   {entries.map((entry) => (
                     <tr key={entry.modelId} className="hover:bg-zinc-50 dark:hover:bg-zinc-800/40 transition">
-                      <td className="py-3.5 px-4 font-bold text-indigo-500">{entry.rank}</td>
+                      <td className="py-3.5 px-4 font-bold text-brand-red-500">{entry.rank}</td>
                       <td className="py-3.5 px-4">
                         <div className="font-semibold">{entry.name}</div>
                         <div className="font-mono text-[10px] text-zinc-500">{entry.modelId}</div>
@@ -165,7 +165,7 @@ export default function LeaderboardView({
                       <td className="py-3.5 px-4 font-mono text-xs" dir="ltr">{entry.wins}/{entry.ties}/{entry.losses}</td>
                       <td className="py-3.5 px-4 font-mono text-xs">{entry.votes}</td>
                       <td className="py-3.5 px-4 text-end">
-                        <button onClick={() => onSelectModelForChat(entry.modelId)} className="inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-lg bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 hover:bg-indigo-500/25 font-medium">
+                        <button onClick={() => onSelectModelForChat(entry.modelId)} className="inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-lg bg-brand-red-500/12 text-brand-red-600 dark:text-brand-red-300 hover:bg-brand-red-500/25 font-medium">
                           <Sparkles className="w-3 h-3" />
                           <span>{ar ? 'جرّبه' : 'Test'}</span>
                         </button>

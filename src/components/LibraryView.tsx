@@ -122,8 +122,8 @@ export default function LibraryView({
 
   const getFileIcon = (path: string) => {
     const ext = path.split('.').pop()?.toLowerCase();
-    if (['ts', 'tsx', 'js', 'jsx', 'py'].includes(ext || '')) return <FileCode className="w-5 h-5 text-indigo-400" />;
-    if (['html', 'css'].includes(ext || '')) return <Layout className="w-5 h-5 text-rose-400" />;
+    if (['ts', 'tsx', 'js', 'jsx', 'py'].includes(ext || '')) return <FileCode className="w-5 h-5 text-brand-red-400" />;
+    if (['html', 'css'].includes(ext || '')) return <Layout className="w-5 h-5 text-brand-red-400" />;
     if (['md', 'txt'].includes(ext || '')) return <FileText className="w-5 h-5 text-emerald-400" />;
     if (['json', 'sql', 'csv'].includes(ext || '')) return <FileSpreadsheet className="w-5 h-5 text-amber-400" />;
     return <FileText className="w-5 h-5 text-zinc-400" />;

@@ -169,19 +169,26 @@ export default function AuthModal({
     <div
       className={`fixed inset-0 z-50 flex items-center justify-center p-4 ${
         isPage
-          ? 'auth-dot-surface celasay-auth text-zinc-100'
-          : 'bg-black/60 backdrop-blur-sm'
+          ? 'celasay-auth-surface text-zinc-100'
+          : 'bg-black/70'
       }`}
     >
-      {isPage && onToggleLang && (
-        <button
-          type="button"
-          onClick={onToggleLang}
-          className="absolute top-4 end-4 z-10 flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium text-zinc-300 border border-white/10 bg-white/5 hover:bg-white/10 backdrop-blur transition"
-        >
-          <Globe className="w-3.5 h-3.5 text-indigo-400" />
-          <span>{lang === 'ar' ? 'English' : 'العربية'}</span>
-        </button>
+      {isPage && (
+        <div className="absolute inset-x-0 top-0 z-10 flex items-center justify-between px-5 py-4 sm:px-8">
+          <span className="text-[11px] font-medium tracking-[0.18em] text-brand-silver-500">
+            celasay.pro
+          </span>
+          {onToggleLang && (
+            <button
+              type="button"
+              onClick={onToggleLang}
+              className="celasay-secondary-action flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-[11px] font-medium"
+            >
+              <Globe className="h-3.5 w-3.5" />
+              <span>{lang === 'ar' ? 'English' : 'العربية'}</span>
+            </button>
+          )}
+        </div>
       )}
       <div
         ref={dialogRef}
@@ -191,14 +198,14 @@ export default function AuthModal({
         tabIndex={-1}
         className={
           isPage
-            ? 'w-full max-w-[400px] max-h-[90dvh] overflow-y-auto rounded-2xl border border-white/10 bg-[#101218]/95 shadow-[0_0_70px_-18px_rgba(99,102,241,0.45)] focus:outline-none'
-            : 'w-full max-w-md max-h-[90dvh] overflow-y-auto rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#141720] shadow-2xl focus:outline-none'
+            ? 'w-full max-w-[420px] max-h-[90dvh] overflow-y-auto rounded-lg focus:outline-none'
+            : 'w-full max-w-md max-h-[90dvh] overflow-y-auto rounded-lg border border-zinc-200 dark:border-brand-silver-800 bg-white dark:bg-[#111114] shadow-2xl focus:outline-none'
         }
       >
         {!isPage && (
           <div className="flex items-center justify-between px-5 py-4 border-b border-zinc-200 dark:border-zinc-800">
             <div className="flex items-center gap-2 font-semibold text-sm text-zinc-900 dark:text-zinc-100">
-              <ShieldCheck className="w-4 h-4 text-indigo-500" />
+              <ShieldCheck className="w-4 h-4 text-zinc-500" />
               <span>{lang === 'ar' ? 'حساب Supabase' : 'Supabase Account'}</span>
             </div>
             <button
@@ -213,27 +220,33 @@ export default function AuthModal({
 
         <div className={isPage ? 'px-6 py-7 sm:px-7 space-y-4' : 'p-5 space-y-4'}>
           {isPage && (
-            <div className="flex flex-col items-center text-center gap-2.5 pt-1">
-              <div className="celasay-logo-frame h-24 w-40 overflow-hidden rounded-2xl">
-                <Image src="/celasay-logo.webp" alt="celasay" width={240} height={160} priority className="h-full w-full object-contain mix-blend-lighten" />
+            <div className="flex flex-col items-center text-center gap-3 pt-1">
+              <div className="brand-plate w-[15rem] p-1 sm:w-[16.5rem]">
+                <div className="brand-plate-inner aspect-[3/2]">
+                  <Image
+                    src="/celasay-logo.webp"
+                    alt="Celasay"
+                    width={480}
+                    height={320}
+                    priority
+                    className="h-full w-full object-contain"
+                  />
+                </div>
               </div>
-              <div className="text-[10px] tracking-[0.25em] uppercase font-semibold text-indigo-300/80">
-                celasay.pro
-              </div>
-              <h1 className="text-xl font-semibold text-zinc-50">
+              <h1 className="mt-1 text-lg font-semibold text-zinc-50">
                 {lang === 'ar' ? 'تسجيل الدخول' : 'Sign in'}
               </h1>
             </div>
           )}
           {isPage && (
-            <p className="text-xs text-zinc-400 text-center">
+            <p className="text-xs leading-6 text-zinc-400 text-center">
               {lang === 'ar'
-                ? 'هذا التطبيق خاص. سجّل الدخول للمتابعة.'
-                : 'This app is private. Sign in to continue.'}
+                ? 'مساحة عمل خاصة: المحادثة والملفات والمعاينة تُحفظ في حسابك وحده.'
+                : 'A private workspace: chat, files and previews stay in your account.'}
             </p>
           )}
           {!configured && (
-            <div className="rounded-xl bg-amber-500/10 border border-amber-500/30 p-3 text-xs text-amber-600 dark:text-amber-400">
+            <div className="rounded-md bg-amber-500/10 border border-amber-500/30 p-3 text-xs text-amber-600 dark:text-amber-400">
               {lang === 'ar'
                 ? 'مفتاح العميل العام NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY (أو NEXT_PUBLIC_SUPABASE_ANON_KEY) غير مضبوط في البيئة.'
                 : 'NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY (or NEXT_PUBLIC_SUPABASE_ANON_KEY) is not configured in this environment.'}
@@ -242,7 +255,7 @@ export default function AuthModal({
 
           {user ? (
             <div className="space-y-4">
-              <div className="rounded-xl bg-emerald-500/10 border border-emerald-500/20 p-3.5 text-xs space-y-1">
+              <div className="rounded-md bg-emerald-500/10 border border-emerald-500/20 p-3.5 text-xs space-y-1">
                 <div className="font-semibold text-emerald-600 dark:text-emerald-400">
                   {lang === 'ar' ? 'مسجّل الدخول' : 'Signed in'}
                 </div>
@@ -253,7 +266,7 @@ export default function AuthModal({
               <button
                 onClick={handleSignOut}
                 disabled={loading}
-                className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 text-white text-xs font-semibold transition disabled:opacity-50"
+                className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-md bg-red-600 hover:bg-red-500 text-white text-xs font-semibold transition disabled:opacity-50"
               >
                 {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <LogOut className="w-4 h-4" />}
                 <span>{lang === 'ar' ? 'تسجيل الخروج' : 'Sign Out'}</span>
@@ -278,8 +291,8 @@ export default function AuthModal({
                       onClick={() => handleOAuth(provider)}
                       className={
                         isPage
-                          ? 'flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 text-xs font-medium text-zinc-200 transition'
-                          : 'flex items-center justify-center gap-2 px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-xs font-medium text-zinc-700 dark:text-zinc-200 transition'
+                          ? 'celasay-secondary-action flex items-center justify-center gap-2 rounded-md px-3 py-2.5 text-xs font-medium'
+                          : 'flex items-center justify-center gap-2 px-3 py-2 rounded-md border border-zinc-200 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-xs font-medium text-zinc-700 dark:text-zinc-200 transition'
                       }
                     >
                       {provider === 'github' ? (
@@ -299,20 +312,20 @@ export default function AuthModal({
               )}
               {!unavailable && oauthProviders.length > 0 && (
                 <div className="flex items-center gap-3 py-1" aria-hidden="true">
-                  <span className={isPage ? 'h-px flex-1 bg-white/10' : 'h-px flex-1 bg-zinc-200 dark:bg-white/10'} />
-                  <span className="text-[10px] uppercase tracking-[0.2em] text-zinc-500">
+                  <span className={isPage ? 'h-px flex-1 bg-brand-silver-800' : 'h-px flex-1 bg-zinc-200 dark:bg-white/10'} />
+                  <span className="text-[10px] uppercase tracking-[0.2em] text-brand-silver-600">
                     {lang === 'ar' ? 'أو' : 'Or'}
                   </span>
-                  <span className={isPage ? 'h-px flex-1 bg-white/10' : 'h-px flex-1 bg-zinc-200 dark:bg-white/10'} />
+                  <span className={isPage ? 'h-px flex-1 bg-brand-silver-800' : 'h-px flex-1 bg-zinc-200 dark:bg-white/10'} />
                 </div>
               )}
               <form onSubmit={handleSubmit} hidden={unavailable} className="space-y-3">
                 <div>
-                  <label htmlFor={emailId} className={isPage ? 'block text-xs font-medium text-zinc-400 mb-1' : 'block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1'}>
+                  <label htmlFor={emailId} className={isPage ? 'block text-xs font-medium text-brand-silver-400 mb-1' : 'block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1'}>
                     {lang === 'ar' ? 'البريد الإلكتروني' : 'Email'}
                   </label>
                   <div className="relative">
-                    <Mail className="w-4 h-4 text-zinc-400 absolute start-3 top-2.5" />
+                    <Mail className="w-4 h-4 text-zinc-500 absolute start-3 top-2.5" strokeWidth={1.75} />
                     <input
                       id={emailId}
                       type="email"
@@ -321,19 +334,19 @@ export default function AuthModal({
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       className={isPage
-                        ? 'w-full ps-9 pe-3 py-2 rounded-xl border border-white/10 bg-zinc-900/60 text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-indigo-500'
-                        : 'w-full ps-9 pe-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 text-xs text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-indigo-500'}
+                        ? 'w-full ps-9 pe-3 py-2 rounded-md border border-brand-silver-800 bg-black/40 text-xs text-zinc-100 placeholder:text-brand-silver-600 focus:outline-none focus:ring-2 focus:ring-brand-red-500/60'
+                        : 'w-full ps-9 pe-3 py-2 rounded-md border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 text-xs text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-brand-red-500/60'}
                       placeholder="you@example.com"
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label htmlFor={passwordId} className={isPage ? 'block text-xs font-medium text-zinc-400 mb-1' : 'block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1'}>
+                  <label htmlFor={passwordId} className={isPage ? 'block text-xs font-medium text-brand-silver-400 mb-1' : 'block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1'}>
                     {lang === 'ar' ? 'كلمة المرور' : 'Password'}
                   </label>
                   <div className="relative">
-                    <Lock className="w-4 h-4 text-zinc-400 absolute start-3 top-2.5" />
+                    <Lock className="w-4 h-4 text-zinc-500 absolute start-3 top-2.5" strokeWidth={1.75} />
                     <input
                       id={passwordId}
                       type="password"
@@ -343,8 +356,8 @@ export default function AuthModal({
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       className={isPage
-                        ? 'w-full ps-9 pe-3 py-2 rounded-xl border border-white/10 bg-zinc-900/60 text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-indigo-500'
-                        : 'w-full ps-9 pe-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 text-xs text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-indigo-500'}
+                        ? 'w-full ps-9 pe-3 py-2 rounded-md border border-brand-silver-800 bg-black/40 text-xs text-zinc-100 placeholder:text-brand-silver-600 focus:outline-none focus:ring-2 focus:ring-brand-red-500/60'
+                        : 'w-full ps-9 pe-3 py-2 rounded-md border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 text-xs text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-brand-red-500/60'}
                       placeholder="••••••••"
                     />
                   </div>
@@ -353,7 +366,7 @@ export default function AuthModal({
                 <button
                   type="submit"
                   disabled={loading || !configured}
-                  className="celasay-kinetic-button w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold transition disabled:opacity-50"
+                  className="celasay-primary-action w-full flex items-center justify-center gap-2 rounded-md px-4 py-2.5 text-xs font-semibold transition disabled:cursor-not-allowed"
                 >
                   {loading ? (
                     <Loader2 className="w-4 h-4 animate-spin" />
@@ -379,7 +392,7 @@ export default function AuthModal({
               {visibleError && (
                 <div
                   role="alert"
-                  className="rounded-xl bg-red-500/10 border border-red-500/30 p-2.5 text-xs text-red-500"
+                  className="rounded-md bg-red-500/10 border border-red-500/30 p-2.5 text-xs text-red-500"
                 >
                   <p>{visibleError}</p>
                   {unavailable && !notConfigured && (
@@ -394,7 +407,7 @@ export default function AuthModal({
                 </div>
               )}
               {notice && (
-                <div className="rounded-xl bg-emerald-500/10 border border-emerald-500/30 p-2.5 text-xs text-emerald-500">
+                <div className="rounded-md bg-emerald-500/10 border border-emerald-500/30 p-2.5 text-xs text-emerald-500">
                   {notice}
                 </div>
               )}
@@ -417,7 +430,7 @@ export default function AuthModal({
                       setError(null);
                       setNotice(null);
                     }}
-                    className="text-xs text-indigo-500 hover:underline"
+                    className="text-xs font-medium text-zinc-300 underline-offset-4 hover:text-white hover:underline dark:text-zinc-300"
                   >
                     {mode === 'signin'
                       ? lang === 'ar'

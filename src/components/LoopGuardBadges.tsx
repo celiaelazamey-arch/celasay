@@ -104,7 +104,7 @@ export default function LoopGuardBadges({
       title: ar
         ? 'أعلن النموذج بصمة أساس مخالفة لما قرأه — دليل على تعديل بُني على نسخة قديمة'
         : 'The model declared a basis fingerprint that contradicts what it read — evidence of an edit built on an outdated copy',
-      tone: 'bg-rose-500/15 text-rose-600 dark:text-rose-400',
+      tone: 'bg-brand-red-500/15 text-brand-red-600 dark:text-brand-red-400',
       Icon: XCircle,
     });
   }

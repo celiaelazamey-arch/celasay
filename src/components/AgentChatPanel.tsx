@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useRef, useState, useEffect } from 'react';
+import Image from 'next/image';
 import {
   Send,
   Plus,
@@ -88,7 +89,7 @@ function FormattedMarkdown({ text }: { text: string }) {
         }
         if (trimmed.startsWith('#### ')) {
           return (
-            <h4 key={i} className="text-sm font-semibold text-indigo-600 dark:text-indigo-400 pt-1">
+            <h4 key={i} className="text-sm font-semibold text-brand-red-600 dark:text-brand-red-400 pt-1">
               {renderInline(trimmed.slice(5))}
             </h4>
           );
@@ -97,7 +98,7 @@ function FormattedMarkdown({ text }: { text: string }) {
           const content = trimmed.replace(/^-\s|^\d+\.\s/, '');
           return (
             <div key={i} className="flex items-start gap-2 ps-1">
-              <span className="text-indigo-500 mt-1.5 text-xs">●</span>
+              <span className="text-brand-red-500 mt-1.5 text-xs">●</span>
               <span>{renderInline(content)}</span>
             </div>
           );
@@ -115,7 +116,7 @@ function renderInline(str: string): React.ReactNode {
       return (
         <code
           key={idx}
-          className="px-1.5 py-0.5 rounded bg-zinc-200/80 dark:bg-zinc-800 text-indigo-600 dark:text-indigo-300 font-mono text-xs"
+          className="px-1.5 py-0.5 rounded bg-zinc-200/80 dark:bg-zinc-800 text-brand-red-600 dark:text-brand-red-300 font-mono text-xs"
         >
           {part.slice(1, -1)}
         </code>
@@ -152,7 +153,7 @@ function ToolCallItem({
       >
         <div className="flex items-center gap-2 truncate">
           {isFileTool ? (
-            <FileCode2 className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
+            <FileCode2 className="w-3.5 h-3.5 text-brand-red-500 shrink-0" />
           ) : isConnector ? (
             <Blocks className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
           ) : (
@@ -171,7 +172,7 @@ function ToolCallItem({
                 e.stopPropagation();
                 onFocusFile(step.fileTarget!);
               }}
-              className="px-2 py-0.5 rounded-md bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 hover:bg-indigo-500/25 font-medium"
+              className="px-2 py-0.5 rounded-md bg-brand-red-500/12 text-brand-red-600 dark:text-brand-red-300 hover:bg-brand-red-500/25 font-medium"
             >
               Open
             </button>
@@ -290,7 +291,7 @@ function LiveExecutionStepper({
   return (
     <div
       data-testid="live-execution-stepper"
-      className="rounded-2xl border border-indigo-500/25 bg-white/80 dark:bg-[#11131a]/90 backdrop-blur-md p-4 text-xs shadow-xl space-y-3.5 transition-all animate-in fade-in duration-300"
+      className="rounded-2xl border border-brand-red-500/25 bg-white/80 dark:bg-[#11131a]/90 backdrop-blur-md p-4 text-xs shadow-xl space-y-3.5 transition-all animate-in fade-in duration-300"
     >
       <div className="flex items-center justify-between gap-2 border-b border-zinc-200/60 dark:border-white/[.07] pb-2.5">
         <div className="flex items-center gap-2 font-semibold text-zinc-900 dark:text-zinc-100">
@@ -302,14 +303,14 @@ function LiveExecutionStepper({
           </span>
         </div>
         <div className="flex items-center gap-2">
-          <span className="px-2 py-0.5 rounded-full bg-indigo-500/10 text-indigo-500 dark:text-indigo-400 font-mono text-[11px] font-bold">
+          <span className="px-2 py-0.5 rounded-full bg-brand-red-500/10 text-brand-red-600 dark:text-brand-red-400 font-mono text-[11px] font-bold">
             {elapsed.toFixed(1)}s
           </span>
           <button
             type="button"
             onClick={onStop}
             aria-label={lang === 'ar' ? 'إيقاف التنفيذ' : 'Stop execution'}
-            className="px-2 py-0.5 rounded-lg border border-rose-500/30 text-rose-600 dark:text-rose-400 text-[10px] hover:bg-rose-500/10 transition"
+            className="px-2 py-0.5 rounded-lg border border-brand-red-500/30 text-brand-red-600 dark:text-brand-red-400 text-[10px] hover:bg-brand-red-500/10 transition"
           >
             {lang === 'ar' ? 'إيقاف' : 'Stop'}
           </button>
@@ -325,7 +326,7 @@ function LiveExecutionStepper({
               key={st.num}
               className={`rounded-xl p-2.5 transition border ${
                 isCurrent
-                  ? 'bg-indigo-500/10 border-indigo-500/40 text-indigo-600 dark:text-indigo-300 shadow-sm'
+                  ? 'bg-brand-red-500/10 border-brand-red-500/40 text-brand-red-600 dark:text-brand-red-300 shadow-sm'
                   : isDone
                   ? 'bg-emerald-500/[.07] border-emerald-500/25 text-emerald-700 dark:text-emerald-300'
                   : 'bg-zinc-50 dark:bg-white/[.02] border-zinc-200/50 dark:border-white/[.05] text-zinc-400 dark:text-zinc-500'
@@ -335,7 +336,7 @@ function LiveExecutionStepper({
                 {isDone ? (
                   <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
                 ) : isCurrent ? (
-                  <Loader2 className="w-3.5 h-3.5 text-indigo-500 animate-spin shrink-0" />
+                  <Loader2 className="w-3.5 h-3.5 text-brand-red-500 animate-spin shrink-0" />
                 ) : (
                   <span className="w-3.5 h-3.5 rounded-full border border-current grid place-items-center text-[9px] shrink-0">
                     {st.num}
@@ -349,7 +350,7 @@ function LiveExecutionStepper({
         })}
       </div>
       <div className="flex items-center gap-2 pt-1 text-[11px] text-zinc-500 dark:text-zinc-400">
-        <Loader2 className="w-3 h-3 text-indigo-500 animate-spin shrink-0" />
+        <Loader2 className="w-3 h-3 text-brand-red-500 animate-spin shrink-0" />
         <span className="truncate">
           {lang === 'ar'
             ? 'جاري فحص السياق وتطبيق درع الأمان وتشغيل الأدوات المعزولة...'
@@ -391,9 +392,23 @@ export default function AgentChatPanel({
   const [isListening, setIsListening] = useState(false);
   const [showRoutingModal, setShowRoutingModal] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const composerRef = useRef<HTMLTextAreaElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const stickToBottomRef = useRef(true);
+  const launcherFocusedRef = useRef(false);
+
+  // On the launcher the composer is the primary action, so it starts focused:
+  // desktop pointers only (never open a mobile keyboard unasked) and only once,
+  // so the page never steals focus back from the user.
+  useEffect(() => {
+    if (launcherFocusedRef.current || messages.length > 0) return;
+    launcherFocusedRef.current = true;
+    if (typeof window === 'undefined') return;
+    if (window.matchMedia?.('(pointer: fine)').matches && window.innerWidth >= 1024) {
+      composerRef.current?.focus({ preventScroll: true });
+    }
+  }, [messages.length]);
 
   // Only follow new output when the user is already near the bottom; reading
   // earlier messages must never be hijacked by streaming chunks.
@@ -530,7 +545,7 @@ export default function AgentChatPanel({
       }`}
     >
       {/* Calm global toolbar: task context stays available without dominating the launcher. */}
-      <header className={`h-14 px-3 md:px-5 flex items-center justify-between gap-3 shrink-0 ${launcher ? 'border-b border-transparent' : 'border-b border-zinc-200 dark:border-zinc-800/80 bg-white/80 dark:bg-[#101217]/80 backdrop-blur'}`}>
+      <header className={`h-14 px-3 md:px-5 flex items-center justify-between gap-3 shrink-0 ${launcher ? 'border-b border-transparent' : 'border-b border-zinc-200 dark:border-brand-silver-800 bg-white dark:bg-[#0f0f12]'}`}>
         <div className="flex items-center gap-2 overflow-hidden min-w-0">
           {onOpenMobileMenu && (
             <button
@@ -548,7 +563,7 @@ export default function AgentChatPanel({
             {!launcher && (
               <>
                 <span className="text-zinc-400">·</span>
-                <span className="text-indigo-500 dark:text-indigo-400 font-mono truncate max-w-[140px]">
+                <span className="text-brand-red-600 dark:text-brand-red-400 font-mono truncate max-w-[140px]">
                   {branchName}
                 </span>
               </>
@@ -559,7 +574,7 @@ export default function AgentChatPanel({
             data-testid="header-new-task"
             onClick={onNewSession}
             title={lang === 'ar' ? 'العودة إلى شاشة الترحيب وبدء مهمة جديدة' : 'Return home and start a new task'}
-            className="shrink-0 rounded-xl border border-rose-500/20 bg-rose-500/[.07] px-2.5 py-1.5 text-[11px] font-semibold text-rose-700 transition hover:bg-rose-500/15 dark:text-rose-200"
+            className="shrink-0 rounded-md border border-zinc-200 px-2.5 py-1.5 text-[11px] font-medium text-zinc-600 transition hover:border-brand-red-500/50 hover:text-zinc-950 dark:border-brand-silver-800 dark:text-zinc-300 dark:hover:border-brand-red-500/60 dark:hover:text-white"
           >
             {lang === 'ar' ? 'الرئيسية / مهمة جديدة' : 'Home / New task'}
           </button>
@@ -570,9 +585,9 @@ export default function AgentChatPanel({
             data-testid="model-routing-badge"
             onClick={() => setShowRoutingModal((prev) => !prev)}
             title={lang === 'ar' ? 'انقر لعرض تفاصيل التوجيه الذكي ومقاييس الوفر' : 'Click to view model routing & token savings details'}
-            className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-indigo-500/10 hover:bg-indigo-500/20 border border-indigo-500/30 text-indigo-500 dark:text-indigo-400 text-[11px] font-semibold transition shrink-0"
+            className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-zinc-100 hover:bg-zinc-200/70 border border-zinc-200 text-zinc-600 dark:bg-white/[.04] dark:hover:bg-white/[.07] dark:border-brand-silver-800 dark:text-zinc-300 text-[11px] font-medium transition shrink-0"
           >
-            <Zap className="w-3.5 h-3.5 text-indigo-500 dark:text-indigo-400" />
+            <Zap className="w-3.5 h-3.5 text-brand-red-500" />
             <span>
               {selectedModelId === 'claude-sonnet-5-5'
                 ? lang === 'ar' ? 'استدلال فائق' : 'Frontier Reasoning'
@@ -587,7 +602,7 @@ export default function AgentChatPanel({
           {/* Security Guard Badge */}
           <div
             title={lang === 'ar' ? 'بيئة تشغيل معزولة مع توثيق SHA-256' : 'Deterministic Isolated Sandbox'}
-            className="hidden md:inline-flex items-center gap-1.5 px-2 py-1 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-[11px] font-semibold shrink-0"
+            className="hidden md:inline-flex items-center gap-1.5 px-2 py-1 rounded-md bg-emerald-500/10 border border-emerald-600/20 text-emerald-700 dark:text-emerald-400 text-[11px] font-medium shrink-0"
           >
             <ShieldCheck className="w-3.5 h-3.5" />
             <span className="hidden xl:inline">{lang === 'ar' ? 'بيئة معزولة' : 'Isolated'}</span>
@@ -596,9 +611,9 @@ export default function AgentChatPanel({
 
         {/* Technical Details Popover */}
         {showRoutingModal && (
-          <div className="absolute top-16 start-4 sm:start-20 z-50 p-4 w-80 rounded-2xl bg-white dark:bg-[#12151C] border border-indigo-500/40 shadow-2xl text-zinc-900 dark:text-zinc-100 text-xs space-y-3 animate-in fade-in zoom-in-95">
+          <div className="absolute top-16 start-4 sm:start-20 z-50 p-4 w-80 rounded-2xl bg-white dark:bg-[#12151C] border border-brand-red-500/40 shadow-2xl text-zinc-900 dark:text-zinc-100 text-xs space-y-3 animate-in fade-in zoom-in-95">
             <div className="flex items-center justify-between border-b border-zinc-200 dark:border-[#1E232F] pb-2">
-              <span className="font-bold flex items-center gap-1.5 text-indigo-600 dark:text-indigo-400">
+              <span className="font-bold flex items-center gap-1.5 text-brand-red-600 dark:text-brand-red-400">
                 <Zap className="w-4 h-4" />
                 <span>{lang === 'ar' ? 'سياسة التوجيه والقياس الفعلي' : 'Model Routing & Telemetry'}</span>
               </span>
@@ -629,7 +644,7 @@ export default function AgentChatPanel({
               </div>
               <div className="flex justify-between">
                 <span className="text-zinc-500 dark:text-zinc-400">{lang === 'ar' ? 'صدق السجل:' : 'Invoked Model Match:'}</span>
-                <span className="text-indigo-600 dark:text-indigo-300 font-semibold">
+                <span className="text-brand-red-600 dark:text-brand-red-300 font-semibold">
                   {lang === 'ar' ? 'يطابق النموذج المستدعى فعلاً' : 'Matches actual provider call'}
                 </span>
               </div>
@@ -647,7 +662,7 @@ export default function AgentChatPanel({
               type="button"
               onClick={onOpenCommandPalette}
               aria-label={lang === 'ar' ? 'فتح الأوامر السريعة' : 'Open quick commands'}
-              className="hidden sm:inline-flex items-center gap-2 rounded-xl border border-zinc-200 bg-white/70 px-3 py-1.5 text-[11px] text-zinc-500 shadow-sm hover:text-zinc-900 dark:border-white/10 dark:bg-white/[.035] dark:text-zinc-400 dark:hover:text-white"
+              className="hidden sm:inline-flex items-center gap-2 rounded-md border border-zinc-200 bg-transparent px-3 py-1.5 text-[11px] text-zinc-500 transition hover:border-zinc-300 hover:text-zinc-900 dark:border-brand-silver-800 dark:text-zinc-400 dark:hover:border-brand-silver-700 dark:hover:text-white"
             >
               <Command className="h-3.5 w-3.5" />
               <span>{lang === 'ar' ? 'أوامر سريعة' : 'Quick commands'}</span>
@@ -660,10 +675,10 @@ export default function AgentChatPanel({
             onClick={onToggleWorkspace}
             aria-label={lang === 'ar' ? 'إظهار الملفات والمعاينة والأدوات المتقدمة' : 'Show files, preview, and advanced tools'}
             title={lang === 'ar' ? 'إظهار الملفات والمعاينة والأدوات المتقدمة' : 'Show files, preview, and advanced tools'}
-            className={`flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-semibold border transition ${
+            className={`flex items-center gap-2 px-3 py-1.5 rounded-md text-xs font-medium border transition ${
               workspaceOpen
-                ? 'bg-indigo-500/15 border-indigo-500/40 text-indigo-600 dark:text-indigo-300'
-                : 'border-zinc-200 bg-white/70 text-zinc-600 hover:text-zinc-950 dark:border-white/10 dark:bg-white/[.035] dark:text-zinc-300 dark:hover:text-white'
+                ? 'border-brand-red-500/50 text-brand-red-600 dark:text-brand-red-400'
+                : 'border-zinc-200 text-zinc-600 hover:border-zinc-300 hover:text-zinc-950 dark:border-brand-silver-800 dark:text-zinc-300 dark:hover:border-brand-silver-700 dark:hover:text-white'
             }`}
           >
             {workspaceOpen ? <PanelRightClose className="w-4 h-4" /> : <PanelRightOpen className="w-4 h-4" />}
@@ -683,52 +698,81 @@ export default function AgentChatPanel({
         className={`flex-1 overflow-y-auto overscroll-contain ${launcher ? 'px-4 md:px-8' : 'px-4 md:px-8 py-6'}`}
       >
         {launcher ? (
-          <div data-testid="launcher-home" className="relative z-10 mx-auto flex min-h-full w-full max-w-5xl flex-col items-center justify-center py-8 text-center md:py-10">
-            <div className="launcher-mark mb-5 grid h-12 w-12 place-items-center rounded-2xl border border-rose-500/20 bg-rose-500/10 text-rose-500 shadow-[0_14px_45px_-18px_rgba(244,63,94,.7)]">
-              <Sparkles className="h-5 w-5" aria-hidden="true" />
+          <div
+            data-testid="launcher-home"
+            className="relative z-10 mx-auto flex min-h-full w-full max-w-5xl flex-col items-center justify-start pb-2 pt-1 sm:justify-center sm:py-4"
+          >
+            {/* Hero lockup. The mark is the anchor; the rule below it is the
+                orbit fragment taken from the mark itself, not a divider. */}
+            <div className="brand-rise brand-rise-1 flex w-full justify-center">
+              <div className="brand-plate w-[13.5rem] p-1 sm:w-[17rem] md:w-[20.5rem] lg:w-[22rem]">
+                <div className="brand-plate-inner aspect-[3/2]">
+                  <Image
+                    src="/celasay-logo.webp"
+                    alt="Celasay — شعار العلامة"
+                    width={600}
+                    height={400}
+                    priority
+                    sizes="(max-width: 640px) 232px, (max-width: 768px) 272px, 352px"
+                    className="h-full w-full object-contain"
+                  />
+                </div>
+              </div>
             </div>
-            <h1 className="celasay-heading max-w-3xl text-balance text-3xl font-semibold tracking-[-0.035em] text-zinc-950 dark:text-white md:text-5xl md:leading-[1.12]">
-              {t.heroTitle}
-            </h1>
-            <p className="mt-4 max-w-2xl text-pretty text-sm leading-7 text-zinc-600 dark:text-zinc-400 md:text-[15px]">
-              {t.heroSubtitle}
-            </p>
 
-            <div className="mt-8 grid w-full grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              {t.starterChips.map((chip, idx) => {
-                const Icon = quickActionIcons[idx] ?? Sparkles;
-                return (
-                  <button
-                    key={chip.label}
-                    type="button"
-                    data-testid="quick-action-card"
-                    onClick={() => {
-                      if (idx === 0 && onSelectNav) {
-                        onSelectNav('research');
-                      } else {
-                        onSendPrompt(chip.prompt);
-                      }
-                    }}
-                    className="launcher-action-card glass-card group min-h-32 rounded-2xl p-4 text-start shadow-[0_14px_40px_-30px_rgba(24,24,27,.45)] backdrop-blur transition hover:-translate-y-1 hover:border-indigo-400/40 hover:shadow-[0_18px_46px_-28px_rgba(99,102,241,.35)] dark:border-white/[.09] dark:bg-white/[.035]"
-                  >
-                    <span className="mb-4 grid h-9 w-9 place-items-center rounded-xl border border-zinc-200 bg-zinc-50 text-zinc-600 transition group-hover:border-indigo-400/25 group-hover:bg-indigo-500/10 group-hover:text-indigo-500 dark:border-white/10 dark:bg-white/[.04] dark:text-zinc-300">
-                      <Icon className="h-4 w-4" aria-hidden="true" />
-                    </span>
-                    <span className="block text-sm font-semibold text-zinc-900 dark:text-zinc-100">
-                      {chip.label}
-                    </span>
-                    <span className="mt-1.5 block text-[11px] leading-5 text-zinc-500 dark:text-zinc-400">
-                      {idx === 0
-                        ? (lang === 'ar' ? 'مقارنة وتحليل مصفوفة شاملة لـ 5 شركات بضغطة واحدة' : 'Compare 5 entities into a unified matrix with 1 click')
-                        : idx === 1
-                        ? (lang === 'ar' ? 'فحص جودة وأمان وهيكلية المشروع وتحديد الأولويات' : 'Inspect architecture, security, and next steps')
-                        : idx === 2
-                        ? (lang === 'ar' ? 'بناء واجهة تفاعلية كاملة مع تشغيل المعاينة الحية' : 'Build interactive UI and boot live preview')
-                        : (lang === 'ar' ? 'جدولة مهام ذكية وتنسيق مهارات الموصلات' : 'Schedule tasks and connect skills')}
-                    </span>
-                  </button>
-                );
-              })}
+            {/* Orbit rail: the mark's own ellipse, straightened into a rule. The
+                red segment drifts along it once every 40s — a hint of the orbit,
+                never a spinner. Stops under reduced motion (CSS guard). */}
+            <div className="brand-rise brand-rise-2 mt-5 flex w-full max-w-[58rem] items-center gap-3">
+              <span className="brand-spark text-[7px] text-brand-red-500" aria-hidden="true" />
+              <span className="brand-orbit-rule brand-orbit-rule--live flex-1" aria-hidden="true" />
+              <span className="brand-spark text-[7px] text-brand-red-500" aria-hidden="true" />
+            </div>
+
+            <div className="brand-rise brand-rise-3 mt-5 w-full text-center">
+              <p className="flex flex-wrap items-center justify-center gap-y-1 text-[11px] font-medium text-brand-silver-500">
+                <span className="font-mono uppercase tracking-[0.2em]">Celasay</span>
+                {[
+                  lang === 'ar' ? 'وكيل منفّذ' : 'Executing agent',
+                  lang === 'ar' ? 'معاينة حيّة' : 'Live preview',
+                  lang === 'ar' ? 'سحابة خاصة' : 'Private cloud',
+                ].map((item) => (
+                  <span key={item} className="inline-flex items-center">
+                    <span className="brand-spark mx-2.5 text-[6px] text-brand-red-500" aria-hidden="true" />
+                    <span>{item}</span>
+                  </span>
+                ))}
+                <span className="hidden items-center sm:inline-flex">
+                  <span className="brand-spark mx-2.5 text-[6px] text-brand-red-500" aria-hidden="true" />
+                  <span>{lang === 'ar' ? 'خمسة تطبيقات' : 'Five apps'}</span>
+                </span>
+              </p>
+              <h1 className="mx-auto mt-3 max-w-3xl text-balance font-display text-[1.5rem] font-semibold leading-[1.4] tracking-[-0.015em] text-zinc-950 dark:text-white sm:text-[1.85rem] md:text-[2.15rem] md:leading-[1.3]">
+                {t.heroTitle}
+              </h1>
+              <p className="mx-auto mt-4 max-w-2xl text-pretty text-[13.5px] leading-7 text-zinc-600 dark:text-zinc-400 md:text-[14.5px]">
+                {t.heroSubtitle}
+              </p>
+            </div>
+
+            {/* Closing line: what this workspace actually runs — the loop, the
+                isolation, the apps — separated by the star from the mark. */}
+            <div
+              data-testid="hero-facts"
+              className="brand-rise brand-rise-4 mt-5 hidden w-full flex-col items-center sm:flex"
+            >
+              <ul className="flex flex-wrap items-center justify-center gap-y-1.5 text-[11px] text-zinc-500 dark:text-brand-silver-500">
+                {[
+                  lang === 'ar' ? 'خطة ← تنفيذ ← تحقّق' : 'Plan → execute → verify',
+                  lang === 'ar' ? 'تنفيذ معزول' : 'Isolated runtime',
+                  lang === 'ar' ? 'أدوات قراءة فقط' : 'Read-only tools',
+                ].map((item) => (
+                  <li key={item} className="inline-flex items-center">
+                    <span className="brand-spark mx-3 text-[5px] text-brand-silver-700" aria-hidden="true" />
+                    <span>{item}</span>
+                  </li>
+                ))}
+              </ul>
             </div>
           </div>
         ) : (
@@ -737,7 +781,7 @@ export default function AgentChatPanel({
               if (msg.role === 'user') {
                 return (
                   <div key={msg.id} className="flex justify-end">
-                    <div className="max-w-[85%] rounded-2xl px-4 py-3 bg-indigo-600 text-white shadow-sm">
+                    <div className="max-w-[85%] rounded-2xl px-4 py-3 bg-brand-red-500 text-white shadow-sm">
                       <p className="text-sm leading-relaxed whitespace-pre-wrap">{msg.content}</p>
                       {msg.attachments && msg.attachments.length > 0 && (
                         <div className="mt-2 flex flex-wrap gap-1.5">
@@ -769,7 +813,7 @@ export default function AgentChatPanel({
                   {/* Assistant Header */}
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
-                      <div className="w-6 h-6 rounded-lg bg-indigo-500/15 text-indigo-500 flex items-center justify-center">
+                      <div className="w-6 h-6 rounded-lg bg-brand-red-500/12 text-brand-red-500 flex items-center justify-center">
                         <Bot className="w-3.5 h-3.5" />
                       </div>
                       <span className="text-xs font-bold text-zinc-900 dark:text-zinc-100">
@@ -837,7 +881,7 @@ export default function AgentChatPanel({
 
                   {/* Expandable Reasoning */}
                   {msg.thinking && showThinking && (
-                    <div className="px-3.5 py-2.5 rounded-xl bg-zinc-100/80 dark:bg-zinc-900/90 border-s-2 border-indigo-500 text-xs text-zinc-600 dark:text-zinc-400 leading-relaxed">
+                    <div className="px-3.5 py-2.5 rounded-xl bg-zinc-100/80 dark:bg-zinc-900/90 border-s-2 border-brand-red-500 text-xs text-zinc-600 dark:text-zinc-400 leading-relaxed">
                       {msg.thinking}
                     </div>
                   )}
@@ -899,7 +943,7 @@ export default function AgentChatPanel({
                             }`}
                           >
                             <div className="flex items-center justify-between">
-                              <span className="text-xs font-bold text-indigo-500">
+                              <span className="text-xs font-bold text-brand-red-500">
                                 {msg.battleVote
                                   ? `${cand.slot}: ${cand.modelName}`
                                   : `Anonymous Agent ${cand.slot}`}
@@ -919,7 +963,7 @@ export default function AgentChatPanel({
                         <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
                           <button
                             onClick={() => onVoteBattle(msg.id, 'A')}
-                            className="px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold transition"
+                            className="px-3.5 py-1.5 rounded-xl bg-brand-red-500 hover:bg-brand-red-400 text-white text-xs font-semibold transition"
                           >
                             {lang === 'ar' ? '👈 الوكيل A أفضل' : '👈 Agent A is better'}
                           </button>
@@ -931,7 +975,7 @@ export default function AgentChatPanel({
                           </button>
                           <button
                             onClick={() => onVoteBattle(msg.id, 'B')}
-                            className="px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold transition"
+                            className="px-3.5 py-1.5 rounded-xl bg-brand-red-500 hover:bg-brand-red-400 text-white text-xs font-semibold transition"
                           >
                             {lang === 'ar' ? 'الوكيل B أفضل 👉' : 'Agent B is better 👉'}
                           </button>
@@ -954,7 +998,7 @@ export default function AgentChatPanel({
                           key={idx}
                           disabled={isRunning}
                           onClick={() => onSendPrompt(sug)}
-                          className="text-xs px-3 py-1.5 rounded-full bg-zinc-100 dark:bg-zinc-800/80 hover:bg-indigo-500/15 hover:text-indigo-500 dark:hover:text-indigo-300 transition"
+                          className="text-xs px-3 py-1.5 rounded-full bg-zinc-100 dark:bg-zinc-800/80 hover:bg-brand-red-500/15 hover:text-brand-red-500 dark:hover:text-brand-red-300 transition"
                         >
                           + {sug}
                         </button>
@@ -975,23 +1019,38 @@ export default function AgentChatPanel({
       </div>
 
       {/* Unified prompt dock: one calm entry point for files, apps, voice, mode, and send. */}
-      <div className={`relative z-20 shrink-0 px-3 md:px-6 ${launcher ? 'pb-4 md:pb-7' : 'border-t border-zinc-200 bg-white/90 py-3 backdrop-blur dark:border-zinc-800/80 dark:bg-[#101217]/90'}`}>
+      <div className={`relative z-20 shrink-0 px-3 md:px-6 ${launcher ? 'pb-3 md:pb-5' : 'border-t border-zinc-200 bg-white py-3 dark:border-brand-silver-800 dark:bg-[#0f0f12]'}`}>
         <form
           data-testid="prompt-dock"
           onSubmit={handleSubmit}
-          className={`prompt-dock mx-auto w-full max-w-4xl overflow-hidden border bg-white/90 shadow-[0_24px_80px_-36px_rgba(24,24,27,.55)] backdrop-blur-xl transition focus-within:border-rose-400/50 dark:bg-[#111318]/92 ${launcher ? 'rounded-[26px] border-zinc-200/90 dark:border-white/[.12]' : 'rounded-2xl border-zinc-300 dark:border-zinc-700/90'}`}
+          className="prompt-dock mx-auto w-full max-w-4xl overflow-hidden"
         >
-          <div className="flex items-center justify-between gap-3 border-b border-zinc-200/70 px-3 py-2 dark:border-white/[.07]">
-            <div className="flex min-w-0 items-center gap-2 text-[11px] text-zinc-500 dark:text-zinc-400">
-              <FolderKanban className="h-3.5 w-3.5 shrink-0 text-rose-500" aria-hidden="true" />
-              <span className="hidden sm:inline">{lang === 'ar' ? 'المشروع' : 'Project'}</span>
-              <span className="max-w-[12rem] truncate font-medium text-zinc-700 dark:text-zinc-200">{repoName}</span>
+          {launcher && (
+            <div className="flex items-center justify-between gap-3 border-b border-zinc-200 px-3.5 py-2 dark:border-brand-silver-800">
+              <span className="inline-flex min-w-0 items-center gap-1.5 text-[10px] font-medium text-brand-silver-500">
+                <span className="brand-spark text-[6px] text-brand-red-500" aria-hidden="true" />
+                <span className={lang === 'ar' ? '' : 'font-mono uppercase tracking-[0.14em]'}>
+                  {lang === 'ar' ? 'مهمتك' : 'Your task'}
+                </span>
+              </span>
+              <span className="inline-flex shrink-0 items-center gap-1.5 text-[10px] font-medium text-zinc-500 dark:text-brand-silver-500">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-600 dark:bg-emerald-500" />
+                {lang === 'ar' ? 'خاصة بحسابك' : 'Private to your account'}
+              </span>
             </div>
-            <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-emerald-500/10 px-2.5 py-1 text-[10px] font-semibold text-emerald-700 dark:text-emerald-400">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-              {lang === 'ar' ? 'سحابة خاصة' : 'Private cloud'}
-            </span>
-          </div>
+          )}
+          {!launcher && (
+            <div className="flex items-center justify-between gap-3 border-b border-zinc-200 px-3.5 py-2 dark:border-brand-silver-800">
+              <span className="inline-flex min-w-0 items-center gap-1.5 text-[11px] text-zinc-500 dark:text-zinc-400">
+                <FolderKanban className="h-3.5 w-3.5 shrink-0 text-brand-red-500" aria-hidden="true" />
+                <span className="max-w-[12rem] truncate font-medium text-zinc-700 dark:text-zinc-200">{repoName}</span>
+              </span>
+              <span className="inline-flex shrink-0 items-center gap-1.5 text-[10px] font-medium text-emerald-700 dark:text-emerald-400">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-600 dark:bg-emerald-500" />
+                {lang === 'ar' ? 'سحابة خاصة' : 'Private cloud'}
+              </span>
+            </div>
+          )}
 
           {attachError && (
             <p role="alert" className="px-4 pt-2.5 text-[11px] text-amber-600 dark:text-amber-400">
@@ -1001,7 +1060,7 @@ export default function AgentChatPanel({
           {pendingFiles.length > 0 && (
             <div className="flex flex-wrap gap-1.5 px-4 pt-2.5">
               {pendingFiles.map((file, idx) => (
-                <span key={file.name} className="inline-flex items-center gap-1.5 rounded-lg bg-rose-500/10 px-2.5 py-1 font-mono text-xs text-rose-700 dark:text-rose-300">
+                <span key={file.name} className="inline-flex items-center gap-1.5 rounded bg-brand-red-500/10 px-2.5 py-1 font-mono text-xs text-brand-red-700 dark:text-brand-red-300">
                   {file.name}
                   <button
                     type="button"
@@ -1017,7 +1076,8 @@ export default function AgentChatPanel({
           )}
 
           <textarea
-            rows={launcher ? 2 : 2}
+            ref={composerRef}
+            rows={launcher ? 1 : 2}
             value={input}
             onChange={(event) => setInput(event.target.value)}
             onKeyDown={(event) => {
@@ -1028,7 +1088,7 @@ export default function AgentChatPanel({
             }}
             aria-label={lang === 'ar' ? 'صف المهمة التي تريد إنجازها' : 'Describe the task you want completed'}
             placeholder={t.composerPlaceholder}
-            className={`w-full resize-none bg-transparent px-4 pb-2 pt-3.5 text-zinc-900 placeholder:text-zinc-400 focus:outline-none dark:text-zinc-100 dark:placeholder:text-zinc-600 ${launcher ? 'text-[15px] leading-7 md:px-5 md:pt-4' : 'text-sm'}`}
+            className={`w-full resize-none bg-transparent px-4 pb-2 pt-3.5 text-zinc-900 placeholder:text-zinc-400 focus:outline-none dark:text-zinc-100 dark:placeholder:text-zinc-600 ${launcher ? 'text-[15px] leading-7 md:px-4 md:pt-4' : 'text-sm'}`}
           />
 
           <div className="flex flex-wrap items-center justify-between gap-2 px-3 pb-3">
@@ -1045,7 +1105,7 @@ export default function AgentChatPanel({
                 onClick={() => fileInputRef.current?.click()}
                 aria-label={lang === 'ar' ? 'إرفاق ملفات' : 'Attach files'}
                 title={lang === 'ar' ? 'إرفاق ملفات نصية للمهمة' : 'Attach text files to this task'}
-                className="grid h-8 w-8 place-items-center rounded-xl border border-zinc-200 text-zinc-500 hover:border-rose-400/30 hover:bg-rose-500/10 hover:text-rose-500 dark:border-white/10 dark:text-zinc-400"
+                className="grid h-8 w-8 place-items-center rounded-md border border-zinc-200 text-zinc-500 transition hover:border-zinc-300 hover:text-brand-red-500 dark:border-brand-silver-800 dark:text-zinc-400 dark:hover:border-brand-silver-700"
               >
                 <Plus className="h-4 w-4" />
               </button>
@@ -1058,7 +1118,7 @@ export default function AgentChatPanel({
                     onClick={onOpenConnectors}
                     aria-label={`${connector.name} — ${lang === 'ar' ? 'فتح مركز الربط' : 'open connection center'}`}
                     title={`${connector.name} · ${connector.connected ? (lang === 'ar' ? 'متصل' : 'connected') : (lang === 'ar' ? 'إعداد الربط' : 'set up connection')}`}
-                    className="relative inline-flex h-8 items-center gap-1 rounded-xl border border-zinc-200 px-2 text-[10px] font-semibold text-zinc-600 hover:border-rose-400/30 hover:bg-rose-500/10 hover:text-rose-600 dark:border-white/10 dark:text-zinc-300"
+                    className="relative inline-flex h-8 items-center gap-1 rounded-md border border-zinc-200 px-2 text-[10px] font-medium text-zinc-600 transition hover:border-zinc-300 hover:text-zinc-900 dark:border-brand-silver-800 dark:text-zinc-300 dark:hover:border-brand-silver-700 dark:hover:text-white"
                   >
                     {connectorLabels[connector.slug] || connector.name}
                     {connector.connected && (
@@ -1077,7 +1137,7 @@ export default function AgentChatPanel({
                 aria-pressed={isListening}
                 aria-label={lang === 'ar' ? 'إدخال صوتي' : 'Voice input'}
                 title={lang === 'ar' ? 'تحدث لكتابة طلبك' : 'Speak to write your request'}
-                className={`grid h-8 w-8 place-items-center rounded-xl border transition ${isListening ? 'border-rose-400/50 bg-rose-500/15 text-rose-500' : 'border-zinc-200 text-zinc-500 hover:border-rose-400/30 hover:bg-rose-500/10 hover:text-rose-500 dark:border-white/10 dark:text-zinc-400'}`}
+                className={`grid h-8 w-8 place-items-center rounded-md border transition ${isListening ? 'border-brand-red-500/60 text-brand-red-500' : 'border-zinc-200 text-zinc-500 hover:border-zinc-300 hover:text-brand-red-500 dark:border-brand-silver-800 dark:text-zinc-400 dark:hover:border-brand-silver-700'}`}
               >
                 {isListening ? <MicOff className="h-3.5 w-3.5" /> : <Mic className="h-3.5 w-3.5" />}
               </button>
@@ -1090,7 +1150,7 @@ export default function AgentChatPanel({
                 onChange={(event) => onChangeMode(event.target.value as AgentMode)}
                 aria-label={lang === 'ar' ? 'اختيار أسلوب العمل' : 'Choose working mode'}
                 title={modeHelp[mode][lang]}
-                className="max-w-[9.5rem] rounded-xl border border-zinc-200 bg-zinc-50 px-2.5 py-1.5 text-[11px] font-semibold text-zinc-700 outline-none hover:border-rose-400/30 dark:border-white/10 dark:bg-white/[.045] dark:text-zinc-200 sm:max-w-none"
+                className="max-w-[9.5rem] rounded-md border border-zinc-200 bg-transparent px-2.5 py-1.5 text-[11px] font-medium text-zinc-700 outline-none transition hover:border-zinc-300 focus:border-brand-red-500/60 dark:border-brand-silver-800 dark:bg-white/[.03] dark:text-zinc-200 dark:hover:border-brand-silver-700 sm:max-w-none"
               >
                 <option value="agent">{lang === 'ar' ? 'وكيل منفّذ' : 'Executing agent'}</option>
                 <option value="direct">{lang === 'ar' ? 'إجابة سريعة' : 'Quick answer'}</option>
@@ -1104,7 +1164,7 @@ export default function AgentChatPanel({
                   onChange={(event) => onChangeModel(event.target.value)}
                   aria-label={lang === 'ar' ? 'اختيار المحرك' : 'Choose model'}
                   title={lang === 'ar' ? 'اتركه على تلقائي لتختار Celasay المحرك الأنسب' : 'Leave on Auto so Celasay can choose the best engine'}
-                  className="hidden max-w-[9rem] rounded-xl border border-zinc-200 bg-zinc-50 px-2.5 py-1.5 text-[11px] font-medium text-zinc-600 outline-none dark:border-white/10 dark:bg-white/[.045] dark:text-zinc-300 md:block"
+                  className="hidden max-w-[9rem] rounded-md border border-zinc-200 bg-transparent px-2.5 py-1.5 text-[11px] font-medium text-zinc-600 outline-none dark:border-brand-silver-800 dark:bg-white/[.03] dark:text-zinc-300 md:block"
                 >
                   {SELECTABLE_MODELS.map((model) => (
                     <option key={model.id} value={model.id}>{model.name}</option>
@@ -1123,7 +1183,7 @@ export default function AgentChatPanel({
                   type="button"
                   onClick={onStop}
                   aria-label={lang === 'ar' ? 'إيقاف التوليد' : 'Stop generation'}
-                  className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-red-600 px-3 text-xs font-semibold text-white shadow-sm hover:bg-red-500"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-md bg-zinc-800 px-3 text-xs font-medium text-white hover:bg-zinc-700 dark:bg-zinc-200 dark:text-zinc-900 dark:hover:bg-white"
                 >
                   <Square className="h-3.5 w-3.5 fill-current" />
                   <span className="hidden sm:inline">{lang === 'ar' ? 'إيقاف' : 'Stop'}</span>
@@ -1133,18 +1193,70 @@ export default function AgentChatPanel({
                   type="submit"
                   disabled={!input.trim()}
                   aria-label={lang === 'ar' ? 'إرسال المهمة' : 'Send task'}
-                  className="celasay-send-button grid h-9 w-9 place-items-center rounded-xl bg-rose-600 text-white shadow-[0_8px_22px_-8px_rgba(225,29,72,.8)] transition hover:bg-rose-500 disabled:cursor-not-allowed disabled:opacity-35"
+                  className={`celasay-send-button inline-flex items-center justify-center gap-1.5 text-white disabled:cursor-not-allowed ${
+                    launcher
+                      ? 'h-9 rounded-md px-3.5 text-xs font-semibold'
+                      : 'h-9 w-9'
+                  }`}
                 >
-                  <Send className="h-4 w-4 rtl:-scale-x-100" />
+                  <Send className="h-4 w-4 rtl:-scale-x-100" aria-hidden="true" />
+                  {launcher && (
+                    <span className="hidden sm:inline">{lang === 'ar' ? 'إرسال' : 'Send'}</span>
+                  )}
                 </button>
               )}
             </div>
           </div>
         </form>
         {launcher && (
-          <p className="mt-2.5 text-center text-[10px] text-zinc-400 dark:text-zinc-600">
-            {lang === 'ar' ? 'لن تنفّذ Celasay إجراءً خارجياً حساساً دون موافقتك.' : 'Celasay will not perform a sensitive external action without your approval.'}
-          </p>
+          <div className="mx-auto mt-3 w-full max-w-4xl">
+            <div className="mb-1.5 flex items-center justify-between gap-3">
+              <h2 className="flex items-center gap-1.5 text-[11px] font-semibold text-zinc-600 dark:text-zinc-400">
+                <span className="brand-spark text-[6px] text-brand-red-500" aria-hidden="true" />
+                {lang === 'ar' ? 'أو ابدأ من نتيجة جاهزة' : 'Or start from a finished outcome'}
+              </h2>
+              <span className="hidden font-mono text-[10px] tracking-[0.14em] text-brand-silver-600 sm:inline" aria-hidden="true">
+                04 / PATHS
+              </span>
+            </div>
+            <div className="grid w-full grid-cols-2 gap-2 lg:grid-cols-4">
+              {t.starterChips.map((chip, idx) => {
+                const Icon = quickActionIcons[idx] ?? Sparkles;
+                return (
+                  <button
+                    key={chip.label}
+                    type="button"
+                    data-testid="quick-action-card"
+                    onClick={() => {
+                      if (idx === 0 && onSelectNav) {
+                        onSelectNav('research');
+                      } else {
+                        onSendPrompt(chip.prompt);
+                      }
+                    }}
+                    className="launcher-action-card group flex flex-col gap-1 p-2.5 text-start"
+                    title={chip.prompt}
+                  >
+                    <span className="flex items-center justify-between">
+                      <span className="grid h-6 w-6 place-items-center rounded border border-zinc-200 text-zinc-500 transition group-hover:border-brand-red-500/45 group-hover:text-brand-red-500 dark:border-brand-silver-800 dark:text-brand-silver-400">
+                        <Icon className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                      </span>
+                      <span className="font-mono text-[9px] text-brand-silver-600" aria-hidden="true">
+                        {String(idx + 1).padStart(2, '0')}
+                      </span>
+                    </span>
+                    <span className="block text-[11.5px] font-semibold leading-5 text-zinc-900 dark:text-zinc-100">
+                      {chip.label}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+            <p className="mt-2 flex items-center justify-center gap-1.5 text-center text-[10px] text-zinc-500 dark:text-brand-silver-600">
+              <ShieldCheck className="h-3 w-3 shrink-0 text-zinc-400 dark:text-brand-silver-600" aria-hidden="true" />
+              {lang === 'ar' ? 'لن تنفّذ Celasay إجراءً خارجياً حساساً دون موافقتك.' : 'Celasay will not perform a sensitive external action without your approval.'}
+            </p>
+          </div>
         )}
       </div>
     </section>

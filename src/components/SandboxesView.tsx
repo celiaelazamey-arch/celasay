@@ -92,10 +92,10 @@ export default function SandboxesView({ lang, onBackToChat }: SandboxesViewProps
           <div className="p-5 rounded-2xl bg-[#12151C] border border-[#1E232F]">
             <div className="flex items-center justify-between text-zinc-400 mb-2">
               <span className="text-xs font-medium">{lang === 'ar' ? 'استهلاك الذاكرة النشطة' : 'Active Memory'}</span>
-              <Cpu className="w-4 h-4 text-indigo-400" />
+              <Cpu className="w-4 h-4 text-brand-red-400" />
             </div>
             <div className="text-xl font-bold text-white">128-dim Cosine</div>
-            <span className="text-[11px] text-indigo-400 font-mono mt-1 block">
+            <span className="text-[11px] text-brand-red-400 font-mono mt-1 block">
               {lang === 'ar' ? 'دقة 100% وحسم التعارضات' : '100% Conflict Resolution'}
             </span>
           </div>
@@ -103,10 +103,10 @@ export default function SandboxesView({ lang, onBackToChat }: SandboxesViewProps
           <div className="p-5 rounded-2xl bg-[#12151C] border border-[#1E232F]">
             <div className="flex items-center justify-between text-zinc-400 mb-2">
               <span className="text-xs font-medium">{lang === 'ar' ? 'توجيه النماذج التكيفي' : 'Adaptive Model Routing'}</span>
-              <Activity className="w-4 h-4 text-rose-500" />
+              <Activity className="w-4 h-4 text-brand-red-500" />
             </div>
             <div className="text-xl font-bold text-white">3-Tier Verified</div>
-            <span className="text-[11px] text-rose-400 font-mono mt-1 block">
+            <span className="text-[11px] text-brand-red-400 font-mono mt-1 block">
               {lang === 'ar' ? 'مطابق للنموذج المستدعى فعلاً' : 'Bound to actual invoked model'}
             </span>
           </div>

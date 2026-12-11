@@ -82,7 +82,9 @@ describe('الشارة في الواجهة', () => {
     );
     const badge = screen.getByTestId('guard-stale-changed');
     expect(badge.textContent).toContain('1 كتابة على حالة قديمة');
-    expect(badge.className).toContain('rose');
+    // "changed" is danger: it must carry the brand red (the previous hue name
+    // was the template's rose; the guard checks the semantic, not the swatch).
+    expect(badge.className).toMatch(/brand-red|rose/);
   });
 
   it('「لم يُعلن」 يظهر بلون التحفّظ لا بلون الخطر', () => {
