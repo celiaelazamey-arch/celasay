@@ -66,6 +66,12 @@ import {
   type EmpiricalRoutingLedgerSnapshot,
 } from '@/lib/adaptiveRouter';
 import {
+  classifyLocalTask,
+  extractArithmeticExpression,
+  runLocalAlgorithmicTurn,
+  type SanitizedLearningOutcome,
+} from '@/lib/localLearningLoop';
+import {
   buildShadowProof,
   sha256Hex,
   type ActiveMemoryEvidence,
@@ -175,6 +181,8 @@ export interface AgentTurnResult {
    * والمراجعة وقرار الدليل. لا يضم RUNNING ولا يمنح أي صلاحية تنفيذ.
    */
   taskLifecycle?: TaskLifecycleReport;
+  /** إيصال منقّح لحلقة التعلم المحلية الخوارزمية (بلا API وبلا نصوص خام). */
+  localLearningReceipt?: SanitizedLearningOutcome;
 }
 
 export type AgentIntent =
@@ -2353,7 +2361,8 @@ export function runBuiltinAgent(
   lang: Language,
   mode: AgentMode,
   selectedModelId: string,
-  enabledConnectors: string[]
+  enabledConnectors: string[],
+  currentFiles: WorkspaceFile[] = []
 ): AgentTurnResult {
   const modelObj =
     SELECTABLE_MODELS.find((m) => m.id === selectedModelId) || SELECTABLE_MODELS[0];
@@ -2388,6 +2397,49 @@ export function runBuiltinAgent(
           ? ['أضف مفتاح مزوّد لنماذج حقيقية', 'حوّل الشروط إلى مهام']
           : ['Add a provider key for live models', 'Turn conditions into tasks'],
     };
+  }
+
+  // Phase 7 — المسار الخوارزمي المحلي الحتمي (`0 API`) للمهام الحسابية والبحث داخل المشروع
+  if (mode === 'agent' || mode === 'direct') {
+    const localClassification = classifyLocalTask(prompt);
+    const shouldSolveLocally =
+      extractArithmeticExpression(prompt) !== null ||
+      (localClassification.taskKind === 'workspace-search' && currentFiles.length > 0);
+    if (shouldSolveLocally) {
+      const localTurn = runLocalAlgorithmicTurn(prompt, currentFiles, { lang });
+      if (localTurn.status === 'solved-verified') {
+        return {
+          thinking:
+            lang === 'ar'
+              ? `تنفيذ خوارزمي محلي حتمي (\`${localTurn.solverUsed}\`) بلا أي اتصال خارجي (\`0 API\`).`
+              : `Executed deterministic local solver (\`${localTurn.solverUsed}\`) with zero external API calls.`,
+          thinkingDurationMs: localTurn.durationMs,
+          modelLabel: `Local Deterministic (${localTurn.solverUsed})`,
+          simulated: false,
+          toolCalls: [
+            {
+              id: uid('local'),
+              tool: 'cell_tool',
+              title: `${localTurn.solverUsed} · verified`,
+              status: 'completed',
+              durationMs: localTurn.durationMs,
+              input: JSON.stringify({ kind: localTurn.taskKind }),
+              output: localTurn.verificationNotes.join(', '),
+            },
+          ],
+          updatedFiles: [],
+          terminalOutput: [
+            `$ local-loop · kind:${localTurn.taskKind} · solver:${localTurn.solverUsed} · verified:${localTurn.verificationPassed} · cpuSteps:${localTurn.resources.cpuSteps} · memBytes:${localTurn.resources.memoryBytes} · apiCalls:0 · inlineWeightMutation:false`,
+          ],
+          content: localTurn.answer,
+          localLearningReceipt: localTurn.sanitizedOutcome,
+          suggestions:
+            lang === 'ar'
+              ? ['ابحث داخل المشروع عن رمز آخر', 'جرّب عملية حسابية مركبة']
+              : ['Search workspace for another symbol', 'Try a compound calculation'],
+        };
+      }
+    }
   }
 
   if (intent === 'repo') {
