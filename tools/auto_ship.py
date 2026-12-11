@@ -8,35 +8,110 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 import re
 import subprocess
 import sys
 import time
+from collections import Counter
 from pathlib import Path
 from typing import Sequence
 
 ROOT = Path(__file__).resolve().parents[1]
 EXPECTED_ORIGIN = "https://github.com/celiaelazamey-arch/celasay.git"
-# Credential shapes, not bare prefixes. Prefixes alone appear in scanner regexes
-# (tools/verify_real.py) and inside ordinary words ("queue-microtask", "sk-...").
+# Credential shapes, not bare prefixes. A bare prefix is not evidence: prefixes
+# appear in scanner regexes (tools/verify_real.py) and inside ordinary words
+# ("queue-microtask"). Each pattern below is the documented format of a real
+# provider key, so a match is a credential, not a coincidence.
 SECRET_PATTERNS = (
-    # OpenAI/Anthropic style
-    re.compile(rb"\bsk-[A-Za-z0-9_-]{16,}\b"),
-    re.compile(rb"\bsk-ant-[A-Za-z0-9_-]{16,}\b"),
-    # GitHub tokens
+    # OpenAI / Anthropic / OpenRouter. Includes project and admin keys, which is
+    # why the generic sk- rule must allow '-' inside the body.
+    re.compile(rb"\bsk-(?=[A-Za-z0-9_-]*[0-9])[A-Za-z0-9_-]{16,}"),
+    # Stripe secret + restricted keys (live and test)
+    re.compile(rb"\b(?:sk|rk)_(?:live|test)_[0-9A-Za-z]{16,}\b"),
+    # GitHub: personal, oauth, user-to-server, server-to-server, refresh
     re.compile(rb"\bgh[pousr]_[A-Za-z0-9]{20,}\b"),
+    # GitHub fine-grained PATs: github_pat_<22>_<59>
+    re.compile(rb"\bgithub_pat_[A-Za-z0-9_]{40,}\b"),
     # Google API keys
     re.compile(rb"\bAIza[0-9A-Za-z_-]{35}\b"),
+    # AWS access key IDs (long-term AKIA + temporary ASIA)
+    re.compile(rb"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b"),
     # Supabase secret keys
     re.compile(rb"\bsb_secret_[A-Za-z0-9_-]{16,}\b"),
-    # JWTs (three base64url segments; header must decode to a JOSE header)
+    # Slack bot/user/app/refresh/legacy tokens
+    re.compile(rb"\bxox[baprs]-[0-9A-Za-z-]{10,}\b"),
+    # Twilio API keys
+    re.compile(rb"\bSK[0-9a-f]{32}\b"),
+    # JWTs: three base64url segments
     re.compile(rb"\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b"),
-    # Private keys
+    # PEM private keys
     re.compile(rb"-----BEGIN [A-Z ]{0,20}PRIVATE KEY-----"),
+    # Credentials embedded in a URL. The password must look random and contain
+    # a digit — doc comments write "scheme://user:password@host", real ones
+    # carry generated secrets.
+    re.compile(
+        rb"\b[a-z][a-z0-9+.-]{1,12}://[^\s:/@]{2,40}:(?=[^\s/@]*[0-9])[A-Za-z0-9_-]{12,}[^\s/@]*@[^\s/@]+",
+        re.I,
+    ),
 )
-# Documentation placeholders are not credentials.
-PLACEHOLDER = re.compile(rb"sk-\.\.\.|sk-x{4,}|sk-\*{3,}")
+
+# Backstop for providers that are not in the list above, and for formats that
+# change: a secret-looking literal assigned to a secret-looking name. This is
+# deliberately narrow — quoted, 32+ chars, high entropy, and a name that says
+# what it is — so commit hashes and fixture ids do not trip it.
+ASSIGNMENT = re.compile(
+    rb"[A-Za-z0-9_.]*(?:api[_-]?key|secret|token|passw(?:or)?d|credential)[A-Za-z0-9_.]*"
+    rb"\s*[:=]\s*[\"']([A-Za-z0-9_\-+/=]{32,})[\"']",
+    re.IGNORECASE,
+)
+# Names that describe a non-secret even when the value looks random.
+NOT_A_SECRET_NAME = re.compile(
+    rb"(?:sha|hash|digest|uuid|fingerprint|etag|nonce|checksum|testid|selector)",
+    re.IGNORECASE,
+)
+
+
+def entropy(value: bytes) -> float:
+    """Shannon entropy per character, in bits."""
+    if not value:
+        return 0.0
+    counts = Counter(value)
+    length = len(value)
+    return -sum((c / length) * math.log2(c / length) for c in counts.values())
+
+
+# Hyphen-separated runs of English words ("old-battle-vote-secret-with-...",
+# "cron-secret-fixture-drain-state-1234") are test fixtures and prose. Real keys
+# do not spell words. A run means 3+ segments of purely alphabetic 3+ chars.
+WORD_RUN = re.compile(rb"(?:[A-Za-z]{3,}[-_]){2,}[A-Za-z]{3,}")
+
+
+def looks_like_secret(value: bytes) -> bool:
+    """Random-looking enough to be a real key rather than a placeholder."""
+    lowered = value.lower()
+    if any(
+        marker in lowered
+        for marker in (b"example", b"placeholder", b"changeme", b"fixture", b"dummy")
+    ):
+        return False
+    # Human-readable placeholders repeat: sk_test_AAAA..., xxxx, 0000.
+    if len(set(lowered)) < 12:
+        return False
+    # Spelling words is not entropy: this is a sentence, not a key.
+    if WORD_RUN.search(value):
+        return False
+    return entropy(value) >= 3.4
+
+
+# Files whose purpose is to contain secret-shaped strings (redaction tests and
+# the scanner's own fixtures). Named explicitly so the exception is reviewable.
+SCAN_ALLOWLIST = {
+    "tests/sentinelNotify.test.ts",
+    "tests/piiGuard.test.ts",
+    "tests/test_auto_ship.py",
+}
 
 BLOB_URI = re.compile(rb"\bblob:(?:https?|null)://[^\s\"'<>`]+", re.IGNORECASE)
 COMMIT_PATTERN = re.compile(r"^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([a-z0-9._/-]+\))?: .{3,100}$")
@@ -98,13 +173,21 @@ def scan_files(paths: Sequence[Path]) -> list[str]:
         except OSError as exc:
             findings.append(f"{rel.as_posix()}: cannot read changed file ({exc})")
             continue
-        # Quoted placeholders are documentation, not credentials.
-        body = PLACEHOLDER.sub(b"", data)
+        allow_empty = rel.as_posix() in SCAN_ALLOWLIST
         for pattern in SECRET_PATTERNS:
-            if pattern.search(body):
+            if not allow_empty and pattern.search(data):
                 findings.append(f"{rel.as_posix()}: forbidden credential marker detected")
                 break
-        if BLOB_URI.search(data):
+        else:
+            for match in (() if allow_empty else ASSIGNMENT.finditer(data)):
+                if NOT_A_SECRET_NAME.search(match.group(0)):
+                    continue
+                if looks_like_secret(match.group(1)):
+                    findings.append(
+                        f"{rel.as_posix()}: high-entropy value assigned to a credential name"
+                    )
+                    break
+        if not allow_empty and BLOB_URI.search(data):
             # Require a lifecycle variable created and revoked by the same module.
             source = data.decode("utf-8", errors="ignore")
             created = set(re.findall(r"\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*URL\.createObjectURL\s*\(", source))
@@ -199,7 +282,10 @@ def git_ship(message: str, gate_results: list[dict[str, object]]) -> dict[str, o
     remote_ref = run(
         ("git", "ls-remote", "--heads", "origin", branch), capture=True, check=False
     )
-    has_remote = bool(remote_ref.returncode == 0 and remote_ref.stdout.strip())
+    if remote_ref.returncode != 0:
+        stderr = (remote_ref.stderr or "").strip()[-300:]
+        raise ShipError(f"cannot reach origin to confirm branch state: {stderr}")
+    has_remote = bool(remote_ref.stdout.strip())
     if has_remote:
         run(("git", "fetch", "origin", branch))
         # Deliberately target the checked-out branch, never main or a caller-selected branch.
@@ -224,7 +310,8 @@ def git_ship(message: str, gate_results: list[dict[str, object]]) -> dict[str, o
         print(f"  push failed: {last_error}", file=sys.stderr, flush=True)
         if attempt < 3:
             time.sleep(attempt)
-            if run(("git", "ls-remote", "--heads", "origin", branch), capture=True, check=False).stdout.strip():
+            probe = run(("git", "ls-remote", "--heads", "origin", branch), capture=True, check=False)
+            if probe.returncode == 0 and probe.stdout.strip():
                 run(("git", "fetch", "origin", branch))
             try:
                 run(("git", "pull", "--rebase", "origin", branch))

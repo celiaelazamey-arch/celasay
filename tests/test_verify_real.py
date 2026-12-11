@@ -8,6 +8,9 @@ a failing typecheck, build, or npm audit MUST flip the verdict to NO-GO.
 from __future__ import annotations
 
 import json
+import re
+import shutil
+import tempfile
 import sys
 import tempfile
 import unittest
@@ -50,6 +53,65 @@ def _healthy_live() -> dict:
             },
         },
     }
+
+
+class GateContractTests(unittest.TestCase):
+    """The gate fingerprint must fail on behaviour loss, not on copy changes."""
+
+    def _mutate(self, old: str, new: str) -> bool:
+        """Apply an edit to the real AuthModal source and re-run the check."""
+        source = (ROOT / "src/components/AuthModal.tsx").read_text(encoding="utf-8")
+        self.assertIn(old, source, "mutation target must still exist")
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "next.config.mjs").touch()
+            (root / "src/components").mkdir(parents=True, exist_ok=True)
+            (root / "src/app/api/supabase").mkdir(parents=True, exist_ok=True)
+            (root / "src/app/api/health").mkdir(parents=True, exist_ok=True)
+            (root / "src/components/AuthModal.tsx").write_text(
+                source.replace(old, new, 1), encoding="utf-8"
+            )
+            # The other fingerprints read unrelated files; only the gate is
+            # under test here, so copy them through unchanged.
+            for rel in ("src/app/layout.tsx", "src/app/api/supabase/route.ts",
+                        "src/app/api/health/route.ts", "next.config.mjs"):
+                shutil.copyfile(ROOT / rel, root / rel)
+            return vr.check_fingerprints(root)["gate_in_authmodal"]
+
+    def test_copy_change_does_not_break_the_fingerprint(self) -> None:
+        # Re-wording the promise is allowed: same behaviour, new sentence.
+        self.assertTrue(
+            self._mutate(
+                "مساحة عمل خاصة: المحادثة والملفات والمعاينة تُحفظ في حسابك وحده.",
+                "مساحتك وحدك: كل محادثة وملف يبقيان في حسابك.",
+            )
+        )
+
+    def test_removing_the_sign_in_guard_fails_the_fingerprint(self) -> None:
+        self.assertFalse(self._mutate("if (!open) return null;", ""))
+
+    def test_removing_the_configured_gate_fails_the_fingerprint(self) -> None:
+        self.assertFalse(self._mutate("disabled={loading || !configured}", ""))
+
+    def test_removing_the_auth_call_fails_the_fingerprint(self) -> None:
+        source = (ROOT / "src/components/AuthModal.tsx").read_text(encoding="utf-8")
+        # Drop every sign-in/sign-up helper reference.
+        mutated = re.sub(
+            r"signInWithEmailCookie|signUpWithEmailCookie|signInWithPassword",
+            "noop",
+            source,
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "next.config.mjs").touch()
+            (root / "src/components").mkdir(parents=True, exist_ok=True)
+            (root / "src/app/api/supabase").mkdir(parents=True, exist_ok=True)
+            (root / "src/app/api/health").mkdir(parents=True, exist_ok=True)
+            (root / "src/components/AuthModal.tsx").write_text(mutated, encoding="utf-8")
+            for rel in ("src/app/layout.tsx", "src/app/api/supabase/route.ts",
+                        "src/app/api/health/route.ts", "next.config.mjs"):
+                shutil.copyfile(ROOT / rel, root / rel)
+            self.assertFalse(vr.check_fingerprints(root)["gate_in_authmodal"])
 
 
 class VerifyRealNoSilentPassTests(unittest.TestCase):
