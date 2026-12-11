@@ -1,9 +1,12 @@
 #!/usr/bin/env node
 /**
- * Install the repository's git hooks. Runs on `npm ci` via the `prepare` script.
+ * Install the repository's git hooks. Opt-in only: run `npm run hooks:install`.
  *
- * Deliberately silent when git is unavailable (a tarball install, a CI image
- * without git): a missing hook must never break an install.
+ * Deliberately NOT wired to `prepare`. Installing dependencies must never run
+ * repository code or write to `.git/hooks`: that turns `npm ci` — including in
+ * CI, which may hold secrets — into an execution surface, and npm is moving
+ * install scripts behind explicit approval. The CI gate is the real protection;
+ * this hook only shortens the loop for whoever chooses to enable it.
  */
 import { execFileSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
@@ -28,3 +31,5 @@ for (const [name, body] of Object.entries(HOOKS)) {
 }
 
 console.log(`hooks: installed ${Object.keys(HOOKS).join(', ')}`);
+console.log('hooks: remove with  rm .git/hooks/pre-commit');
+console.log('hooks: CI enforces the same invariant, so this is optional');
