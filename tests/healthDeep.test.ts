@@ -37,6 +37,7 @@ describe('/api/health?deep=true (admin-gated deep probe)', () => {
     vi.stubEnv('GOOGLE_CLIENT_ID', '');
     vi.stubEnv('GOOGLE_CLIENT_SECRET', '');
     vi.stubEnv('TOKEN_ENCRYPTION_KEY', '');
+    vi.stubEnv('TOKEN_ENCRYPTION_KEY_PREVIOUS', '');
     vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'test-service-role-key');
     vi.stubEnv('BATTLE_VOTE_SECRET', '');
     vi.stubEnv('BATTLE_VOTE_SECRET_PREVIOUS', '');
@@ -108,6 +109,7 @@ describe('/api/health?deep=true (admin-gated deep probe)', () => {
       googleClientSecret: true,
       supabaseServiceKey: true,
       tokenEncryption: true,
+      tokenEncryptionPreviousKey: false,
       driveConfigured: true,
       notionClientId: true,
       notionClientSecret: true,
@@ -138,6 +140,18 @@ describe('/api/health?deep=true (admin-gated deep probe)', () => {
     expect(raw).not.toContain(previous);
   });
 
+  it('reports a decryption-only TOKEN_ENCRYPTION_KEY_PREVIOUS by presence, never value', async () => {
+    vi.stubEnv('ADMIN_USER_IDS', TEST_USER.id);
+    stubConfiguredDriveEnv();
+    const previous = '9f8e7d6c5b4a392817263544536271809f8e7d6c5b4a39281726354453627180';
+    vi.stubEnv('TOKEN_ENCRYPTION_KEY_PREVIOUS', previous);
+    const res = await healthGet(deepRequest(TEST_ACCESS_TOKEN));
+    expect(res.status).toBe(200);
+    const raw = await res.text();
+    expect(JSON.parse(raw).checks.config.tokenEncryptionPreviousKey).toBe(true);
+    expect(raw).not.toContain(previous);
+  });
+
   it('pinpoints the exact missing variable (booleans only)', async () => {
     vi.stubEnv('ADMIN_USER_IDS', TEST_USER.id);
     stubConfiguredDriveEnv();
@@ -150,6 +164,7 @@ describe('/api/health?deep=true (admin-gated deep probe)', () => {
       googleClientSecret: false,
       supabaseServiceKey: true,
       tokenEncryption: true,
+      tokenEncryptionPreviousKey: false,
       driveConfigured: false,
       notionClientId: true,
       notionClientSecret: true,

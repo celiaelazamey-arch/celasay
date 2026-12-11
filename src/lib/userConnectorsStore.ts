@@ -1,5 +1,5 @@
 import { buildHeaders } from '@/app/api/supabase/route';
-import { encryptSecret } from '@/lib/tokenEncryption';
+import { encryptSecret, reencryptSecretIfNeeded } from '@/lib/tokenEncryption';
 
 const UPSTREAM_TIMEOUT_MS = 8000;
 
@@ -122,4 +122,66 @@ export async function deleteConnectorRecord(
   } catch {
     return false;
   }
+}
+
+export interface ConnectorKeyRotationOutcome {
+  found: boolean;
+  rotated: boolean;
+}
+
+/**
+ * Controlled `TOKEN_ENCRYPTION_KEY` rotation helper:
+ * decrypts stored refresh/access tokens (accepting `TOKEN_ENCRYPTION_KEY_PREVIOUS`)
+ * and re-seals them under the active `TOKEN_ENCRYPTION_KEY` with fresh 96-bit IVs
+ * when needed. Performs zero writes if the row is already encrypted under the
+ * active key.
+ */
+export async function rotateConnectorRecordTokens(
+  env: ConnectorStoreEnv,
+  userId: string,
+  provider: string
+): Promise<ConnectorKeyRotationOutcome> {
+  if (!env.serviceKey) throw new Error('supabase-not-configured');
+  const record = await getConnectorRecord(env, userId, provider);
+  if (!record) {
+    return { found: false, rotated: false };
+  }
+
+  const refreshRotation = reencryptSecretIfNeeded(record.encrypted_refresh_token);
+  const accessRotation =
+    typeof record.encrypted_access_token === 'string' && record.encrypted_access_token.length > 0
+      ? reencryptSecretIfNeeded(record.encrypted_access_token)
+      : null;
+
+  const needsWrite = refreshRotation.rotated || Boolean(accessRotation?.rotated);
+  if (!needsWrite) {
+    return { found: true, rotated: false };
+  }
+
+  const patchBody: Record<string, unknown> = {
+    encrypted_refresh_token: refreshRotation.ciphertext,
+    encrypted_access_token: accessRotation ? accessRotation.ciphertext : record.encrypted_access_token,
+    updated_at: new Date().toISOString(),
+  };
+
+  const res = await fetch(
+    `${env.supabaseUrl}/rest/v1/user_connectors?user_id=eq.${encodeURIComponent(
+      userId
+    )}&provider=eq.${encodeURIComponent(provider)}`,
+    {
+      method: 'PATCH',
+      headers: {
+        ...buildHeaders(env.serviceKey),
+        Prefer: 'return=minimal',
+      },
+      body: JSON.stringify(patchBody),
+      redirect: 'error',
+      signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+    }
+  );
+  if (!res.ok) {
+    throw new Error(`supabase-write-${res.status}`);
+  }
+
+  return { found: true, rotated: true };
 }

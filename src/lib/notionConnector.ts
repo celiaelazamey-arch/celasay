@@ -3,11 +3,13 @@ import { observeConnectorOperation } from '@/lib/connectorMetrics';
 import { DEFAULT_SUPABASE_URL } from '@/lib/supabaseConfig';
 import {
   decryptSecret,
+  decryptSecretWithMetadata,
   isTokenEncryptionConfigured,
 } from '@/lib/tokenEncryption';
 import {
   deleteConnectorRecord,
   getConnectorRecord,
+  rotateConnectorRecordTokens,
   upsertConnectorRecord,
   type StoredConnectorRecord,
 } from '@/lib/userConnectorsStore';
@@ -224,11 +226,24 @@ export function deleteNotionConnectorRecord(userId: string): Promise<boolean> {
 export async function resolveValidNotionAccessToken(userId: string): Promise<string | null> {
   const record = await getNotionConnectorRecord(userId);
   if (!record?.encrypted_access_token) return null;
-  const accessToken = decryptSecret(record.encrypted_access_token);
+  const opened = decryptSecretWithMetadata(record.encrypted_access_token);
+  const accessToken = opened.plaintext;
   const expiringSoon =
     !record.access_token_expires_at ||
     Date.parse(record.access_token_expires_at) - Date.now() < 60_000;
-  if (!expiringSoon) return accessToken;
+  if (!expiringSoon) {
+    if (opened.needsReencryption) {
+      const cfg = getNotionConfig();
+      if (cfg.serviceKey) {
+        await rotateConnectorRecordTokens(
+          { supabaseUrl: cfg.supabaseUrl, serviceKey: cfg.serviceKey },
+          userId,
+          NOTION_PROVIDER
+        ).catch(() => {});
+      }
+    }
+    return accessToken;
+  }
 
   const refreshToken = record.encrypted_refresh_token
     ? decryptSecret(record.encrypted_refresh_token)

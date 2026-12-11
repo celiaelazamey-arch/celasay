@@ -37,7 +37,8 @@
 
 | المتغيّر | إلزامي؟ | أين | ماذا يتعطّل بغيابه | الدليل |
 |---|---|---|---|---|
-| `TOKEN_ENCRYPTION_KEY` | **إلزامي** (≥16 حرفًا) | Vercel — Production + Preview | تشفير رموز الموصّلات AES-256-GCM (`v1:iv:tag:ct`) يُرفض، وتوقيع Battle يفقد مفتاحه | `src/lib/battleReceipt.ts` |
+| `TOKEN_ENCRYPTION_KEY` | **إلزامي** (≥16 حرفًا، ويُوصى بـ32 بايت عشوائيًا `openssl rand -hex 32`) | Vercel — Production + Preview | تشفير رموز الموصّلات AES-256-GCM (`v1:iv:tag:ct`) يُرفض، وتوقيع Battle يفقد مفتاحه الاحتياطي | `src/lib/tokenEncryption.ts` · `src/lib/battleReceipt.ts` |
+| `TOKEN_ENCRYPTION_KEY_PREVIOUS` | اختياري (فكّ تشفير فقط أثناء التدوير) | Vercel — Production + Preview | غيابه يمنع فكّ الرموز القديمة بعد تدوير `TOKEN_ENCRYPTION_KEY` قبل إعادة تشفيرها؛ لا يُشفَّر به أي رمز جديد ويُحذف بعد اكتمال التدوير | `src/lib/tokenEncryption.ts` · `src/lib/userConnectorsStore.ts` |
 | `BATTLE_VOTE_SECRET` | موصى به | Vercel — Production | توقيع أصوات Battle يُعطَّل ويُعلن `/api/health` أن `battleLeaderboardSigningConfigured=false` | `src/lib/battleReceipt.ts` |
 | `BATTLE_VOTE_SECRET_PREVIOUS` | اختياري | Vercel — Production | تدوير المفتاح بلا قطع الخدمة (يُحذف بعد انتهاء صلاحية القديم) | `src/lib/battleReceipt.ts` |
 | `SENTINEL_SECRET` | موصى به | GitHub Actions secret + Vercel Production | تصريف الطابور `POST /api/agent/queue/drain` و`GET /api/health/subsystems` يبقيان no-op صادقًا | `src/app/api/agent/queue/drain/route.ts` |

@@ -8,11 +8,13 @@ import {
 import { DEFAULT_SUPABASE_URL } from '@/lib/supabaseConfig';
 import {
   decryptSecret,
+  decryptSecretWithMetadata,
   isTokenEncryptionConfigured,
 } from '@/lib/tokenEncryption';
 import {
   deleteConnectorRecord,
   getConnectorRecord,
+  rotateConnectorRecordTokens,
   upsertConnectorRecord,
   type StoredConnectorRecord,
 } from '@/lib/userConnectorsStore';
@@ -350,7 +352,18 @@ export async function resolveValidDriveAccessToken(
     new Date(record.access_token_expires_at).getTime() > Date.now() + 60_000
   ) {
     try {
-      return { accessToken: decryptSecret(record.encrypted_access_token), record };
+      const opened = decryptSecretWithMetadata(record.encrypted_access_token);
+      if (opened.needsReencryption) {
+        const cfg = getGoogleDriveConfig();
+        if (cfg.serviceKey) {
+          await rotateConnectorRecordTokens(
+            { supabaseUrl: cfg.supabaseUrl, serviceKey: cfg.serviceKey },
+            userId,
+            GOOGLE_DRIVE_PROVIDER
+          ).catch(() => {});
+        }
+      }
+      return { accessToken: opened.plaintext, record };
     } catch {
       // Fall through to refresh token exchange.
     }

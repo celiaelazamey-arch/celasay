@@ -7,7 +7,10 @@ import { isLinearConfigured } from '@/lib/connectors/linear';
 import { isDropboxConfigured } from '@/lib/connectors/dropbox';
 import { requireUser } from '@/lib/requireAuth';
 import { getRedis, isRedisConfigured } from '@/lib/redis';
-import { isTokenEncryptionConfigured } from '@/lib/tokenEncryption';
+import {
+  isTokenEncryptionConfigured,
+  isTokenEncryptionPreviousKeyConfigured,
+} from '@/lib/tokenEncryption';
 import { getSubsystemReport, getSubsystemStates } from '@/lib/subsystemStatus';
 import {
   isBattleReceiptConfigured,
@@ -127,6 +130,7 @@ export async function GET(req: NextRequest) {
             googleClientSecret: Boolean(driveCfg.clientSecret),
             supabaseServiceKey: Boolean(driveCfg.serviceKey),
             tokenEncryption: isTokenEncryptionConfigured(),
+            tokenEncryptionPreviousKey: isTokenEncryptionPreviousKeyConfigured(),
             driveConfigured: driveCfg.configured,
             notionClientId: Boolean(notionCfg.clientId),
             notionClientSecret: Boolean(notionCfg.clientSecret),

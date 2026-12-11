@@ -1,9 +1,14 @@
 import { createHash, randomBytes } from 'crypto';
 import { observeConnectorOperation } from '@/lib/connectorMetrics';
-import { decryptSecret, isTokenEncryptionConfigured } from '@/lib/tokenEncryption';
+import {
+  decryptSecret,
+  decryptSecretWithMetadata,
+  isTokenEncryptionConfigured,
+} from '@/lib/tokenEncryption';
 import {
   deleteConnectorRecord,
   getConnectorRecord,
+  rotateConnectorRecordTokens,
   upsertConnectorRecord,
   type StoredConnectorRecord,
 } from '@/lib/userConnectorsStore';
@@ -299,7 +304,18 @@ export async function resolveDropboxAccessToken(
     new Date(record.access_token_expires_at).getTime() > Date.now() + 60_000
   ) {
     try {
-      return { accessToken: decryptSecret(record.encrypted_access_token), record };
+      const opened = decryptSecretWithMetadata(record.encrypted_access_token);
+      if (opened.needsReencryption) {
+        const cfg = getDropboxConfig();
+        if (cfg.serviceKey) {
+          await rotateConnectorRecordTokens(
+            { supabaseUrl: cfg.supabaseUrl, serviceKey: cfg.serviceKey },
+            userId,
+            'dropbox'
+          ).catch(() => {});
+        }
+      }
+      return { accessToken: opened.plaintext, record };
     } catch {
       // Fall through to refresh exchange.
     }
