@@ -61,7 +61,43 @@ export type LocalSolverId =
   | 'deterministic-workspace-search'
   | 'exemplar-guided-patch'
   | 'exemplar-verified-answer'
+  | 'local-generative-patch-synthesizer'
+  | 'local-generative-grounded-composer'
   | 'honest-local-boundary';
+
+export type LocalExecutionTier =
+  | 'deterministic-rules'
+  | 'memory-retrieval'
+  | 'hybrid-small-generative';
+
+export interface LocalGenerativeEscalationResult {
+  solved: boolean;
+  solverKind:
+    | 'local-generative-patch-synthesizer'
+    | 'local-generative-grounded-composer'
+    | null;
+  answer: string;
+  pendingPatch: PendingWorkspacePatch | null;
+  repairAttempts: number;
+  cpuSteps: number;
+  verificationNotes: string[];
+  provenanceRefs: string[];
+}
+
+export interface LocalGenerativeEscalationEngine {
+  readonly parameterCount: number;
+  escalate(params: {
+    taskKind: LocalTaskKind;
+    prompt: string;
+    workspaceFiles: readonly WorkspaceFile[];
+    lang: 'ar' | 'en';
+    maxRepairAttempts: number;
+    postPatchValidator?: (nextFiles: WorkspaceFile[]) => {
+      ok: boolean;
+      reason?: string;
+    };
+  }): LocalGenerativeEscalationResult;
+}
 
 export class LocalNetworkEgressForbiddenError extends Error {
   readonly code = 'local-loop-network-egress-forbidden';
@@ -205,6 +241,8 @@ export interface SanitizedLearningOutcome {
   promptDigest: string;
   taskKind: LocalTaskKind;
   solverUsed: LocalSolverId;
+  executionTierUsed?: LocalExecutionTier;
+  repairAttempts?: number;
   testsPassed: boolean;
   userAccepted: boolean | null;
   durationMs: number;
@@ -250,6 +288,9 @@ export interface LocalAlgorithmicTurnResult {
     | 'low-confidence-fallback';
   classificationConfidence: number;
   lowConfidenceFallbackApplied: boolean;
+  executionTierUsed: LocalExecutionTier;
+  generativeModelInvoked: boolean;
+  repairAttempts: number;
   solverUsed: LocalSolverId;
   answer: string;
   recalledExemplars: RecalledExemplarMatch[];
@@ -843,8 +884,15 @@ export function computeConstrainedLearningReward(
 
 export interface RunLocalAlgorithmicTurnOptions {
   lang?: 'ar' | 'en';
+  tier?: LocalExecutionTier;
   memory?: VerifiedExemplarMemory;
   specialist?: LocalSpecialistClassifier;
+  generativeEngine?: LocalGenerativeEscalationEngine;
+  maxRepairAttempts?: number;
+  postPatchValidator?: (nextFiles: WorkspaceFile[]) => {
+    ok: boolean;
+    reason?: string;
+  };
   outcomeLedger?: SanitizedLearningOutcome[];
 }
 
@@ -853,18 +901,37 @@ export function runLocalAlgorithmicTurn(
   workspaceFiles: readonly WorkspaceFile[],
   options: RunLocalAlgorithmicTurnOptions = {}
 ): LocalAlgorithmicTurnResult {
-  const startedMs = Date.now();
+  const startedPerfMs =
+    typeof performance !== 'undefined' && typeof performance.now === 'function'
+      ? performance.now()
+      : Date.now();
   const lang = options.lang ?? 'ar';
+  const effectiveTier: LocalExecutionTier =
+    options.tier ??
+    (options.generativeEngine
+      ? 'hybrid-small-generative'
+      : options.memory || options.specialist
+        ? 'memory-retrieval'
+        : 'deterministic-rules');
+
+  const allowMemoryAndRouter = effectiveTier !== 'deterministic-rules';
+  const allowGenerativeEscalation =
+    effectiveTier === 'hybrid-small-generative' &&
+    Boolean(options.generativeEngine);
 
   const guarded = runWithNetworkEgressBlocked(() => {
     const promptDigest = fingerprintContent(normalizeForEmbedding(prompt)).split(':')[0];
-    const decision = classifyLocalTask(prompt, options.specialist);
+    const decision = classifyLocalTask(
+      prompt,
+      allowMemoryAndRouter ? options.specialist : undefined
+    );
     const { taskKind, classifiedBy, confidence, lowConfidenceFallbackApplied } =
       decision;
 
-    const recalledExemplars = options.memory
-      ? options.memory.recallSimilar(prompt, taskKind, { topK: 3, minScore: 0.2 })
-      : [];
+    const recalledExemplars =
+      allowMemoryAndRouter && options.memory
+        ? options.memory.recallSimilar(prompt, taskKind, { topK: 3, minScore: 0.2 })
+        : [];
 
     let solverUsed: LocalSolverId = 'honest-local-boundary';
     let status: LocalAlgorithmicTurnResult['status'] = 'local-limit-declared';
@@ -872,8 +939,10 @@ export function runLocalAlgorithmicTurn(
     let verificationPassed = false;
     const verificationNotes: string[] = [];
     let pendingPatch: PendingWorkspacePatch | null = null;
-    let cpuSteps = 1;
+    let cpuSteps = 1 + (allowMemoryAndRouter && options.memory ? options.memory.size() : 0);
     let exemplarIdUsed: string | null = null;
+    let repairAttempts = 0;
+    let generativeModelInvoked = false;
 
     if (lowConfidenceFallbackApplied) {
       verificationNotes.push('routing:low-confidence-fallback-to-conservative');
@@ -899,7 +968,11 @@ export function runLocalAlgorithmicTurn(
         path: f.path,
         content: f.content,
       }));
-      const ranked = rankFiles(retrievable, prompt);
+      const searchQuery =
+        recalledExemplars.length > 0 && recalledExemplars[0].score >= 0.28
+          ? `${prompt} ${recalledExemplars[0].exemplar.procedureSummary}`
+          : prompt;
+      const ranked = rankFiles(retrievable, searchQuery);
       cpuSteps += workspaceFiles.length;
       const hits = ranked.order
         .filter((idx) => ranked.scores[idx] > 0)
@@ -917,6 +990,9 @@ export function runLocalAlgorithmicTurn(
           solverUsed = 'deterministic-workspace-search';
           status = 'solved-verified';
           verificationPassed = true;
+          if (recalledExemplars.length > 0 && recalledExemplars[0].score >= 0.28) {
+            exemplarIdUsed = recalledExemplars[0].exemplar.exemplarId;
+          }
           verificationNotes.push(`verified:workspace-paths-exist:${hits.length}`);
           const listText = hits
             .map(
@@ -933,9 +1009,23 @@ export function runLocalAlgorithmicTurn(
         verificationNotes.push('workspace-search:zero-matches');
       }
     } else if (taskKind === 'code-edit' && recalledExemplars.length > 0) {
-      const topMatch = recalledExemplars[0].exemplar;
-      const patchSpec = topMatch.deterministicPatchSpec;
-      if (patchSpec) {
+      const mentionedPathMatch = /\b([A-Za-z0-9_.-]+(?:\/[A-Za-z0-9_.-]+)*\.(?:json|ts|tsx|js|jsx|css|html))\b/.exec(
+        prompt
+      );
+      const mentionedPath = mentionedPathMatch ? mentionedPathMatch[1] : null;
+
+      for (const match of recalledExemplars) {
+        if (match.score < 0.35) continue;
+        const topMatch = match.exemplar;
+        const patchSpec = topMatch.deterministicPatchSpec;
+        if (!patchSpec) continue;
+        if (
+          mentionedPath &&
+          patchSpec.targetPath !== mentionedPath &&
+          !patchSpec.targetPath.endsWith(`/${mentionedPath}`)
+        ) {
+          continue;
+        }
         const targetFile = workspaceFiles.find(
           (f) => f.path === patchSpec.targetPath
         );
@@ -967,6 +1057,7 @@ export function runLocalAlgorithmicTurn(
               lang === 'ar'
                 ? `تم تجهيز رقعة تعديل محلية بالاستناد إلى المثال الموثّق \`${topMatch.exemplarId}\` (سبب نجاحه السابق: ${topMatch.whySucceeded} · المصدر: \`${topMatch.sourceRef}\`). الرقعة معروضة للمعاينة وتنتظر موافقتك الصريحة قبل التطبيق.`
                 : `Prepared a verified local patch from exemplar \`${topMatch.exemplarId}\` (${topMatch.whySucceeded} · source: \`${topMatch.sourceRef}\`). Awaiting your explicit approval before applying.`;
+            break;
           }
         }
       }
@@ -985,6 +1076,39 @@ export function runLocalAlgorithmicTurn(
         lang === 'ar'
           ? `${top.procedureSummary}\n\n- **المصدر المحلي الموثّق:** \`${top.sourceRef}\`\n- **سبب اعتماده:** ${top.whySucceeded}`
           : `${top.procedureSummary}\n\n- **Verified local source:** \`${top.sourceRef}\`\n- **Why verified:** ${top.whySucceeded}`;
+    }
+
+    // التصعيد الانتقائي (المستوى ٣): لا يُستدعى النموذج التوليدي المحلي الصغير إلا عند عجز المستوى ١ والمستوى ٢
+    if (
+      status === 'local-limit-declared' &&
+      allowGenerativeEscalation &&
+      options.generativeEngine &&
+      (taskKind === 'code-edit' || taskKind === 'question')
+    ) {
+      generativeModelInvoked = true;
+      const esc = options.generativeEngine.escalate({
+        taskKind,
+        prompt,
+        workspaceFiles,
+        lang,
+        maxRepairAttempts: options.maxRepairAttempts ?? 2,
+        postPatchValidator: options.postPatchValidator,
+      });
+      cpuSteps += esc.cpuSteps;
+      repairAttempts += esc.repairAttempts;
+      verificationNotes.push(...esc.verificationNotes);
+
+      if (esc.solved && esc.solverKind) {
+        solverUsed = esc.solverKind;
+        answer = esc.answer;
+        verificationPassed = true;
+        if (esc.pendingPatch) {
+          pendingPatch = esc.pendingPatch;
+          status = 'patch-awaiting-approval';
+        } else {
+          status = 'solved-verified';
+        }
+      }
     }
 
     if (status === 'local-limit-declared') {
@@ -1010,15 +1134,30 @@ export function runLocalAlgorithmicTurn(
       pendingPatch,
       cpuSteps,
       exemplarIdUsed,
+      repairAttempts,
+      generativeModelInvoked,
     };
   });
 
   const inner = guarded.result;
-  const durationMs = Math.max(0, Date.now() - startedMs);
+  const endedPerfMs =
+    typeof performance !== 'undefined' && typeof performance.now === 'function'
+      ? performance.now()
+      : Date.now();
+  const durationMs = Number(Math.max(0, endedPerfMs - startedPerfMs).toFixed(3));
+
+  const memoryOverheadBytes =
+    (allowMemoryAndRouter && options.memory ? options.memory.size() * 512 : 0) +
+    (allowMemoryAndRouter && options.specialist ? 2_048 : 0) +
+    (inner.generativeModelInvoked && options.generativeEngine
+      ? options.generativeEngine.parameterCount * 24
+      : 0);
+
   const memoryBytes =
     prompt.length * 2 +
     inner.answer.length * 2 +
-    workspaceFiles.reduce((acc, f) => acc + Math.min(f.content.length, 8_000), 0);
+    workspaceFiles.reduce((acc, f) => acc + Math.min(f.content.length, 8_000), 0) +
+    memoryOverheadBytes;
 
   const resources: LocalResourceUsage = {
     cpuSteps: inner.cpuSteps,
@@ -1043,6 +1182,8 @@ export function runLocalAlgorithmicTurn(
     promptDigest: inner.promptDigest,
     taskKind: inner.taskKind,
     solverUsed: inner.solverUsed,
+    executionTierUsed: effectiveTier,
+    repairAttempts: inner.repairAttempts,
     testsPassed: inner.verificationPassed,
     userAccepted: null,
     durationMs,
@@ -1066,6 +1207,9 @@ export function runLocalAlgorithmicTurn(
     classifiedBy: inner.classifiedBy,
     classificationConfidence: inner.confidence,
     lowConfidenceFallbackApplied: inner.lowConfidenceFallbackApplied,
+    executionTierUsed: effectiveTier,
+    generativeModelInvoked: inner.generativeModelInvoked,
+    repairAttempts: inner.repairAttempts,
     solverUsed: inner.solverUsed,
     answer: inner.answer,
     recalledExemplars: inner.recalledExemplars,
