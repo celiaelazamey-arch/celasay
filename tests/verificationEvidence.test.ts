@@ -112,6 +112,37 @@ describe('دليل الفحص المدفوع', () => {
   });
 });
 
+describe('الحقول الثلاثة التي طلبها المالك — تُعرض فعلاً لا تُحسب فقط', () => {
+  it('قصّ الملفات يظهر كرقم في الشارة', () => {
+    render(
+      React.createElement(VerificationBadge, {
+        verification: { ...base, truncatedFileCount: 3, passed: false },
+        lang: 'en',
+      })
+    );
+    expect(screen.getByTestId('verification-badge').getAttribute('title')).toContain('3 truncated file(s)');
+  });
+
+  it('الثلاثة معًا (JSON غير صالح + مسار مرفوض + قصّ) تُعدّ ثلاثة أسباب', () => {
+    render(
+      React.createElement(VerificationBadge, {
+        verification: {
+          ...base,
+          jsonValid: false,
+          rejectedPaths: ['../../etc/passwd'],
+          truncatedFileCount: 1,
+          passed: false,
+        },
+        lang: 'ar',
+      })
+    );
+    const badge = screen.getByTestId('verification-badge');
+    expect(badge.getAttribute('data-passed')).toBe('false');
+    const title = badge.getAttribute('title') ?? '';
+    for (const text of ['JSON', 'مسار', 'مقصوص']) expect(title).toContain(text);
+  });
+});
+
 describe('شارة الظل — لا تختلط بالفحص', () => {
   it('ملاحظات الخطة تظهر كشارة مستقلة', () => {
     render(
