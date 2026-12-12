@@ -93,6 +93,9 @@ jobs:
       - name: README capability table matches the tree (no stale claims)
         run: npm run capabilities:check
 
+      - name: Changelog is structurally valid and tracks merged PRs
+        run: npm run changelog:check
+
       - name: Generated artefacts are current (same check as the local hook)
         run: node tools/precommit.mjs --check
 
