@@ -6,7 +6,7 @@
     "repo": "celiaelazamey-arch/celasay",
     "productionUrl": "https://celasay.pro",
     "healthPath": "/api/health",
-    "repoFiles": 602,
+    "repoFiles": 605,
     "driveFiles": 81,
     "drivePresent": 79,
     "drivePending": 2,
@@ -18,7 +18,7 @@
     "vercelScope": "الالتزام المنشور يُستنسخ في commitSha داخل /api/health"
   },
   "counts": {
-    "github": 602,
+    "github": 605,
     "drive": 81,
     "vercel": 1
   },
@@ -1496,6 +1496,12 @@
       ]
     },
     {
+      "path": "src/components/MorningDigest.tsx",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "src/components/PluginsView.tsx",
       "surfaces": [
         "github"
@@ -2468,6 +2474,12 @@
       ]
     },
     {
+      "path": "tests/automationsHonesty.test.tsx",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "tests/b3RebaseCheck.test.mjs",
       "surfaces": [
         "github"
@@ -2925,6 +2937,12 @@
     },
     {
       "path": "tests/modelRouting.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/morningDigest.test.tsx",
       "surfaces": [
         "github"
       ]
