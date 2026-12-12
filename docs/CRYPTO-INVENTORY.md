@@ -54,6 +54,7 @@
 | `src/lib/googleDriveConnector.ts` | `SHA-256` (`PKCE S256`) + `randomBytes` | اشتقاق `code_challenge` وتوليد `state` و`code_verifier` لمصافحة OAuth مع Google | رمز مؤقت لكل مصافحة داخل كعكة مشفَّرة | **يبقى كما هو** (معيار RFC 7636) |
 | `src/lib/connectors/dropbox.ts` | `SHA-256` (`PKCE S256`) + `randomBytes` | اشتقاق `code_challenge` وتوليد `state` و`code_verifier` لمصافحة OAuth مع Dropbox | رمز مؤقت لكل مصافحة داخل كعكة مشفَّرة | **يبقى كما هو** (معيار RFC 7636) |
 | `src/lib/connectors/linear.ts` | `SHA-256` (`PKCE S256`) + `randomBytes` | اشتقاق `code_challenge` وتوليد `state` و`code_verifier` لمصافحة OAuth مع Linear | رمز مؤقت لكل مصافحة داخل كعكة مشفَّرة | **يبقى كما هو** (معيار RFC 7636) |
+| `src/lib/driveProjectSync.ts` | `randomBytes` | حدود `multipart/related` عند رفع ملفات المشروع إلى Drive — فصل عشوائي يمنع أن تتطابق حدودة مع محتوى ملف، وهو ما يحوّل رفعًا بريئًا إلى حقن أجزاء | بلا مفتاح؛ عشوائية لكل ملف | **يبقى كما هو** (المتطلّب من RFC 7578 §4.1) |
 
 ### هـ) التوليد العشوائي التشفيري (`CSPRNG`: معرفات التتبع، `nonce`، وحالة OAuth)
 
