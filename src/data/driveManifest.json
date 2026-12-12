@@ -1,0 +1,330 @@
+{
+  "_source": "Google Drive v3 files.list — قراءة فعلية، لا توليد. لا يعيد precommit كتابته.",
+  "_why": "مرساة الحقيقة: أرقام Drive تُثبَّت من هذه القائمة، فلا يزحزح وثيقةً جديدة ترتيبُ الوثائق القديمة.",
+  "folderId": "1E019zdPvZPeYEgEFkyNx1bgDblBqigeY",
+  "folderName": "celasay",
+  "listedAt": "2026-12-12",
+  "complete": true,
+  "files": [
+    {
+      "id": "1k2JL6D5vO09fxCAZye0axAuIeULNSbuY",
+      "name": "01 · AGENT-SYSTEM-REVIEW-2027.md"
+    },
+    {
+      "id": "1Ko9QtJmoc_2UA4CAqVkmYaKconM6VbLG",
+      "name": "02 · AI-COMPREHENSION-LAYERS-AR.md"
+    },
+    {
+      "id": "11rLWhP_btO8srTJJUVaafiIbZyP1TRkB",
+      "name": "03 · AI-SECRETS-2026-PLAN-AR.md"
+    },
+    {
+      "id": "1a291xF87G63NvamJt3k7ohF4L8r2rl8R",
+      "name": "04 · AI-THEORY-TO-SYSTEM-AR.md"
+    },
+    {
+      "id": "1vMe-wYf1NR5q2tiuskHFzcwjbXOxQl_R",
+      "name": "05 · AUDIT_2027.md"
+    },
+    {
+      "id": "1n9Rat8i7Tdp8TfpFoH8OTb2ueN9UvKS8",
+      "name": "06 · CELASAY-EXECUTION-CONTRACT-V1-AR.md"
+    },
+    {
+      "id": "1D60H1Za6iCLHJXExBJzqmNbtR82l957h",
+      "name": "07 · CELIA-CORE-CONTRACT-MIGRATION-AR.md"
+    },
+    {
+      "id": "1FuwIL3_HLgn_eCqm-bRaywP3O0L68qeQ",
+      "name": "08 · CELIA-ENGINEERING-LAWS-AR.md"
+    },
+    {
+      "id": "1s3prGH_ln1b8wEzalLr7cj1PoPk_QYLh",
+      "name": "09 · CELIA-GOLDEN-RUNNER-DESIGN-AR.md"
+    },
+    {
+      "id": "1CNsqqu0d1VIjqRLY8in3jpVzKE1UhSfR",
+      "name": "10 · CELIA-LEARNING-ENGINE-AR.md"
+    },
+    {
+      "id": "1swsu0-blX4d3DrR7hGxo5mm1n71jwQzj",
+      "name": "11 · CELIA-MANUS-2027-RELEASE-READINESS-AR.md"
+    },
+    {
+      "id": "11EjabafiVIfoaycnJSZtbMGqVjBMxm0a",
+      "name": "12 · CELIA-MVP-GOLDEN-DATASET-AR.md"
+    },
+    {
+      "id": "1-eTXzQKWIhJZ1sERP7IARA-RRIkSkOrq",
+      "name": "13 · CELIA-MVP-SCOPE-BOUNDARIES-AR.md"
+    },
+    {
+      "id": "1heJii-l0dSkI7ujcjivYd72e8t_LhHko",
+      "name": "14 · CELIA-OS-2027-GAP-AUDIT-AR.md"
+    },
+    {
+      "id": "1-mpA7zPReVpGFm898V5luWfyuf6n1-E4",
+      "name": "15 · CELIA-TRUST-ACTIVATION-PHASE2-AR.md"
+    },
+    {
+      "id": "1-AKOpsSPU5RitLL6kbIxN3PMKMdD0D3e",
+      "name": "16 · CONFLICT-PLAN-AR.md"
+    },
+    {
+      "id": "1DXqDmtHIrX4kdpbDInYbBoqRbJCgazjb",
+      "name": "17 · CONSTRUCTIVE-CRITIQUE-PROTOCOL.md"
+    },
+    {
+      "id": "10oqB-B72w0A-mMt2SJfNgp2N-Cu9jSxT",
+      "name": "18 · COUNCIL-MODE-AR.md"
+    },
+    {
+      "id": "1nEX6IWf7g5j2dXLdMywTo67ch082Elv_",
+      "name": "19 · CRYPTO-INVENTORY.md"
+    },
+    {
+      "id": "1sNELYqhDfQbXdiTTyuF9UyCCxT_oCLf7",
+      "name": "20 · DATA-RETENTION.md"
+    },
+    {
+      "id": "1rxmw_3rEK5Qc-R8Lucnx95bTYjS9GnM8",
+      "name": "21 · DEPLOYMENT-AGENT-AR.md"
+    },
+    {
+      "id": "1bnJ3t4XdkqeLVmJ3VN5gZ6aiHQG2imkh",
+      "name": "22 · DOC-GUARD-INVENTORY-AR.md"
+    },
+    {
+      "id": "1_rG9XEhsHLco4k9uBILg1phEaGqCn_hA",
+      "name": "23 · DOC-STYLE.md"
+    },
+    {
+      "id": "19N6ZYcmYnP41Bk4fYTNeYEFq8cFVRrId",
+      "name": "24 · ENV-MATRIX.md"
+    },
+    {
+      "id": "1syq4g_nBiCqXhbci9HOTDnb49YCf7cNz",
+      "name": "25 · EXECUTION-PLAN.md"
+    },
+    {
+      "id": "17gSg64qPNpRiaBK2IpXTTbHOEStbV_Ki",
+      "name": "26 · FULL-AUDIT-2026-12-05.md"
+    },
+    {
+      "id": "1pkkVdSZKwz66gDC2Yry6dNoil5C5wlfS",
+      "name": "27 · GITHUB-FREE-PLAN-ASSESSMENT.md"
+    },
+    {
+      "id": "1v5BUpvksUd9mSkNIoEq4xHeL8ZHRd9se",
+      "name": "28 · GITHUB-REACH-ASSESSMENT.md"
+    },
+    {
+      "id": "1tDF0hciic6TvirI3H7DyRAVFU6w4gMGk",
+      "name": "29 · INVESTOR-ONE-PAGER-2027.md"
+    },
+    {
+      "id": "1A6Cm9D3IjeXnavw-1exBBBTQhJSHBWhg",
+      "name": "30 · ISOLATION-QUALIFICATION-V1-AR.md"
+    },
+    {
+      "id": "1IYgYgOS1vuJBocT_z37Lzj1gtuxphXsm",
+      "name": "31 · ISOLATION-TARGET-MANIFEST-V1-AR.md"
+    },
+    {
+      "id": "13_5BlSmUudB3oFm0Pvpi2Mv2kGBROELN",
+      "name": "32 · KNOWN-LIMITS.md"
+    },
+    {
+      "id": "1CZZn8Zn_RDu7ENTycgcpfTNGbc7ZLcnz",
+      "name": "33 · L3-EXPANDED-BASELINE-AR.md"
+    },
+    {
+      "id": "1rVY2h8KvMdSpBTwFc3Ak9d8jTj4qs696",
+      "name": "34 · LANGUAGE-INTEGRATION-ROADMAP-AR.md"
+    },
+    {
+      "id": "1GK4A4DdJy3795NKiZPY1iy6qbDTBxK2z",
+      "name": "35 · MANUS-2027-COMPETITIVE-PLAN-AR.md"
+    },
+    {
+      "id": "1BzCfAQgCMzl3MyY0K5JOUZXC1gjPdjr4",
+      "name": "36 · MOTION-STUDIO-AR.md"
+    },
+    {
+      "id": "1XCuLSHOKAbs8ZzarHx6wwVwlXGOcGIC1",
+      "name": "37 · ONE-PAGER.md"
+    },
+    {
+      "id": "16G2J6nVMp_Os6E2cueOY5e6srFuY7m2N",
+      "name": "38 · OWNER-SETTINGS.md"
+    },
+    {
+      "id": "1rj8jb-rW5TYXBDj6l-Uwg_LS2ALHvqOD",
+      "name": "39 · OWNERSHIP-AND-COMMERCIAL-USE-AR.md"
+    },
+    {
+      "id": "1-tsBIrkYm8LVRyTRciq8kpwDrKgg3B-0",
+      "name": "40 · PHASE-5-AL-JABR-BLUEPRINT-AR.md"
+    },
+    {
+      "id": "1MGwopIyVursqqCsPij5dv_GdEz2UuwfE",
+      "name": "41 · PHASE-6-ADAPTIVE-ROUTING-AR.md"
+    },
+    {
+      "id": "1D5INXhEOG_Q8Sxtr7hpXbeSGFC3grNo_",
+      "name": "42 · PHASE-7-LOCAL-LEARNING-LOOP-AR.md"
+    },
+    {
+      "id": "1ZgZ00RpHEsGWcw5Wvw9c8Zg15KaLuk8i",
+      "name": "43 · PHASE-8-LOCAL-TASK-COMPLETION-AR.md"
+    },
+    {
+      "id": "1OZPq4pThL4dB3-Pk8hjS9gQMt0WVsEv0",
+      "name": "44 · PITCH-DECK-2027.md"
+    },
+    {
+      "id": "11muaFB--wkDdxlE0l51adgYjOnaGSnYA",
+      "name": "45 · PR-CHECKLIST.md"
+    },
+    {
+      "id": "1W1xJCMREUoAQrVoPOT8qKMS2_CM_mHNN",
+      "name": "46 · PREVIEW-FRAME-ANCESTORS.md"
+    },
+    {
+      "id": "1SGW0jCHzjcVpiVkfdpGdzpMuwmbyCZ3h",
+      "name": "47 · PROOF-OF-READINESS.md"
+    },
+    {
+      "id": "1-2DWa4QibCWpalzWky6FOsPXcEBz1kvk",
+      "name": "48 · PURGE-CONTROLLED-OPS-AR.md"
+    },
+    {
+      "id": "1xqHjjuVQFmqJWlZBxKWsEnNxlO7OsONX",
+      "name": "49 · QUANTUM-LATTICE-LAB-AR.md"
+    },
+    {
+      "id": "1tokztiGkb8mEz1mVLyDiHUFbT855fFyh",
+      "name": "50 · RESEARCH-LEDGER-AR.md"
+    },
+    {
+      "id": "1szQ2jIIQQvLBeZXxTrXgkaGSL9yeDhIl",
+      "name": "51 · RESEARCH-PLAN-AR.md"
+    },
+    {
+      "id": "1v6q0mwRhp5g5EhdXVblu7Z_MMr25iJ5u",
+      "name": "52 · RSA-LOCK-LAB-AR.md"
+    },
+    {
+      "id": "192PhvD7hGOLhc6m9usbKbPgaNSy1MHvI",
+      "name": "53 · SAFE-COMPLETION-PLAN-AR.md"
+    },
+    {
+      "id": "1iaxRWo60-XLlFLWjmK3vVh6W0WWusev6",
+      "name": "54 · SECURITY-FLASHCARDS-AR.md"
+    },
+    {
+      "id": "1e0XcRgR--k41rcNIWaW6_H22hq0sLiaq",
+      "name": "55 · SEMANTIC-CACHE-THRESHOLD-AR.md"
+    },
+    {
+      "id": "1oknD1h6W6MyJuoOAKqT8ULUVEHmOvB1S",
+      "name": "56 · SEMANTIC-SAMPLE-COLLECTION-AR.md"
+    },
+    {
+      "id": "1I2iu0GGv2nUYK83rFMwvR4dxbFEjghPP",
+      "name": "57 · STALE-FINGERPRINT-PLAN-AR.md"
+    },
+    {
+      "id": "1lEw4Dgdw_EfdyzCeljzYrH7z1ESqrxFf",
+      "name": "58 · STATE-DOSSIER-AR.md"
+    },
+    {
+      "id": "1IKiLgEKoMUSSJv1Q6OHnF1IBUyIHH_Gc",
+      "name": "59 · STATUS-REPORT-AR.md"
+    },
+    {
+      "id": "11jGwpIA4pHSBVPgrVFSKSHgtsh7PXj-b",
+      "name": "60 · TLS-PQ-PROBE-AR.md"
+    },
+    {
+      "id": "1hOzrKdlp8piY-T3aQ9N64IGtTj5_d2Ni",
+      "name": "61 · UI-EVIDENCE-AR.md"
+    },
+    {
+      "id": "16ybaoOxIcK82o6pxfs_OaNWwpI3p6ewk",
+      "name": "62 · VERIFICATION-REPORT-2026-12-10-AR.md"
+    },
+    {
+      "id": "1FPKLf7v_yO8d5zL6aIu3RVywLW5JEFjH",
+      "name": "63 · capability-extraction-plan.md"
+    },
+    {
+      "id": "1fLd_Pz8xNLWW5bjv53riESgCp3_6s2dL",
+      "name": "64 · connector-expansion-plan.md"
+    },
+    {
+      "id": "1CiCDKam_pingQUdxTOAnoLDcsrLDcaDE",
+      "name": "65 · NEXUS-MAP-AR.md"
+    },
+    {
+      "id": "1aGz8Oc1lBzddTKUymZXbKKMrBc_OeOaY",
+      "name": "66 · critique-notion-connector-2026-12-05.md"
+    },
+    {
+      "id": "1MdpOnoyF5WC3X9q9f5iy__vbKq3G65gL",
+      "name": "67 · developer-rules-and-architecture.md"
+    },
+    {
+      "id": "1WwaPqelm-dlKRXzmCM3xUg5TFIkz05F1",
+      "name": "68 · dropbox-connector-setup.md"
+    },
+    {
+      "id": "1HVtkvumctZVL5bKtvaJk9G4yUKDIMrba",
+      "name": "69 · github-connector-setup.md"
+    },
+    {
+      "id": "1iG6YRIO0BE4BWsh_Hzz350emuHI52T_e",
+      "name": "70 · google-drive-oauth-setup.md"
+    },
+    {
+      "id": "1ADLE1IuP6mO0Dnx3iySzk-41c-5ZCv5y",
+      "name": "71 · google-workspace-oauth-setup.md"
+    },
+    {
+      "id": "1HwOpbd7xHC_9xMt7XS0zZebQf3jzJhVF",
+      "name": "72 · linear-connector-setup.md"
+    },
+    {
+      "id": "1I4kyA1SI9Hcsbgt59ujmZYChxRrd9Db9",
+      "name": "73 · mcp-security-guidelines.md"
+    },
+    {
+      "id": "1rRdyEqoSUvJhsOgfUY00dlxII4PE6OUw",
+      "name": "74 · notion-connector-setup.md"
+    },
+    {
+      "id": "1jW1nnwPDH9ZfcS3L7ozdYXEFtNjc0zPA",
+      "name": "75 · production-verification-2026-12-05.md"
+    },
+    {
+      "id": "1ybVPa_RqaSqEOVH9c7Z7kYS59JvPhPhx",
+      "name": "76 · real-verification-2026-12-05.md"
+    },
+    {
+      "id": "1QxF_kSwlkg1Q7dtg_0-WKAROZMXHLeah",
+      "name": "77 · real-verification-2026-12-06.md"
+    },
+    {
+      "id": "17Uv4xr_sEdQFrs7CSBzrtqMPZezYnt-u",
+      "name": "78 · security-01-reproducible-report.md"
+    },
+    {
+      "id": "1zeoF-f-k3pQumMIGMA-cwX95CDEsjH16",
+      "name": "79 · security-01.md"
+    },
+    {
+      "id": "1NHfWul-LnMNU-RxJX3O_XH5ztDQYAh1t",
+      "name": "فهرس-محتوى-سيلاسي.md"
+    }
+  ]
+}

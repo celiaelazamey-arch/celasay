@@ -125,3 +125,59 @@ describe('postDeployVerify — evaluateHealth (pure)', () => {
     expect(bad.failures).toContain('commit-sha-invalid');
   });
 });
+
+/**
+ * The pinned Drive folder is a capability, not a preference: a build pointed at
+ * the wrong folder still answers `googleDrivePinnedFolder: true`, so checking
+ * only the boolean passes while every backup lands somewhere the owner never
+ * opens. Health publishes a digest, and the gate must compare it.
+ */
+describe('pinned Drive folder is verified by digest, not by presence', () => {
+  const GOOD = '53c02e3ac03c';
+
+  function withDigest(value: unknown) {
+    return healthyBody({
+      checks: {
+        authConfigured: true,
+        supabaseSyncConfigured: true,
+        distributedRateLimit: true,
+        vercelApiConfigured: true,
+        googleDriveConnectorConfigured: true,
+        googleDrivePinnedFolder: true,
+        googleDrivePinnedFolderDigest: value,
+        githubConnectorConfigured: true,
+        notionConnectorConfigured: true,
+        linearConnectorConfigured: true,
+        dropboxConnectorConfigured: true,
+        liveLlmProviders: ['openai'],
+      },
+    });
+  }
+
+  it('passes when production points at the chosen folder', () => {
+    const res = evaluateHealth(withDigest(GOOD), { expectedPinnedDigest: GOOD });
+    expect(res.ok).toBe(true);
+    expect(res.notes).toContain('pinned-folder-verified:53c02e');
+  });
+
+  it('fails when production points at a different folder — presence alone would pass', () => {
+    const body = withDigest('deadbeefdead');
+    // The boolean a naive gate would check:
+    expect((body.checks as Record<string, unknown>).googleDrivePinnedFolder).toBe(true);
+    const res = evaluateHealth(body, { expectedPinnedDigest: GOOD });
+    expect(res.ok).toBe(false);
+    expect(res.failures.join()).toContain('pinned-folder-mismatch');
+  });
+
+  it('fails when the build carries no folder at all', () => {
+    const res = evaluateHealth(withDigest(null), { expectedPinnedDigest: GOOD });
+    expect(res.ok).toBe(false);
+    expect(res.failures).toContain('pinned-folder-digest-missing');
+  });
+
+  it('does not require the digest when no expectation is supplied', () => {
+    // Backward compatible: deployments without the variable keep verifying.
+    const res = evaluateHealth(withDigest(null), {});
+    expect(res.ok).toBe(true);
+  });
+});

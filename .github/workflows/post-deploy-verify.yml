@@ -6,6 +6,14 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      expected_sha:
+        description: >-
+          الالتزام الذي يجب أن يخدمه الإنتاج. افتراضيًا github.sha — صحيح عند
+          التشغيل من main. وعند التشغيل من فرع، الإنتاج يخدم main، فمرّر
+          SHA لـmain بدل أن يسقط الفحص على فرق حقيقي لكنه متوقّع.
+        required: false
+        default: ''
 
 permissions:
   contents: read
@@ -29,5 +37,38 @@ jobs:
       # 15×20s≈5m تغطي الانتشار المرصود وتبقى داخل timeout-minutes: 10.
       - name: Wait for deploy propagation and verify health contract + commit SHA
         env:
-          EXPECTED_SHA: ${{ github.sha }}
+          EXPECTED_SHA: ${{ inputs.expected_sha || github.sha }}
         run: node tools/postDeployVerify.mjs --url 'https://celasay.vercel.app/api/health' --attempts 15 --delay-ms 20000 --expected-sha "$EXPECTED_SHA" --require-sha
+
+      # المجلد المثبّت قدرةٌ لا مجرد إعداد: البناء الموجّه إلى مجلد آخر يعيد
+      # `googleDrivePinnedFolder: true` أيضًا، فتمرّ البوابة أعلاه ويذهب كل
+      # نسخ احتياطي إلى مكان لا ينظر إليه المالك. الصحّة تنشر **بصمة** المجلد
+      # (SHA-256 مقتطعة) لا معرّفه، وهذا يثبت أيّه بلا كشفه: يمكنك تأكيد قيمة
+      # تعرفها، ولا يمكنك استخراج قيمة لا تعرفها.
+      - name: Pinned Drive folder is the one the owner chose (digest, not id)
+        env:
+          # `vars` وحده، عامدًا: القيمة **بصمة عامة** أصلًا — `/api/health` ينشرها
+          # لكل زائر. حفظها كـ secret لا يزيد أمانًا، وتعبيرٌ يخلط الاثنين يخالف
+          # قاعدة المشروع: لا `secrets.*` إلا كنمط حرفي وحده (بوابة مشفَّرة تفرضه).
+          EXPECTED_DIGEST: ${{ vars.GOOGLE_DRIVE_PINNED_FOLDER_DIGEST }}
+        run: |
+          # تنشر البصمةَ كإشعار دائم: قيمة عامة أصلًا (الصحّة تنشرها)، وقراءتها
+          # من صفحة التشغيل تجعل «أي مجلد يخدمه الإنتاج؟» سؤالًا يُجاب بلا SSH.
+          set +e
+          node tools/postDeployVerify.mjs --inspect --url 'https://celasay.vercel.app/api/health' > /tmp/health.json
+          node -e "
+            const j = JSON.parse(require('fs').readFileSync('/tmp/health.json','utf8'));
+            console.log('::notice title=Production health::commitSha=' + j.commitSha
+              + ' · pinnedFolderSet=' + j.pinnedFolderSet
+              + ' · pinnedFolderDigest=' + j.pinnedFolderDigest
+              + ' · driveConfigured=' + j.driveConnectorConfigured);
+          "
+          set -e
+          if [ -z "${EXPECTED_DIGEST:-}" ]; then
+            echo "::warning::EXPECTED_DIGEST غير موجود. المطلوب: **variable** باسم GOOGLE_DRIVE_PINNED_FOLDER_DIGEST (Settings → Secrets and variables → Actions → Variables)."
+            echo "البصمة العامة أصلًا، فلا داعي لحفظها كـ secret — والسير يقرأ من Variables فقط."
+            echo "Gate skipped (declared, not silently passed)."
+            echo "Note: this arms the gate only. It does not change what production serves."
+            exit 0
+          fi
+          node tools/postDeployVerify.mjs --url 'https://celasay.vercel.app/api/health' --attempts 3 --delay-ms 5000 --expected-pinned-digest "$EXPECTED_DIGEST"

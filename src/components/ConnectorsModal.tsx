@@ -123,6 +123,7 @@ export default function ConnectorsModal({
   const [syncSuccess, setSyncSuccess] = useState(false);
   const [syncError, setSyncError] = useState<string | null>(null);
   const [syncingDrive, setSyncingDrive] = useState(false);
+  const [syncingProject, setSyncingProject] = useState(false);
   const [driveSuccess, setDriveSuccess] = useState<string | null>(null);
   const [driveError, setDriveError] = useState<string | null>(null);
   const [notionData, setNotionData] = useState<{
@@ -318,6 +319,61 @@ export default function ConnectorsModal({
       );
     } finally {
       setSyncingDb(false);
+    }
+  };
+
+  // Whole-project backup: the server reads the project from the owner's own
+  // session, so even a large project does not travel through this request.
+  const handleSyncProjectToDrive = async () => {
+    if (!activeSession || syncingProject) return;
+    setSyncingProject(true);
+    setDriveSuccess(null);
+    setDriveError(null);
+    try {
+      const res = await fetch('/api/connectors/google-drive', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'sync-project', sessionId: activeSession.id }),
+      });
+      const data = (await res.json().catch(() => null)) as
+        | (GoogleDriveData & {
+            syncedCount?: number;
+            skippedCount?: number;
+            failed?: { path: string; status: number }[];
+            projectTitle?: string;
+          })
+        | null;
+
+      if (res.ok && data?.ok) {
+        const skipped = data.skippedCount ? `، تُخطّي ${data.skippedCount}` : '';
+        setDriveSuccess(
+          lang === 'ar'
+            ? `✓ حُفظ المشروع كاملًا: ${data.syncedCount ?? 0} ملف${skipped}`
+            : `✓ Project backed up: ${data.syncedCount ?? 0} file(s)${skipped}`
+        );
+        setDriveData((prev) => ({
+          ...prev,
+          connected: true,
+          folderUrl: data.folderUrl || prev?.folderUrl,
+        }));
+      } else if (data?.failed?.length) {
+        // Partial success is reported as partial, never rounded up to success.
+        setDriveError(
+          lang === 'ar'
+            ? `حُفظ ${data.syncedCount ?? 0} وفشل ${data.failed.length} ملف — أعد المحاولة`
+            : `Saved ${data.syncedCount ?? 0}, ${data.failed.length} failed — retry`
+        );
+      } else {
+        setDriveError(
+          lang === 'ar'
+            ? 'تعذّر نسخ المشروع — تحقق من ربط Drive'
+            : 'Project backup failed — check the Drive connection'
+        );
+      }
+    } catch {
+      setDriveError(lang === 'ar' ? 'تعذّر نسخ المشروع' : 'Project backup failed');
+    } finally {
+      setSyncingProject(false);
     }
   };
 
@@ -756,13 +812,25 @@ export default function ConnectorsModal({
                   <>
                     <button
                       type="button"
-                      onClick={handleSyncToDrive}
-                      disabled={syncingDrive || !activeSession}
+                      data-testid="drive-sync-project"
+                      onClick={handleSyncProjectToDrive}
+                      disabled={syncingDrive || syncingProject || !activeSession}
                       className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-brand-red-500 hover:bg-brand-red-400 disabled:opacity-60 text-white text-xs font-semibold transition"
+                    >
+                      <UploadCloud className={`w-3.5 h-3.5 ${syncingProject ? 'animate-pulse' : ''}`} />
+                      <span>
+                        {lang === 'ar' ? 'نسخ المشروع كاملًا إلى Drive' : 'Back Up Whole Project'}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleSyncToDrive}
+                      disabled={syncingDrive || syncingProject || !activeSession}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md border border-zinc-300 dark:border-zinc-700 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 disabled:opacity-60 text-xs font-semibold transition"
                     >
                       <UploadCloud className={`w-3.5 h-3.5 ${syncingDrive ? 'animate-pulse' : ''}`} />
                       <span>
-                        {lang === 'ar' ? 'مزامنة مساحة العمل إلى Drive' : 'Sync Workspace to Drive'}
+                        {lang === 'ar' ? 'مزامنة الجلسة الحالية' : 'Sync Current Session'}
                       </span>
                     </button>
                     {driveData.folderUrl && (

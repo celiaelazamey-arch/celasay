@@ -1,4 +1,6 @@
+import { createHash } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
+import { getBuildIdentity } from '@/lib/buildIdentity';
 import { enforceRateLimit, isDistributedRateLimitConfigured } from '@/lib/rateLimit';
 import { getGoogleDriveConfig, isGoogleDriveConfigured } from '@/lib/googleDriveConnector';
 import { getNotionConfig } from '@/lib/notionConnector';
@@ -20,12 +22,28 @@ import {
 export const dynamic = 'force-dynamic';
 
 const DEEP_PROBE_TIMEOUT_MS = 2500;
-const GIT_SHA_RE = /^[0-9a-f]{7,40}$/i;
 
-/** Public build SHA injected by Vercel (or CI). Strict hex allowlist — never arbitrary strings. */
+/**
+ * A short, irreversible fingerprint of the pinned folder id.
+ *
+ * `/api/health` is public, so the id itself never belongs in it — a folder id
+ * is a capability: with it, anyone holding folder access can address the
+ * folder. A truncated SHA-256 of the id is enough to answer "is the production
+ * build pointed at the folder I chose?" and useless for anything else.
+ */
+function pinnedFolderDigest(): string | null {
+  const pinned = getGoogleDriveConfig().pinnedFolderId;
+  if (!pinned) return null;
+  return createHash('sha256').update(pinned).digest('hex').slice(0, 12);
+}
+
+/**
+ * Public build SHA injected by Vercel (or CI). Strict hex allowlist — never
+ * arbitrary strings. The rule lives in `src/lib/buildIdentity.ts` so this
+ * endpoint and `/api/nexus` read one contract instead of two copies that drift.
+ */
 function getPublicCommitSha(): string | null {
-  const raw = (process.env.VERCEL_GIT_COMMIT_SHA || process.env.NEXT_PUBLIC_COMMIT_SHA || '').trim();
-  return GIT_SHA_RE.test(raw) ? raw.toLowerCase() : null;
+  return getBuildIdentity().commit;
 }
 
 function isAdminUser(userId: string): boolean {
@@ -132,6 +150,7 @@ export async function GET(req: NextRequest) {
             tokenEncryption: isTokenEncryptionConfigured(),
             tokenEncryptionPreviousKey: isTokenEncryptionPreviousKeyConfigured(),
             driveConfigured: driveCfg.configured,
+            drivePinnedFolder: Boolean(driveCfg.pinnedFolderId),
             notionClientId: Boolean(notionCfg.clientId),
             notionClientSecret: Boolean(notionCfg.clientSecret),
             githubConfigured: isGitHubConfigured(),
@@ -180,6 +199,14 @@ export async function GET(req: NextRequest) {
         distributedRateLimit: isDistributedRateLimitConfigured(),
         vercelApiConfigured: Boolean((process.env.VERCEL_TOKEN || '').trim()),
         googleDriveConnectorConfigured: isGoogleDriveConfigured(),
+        // A boolean, never the id: health output must not expose folder identity.
+        googleDrivePinnedFolder: Boolean(getGoogleDriveConfig().pinnedFolderId),
+        // …but "it is set" is not "it is the right folder". A one-way digest lets
+        // the owner (and the post-deploy gate) prove WHICH folder without
+        // publishing it: you can confirm a value you already know, and you
+        // cannot recover one you do not. Checking only the boolean would pass
+        // on any folder id, which is the failure this field exists to catch.
+        googleDrivePinnedFolderDigest: pinnedFolderDigest(),
         googleWorkspaceConnectorConfigured: isGoogleDriveConfigured(),
         githubConnectorConfigured: isGitHubConfigured(),
         notionConnectorConfigured: getNotionConfig().configured,

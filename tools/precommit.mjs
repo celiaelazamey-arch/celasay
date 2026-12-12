@@ -8,18 +8,32 @@
  *              staged, so the author re-commits with the correct content.
  *
  *   --check    CI: regenerate, then fail if the working tree differs from HEAD.
- *              This works in a clean checkout, where `git diff` alone would be
- *              empty and the gate would be decorative.
+ *              This must be `git diff HEAD` (index + worktree vs the commit),
+ *              NOT `git diff --cached`. In a clean CI checkout nothing is
+ *              staged, so `--cached` is always empty and the gate silently
+ *              passed on any drift — it was decorative. Proved by reproducing
+ *              the CI failure locally: the map was rewritten on disk and this
+ *              gate still exited 0.
  */
 import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 
 const checkOnly = process.argv.includes('--check');
 
+// Order matters: this list is executed top to bottom.
+// `nation_builder` counts every line under `src/`, and `nexusMap.json` lives
+// there. Generating the map *after* the dossier shipped a dossier that was
+// stale by the map's own line count — the exact +40 lines that failed CI.
+// Producers run before consumers.
 const GENERATORS = [
+  { label: 'nexus map', cmd: ['python3', 'tools/nexus_map.py', '--write'], watch: ['src/data/nexusMap.json'] },
   { label: 'readiness block', cmd: ['node', 'tools/readinessScore.mjs', '--write', 'README.md'], watch: ['README.md'] },
-  { label: 'state dossier', cmd: ['python3', 'tools/nation_builder.py', '--write'], watch: ['docs/STATE-DOSSIER-AR.md', 'docs/assets/nation-map.svg'] },
   { label: 'theories gate', cmd: ['python3', 'tools/theories_gate.py', '--write'], watch: ['docs/AI-THEORY-TO-SYSTEM-AR.md'] },
+  // Last: it counts the output of everything above.
+  { label: 'state dossier', cmd: ['python3', 'tools/nation_builder.py', '--write'], watch: ['docs/STATE-DOSSIER-AR.md', 'docs/assets/nation-map.svg'] },
+  // Not a generator: a cross-system consistency check. It fails the commit if
+  // Drive naming, the sync ceiling, or the /api/health commit contract drift.
+  { label: 'nexus check', cmd: ['python3', 'tools/nexus_check.py'], watch: [] },
 ];
 
 function run(cmd) {
@@ -31,10 +45,12 @@ function run(cmd) {
 }
 
 const dirty = () => {
-  // Hook mode: unstaged changes. CI mode: compare the working tree against what
-  // would be committed (the index), which also works before the first commit.
+  // Hook mode: unstaged changes only (what the author forgot to re-stage).
+  // CI mode: the whole worktree vs HEAD. `git diff HEAD` covers a generator
+  // that overwrote a tracked file without staging it — exactly what happens in
+  // CI, where nothing is ever staged.
   const args = checkOnly
-    ? ['git', 'diff', '--name-only', '--cached']
+    ? ['git', 'diff', '--name-only', 'HEAD']
     : ['git', 'diff', '--name-only'];
   return run(args).split('\n').filter(Boolean);
 };

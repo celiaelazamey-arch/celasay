@@ -73,6 +73,7 @@
 | المتغيّر | callback | ماذا يتعطّل بغيابه |
 |---|---|---|
 | `GOOGLE_CLIENT_ID` · `GOOGLE_CLIENT_SECRET` | `/api/connectors/google-drive/callback` | بطاقة Google Drive تظهر «غير مهيّأة» |
+| `GOOGLE_DRIVE_PINNED_FOLDER_ID` (اختياري) | — | يُنشئ النظام مجلد `Celasay Arena Workspace` تلقائيًا (السلوك الافتراضي) · عند ضبطه، `/api/health` ينشر `googleDrivePinnedFolderDigest` (SHA-256 مقتطعة) فتثبت بوابة ما بعد النشر أن الإنتاج يشير إلى المجلد الصحيح، لا إلى أي مجلد |
 | `GITHUB_CLIENT_ID` · `GITHUB_CLIENT_SECRET` | `/api/connectors/github/callback` | ربط GitHub معطّل (قراءة REST العامة تبقى عبر `GITHUB_TOKEN`) |
 | `NOTION_CLIENT_ID` · `NOTION_CLIENT_SECRET` | `/api/connectors/notion/callback` | ربط Notion معطّل |
 | `LINEAR_CLIENT_ID` · `LINEAR_CLIENT_SECRET` | `/api/connectors/linear/callback` | ربط Linear معطّل |
@@ -88,8 +89,9 @@
 | `VERCEL_TOKEN` | اختياري | GitHub Actions secret + Vercel | `/api/vercel` وتقارير الحالة تفقد قراءة المشروع | `src/app/api/health/route.ts` · `tools/vercel_deploy_agent.py` |
 | `VERCEL_TEAM_ID` · `VERCEL_PROJECT_ID` | تلقائي على Vercel | Vercel (System) · مثبّت في `deploy-production.yml` للـ Actions | `/api/vercel` بلا هوية فريق | `src/app/api/vercel/route.ts` |
 | `VERCEL_TEAM_SLUG` · `NEXT_PUBLIC_VERCEL_TEAM_SLUG` | اختياري | Vercel | روابط لوحة الفريق في تقارير الحالة تصير افتراضية | `src/lib/vercelStatus.ts` |
-| `VERCEL_GIT_COMMIT_SHA` | تلقائي | Vercel (System) | `/api/health` يعيد `commitSha:null` فلا يمكن إثبات نسخة الإنتاج | `src/app/api/health/route.ts` |
+| `VERCEL_GIT_COMMIT_SHA` | تلقائي | Vercel (System) | `/api/health` يعيد `commitSha:null` فلا يمكن إثبات نسخة الإنتاج | `src/lib/buildIdentity.ts` |
 | `NEXT_PUBLIC_COMMIT_SHA` | بديل يدوي | Vercel | نفس الأثر عند غياب متغيّر Vercel التلقائي | `src/app/api/health/route.ts` |
+| `VERCEL_GIT_COMMIT_REF` | تلقائي | Vercel (System) | `/api/nexus` يعيد `branch:null` بدل اسم فرع مخبوز في ملف مولَّد | `src/lib/buildIdentity.ts` |
 | `VERCEL_DEPLOY_HOOK_URL` · `VERCEL_DEPLOY_HALTED` | اختياري | GitHub Actions secret | وكيل النشر الآلي بلا خطّاف/بلا مفتاح إيقاف — يبقىGate المحلي هو الحاكم | `tools/vercel_deploy_agent.py` |
 | `DEPLOY_CONSENT_SECRET` | لوكيل النشر الآلي | Vercel Production (وGitHub Actions عند الحاجة) | إذن النشر لا يُوقَّع ⇒ الوكيل يرفض بدل أن ينشر بلا إثبات (fail-closed) | `src/lib/deployConsent.ts` |
 | `DEPLOY_CONSENT_STORE` | لوكيل النشر الآلي | Vercel Production | قيمة `shared` تحتاج مخزنًا مشتركًا للحمولة؛ `off` = **منع صريح**؛ الغياب = رفض افتراضي | `src/lib/deployConsent.ts` |

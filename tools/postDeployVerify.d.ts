@@ -2,7 +2,14 @@
 export declare const REQUIRED_HEALTH_BITS: string[];
 export declare function evaluateHealth(
   json: unknown,
-  opts?: { requiredBits?: string[]; expectedSha?: string; requireSha?: boolean }
+  opts?: {
+    requiredBits?: string[];
+    expectedSha?: string;
+    requireSha?: boolean;
+    requireConfigured?: boolean;
+    /** SHA-256 prefix of the pinned Drive folder id. Presence alone is not enough. */
+    expectedPinnedDigest?: string;
+  }
 ): { ok: boolean; failures: string[]; notes: string[] };
 
 export interface VerificationArgs {
@@ -11,6 +18,8 @@ export interface VerificationArgs {
   delayMs: number;
   expectedSha: string;
   requireSha: boolean;
+  requireConfigured?: boolean;
+  expectedPinnedDigest?: string;
 }
 
 export declare function runVerification(

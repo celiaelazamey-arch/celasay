@@ -147,12 +147,14 @@ export default function Sidebar({
               className="flex min-w-0 items-center gap-2.5"
               aria-label={lang === 'ar' ? 'Celasay — الصفحة الرئيسية' : 'Celasay — home'}
             >
-              <span className="celasay-logo-frame h-9 w-14 shrink-0">
+              <span className="celasay-logo-frame aspect-[3/2] w-[3.75rem] shrink-0">
+                {/* ratio matches the artwork, so nothing is letterboxed */}
                 <Image
                   src="/celasay-logo.webp"
                   alt="Celasay"
-                  width={168}
-                  height={112}
+                  width={180}
+                  height={120}
+                  sizes="60px"
                   className="h-full w-full object-contain"
                   priority
                 />

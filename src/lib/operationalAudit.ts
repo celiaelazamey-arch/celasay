@@ -14,7 +14,8 @@ export type AuditAction =
   | 'disconnected'
   | 'draft-created'
   | 'aggregate-read'
-  | 'checks-read';
+  | 'checks-read'
+  | 'project-synced';
 
 export type AuditOutcome = 'succeeded' | 'failed' | 'denied';
 

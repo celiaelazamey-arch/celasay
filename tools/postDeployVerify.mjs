@@ -35,11 +35,12 @@ export const REQUIRED_HEALTH_BITS = [
 ];
 
 const GIT_SHA_RE = /^[0-9a-f]{7,40}$/i;
+const DIGEST_RE = /^[0-9a-f]{12,64}$/i;
 
 /**
  * منطق نقّي قابل للاختبار: يقيّم صحة استجابة /api/health.
  * @param {unknown} json جسم الاستجابة
- * @param {{ requiredBits?: string[], expectedSha?: string, requireSha?: boolean, requireConfigured?: boolean }} [opts]
+ * @param {{ requiredBits?: string[], expectedSha?: string, requireSha?: boolean, requireConfigured?: boolean, expectedPinnedDigest?: string }} [opts]
  * @returns {{ ok: boolean, failures: string[], notes: string[] }}
  */
 export function evaluateHealth(json, opts = {}) {
@@ -101,6 +102,28 @@ export function evaluateHealth(json, opts = {}) {
     }
   }
 
+  // The pinned folder is a capability, so health publishes only a digest of it.
+  // "Is it set?" is not the question that matters: a build pointed at the wrong
+  // folder answers `true` too, and then every backup lands somewhere the owner
+  // never looks. When the expected digest is supplied, it must match.
+  const expectedDigest = typeof opts.expectedPinnedDigest === 'string'
+    ? opts.expectedPinnedDigest.trim().toLowerCase()
+    : '';
+  const actualDigest = typeof checks.googleDrivePinnedFolderDigest === 'string'
+    ? checks.googleDrivePinnedFolderDigest.trim().toLowerCase()
+    : '';
+  if (expectedDigest) {
+    if (!DIGEST_RE.test(expectedDigest)) {
+      failures.push('expected-pinned-digest-invalid');
+    } else if (!DIGEST_RE.test(actualDigest)) {
+      failures.push('pinned-folder-digest-missing');
+    } else if (actualDigest !== expectedDigest) {
+      failures.push(`pinned-folder-mismatch:${actualDigest.slice(0, 6)}!=${expectedDigest.slice(0, 6)}`);
+    } else {
+      notes.push(`pinned-folder-verified:${actualDigest.slice(0, 6)}`);
+    }
+  }
+
   const providers = checks.liveLlmProviders;
   if (!Array.isArray(providers) || providers.length === 0 || providers.some((p) => typeof p !== 'string')) {
     failures.push('liveLlmProviders-empty-or-invalid');
@@ -110,14 +133,16 @@ export function evaluateHealth(json, opts = {}) {
 }
 
 function parseArgs(argv) {
-  const args = { url: DEFAULT_URL, attempts: 8, delayMs: 20_000, expectedSha: '', requireSha: false, requireConfigured: false };
+  const args = { url: DEFAULT_URL, attempts: 8, delayMs: 20_000, expectedSha: '', requireSha: false, requireConfigured: false, expectedPinnedDigest: '', inspect: false };
   for (let i = 0; i < argv.length; i += 1) {
+    if (argv[i] === '--inspect') args.inspect = true;
     if (argv[i] === '--url') args.url = argv[++i];
     else if (argv[i] === '--attempts') args.attempts = Number(argv[++i]);
     else if (argv[i] === '--delay-ms') args.delayMs = Number(argv[++i]);
     else if (argv[i] === '--expected-sha') args.expectedSha = argv[++i] ?? '';
     else if (argv[i] === '--require-sha') args.requireSha = true;
     else if (argv[i] === '--require-configured') args.requireConfigured = true;
+    else if (argv[i] === '--expected-pinned-digest') args.expectedPinnedDigest = argv[++i] ?? '';
   }
   return args;
 }
@@ -125,7 +150,7 @@ function parseArgs(argv) {
 /**
  * حلقة التحقق نفسها، مفصولة عن CLI لتُقاس مباشرة في الاختبارات (وبدون
  * عمليّة فرعيّة لا تُحتسب تغطيتها). الحقن عبر deps يجعلها حتميّة تمامًا.
- * @param {{ url: string, attempts: number, delayMs: number, expectedSha: string, requireSha: boolean, requireConfigured?: boolean }} args
+ * @param {{ url: string, attempts: number, delayMs: number, expectedSha: string, requireSha: boolean, requireConfigured?: boolean, expectedPinnedDigest?: string }} args
  * @param {{ fetchImpl?: typeof fetch, sleep?: (ms: number) => Promise<unknown>, log?: (line: string) => void }} [deps]
  * @returns {Promise<{ ok: boolean, failures: string[], notes: string[] }>}
  */
@@ -146,6 +171,7 @@ export async function runVerification(args, deps = {}) {
           expectedSha: args.expectedSha,
           requireSha: args.requireSha,
           requireConfigured: args.requireConfigured,
+          expectedPinnedDigest: args.expectedPinnedDigest,
         });
       }
     } catch (err) {
@@ -162,8 +188,39 @@ export async function runVerification(args, deps = {}) {
   return last;
 }
 
+/**
+ * Read-only inspection of the public health contract, for verifying production
+ * from a machine that can reach it (a CI runner) when the workstation cannot.
+ * Prints presence-level facts only — booleans and the folder digest, both of
+ * which the endpoint already publishes. No secret is read or printed.
+ */
+async function inspect(args) {
+  const url = `${args.url}${args.url.includes('?') ? '&' : '?'}cb=${Date.now()}`;
+  const res = await fetch(url, { cache: 'no-store', redirect: 'error' });
+  if (!res.ok) {
+    console.log(JSON.stringify({ ok: false, failure: `http-${res.status}` }));
+    process.exitCode = 1;
+    return;
+  }
+  const body = await res.json();
+  const checks = (body && typeof body.checks === 'object' && body.checks) || {};
+  console.log(JSON.stringify({
+    ok: body.ok,
+    status: body.status,
+    commitSha: body.commitSha ?? null,
+    pinnedFolderSet: checks.googleDrivePinnedFolder ?? null,
+    pinnedFolderDigest: checks.googleDrivePinnedFolderDigest ?? null,
+    driveConnectorConfigured: checks.googleDriveConnectorConfigured ?? null,
+  }, null, 2));
+  process.exitCode = body.ok === true ? 0 : 1;
+}
+
 async function main() {
   const args = parseArgs(process.argv.slice(2));
+  if (args.inspect) {
+    await inspect(args);
+    return;
+  }
   const last = await runVerification(args);
   process.exitCode = last.ok ? 0 : 1;
 }
