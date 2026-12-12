@@ -1,0 +1,39 @@
+name: Probe production config
+
+# مؤقّت: يقيس إنتاج celasay من مُشغّل يستطيع الوصول إليه.
+# يُحذف بعد استخدامه. لا يقرأ سرًّا ولا يطبع معرّف مجلد — البصمة عامة أصلًا.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Read the public health contract
+        run: |
+          node tools/postDeployVerify.mjs --inspect --url 'https://celasay.vercel.app/api/health' || \
+          node tools/postDeployVerify.mjs --inspect --url 'https://celasay.pro/api/health'
+      - name: Compare the pinned-folder digest
+        run: |
+          set +e
+          node tools/postDeployVerify.mjs --inspect --url 'https://celasay.vercel.app/api/health' > /tmp/health.json
+          node -e "
+            const d = require('fs').readFileSync('/tmp/health.json','utf8');
+            const j = JSON.parse(d);
+            const want = '53c02e3ac03c';
+            console.log('commitSha           :', j.commitSha);
+            console.log('pinnedFolderSet     :', j.pinnedFolderSet);
+            console.log('pinnedFolderDigest  :', j.pinnedFolderDigest);
+            console.log('expectedDigest      :', want);
+            if (j.pinnedFolderDigest === want) console.log('RESULT: MATCH — production points at the chosen folder');
+            else if (j.pinnedFolderDigest === null) console.log('RESULT: NONE — the build does not have the variable');
+            else console.log('RESULT: DIFFERENT FOLDER — production points somewhere else');
+          "

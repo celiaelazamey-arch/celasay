@@ -31,3 +31,19 @@ jobs:
         env:
           EXPECTED_SHA: ${{ github.sha }}
         run: node tools/postDeployVerify.mjs --url 'https://celasay.vercel.app/api/health' --attempts 15 --delay-ms 20000 --expected-sha "$EXPECTED_SHA" --require-sha
+
+      # المجلد المثبّت قدرةٌ لا مجرد إعداد: البناء الموجّه إلى مجلد آخر يعيد
+      # `googleDrivePinnedFolder: true` أيضًا، فتمرّ البوابة أعلاه ويذهب كل
+      # نسخ احتياطي إلى مكان لا ينظر إليه المالك. الصحّة تنشر **بصمة** المجلد
+      # (SHA-256 مقتطعة) لا معرّفه، وهذا يثبت أيّه بلا كشفه: يمكنك تأكيد قيمة
+      # تعرفها، ولا يمكنك استخراج قيمة لا تعرفها.
+      - name: Pinned Drive folder is the one the owner chose (digest, not id)
+        env:
+          EXPECTED_DIGEST: ${{ vars.GOOGLE_DRIVE_PINNED_FOLDER_DIGEST }}
+        run: |
+          if [ -z "${EXPECTED_DIGEST:-}" ]; then
+            echo "::warning::GOOGLE_DRIVE_PINNED_FOLDER_DIGEST غير مضبوط كمتغيّر مستودع — البصمة لم تُقَس."
+            echo "Gate skipped (declared, not silently passed). Set the repo variable to arm it."
+            exit 0
+          fi
+          node tools/postDeployVerify.mjs --url 'https://celasay.vercel.app/api/health' --attempts 3 --delay-ms 5000 --expected-pinned-digest "$EXPECTED_DIGEST"

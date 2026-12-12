@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { getBuildIdentity } from '@/lib/buildIdentity';
 import { enforceRateLimit, isDistributedRateLimitConfigured } from '@/lib/rateLimit';
@@ -21,6 +22,20 @@ import {
 export const dynamic = 'force-dynamic';
 
 const DEEP_PROBE_TIMEOUT_MS = 2500;
+
+/**
+ * A short, irreversible fingerprint of the pinned folder id.
+ *
+ * `/api/health` is public, so the id itself never belongs in it — a folder id
+ * is a capability: with it, anyone holding folder access can address the
+ * folder. A truncated SHA-256 of the id is enough to answer "is the production
+ * build pointed at the folder I chose?" and useless for anything else.
+ */
+function pinnedFolderDigest(): string | null {
+  const pinned = getGoogleDriveConfig().pinnedFolderId;
+  if (!pinned) return null;
+  return createHash('sha256').update(pinned).digest('hex').slice(0, 12);
+}
 
 /**
  * Public build SHA injected by Vercel (or CI). Strict hex allowlist — never
@@ -186,6 +201,12 @@ export async function GET(req: NextRequest) {
         googleDriveConnectorConfigured: isGoogleDriveConfigured(),
         // A boolean, never the id: health output must not expose folder identity.
         googleDrivePinnedFolder: Boolean(getGoogleDriveConfig().pinnedFolderId),
+        // …but "it is set" is not "it is the right folder". A one-way digest lets
+        // the owner (and the post-deploy gate) prove WHICH folder without
+        // publishing it: you can confirm a value you already know, and you
+        // cannot recover one you do not. Checking only the boolean would pass
+        // on any folder id, which is the failure this field exists to catch.
+        googleDrivePinnedFolderDigest: pinnedFolderDigest(),
         googleWorkspaceConnectorConfigured: isGoogleDriveConfigured(),
         githubConnectorConfigured: isGitHubConfigured(),
         notionConnectorConfigured: getNotionConfig().configured,
