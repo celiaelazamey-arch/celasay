@@ -6,7 +6,7 @@
     "repo": "celiaelazamey-arch/celasay",
     "productionUrl": "https://celasay.pro",
     "healthPath": "/api/health",
-    "repoFiles": 613,
+    "repoFiles": 615,
     "driveFiles": 82,
     "drivePresent": 79,
     "drivePending": 3,
@@ -18,7 +18,7 @@
     "vercelScope": "الالتزام المنشور يُستنسخ في commitSha داخل /api/health"
   },
   "counts": {
-    "github": 613,
+    "github": 615,
     "drive": 82,
     "vercel": 1
   },
@@ -3228,6 +3228,12 @@
       ]
     },
     {
+      "path": "tests/realRedisFlag.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "tests/redis.test.ts",
       "surfaces": [
         "github"
@@ -3985,6 +3991,12 @@
     },
     {
       "path": "tools/tls_pq_probe.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/upstashStub.mjs",
       "surfaces": [
         "github"
       ]
