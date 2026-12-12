@@ -7,16 +7,23 @@
  *   (default)  Hook: regenerate, then fail if anything changed. The changes are
  *              staged, so the author re-commits with the correct content.
  *
- *   --check    CI: regenerate, then fail if the working tree differs from HEAD.
- *              This must be `git diff HEAD` (index + worktree vs the commit),
- *              NOT `git diff --cached`. In a clean CI checkout nothing is
- *              staged, so `--cached` is always empty and the gate silently
- *              passed on any drift — it was decorative. Proved by reproducing
- *              the CI failure locally: the map was rewritten on disk and this
- *              gate still exited 0.
+ *   --check    CI: fail if the committed artefacts differ from what the
+ *              generators would produce — WITHOUT writing to the tree.
+ *
+ * `--check` has to be read-only, and the first version of it was not. It
+ * regenerated first and compared afterwards, so the write destroyed the very
+ * evidence it was looking for: `git diff HEAD` saw a clean tree because the
+ * generator had just rewritten the file to match, and the gate exited 0 on
+ * real drift. Proved by injecting a wrong number into README's readiness
+ * table: `precommit --check` exited 0 and the injected value was gone.
+ *
+ * The fix is the order, not the comparison: snapshot the watched files, run
+ * the generators, compare the result to the snapshot, then restore the
+ * snapshot so the tree is exactly as it was found. A gate may observe; it may
+ * not repair.
  */
 import { execFileSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 
 const checkOnly = process.argv.includes('--check');
 
@@ -48,25 +55,48 @@ function run(cmd) {
 
 const dirty = () => {
   // Hook mode: unstaged changes only (what the author forgot to re-stage).
-  // CI mode: the whole worktree vs HEAD. `git diff HEAD` covers a generator
-  // that overwrote a tracked file without staging it — exactly what happens in
-  // CI, where nothing is ever staged.
-  const args = checkOnly
-    ? ['git', 'diff', '--name-only', 'HEAD']
-    : ['git', 'diff', '--name-only'];
+  const args = ['git', 'diff', '--name-only'];
   return run(args).split('\n').filter(Boolean);
 };
+
+// A read-only gate cannot ask git what changed — it must not change anything to
+// find out. Snapshot the bytes, regenerate, compare bytes, restore.
+const snapshot = (path) => (existsSync(path) ? readFileSync(path) : null);
 
 const drifted = [];
 
 for (const generator of GENERATORS) {
   if (!existsSync(generator.cmd[1])) continue;
+
+  if (checkOnly) {
+    const before = new Map(generator.watch.map((path) => [path, snapshot(path)]));
+    run(generator.cmd);
+    const touched = [];
+    // Only the files the generator actually changed are rewritten — restoring
+    // every watched file would touch mtimes for no reason and wake up watchers.
+    for (const [path, bytes] of before) {
+      const after = snapshot(path);
+      const differs =
+        bytes === null || after === null ? bytes !== after : !bytes.equals(after);
+      if (!differs) continue;
+      touched.push(path);
+      if (bytes === null) {
+        // The generator created a file that was not there: remove it.
+        rmSync(path, { force: true });
+      } else {
+        writeFileSync(path, bytes);
+      }
+    }
+    if (touched.length) drifted.push({ label: generator.label, files: touched });
+    continue;
+  }
+
   run(generator.cmd);
   const touched = generator.watch.filter((path) => dirty().includes(path));
   if (touched.length) {
     drifted.push({ label: generator.label, files: touched });
     // In hook mode, stage the regenerated content so the commit carries it.
-    if (!checkOnly) run(['git', 'add', ...touched]);
+    run(['git', 'add', ...touched]);
   }
 }
 

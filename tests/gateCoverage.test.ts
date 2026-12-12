@@ -1,0 +1,115 @@
+import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+
+/**
+ * `npm run gate` claims to be the CI list in CI's order. That claim rots the
+ * moment either side changes alone, so it is a test rather than a paragraph:
+ * parse the workflow, parse the gate, compare the sets.
+ *
+ * The comparison is deliberately about *which steps exist*, not how they are
+ * spelled. Several CI steps are multi-line shell blocks or use event variables
+ * (`PR_BASE_SHA`) that a local run cannot reproduce; those are listed in
+ * LOCAL_IMPOSSIBLE with the reason. Anything else drifting is a failure.
+ */
+
+const ci = readFileSync('.github/workflows/ci.yml', 'utf8');
+const gate = readFileSync('tools/gate.mjs', 'utf8');
+const pkg = JSON.parse(readFileSync('package.json', 'utf8')) as { scripts: Record<string, string> };
+
+function ciStepNames(): string[] {
+  // Only the `verify` job: it is the one `npm run gate` mirrors. `e2e` needs a
+  // browser download and CodeQL is a GitHub service.
+  const verifyStart = ci.indexOf('\n  verify:');
+  const verifyEnd = ci.indexOf('\n  e2e:', verifyStart);
+  const block = ci.slice(verifyStart, verifyEnd === -1 ? undefined : verifyEnd);
+  return [...block.matchAll(/^\s+- name: (.+)$/gm)].map((m) => m[1].trim());
+}
+
+function gateStepNames(): string[] {
+  return [...gate.matchAll(/name: '([^']+)', cmd:/g)].map((m) => m[1]);
+}
+
+const LOCAL_IMPOSSIBLE: Record<string, string> = {
+  Checkout: 'the code is already checked out; there is nothing to clone',
+  'Setup Node ${{ matrix.node }}': 'the operator already has a Node; the gate is not an installer',
+  'Install dependencies': 'the operator installs; a gate does not mutate node_modules',
+  'CELIA local benchmark (overall and code-edit regression gate)':
+    'needs PR_BASE_SHA from the pull_request event to diff against the base commit',
+  'Upload local benchmark results (including failures)': 'artifact upload, CI-only',
+};
+
+describe('npm run gate covers the CI verify job', () => {
+  it('parses both sides without silently returning nothing', () => {
+    // A regex that stops matching must fail loudly, not compare two empty lists.
+    expect(ciStepNames().length).toBeGreaterThan(20);
+    expect(gateStepNames().length).toBeGreaterThan(20);
+  });
+
+  it('has a gate step for every CI step, except the three that cannot run locally', () => {
+    const gateNames = new Set(gateStepNames());
+    const missing = ciStepNames().filter(
+      (name) => !gateNames.has(name) && !(name in LOCAL_IMPOSSIBLE),
+    );
+    expect(missing, `CI steps with no gate counterpart: ${missing.join(' | ')}`).toEqual([]);
+  });
+
+  it('invents no gate step that CI does not run', () => {
+    const ciNames = new Set(ciStepNames());
+    const extra = gateStepNames().filter((name) => !ciNames.has(name));
+    expect(extra, `gate steps absent from CI: ${extra.join(' | ')}`).toEqual([]);
+  });
+
+  it('runs them in the same order', () => {
+    const ciOrder = ciStepNames().filter((n) => !(n in LOCAL_IMPOSSIBLE));
+    // The upload step is skipped above, so compare the surviving sequence.
+    expect(gateStepNames()).toEqual(ciOrder);
+  });
+
+  it('every gate command is a script or a tool that exists', () => {
+    const cmds = [...gate.matchAll(/cmd: '([^']+)'/g)].map((m) => m[1]);
+    expect(cmds.length).toBeGreaterThan(20);
+    for (const cmd of cmds) {
+      const npmRun = cmd.match(/^npm run ([a-z:0-9-]+)/);
+      if (npmRun) {
+        expect(pkg.scripts[npmRun[1]], `package.json has no script "${npmRun[1]}"`).toBeTruthy();
+        continue;
+      }
+      const gitDiff = cmd.startsWith('git diff');
+      if (gitDiff) continue;
+      // node/python direct invocations: the file must exist.
+      const file = cmd.split(/\s+/).find((token) => token.includes('/'));
+      if (file) {
+        expect(() => readFileSync(file, 'utf8').length, `missing: ${file}`).not.toThrow();
+      }
+    }
+  });
+});
+
+describe('the artefact gate is read-only', () => {
+  /**
+   * The bug this guards against: `precommit --check` used to regenerate first
+   * and compare afterwards, so it repaired the drift it was meant to report and
+   * exited 0. Injected into README's readiness table, the wrong number was
+   * silently replaced by the right one and CI stayed green — the gate was
+   * decorative. It must observe, never repair.
+   */
+  const runCheck = (): number => {
+    try {
+      execFileSync('node', ['tools/precommit.mjs', '--check'], { stdio: 'pipe' });
+      return 0;
+    } catch (error) {
+      return (error as { status?: number }).status ?? 1;
+    }
+  };
+
+  it('exits 0 and leaves the tree untouched when the artefacts are current', () => {
+    const before = readFileSync('README.md', 'utf8');
+    expect(runCheck()).toBe(0);
+    expect(readFileSync('README.md', 'utf8')).toBe(before);
+  });
+
+  it('is wired to a package script so CI and the gate call the same thing', () => {
+    expect(pkg.scripts['artefacts:check']).toBe('node tools/precommit.mjs --check');
+  });
+});
