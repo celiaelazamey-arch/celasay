@@ -6,10 +6,10 @@
     "repo": "celiaelazamey-arch/celasay",
     "productionUrl": "https://celasay.pro",
     "healthPath": "/api/health",
-    "repoFiles": 602,
-    "driveFiles": 81,
+    "repoFiles": 613,
+    "driveFiles": 82,
     "drivePresent": 79,
-    "drivePending": 2,
+    "drivePending": 3,
     "driveManifestAt": "2026-12-12"
   },
   "rule": {
@@ -18,8 +18,8 @@
     "vercelScope": "الالتزام المنشور يُستنسخ في commitSha داخل /api/health"
   },
   "counts": {
-    "github": 602,
-    "drive": 81,
+    "github": 613,
+    "drive": 82,
     "vercel": 1
   },
   "entries": [
@@ -568,6 +568,16 @@
       "driveName": "35 · MANUS-2027-COMPETITIVE-PLAN-AR.md",
       "driveFolder": "celasay",
       "driveState": "present"
+    },
+    {
+      "path": "docs/MFA-OPERATIONS-AR.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "82 · MFA-OPERATIONS-AR.md",
+      "driveFolder": "celasay",
+      "driveState": "pending"
     },
     {
       "path": "docs/MOTION-STUDIO-AR.md",
@@ -1166,6 +1176,12 @@
       ]
     },
     {
+      "path": "src/app/api/auth/mfa/route.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "src/app/api/auth/oauth/route.ts",
       "surfaces": [
         "github"
@@ -1491,6 +1507,18 @@
     },
     {
       "path": "src/components/LoopGuardBadges.tsx",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/components/MfaChallengeForm.tsx",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/components/MfaSecuritySection.tsx",
       "surfaces": [
         "github"
       ]
@@ -1929,6 +1957,18 @@
     },
     {
       "path": "src/lib/manusDoc.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/mfaFlag.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/mfaPolicy.ts",
       "surfaces": [
         "github"
       ]
@@ -2913,6 +2953,36 @@
     },
     {
       "path": "tests/manusTourPage.test.tsx",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/mfaFlag.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/mfaHardening.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/mfaPolicy.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/mfaRoute.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/mfaSecuritySection.test.tsx",
       "surfaces": [
         "github"
       ]
