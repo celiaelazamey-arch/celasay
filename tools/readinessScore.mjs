@@ -104,6 +104,7 @@ export function computeReadiness(options = {}) {
     /npm (run )?proof:retry/,
     /npm (run )?proof:verify/,
     /npm (run )?gate:cvab/,
+    /npm run benchmark\b/,
     /tsc --noEmit|npm run typecheck/,
     /npm (run )?test/,
     /npm run build/,
