@@ -6,7 +6,7 @@
     "repo": "celiaelazamey-arch/celasay",
     "productionUrl": "https://celasay.pro",
     "healthPath": "/api/health",
-    "repoFiles": 594,
+    "repoFiles": 598,
     "driveFiles": 80,
     "drivePresent": 79,
     "drivePending": 1,
@@ -18,7 +18,7 @@
     "vercelScope": "الالتزام المنشور يُستنسخ في commitSha داخل /api/health"
   },
   "counts": {
-    "github": 594,
+    "github": 598,
     "drive": 80,
     "vercel": 1
   },
@@ -915,6 +915,12 @@
     },
     {
       "path": "docs/evidence/agent-eval.json",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "docs/evidence/competitive-eval.json",
       "surfaces": [
         "github"
       ]
@@ -2530,6 +2536,12 @@
       ]
     },
     {
+      "path": "tests/competitiveEval.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "tests/conflictGuard.test.ts",
       "surfaces": [
         "github"
@@ -3575,6 +3587,18 @@
     },
     {
       "path": "tools/changelogCheck.mjs",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/competitiveEval.mjs",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/competitiveEval.ts",
       "surfaces": [
         "github"
       ]
