@@ -6,10 +6,10 @@
     "repo": "celiaelazamey-arch/celasay",
     "productionUrl": "https://celasay.pro",
     "healthPath": "/api/health",
-    "repoFiles": 605,
-    "driveFiles": 81,
+    "repoFiles": 610,
+    "driveFiles": 84,
     "drivePresent": 79,
-    "drivePending": 2,
+    "drivePending": 5,
     "driveManifestAt": "2026-12-12"
   },
   "rule": {
@@ -18,8 +18,8 @@
     "vercelScope": "الالتزام المنشور يُستنسخ في commitSha داخل /api/health"
   },
   "counts": {
-    "github": 605,
-    "drive": 81,
+    "github": 610,
+    "drive": 84,
     "vercel": 1
   },
   "entries": [
@@ -480,6 +480,16 @@
       "driveState": "present"
     },
     {
+      "path": "docs/GAWDAT-MAP-AR.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "82 · GAWDAT-MAP-AR.md",
+      "driveFolder": "celasay",
+      "driveState": "pending"
+    },
+    {
       "path": "docs/GITHUB-FREE-PLAN-ASSESSMENT.md",
       "surfaces": [
         "github",
@@ -568,6 +578,16 @@
       "driveName": "35 · MANUS-2027-COMPETITIVE-PLAN-AR.md",
       "driveFolder": "celasay",
       "driveState": "present"
+    },
+    {
+      "path": "docs/MERGE-PROTOCOL-AR.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "83 · MERGE-PROTOCOL-AR.md",
+      "driveFolder": "celasay",
+      "driveState": "pending"
     },
     {
       "path": "docs/MOTION-STUDIO-AR.md",
@@ -718,6 +738,16 @@
       "driveName": "49 · QUANTUM-LATTICE-LAB-AR.md",
       "driveFolder": "celasay",
       "driveState": "present"
+    },
+    {
+      "path": "docs/QURAN-UNIT-EVALUATION-AR.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "84 · QURAN-UNIT-EVALUATION-AR.md",
+      "driveFolder": "celasay",
+      "driveState": "pending"
     },
     {
       "path": "docs/RESEARCH-LEDGER-AR.md",
@@ -2744,6 +2774,12 @@
       ]
     },
     {
+      "path": "tests/gateCoverage.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "tests/githubConnector.test.ts",
       "surfaces": [
         "github"
@@ -3687,6 +3723,12 @@
     },
     {
       "path": "tools/evidence/verify-real-report.json",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/gate.mjs",
       "surfaces": [
         "github"
       ]

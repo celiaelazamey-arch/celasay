@@ -214,12 +214,14 @@ export function computeReadiness(options = {}) {
     },
   ];
 
+  const testsItem = items.find((i) => i.id === 'tests');
   const total = items.reduce((s, i) => s + (i.pass ? 1 : 0), 0);
-  return { items, total, max: items.length };
+  return { items, testsItem, total, max: items.length };
 }
 
 /** كتلة Markdown قابلة للتحديث داخل README (بين علامتين). */
 export function renderMarkdown(report) {
+  const testsItem = report.items.find((i) => i.id === 'tests');
   const rows = report.items.map(
     (i) =>
       `| ${i.pass ? '✅' : '❌'} | ${i.label} | ${i.value}${i.unit === '%' ? '%' : ` / ${i.target}`} | \`${i.evidence}\` |`
@@ -233,7 +235,7 @@ export function renderMarkdown(report) {
     '|---|---|---|---|',
     ...rows,
     '',
-    `> Counts declared tests and file-level discipline only. \`npm test\` remains the source of truth for passing tests (see CI).`,
+    `> ${testsItem.value} اختباراً في ${testsItem.evidence.split(' ')[0]} ملفاً — **معلنة** لا منفَّذة؛ العدد المنفَّذ يطبعه Vitest.`,
     '',
     MARKER_END,
   ].join('\n');

@@ -357,7 +357,24 @@ def survey() -> dict:
 
     api_routes = [f for f in under("src/app/api") if f.name == "route.ts"]
     auth_routes = [f for f in api_routes if "/api/auth/" in str(f)]
-    protected = [f for f in api_routes if "requireUser" in read(f)]
+    # Identity endpoints are reported as their own surface. The ratio below is
+    # computed over ONE set: the non-auth routes. Counting an auth route in the
+    # numerator while subtracting auth routes from the denominator is how the
+    # figure reached 103% (35/34) once a single auth route started calling
+    # requireUser. A ratio cannot exceed 100%, so the sets must match.
+    non_auth_routes = [f for f in api_routes if f not in auth_routes]
+    protected = [f for f in non_auth_routes if "requireUser" in read(f)]
+    # Named, not silently dropped: an auth route that also gates on requireUser
+    # is the one case this ratio deliberately excludes, and it is printed.
+    auth_routes_also_protected = [
+        f for f in auth_routes if "requireUser" in read(f)
+    ]
+    # Counted, not just listed: an auth route that is NOT protected must stay
+    # visible too, otherwise a new unprotected identity endpoint disappears
+    # silently from a report that only names the protected ones.
+    auth_routes_unprotected = [
+        f for f in auth_routes if f not in auth_routes_also_protected
+    ]
 
     migrations = sorted(under("supabase/migrations", (".sql",)))
     workflows = sorted(under(".github/workflows", (".yml",)))
@@ -436,7 +453,21 @@ def survey() -> dict:
         "api_routes": str(len(api_routes)),
         "auth_routes": str(len(auth_routes)),
         "protected_routes": str(len(protected)),
-        "protected_pct": f"{(100 * len(protected) / max(1, len(api_routes) - len(auth_routes))):.0f}",
+        "protected_pct": f"{(100 * len(protected) / max(1, len(non_auth_routes))):.0f}",
+        "non_auth_routes": str(len(non_auth_routes)),
+        "auth_routes_also_protected": str(len(auth_routes_also_protected)),
+        "auth_routes_unprotected": str(len(auth_routes_unprotected)),
+        "auth_routes_split": (
+            f"{len(auth_routes)} = {len(auth_routes_also_protected)} محمي"
+            f" + {len(auth_routes_unprotected)} غير محمي"
+        ),
+        "auth_routes_also_protected_note": (
+            "ومنها "
+            + ", ".join(sorted(str(f.relative_to(ROOT)).replace("\\", "/") for f in auth_routes_also_protected))
+            + " تنادي `requireUser` أيضًا وتُستثنى صراحةً"
+            if auth_routes_also_protected
+            else "ولا بوابة هوية تنادي `requireUser` اليوم"
+        ),
         "lib_files": fmt(len(under("src/lib"))),
         "lib_nested_cells": fmt(len(under("src/lib/cells"))),
         "lib_lines": fmt(count_lines(under("src/lib"))),
@@ -560,7 +591,7 @@ PREAMBLE = """<!-- هذا الملف مُولَّد. لا تحرّره بيدك:
 | جيش الدفاع (`tests/`) | <<tests_files>> ملفًا · <<tests_lines>> سطر — أي **<<test_to_src>> سطر اختبار لكل سطر برمجة** |
 | المكتبة الوطنية (`docs/`) | <<docs_files>> مستندًا · <<docs_lines>> سطر |
 | هيئة المساحة (`tools/`) | <<tools_files>> أداة · <<tools_lines>> سطر |
-| المدن الحدودية (`src/app/api`) | <<api_routes>> بوابة، منها <<auth_routes>> بوابة هوية و<<protected_routes>> محروسة بجمارك الدخول (**<<protected_pct>>%**) |
+| المدن الحدودية (`src/app/api`) | <<api_routes>> بوابة، منها <<auth_routes>> بوابة هوية. ومن <<non_auth_routes>> بوابة غير هوية، <<protected_routes>> محروسة بجمارك الدخول (**<<protected_pct>>%**) |
 | الوثائق الدستورية (`supabase/migrations`) | <<migrations>> تعديلًا دستوريًا |
 | الحرس الجمهوري (`.github/workflows`) | <<workflows>> كتيبة · <<actions_pinned>>/<<actions_refs>> سلاحًا مثبَّتًا بعتاده (SHA كامل) |
 
@@ -818,8 +849,10 @@ Issue مسبقًا)، **Structural** (بنية جديدة)، **Polish** (توث�
   كلٌّ منها بجواز OAuth 2.0 وPKCE، وكل جسر يمكن **إغلاقه فعليًا** بإبطال الرمز عند الفصل.
 - **الميناء الجوي:** Vercel — استيراد بنقرة، ونشر بموافقة (`src/lib/deployConsent.ts`)،
   وما بعد النشر تحقّق (`tools/postDeployVerify.mjs`) لا تصفيق.
-- **الجمارك:** كل بوابة في الميناء (<<protected_pct>>%) محروسة بـ `requireUser`، ما عدا
-  <<auth_routes>> بوابات الهوية الاستثناء **مُعلَنٌ في الكود**، لا منسيّ.
+- **الجمارك:** <<protected_pct>>% من البوابات غير الهوية (<<protected_routes>> من <<non_auth_routes>>)
+  محروسة بـ `requireUser`. البوابات الهوية (<<auth_routes>>) سطح منفصل لا يدخل النسبة.
+  التصنيف: <<auth_routes_split>>.
+  <<auth_routes_also_protected_note>> — الاستثناء **مُعلَنٌ**، لا صامت، والنسبة لا تتجاوز 100%.
 
 ### 4.4 ميزانية الدولة المعلنة
 
