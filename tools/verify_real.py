@@ -494,6 +494,10 @@ def check_fingerprints(root: Path = ROOT) -> dict:
     auth = (root / "src/components/AuthModal.tsx").read_text(encoding="utf-8")
     route = (root / "src/app/api/supabase/route.ts").read_text(encoding="utf-8")
     health = (root / "src/app/api/health/route.ts").read_text(encoding="utf-8")
+    # Synthetic test trees may not carry every file; a missing identity module
+    # must read as False (fingerprint fails), not as a crash.
+    identity_path = root / "src/lib/buildIdentity.ts"
+    identity = identity_path.read_text(encoding="utf-8") if identity_path.exists() else ""
     next_cfg = (root / "next.config.mjs").read_text(encoding="utf-8")
     return {
         "title_in_layout": "celasay.pro · AI Workspace | Chat, Code & Preview" in layout,
@@ -508,7 +512,16 @@ def check_fingerprints(root: Path = ROOT) -> dict:
         "gateway_calls_sync_owned_only": (
             "rpc/sync_owned_session" in route and "rpc/sync_agent_session" not in route
         ),
-        "health_exposes_commit_sha": "commitSha" in health and "VERCEL_GIT_COMMIT_SHA" in health,
+        # The env read used to live inside the health route; it now lives in
+        # `src/lib/buildIdentity.ts` so health and /api/nexus cannot disagree
+        # about which build is answering. The fingerprint follows the
+        # delegation instead of pinning a stale copy location — and it is
+        # stricter than before, because it now also requires the single source.
+        "health_exposes_commit_sha": (
+            "commitSha" in health
+            and "getBuildIdentity" in health
+            and "VERCEL_GIT_COMMIT_SHA" in identity
+        ),
         "api_default_no_store": "private, no-store" in next_cfg,
     }
 

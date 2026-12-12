@@ -1,15 +1,13 @@
 {
   "_generated": "tools/nexus_map.py --write — لا يُحرَّر يدويًا",
   "_why": "المسار الواحد له اسم مختلف في كل نظام؛ هذا هو الربط البيني الوحيد.",
+  "_deterministic": "دالّة على الشجرة وحدها: لا سجل git هنا. الالتزام والفرع يُقرآن وقت الطلب في src/lib/buildIdentity.ts، والمصدر المنشور هو /api/health.",
   "identity": {
     "repo": "celiaelazamey-arch/celasay",
-    "branch": "arena/ui-polish-fullbleed",
-    "commit": "0cc2943c65890b270abe40f45b743d83ebbd5c79",
-    "commitSubject": "feat(drive): back the whole project up to Drive from the owner's own session",
     "productionUrl": "https://celasay.pro",
     "healthPath": "/api/health",
-    "repoFiles": 575,
-    "driveFiles": 78
+    "repoFiles": 582,
+    "driveFiles": 79
   },
   "rule": {
     "driveNumbering": "width = max(2, digits(total)) — مطابقة numberedName في الكود",
@@ -17,8 +15,8 @@
     "vercelScope": "الالتزام المنشور يُستنسخ في commitSha داخل /api/health"
   },
   "counts": {
-    "github": 575,
-    "drive": 78,
+    "github": 582,
+    "drive": 79,
     "vercel": 1
   },
   "entries": [
@@ -517,12 +515,21 @@
       "driveFolder": "celasay"
     },
     {
+      "path": "docs/NEXUS-MAP-AR.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "37 · NEXUS-MAP-AR.md",
+      "driveFolder": "celasay"
+    },
+    {
       "path": "docs/ONE-PAGER.md",
       "surfaces": [
         "github",
         "drive"
       ],
-      "driveName": "37 · ONE-PAGER.md",
+      "driveName": "38 · ONE-PAGER.md",
       "driveFolder": "celasay"
     },
     {
@@ -531,7 +538,7 @@
         "github",
         "drive"
       ],
-      "driveName": "38 · OWNER-SETTINGS.md",
+      "driveName": "39 · OWNER-SETTINGS.md",
       "driveFolder": "celasay"
     },
     {
@@ -540,7 +547,7 @@
         "github",
         "drive"
       ],
-      "driveName": "39 · OWNERSHIP-AND-COMMERCIAL-USE-AR.md",
+      "driveName": "40 · OWNERSHIP-AND-COMMERCIAL-USE-AR.md",
       "driveFolder": "celasay"
     },
     {
@@ -549,7 +556,7 @@
         "github",
         "drive"
       ],
-      "driveName": "40 · PHASE-5-AL-JABR-BLUEPRINT-AR.md",
+      "driveName": "41 · PHASE-5-AL-JABR-BLUEPRINT-AR.md",
       "driveFolder": "celasay"
     },
     {
@@ -558,7 +565,7 @@
         "github",
         "drive"
       ],
-      "driveName": "41 · PHASE-6-ADAPTIVE-ROUTING-AR.md",
+      "driveName": "42 · PHASE-6-ADAPTIVE-ROUTING-AR.md",
       "driveFolder": "celasay"
     },
     {
@@ -567,7 +574,7 @@
         "github",
         "drive"
       ],
-      "driveName": "42 · PHASE-7-LOCAL-LEARNING-LOOP-AR.md",
+      "driveName": "43 · PHASE-7-LOCAL-LEARNING-LOOP-AR.md",
       "driveFolder": "celasay"
     },
     {
@@ -576,7 +583,7 @@
         "github",
         "drive"
       ],
-      "driveName": "43 · PHASE-8-LOCAL-TASK-COMPLETION-AR.md",
+      "driveName": "44 · PHASE-8-LOCAL-TASK-COMPLETION-AR.md",
       "driveFolder": "celasay"
     },
     {
@@ -585,7 +592,7 @@
         "github",
         "drive"
       ],
-      "driveName": "44 · PITCH-DECK-2027.md",
+      "driveName": "45 · PITCH-DECK-2027.md",
       "driveFolder": "celasay"
     },
     {
@@ -594,7 +601,7 @@
         "github",
         "drive"
       ],
-      "driveName": "45 · PR-CHECKLIST.md",
+      "driveName": "46 · PR-CHECKLIST.md",
       "driveFolder": "celasay"
     },
     {
@@ -603,7 +610,7 @@
         "github",
         "drive"
       ],
-      "driveName": "46 · PREVIEW-FRAME-ANCESTORS.md",
+      "driveName": "47 · PREVIEW-FRAME-ANCESTORS.md",
       "driveFolder": "celasay"
     },
     {
@@ -612,7 +619,7 @@
         "github",
         "drive"
       ],
-      "driveName": "47 · PROOF-OF-READINESS.md",
+      "driveName": "48 · PROOF-OF-READINESS.md",
       "driveFolder": "celasay"
     },
     {
@@ -621,7 +628,7 @@
         "github",
         "drive"
       ],
-      "driveName": "48 · PURGE-CONTROLLED-OPS-AR.md",
+      "driveName": "49 · PURGE-CONTROLLED-OPS-AR.md",
       "driveFolder": "celasay"
     },
     {
@@ -630,7 +637,7 @@
         "github",
         "drive"
       ],
-      "driveName": "49 · QUANTUM-LATTICE-LAB-AR.md",
+      "driveName": "50 · QUANTUM-LATTICE-LAB-AR.md",
       "driveFolder": "celasay"
     },
     {
@@ -639,7 +646,7 @@
         "github",
         "drive"
       ],
-      "driveName": "50 · RESEARCH-LEDGER-AR.md",
+      "driveName": "51 · RESEARCH-LEDGER-AR.md",
       "driveFolder": "celasay"
     },
     {
@@ -648,7 +655,7 @@
         "github",
         "drive"
       ],
-      "driveName": "51 · RESEARCH-PLAN-AR.md",
+      "driveName": "52 · RESEARCH-PLAN-AR.md",
       "driveFolder": "celasay"
     },
     {
@@ -657,7 +664,7 @@
         "github",
         "drive"
       ],
-      "driveName": "52 · RSA-LOCK-LAB-AR.md",
+      "driveName": "53 · RSA-LOCK-LAB-AR.md",
       "driveFolder": "celasay"
     },
     {
@@ -666,7 +673,7 @@
         "github",
         "drive"
       ],
-      "driveName": "53 · SAFE-COMPLETION-PLAN-AR.md",
+      "driveName": "54 · SAFE-COMPLETION-PLAN-AR.md",
       "driveFolder": "celasay"
     },
     {
@@ -675,7 +682,7 @@
         "github",
         "drive"
       ],
-      "driveName": "54 · SECURITY-FLASHCARDS-AR.md",
+      "driveName": "55 · SECURITY-FLASHCARDS-AR.md",
       "driveFolder": "celasay"
     },
     {
@@ -684,7 +691,7 @@
         "github",
         "drive"
       ],
-      "driveName": "55 · SEMANTIC-CACHE-THRESHOLD-AR.md",
+      "driveName": "56 · SEMANTIC-CACHE-THRESHOLD-AR.md",
       "driveFolder": "celasay"
     },
     {
@@ -693,7 +700,7 @@
         "github",
         "drive"
       ],
-      "driveName": "56 · SEMANTIC-SAMPLE-COLLECTION-AR.md",
+      "driveName": "57 · SEMANTIC-SAMPLE-COLLECTION-AR.md",
       "driveFolder": "celasay"
     },
     {
@@ -702,7 +709,7 @@
         "github",
         "drive"
       ],
-      "driveName": "57 · STALE-FINGERPRINT-PLAN-AR.md",
+      "driveName": "58 · STALE-FINGERPRINT-PLAN-AR.md",
       "driveFolder": "celasay"
     },
     {
@@ -711,7 +718,7 @@
         "github",
         "drive"
       ],
-      "driveName": "58 · STATE-DOSSIER-AR.md",
+      "driveName": "59 · STATE-DOSSIER-AR.md",
       "driveFolder": "celasay"
     },
     {
@@ -720,7 +727,7 @@
         "github",
         "drive"
       ],
-      "driveName": "59 · STATUS-REPORT-AR.md",
+      "driveName": "60 · STATUS-REPORT-AR.md",
       "driveFolder": "celasay"
     },
     {
@@ -729,7 +736,7 @@
         "github",
         "drive"
       ],
-      "driveName": "60 · TLS-PQ-PROBE-AR.md",
+      "driveName": "61 · TLS-PQ-PROBE-AR.md",
       "driveFolder": "celasay"
     },
     {
@@ -738,7 +745,7 @@
         "github",
         "drive"
       ],
-      "driveName": "61 · UI-EVIDENCE-AR.md",
+      "driveName": "62 · UI-EVIDENCE-AR.md",
       "driveFolder": "celasay"
     },
     {
@@ -747,7 +754,7 @@
         "github",
         "drive"
       ],
-      "driveName": "62 · VERIFICATION-REPORT-2026-12-10-AR.md",
+      "driveName": "63 · VERIFICATION-REPORT-2026-12-10-AR.md",
       "driveFolder": "celasay"
     },
     {
@@ -774,7 +781,7 @@
         "github",
         "drive"
       ],
-      "driveName": "63 · capability-extraction-plan.md",
+      "driveName": "64 · capability-extraction-plan.md",
       "driveFolder": "celasay"
     },
     {
@@ -789,7 +796,7 @@
         "github",
         "drive"
       ],
-      "driveName": "64 · connector-expansion-plan.md",
+      "driveName": "65 · connector-expansion-plan.md",
       "driveFolder": "celasay"
     },
     {
@@ -798,7 +805,7 @@
         "github",
         "drive"
       ],
-      "driveName": "65 · critique-notion-connector-2026-12-05.md",
+      "driveName": "66 · critique-notion-connector-2026-12-05.md",
       "driveFolder": "celasay"
     },
     {
@@ -807,7 +814,7 @@
         "github",
         "drive"
       ],
-      "driveName": "66 · developer-rules-and-architecture.md",
+      "driveName": "67 · developer-rules-and-architecture.md",
       "driveFolder": "celasay"
     },
     {
@@ -816,7 +823,7 @@
         "github",
         "drive"
       ],
-      "driveName": "67 · dropbox-connector-setup.md",
+      "driveName": "68 · dropbox-connector-setup.md",
       "driveFolder": "celasay"
     },
     {
@@ -861,7 +868,7 @@
         "github",
         "drive"
       ],
-      "driveName": "68 · github-connector-setup.md",
+      "driveName": "69 · github-connector-setup.md",
       "driveFolder": "celasay"
     },
     {
@@ -870,7 +877,7 @@
         "github",
         "drive"
       ],
-      "driveName": "69 · google-drive-oauth-setup.md",
+      "driveName": "70 · google-drive-oauth-setup.md",
       "driveFolder": "celasay"
     },
     {
@@ -879,7 +886,7 @@
         "github",
         "drive"
       ],
-      "driveName": "70 · google-workspace-oauth-setup.md",
+      "driveName": "71 · google-workspace-oauth-setup.md",
       "driveFolder": "celasay"
     },
     {
@@ -888,7 +895,7 @@
         "github",
         "drive"
       ],
-      "driveName": "71 · linear-connector-setup.md",
+      "driveName": "72 · linear-connector-setup.md",
       "driveFolder": "celasay"
     },
     {
@@ -897,7 +904,7 @@
         "github",
         "drive"
       ],
-      "driveName": "72 · mcp-security-guidelines.md",
+      "driveName": "73 · mcp-security-guidelines.md",
       "driveFolder": "celasay"
     },
     {
@@ -906,7 +913,7 @@
         "github",
         "drive"
       ],
-      "driveName": "73 · notion-connector-setup.md",
+      "driveName": "74 · notion-connector-setup.md",
       "driveFolder": "celasay"
     },
     {
@@ -915,7 +922,7 @@
         "github",
         "drive"
       ],
-      "driveName": "74 · production-verification-2026-12-05.md",
+      "driveName": "75 · production-verification-2026-12-05.md",
       "driveFolder": "celasay"
     },
     {
@@ -924,7 +931,7 @@
         "github",
         "drive"
       ],
-      "driveName": "75 · real-verification-2026-12-05.md",
+      "driveName": "76 · real-verification-2026-12-05.md",
       "driveFolder": "celasay"
     },
     {
@@ -933,7 +940,7 @@
         "github",
         "drive"
       ],
-      "driveName": "76 · real-verification-2026-12-06.md",
+      "driveName": "77 · real-verification-2026-12-06.md",
       "driveFolder": "celasay"
     },
     {
@@ -942,7 +949,7 @@
         "github",
         "drive"
       ],
-      "driveName": "77 · security-01-reproducible-report.md",
+      "driveName": "78 · security-01-reproducible-report.md",
       "driveFolder": "celasay"
     },
     {
@@ -951,7 +958,7 @@
         "github",
         "drive"
       ],
-      "driveName": "78 · security-01.md",
+      "driveName": "79 · security-01.md",
       "driveFolder": "celasay"
     },
     {
@@ -1243,6 +1250,12 @@
       ]
     },
     {
+      "path": "src/app/api/nexus/route.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "src/app/api/supabase/purge/route.ts",
       "surfaces": [
         "github"
@@ -1453,6 +1466,12 @@
       ]
     },
     {
+      "path": "src/data/nexusMap.json",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "src/lib/adaptiveRouter.ts",
       "surfaces": [
         "github"
@@ -1496,6 +1515,12 @@
     },
     {
       "path": "src/lib/boundedResponse.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/buildIdentity.ts",
       "surfaces": [
         "github"
       ]
@@ -2761,6 +2786,12 @@
       ]
     },
     {
+      "path": "tests/nexusMap.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "tests/notionConnector.test.ts",
       "surfaces": [
         "github"
@@ -3487,6 +3518,18 @@
       ]
     },
     {
+      "path": "tools/nexus_check.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/nexus_map.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "tools/ownerSettingsCheck.mjs",
       "surfaces": [
         "github"
@@ -3708,87 +3751,5 @@
         "github"
       ]
     }
-  ],
-  "drift": {
-    "docsLastCommit": {
-      "docs/AGENT-SYSTEM-REVIEW-2027.md": "0b0e56d",
-      "docs/AI-COMPREHENSION-LAYERS-AR.md": "0b0e56d",
-      "docs/AI-SECRETS-2026-PLAN-AR.md": "0b0e56d",
-      "docs/AI-THEORY-TO-SYSTEM-AR.md": "0b0e56d",
-      "docs/AUDIT_2027.md": "0b0e56d",
-      "docs/CELASAY-EXECUTION-CONTRACT-V1-AR.md": "0b0e56d",
-      "docs/CELIA-CORE-CONTRACT-MIGRATION-AR.md": "0b0e56d",
-      "docs/CELIA-ENGINEERING-LAWS-AR.md": "0b0e56d",
-      "docs/CELIA-GOLDEN-RUNNER-DESIGN-AR.md": "0b0e56d",
-      "docs/CELIA-LEARNING-ENGINE-AR.md": "0b0e56d",
-      "docs/CELIA-MANUS-2027-RELEASE-READINESS-AR.md": "0b0e56d",
-      "docs/CELIA-MVP-GOLDEN-DATASET-AR.md": "0b0e56d",
-      "docs/CELIA-MVP-SCOPE-BOUNDARIES-AR.md": "0b0e56d",
-      "docs/CELIA-OS-2027-GAP-AUDIT-AR.md": "0b0e56d",
-      "docs/CELIA-TRUST-ACTIVATION-PHASE2-AR.md": "0b0e56d",
-      "docs/CONFLICT-PLAN-AR.md": "0b0e56d",
-      "docs/CONSTRUCTIVE-CRITIQUE-PROTOCOL.md": "0b0e56d",
-      "docs/COUNCIL-MODE-AR.md": "0b0e56d",
-      "docs/CRYPTO-INVENTORY.md": "0cc2943",
-      "docs/DATA-RETENTION.md": "0b0e56d",
-      "docs/DEPLOYMENT-AGENT-AR.md": "0b0e56d",
-      "docs/DOC-GUARD-INVENTORY-AR.md": "0b0e56d",
-      "docs/DOC-STYLE.md": "0b0e56d",
-      "docs/ENV-MATRIX.md": "c4441f6",
-      "docs/EXECUTION-PLAN.md": "0b0e56d",
-      "docs/FULL-AUDIT-2026-12-05.md": "0b0e56d",
-      "docs/GITHUB-FREE-PLAN-ASSESSMENT.md": "0b0e56d",
-      "docs/GITHUB-REACH-ASSESSMENT.md": "0b0e56d",
-      "docs/INVESTOR-ONE-PAGER-2027.md": "0b0e56d",
-      "docs/ISOLATION-QUALIFICATION-V1-AR.md": "0b0e56d",
-      "docs/ISOLATION-TARGET-MANIFEST-V1-AR.md": "0b0e56d",
-      "docs/KNOWN-LIMITS.md": "0b0e56d",
-      "docs/L3-EXPANDED-BASELINE-AR.md": "0b0e56d",
-      "docs/LANGUAGE-INTEGRATION-ROADMAP-AR.md": "0b0e56d",
-      "docs/MANUS-2027-COMPETITIVE-PLAN-AR.md": "0b0e56d",
-      "docs/MOTION-STUDIO-AR.md": "0b0e56d",
-      "docs/ONE-PAGER.md": "0b0e56d",
-      "docs/OWNER-SETTINGS.md": "0b0e56d",
-      "docs/OWNERSHIP-AND-COMMERCIAL-USE-AR.md": "0cc2943",
-      "docs/PHASE-5-AL-JABR-BLUEPRINT-AR.md": "0b0e56d",
-      "docs/PHASE-6-ADAPTIVE-ROUTING-AR.md": "0b0e56d",
-      "docs/PHASE-7-LOCAL-LEARNING-LOOP-AR.md": "0b0e56d",
-      "docs/PHASE-8-LOCAL-TASK-COMPLETION-AR.md": "0b0e56d",
-      "docs/PITCH-DECK-2027.md": "0b0e56d",
-      "docs/PR-CHECKLIST.md": "0b0e56d",
-      "docs/PREVIEW-FRAME-ANCESTORS.md": "0b0e56d",
-      "docs/PROOF-OF-READINESS.md": "0b0e56d",
-      "docs/PURGE-CONTROLLED-OPS-AR.md": "0b0e56d",
-      "docs/QUANTUM-LATTICE-LAB-AR.md": "0b0e56d",
-      "docs/RESEARCH-LEDGER-AR.md": "0b0e56d",
-      "docs/RESEARCH-PLAN-AR.md": "0b0e56d",
-      "docs/RSA-LOCK-LAB-AR.md": "0b0e56d",
-      "docs/SAFE-COMPLETION-PLAN-AR.md": "0b0e56d",
-      "docs/SECURITY-FLASHCARDS-AR.md": "0b0e56d",
-      "docs/SEMANTIC-CACHE-THRESHOLD-AR.md": "0b0e56d",
-      "docs/SEMANTIC-SAMPLE-COLLECTION-AR.md": "0b0e56d",
-      "docs/STALE-FINGERPRINT-PLAN-AR.md": "0b0e56d",
-      "docs/STATE-DOSSIER-AR.md": "0cc2943",
-      "docs/STATUS-REPORT-AR.md": "0b0e56d",
-      "docs/TLS-PQ-PROBE-AR.md": "0b0e56d",
-      "docs/UI-EVIDENCE-AR.md": "0b0e56d",
-      "docs/VERIFICATION-REPORT-2026-12-10-AR.md": "0b0e56d",
-      "docs/capability-extraction-plan.md": "0b0e56d",
-      "docs/connector-expansion-plan.md": "0b0e56d",
-      "docs/critique-notion-connector-2026-12-05.md": "0b0e56d",
-      "docs/developer-rules-and-architecture.md": "0b0e56d",
-      "docs/dropbox-connector-setup.md": "0b0e56d",
-      "docs/github-connector-setup.md": "0b0e56d",
-      "docs/google-drive-oauth-setup.md": "0b0e56d",
-      "docs/google-workspace-oauth-setup.md": "0b0e56d",
-      "docs/linear-connector-setup.md": "0b0e56d",
-      "docs/mcp-security-guidelines.md": "0b0e56d",
-      "docs/notion-connector-setup.md": "0b0e56d",
-      "docs/production-verification-2026-12-05.md": "0b0e56d",
-      "docs/real-verification-2026-12-05.md": "0b0e56d",
-      "docs/real-verification-2026-12-06.md": "0b0e56d",
-      "docs/security-01-reproducible-report.md": "0b0e56d",
-      "docs/security-01.md": "0b0e56d"
-    }
-  }
+  ]
 }

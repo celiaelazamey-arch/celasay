@@ -13,6 +13,16 @@
   (عرض من الإجمالي، لا من الرقم). لو تغيّرت القاعدة هناك ولم تتغيّر هنا،
   ستنكسر المزامنة صامتة — والاختبار يمنع ذلك.
 
+قاعدة الحتمية — دُفعت ثمنها مرّة واحدة، فلا تُكسر:
+  **الخريطة دالّة على الشجرة وحدها.** النسخة الأولى كانت تخبز `HEAD` واسم
+  الفرع وموضوع الالتزام و«آخر التزام لكل وثيقة» عبر `git log`. النتيجة أن
+  ملفًا مولَّدًا لا يمكن أن يكون «حاليًا» أبدًا: يختلف مع كل التزام، فيكتبه
+  `precommit --check`، فيغيّر عدد أسطر `src/`، فيُسقط بوابة ملف الدولة في
+  الخطوة التالية من CI — بلا أن يمسّ أحدٌ شيئًا.
+  القاعدة الآن: **لا شيء من سجل git يدخل المخرجات.** الهوية الحيّة (الالتزام،
+  الفرع) تُقرأ وقت الطلب في `src/lib/buildIdentity.ts`، ومصدر الالتزام المنشور
+  الوحيد يبقى `/api/health`.
+
 التشغيل:
   python3 tools/nexus_map.py --write    # اكتب الخريطة
   python3 tools/nexus_map.py --check    # افشل إن انحرفت الملتزمة عن الشجرة
@@ -29,7 +39,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "src" / "data" / "nexusMap.json"
 
-# هوية النشر. تُقرأ من git لا من الشبكة: المصدر هو الالتزام نفسه.
+# هوية النشر الثابتة. **ليست** الالتزام: ذاك يُقرأ حيًّا من المنصّة.
 DEFAULT_REPO = "celiaelazamey-arch/celasay"
 DEFAULT_PROD = "https://celasay.pro"
 
@@ -50,8 +60,15 @@ def git(*args: str) -> str:
 
 def tracked_files() -> list[str]:
     """ما يراه git فعلًا — لا مشي القرص، الذي يحصي __pycache__ ويغيّر النتيجة
-    حسب من شغّل الاختبارات قبلك."""
-    out = git("ls-files", "-z", "--cached")
+    حسب من شغّل الاختبارات قبلك.
+
+    نطاق الملفات هو `--cached --others --exclude-standard` — **نفس** نطاق
+    `tools/nation_builder.py` بالضبط. السبب ليس التجميل: الملف الجديد غير
+    المتتبَّع قبل الالتزام. لو عدّته أداة واحدة فقط، لاختلفت الخريطة المولَّدة
+    قبل الالتزام عن شجرة CI بعده، فينحرف الملتزم بلا أن يمسّه أحد. هذا بالضبط
+    صنف العطل الذي أسقط CI، فالمصدر واحد هنا أيضًا.
+    """
+    out = git("ls-files", "-z", "--cached", "--others", "--exclude-standard")
     if not out:
         return []
     return sorted(p for p in out.split("\0") if p)
@@ -80,21 +97,13 @@ def surface_of(path: str) -> list[str]:
 def build() -> dict:
     files = tracked_files()
     docs = [p for p in files if any(Path(p).match(g) for g in DRIVE_DOC_GLOBS)]
-    commit = git("rev-parse", "HEAD")
-    branch = git("rev-parse", "--abbrev-ref", "HEAD")
-    subject = git("log", "-1", "--pretty=%s")
-    # آخر تعديل لكل ملف: git هو الساعة الوحيدة الموثوقة هنا.
-    last_commit = {
-        p: git("log", "-1", "--pretty=%h", "--", p) for p in docs
-    }
 
     entries = []
     for path in files:
         surfaces = surface_of(path)
         entry = {"path": path, "surfaces": surfaces}
         if "drive" in surfaces and path in docs:
-            idx = docs.index(path)
-            entry["driveName"] = numbered_name(idx, Path(path).name, len(docs))
+            entry["driveName"] = numbered_name(docs.index(path), Path(path).name, len(docs))
             entry["driveFolder"] = "celasay"
         if path == "README.md":
             entry["vercelPath"] = "/"
@@ -103,11 +112,12 @@ def build() -> dict:
     return {
         "_generated": "tools/nexus_map.py --write — لا يُحرَّر يدويًا",
         "_why": "المسار الواحد له اسم مختلف في كل نظام؛ هذا هو الربط البيني الوحيد.",
+        "_deterministic": (
+            "دالّة على الشجرة وحدها: لا سجل git هنا. الالتزام والفرع يُقرآن "
+            "وقت الطلب في src/lib/buildIdentity.ts، والمصدر المنشور هو /api/health."
+        ),
         "identity": {
             "repo": DEFAULT_REPO,
-            "branch": branch,
-            "commit": commit,
-            "commitSubject": subject,
             "productionUrl": DEFAULT_PROD,
             "healthPath": "/api/health",
             "repoFiles": len(files),
@@ -124,9 +134,6 @@ def build() -> dict:
             "vercel": sum("vercel-home" in e["surfaces"] for e in entries),
         },
         "entries": entries,
-        "drift": {
-            "docsLastCommit": last_commit,
-        },
     }
 
 
@@ -141,7 +148,7 @@ def main() -> int:
 
     if args.stats:
         print(json.dumps(data["counts"], ensure_ascii=False, indent=2))
-        print(f"commit {data['identity']['commit'][:7]} على {data['identity']['branch']}")
+        print(f"{data['identity']['repoFiles']} مسارًا في git · {data['identity']['driveFiles']} في Drive")
         return 0
 
     rendered = json.dumps(data, ensure_ascii=False, indent=2) + "\n"

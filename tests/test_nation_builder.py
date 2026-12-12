@@ -365,5 +365,55 @@ class AutomationChapterTest(unittest.TestCase):
         self.assertIn("ما لا تفعله الأتمتة هنا", self.text)
 
 
+class NexusMapDeterminism(unittest.TestCase):
+    """الخريطة المولَّدة دالّة على الشجرة، لا على لحظة التوليد.
+
+    الانحدار الذي أسقط CI: `tools/nexus_map.py` كان يخبز `HEAD` واسم الفرع
+    و`git log -1` لكل وثيقة. فملف مولَّد كان يختلف مع *كل* التزام، يكتبه
+    `precommit --check` في كل تشغيل، فيتغيّر عدد أسطر `src/` — فيُسقط بوابة
+    ملف الدولة في الخطوة التالية. الحارسان هنا يمنعان عودة هذا الصنف:
+    لا سجل git في المخرجات، وتوليدان متتاليان متطابقان بايتًا ببايت.
+    """
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.tool = ROOT / "tools" / "nexus_map.py"
+        cls.map = ROOT / "src" / "data" / "nexusMap.json"
+
+    def run_tool(self, *args: str) -> subprocess.CompletedProcess:
+        return subprocess.run(
+            [sys.executable, str(self.tool), *args],
+            cwd=ROOT, capture_output=True, text=True, timeout=120,
+        )
+
+    def test_generated_map_contains_no_git_history(self) -> None:
+        self.assertTrue(self.map.exists(), "nexusMap.json غير ملتزم")
+        raw = self.map.read_text(encoding="utf-8")
+        # SHA كامل = سجل git تسلّل إلى ملف مولَّد.
+        self.assertIsNone(
+            re.search(r"\b[0-9a-f]{40}\b", raw, re.IGNORECASE),
+            "الخريطة تخبز SHA — ملف مولَّد يحمل التزامًا لا يكون حاليًا أبدًا",
+        )
+        data = __import__("json").loads(raw)
+        for volatile in ("commit", "commitSubject", "branch"):
+            self.assertNotIn(
+                volatile, data.get("identity", {}),
+                f"identity.{volatile} مخبوز — الهوية الحيّة تُقرأ وقت الطلب",
+            )
+        self.assertNotIn("drift", data, "drift.docsLastCommit يعتمد على git log")
+
+    def test_two_consecutive_generations_are_byte_identical(self) -> None:
+        first = self.run_tool("--write")
+        self.assertEqual(first.returncode, 0, first.stderr)
+        before = self.map.read_bytes()
+        second = self.run_tool("--write")
+        self.assertEqual(second.returncode, 0, second.stderr)
+        self.assertEqual(
+            before, self.map.read_bytes(),
+            "توليدان متتاليان اختلفا — المخرجات تعتمد على شيء غير الشجرة",
+        )
+        self.assertEqual(self.run_tool("--check").returncode, 0)
+
+
 if __name__ == "__main__":
     unittest.main()

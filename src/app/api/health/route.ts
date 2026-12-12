@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { getBuildIdentity } from '@/lib/buildIdentity';
 import { enforceRateLimit, isDistributedRateLimitConfigured } from '@/lib/rateLimit';
 import { getGoogleDriveConfig, isGoogleDriveConfigured } from '@/lib/googleDriveConnector';
 import { getNotionConfig } from '@/lib/notionConnector';
@@ -20,12 +21,14 @@ import {
 export const dynamic = 'force-dynamic';
 
 const DEEP_PROBE_TIMEOUT_MS = 2500;
-const GIT_SHA_RE = /^[0-9a-f]{7,40}$/i;
 
-/** Public build SHA injected by Vercel (or CI). Strict hex allowlist — never arbitrary strings. */
+/**
+ * Public build SHA injected by Vercel (or CI). Strict hex allowlist — never
+ * arbitrary strings. The rule lives in `src/lib/buildIdentity.ts` so this
+ * endpoint and `/api/nexus` read one contract instead of two copies that drift.
+ */
 function getPublicCommitSha(): string | null {
-  const raw = (process.env.VERCEL_GIT_COMMIT_SHA || process.env.NEXT_PUBLIC_COMMIT_SHA || '').trim();
-  return GIT_SHA_RE.test(raw) ? raw.toLowerCase() : null;
+  return getBuildIdentity().commit;
 }
 
 function isAdminUser(userId: string): boolean {

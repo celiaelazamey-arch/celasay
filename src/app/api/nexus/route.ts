@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import nexusMap from '@/data/nexusMap.json';
 import { requireUser } from '@/lib/requireAuth';
 import { enforceRateLimit } from '@/lib/rateLimit';
+import { getBuildIdentity } from '@/lib/buildIdentity';
 
 /**
  * The system's own answer to "what am I, right now, and where do I live?"
@@ -16,15 +17,14 @@ import { enforceRateLimit } from '@/lib/rateLimit';
  * repository's paths — the shape of the system — and this codebase does not
  * publish its internals to anonymous callers. Deploy identity remains public on
  * `/api/health`, which is what the post-deploy contract reads.
+ *
+ * The live identity (commit, branch) is **not** stored in the map. The map is a
+ * pure function of the tree; the commit is read per request from
+ * `src/lib/buildIdentity.ts`, the same module `/api/health` uses, so the two
+ * endpoints cannot disagree about which build is answering.
  */
 
-const GIT_SHA_RE = /^[0-9a-f]{7,40}$/i;
 const REPO_RE = /^[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/;
-
-function deployedCommit(): string | null {
-  const raw = (process.env.VERCEL_GIT_COMMIT_SHA || process.env.NEXT_PUBLIC_COMMIT_SHA || '').trim();
-  return GIT_SHA_RE.test(raw) ? raw.toLowerCase() : null;
-}
 
 export async function GET(req: NextRequest) {
   const auth = await requireUser(req);
@@ -42,8 +42,8 @@ export async function GET(req: NextRequest) {
     auth.applyCookies ? auth.applyCookies(res) : res;
 
   const identity = nexusMap.identity;
+  const build = getBuildIdentity();
   const repo = REPO_RE.test(identity.repo) ? identity.repo : null;
-  const commit = deployedCommit() || identity.commit;
 
   return applyCookies(
     NextResponse.json(
@@ -52,12 +52,14 @@ export async function GET(req: NextRequest) {
         generated: nexusMap._generated,
         identity: {
           repo,
-          branch: identity.branch,
-          // The commit this build actually carries. Falls back to the commit the
-          // map was generated at, and says which one it is — never a guess.
-          commit,
-          commitSource: deployedCommit() ? 'deployment' : 'generated-map',
-          commitSubject: identity.commitSubject,
+          branch: build.branch,
+          branchSource: build.branch ? 'deployment' : 'unknown',
+          // Null means "the platform did not tell this build which commit it is".
+          // We say so instead of substituting a plausible SHA: the map holds no
+          // SHA at all, and inventing one would be the exact failure this
+          // endpoint exists to prevent.
+          commit: build.commit,
+          commitSource: build.commitSource,
           productionUrl: identity.productionUrl,
           healthPath: identity.healthPath,
         },

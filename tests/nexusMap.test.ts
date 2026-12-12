@@ -56,6 +56,22 @@ describe('nexus map — the single source of truth across systems', () => {
     const readme = nexusMap.entries.find((e) => e.path === 'README.md');
     expect(readme?.vercelPath).toBe('/');
   });
+
+  /**
+   * The regression that broke CI: the map baked in HEAD, the branch, and a
+   * `git log` hash per doc. A generated file containing a commit can is never
+   * "current" — `precommit --check` rewrote it on every run, shifting the line
+   * census that the state dossier asserts, which failed the next CI gate.
+   */
+  it('carries no commit history — a generated file with a SHA can never be current', () => {
+    const identity = nexusMap.identity as Record<string, unknown>;
+    expect(identity).not.toHaveProperty('commit');
+    expect(identity).not.toHaveProperty('commitSubject');
+    expect(identity).not.toHaveProperty('branch');
+    expect(nexusMap).not.toHaveProperty('drift');
+    // No 40-hex SHA anywhere in the generated artefact.
+    expect(JSON.stringify(nexusMap)).not.toMatch(/\b[0-9a-f]{40}\b/i);
+  });
 });
 
 describe('GET /api/nexus — the system answering what it is', () => {
@@ -85,14 +101,16 @@ describe('GET /api/nexus — the system answering what it is', () => {
     expect(data.identity.commitSource).toBe('deployment');
   });
 
-  it('falls back to the map commit and says so instead of guessing', async () => {
+  it('says "unknown" instead of inventing a commit when the platform is silent', async () => {
     vi.stubEnv('VERCEL_GIT_COMMIT_SHA', '');
     vi.stubEnv('NEXT_PUBLIC_COMMIT_SHA', '');
     vi.stubGlobal('fetch', vi.fn(async () => Response.json({ id: 'u', email: 'owner@celasay.pro' })));
     const res = await nexusGet(authedRequest());
     const data = await res.json();
-    expect(data.identity.commit).toBe(nexusMap.identity.commit);
-    expect(data.identity.commitSource).toBe('generated-map');
+    // The map holds no SHA by design (a generated file with a baked SHA can
+    // never be current). So the honest answer is null, not a stale hash.
+    expect(data.identity.commit).toBeNull();
+    expect(data.identity.commitSource).toBe('unknown');
   });
 
   it('rejects a malformed commit instead of echoing it', async () => {
@@ -100,8 +118,8 @@ describe('GET /api/nexus — the system answering what it is', () => {
     vi.stubGlobal('fetch', vi.fn(async () => Response.json({ id: 'u', email: 'owner@celasay.pro' })));
     const res = await nexusGet(authedRequest());
     const data = await res.json();
-    expect(data.identity.commit).toBe(nexusMap.identity.commit);
-    expect(data.identity.commitSource).toBe('generated-map');
+    expect(data.identity.commit).toBeNull();
+    expect(data.identity.commitSource).toBe('unknown');
   });
 
   it('exposes identity and counts, never file contents', async () => {

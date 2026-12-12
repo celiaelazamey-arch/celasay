@@ -41,6 +41,11 @@ OUTPUTS = {
     (ROOT / "docs" / "STATE-DOSSIER-AR.md").resolve(),
     (ROOT / "docs" / "assets" / "nation-map.svg").resolve(),
     (ROOT / "docs" / "assets" / "request-flow.svg").resolve(),
+    # مولَّد بأداة أخرى (`tools/nexus_map.py`)، وحجمه يتغيّر مع كل خريطة.
+    # عدّه كان يجعل ملف الدولة يعتمد على طول ملف مولَّد: أي تعديل في الخريطة
+    # يحرّك «سكان العاصمة» فينحرف المستند بلا أن يتغيّر كود. نفس قانون
+    # «الدولة لا تُحسب ضمن سكانها»، مطبَّقًا على كل مولَّد لا مخرجات هذه الأداة.
+    (ROOT / "src" / "data" / "nexusMap.json").resolve(),
 }
 
 SKIP_DIRS = {
