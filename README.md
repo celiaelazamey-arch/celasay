@@ -34,13 +34,13 @@ Stack: **Next.js 16.5 (Turbopack) · React 19.3 · TypeScript 6.0 (strict) · Ta
 
 | | Signal | Measured | Evidence |
 |---|---|---|---|
-| ✅ | اختبارات معلنة (ثابتة بلا حلقات) | 1781 / 250 | `162 ملفات في tests/` |
+| ✅ | اختبارات معلنة (ثابتة بلا حلقات) | 1786 / 250 | `163 ملفات في tests/` |
 | ✅ | مسارات API محمية بـ requireUser | 100% | `34/34 مسار (+6 سطح مصادقة مستثنى صراحةً)` |
 | ✅ | بوابات CI مفعّلة | 12 / 12 | `.github/workflows/ci.yml` |
 | ✅ | actions مثبّتة بـ SHA | 100% | `18/18 مرجع في 7 ملف` |
 | ✅ | موصّلات بعقد status موحّد | 5 / 5 | `src/app/api/connectors/*/status/route.ts` |
 | ✅ | حدود موثقة صراحة | 3 / 1 | `docs/real-verification-2026-12-05.md §9` |
-| ✅ | مستندات + SECURITY + CONTRIBUTING | 84 / 10 | `docs/*.md + SECURITY.md + CONTRIBUTING.md` |
+| ✅ | مستندات + SECURITY + CONTRIBUTING | 85 / 10 | `docs/*.md + SECURITY.md + CONTRIBUTING.md` |
 | ✅ | مكوّنات تحمل وسوم صدق صريحة | 2 / 1 | `src/components/*.tsx` |
 
 > Counts declared tests and file-level discipline only. `npm test` remains the source of truth for passing tests (see CI).
@@ -71,6 +71,8 @@ Stack: **Next.js 16.5 (Turbopack) · React 19.3 · TypeScript 6.0 (strict) · Ta
 > `node tools/capabilityTable.mjs --check` fails CI when this table and the tree disagree.
 
 <!-- capabilities:end -->
+
+**متانة التخزين على serverless:** [`docs/DURABILITY-STORAGE-AR.md`](docs/DURABILITY-STORAGE-AR.md) — `src/lib/storage.ts` تخزين متصفح لا خادم، والشرائح الخادمية الحقيقية (Redis بـTTL وSupabase) موصوفة بحدودها، وما لم يُقس لا يُدّعى.
 
 **ما بقي غير منفَّذ وخطته التنفيذية:** [`docs/EXECUTION-PLAN.md`](docs/EXECUTION-PLAN.md) — أربع موجات، كل بند بمعيار قبول قابل للتحقق، وما يحتاج المالك مفصول عمّا يُغلق من المستودع.
 

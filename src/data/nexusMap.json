@@ -6,10 +6,10 @@
     "repo": "celiaelazamey-arch/celasay",
     "productionUrl": "https://celasay.pro",
     "healthPath": "/api/health",
-    "repoFiles": 598,
-    "driveFiles": 80,
+    "repoFiles": 600,
+    "driveFiles": 81,
     "drivePresent": 79,
-    "drivePending": 1,
+    "drivePending": 2,
     "driveManifestAt": "2026-12-12"
   },
   "rule": {
@@ -18,8 +18,8 @@
     "vercelScope": "الالتزام المنشور يُستنسخ في commitSha داخل /api/health"
   },
   "counts": {
-    "github": 598,
-    "drive": 80,
+    "github": 600,
+    "drive": 81,
     "vercel": 1
   },
   "entries": [
@@ -438,6 +438,16 @@
       "driveName": "23 · DOC-STYLE.md",
       "driveFolder": "celasay",
       "driveState": "present"
+    },
+    {
+      "path": "docs/DURABILITY-STORAGE-AR.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "81 · DURABILITY-STORAGE-AR.md",
+      "driveFolder": "celasay",
+      "driveState": "pending"
     },
     {
       "path": "docs/ENV-MATRIX.md",
@@ -2645,6 +2655,12 @@
     },
     {
       "path": "tests/dropboxResolver.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/durabilityReport.test.ts",
       "surfaces": [
         "github"
       ]
