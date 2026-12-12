@@ -1,5 +1,5 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { mfaFlagState, isMfaEnabled, MFA_KILL_ENV, MFA_KILL_REDIS_KEY } from '@/lib/mfaFlag';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { mfaFlagState, isMfaEnabled, __resetMfaFlagCache, MFA_KILL_ENV, MFA_KILL_REDIS_KEY } from '@/lib/mfaFlag';
 
 /**
  * A kill switch that needs a redeploy is not a kill switch. These tests pin the
@@ -17,6 +17,7 @@ function redisStub(get: () => Promise<unknown>) {
 }
 
 describe('MFA runtime flag', () => {
+  beforeEach(() => __resetMfaFlagCache());
   afterEach(() => vi.unstubAllEnvs());
 
   it('disables on the environment variable even when Redis says enabled', async () => {
@@ -56,14 +57,14 @@ describe('MFA runtime flag', () => {
     expect(state).toEqual({ enabled: true, source: 'redis' });
   });
 
-  it('fails open — never takes sign-in down — when Redis throws', async () => {
+  it('enforces (fail-closed) when Redis throws', async () => {
     const state = await mfaFlagState(ENV_BASE, redisStub(async () => {
       throw new Error('ECONNRESET');
     }));
     expect(state).toEqual({ enabled: true, source: 'default' });
   });
 
-  it('fails open when Upstash is not configured at all', async () => {
+  it('stays enabled when Upstash is not configured at all', async () => {
     const state = await mfaFlagState({}, redisStub(async () => '1'));
     expect(state).toEqual({ enabled: true, source: 'default' });
   });
@@ -85,6 +86,7 @@ describe('MFA runtime flag', () => {
 });
 
 describe('MFA flag parsing is deliberate about what counts as off', () => {
+  beforeEach(() => __resetMfaFlagCache());
   afterEach(() => vi.unstubAllEnvs());
 
   it('treats TRUE, True and true with padding as off', async () => {
@@ -99,5 +101,56 @@ describe('MFA flag parsing is deliberate about what counts as off', () => {
       const state = await mfaFlagState({ ...ENV_BASE, [MFA_KILL_ENV]: value }, (() => null) as never);
       expect(state.enabled).toBe(true);
     }
+  });
+});
+
+describe('reading the switch is cheap and bounded', () => {
+  beforeEach(() => __resetMfaFlagCache());
+  afterEach(() => vi.unstubAllEnvs());
+
+  it('serves a second read from cache instead of the store', async () => {
+    const get = vi.fn(async () => null);
+    const t0 = 1_000_000;
+    await mfaFlagState(ENV_BASE, redisStub(get), t0);
+    await mfaFlagState(ENV_BASE, redisStub(get), t0 + 1_000);
+    expect(get).toHaveBeenCalledTimes(1);
+  });
+
+  it('re-reads after the enabled window (5s) expires', async () => {
+    const get = vi.fn(async () => null);
+    const t0 = 1_000_000;
+    await mfaFlagState(ENV_BASE, redisStub(get), t0);
+    await mfaFlagState(ENV_BASE, redisStub(get), t0 + 6_000);
+    expect(get).toHaveBeenCalledTimes(2);
+  });
+
+  it('holds a disabled decision longer (30s) than an enabled one', async () => {
+    const get = vi.fn(async () => '1');
+    const t0 = 1_000_000;
+    await mfaFlagState(ENV_BASE, redisStub(get), t0);
+    const stillCached = await mfaFlagState(ENV_BASE, redisStub(get), t0 + 20_000);
+    expect(stillCached).toEqual({ enabled: false, source: 'cache' });
+    expect(get).toHaveBeenCalledTimes(1);
+  });
+
+  it('lets the environment switch bypass a cached enabled decision', async () => {
+    const get = vi.fn(async () => null);
+    const t0 = 1_000_000;
+    await mfaFlagState(ENV_BASE, redisStub(get), t0);
+    const killed = await mfaFlagState({ ...ENV_BASE, [MFA_KILL_ENV]: '1' }, redisStub(get), t0 + 1_000);
+    expect(killed).toEqual({ enabled: false, source: 'env' });
+    expect(get).toHaveBeenCalledTimes(1);
+  });
+
+  it('never caches an unreadable store', async () => {
+    let calls = 0;
+    const get = vi.fn(async () => {
+      calls += 1;
+      throw new Error('boom');
+    });
+    const t0 = 1_000_000;
+    await mfaFlagState(ENV_BASE, redisStub(get), t0);
+    await mfaFlagState(ENV_BASE, redisStub(get), t0 + 100);
+    expect(calls).toBe(2);
   });
 });

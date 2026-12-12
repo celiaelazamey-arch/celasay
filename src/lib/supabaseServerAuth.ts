@@ -31,7 +31,9 @@ export function createSupabaseRouteClient(req: NextRequest) {
   const secure = isHttpsRequest(req);
 
   const supabase = createServerClient(url, anonKey, {
-    auth: { flowType: 'pkce', experimental: { recoveryCodes: true } },
+    // flowType is not set here on purpose: @supabase/ssr pins 'pkce' itself
+    // after merging these options, so declaring it was dead configuration.
+    auth: { experimental: { recoveryCodes: true } },
     cookies: {
       getAll() {
         return req.cookies.getAll();

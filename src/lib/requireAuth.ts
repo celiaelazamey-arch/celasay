@@ -71,11 +71,13 @@ export async function requireUser(
     const authorization = req.headers.get('authorization');
     const result = await checkSupabaseAccessToken(authorization, url, apiKey);
     if (result.status === 'ok') {
+      // Cheap pure checks first: a user with no verified factor, or an exempt
+      // path, never causes a Redis read.
       if (
         enforceAal2 &&
         shouldEnforceAal2(result.user.id, req.nextUrl.pathname) &&
-        (await isMfaEnabled()) &&
-        requiresAal2(result.aal, result.hasVerifiedFactor)
+        requiresAal2(result.aal, result.hasVerifiedFactor) &&
+        (await isMfaEnabled())
       ) {
         return { ok: false, response: NextResponse.json({ ok: false, error: 'mfa-required' }, { status: 403, headers: { 'Cache-Control': 'private, no-store' } }) };
       }
@@ -148,8 +150,9 @@ export async function requireUser(
         response: NextResponse.json({ ok: false, error: 'unauthorized' }, { status: 401 }),
       };
     }
-    if (enforceAal2 && shouldEnforceAal2(data.user.id, req.nextUrl.pathname) && (await isMfaEnabled())) {
-      const hasVerifiedFactor = Array.isArray(data.user.factors) && data.user.factors.some((factor) => factor.status === 'verified');
+    const hasVerifiedFactor = Array.isArray(data.user.factors) && data.user.factors.some((factor) => factor.status === 'verified');
+    // Same ordering as the bearer path: no verified factor -> no switch read.
+    if (enforceAal2 && shouldEnforceAal2(data.user.id, req.nextUrl.pathname) && hasVerifiedFactor && (await isMfaEnabled())) {
       const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
       const accessToken = sessionData.session?.access_token;
       if (sessionError || !accessToken) {

@@ -4,30 +4,42 @@ import { getRedis, isRedisConfigured } from '@/lib/redis';
  * مفتاح إيقاف MFA — يُقرأ **وقت الطلب**، لا وقت البناء.
  *
  * لماذا لا يكفي متغيّر بيئة؟ لأن قيم بيئة Vercel تُخبز في عملية النشر: تغييرها
- * ثم انتظار redeploy يعني أن مفتاح الإيقاف ليس مفتاحًا، بل قرار نشر جديد. هذا
- * الملف يقرأ الحالة من Upstash (الموجود أصلًا في هذا المشروع لـ rate limiting)
- * في كل طلب، فتغيير مفتاح Redis واحد يسري خلال ثوانٍ.
+ * ثم انتظار redeploy يعني أن مفتاح الإيقاف ليس مفتاحًا، بل قرار نشر جديد.
+ * يقرأ هذا الملف الحالة من Upstash فيسري تغيير واحد خلال ثوانٍ.
  *
- * ترتيب الأولوية، وكل فرع مقصود:
- * 1. `MFA_FEATURE_DISABLED=1` في البيئة ⟵ يُعطّل فورًا، حتى لو Redis يقول مفعّل.
- *    (خط الدفاع الأخير حين يتعذّر الوصول إلى Redis.)
- * 2. وجود مفتاح `celasay:mfa:disabled` في Redis ⟵ معطّل.
- * 3. تعذّر قراءة Redis ⟵ **يفتح** الميزة (fail-open هنا مقصود: مفتاح إيقاف
- *    لا يمكن قراءته ليس سببًا لتعطيل تسجيل الدخول بالبريد لكل المستخدمين.
- *    العكس — fail-closed — يحوّل عطل Redis إلى إغلاق كامل للتطبيق.)
+ * ## اقتصادات القراءة (بند مراجعة)
  *
- * لا يقرأ هذا الملف أسرارًا ولا يعيدها؛ يعيد حالة فقط.
+ * القراءة من Redis في كل طلب موثّق تهدر quota الخطة المجانية وتضيف latency
+ * لكل طلب — ومعظم المستخدمين بلا عامل، فلا قيمة للقراءة أصلًا.
+ *
+ * لذلك: **لا يُقرأ المخزن إلا حين يكون القرار على وشك الاعتماد عليه**
+ * (`shouldEnforceAal2 && requiresAal2`). من لا تظهر له شاشة تحدٍّ لا يُكلَّف
+ * قراءة. وفوق ذلك ذاكرة قصيرة (5 ثوانٍ) تمنع موجة قراءات عند كل تسجيل دخول،
+ * وقيمة `false` تُمسك مدة أطول (30 ثانية) لأنها القرار الحسّاس.
+ *
+ * ## عند فشل القراءة
+ *
+ * يُفعَّل **enforce** (fail-closed للحماية): قراءة فاشلة تعني أننا لا نعرف
+ * إن كان المفتاح قد سُحب، فالمضيّ بالمصادقة هو الخيار الآمن. ويبقى
+ * `MFA_FEATURE_DISABLED=1` في البيئة خطَّ دفاع أخيرًا متاحًا دائمًا، لأنه يُقرأ
+ * محليًا بلا شبكة.
+ *
+ * التعطيل العالمي عملية حساسة، فلا يُنصح بمفتاح بلا TTL: تعطيل منسي يبقى
+ * للأبد. هذا الملف لا يكتب المفتاح ولا يعطّل المصادقة نفسها — AAL2 فقط.
  */
 
 export const MFA_KILL_ENV = 'MFA_FEATURE_DISABLED';
 /** المفتاح الموجود = معطّل. الحذف = مفعّل. لا تُحفظ فيه قيمة. */
 export const MFA_KILL_REDIS_KEY = 'celasay:mfa:disabled';
 const READ_TIMEOUT_MS = 1200;
+/** مدة إمساك "مفعّل" قبل إعادة القراءة. */
+const CACHE_ENABLED_MS = 5_000;
+/** مدة إمساك "معطّل" — أطول، لأن تفعيله المتأخر يضر أكثر. */
+const CACHE_DISABLED_MS = 30_000;
 
-export type MfaFlagSource = 'env' | 'redis' | 'default';
+export type MfaFlagSource = 'env' | 'redis' | 'cache' | 'default';
 
 export interface MfaFlagState {
-  /** false ⟵ الميزة معطّلة: تُرفض إجراءات الإدارة، ويلتزم الدخول AAL1. */
   enabled: boolean;
   source: MfaFlagSource;
 }
@@ -37,16 +49,26 @@ function envKillSwitch(env: Record<string, string | undefined>): boolean {
   return raw === '1' || raw === 'true';
 }
 
-/**
- * يقرأ الحالة الفعلية. `redis` قابل للحقن للاختبار، ولا يُنشأ عند غياب الإعداد.
- */
+// Cache is keyed by nothing: one deployment, one switch. Stored per process.
+let cached: { state: MfaFlagState; until: number } | null = null;
+
+/** Visible to tests; never called from application code. */
+export function __resetMfaFlagCache(): void {
+  cached = null;
+}
+
 export async function mfaFlagState(
   env: Record<string, string | undefined> = process.env,
-  redisFactory: () => ReturnType<typeof getRedis> = () => getRedis(env)
+  redisFactory: () => ReturnType<typeof getRedis> = () => getRedis(env),
+  now: number = Date.now()
 ): Promise<MfaFlagState> {
+  // Cheapest and always available, and it must win over a stale cache: an
+  // operator who sets this expects it to apply on the next request.
   if (envKillSwitch(env)) return { enabled: false, source: 'env' };
-  if (!isRedisConfigured(env)) return { enabled: true, source: 'default' };
 
+  if (cached && now < cached.until) return { ...cached.state, source: 'cache' };
+
+  if (!isRedisConfigured(env)) return { enabled: true, source: 'default' };
   const redis = redisFactory();
   if (!redis) return { enabled: true, source: 'default' };
 
@@ -58,12 +80,21 @@ export async function mfaFlagState(
     ]);
     // A slow store is an unreadable switch, not a set key: the sentinel must be
     // distinguished by identity, never by comparing the returned string.
-    if (value === timeout) return { enabled: true, source: 'default' };
-    return value === null || value === undefined
-      ? { enabled: true, source: 'redis' }
-      : { enabled: false, source: 'redis' };
+    if (value === timeout) {
+      // Unreadable: enforce. Do not cache — the next request may read fine.
+      return { enabled: true, source: 'default' };
+    }
+    const state: MfaFlagState =
+      value === null || value === undefined
+        ? { enabled: true, source: 'redis' }
+        : { enabled: false, source: 'redis' };
+    cached = {
+      state,
+      until: now + (state.enabled ? CACHE_ENABLED_MS : CACHE_DISABLED_MS),
+    };
+    return state;
   } catch {
-    // A kill switch we cannot read must not take the whole login flow down.
+    // Unreadable store: enforce rather than assume MFA was switched off.
     return { enabled: true, source: 'default' };
   }
 }

@@ -4,7 +4,7 @@ import { createSupabaseRouteClient, hasSupabaseAuthCookie } from '@/lib/supabase
 import { clientKey, enforceRateLimit } from '@/lib/rateLimit';
 import { checkCookieSameOrigin } from '@/lib/csrfGuard';
 import { mfaFlagState } from '@/lib/mfaFlag';
-import { isRecoveryCode, isTotpCode } from '@/lib/mfaPolicy';
+import { isRecoveryCode, isRecentAuthentication, isTotpCode, RECENT_AUTH_WINDOW_MS } from '@/lib/mfaPolicy';
 
 const NO_STORE = { 'Cache-Control': 'private, no-store' };
 type MfaAction = 'enroll' | 'verify' | 'recovery-verify' | 'recovery-generate' | 'recovery-regenerate' | 'disable' | 'cancel-enrollment';
@@ -33,7 +33,7 @@ async function context(req: NextRequest, action: string) {
   if (error || !data.user?.id || data.user.id !== auth.user.id) {
     return { response: NextResponse.json({ ok: false, error: 'unauthorized' }, { status: 401, headers: NO_STORE }) } as const;
   }
-  return { ...client, userId: data.user.id } as const;
+  return { ...client, userId: data.user.id, lastSignInAt: data.user.last_sign_in_at ?? null } as const;
 }
 
 function respond(ctx: Awaited<ReturnType<typeof context>>, body: Record<string, unknown>, status = 200) {
@@ -147,6 +147,14 @@ export async function POST(req: NextRequest) {
 
   try {
     if (action === 'enroll') {
+      // Enrolling is the step that binds a NEW authenticator to the account.
+      // An attacker holding a stolen session would otherwise register a factor
+      // they own, and every later sign-in would demand a code only they have —
+      // locking the owner out while keeping the attacker in. A cookie alone is
+      // therefore not enough: the human must have authenticated recently.
+      if (!isRecentAuthentication(ctx.lastSignInAt)) {
+        return respond(ctx, { error: 'reauth-required', windowMinutes: RECENT_AUTH_WINDOW_MS / 60_000 }, 403);
+      }
       const { data: factors, error } = await ctx.supabase.auth.mfa.listFactors();
       if (error) return respond(ctx, { error: 'auth-unavailable' }, 503);
       if (factors.totp.some((factor) => factor.status === 'verified')) {

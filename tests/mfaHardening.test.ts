@@ -4,6 +4,7 @@ import { requireUser } from '@/lib/requireAuth';
 import * as supabaseServerAuth from '@/lib/supabaseServerAuth';
 import { POST as signinPost } from '@/app/api/auth/signin/route';
 import { POST as mfaPost, GET as mfaGet } from '@/app/api/auth/mfa/route';
+import { aalFromAccessToken, isRecentAuthentication, RECENT_AUTH_WINDOW_MS } from '@/lib/mfaPolicy';
 
 /**
  * These four groups exist because the MFA branch proved its gate through the
@@ -273,13 +274,51 @@ describe('same-origin guard on the MFA route', () => {
 //    هذا هو السؤال الذي طرحه المراجع. الجواب موثَّق كاختبار لا كرأي.
 // ---------------------------------------------------------------------------
 describe('enrolment surface: what an AAL1 cookie session can do', () => {
-  it('lets a hijacked AAL1 session start enrolment of a new factor', async () => {
+  it('refuses enrolment from a session that authenticated long ago', async () => {
     const enroll = vi.fn(async () => ({
       data: { id: 'attacker-factor-1', type: 'totp', totp: { qr_code: 'data:image/svg+xml;utf8,<svg/>', secret: 'SECRET', uri: 'otpauth://x' } },
       error: null,
     }));
     mockRouteClient({
-      getUser: vi.fn(async () => ({ data: { user: { id: 'u-123', email: 'o@e.com', factors: [] } }, error: null })),
+      getUser: vi.fn(async () => ({
+        // The classic stolen-session shape: a valid cookie whose human signed in
+        // two hours ago. Nothing here is forged; the age is the whole problem.
+        data: { user: { id: 'u-123', email: 'o@e.com', factors: [], last_sign_in_at: new Date(Date.now() - 2 * 60 * 60_000).toISOString() } },
+        error: null,
+      })),
+      mfa: {
+        listFactors: vi.fn(async () => ({ data: { all: [], totp: [] }, error: null })),
+        enroll,
+        challengeAndVerify: vi.fn(),
+        unenroll: vi.fn(),
+      },
+    });
+    const res = await mfaPost(
+      new NextRequest('https://celasay.vercel.app/api/auth/mfa', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-forwarded-for': nextIp(), cookie: AUTH_COOKIE, origin: 'https://celasay.vercel.app' },
+        body: JSON.stringify({ action: 'enroll' }),
+      })
+    );
+    // The attacker never reaches Supabase: no factor is created and no secret
+    // leaves the server. This is the regression this test exists to prevent.
+    expect(enroll).not.toHaveBeenCalled();
+    expect(res!.status).toBe(403);
+    const body = (await res!.json()) as { error?: string; windowMinutes?: number };
+    expect(body.error).toBe('reauth-required');
+    expect(body.windowMinutes).toBe(15);
+  });
+
+  it('allows enrolment after a recent sign-in', async () => {
+    const enroll = vi.fn(async () => ({
+      data: { id: 'fresh-factor-1', type: 'totp', totp: { qr_code: 'data:image/svg+xml;utf8,<svg/>', secret: 'SECRET', uri: 'otpauth://x' } },
+      error: null,
+    }));
+    mockRouteClient({
+      getUser: vi.fn(async () => ({
+        data: { user: { id: 'u-123', email: 'o@e.com', factors: [], last_sign_in_at: new Date().toISOString() } },
+        error: null,
+      })),
       mfa: {
         listFactors: vi.fn(async () => ({ data: { all: [], totp: [] }, error: null })),
         enroll,
@@ -296,14 +335,33 @@ describe('enrolment surface: what an AAL1 cookie session can do', () => {
     );
     expect(enroll).toHaveBeenCalledOnce();
     expect(res!.status).toBe(200);
-    const body = (await res!.json()) as { secret?: string };
-    // The new factor's secret is returned to whoever holds the AAL1 session.
-    expect(typeof body.secret).toBe('string');
+  });
+
+  it('treats a missing last_sign_in_at as not recent', async () => {
+    const enroll = vi.fn();
+    mockRouteClient({
+      getUser: vi.fn(async () => ({ data: { user: { id: 'u-123', email: 'o@e.com', factors: [] } }, error: null })),
+      mfa: { listFactors: vi.fn(async () => ({ data: { all: [], totp: [] }, error: null })), enroll },
+    });
+    const res = await mfaPost(
+      new NextRequest('https://celasay.vercel.app/api/auth/mfa', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-forwarded-for': nextIp(), cookie: AUTH_COOKIE, origin: 'https://celasay.vercel.app' },
+        body: JSON.stringify({ action: 'enroll' }),
+      })
+    );
+    expect(res!.status).toBe(403);
+    expect(enroll).not.toHaveBeenCalled();
   });
 
   it('refuses to enrol a second factor when one is already verified', async () => {
     mockRouteClient({
-      getUser: vi.fn(async () => ({ data: { user: { id: 'u-123', email: 'o@e.com', factors: [VERIFIED_FACTOR] } }, error: null })),
+      getUser: vi.fn(async () => ({
+        // Recently authenticated, so the re-auth gate passes and the 409 below
+        // is reached: this test is about the "already enrolled" branch only.
+        data: { user: { id: 'u-123', email: 'o@e.com', factors: [VERIFIED_FACTOR], last_sign_in_at: new Date().toISOString() } },
+        error: null,
+      })),
       mfa: {
         listFactors: vi.fn(async () => ({ data: { all: [VERIFIED_FACTOR], totp: [VERIFIED_FACTOR] }, error: null })),
         enroll: vi.fn(),
@@ -338,5 +396,59 @@ describe('enrolment surface: what an AAL1 cookie session can do', () => {
     );
     expect(res!.status).toBe(401);
     expect(unenroll).not.toHaveBeenCalled();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// 7. حِمل aal معدَّل: القرار لا يُبنى على قراءة محلية بلا تحقّق توقيع
+// ---------------------------------------------------------------------------
+describe('a tampered aal claim cannot satisfy the gate on its own', () => {
+  it('decodes whatever the payload says — this is why the gate needs getUser()', async () => {
+    // A cookie can carry any payload; nothing verifies the signature locally.
+    const forged = jwt('aal2');
+    expect(aalFromAccessToken(forged)).toBe('aal2');
+  });
+
+  it('still refuses when getUser() (the network check) does not confirm the user', async () => {
+    mockRouteClient({
+      // Supabase rejects the token, so the forged payload never reaches the gate.
+      getUser: vi.fn(async () => ({ data: { user: null }, error: { status: 401, name: 'AuthApiError', message: 'invalid jwt' } })),
+      getSession: vi.fn(async () => ({ data: { session: { access_token: jwt('aal2') } }, error: null })),
+    });
+    const res = await requireUser(cookieRequest('/api/agent'));
+    expect(res.ok).toBe(false);
+    if (!res.ok) expect(res.response.status).toBe(401);
+  });
+
+  it('reads the level from the session but the identity from the network check', async () => {
+    // The gate only runs after getUser() returns a user with a verified factor.
+    const getUser = vi.fn(async () => ({ data: { user: { id: 'u-123', email: 'o@e.com', factors: [VERIFIED_FACTOR] } }, error: null }));
+    mockRouteClient({
+      getUser,
+      getSession: vi.fn(async () => ({ data: { session: { access_token: jwt('aal2') } }, error: null })),
+    });
+    const res = await requireUser(cookieRequest('/api/agent'));
+    expect(getUser).toHaveBeenCalledOnce();
+    expect(res.ok).toBe(true);
+  });
+});
+
+describe('the re-authentication window', () => {
+  const now = Date.parse('2026-12-12T12:00:00Z');
+  const at = (msAgo: number) => new Date(now - msAgo).toISOString();
+
+  it('accepts a sign-in inside the window', () => {
+    expect(isRecentAuthentication(at(14 * 60_000), now)).toBe(true);
+  });
+  it('rejects a sign-in outside the window', () => {
+    expect(isRecentAuthentication(at(16 * 60_000), now)).toBe(false);
+  });
+  it('rejects missing, unparseable and future timestamps', () => {
+    expect(isRecentAuthentication(null, now)).toBe(false);
+    expect(isRecentAuthentication('not-a-date', now)).toBe(false);
+    expect(isRecentAuthentication(new Date(now + 10 * 60_000).toISOString(), now)).toBe(false);
+  });
+  it('uses a 15-minute window', () => {
+    expect(RECENT_AUTH_WINDOW_MS).toBe(15 * 60_000);
   });
 });
