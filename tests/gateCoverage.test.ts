@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 
 /**
@@ -111,5 +111,36 @@ describe('the artefact gate is read-only', () => {
 
   it('is wired to a package script so CI and the gate call the same thing', () => {
     expect(pkg.scripts['artefacts:check']).toBe('node tools/precommit.mjs --check');
+  });
+
+  it('restores a dirty tree byte-for-byte, including uncommitted hand edits', () => {
+    // The failure this guards: snapshotting per-generator and restoring inline
+    // meant an exception or a Ctrl-C mid-run left the writers' output on disk,
+    // destroying whatever the author had not committed. The restore now runs
+    // per drift, in `finally`, and from a signal handler.
+    const paths = ['README.md', 'src/data/nexusMap.json', 'docs/STATE-DOSSIER-AR.md'];
+    const before = new Map(paths.map((p) => [p, readFileSync(p)]));
+
+    // A hand edit no generator would produce, appended past the end so the
+    // readiness writer cannot simply overwrite the line it sits on.
+    const drifted = Buffer.from(
+      `${before.get('README.md')!.toString()}\n<!-- gate-restore-probe -->\n`,
+      'utf8'
+    );
+
+    try {
+      writeFileSync('README.md', drifted);
+      expect(runCheck()).toBe(1);
+      // The gate must leave the tree exactly as it found it — which for README
+      // means WITH the hand edit, not the pre-edit bytes. Asserting equality
+      // with `before` here was a contradiction: it demanded that the probe both
+      // survive and disappear. (Caught by this test failing.)
+      expect(readFileSync('README.md').equals(drifted), 'README.md lost the hand edit').toBe(true);
+      for (const p of paths.filter((p) => p !== 'README.md')) {
+        expect(readFileSync(p).equals(before.get(p)!), `${p} changed`).toBe(true);
+      }
+    } finally {
+      for (const [p, bytes] of before) writeFileSync(p, bytes);
+    }
   });
 });
