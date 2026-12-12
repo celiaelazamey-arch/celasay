@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import MorningDigest from '@/components/MorningDigest';
 import {
   ArrowLeft,
   ArrowRight,
@@ -32,9 +33,16 @@ interface AutomationItem {
   scheduleDescEn: string;
   active: boolean;
   prompt: string;
-  runsCount: number;
-  lastRunAr: string;
-  lastRunEn: string;
+  /**
+   * `demo` = بذرة تصميمية، لا سجلّ تشغيل خلفها.
+   *
+   * كانت هذه البطاقات تحمل عدّاد تشغيل (14) وسطر «آخر تشغيل: اليوم، 09:00 ص» —
+   * أرقام مكتوبة بخط اليد تصف تشغيلات **لم تحدث قط**: لا جدول، ولا مهمة، ولا
+   * مصدر بيانات. وهو نفس صنف العطل الذي أوقفه فحص بصمة Drive: واجهة تُخبر
+   * بثقة عن شيء لا تعرفه. زرّ «تشغيل الآن» حقيقي (يمرّر النص إلى المحادثة)،
+   * ولذلك يبقى — وما يُزاد عليه ادعاءً يُحذف.
+   */
+  demo: true | false;
 }
 
 export default function AutomationsView({
@@ -52,9 +60,7 @@ export default function AutomationsView({
       scheduleDescEn: 'Every day at 09:00 AM',
       active: true,
       prompt: 'استرجع آخر التغييرات من GitHub وأعد ملخصاً تنفيذياً بالمهام المكتملة في ملف daily-summary.md',
-      runsCount: 14,
-      lastRunAr: 'اليوم، 09:00 ص',
-      lastRunEn: 'Today, 09:00 AM',
+      demo: true,
     },
     {
       id: 'auto-2',
@@ -65,9 +71,7 @@ export default function AutomationsView({
       scheduleDescEn: 'Trigger: on Google Drive file change',
       active: true,
       prompt: 'افحص مجلد العروض التقديمية في Google Drive وحدث الفهرس المرجعي للمستندات',
-      runsCount: 28,
-      lastRunAr: 'أمس، 04:30 م',
-      lastRunEn: 'Yesterday, 04:30 PM',
+      demo: true,
     },
     {
       id: 'auto-3',
@@ -78,9 +82,7 @@ export default function AutomationsView({
       scheduleDescEn: 'Weekly: Every Sunday',
       active: false,
       prompt: 'شغّل فحص الأمان الشامل للتأكد من عدم وجود مسارات مكشوفة أو مفاتيح سرية غير مشفرة',
-      runsCount: 6,
-      lastRunAr: 'الأحد الماضي',
-      lastRunEn: 'Last Sunday',
+      demo: true,
     },
   ]);
 
@@ -107,9 +109,7 @@ export default function AutomationsView({
       scheduleDescEn: creatingType === 'schedule' ? 'Daily' : creatingType === 'trigger' ? 'On event' : 'On-demand natural flow',
       active: true,
       prompt: newPrompt.trim(),
-      runsCount: 0,
-      lastRunAr: 'لم يبدأ بعد',
-      lastRunEn: 'Not run yet',
+      demo: false,
     };
 
     setAutomations((prev) => [newItem, ...prev]);
@@ -315,6 +315,9 @@ export default function AutomationsView({
           </div>
         )}
 
+        {/* الملخص الصباحي: الميزة الوحيدة هنا التي تقرأ بيانات حقيقية الآن */}
+        <MorningDigest lang={lang} />
+
         {/* Existing Automations List */}
         <section aria-labelledby="active-automations-heading" className="space-y-4">
           <div className="flex items-center justify-between">
@@ -358,9 +361,28 @@ export default function AutomationsView({
                       {a.prompt}
                     </p>
                     <div className="flex items-center gap-4 mt-2 text-[11px] text-zinc-500">
-                      <span>{lang === 'ar' ? `عدد مرات التشغيل: ${a.runsCount}` : `Runs: ${a.runsCount}`}</span>
+                      {a.demo ? (
+                        <span
+                          className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border border-amber-500/30 bg-amber-500/10 text-amber-400"
+                          title={
+                            lang === 'ar'
+                              ? 'بذرة تصميمية: لا جدول تشغيل ولا سجلّ خلفها'
+                              : 'Design seed: no schedule and no run history behind it'
+                          }
+                        >
+                          {lang === 'ar' ? 'مثال · لم يُشغَّل' : 'Example · never run'}
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border border-zinc-700 bg-zinc-900 text-zinc-400">
+                          {lang === 'ar' ? 'أُنشئ الآن · لم يُشغَّل' : 'Created now · never run'}
+                        </span>
+                      )}
                       <span>•</span>
-                      <span>{lang === 'ar' ? `آخر تشغيل: ${a.lastRunAr}` : `Last run: ${a.lastRunEn}`}</span>
+                      <span>
+                        {lang === 'ar'
+                          ? 'التشغيل يدوي عبر الزرّ أدناه'
+                          : 'Runs manually via the button below'}
+                      </span>
                     </div>
                   </div>
                 </div>
