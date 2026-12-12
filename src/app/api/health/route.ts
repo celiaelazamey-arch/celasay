@@ -132,6 +132,7 @@ export async function GET(req: NextRequest) {
             tokenEncryption: isTokenEncryptionConfigured(),
             tokenEncryptionPreviousKey: isTokenEncryptionPreviousKeyConfigured(),
             driveConfigured: driveCfg.configured,
+            drivePinnedFolder: Boolean(driveCfg.pinnedFolderId),
             notionClientId: Boolean(notionCfg.clientId),
             notionClientSecret: Boolean(notionCfg.clientSecret),
             githubConfigured: isGitHubConfigured(),
@@ -180,6 +181,8 @@ export async function GET(req: NextRequest) {
         distributedRateLimit: isDistributedRateLimitConfigured(),
         vercelApiConfigured: Boolean((process.env.VERCEL_TOKEN || '').trim()),
         googleDriveConnectorConfigured: isGoogleDriveConfigured(),
+        // A boolean, never the id: health output must not expose folder identity.
+        googleDrivePinnedFolder: Boolean(getGoogleDriveConfig().pinnedFolderId),
         googleWorkspaceConnectorConfigured: isGoogleDriveConfigured(),
         githubConnectorConfigured: isGitHubConfigured(),
         notionConnectorConfigured: getNotionConfig().configured,

@@ -75,6 +75,15 @@ export interface GoogleDriveConfig {
   supabaseUrl: string;
   serviceKey: string;
   configured: boolean;
+  /**
+   * Optional fixed folder the owner has chosen as the workspace root.
+   *
+   * Unset by default: the connector keeps auto-creating and using
+   * `Celasay Arena Workspace` exactly as before. When set, the connector reads
+   * and writes in this folder instead of creating one, which lets an owner point
+   * the system at a folder they already organise themselves.
+   */
+  pinnedFolderId: string | null;
 }
 
 export function getGoogleDriveConfig(): GoogleDriveConfig {
@@ -82,6 +91,11 @@ export function getGoogleDriveConfig(): GoogleDriveConfig {
   const clientSecret = (process.env.GOOGLE_CLIENT_SECRET || '').trim();
   const supabaseUrl = (process.env.NEXT_PUBLIC_SUPABASE_URL || DEFAULT_SUPABASE_URL).replace(/\/+$/, '');
   const serviceKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+  // Only an unambiguous Drive folder id is accepted. Anything else is treated as
+  // unset, so a malformed value can never redirect the connector silently.
+  const rawPinned = (process.env.GOOGLE_DRIVE_PINNED_FOLDER_ID || '').trim();
+  const pinnedFolderId = /^[A-Za-z0-9_-]{10,100}$/.test(rawPinned) ? rawPinned : null;
+
   return {
     clientId,
     clientSecret,
@@ -90,6 +104,7 @@ export function getGoogleDriveConfig(): GoogleDriveConfig {
     configured: Boolean(
       clientId && clientSecret && serviceKey && isTokenEncryptionConfigured()
     ),
+    pinnedFolderId,
   };
 }
 
@@ -396,6 +411,16 @@ async function ensureWorkspaceFolderUnobserved(
   accessToken: string,
   cachedFolderId?: string | null
 ): Promise<{ id: string; webViewLink: string }> {
+  // A folder pinned by the owner wins over everything: the system must use the
+  // folder they chose, not one it once created for itself.
+  const pinned = getGoogleDriveConfig().pinnedFolderId;
+  if (pinned) {
+    return {
+      id: pinned,
+      webViewLink: `https://drive.google.com/drive/folders/${encodeURIComponent(pinned)}`,
+    };
+  }
+
   if (cachedFolderId) {
     const check = await fetch(
       `${GOOGLE_DRIVE_API}/files/${encodeURIComponent(

@@ -73,6 +73,7 @@
 | المتغيّر | callback | ماذا يتعطّل بغيابه |
 |---|---|---|
 | `GOOGLE_CLIENT_ID` · `GOOGLE_CLIENT_SECRET` | `/api/connectors/google-drive/callback` | بطاقة Google Drive تظهر «غير مهيّأة» |
+| `GOOGLE_DRIVE_PINNED_FOLDER_ID` (اختياري) | — | يُنشئ النظام مجلد `Celasay Arena Workspace` تلقائيًا (السلوك الافتراضي) |
 | `GITHUB_CLIENT_ID` · `GITHUB_CLIENT_SECRET` | `/api/connectors/github/callback` | ربط GitHub معطّل (قراءة REST العامة تبقى عبر `GITHUB_TOKEN`) |
 | `NOTION_CLIENT_ID` · `NOTION_CLIENT_SECRET` | `/api/connectors/notion/callback` | ربط Notion معطّل |
 | `LINEAR_CLIENT_ID` · `LINEAR_CLIENT_SECRET` | `/api/connectors/linear/callback` | ربط Linear معطّل |

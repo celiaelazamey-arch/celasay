@@ -8,6 +8,8 @@ import {
 import {
   GOOGLE_DRIVE_SCOPE,
   buildGoogleDriveAuthUrl,
+  ensureWorkspaceFolder,
+  getGoogleDriveConfig,
 } from '@/lib/googleDriveConnector';
 import { GET as driveGet, POST as drivePost } from '@/app/api/connectors/google-drive/route';
 import {
@@ -267,5 +269,46 @@ describe('Google Drive incremental consent connector', () => {
     );
     expect(discRes.status).toBe(200);
     expect(storedRows).toHaveLength(0);
+  });
+});
+
+describe('Pinned Drive folder (owner-chosen workspace root)', () => {
+  const VALID_PIN = '1E019zdPvZPeYEgEFkyNx1bgDblBqigeY';
+
+  beforeEach(() => {
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://yqzhgogmtscoqejuxplv.supabase.co');
+    vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'sb_secret_test');
+    vi.stubEnv('GOOGLE_CLIENT_ID', 'google-client-id.apps.googleusercontent.com');
+    vi.stubEnv('GOOGLE_CLIENT_SECRET', 'google-client-secret');
+    vi.stubEnv('TOKEN_ENCRYPTION_KEY', TEST_KEY_HEX);
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+
+  it('is unset by default, so existing deployments keep auto-creating their folder', () => {
+    expect(getGoogleDriveConfig().pinnedFolderId).toBeNull();
+  });
+
+  it('rejects a malformed value instead of silently redirecting the connector', () => {
+    for (const bad of ['', '   ', '../../etc', "abc' or name = 'x", 'short', 'a'.repeat(101), '<script>']) {
+      vi.stubEnv('GOOGLE_DRIVE_PINNED_FOLDER_ID', bad);
+      expect(getGoogleDriveConfig().pinnedFolderId, `must reject: ${bad}`).toBeNull();
+    }
+  });
+
+  it('uses the pinned folder without searching for or creating another one', async () => {
+    vi.stubEnv('GOOGLE_DRIVE_PINNED_FOLDER_ID', VALID_PIN);
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+
+    const folder = await ensureWorkspaceFolder(TEST_ACCESS_TOKEN, 'cached-folder-id');
+
+    expect(folder.id).toBe(VALID_PIN);
+    expect(folder.webViewLink).toContain(encodeURIComponent(VALID_PIN));
+    // The pin wins over the cached folder, and nothing is looked up or created.
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });
