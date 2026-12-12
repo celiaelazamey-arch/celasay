@@ -3,20 +3,23 @@
   "tests": [
     "tests/agentGuardrails.test.ts",
     "tests/council.test.ts",
-    "tests/councilRoute.test.ts"
+    "tests/councilRoute.test.ts",
+    "tests/verificationEvidence.test.ts"
   ],
   "testsSha256": {
     "tests/agentGuardrails.test.ts": "43a6448e02f8255332a13f56aac201b0e9f673bab3fa01786b01c02906f307b2",
     "tests/council.test.ts": "55a9748534ee362c49405c9b65ef79052ce1ce7d43e48f8be56facb0ba260ffe",
-    "tests/councilRoute.test.ts": "0b237de338a3facfee987bcb6fa4fb2f01474430509c6cbc3c6d8887bc64f710"
+    "tests/councilRoute.test.ts": "0b237de338a3facfee987bcb6fa4fb2f01474430509c6cbc3c6d8887bc64f710",
+    "tests/verificationEvidence.test.ts": "b7d479cec1d74a85e7c845631d62bd9d55823c271a7de64555d6ce428d5fb1c0"
   },
-  "command": "npx vitest run tests/agentGuardrails.test.ts tests/council.test.ts tests/councilRoute.test.ts",
-  "passed": 65,
+  "command": "npx vitest run tests/agentGuardrails.test.ts tests/council.test.ts tests/councilRoute.test.ts tests/verificationEvidence.test.ts",
+  "passed": 78,
   "failed": 0,
   "ok": true,
   "scope": {
     "real": [
-      "OutputVerification: jsonValid / rejectedPaths / duplicatePaths / invalidJsonFiles / externalAssetWarnings",
+      "OutputVerification: jsonValid / rejectedPaths / duplicatePaths / truncatedFileCount / totalBytesCapped / invalidJsonFiles / externalAssetWarnings",
+      "VerificationBadge يعرض invalid JSON وrejected paths وtruncation للمستخدم (tests/verificationEvidence.test.ts)",
       "المسار الكامل POST /api/agent → runExternalLLM → buildTurnResult مع مزوّد مُحاكى في fetch",
       "حسم المجلس من الوسوم على المسارين الحي والقالبي"
     ],

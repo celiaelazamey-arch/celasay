@@ -21,6 +21,10 @@ const TEST_FILES = [
   'tests/agentGuardrails.test.ts',
   'tests/council.test.ts',
   'tests/councilRoute.test.ts',
+  // The three fields the owner asked to surface to the user: invalid JSON,
+  // rejected paths and truncation. Without this file the evidence counted the
+  // engine's checks but never the badge that shows them.
+  'tests/verificationEvidence.test.ts',
 ];
 const OUT = 'docs/evidence/output-verification.json';
 
@@ -64,7 +68,8 @@ const evidence = {
   ...(note ? { note } : {}),
   scope: {
     real: [
-      'OutputVerification: jsonValid / rejectedPaths / duplicatePaths / invalidJsonFiles / externalAssetWarnings',
+      'OutputVerification: jsonValid / rejectedPaths / duplicatePaths / truncatedFileCount / totalBytesCapped / invalidJsonFiles / externalAssetWarnings',
+      'VerificationBadge يعرض invalid JSON وrejected paths وtruncation للمستخدم (tests/verificationEvidence.test.ts)',
       'المسار الكامل POST /api/agent → runExternalLLM → buildTurnResult مع مزوّد مُحاكى في fetch',
       'حسم المجلس من الوسوم على المسارين الحي والقالبي',
     ],

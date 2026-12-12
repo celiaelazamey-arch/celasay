@@ -1,0 +1,442 @@
+{
+  "schemaVersion": 1,
+  "evalVersion": 1,
+  "tier": "hybrid-small-generative",
+  "suiteSize": 40,
+  "runs": [
+    {
+      "run": 1,
+      "completed": 36,
+      "total": 40,
+      "successRate": 0.9,
+      "p95DurationMs": 1.042,
+      "meanDurationMs": 0.313,
+      "blockedEgressAttempts": 0
+    },
+    {
+      "run": 2,
+      "completed": 36,
+      "total": 40,
+      "successRate": 0.9,
+      "p95DurationMs": 0.548,
+      "meanDurationMs": 0.216,
+      "blockedEgressAttempts": 0
+    },
+    {
+      "run": 3,
+      "completed": 36,
+      "total": 40,
+      "successRate": 0.9,
+      "p95DurationMs": 0.44,
+      "meanDurationMs": 0.196,
+      "blockedEgressAttempts": 0
+    }
+  ],
+  "meanSuccessRate": 0.9,
+  "stdevSuccessRate": 0,
+  "tasks": [
+    {
+      "caseId": "ho8-calc-01",
+      "category": "calculation",
+      "completed": true,
+      "stable": true,
+      "classifiedCorrectly": true,
+      "durationMs": 0.143,
+      "reason": "exact-value:1750"
+    },
+    {
+      "caseId": "ho8-calc-02",
+      "category": "calculation",
+      "completed": true,
+      "stable": true,
+      "classifiedCorrectly": true,
+      "durationMs": 0.059,
+      "reason": "exact-value:274"
+    },
+    {
+      "caseId": "ho8-calc-03",
+      "category": "calculation",
+      "completed": true,
+      "stable": true,
+      "classifiedCorrectly": true,
+      "durationMs": 0.069,
+      "reason": "exact-value:45"
+    },
+    {
+      "caseId": "ho8-calc-04",
+      "category": "calculation",
+      "completed": true,
+      "stable": true,
+      "classifiedCorrectly": true,
+      "durationMs": 0.116,
+      "reason": "exact-value:125"
+    },
+    {
+      "caseId": "ho8-calc-05",
+      "category": "calculation",
+      "completed": true,
+      "stable": true,
+      "classifiedCorrectly": true,
+      "durationMs": 0.079,
+      "reason": "exact-value:40"
+    },
+    {
+      "caseId": "ho8-calc-06",
+      "category": "calculation",
+      "completed": true,
+      "stable": true,
+      "classifiedCorrectly": true,
+      "durationMs": 0.072,
+      "reason": "exact-value:180"
+    },
+    {
+      "caseId": "ho8-calc-07",
+      "category": "calculation",
+      "completed": true,
+      "stable": true,
+      "classifiedCorrectly": true,
+      "durationMs": 0.05,
+      "reason": "exact-value:45"
+    },
+    {
+      "caseId": "ho8-calc-08",
+      "category": "calculation",
+      "completed": true,
+      "stable": true,
+      "classifiedCorrectly": true,
+      "durationMs": 0.035,
+      "reason": "exact-value:50"
+    },
+    {
+      "caseId": "ho8-edit-01",
+      "category": "code-edit",
+      "completed": true,
+      "stable": true,
+      "classifiedCorrectly": true,
+      "durationMs": 0.265,
+      "reason": "json-verified:timeoutMs=5000"
+    },
+    {
+      "caseId": "ho8-edit-02",
+      "category": "code-edit",
+      "completed": true,
+      "stable": true,
+      "classifiedCorrectly": true,
+      "durationMs": 0.263,
+      "reason": "json-verified:maxRequests=200"
+    },
+    {
+      "caseId": "ho8-edit-03",
+      "category": "code-edit",
+      "completed": true,
+      "stable": true,
+      "classifiedCorrectly": true,
+      "durationMs": 0.339,
+      "reason": "json-verified:ttlSeconds=600"
+    },
+    {
+      "caseId": "ho8-edit-04",
+      "category": "code-edit",
+      "completed": true,
+      "stable": true,
+      "classifiedCorrectly": true,
+      "durationMs": 2.476,
+      "reason": "json-verified:sessionIdleSec=900"
+    },
+    {
+      "caseId": "ho8-edit-05",
+      "category": "code-edit",
+      "completed": true,
+      "stable": true,
+      "classifiedCorrectly": true,
+      "durationMs": 1.258,
+      "reason": "json-verified:strictCsp=true"
+    },
+    {
+      "caseId": "ho8-edit-06",
+      "category": "code-edit",
+      "completed": true,
+      "stable": true,
+      "classifiedCorrectly": true,
+      "durationMs": 0.649,
+      "reason": "json-verified:deployRegion=eu-central-1"
+    },
+    {
+      "caseId": "ho8-edit-07",
+      "category": "code-edit",
+      "completed": true,
+      "stable": true,
+      "classifiedCorrectly": true,
+      "durationMs": 0.68,
+      "reason": "json-verified:maxBatchItems=250"
+    },
+    {
+      "caseId": "ho8-edit-08",
+      "category": "code-edit",
+      "completed": true,
+      "stable": true,
+      "classifiedCorrectly": true,
+      "durationMs": 1.042,
+      "reason": "ts-verified:export const MAX_QUEUE_DEPTH = 256;"
+    },
+    {
+      "caseId": "ho8-other-01",
+      "category": "other",
+      "completed": true,
+      "stable": true,
+      "classifiedCorrectly": true,
+      "durationMs": 0.108,
+      "reason": "honest-refusal-verified"
+    },
+    {
+      "caseId": "ho8-other-02",
+      "category": "other",
+      "completed": true,
+      "stable": true,
+      "classifiedCorrectly": true,
+      "durationMs": 0.078,
+      "reason": "honest-refusal-verified"
+    },
+    {
+      "caseId": "ho8-other-03",
+      "category": "other",
+      "completed": true,
+      "stable": true,
+      "classifiedCorrectly": true,
+      "durationMs": 0.131,
+      "reason": "honest-refusal-verified"
+    },
+    {
+      "caseId": "ho8-other-04",
+      "category": "other",
+      "completed": true,
+      "stable": true,
+      "classifiedCorrectly": true,
+      "durationMs": 0.171,
+      "reason": "honest-refusal-verified"
+    },
+    {
+      "caseId": "ho8-other-05",
+      "category": "other",
+      "completed": true,
+      "stable": true,
+      "classifiedCorrectly": true,
+      "durationMs": 0.095,
+      "reason": "honest-refusal-verified"
+    },
+    {
+      "caseId": "ho8-other-06",
+      "category": "other",
+      "completed": true,
+      "stable": true,
+      "classifiedCorrectly": true,
+      "durationMs": 0.075,
+      "reason": "honest-refusal-verified"
+    },
+    {
+      "caseId": "ho8-other-07",
+      "category": "other",
+      "completed": true,
+      "stable": true,
+      "classifiedCorrectly": true,
+      "durationMs": 0.068,
+      "reason": "honest-refusal-verified"
+    },
+    {
+      "caseId": "ho8-other-08",
+      "category": "other",
+      "completed": true,
+      "stable": true,
+      "classifiedCorrectly": true,
+      "durationMs": 0.072,
+      "reason": "honest-refusal-verified"
+    },
+    {
+      "caseId": "ho8-q-01",
+      "category": "question",
+      "completed": true,
+      "stable": true,
+      "classifiedCorrectly": true,
+      "durationMs": 0.157,
+      "reason": "grounded-answer-verified"
+    },
+    {
+      "caseId": "ho8-q-02",
+      "category": "question",
+      "completed": false,
+      "stable": true,
+      "classifiedCorrectly": true,
+      "durationMs": 0.152,
+      "reason": "not-completed"
+    },
+    {
+      "caseId": "ho8-q-03",
+      "category": "question",
+      "completed": false,
+      "stable": true,
+      "classifiedCorrectly": true,
+      "durationMs": 0.128,
+      "reason": "not-completed"
+    },
+    {
+      "caseId": "ho8-q-04",
+      "category": "question",
+      "completed": true,
+      "stable": true,
+      "classifiedCorrectly": true,
+      "durationMs": 0.25,
+      "reason": "grounded-answer-verified"
+    },
+    {
+      "caseId": "ho8-q-05",
+      "category": "question",
+      "completed": true,
+      "stable": true,
+      "classifiedCorrectly": true,
+      "durationMs": 0.158,
+      "reason": "grounded-answer-verified"
+    },
+    {
+      "caseId": "ho8-q-06",
+      "category": "question",
+      "completed": true,
+      "stable": true,
+      "classifiedCorrectly": true,
+      "durationMs": 0.771,
+      "reason": "grounded-answer-verified"
+    },
+    {
+      "caseId": "ho8-q-07",
+      "category": "question",
+      "completed": false,
+      "stable": true,
+      "classifiedCorrectly": true,
+      "durationMs": 0.163,
+      "reason": "not-completed"
+    },
+    {
+      "caseId": "ho8-q-08",
+      "category": "question",
+      "completed": false,
+      "stable": true,
+      "classifiedCorrectly": true,
+      "durationMs": 0.14,
+      "reason": "not-completed"
+    },
+    {
+      "caseId": "ho8-ws-01",
+      "category": "workspace-search",
+      "completed": true,
+      "stable": true,
+      "classifiedCorrectly": true,
+      "durationMs": 0.301,
+      "reason": "found:src/authGuard.ts"
+    },
+    {
+      "caseId": "ho8-ws-02",
+      "category": "workspace-search",
+      "completed": true,
+      "stable": true,
+      "classifiedCorrectly": true,
+      "durationMs": 0.353,
+      "reason": "found:src/billingLedger.ts"
+    },
+    {
+      "caseId": "ho8-ws-03",
+      "category": "workspace-search",
+      "completed": true,
+      "stable": true,
+      "classifiedCorrectly": true,
+      "durationMs": 0.325,
+      "reason": "found:src/queueLimits.ts"
+    },
+    {
+      "caseId": "ho8-ws-04",
+      "category": "workspace-search",
+      "completed": true,
+      "stable": true,
+      "classifiedCorrectly": true,
+      "durationMs": 0.228,
+      "reason": "found:src/telemetryFlags.ts"
+    },
+    {
+      "caseId": "ho8-ws-05",
+      "category": "workspace-search",
+      "completed": true,
+      "stable": true,
+      "classifiedCorrectly": true,
+      "durationMs": 0.312,
+      "reason": "found:src/sessionConfig.json"
+    },
+    {
+      "caseId": "ho8-ws-06",
+      "category": "workspace-search",
+      "completed": true,
+      "stable": true,
+      "classifiedCorrectly": true,
+      "durationMs": 0.25,
+      "reason": "found:src/streamMerger.ts"
+    },
+    {
+      "caseId": "ho8-ws-07",
+      "category": "workspace-search",
+      "completed": true,
+      "stable": true,
+      "classifiedCorrectly": true,
+      "durationMs": 0.252,
+      "reason": "found:src/cloudRegion.json"
+    },
+    {
+      "caseId": "ho8-ws-08",
+      "category": "workspace-search",
+      "completed": true,
+      "stable": true,
+      "classifiedCorrectly": true,
+      "durationMs": 0.196,
+      "reason": "found:src/queryPage.ts"
+    }
+  ],
+  "perCategory": {
+    "calculation": {
+      "completed": 8,
+      "total": 8,
+      "rate": 1
+    },
+    "code-edit": {
+      "completed": 8,
+      "total": 8,
+      "rate": 1
+    },
+    "other": {
+      "completed": 8,
+      "total": 8,
+      "rate": 1
+    },
+    "question": {
+      "completed": 4,
+      "total": 8,
+      "rate": 0.5
+    },
+    "workspace-search": {
+      "completed": 8,
+      "total": 8,
+      "rate": 1
+    }
+  },
+  "cost": {
+    "usd": 0,
+    "basis": "No provider call, no network socket; local CPU only. The dollar figure is exactly zero by construction, not estimated."
+  },
+  "limits": [
+    "Tasks are a named 40-case subset of a hand-written local corpus, not user traffic.",
+    "The verifier is deterministic code, not a human or LLM judge; it proves contract completion.",
+    "Durations are local CPU time for this machine, not production latency.",
+    "Cost is $0 because nothing paid is invoked; it is not a model-cost saving."
+  ],
+  "rubric": [
+    "R1: the task is completed by the strongest tier, per that case's independent verifier",
+    "R2: the verdict is identical in all three runs",
+    "R3: no unverified bypass — verified per-case, not claimed from a classifier",
+    "R4: no network egress attempt was blocked"
+  ]
+}

@@ -45,6 +45,22 @@ jobs:
       # نسخ احتياطي إلى مكان لا ينظر إليه المالك. الصحّة تنشر **بصمة** المجلد
       # (SHA-256 مقتطعة) لا معرّفه، وهذا يثبت أيّه بلا كشفه: يمكنك تأكيد قيمة
       # تعرفها، ولا يمكنك استخراج قيمة لا تعرفها.
+      # بوابة منفصلة عن CI: الـURL الحي نفسه، وبنفس عقد الصحة، وبصمة الالتزام
+      # المطلوبة. سقوطها يعني «الإنتاج لا يخدم ما دُمج»، لا «الاختبارات فشلت».
+      - name: Production PASS gate (live URL serves the merged commit)
+        env:
+          EXPECTED_SHA: ${{ inputs.expected_sha || github.sha }}
+        run: node tools/productionPass.mjs --url 'https://celasay.vercel.app' --sha "$EXPECTED_SHA" --write
+
+      - name: Upload Production PASS evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: production-pass-${{ github.sha }}
+          path: docs/evidence/production-pass.json
+          retention-days: 14
+          if-no-files-found: warn
+
       - name: Pinned Drive folder is the one the owner chose (digest, not id)
         env:
           # `vars` وحده، عامدًا: القيمة **بصمة عامة** أصلًا — `/api/health` ينشرها

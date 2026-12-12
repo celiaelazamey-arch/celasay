@@ -6,10 +6,10 @@
     "repo": "celiaelazamey-arch/celasay",
     "productionUrl": "https://celasay.pro",
     "healthPath": "/api/health",
-    "repoFiles": 586,
-    "driveFiles": 79,
+    "repoFiles": 602,
+    "driveFiles": 81,
     "drivePresent": 79,
-    "drivePending": 0,
+    "drivePending": 2,
     "driveManifestAt": "2026-12-12"
   },
   "rule": {
@@ -18,8 +18,8 @@
     "vercelScope": "الالتزام المنشور يُستنسخ في commitSha داخل /api/health"
   },
   "counts": {
-    "github": 586,
-    "drive": 79,
+    "github": 602,
+    "drive": 81,
     "vercel": 1
   },
   "entries": [
@@ -162,6 +162,12 @@
       ]
     },
     {
+      "path": "CHANGELOG.md",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "CONTRIBUTING.md",
       "surfaces": [
         "github"
@@ -242,6 +248,16 @@
       "driveName": "05 · AUDIT_2027.md",
       "driveFolder": "celasay",
       "driveState": "present"
+    },
+    {
+      "path": "docs/BRANCH-TRIAGE.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "80 · BRANCH-TRIAGE.md",
+      "driveFolder": "celasay",
+      "driveState": "pending"
     },
     {
       "path": "docs/CELASAY-EXECUTION-CONTRACT-V1-AR.md",
@@ -422,6 +438,16 @@
       "driveName": "23 · DOC-STYLE.md",
       "driveFolder": "celasay",
       "driveState": "present"
+    },
+    {
+      "path": "docs/DURABILITY-STORAGE-AR.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "81 · DURABILITY-STORAGE-AR.md",
+      "driveFolder": "celasay",
+      "driveState": "pending"
     },
     {
       "path": "docs/ENV-MATRIX.md",
@@ -899,6 +925,12 @@
     },
     {
       "path": "docs/evidence/agent-eval.json",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "docs/evidence/competitive-eval.json",
       "surfaces": [
         "github"
       ]
@@ -2454,6 +2486,12 @@
       ]
     },
     {
+      "path": "tests/branchTriage.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "tests/branding.test.ts",
       "surfaces": [
         "github"
@@ -2472,7 +2510,19 @@
       ]
     },
     {
+      "path": "tests/capabilityTable.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "tests/cellContract.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/changelog.test.ts",
       "surfaces": [
         "github"
       ]
@@ -2491,6 +2541,12 @@
     },
     {
       "path": "tests/cloudSync.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/competitiveEval.test.ts",
       "surfaces": [
         "github"
       ]
@@ -2599,6 +2655,12 @@
     },
     {
       "path": "tests/dropboxResolver.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/durabilityReport.test.ts",
       "surfaces": [
         "github"
       ]
@@ -2995,6 +3057,12 @@
     },
     {
       "path": "tests/productionApproval.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/productionPass.test.ts",
       "surfaces": [
         "github"
       ]
@@ -3528,6 +3596,36 @@
       ]
     },
     {
+      "path": "tools/branchTriage.mjs",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/capabilityTable.mjs",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/changelogCheck.mjs",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/competitiveEval.mjs",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/competitiveEval.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "tools/cvab.mjs",
       "surfaces": [
         "github"
@@ -3655,6 +3753,12 @@
     },
     {
       "path": "tools/precommit.mjs",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/productionPass.mjs",
       "surfaces": [
         "github"
       ]
