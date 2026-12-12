@@ -34,10 +34,10 @@ Stack: **Next.js 16.5 (Turbopack) · React 19.3 · TypeScript 6.0 (strict) · Ta
 
 | | Signal | Measured | Evidence |
 |---|---|---|---|
-| ✅ | اختبارات معلنة (ثابتة بلا حلقات) | 1755 / 250 | `157 ملفات في tests/` |
+| ✅ | اختبارات معلنة (ثابتة بلا حلقات) | 1760 / 250 | `158 ملفات في tests/` |
 | ✅ | مسارات API محمية بـ requireUser | 100% | `34/34 مسار (+6 سطح مصادقة مستثنى صراحةً)` |
-| ✅ | بوابات CI مفعّلة | 11 / 11 | `.github/workflows/ci.yml` |
-| ✅ | actions مثبّتة بـ SHA | 100% | `17/17 مرجع في 7 ملف` |
+| ✅ | بوابات CI مفعّلة | 12 / 12 | `.github/workflows/ci.yml` |
+| ✅ | actions مثبّتة بـ SHA | 100% | `18/18 مرجع في 7 ملف` |
 | ✅ | موصّلات بعقد status موحّد | 5 / 5 | `src/app/api/connectors/*/status/route.ts` |
 | ✅ | حدود موثقة صراحة | 3 / 1 | `docs/real-verification-2026-12-05.md §9` |
 | ✅ | مستندات + SECURITY + CONTRIBUTING | 83 / 10 | `docs/*.md + SECURITY.md + CONTRIBUTING.md` |
@@ -206,7 +206,7 @@ npm run build        # بناء إنتاجي (Next 16 Turbopack)
 npm run start        # تشغيل البناء الإنتاجي
 npm run lint         # ESLint 10 flat config + قواعد React 19
 npm run typecheck    # tsc --noEmit (TypeScript 6.0)
-npm test             # Vitest 5.1 — 1928 حالة منفَّذة؛ 1755 اختباراً في 157 ملفاً مُعلناً في الشجرة
+npm test             # Vitest 5.1 — 1933 حالة منفَّذة؛ 1760 اختباراً في 158 ملفاً مُعلناً في الشجرة
                      # تشمل PGlite لترحيلات Postgres والـ RPC الذرية؛ `.each` يُعدّ كل حالة على حدة
                      # الرقمان ليسا تناقضاً: الثاني عدد التصريحات الثابتة في الشجرة
                      # (`it(`/`test(` بلا حلقات) ويقرأه tools/readinessScore.mjs،
@@ -217,6 +217,7 @@ npm run test:coverage # تغطية Vitest (v8) بعتبات حاجبة صريح�
 npm run test:e2e     # Playwright (Chromium سطح مكتب + جوال، 22 اختباراً): ترويسات الأمان، بوابة الدخول، احتواء XSS في المعاينة
 npm run test:postgres # اختياري: عزل Postgres حقيقي محلي (POSTGRES_BIN — يخرج 2 إن غاب، لا 1)
 npm run proof:retry   # دليل واحد قابل للمشاركة: إعادة محاولة بعد ضياع الرد ⇒ لا كتابة ثانية (docs/evidence/retry-proof.json)
+npm run benchmark     # قياس CELIA المحلي ومقارنة الإنجاز وتعديل الكود بخط الأساس: benchmark-results/report.json
 npm run eval:agent    # تقييم حتمي لمخرجات الوكيل: 28 مهمة · 636 تحقّقًا · بلا شبكة (docs/evidence/agent-eval.json)
 npm run eval:golden   # حزمة Golden Runner العامة (36 حالة حتمية · مصفوفة أحكام · micro-USD): docs/evidence/golden-public-report.json
 npm run verify:python # مسح بايثون الثابت والأمني السريع (بلا اعتماديات، قراءة فقط)
@@ -229,8 +230,10 @@ node tools/distributedRateLimitProbe.mjs --url https://celasay.vercel.app \
                              # إثبات سلوكي أن محدِّد المعدّل يفعل فعلاً (429 + Retry-After)
 ```
 
+**[CELIA Benchmark Engine](docs/PHASE-8-LOCAL-TASK-COMPLETION-AR.md)**: يشغّل `npm run benchmark` المستويات المحلية الثلاثة على 60 مهمة، منها 12 لتعديل الكود، دون مزوّد خارجي. يقارن CI كل مقياس على حدة مع [خط الأساس](docs/evidence/phase8-local-completion-report.json) ويرفق تقرير JSON. أزمنة التنفيذ للتشخيص فقط.
+
 **CI** (`.github/workflows/ci.yml`):
-- مهمة `verify` على مصفوفة **Node 24 و26**: حتمية بالكامل بصفر مفاتيح مزوّدين (`OPENAI_API_KEY` / `OPENROUTER_API_KEY` / `GEMINI_API_KEY` مفرَّغة في كامل الوظيفة) — `npm ci` → `npm audit --audit-level=high` (حالياً **0 ثغرات**) → lint → typecheck → 1883 اختباراً (وعتبات تغطية) → مسح بايثون الثابت + `unittest` → حارس تكرار تقرير جولة Manus → بناء إنتاجي.
+- مهمة `verify` على مصفوفة **Node 24 و26**: حتمية بالكامل بصفر مفاتيح مزوّدين (`OPENAI_API_KEY` / `OPENROUTER_API_KEY` / `GEMINI_API_KEY` مفرَّغة في كامل الوظيفة) — `npm ci` → `npm audit --audit-level=high` (حالياً **0 ثغرات**) → lint → typecheck → `npm run benchmark` → `npm test` (وعتبات تغطية) → مسح بايثون الثابت + `unittest` → حارس تكرار تقرير جولة Manus → بناء إنتاجي.
 - مهمة `e2e` على Node 24: تثبيت Chromium وتشغيل اختبارات Playwright.
 
 ---

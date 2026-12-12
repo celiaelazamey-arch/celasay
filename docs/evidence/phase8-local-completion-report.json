@@ -10,6 +10,7 @@
   },
   "holdoutSuiteSize": 60,
   "holdoutDisjointVerified": true,
+  "holdoutInputsSha256": "b960f1b8135a6d7e4e0bc2082959ba212784cdf0acf4f6f31dd4c65cf731517e",
   "tiers": {
     "deterministic-rules": {
       "tier": "deterministic-rules",

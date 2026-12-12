@@ -30,6 +30,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2 # PR merge commit and its parents, including the trusted baseline
 
       - name: Setup Node ${{ matrix.node }}
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -48,6 +50,31 @@ jobs:
 
       - name: Typecheck
         run: npx tsc --noEmit
+
+      # Compare before the exact Phase 8 evidence test. A PR cannot hide a drop
+      # by committing a lower score together with the code that caused it.
+      - name: CELIA local benchmark (overall and code-edit regression gate)
+        id: benchmark
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            git show "${PR_BASE_SHA:?}:docs/evidence/phase8-local-completion-report.json" > "$RUNNER_TEMP/phase8-baseline.json"
+            npm run benchmark -- --baseline "$RUNNER_TEMP/phase8-baseline.json"
+          else
+            npm run benchmark
+          fi
+
+      - name: Upload local benchmark results (including failures)
+        if: success() || steps.benchmark.outcome == 'failure'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: celia-benchmark-node-${{ matrix.node }}
+          path: |
+            benchmark-results/report.json
+            benchmark-results/current.json
+          retention-days: 7
+          if-no-files-found: error
 
       - name: Unit + PGlite atomic RPC tests
         run: npm test

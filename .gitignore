@@ -41,5 +41,8 @@ next-env.d.ts
 __pycache__/
 *.py[cod]
 
+# local benchmark runs (the reviewed baseline lives in docs/evidence/)
+/benchmark-results/
+
 # vitest artifacts
 .vitest/
