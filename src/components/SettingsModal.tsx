@@ -254,6 +254,7 @@ function SettingsDialog({
             </>
           )}
         </form>
+        <MfaSecuritySection lang={lang} />
         <div className="px-6">
           <PurgeDataSection lang={lang} onVerifiedPurge={onVerifiedPurge} />
         </div>
