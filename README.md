@@ -236,7 +236,7 @@ npm run typecheck    # tsc --noEmit (TypeScript 6.0)
 npm test             # Vitest 5.1 — تشمل PGlite لترحيلات Postgres والـ RPC الذرية
                      #
                      # رقم واحد موثوق: مُنفَّذ = 2055  ← ما يطبعه Vitest (وفي CI)
-                     # رقم ثانٍ موسوم:  declared = 1874 في 170 ملفاً  ← تصريحات ثابتة
+                     # رقم ثانٍ موسوم:  declared = 1874 اختباراً في 170 ملفاً  ← تصريحات ثابتة
                      #                 (`it(`/`test(` بلا حلقات) يقرأها tools/readinessScore.mjs
                      # الفرق (181) = حالات `it.each`/`describe.each`؛ التصريح واحد والتنفيذ متعدد.
                      # عند التعارض يُصدَّق `مُنفَّذ`، وهو ما يقرأه حارس repoConsistency.
