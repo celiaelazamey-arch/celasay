@@ -3,6 +3,7 @@ import {
   COUNCIL_SEATS,
   assembleSession,
   assignSeatModels,
+  buildDeliberationPacket,
   councilBrief,
   councilSummary,
   decideCouncil,
@@ -310,5 +311,66 @@ describe('ذاكرة القرار — سياق لا أرشيف', () => {
     }));
     expect(sanitizePriorDecisions(many)).toHaveLength(MAX_PRIOR_DECISIONS);
     expect(MAX_PRIOR_DECISIONS).toBe(5);
+  });
+
+  // الجولة الثانية — التمرير التداولي. المبدأ: مقعد يرى رأي زميله يناقضه
+  // بالدليل؛ مقعد لا يراه يعطي الرأي نفسه بصياغة أخرى. الاختبار يقيس الأثر في
+  // الـprompt نفسه، لا وجود الخيار في التوقيع.
+  describe('جولة المداولة الثانية', () => {
+    const peer = {
+      fromSeat: 'architect' as const,
+      fromSeatNameAr: 'المعماري',
+      fromSeatNameEn: 'The Architect',
+      summary: 'يكفي ملف واحد لهذا التغيير.',
+      simulated: false,
+    };
+
+    it('الجولة الأولى لا تذكر زملاء — لا سطر إضافي', () => {
+      const brief = councilBrief(COUNCIL_SEATS[1], 'مشكلة');
+      expect(brief).not.toContain('الجولة الأولى');
+      expect(brief).not.toContain(peer.summary);
+    });
+
+    it('الجولة الثانية تُمرّر الرأي وتطلب النقد لا التلخيص', () => {
+      const brief = councilBrief(COUNCIL_SEATS[1], 'مشكلة', {
+        deliberationPacket: [peer],
+      });
+      expect(brief).toContain(peer.summary);
+      expect(brief).toContain('نقدها لا تلخيصها');
+      // اللسان يحدّد السلوك: «أكملها» تُنتج إعادة صياغة لا نقدًا.
+      expect(brief).not.toContain('أكملها');
+    });
+
+    it('رأي قالبي يُوسم بأنه قالب — المستخدم يعرف مصدره', () => {
+      const brief = councilBrief(COUNCIL_SEATS[1], 'مشكلة', {
+        deliberationPacket: [{ ...peer, simulated: true }],
+      });
+      expect(brief).toContain('قالب لا نموذج');
+    });
+
+    it('جولة ثانية بلا آراء تُعلَن خطأً ولا تمرّ صامتة', () => {
+      const brief = councilBrief(COUNCIL_SEATS[1], 'مشكلة', { deliberationPacket: [] });
+      expect(brief).toContain('لم تُمرَّر آراء');
+      expect(brief).not.toContain('نقدها لا تلخيصها');
+    });
+
+    it('الملخّص يُقصّ إلى 600 حرف — يُقرأ ليناقَض لا ليُنسخ', () => {
+      const long = 'ا'.repeat(2_000);
+      const packet = buildDeliberationPacket({
+        seat: 'architect',
+        seatNameAr: 'المعماري',
+        seatNameEn: 'The Architect',
+        content: long,
+        simulated: false,
+        source: 'claude',
+      });
+      expect(packet.summary).toHaveLength(600);
+
+      const brief = councilBrief(COUNCIL_SEATS[1], 'مشكلة', {
+        deliberationPacket: [packet, { ...packet, fromSeat: 'designer' }, { ...packet, fromSeat: 'auditor' }, packet],
+      });
+      // ثلاثة مقاعد = ثلاثة آراء؛ رابع لا يُضاف.
+      expect(brief.split('— «').length - 1).toBe(3);
+    });
   });
 });
