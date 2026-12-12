@@ -233,13 +233,13 @@ npm run build        # بناء إنتاجي (Next 16 Turbopack)
 npm run start        # تشغيل البناء الإنتاجي
 npm run lint         # ESLint 10 flat config + قواعد React 19
 npm run typecheck    # tsc --noEmit (TypeScript 6.0)
-npm test             # Vitest 5.1 — 2055 حالة منفَّذة؛ 1874 اختباراً في 170 ملفاً مُعلناً في الشجرة
-                     # تشمل PGlite لترحيلات Postgres والـ RPC الذرية؛ `.each` يُعدّ كل حالة على حدة
-                     # الرقمان ليسا تناقضاً: الثاني عدد التصريحات الثابتة في الشجرة
-                     # (`it(`/`test(` بلا حلقات) ويقرأه tools/readinessScore.mjs،
-                     # والأول ما تطبعه Vitest. الفرق 173 حالة من `it.each` وغيرها.
-                     # لا يُستبدل أحدهما بالآخر: نقل الرقم المنفَّذ في خانة المصرَّح
-                     # يجعل الحارس يمرّ برقم لا يقيسه هو.
+npm test             # Vitest 5.1 — تشمل PGlite لترحيلات Postgres والـ RPC الذرية
+                     #
+                     # رقم واحد موثوق: مُنفَّذ = 2055  ← ما يطبعه Vitest (وفي CI)
+                     # رقم ثانٍ موسوم:  declared = 1874 في 170 ملفاً  ← تصريحات ثابتة
+                     #                 (`it(`/`test(` بلا حلقات) يقرأها tools/readinessScore.mjs
+                     # الفرق (181) = حالات `it.each`/`describe.each`؛ التصريح واحد والتنفيذ متعدد.
+                     # عند التعارض يُصدَّق `مُنفَّذ`، وهو ما يقرأه حارس repoConsistency.
 npm run test:coverage # تغطية Vitest (v8) بعتبات حاجبة صريحة: statements 78 · branches 65 · functions 69 · lines 80
 npm run test:e2e     # Playwright (Chromium سطح مكتب + جوال، 22 اختباراً): ترويسات الأمان، بوابة الدخول، احتواء XSS في المعاينة
 npm run test:postgres # اختياري: عزل Postgres حقيقي محلي (POSTGRES_BIN — يخرج 2 إن غاب، لا 1)
