@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 // ملف .mjs: الاستيراد من مسار نسبي، والنوع مستنتَج تلقائياً.
 import {
+  discriminate,
   evaluateProductionEnvironment,
   summarize,
 } from '../tools/ownerSettingsCheck.mjs';
@@ -140,3 +141,47 @@ describe('evaluateProductionEnvironment — حراسة بيئة النشر بف�
   });
 });
 
+
+describe('discriminate — ثلاثة نتائج للقراءة كما للسياسة', () => {
+  // العطل المقيس في 2026-12-12: 403 على private-vulnerability-reporting كان
+  // يُطبع [FAIL] «cannot read (403 …)» — أي أن الأداة تدّعي أن الإعداد مفقود
+  // في اللحظة التي لم تنظر فيها. وهذا نفس العطب الذي أُصلح لبيئة Production
+  // ولم يُعمَّم على البقية.
+  const read = (ok: boolean, out: string) => ({ ok, out });
+
+  it('قراءة ناجحة تُفسَّر بقيمة مقيسة', () => {
+    const v = discriminate(read(true, '{"enabled":true}'), (b: { enabled: boolean }) => ({ pass: b.enabled === true, detail: 'enabled=true' }));
+    expect(v).toMatchObject({ known: true, unread: false, pass: true });
+  });
+
+  it('403 ⟵ UNVERIFIED (known:false) لا FAIL', () => {
+    const v = discriminate(read(false, 'gh: Resource not accessible by integration (HTTP 403)'), () => {
+      throw new Error('interpret must not run without a body');
+    });
+    expect(v.known).toBe(false);
+    expect(v.unread).toBe(true);
+    expect(v.detail).toContain('cannot read');
+  });
+
+  it('404 ⟵ not available، ويُقال ذلك حرفيًا', () => {
+    const v = discriminate(read(false, 'gh: Not Found (HTTP 404)'), () => ({ pass: true, detail: '' }));
+    expect(v.known).toBe(false);
+    expect(v.detail).toContain('not available');
+  });
+
+  it('جسم غير JSON ⟵ ❰لم يُقرأ❱ لا «لم يُفعَّل»', () => {
+    const v = discriminate(read(true, '<html>rate limited</html>'), () => ({ pass: false, detail: 'x' }));
+    expect(v.known).toBe(false);
+    expect(v.detail).toContain('not JSON');
+  });
+
+  it('SUM: عنصر غير مقروء وشقيق سليم ⟵ رمز 2، لا 1 ولا 0', () => {
+    const unreadable = discriminate(read(false, 'HTTP 403'), () => ({ pass: true, detail: '' }));
+    const v = summarize([
+      { name: 'a', pass: true, detail: '', fix: '' },
+      { name: 'b', pass: unreadable.known ? false : null, detail: unreadable.detail, fix: '' },
+    ]);
+    expect(v.code).toBe(2);
+    expect(v.line).toContain('could not be read');
+  });
+});

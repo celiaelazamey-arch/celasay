@@ -279,6 +279,47 @@ def scan_dangerous_patterns(root: Path = ROOT) -> dict:
     }
 
 
+UNCHUNKED_LIMIT = 2_000_000
+CHUNK_SIZE = 1_000_000
+# Overlap between chunks so a shape straddling a boundary is still seen. Every
+# pattern is far shorter than this; the headroom is the point.
+CHUNK_OVERLAP = 8192
+
+
+def chunked_secret_hits(path: Path):
+    """Yield each credential kind in a file too big to read in one piece.
+
+    The patterns here are text patterns (str), so the file is decoded as it is
+    streamed and undecodable bytes are dropped (`errors="ignore"`) — the same
+    way an unreadable binary file was never scannable before. No line numbers
+    are reported: a chunk-relative line is not a file line, and inventing one
+    would send a reviewer to the wrong row.
+
+    Matches are deduplicated by absolute offset, so the overlap does its job
+    without counting a shape twice: the count equals what a whole-file scan
+    would have produced.
+    """
+    seen: set[tuple[str, int]] = set()
+    tail = ""
+    base = 0
+    with path.open("r", encoding="utf-8", errors="ignore") as handle:
+        while True:
+            chunk = handle.read(CHUNK_SIZE)
+            if not chunk:
+                return
+            data = tail + chunk
+            for kind, rx in SECRET_PATTERNS:
+                for found in rx.finditer(data):
+                    key = (kind, base + found.start())  # base is the absolute offset of data[0]
+                    if key in seen:
+                        continue
+                    seen.add(key)
+                    yield kind
+            keep = min(CHUNK_OVERLAP, len(data))
+            base += len(data) - keep
+            tail = data[-keep:] if keep else ""
+
+
 def scan_hardcoded_secrets(root: Path = ROOT, allowlist: set[str] | None = None) -> dict:
     """مسح الملفات المتتبعة بحثاً عن بادئات أسرار صلبة (باستثناء fixtures الصريحة)."""
     allowed = SECRET_SCAN_ALLOWLIST if allowlist is None else allowlist
@@ -291,10 +332,18 @@ def scan_hardcoded_secrets(root: Path = ROOT, allowlist: set[str] | None = None)
     for p in sorted(root.rglob("*")):
         if any(part in skip_dirs or part.startswith("wt-") for part in p.parts):
             continue
-        if not p.is_file() or p.stat().st_size > 2_000_000:
+        if not p.is_file():
             continue
         rel = p.relative_to(root).as_posix()
         if rel in allowed:
+            continue
+        # No size ceiling. A file is skipped only when it is not text, and a
+        # file too large to load whole is scanned in chunks instead of being
+        # dropped — the old `st_size > 2_000_000: continue` made every big file
+        # invisible to the scanner while the shipper still scanned it.
+        if p.stat().st_size > UNCHUNKED_LIMIT:
+            for kind in chunked_secret_hits(p):
+                findings.append({"kind": kind, "file": rel, "line": 0})
             continue
         try:
             txt = p.read_text(encoding="utf-8")
@@ -719,9 +768,9 @@ def run_local_suite(quick: bool, root: Path = ROOT) -> dict:
         "tail": out[-400:],
     }
 
-    code, out = run_cmd(["node", "--test", "tests/readinessScore.test.mjs"], cwd=root)
+    # مجموعة node:test كاملة بخطوة واحدة: كل ملف يُكتشف، واليتيم يُسقط الاختبار.
+    code, out = run_cmd(["node", "tools/nodeTestSuite.mjs"], cwd=root)
     suite["readiness_tests"] = {"ok": code == 0, "tail": out[-300:]}
-    code, out = run_cmd(["node", "--test", "tests/precommit.test.mjs"], cwd=root)
     suite["precommit_tests"] = {"ok": code == 0, "tail": out[-300:]}
 
     if quick:

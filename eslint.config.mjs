@@ -1,6 +1,7 @@
 import { defineConfig, globalIgnores } from 'eslint/config';
 import nextVitals from 'eslint-config-next/core-web-vitals';
 import nextTs from 'eslint-config-next/typescript';
+import globals from 'globals';
 
 const eslintConfig = defineConfig([
   ...nextVitals,
@@ -19,6 +20,20 @@ const eslintConfig = defineConfig([
     files: ['src/**/*.ts', 'src/**/*.tsx'],
     rules: {
       '@typescript-eslint/no-explicit-any': 'error',
+    },
+  },
+  {
+    // Plain-JS tooling and tests: no TypeScript compiler sees these, so the
+    // scope rules are the only thing standing between a typo and a shipped
+    // bug. Measured 2026-12-12: a call to an undefined name inside tools/*.mjs
+    // passed eslint (no no-undef in the flat config's default for .mjs) and
+    // passed tsc (checkJs is off), i.e. nothing in the repo checked it.
+    files: ['tools/**/*.mjs', 'tools/**/*.cjs', 'tools/**/*.js', 'tests/**/*.mjs'],
+    languageOptions: { globals: { ...globals.node } },
+    rules: {
+      // type-aware `@typescript-eslint/no-unused-vars` already reports here;
+      // the base rule would only double the same warning.
+      'no-undef': 'error',
     },
   },
   {

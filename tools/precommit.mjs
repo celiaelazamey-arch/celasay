@@ -102,12 +102,12 @@ export function changedBetween(before, after) {
 
 /**
  * Pure decision: what failed, and what to print.
- * @param {{drifted: Array<{label: string, files: string[]}>, failedChecks: Array<{label: string, output: string}>}} outcome
+ * @param {{drifted: Array<{label: string, files: string[]}>, failedChecks: Array<{label: string, output: string}>, broken?: Array<{label: string, reason: string}>}} outcome
  * @param {boolean} checkOnly
  */
 export function verdict(outcome, checkOnly) {
-  const { drifted, failedChecks } = outcome;
-  const ok = drifted.length === 0 && failedChecks.length === 0;
+  const { drifted, failedChecks, broken = [] } = outcome;
+  const ok = drifted.length === 0 && failedChecks.length === 0 && broken.length === 0;
   if (ok) return { ok, exitCode: 0, message: 'precommit: generated artefacts are current' };
 
   const lines = [];
@@ -123,6 +123,11 @@ export function verdict(outcome, checkOnly) {
         ? '\n  Run `npm run precommit` locally and commit the result.\n'
         : '\n  They are now staged. Re-run your commit; CI will agree with you.\n',
     );
+  }
+  for (const { label, reason } of broken) {
+    lines.push(`\n  Generator could not run: ${label}\n`);
+    lines.push(reason.split('\n').map((l) => `    ${l}`).join('\n'));
+    lines.push('');
   }
   for (const { label, output } of failedChecks) {
     lines.push(`\n  Consistency check failed: ${label}\n`);
@@ -140,10 +145,30 @@ export function verdict(outcome, checkOnly) {
  */
 export function execute({ generators = GENERATORS, checks = CHECKS, checkOnly }) {
   const drifted = [];
+  // A generator that stopped existing, stopped running, or watches nothing used
+  // to leave `execute` with a clean drift list, so the gate printed "current".
+  // All three are silence of the same kind; all three now fail the run.
+  const broken = [];
   for (const generator of generators) {
-    if (!existsSync(generator.cmd[1])) continue;
+    if (!Array.isArray(generator.watch) || generator.watch.length === 0) {
+      broken.push({ label: generator.label, reason: 'watches nothing — drift cannot be detected' });
+      continue;
+    }
+    // Only judge a *script argument* by existence. `node -e '…'` is a valid
+    // command whose arguments are not paths; the existence check must not
+    // mislabel it as missing. Commands without a script argument are judged
+    // solely by their exit code below.
+    const scriptArg = generator.cmd.slice(1).find((part) => /\.(?:py|mjs|cjs|js)$/.test(part));
+    if (scriptArg && !existsSync(scriptArg)) {
+      broken.push({ label: generator.label, reason: `script not found: ${scriptArg}` });
+      continue;
+    }
     const before = snapshot(generator.watch);
-    run(generator.cmd);
+    const outcome = runStatus(generator.cmd);
+    if (!outcome.ok) {
+      broken.push({ label: generator.label, reason: `generator exited non-zero\n${outcome.output.trim()}` });
+      continue;
+    }
     const touched = changedBetween(before, snapshot(generator.watch));
     if (touched.length) {
       drifted.push({ label: generator.label, files: touched });
@@ -158,7 +183,7 @@ export function execute({ generators = GENERATORS, checks = CHECKS, checkOnly })
     if (!result.ok) failedChecks.push({ label: check.label, output: result.output });
   }
 
-  return verdict({ drifted, failedChecks }, checkOnly);
+  return verdict({ drifted, failedChecks, broken }, checkOnly);
 }
 
 function main(argv) {

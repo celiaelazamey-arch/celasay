@@ -11,6 +11,10 @@
   4. نطاق Drive: هل مسارات Drive كلها داخل docs/*.md كما تُعلن القاعدة؟
   5. **الحتمية:** هل الخريطة خالية من أي أثر لسجل git (SHA، فرع، موضوع التزام)؟
      خبزُها لِـ`HEAD` هو ما أسقط CI: ملف مولَّد يحمل SHA لا يكون حاليًا أبدًا.
+  0. **هل تحرس هذه البوابة ما تدّعيه؟** ملفات الخريطة يجب أن تساوي بالضبط ما يراه
+     git (لا ناقص ولا زائد). قبل هذا الفحص، كان `git ls-files` يفشل بصمت فيُعاد
+     ``""``، فلا يُحصى شيء — فتأتي بوابة «لا SHA في الخريطة» صحيحة على نصّ فارغ.
+     اختبارٌ لم يُشغَّل، وملف اختبار جديد، يظهران هنا لا في تقرير أخضر.
   6. **الثبات مقابل Drive الحقيقي:** هل كل اسم في الخريطة موجود فعلًا في المجلد
      بنفس الرقم؟ النسخة الأولى كانت تفحص الخريطة ضد نفسها فتمرّ، بينما المجلد
      الحقيقي يحمل `37 · ONE-PAGER.md` والخريطة تقول `38 ·`. بوابة تطابق نفسها
@@ -24,6 +28,7 @@ from __future__ import annotations
 
 import json
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -59,6 +64,52 @@ def parse_ts_limits(source: str) -> dict[str, int]:
         if m:
             limits[const] = int(m.group(1).replace("_", ""))
     return limits
+
+
+def git_visible(root: Path) -> set[str] | None:
+    """الملفات التي يراها git في هذه الشجرة، أو None إن تعذّرت القراءة."""
+    try:
+        out = subprocess.run(
+            ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
+            cwd=root, capture_output=True, check=True,
+        ).stdout.decode("utf-8")
+    except (OSError, subprocess.CalledProcessError):
+        return None
+    return {name for name in out.split("\0") if name}
+
+
+def coverage_gaps(map_paths: set[str], root: Path) -> list[str]:
+    """فجوات التغطية بصياغة قابلة للطباعة. لا git ⇒ سنقولها لا نسكت عنها.
+
+    القراءة بلا git تسمح بمقارنة **الوجود** فقط (الخريطة تشير إلى ملفات
+    موجودة فعلًا)، ولا تسمح بمقارنة «لا شيء خارج الخريطة» — لأن عدّ الملفات
+    الموجودة يعطي دائمًا مساواةً مع نفسها.
+    """
+    visible = git_visible(root)
+    if visible is None:
+        missing = [p for p in sorted(map_paths) if not (root / p).is_file()]
+        gaps = [f"الخريطة تشير إلى مسار غير موجود: {p}" for p in missing]
+        if not gaps:
+            print(
+                "⚠️ git غير متاح: تم التحقق من وجود مسارات الخريطة فقط، "
+                "ولم يُتحقق من كونها تساوي ما يراه git — لا نجاح صامت.",
+                file=sys.stderr,
+            )
+        return gaps
+
+    gaps = [
+        f"في الشجرة وليست في الخريطة ({len(visible - map_paths)}): "
+        + ", ".join(sorted(visible - map_paths)[:3])
+        for _ in [0]
+        if visible - map_paths
+    ]
+    gaps += [
+        f"في الخريطة وليست في الشجرة ({len(map_paths - visible)}): "
+        + ", ".join(sorted(map_paths - visible)[:3])
+        for _ in [0]
+        if map_paths - visible
+    ]
+    return gaps
 
 
 def main() -> int:
@@ -159,6 +210,14 @@ def main() -> int:
         problems.append("drift.docsLastCommit مخبوز — يعتمد على git log وهو غير حتمي")
     if VOLATILE_COMMIT.search(MAP.read_text(encoding="utf-8")):
         problems.append("الخريطة تحتوي SHA كاملًا — سجل git تسلّل إلى ملف مولَّد")
+
+    # 7) المرساة: مسارات الخريطة = ما يراه git بالضبط.
+    #
+    # قبل هذا الفحص كان كل ما سبق يُقاس على خريطة قد تكون أقدم من الشجرة، أو
+    # على خريطة من توليد جرى في مجلد بلا git (فعدّت الملفات الموجودة فقط).
+    # «متوافق» كانت تعني «الملف يصدّق نفسه».
+    for path in coverage_gaps({e['path'] for e in nexus['entries']}, ROOT):
+        problems.append(path)
 
     if problems:
         for p in problems:

@@ -875,7 +875,8 @@ Issue مسبقًا)، **Structural** (بنية جديدة)، **Polish** (توث�
 ### 6.1 المبدأ الأول — القانون مكتوب في YAML لا في الذاكرة
 
 <<wf_count>> كتيبة في `.github/workflows/`، بمجموع **<<wf_steps_total>>** خطوة.
-وحدها كتيبة `.github/workflows/ci.yml` تضم **<<ci_steps>>** خطوة على مصفوفة Node (24 و26)، وكلها
+وحدها كتيبة `.github/workflows/ci.yml` تضم **<<ci_steps>>** خطوة في وظيفتين:
+**<<ci_steps_verify>>** في `verify` (على مصفوفة Node 24 و26)، و**<<ci_steps_e2e>>** في `e2e` (PR و`main` فقط). كلها
 بوابات لا زينة: تثبيت، فحص اعتماديات، Lint، أنواع، اختبارات، تغطية، بناء.
 
 الحرس الجمهوري مسلَّح بأسلحة مثبّتة: **<<action_pins>>** مرجع `uses:` كلها
@@ -1383,6 +1384,43 @@ def cron_minutes(expr: str) -> int | None:
     return None
 
 
+# الأسماء التي تتكرر في وظيفة e2e والتي تفصلها عن وظيفة verify. العدّ في
+# الدوسيه يُقاس بالوظيفة لا بالنمط النصّي: الاسم نفسه («Checkout») يظهر في
+# الاثنتين، فعدّ الأسماء كلها يقول «33 خطوة على مصفوفة Node» وهذا خاطئ —
+# 27 منها في verify و6 في e2e. الرقم الصحيح لا يُنسخ، يُشتق.
+REGRESSION_GATE_NAMES = (
+    "Coverage thresholds (no silent regression)",
+    "Semantic cache threshold — no silent regression",
+    "Retry proof artefact is real (fails on regression)",
+    "Retry proof artefact is current (no stale pass)",
+    "Output-verification proof artefact is real",
+    "Output-verification proof artefact is current (no stale pass)",
+    "CVAB core benchmark (fails on regression)",
+    "CVAB report is current (no stale pass)",
+    "Golden public suite (fails on regression)",
+    "Golden public report is current (no stale pass)",
+)
+
+def ci_step_split() -> dict[str, int]:
+    """عدد خطوات ci.yml مقسومًا على وظيفتيه، من **مواضع** الملف لا من الأسماء.
+
+    الاسم وحده ليس معرّفًا: «Checkout» و«Install dependencies» يتكرران في
+    وظيفتين، فعدّ الأسماء يعطي رقامًا خاطئة (جرّبناه: 30/3 و25/8 وكلها خطأ).
+    المدى الصحيح هو ما بين `  verify:` و`  e2e:`، وما بين `  e2e:` ونهاية
+    الملف. القطع على البنية لا على النصّ.
+    """
+    ci = read(ROOT / ".github" / "workflows" / "ci.yml")
+    lines = ci.split("\n")
+    verify_at = next((i for i, ln in enumerate(lines) if ln.startswith("  verify:")), None)
+    e2e_at = next((i for i, ln in enumerate(lines) if ln.startswith("  e2e:")), None)
+    if verify_at is None or e2e_at is None or e2e_at < verify_at:
+        # لا نخمّن: صيغة الملف تغيّرت. طرح استثناء يجعل التوليد يفشل بصوت مسموع.
+        raise ValueError("ci.yml no longer has top-level `verify:` before `e2e:` — update ci_step_split")
+    def count(lo: int, hi: int) -> int:
+        return sum(1 for ln in lines[lo:hi] if ln.strip().startswith("- name:"))
+    return {"total": count(0, len(lines)), "verify": count(verify_at, e2e_at), "e2e": count(e2e_at, len(lines))}
+
+
 def automation_facts(files: list[Path]) -> dict[str, str]:
     """كل أرقام فصل «فلسفة الأتمتة» تُقاس هنا، مرة واحدة."""
     workflows = sorted((ROOT / ".github" / "workflows").glob("*.yml"))
@@ -1395,7 +1433,10 @@ def automation_facts(files: list[Path]) -> dict[str, str]:
     ci_steps = steps_by_file.get(ci_name or "", 0)
     ci_gates = re.findall(r"^\s{6}- name: (.+)$", text.get(ci_name or "", ""), re.M)
     drift_gates = [g for g in ci_gates if "reproducible" in g or "no drift" in g]
-    regression_gates = [g for g in ci_gates if "regression" in g or "stale" in g]
+    # بوابات الانحدار تُسمّى صراحةً: «هل عاد شيء أُغلق؟». العدّ السابق كان
+    # يلتقط كلمة regression وحدها (9)، بينما القسم يعلن «9 بوابات انحدار» ثم
+    # يسرد عشرًا — كلها بوابات «لا تراجع صامت». القائمة هي المصدر.
+    regression_gates = [g for g in ci_gates if g in REGRESSION_GATE_NAMES]
 
     everything = "".join(text.values())
     pins = re.findall(r"uses:\s*([^\s@]+)@([0-9a-f]{40})", everything)
@@ -1433,6 +1474,8 @@ def automation_facts(files: list[Path]) -> dict[str, str]:
         "wf_count": str(len(workflows)),
         "wf_steps_total": str(sum(steps_by_file.values())),
         "ci_steps": str(ci_steps),
+        "ci_steps_verify": str(ci_step_split()["verify"]),
+        "ci_steps_e2e": str(ci_step_split()["e2e"]),
         "ci_gates": str(len(ci_gates)),
         "drift_gates": str(len(drift_gates)),
         "drift_gate_names": " · ".join(f"`{g}`" for g in drift_gates) or "—",
