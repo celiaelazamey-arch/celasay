@@ -110,4 +110,26 @@
 | Supabase `UNVERIFIED` | لا مفتاح publishable في البيئة | `summarize()` يعدّه «could not be read» ورمز الخروج ٢ |
 | `sympy` | يبقى خارج الاعتماديات لسبب مكتوب في الملف نفسه | `tests/test_stdlib_posture.py` يفشل إن استوردت أداة أخرى مكتبة خارجية |
 
+## 7) الالتزام والدليل الخارجي
+
+**الالتزام:** `32b444f` (27 ملفًا · +1186/−85) — دفعة واحدة عبر `npm run ship`،
+وإيصال الدفع (`SHIP_RECEIPT`) يسجّل عشر بوابات كلها `passed`.
+
+**CI على هذا الالتزام (خارج الصندوق):**
+
+| الفحص | النتيجة | الزمن |
+|---|---|---|
+| `verify (24)` | ✅ pass | 3m00s |
+| `verify (26)` | ✅ pass | 1m57s |
+| `e2e` | ✅ pass | 1m17s |
+| `analyze (javascript-typescript)` | ✅ pass | 1m22s |
+| CodeQL | ✅ pass | 2s |
+| Vercel Deployments | ✅ pass | — |
+
+وفي سجل الشغلة `verify (24)` سطرٌ باسم البوابة الجديدة نفسه:
+**«13 — node:test suites — all of them, discovered (no orphans) → success»**.
+أي أن الاختبارات الأربعة الجديدة لم تُشغَّل محليًا فقط.
+
+---
+
 > **لا ادّعاء بلا دليل — ولا دليل بلا إعداده في هذه الشجرة.**
