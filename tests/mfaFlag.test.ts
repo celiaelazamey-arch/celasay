@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { mfaFlagState, isMfaEnabled, __resetMfaFlagCache, MFA_KILL_ENV, MFA_KILL_REDIS_KEY } from '@/lib/mfaFlag';
+import { mfaFlagState, isMfaEnabled, __resetMfaFlagCache, MFA_KILL_ENV, MFA_KILL_REDIS_KEY, MAX_KILL_TTL_SECONDS } from '@/lib/mfaFlag';
 
 /**
  * A kill switch that needs a redeploy is not a kill switch. These tests pin the
@@ -12,8 +12,8 @@ const ENV_BASE = {
   UPSTASH_REDIS_REST_TOKEN: 'token',
 };
 
-function redisStub(get: () => Promise<unknown>) {
-  return (() => ({ get })) as never;
+function redisStub(get: () => Promise<unknown>, ttl: () => Promise<unknown> = async () => 600) {
+  return (() => ({ get, ttl })) as never;
 }
 
 describe('MFA runtime flag', () => {
@@ -45,11 +45,13 @@ describe('MFA runtime flag', () => {
     }
   });
 
-  it('disables when the Redis key exists, and reports the source', async () => {
+  it('disables when the Redis key exists with a bounded TTL, and reports the source', async () => {
     const get = vi.fn(async () => '1');
-    const state = await mfaFlagState(ENV_BASE, redisStub(get));
+    const ttl = vi.fn(async () => 600);
+    const state = await mfaFlagState(ENV_BASE, redisStub(get, ttl));
     expect(state).toEqual({ enabled: false, source: 'redis' });
     expect(get).toHaveBeenCalledWith(MFA_KILL_REDIS_KEY);
+    expect(ttl).toHaveBeenCalledWith(MFA_KILL_REDIS_KEY);
   });
 
   it('stays enabled when the Redis key is absent', async () => {
@@ -152,5 +154,34 @@ describe('reading the switch is cheap and bounded', () => {
     await mfaFlagState(ENV_BASE, redisStub(get), t0);
     await mfaFlagState(ENV_BASE, redisStub(get), t0 + 100);
     expect(calls).toBe(2);
+  });
+});
+
+describe('a global off-switch must expire by itself', () => {
+  beforeEach(() => __resetMfaFlagCache());
+  afterEach(() => vi.unstubAllEnvs());
+
+  const withTtl = (ttl: number) =>
+    mfaFlagState(ENV_BASE, redisStub(async () => '1', async () => ttl));
+
+  it('honours a key whose TTL is inside the cap', async () => {
+    expect(await withTtl(600)).toEqual({ enabled: false, source: 'redis' });
+  });
+
+  it('ignores a key that never expires (Redis returns -1)', async () => {
+    // This is the forgotten-disable case the cap exists to prevent.
+    expect(await withTtl(-1)).toEqual({ enabled: true, source: 'redis' });
+  });
+
+  it('ignores a key asking for longer than the cap', async () => {
+    expect(await withTtl(MAX_KILL_TTL_SECONDS + 1)).toEqual({ enabled: true, source: 'redis' });
+  });
+
+  it('ignores an already-expired key (Redis returns -2)', async () => {
+    expect(await withTtl(-2)).toEqual({ enabled: true, source: 'redis' });
+  });
+
+  it('caps the window at two hours', () => {
+    expect(MAX_KILL_TTL_SECONDS).toBe(2 * 60 * 60);
   });
 });

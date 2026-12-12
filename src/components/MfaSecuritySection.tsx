@@ -67,8 +67,19 @@ export default function MfaSecuritySection({ lang }: { lang: Language }) {
       const data = await post('enroll');
       if (!data.factorId || !data.qrCode || !data.secret || !data.uri) throw new Error('mfa-enrollment-unavailable');
       setEnrollment({ factorId: data.factorId, qrCode: data.qrCode, secret: data.secret, uri: data.uri });
-    } catch {
-      setError(ar ? 'تعذّر بدء إعداد TOTP. تحقّق من إعدادات MFA في مشروع Supabase.' : 'Could not start TOTP setup. Check MFA settings in the Supabase project.');
+    } catch (cause) {
+      // Distinguished on purpose: 'reauth-required' is not a project
+      // misconfiguration, it is a sign-in that is too old to bind a new
+      // authenticator. Telling the user to check Supabase settings would send
+      // them to a dead end they cannot fix.
+      const code = cause instanceof Error ? cause.message : '';
+      if (code === 'reauth-required') {
+        setError(ar
+          ? 'لتسجيل مصادقة ثانية تحتاج إعادة تسجيل الدخول أولًا (خلال آخر 15 دقيقة). سجّل الخروج ثم الدخول — الطريقة نفسها التي استخدمتها (كلمة المرور أو Google).'
+          : 'To add two-factor authentication, sign in again first (within the last 15 minutes). Sign out and back in with the same method you used — password or Google.');
+      } else {
+        setError(ar ? 'تعذّر بدء إعداد TOTP. تحقّق من إعدادات MFA في مشروع Supabase.' : 'Could not start TOTP setup. Check MFA settings in the Supabase project.');
+      }
     } finally { setBusy(false); }
   };
 

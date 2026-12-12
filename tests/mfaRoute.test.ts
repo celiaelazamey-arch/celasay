@@ -23,6 +23,23 @@ function createHarness(overrides: Record<string, unknown> = {}) {
   });
   const auth = {
     getUser: vi.fn(async () => ({ data: { user: { id: USER_ID } }, error: null })),
+    // The route now reads the token to judge session freshness (amr), so every
+    // harness needs one. Fresh by default: these tests are about MFA actions,
+    // not about the re-authentication gate, which has its own file.
+    getSession: vi.fn(async () => ({
+      data: {
+        session: {
+          access_token: [
+            Buffer.from(JSON.stringify({ alg: 'HS256' })).toString('base64url'),
+            Buffer.from(
+              JSON.stringify({ sub: USER_ID, aal: 'aal2', amr: [{ method: 'password', timestamp: Math.floor(Date.now() / 1000) }] })
+            ).toString('base64url'),
+            'sig',
+          ].join('.'),
+        },
+      },
+      error: null,
+    })),
     mfa: {
       listFactors: vi.fn(async () => ({ data: { all: [], totp: [{ id: FACTOR_ID, status: 'verified', friendly_name: 'test' }] }, error: null })),
       getAuthenticatorAssuranceLevel: vi.fn(async () => ({ data: { currentLevel: 'aal2', nextLevel: 'aal2' }, error: null })),

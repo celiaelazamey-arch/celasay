@@ -4,7 +4,7 @@ import { requireUser } from '@/lib/requireAuth';
 import * as supabaseServerAuth from '@/lib/supabaseServerAuth';
 import { POST as signinPost } from '@/app/api/auth/signin/route';
 import { POST as mfaPost, GET as mfaGet } from '@/app/api/auth/mfa/route';
-import { aalFromAccessToken, isRecentAuthentication, RECENT_AUTH_WINDOW_MS } from '@/lib/mfaPolicy';
+import { aalFromAccessToken, isRecentAuthentication, isSessionRecent, sessionAuthTime, RECENT_AUTH_WINDOW_MS } from '@/lib/mfaPolicy';
 
 /**
  * These four groups exist because the MFA branch proved its gate through the
@@ -24,10 +24,17 @@ function nextIp(): string {
   return `10.77.${b}.${c}`;
 }
 
-const jwt = (aal: 'aal1' | 'aal2') =>
+const jwt = (aal: 'aal1' | 'aal2', authAgeMs = 0) =>
   [
     Buffer.from(JSON.stringify({ alg: 'HS256', typ: 'JWT' })).toString('base64url'),
-    Buffer.from(JSON.stringify({ sub: 'u-123', aal })).toString('base64url'),
+    Buffer.from(
+      JSON.stringify({
+        sub: 'u-123',
+        aal,
+        // The real claim: seconds since epoch, per session.
+        amr: [{ method: 'password', timestamp: Math.floor((Date.now() - authAgeMs) / 1000) }],
+      })
+    ).toString('base64url'),
     'c2ln',
   ].join('.');
 
@@ -315,10 +322,8 @@ describe('enrolment surface: what an AAL1 cookie session can do', () => {
       error: null,
     }));
     mockRouteClient({
-      getUser: vi.fn(async () => ({
-        data: { user: { id: 'u-123', email: 'o@e.com', factors: [], last_sign_in_at: new Date().toISOString() } },
-        error: null,
-      })),
+      getUser: vi.fn(async () => ({ data: { user: { id: 'u-123', email: 'o@e.com', factors: [] } }, error: null })),
+      getSession: vi.fn(async () => ({ data: { session: { access_token: jwt('aal1', 30_000) } }, error: null })),
       mfa: {
         listFactors: vi.fn(async () => ({ data: { all: [], totp: [] }, error: null })),
         enroll,
@@ -337,7 +342,7 @@ describe('enrolment surface: what an AAL1 cookie session can do', () => {
     expect(res!.status).toBe(200);
   });
 
-  it('treats a missing last_sign_in_at as not recent', async () => {
+  it('treats a session with no readable token as not recent', async () => {
     const enroll = vi.fn();
     mockRouteClient({
       getUser: vi.fn(async () => ({ data: { user: { id: 'u-123', email: 'o@e.com', factors: [] } }, error: null })),
@@ -356,12 +361,10 @@ describe('enrolment surface: what an AAL1 cookie session can do', () => {
 
   it('refuses to enrol a second factor when one is already verified', async () => {
     mockRouteClient({
-      getUser: vi.fn(async () => ({
-        // Recently authenticated, so the re-auth gate passes and the 409 below
-        // is reached: this test is about the "already enrolled" branch only.
-        data: { user: { id: 'u-123', email: 'o@e.com', factors: [VERIFIED_FACTOR], last_sign_in_at: new Date().toISOString() } },
-        error: null,
-      })),
+      getUser: vi.fn(async () => ({ data: { user: { id: 'u-123', email: 'o@e.com', factors: [VERIFIED_FACTOR] } }, error: null })),
+      // Fresh session, so the re-auth gate passes and the 409 below is reached:
+      // this test is about the "already enrolled" branch only.
+      getSession: vi.fn(async () => ({ data: { session: { access_token: jwt('aal2', 30_000) } }, error: null })),
       mfa: {
         listFactors: vi.fn(async () => ({ data: { all: [VERIFIED_FACTOR], totp: [VERIFIED_FACTOR] }, error: null })),
         enroll: vi.fn(),
@@ -433,6 +436,56 @@ describe('a tampered aal claim cannot satisfy the gate on its own', () => {
   });
 });
 
+describe('freshness is bound to the session, not the user', () => {
+  it('refuses enrolment on an old session even when the SAME user signed in recently elsewhere', async () => {
+    const enroll = vi.fn();
+    mockRouteClient({
+      getUser: vi.fn(async () => ({
+        data: {
+          // The user-level fact is fresh — this is exactly what the first
+          // implementation read, and why it was wrong.
+          user: { id: 'u-123', email: 'o@e.com', factors: [], last_sign_in_at: new Date().toISOString() },
+        },
+        error: null,
+      })),
+      // But THIS session authenticated two hours ago: a stolen cookie.
+      getSession: vi.fn(async () => ({ data: { session: { access_token: jwt('aal1', 2 * 60 * 60_000) } }, error: null })),
+      mfa: { listFactors: vi.fn(async () => ({ data: { all: [], totp: [] }, error: null })), enroll },
+    });
+    const res = await mfaPost(
+      new NextRequest('https://celasay.vercel.app/api/auth/mfa', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-forwarded-for': nextIp(), cookie: AUTH_COOKIE, origin: 'https://celasay.vercel.app' },
+        body: JSON.stringify({ action: 'enroll' }),
+      })
+    );
+    expect(enroll).not.toHaveBeenCalled();
+    expect(res!.status).toBe(403);
+    expect(((await res!.json()) as { error?: string }).error).toBe('reauth-required');
+  });
+
+  it('allows enrolment when THIS session authenticated recently', async () => {
+    const enroll = vi.fn(async () => ({
+      data: { id: 'f1', type: 'totp', totp: { qr_code: 'data:image/svg+xml;utf8,<svg/>', secret: 'S', uri: 'otpauth://x' } },
+      error: null,
+    }));
+    mockRouteClient({
+      getUser: vi.fn(async () => ({ data: { user: { id: 'u-123', email: 'o@e.com', factors: [] } }, error: null })),
+      getSession: vi.fn(async () => ({ data: { session: { access_token: jwt('aal1', 60_000) } }, error: null })),
+      mfa: { listFactors: vi.fn(async () => ({ data: { all: [], totp: [] }, error: null })), enroll },
+    });
+    const res = await mfaPost(
+      new NextRequest('https://celasay.vercel.app/api/auth/mfa', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-forwarded-for': nextIp(), cookie: AUTH_COOKIE, origin: 'https://celasay.vercel.app' },
+        body: JSON.stringify({ action: 'enroll' }),
+      })
+    );
+    expect(enroll).toHaveBeenCalledOnce();
+    expect(res!.status).toBe(200);
+  });
+});
+
 describe('the re-authentication window', () => {
   const now = Date.parse('2026-12-12T12:00:00Z');
   const at = (msAgo: number) => new Date(now - msAgo).toISOString();
@@ -450,5 +503,18 @@ describe('the re-authentication window', () => {
   });
   it('uses a 15-minute window', () => {
     expect(RECENT_AUTH_WINDOW_MS).toBe(15 * 60_000);
+  });
+
+  it('reads the freshness of a session from its own amr claim', () => {
+    const now = Date.now();
+    expect(isSessionRecent(jwt('aal1', 60_000), now)).toBe(true);
+    expect(isSessionRecent(jwt('aal1', 20 * 60_000), now)).toBe(false);
+  });
+
+  it('treats a string-only amr as unprovable, therefore not recent', () => {
+    const payload = Buffer.from(JSON.stringify({ sub: 'u', aal: 'aal1', amr: ['password'] })).toString('base64url');
+    const token = `${Buffer.from('{}').toString('base64url')}.${payload}.sig`;
+    expect(sessionAuthTime(token)).toBeNull();
+    expect(isSessionRecent(token)).toBe(false);
   });
 });

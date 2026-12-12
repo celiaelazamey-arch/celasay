@@ -85,3 +85,24 @@ describe('MfaSecuritySection disable feedback', () => {
     await waitFor(() => expect(screen.getByRole('status').textContent).toContain('TOTP is disabled. Recovery codes are unsupported by this Supabase Auth server, so their removal could not be confirmed.'));
   });
 });
+
+describe('the re-auth refusal is explained, not reported as a project fault', () => {
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+
+  it('tells the user to sign in again instead of blaming the Supabase project', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (init?.method === 'POST') {
+        return jsonResponse({ ok: false, error: 'reauth-required', windowMinutes: 15 }, 403);
+      }
+      return jsonResponse({ ok: true, enabled: false, factors: [], currentLevel: 'aal1', nextLevel: 'aal2', recoveryCodesAvailable: false, recoveryCodesRemaining: null });
+    }));
+    render(<MfaSecuritySection lang="en" />);
+    await waitFor(() => expect(screen.getByText(/Set up/i)).toBeTruthy());
+    fireEvent.click(screen.getByText(/Set up/i));
+    await waitFor(() => {
+      const text = document.body.textContent || '';
+      expect(text).toContain('sign in again');
+      expect(text).not.toContain('Check MFA settings in the Supabase project');
+    });
+  });
+});

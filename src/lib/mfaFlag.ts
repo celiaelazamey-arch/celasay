@@ -31,6 +31,12 @@ import { getRedis, isRedisConfigured } from '@/lib/redis';
 export const MFA_KILL_ENV = 'MFA_FEATURE_DISABLED';
 /** المفتاح الموجود = معطّل. الحذف = مفعّل. لا تُحفظ فيه قيمة. */
 export const MFA_KILL_REDIS_KEY = 'celasay:mfa:disabled';
+/**
+ * سقف عمر أي تعطيل: ساعتان. قراءة مفتاح بلا انتهاء تعني تعطيلًا منسيًّا يبقى
+ * للأبد — وهذا أخطر من الميزة نفسها. القيمة تُقرأ من TTL المخزن (`TTL` في
+ * Redis)، والقيمة الغائبة (−1 تعني «بلا انتهاء») تُعامل كمنتهية.
+ */
+export const MAX_KILL_TTL_SECONDS = 2 * 60 * 60;
 const READ_TIMEOUT_MS = 1200;
 /** مدة إمساك "مفعّل" قبل إعادة القراءة. */
 const CACHE_ENABLED_MS = 5_000;
@@ -74,8 +80,12 @@ export async function mfaFlagState(
 
   try {
     const timeout = Symbol('timeout');
-    const value: unknown = await Promise.race([
+    const probe = Promise.all([
       redis.get(MFA_KILL_REDIS_KEY),
+      redis.ttl(MFA_KILL_REDIS_KEY),
+    ]);
+    const value: unknown = await Promise.race([
+      probe,
       new Promise<typeof timeout>((resolve) => setTimeout(() => resolve(timeout), READ_TIMEOUT_MS)),
     ]);
     // A slow store is an unreadable switch, not a set key: the sentinel must be
@@ -84,10 +94,24 @@ export async function mfaFlagState(
       // Unreadable: enforce. Do not cache — the next request may read fine.
       return { enabled: true, source: 'default' };
     }
+    const [key, ttl] = value as [string | null, number | null];
+    const present = key !== null && key !== undefined;
+    // TTL semantics from Redis: -1 = no expiry, -2 = missing key.
+    // A kill key with no expiry, or one asking for longer than the cap, is not
+    // honoured: an unexpiring global off-switch is the failure it prevents.
+    const ttlNumber = typeof ttl === 'number' ? ttl : -1;
+    const withinCap = ttlNumber > 0 && ttlNumber <= MAX_KILL_TTL_SECONDS;
     const state: MfaFlagState =
-      value === null || value === undefined
-        ? { enabled: true, source: 'redis' }
-        : { enabled: false, source: 'redis' };
+      present && withinCap
+        ? { enabled: false, source: 'redis' }
+        : { enabled: true, source: 'redis' };
+    // A present-but-ignored key deserves a signal: it looks disabled to a human
+    // reading Redis and is treated as enabled by the app.
+    if (present && !withinCap) {
+      console.error(
+        `[mfa] kill key ignored: ttl=${ttlNumber} must be 1..${MAX_KILL_TTL_SECONDS}s (set EX when writing it)`
+      );
+    }
     cached = {
       state,
       until: now + (state.enabled ? CACHE_ENABLED_MS : CACHE_DISABLED_MS),
