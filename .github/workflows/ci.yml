@@ -69,6 +69,12 @@ jobs:
       - name: Readiness logic tests (node:test, no network)
         run: node --test tests/readinessScore.test.mjs
 
+      # حارس precommit: كان `nexus check` يُسجَّل كمولّد بـwatch فارغ، فيُرمى
+      # رمز خروجه. أُثبت الانحدار في 2026-12-12 (حقل commitSha أُعيد تسميته،
+      # والبوابة بقيت صفراء). هذا الاختبار يثبّت أن فشل الفحص يُسقط التشغيل.
+      - name: Precommit gate fails on a failing consistency check (node:test)
+        run: node --test tests/precommit.test.mjs
+
       # ملف الدولة سردي، لكن أرقامه مقيسة: هذه الخطوة تفشل إن لم يطابق
       # المستندُ الشجرةَ (ملف جديد، سطر جديد، أو مسار مستشهد به غير موجود).
       - name: State dossier is reproducible from the tree (no drift)

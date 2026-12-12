@@ -721,6 +721,8 @@ def run_local_suite(quick: bool, root: Path = ROOT) -> dict:
 
     code, out = run_cmd(["node", "--test", "tests/readinessScore.test.mjs"], cwd=root)
     suite["readiness_tests"] = {"ok": code == 0, "tail": out[-300:]}
+    code, out = run_cmd(["node", "--test", "tests/precommit.test.mjs"], cwd=root)
+    suite["precommit_tests"] = {"ok": code == 0, "tail": out[-300:]}
 
     if quick:
         suite["build"] = {"ok": None, "skipped": "--quick"}
@@ -755,6 +757,7 @@ def build_claims(
     vit = suite.get("vitest", {})
     tests_ok = bool(vit.get("ok") is True) and (vit.get("tests_passed") or 0) > 0
     readiness_ok = suite.get("readiness_tests", {}).get("ok") is True
+    precommit_ok = suite.get("precommit_tests", {}).get("ok") is True
 
     build_entry = suite.get("build", {})
     build_skipped = build_entry.get("ok") is None and bool(build_entry.get("skipped"))
@@ -795,7 +798,7 @@ def build_claims(
             "claim": "بوابات الجودة المحلية: lint + typecheck + Vitest + readiness + build + npm audit",
             "status": (
                 "fail"
-                if not (lint_ok and typecheck_ok and tests_ok and readiness_ok)
+                if not (lint_ok and typecheck_ok and tests_ok and readiness_ok and precommit_ok)
                 or (not build_skipped and not build_ok)
                 or (not audit_skipped and not audit_ok)
                 else ("verified-bounded" if (build_skipped or audit_skipped) else "verified")
@@ -808,7 +811,7 @@ def build_claims(
             "evidence": (
                 f"lint={lint_ok} · typecheck={typecheck_ok} · "
                 f"vitest={vit.get('tests_passed')}/{vit.get('files_passed')}f · "
-                f"readiness={readiness_ok} · build={build_entry.get('ok')} · "
+                f"readiness={readiness_ok} · precommit={precommit_ok} · build={build_entry.get('ok')} · "
                 f"audit={audit_entry.get('ok')}"
             ),
         },
@@ -852,7 +855,14 @@ def build_claims(
         },
         {
             "id": "C5",
-            "claim": "Supabase ذرّي + RLS مرفوض افتراضياً + idempotency للـ claim مطبّق حياً (8/8 ترحيلات)",
+            # لا رقم ثابت في نصّ الادعاء: كان يقول «8/8 ترحيلات» بينما العدّاد
+            # في حقل evidence يقول 16/17. الادعاء صار يتضمّن العدد المقيس نفسه،
+            # فإذا انحرف سقط الاختبار في tests/test_verify_real.py بدل أن يكذب
+            # الادعاء في لقطة صادقة.
+            "claim": (
+                "Supabase ذرّي + RLS مرفوض افتراضياً + idempotency للـ claim مطبّق حياً "
+                f"({mig_audit.get('live_applied_migrations')}/{mig_audit.get('repo_migrations')} ترحيلات)"
+            ),
             "status": st(tests_ok and mig_audit.get("ok") is True and fn_owned.get("has_idempotency_key") is True),
             "evidence": (
                 f"project={sup_live.get('project_ref')} · "
@@ -895,8 +905,10 @@ def build_claims(
             ),
             "bound_note": (
                 "حقل commitSha في الشجرة + فحص --expected-sha في post-deploy-verify.yml؛ التطابق الحرفي "
-                "تأكّد خارج الصندوق (docs/real-verification-2026-12-06.md §3-ب: 10cc109… = رأس main). "
-                "يبقى bounded هنا فقط لأن urllib داخل الصندوق محجوب عن celasay.vercel.app."
+                "تأكّد خارج urllib داخل الصندوق، وهو محجوب عن celasay.vercel.app. "
+                "في جلسة 2026-12-12 قُرئ /api/health عبر fetch_page الخارجي: "
+                "commitSha=010ca9d12df7f3dd28f2ed1f7dd8c21d431dd094، وهو رأس main المدفوع. "
+                "تلك قراءة من مسار مختلف عن مسار هذا المسبار، فلا تُحوَّل تلقائياً إلى 'verified' هنا."
             ),
             "evidence": "src/app/api/health/route.ts + tools/postDeployVerify.mjs",
         },
@@ -904,7 +916,10 @@ def build_claims(
             "id": "G2",
             "claim": "تحديد المعدّل الموزّع + تغطية كل مسارات سطح المصادقة",
             "status": "verified-bounded" if (tests_ok and dist_rl_live and not static_audit["api_routes"]["missing_rate_limit"]) else "fail",
-            "bound_note": "distributedRateLimit=true حياً وكل 33 مسار API محمي؛ الإثبات السلوكي عبر مثيلات Serverless متعددة مؤجَّل لاختبار مصرّح به.",
+            "bound_note": (
+                f"distributedRateLimit=true حياً، وكل {static_audit['api_routes']['total_routes']} مسار API "
+                "محمي بـrequireUser (بلا عدّ مكرّر فوق السطح): الإثبات السلوكي عبر مثيلات Serverless متعددة مؤجَّل لاختبار مصرّح به."
+            ),
             "evidence": "tests/rateLimit.test.ts + tests/callbackRateLimit.test.ts + tests/authSurfaceRateLimit.test.ts",
         },
         {

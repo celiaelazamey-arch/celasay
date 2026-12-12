@@ -884,6 +884,7 @@ class VercelDeploymentAgent:
                     [sys.executable, "-m", "unittest", "discover", "-s", "tests", "-p", "test_*.py"],
                     [sys.executable, "tools/verify_real.py", "--static-only", "--no-write"],
                     ["node", "--test", "tests/readinessScore.test.mjs"],
+                    ["node", "--test", "tests/precommit.test.mjs"],
                 ]
             )
             if run_vitest:

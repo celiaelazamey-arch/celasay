@@ -440,6 +440,7 @@ def cmd_preflight(args: argparse.Namespace) -> int:
             [sys.executable, "-m", "unittest", "discover", "-s", "tests", "-p", "test_*.py"],
             [sys.executable, "tools/verify_real.py", "--static-only", "--no-write"],
             ["node", "--test", "tests/readinessScore.test.mjs"],
+            ["node", "--test", "tests/precommit.test.mjs"],
             [sys.executable, "tools/agent_system_review.py", "--no-write"],
         ]
     )

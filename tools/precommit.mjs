@@ -7,36 +7,60 @@
  *   (default)  Hook: regenerate, then fail if anything changed. The changes are
  *              staged, so the author re-commits with the correct content.
  *
- *   --check    CI: regenerate, then fail if the working tree differs from HEAD.
- *              This must be `git diff HEAD` (index + worktree vs the commit),
- *              NOT `git diff --cached`. In a clean CI checkout nothing is
- *              staged, so `--cached` is always empty and the gate silently
- *              passed on any drift — it was decorative. Proved by reproducing
- *              the CI failure locally: the map was rewritten on disk and this
- *              gate still exited 0.
+ *   --check    CI: regenerate, then fail if regeneration changed a byte.
+ *
+ * Two entry kinds, because they answer different questions:
+ *
+ *   GENERATORS  rewrite a tracked file; drift is detected by diffing that file.
+ *   CHECKS      a cross-system invariant with nothing to diff (e.g. "the health
+ *               route still exposes commitSha"). Their verdict is their exit
+ *               code.
+ *
+ * Drift is detected by content, not by `git diff HEAD`. The old `--check` read
+ * `git diff HEAD`, which is only meaningful in a clean CI checkout: run it in a
+ * working tree that already carries the regenerated (staged or unstaged) file,
+ * and it reports that file as stale while regenerating it to the identical
+ * bytes. That made the check unusable in a pre-commit hook and, when the shipper
+ * was wired to call it before committing, it failed every ship for no reason —
+ * caught by running the new gate against this very branch. Comparing the file's
+ * hash before and after its generator is state-independent: identical bytes pass
+ * whether the change is committed, staged, or still in the worktree.
+ *
+ * Why CHECKS exist: `nexus check` used to be listed among GENERATORS with
+ * `watch: []`. A generator is only ever inspected through the files it touched,
+ * so the command ran and its exit code was thrown away. `--check` stayed green
+ * while `python3 tools/nexus_check.py` printed "❌ health لم يعد يكشف commitSha"
+ * and exited 1 — reproduced on 2026-12-12 by renaming the field. The gate that
+ * was documented as protecting the post-deploy identity contract protected
+ * nothing. A check now fails the run by its exit code, and the regression is
+ * pinned in tests/precommit.test.mjs.
  */
 import { execFileSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
-
-const checkOnly = process.argv.includes('--check');
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
 
 // Order matters: this list is executed top to bottom.
 // `nation_builder` counts every line under `src/`, and `nexusMap.json` lives
 // there. Generating the map *after* the dossier shipped a dossier that was
 // stale by the map's own line count — the exact +40 lines that failed CI.
 // Producers run before consumers.
-const GENERATORS = [
+export const GENERATORS = [
   { label: 'nexus map', cmd: ['python3', 'tools/nexus_map.py', '--write'], watch: ['src/data/nexusMap.json'] },
   { label: 'readiness block', cmd: ['node', 'tools/readinessScore.mjs', '--write', 'README.md'], watch: ['README.md'] },
   { label: 'theories gate', cmd: ['python3', 'tools/theories_gate.py', '--write'], watch: ['docs/AI-THEORY-TO-SYSTEM-AR.md'] },
   // Last: it counts the output of everything above.
   { label: 'state dossier', cmd: ['python3', 'tools/nation_builder.py', '--write'], watch: ['docs/STATE-DOSSIER-AR.md', 'docs/assets/nation-map.svg'] },
-  // Not a generator: a cross-system consistency check. It fails the commit if
-  // Drive naming, the sync ceiling, or the /api/health commit contract drift.
-  { label: 'nexus check', cmd: ['python3', 'tools/nexus_check.py'], watch: [] },
 ];
 
-function run(cmd) {
+// Not generators: invariants with no file to diff. Exit code is the verdict.
+export const CHECKS = [
+  // Fails the commit if Drive naming, the sync ceiling, or the /api/health
+  // commit contract drift.
+  { label: 'nexus check', cmd: ['python3', 'tools/nexus_check.py'] },
+];
+
+export function run(cmd) {
   try {
     return execFileSync(cmd[0], cmd.slice(1), { encoding: 'utf8', stdio: 'pipe' });
   } catch (error) {
@@ -44,45 +68,107 @@ function run(cmd) {
   }
 }
 
-const dirty = () => {
-  // Hook mode: unstaged changes only (what the author forgot to re-stage).
-  // CI mode: the whole worktree vs HEAD. `git diff HEAD` covers a generator
-  // that overwrote a tracked file without staging it — exactly what happens in
-  // CI, where nothing is ever staged.
-  const args = checkOnly
-    ? ['git', 'diff', '--name-only', 'HEAD']
-    : ['git', 'diff', '--name-only'];
-  return run(args).split('\n').filter(Boolean);
-};
-
-const drifted = [];
-
-for (const generator of GENERATORS) {
-  if (!existsSync(generator.cmd[1])) continue;
-  run(generator.cmd);
-  const touched = generator.watch.filter((path) => dirty().includes(path));
-  if (touched.length) {
-    drifted.push({ label: generator.label, files: touched });
-    // In hook mode, stage the regenerated content so the commit carries it.
-    if (!checkOnly) run(['git', 'add', ...touched]);
+/** Runs a command and reports { ok, output } without throwing. */
+export function runStatus(cmd) {
+  try {
+    const stdout = execFileSync(cmd[0], cmd.slice(1), { encoding: 'utf8', stdio: 'pipe' });
+    return { ok: true, output: stdout };
+  } catch (error) {
+    return { ok: false, output: `${error.stdout ?? ''}${error.stderr ?? ''}` };
   }
 }
 
-if (drifted.length) {
-  if (checkOnly) {
-    console.error('\n  Generated artefacts are stale (CI would fail on drift):\n');
-  } else {
-    console.error('\n  Generated artefacts were stale and have been regenerated:\n');
+/** Content hash of each watched path, or null when the file does not exist. */
+export function snapshot(paths) {
+  const state = new Map();
+  for (const path of paths) {
+    try {
+      state.set(path, createHash('sha256').update(readFileSync(path)).digest('hex'));
+    } catch {
+      state.set(path, null);
+    }
   }
-  for (const { label, files } of drifted) {
-    console.error(`    ${label}: ${files.join(', ')}`);
-  }
-  console.error(
-    checkOnly
-      ? '\n  Run `npm run precommit` locally and commit the result.\n'
-      : '\n  They are now staged. Re-run your commit; CI will agree with you.\n'
-  );
-  process.exit(1);
+  return state;
 }
 
-console.log('precommit: generated artefacts are current');
+/** Watched paths whose bytes changed between two snapshots (created counts). */
+export function changedBetween(before, after) {
+  const changed = [];
+  for (const [path, hash] of after) {
+    if (before.get(path) !== hash) changed.push(path);
+  }
+  return changed;
+}
+
+/**
+ * Pure decision: what failed, and what to print.
+ * @param {{drifted: Array<{label: string, files: string[]}>, failedChecks: Array<{label: string, output: string}>}} outcome
+ * @param {boolean} checkOnly
+ */
+export function verdict(outcome, checkOnly) {
+  const { drifted, failedChecks } = outcome;
+  const ok = drifted.length === 0 && failedChecks.length === 0;
+  if (ok) return { ok, exitCode: 0, message: 'precommit: generated artefacts are current' };
+
+  const lines = [];
+  if (drifted.length) {
+    lines.push(
+      checkOnly
+        ? '\n  Generated artefacts are stale (CI would fail on drift):\n'
+        : '\n  Generated artefacts were stale and have been regenerated:\n',
+    );
+    for (const { label, files } of drifted) lines.push(`    ${label}: ${files.join(', ')}`);
+    lines.push(
+      checkOnly
+        ? '\n  Run `npm run precommit` locally and commit the result.\n'
+        : '\n  They are now staged. Re-run your commit; CI will agree with you.\n',
+    );
+  }
+  for (const { label, output } of failedChecks) {
+    lines.push(`\n  Consistency check failed: ${label}\n`);
+    const tail = output.trim().split('\n').slice(-8).join('\n');
+    if (tail) lines.push(tail.split('\n').map((l) => `    ${l}`).join('\n'));
+    lines.push('');
+  }
+  return { ok, exitCode: 1, message: lines.join('\n') };
+}
+
+/**
+ * Execute generators + checks. Exported so a test can prove a failing check
+ * fails the run instead of being swallowed.
+ * @param {{generators?: typeof GENERATORS, checks?: typeof CHECKS, checkOnly: boolean}} options
+ */
+export function execute({ generators = GENERATORS, checks = CHECKS, checkOnly }) {
+  const drifted = [];
+  for (const generator of generators) {
+    if (!existsSync(generator.cmd[1])) continue;
+    const before = snapshot(generator.watch);
+    run(generator.cmd);
+    const touched = changedBetween(before, snapshot(generator.watch));
+    if (touched.length) {
+      drifted.push({ label: generator.label, files: touched });
+      // In hook mode, stage the regenerated content so the commit carries it.
+      if (!checkOnly) run(['git', 'add', ...touched]);
+    }
+  }
+
+  const failedChecks = [];
+  for (const check of checks) {
+    const result = runStatus(check.cmd);
+    if (!result.ok) failedChecks.push({ label: check.label, output: result.output });
+  }
+
+  return verdict({ drifted, failedChecks }, checkOnly);
+}
+
+function main(argv) {
+  const checkOnly = argv.includes('--check');
+  const outcome = execute({ checkOnly });
+  const stream = outcome.ok ? console.log : console.error;
+  stream(outcome.message);
+  return outcome.exitCode;
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+  process.exit(main(process.argv.slice(2)));
+}
