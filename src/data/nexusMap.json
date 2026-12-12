@@ -6,10 +6,10 @@
     "repo": "celiaelazamey-arch/celasay",
     "productionUrl": "https://celasay.pro",
     "healthPath": "/api/health",
-    "repoFiles": 604,
-    "driveFiles": 81,
+    "repoFiles": 605,
+    "driveFiles": 82,
     "drivePresent": 79,
-    "drivePending": 2,
+    "drivePending": 3,
     "driveManifestAt": "2026-12-12"
   },
   "rule": {
@@ -18,8 +18,8 @@
     "vercelScope": "الالتزام المنشور يُستنسخ في commitSha داخل /api/health"
   },
   "counts": {
-    "github": 604,
-    "drive": 81,
+    "github": 605,
+    "drive": 82,
     "vercel": 1
   },
   "entries": [
@@ -478,6 +478,16 @@
       "driveName": "26 · FULL-AUDIT-2026-12-05.md",
       "driveFolder": "celasay",
       "driveState": "present"
+    },
+    {
+      "path": "docs/GAWDAT-MAP-AR.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "82 · GAWDAT-MAP-AR.md",
+      "driveFolder": "celasay",
+      "driveState": "pending"
     },
     {
       "path": "docs/GITHUB-FREE-PLAN-ASSESSMENT.md",
