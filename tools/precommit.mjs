@@ -34,6 +34,8 @@ const GENERATORS = [
   // Not a generator: a cross-system consistency check. It fails the commit if
   // Drive naming, the sync ceiling, or the /api/health commit contract drift.
   { label: 'nexus check', cmd: ['python3', 'tools/nexus_check.py'], watch: [] },
+  // Documentation honesty: README's capability table must match the tree.
+  { label: 'capability table', cmd: ['node', 'tools/capabilityTable.mjs', '--check'], watch: [] },
 ];
 
 function run(cmd) {

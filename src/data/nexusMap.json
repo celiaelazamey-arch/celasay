@@ -6,10 +6,10 @@
     "repo": "celiaelazamey-arch/celasay",
     "productionUrl": "https://celasay.pro",
     "healthPath": "/api/health",
-    "repoFiles": 586,
-    "driveFiles": 79,
+    "repoFiles": 591,
+    "driveFiles": 80,
     "drivePresent": 79,
-    "drivePending": 0,
+    "drivePending": 1,
     "driveManifestAt": "2026-12-12"
   },
   "rule": {
@@ -18,8 +18,8 @@
     "vercelScope": "الالتزام المنشور يُستنسخ في commitSha داخل /api/health"
   },
   "counts": {
-    "github": 586,
-    "drive": 79,
+    "github": 591,
+    "drive": 80,
     "vercel": 1
   },
   "entries": [
@@ -242,6 +242,16 @@
       "driveName": "05 · AUDIT_2027.md",
       "driveFolder": "celasay",
       "driveState": "present"
+    },
+    {
+      "path": "docs/BRANCH-TRIAGE.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "80 · BRANCH-TRIAGE.md",
+      "driveFolder": "celasay",
+      "driveState": "pending"
     },
     {
       "path": "docs/CELASAY-EXECUTION-CONTRACT-V1-AR.md",
@@ -2454,6 +2464,12 @@
       ]
     },
     {
+      "path": "tests/branchTriage.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "tests/branding.test.ts",
       "surfaces": [
         "github"
@@ -2467,6 +2483,12 @@
     },
     {
       "path": "tests/callbackRateLimit.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/capabilityTable.test.ts",
       "surfaces": [
         "github"
       ]
@@ -3523,6 +3545,18 @@
     },
     {
       "path": "tools/benchmark.mjs",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/branchTriage.mjs",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/capabilityTable.mjs",
       "surfaces": [
         "github"
       ]

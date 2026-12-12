@@ -20,6 +20,7 @@
     "eval:golden": "node tools/golden/run-public.mjs",
     "benchmark": "node tools/benchmark.mjs",
     "triage:branches": "node tools/branchTriage.mjs",
+    "capabilities:check": "node tools/capabilityTable.mjs --check",
     "verify:owner-settings": "node tools/ownerSettingsCheck.mjs",
     "verify:python": "python3 tools/verify_real.py --static-only --no-write",
     "deploy:plan": "python3 tools/vercel_deploy_agent.py plan --allow-dirty",

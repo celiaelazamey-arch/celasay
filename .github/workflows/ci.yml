@@ -90,6 +90,9 @@ jobs:
 
       # The pre-commit hook regenerates these locally, but a hook can be missing
       # (fresh clone, CI image, --no-verify). This is the invariant CI owns.
+      - name: README capability table matches the tree (no stale claims)
+        run: npm run capabilities:check
+
       - name: Generated artefacts are current (same check as the local hook)
         run: node tools/precommit.mjs --check
 
