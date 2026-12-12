@@ -5,6 +5,7 @@ import {
   getGoogleWorkspaceStatus,
   listCalendarEvents,
   listGmailMessages,
+  listUnreadGmail,
   readGoogleDoc,
   readGoogleSheet,
   readGoogleSlides,
@@ -18,7 +19,15 @@ import { enforceRateLimit } from '@/lib/rateLimit';
 import { requireUser } from '@/lib/requireAuth';
 
 const RESOURCE_ID_RE = /^[A-Za-z0-9_-]{10,200}$/;
-const SERVICES = new Set<GoogleWorkspaceService>(['gmail', 'calendar', 'docs', 'sheets', 'slides']);
+// `unread` يقيس البريد غير المقروء بنفس صلاحية gmail.readonly — لا صلاحية جديدة.
+const SERVICES = new Set<GoogleWorkspaceService | 'unread'>([
+  'gmail',
+  'unread',
+  'calendar',
+  'docs',
+  'sheets',
+  'slides',
+]);
 
 function privateJson(body: unknown, status = 200): NextResponse {
   return NextResponse.json(body, {
@@ -27,9 +36,9 @@ function privateJson(body: unknown, status = 200): NextResponse {
   });
 }
 
-function parseService(value: string | null): GoogleWorkspaceService | null {
-  return value && SERVICES.has(value as GoogleWorkspaceService)
-    ? (value as GoogleWorkspaceService)
+function parseService(value: string | null): GoogleWorkspaceService | 'unread' | null {
+  return value && SERVICES.has(value as GoogleWorkspaceService | 'unread')
+    ? (value as GoogleWorkspaceService | 'unread')
     : null;
 }
 
@@ -70,7 +79,10 @@ export async function GET(req: NextRequest) {
   const rateLimitedService = parseService(serviceValue);
   const limit = await enforceRateLimit(`google-workspace-read:${auth.user.id}`, 60, 60_000);
   if (!limit.ok) {
-    if (rateLimitedService) recordConnectorRateLimit(rateLimitedService);
+    // عدّاد المعدّل يسجّل **موصلًا**، لا اسم مسار: `unread` يستهلك ميزانية gmail.
+    if (rateLimitedService) {
+      recordConnectorRateLimit(rateLimitedService === 'unread' ? 'gmail' : rateLimitedService);
+    }
     return finish(
       privateJson(
         { ok: false, error: 'rate-limited', retryAfterSec: limit.retryAfterSec },
@@ -121,7 +133,10 @@ export async function GET(req: NextRequest) {
   }
 
   try {
-    const resolved = await resolveGoogleWorkspaceAccessToken(auth.user.id, service);
+    // `unread` خدمة قراءة جديدة لكنها تستهلك نفس منحة gmail — نمرّر الخدمة
+    // المالكة للصلاحية لا اسم المسار، وإلا بحث المحلّل عن منحة غير موجودة.
+    const scopeService: GoogleWorkspaceService = service === 'unread' ? 'gmail' : service;
+    const resolved = await resolveGoogleWorkspaceAccessToken(auth.user.id, scopeService);
     if (!resolved) {
       const status = await getGoogleWorkspaceStatus(auth.user.id);
       return finish(
@@ -137,7 +152,11 @@ export async function GET(req: NextRequest) {
     }
 
     let data: unknown;
-    if (service === 'gmail') {
+    if (service === 'unread') {
+      const limitParam = Number.parseInt(req.nextUrl.searchParams.get('limit') || '5', 10);
+      const limit = Number.isFinite(limitParam) ? limitParam : 5;
+      data = await listUnreadGmail(resolved.accessToken, limit);
+    } else if (service === 'gmail') {
       data = { messages: await listGmailMessages(resolved.accessToken) };
     } else if (service === 'calendar') {
       data = { events: await listCalendarEvents(resolved.accessToken) };
