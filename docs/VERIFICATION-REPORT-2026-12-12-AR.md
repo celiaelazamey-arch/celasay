@@ -2,6 +2,10 @@
 
 **الطلب:** «امزج التقدم التكنولوجي بسحر بايثون مخلوط بسحر البرمجة ونحقق من المستودع».
 **الفرع:** `arena/a9b83776-celasay` · **الأساس والأب واحد:** `010ca9d` (= رأس `main` عند القياس، لا تباعد: `0 0`)
+**الالتزام:** `8cebae2` · **PR:** [#207](https://github.com/celiaelazamey-arch/celasay/pull/207)
+**CI على هذا الالتزام (خارج الصندوق):** `verify (24)` ✅ 2m15s · `verify (26)` ✅ 2m23s ·
+`e2e` ✅ 1m13s · `analyze (javascript-typescript)` ✅ 1m28s · CodeQL ✅ —
+**ستة فحوصات خضراء، منها خطوة `precommit` الجديدة التي صارت تُشغَّل في CI.**
 **تاريخ القياس:** 2026-12-12 (UTC) · **البيئة:** Ubuntu sandbox · Python 3.11.2 · Node **v22.22.3** · npm 10.9.8
 
 > هذه الجلسة تدقيق لا استعراض: كل رقم أدناه مخرج حرفي لأمر شُغِّل في هذه الشجرة، وكل
@@ -182,7 +186,7 @@ GET https://celasay.vercel.app/api/health
 | `npm run probe:report` | يحتاج `NEXT_PUBLIC_SUPABASE_URL` + service key | فشله الصامت ممنوع: يعود exit 2 «غير مهيأ» |
 | إعدادان في Supabase (تسجيل، نطاق) | لا مفاتيح Supabase في البيئة | `verify:owner-settings` يعلنهما `UNVERIFIED` لا PASS |
 | مثيلات Serverless متعددة | يحتاج نشرًا وحملًا حيًّا مصرّحًا به | `distributedRateLimit=true` حيًّا |
-| E2E Playwright محليًا | لا متصفحات ولا شبكة لتنزيلها هنا | CI يشغّله على Node 24 (وظيفة `e2e`) |
+| E2E Playwright محليًا | لا متصفحات ولا شبكة لتنزيلها هنا | **شُغِّل على CI لهذا الالتزام: `e2e` ✅ 1m13s** (chromium) |
 | مزامنة Drive الحقيقية | تحتاج ملف `driveManifest.json` حيًّا بتاريخ اليوم | «79/79 حاضر» قبل إضافة هذا التقرير، مسنود إلى بيان Drive المؤرَّخ **2026-12-12** |
 
 ---
