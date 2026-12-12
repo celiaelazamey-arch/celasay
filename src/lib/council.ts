@@ -212,10 +212,48 @@ function uniqueSeats(objections: CouncilObjection[]): string[] {
  * سياق كل مقعد: ما يُرسل إليه **وحده** حتى لا تتطابق آراؤهم.
  * دالة نقية تُختبر مباشرة: اختلاف المخرجات لكل مقعد خاصية مقيسة، لا نيّة.
  */
+/** رأي مقعد آخر يُمرَّر في جولة مداولة — ملخّص لا نصّ كامل. */
+export interface DeliberationPacket {
+  fromSeat: CouncilSeatId;
+  fromSeatNameAr: string;
+  fromSeatNameEn: string;
+  /** مقصوص إلى 600 حرف: يُقرأ ليناقَض، لا ليُنسخ. */
+  summary: string;
+  simulated: boolean;
+}
+
+/** أقصى رأي يُمرَّر في الجولة الثانية. ثلاثة مقاعد = ثلاثة آراء. */
+export const MAX_DELIBERATION_PACKETS = 3;
+const DELIBERATION_SUMMARY_LIMIT = 600;
+
+/**
+ * يبني حزمة واحدة من رأي مقعد. تُقصّ إلى 600 حرف عمدًا: الجولة الثانية
+ * هدفها النقد لا إعادة القراءة الكاملة.
+ */
+export function buildDeliberationPacket(opinion: CouncilOpinion): DeliberationPacket {
+  return {
+    fromSeat: opinion.seat,
+    fromSeatNameAr: opinion.seatNameAr,
+    fromSeatNameEn: opinion.seatNameEn,
+    summary: (opinion.content || '').slice(0, DELIBERATION_SUMMARY_LIMIT),
+    simulated: opinion.simulated,
+  };
+}
+
 export function councilBrief(
   spec: CouncilSeatSpec,
   prompt: string,
-  options: { files?: string[]; lang?: 'ar' | 'en'; priorDecisions?: PriorDecision[] } = {}
+  options: {
+    files?: string[];
+    lang?: 'ar' | 'en';
+    priorDecisions?: PriorDecision[];
+    /**
+     * آراء الجولة الأولى — الجولة الثانية فقط. `undefined` = جولة أولى،
+     * فلا سطر إضافي في الـprompt. المصفوفة الفارغة = جولة ثانية بلا آراء،
+     * وهي حالة خطأ لا تُخفى.
+     */
+    deliberationPacket?: DeliberationPacket[];
+  } = {}
 ): string {
   const ar = (options.lang ?? 'ar') === 'ar';
   const files = (options.files ?? []).slice(0, 12);
@@ -230,6 +268,41 @@ export function councilBrief(
     ar ? 'المشكلة المطروحة:' : 'The problem on the table:',
     prompt.slice(0, 2_000),
   ];
+
+  // الجولة الثانية: الآراء تُعرض **لتناقَض**، لا لتُكمَّل. اللسان هنا يحدّد
+  // السلوك: «هذه آراء زملائك، خالفها بالدليل» يُنتج نقدًا؛ «هذه آراء زملائك،
+  // أكملها» يُنتج إعادة صياغة. السطر الثاني هو القرار المعماري.
+  const packets = (options.deliberationPacket ?? []).slice(0, MAX_DELIBERATION_PACKETS);
+  if (options.deliberationPacket !== undefined && packets.length > 0) {
+    lines.push('');
+    lines.push(
+      ar
+        ? 'الجولة الأولى — آراء زملائك في المجلس. مهمتك نقدها لا تلخيصها:'
+        : 'Round one — your colleagues\' opinions. Your job is to critique, not to summarise:'
+    );
+    for (const packet of packets) {
+      lines.push(
+        ar
+          ? `— «${packet.fromSeatNameAr}»${packet.simulated ? ' (قالب لا نموذج)' : ''}: ${packet.summary}`
+          : `— "${packet.fromSeatNameEn}"${packet.simulated ? ' (template, not a model)' : ''}: ${packet.summary}`
+      );
+    }
+    lines.push(
+      ar
+        ? 'اذكر ما في هذه الآراء من تحيّز أو ثغرة، وما كان ينبغي أن تلاحظه. إن وافقت رأيًا فقل لماذا، وإن خالفت فاذكر الدليل. لا تكرّر ما قيل.'
+        : 'Name the bias or the hole in these opinions, and what they should have noticed. If you agree, say why; if you disagree, give the evidence. Do not repeat what was said.'
+    );
+  }
+  if (options.deliberationPacket !== undefined && packets.length === 0) {
+    // جولة ثانية بلا آراء = خطأ استدعاء. يُعلَن في الـprompt بدل أن يمرّ صامتًا
+    // فيبدو المقعد وكأنه ناقد وهو يكرّر الجولة الأولى.
+    lines.push('');
+    lines.push(
+      ar
+        ? 'ملاحظة: طُلب منك جولة مداولة ثانية، لكن لم تُمرَّر آراء. افترض أنك في الجولة الأولى.'
+        : 'Note: a second deliberation round was requested with no opinions passed. Assume round one.'
+    );
+  }
   if (files.length > 0) {
     lines.push(
       '',

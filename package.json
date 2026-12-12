@@ -39,6 +39,12 @@
     "proof:verify": "node tools/proofVerification.mjs",
     "gate:cvab": "node tools/cvab.mjs",
     "precommit": "node tools/precommit.mjs",
+    "gate": "node tools/gate.mjs",
+    "artefacts:check": "node tools/precommit.mjs --check",
+    "readiness:check": "node tools/readinessScore.mjs --write README.md && git diff --exit-code README.md",
+    "theories:check": "python3 tools/theories_gate.py --check && python3 tools/theories_gate.py --write && git diff --exit-code docs/AI-THEORY-TO-SYSTEM-AR.md",
+    "python:check": "python3 -m unittest discover -s tests -p 'test_*.py' && python3 tools/verify_real.py --static-only --no-write",
+    "manus:check": "python3 tools/manus_pdf_inventory.py --pdf public/docs/manus-interface-tour-2026-12-07.pdf --out src/data/manusPdfReport.json && git diff --exit-code src/data/manusPdfReport.json",
     "hooks:install": "node tools/installHooks.mjs"
   },
   "dependencies": {

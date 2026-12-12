@@ -425,6 +425,14 @@ describe('documentation matches the real suite', () => {
     expect(declared.value).toBeGreaterThan(800);
     expect(files, 'the readiness evidence must lead with the file count').toBeTruthy();
     expect(readme).toContain(`${declared.value} اختباراً في ${files} ملفاً`);
+    // The sentence above exists in prose; the TABLE row is the number a reader
+    // actually sees first, and editing it by hand used to pass this guard: the
+    // check only asked whether some line contained the right number, so the
+    // generated prose satisfied it while the row said 9999. Assert the row.
+    expect(
+      readme,
+      'the readiness table row must carry the measured count, not just the prose below it'
+    ).toMatch(new RegExp(`\\| ${declared.value} / \\d+ \\|`));
   });
 
   it('README states the real migration count', () => {
