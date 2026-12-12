@@ -6,6 +6,7 @@ import {
   hasSupabaseAuthCookie,
 } from '@/lib/supabaseServerAuth';
 import { clientKey, enforceRateLimit } from '@/lib/rateLimit';
+import { requiresAal2, shouldEnforceAal2 } from '@/lib/mfaPolicy';
 
 const NO_STORE = { 'Cache-Control': 'private, no-store' };
 
@@ -57,11 +58,29 @@ export async function GET(req: NextRequest) {
       );
     }
 
+    const [{ data: assurance, error: assuranceError }, { data: factors, error: factorsError }] = await Promise.all([
+      supabase.auth.mfa.getAuthenticatorAssuranceLevel(),
+      supabase.auth.mfa.listFactors(),
+    ]);
+    if (assuranceError || factorsError) {
+      return NextResponse.json({ ok: false, error: 'auth-unavailable', user: null }, { status: 503, headers: NO_STORE });
+    }
+    const factorId = factors.totp.find((factor) => factor.status === 'verified')?.id ?? null;
+    const mfaRequired = Boolean(
+      shouldEnforceAal2(data.user.id, req.nextUrl.pathname) &&
+      factorId &&
+      requiresAal2(assurance.currentLevel, true)
+    );
+    const sessionResponse: Record<string, unknown> = {
+      ok: true,
+      user: { id: data.user.id, email: data.user.email },
+    };
+    if (mfaRequired && factorId) {
+      sessionResponse.mfaRequired = true;
+      sessionResponse.mfaFactorId = factorId;
+    }
     const res = NextResponse.json(
-      {
-        ok: true,
-        user: { id: data.user.id, email: data.user.email },
-      },
+      sessionResponse,
       { status: 200, headers: { 'Cache-Control': 'private, no-store' } }
     );
     return applyCookies(res);

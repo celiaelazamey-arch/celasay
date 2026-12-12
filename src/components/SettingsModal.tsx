@@ -5,6 +5,7 @@ import { X, KeyRound, Check, ShieldAlert } from 'lucide-react';
 import { ApiSettings, Language } from '@/types/arena';
 import { trapDialogFocus } from '@/lib/focusTrap';
 import PurgeDataSection from '@/components/PurgeDataSection';
+import MfaSecuritySection from '@/components/MfaSecuritySection';
 
 interface SettingsModalProps {
   open: boolean;

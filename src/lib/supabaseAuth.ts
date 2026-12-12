@@ -10,7 +10,7 @@ export interface SessionOwnershipRecord {
 }
 
 export type AccessTokenCheck =
-  | { status: 'ok'; user: VerifiedAuthUser }
+  | { status: 'ok'; user: VerifiedAuthUser; aal: string | null; hasVerifiedFactor: boolean }
   /** No token, malformed token, or Supabase rejected it. */
   | { status: 'invalid' }
   /** Supabase Auth could not be reached, so the token is neither confirmed nor rejected. */
@@ -49,9 +49,25 @@ export async function checkSupabaseAccessToken(
     });
     if (res.status >= 500) return { status: 'unavailable' };
     if (!res.ok) return { status: 'invalid' };
-    const data = (await res.json()) as { id?: string; email?: string };
+    const data = (await res.json()) as {
+      id?: string;
+      email?: string;
+      factors?: Array<{ status?: string }>;
+    };
     if (!data?.id || typeof data.id !== 'string') return { status: 'invalid' };
-    return { status: 'ok', user: { id: data.id, email: data.email } };
+    let aal: string | null = null;
+    try {
+      const payload = JSON.parse(Buffer.from(token.split('.')[1] || '', 'base64url').toString('utf8')) as { aal?: unknown };
+      aal = typeof payload.aal === 'string' ? payload.aal : null;
+    } catch {
+      // Supabase has validated the token; an absent/malformed AAL claim is treated as AAL1.
+    }
+    return {
+      status: 'ok',
+      user: { id: data.id, email: data.email },
+      aal,
+      hasVerifiedFactor: Array.isArray(data.factors) && data.factors.some((factor) => factor.status === 'verified'),
+    };
   } catch {
     return { status: 'unavailable' };
   }

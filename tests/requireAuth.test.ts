@@ -5,7 +5,7 @@ import { GET as githubGet } from '../src/app/api/github/route';
 import { POST as vercelPost } from '../src/app/api/vercel/route';
 import { GET as supabaseGet, POST as supabasePost } from '../src/app/api/supabase/route';
 import { requireUser } from '../src/lib/requireAuth';
-import { stubSupabaseAuth, TEST_ACCESS_TOKEN, TEST_USER } from './helpers/authStub';
+import { stubSupabaseAuth, TEST_ACCESS_TOKEN, TEST_MFA_ACCESS_TOKEN, TEST_USER } from './helpers/authStub';
 
 let ipCounter = 0;
 
@@ -74,6 +74,7 @@ describe('mandatory sign-in on API routes', () => {
     vi.stubEnv('OPENAI_API_KEY', 'sk-server-key');
     vi.stubEnv('OPENROUTER_API_KEY', 'or-server-key');
     vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'sb_secret_test');
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://test-project.supabase.co');
     vi.stubEnv('NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY', 'sb_publishable_test');
   });
 
@@ -109,13 +110,25 @@ describe('mandatory sign-in on API routes', () => {
     });
   });
 
+  it('requires AAL2 for users with an enrolled verified factor', async () => {
+    stubSupabaseAuth('mfa-enabled');
+    const result = await requireUser(
+      request('http://localhost/api/agent', { token: TEST_ACCESS_TOKEN })
+    );
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.response.status).toBe(403);
+      expect((await result.response.json()).error).toBe('mfa-required');
+    }
+  });
+
   it('lets a verified user through to the route', async () => {
     stubSupabaseAuth('valid');
     vi.stubEnv('OPENAI_API_KEY', '');
     vi.stubEnv('OPENROUTER_API_KEY', '');
     const res = await agentPost(
       request('http://localhost/api/agent', {
-        token: TEST_ACCESS_TOKEN,
+        token: TEST_MFA_ACCESS_TOKEN,
         body: { prompt: 'Build a landing page', modelId: 'arena-builtin' },
       })
     );
