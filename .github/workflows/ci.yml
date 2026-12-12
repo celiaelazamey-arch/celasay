@@ -69,6 +69,13 @@ jobs:
       - name: Readiness logic tests (node:test, no network)
         run: node --test tests/readinessScore.test.mjs
 
+      # كل ملفات node:test تحت سقف واحد. السبب مقيس (2026-12-12):
+      # `tests/b3RebaseCheck.test.mjs` — 25 اختبارًا تحرس رفض الـrebase — لم
+      # تكن تُشغّلها أي خطوة؛ و`npm test` هو Vitest ونمطه `*.test.ts(x)` فقط.
+      # الملف الجديد يُلتقط تلقائيًا، والملف اليتيم يُسقط `tests/precommit.test.mjs`.
+      - name: node:test suites — all of them, discovered (no orphans)
+        run: node tools/nodeTestSuite.mjs
+
       # ملف الدولة سردي، لكن أرقامه مقيسة: هذه الخطوة تفشل إن لم يطابق
       # المستندُ الشجرةَ (ملف جديد، سطر جديد، أو مسار مستشهد به غير موجود).
       - name: State dossier is reproducible from the tree (no drift)

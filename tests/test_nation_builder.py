@@ -417,3 +417,57 @@ class NexusMapDeterminism(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class WorkflowStepCountTests(unittest.TestCase):
+    """الرقم المقيس في ملف الدولة يجب أن يُشتق لا يُخمَّن.
+
+    فحص 2026-12-12: الجملة قالت «ci.yml تضم 33 خطوة **على مصفوفة Node**»،
+    وهذا خلطٌ بين وظيفتين: 33 هي مجموع verify (27) وe2e (6)، والثانية لا
+    تعمل على المصفوفة أصلًا. وأُعلن «9 بوابات انحدار» ثم سُردت عشرًا.
+
+    الحارس هنا يقيس ما يقيسه المولّد نفسه: المدى بين `  verify:` و`  e2e:`
+    في الملف، لا عدّ الأسماء (المتكررة) ولا مسح كلمة `regression`.
+    """
+
+    CI = ROOT / ".github" / "workflows" / "ci.yml"
+    DOC = ROOT / "docs" / "STATE-DOSSIER-AR.md"
+
+    def _lines(self) -> list[str]:
+        return self.CI.read_text(encoding="utf-8").split("\n")
+
+    def test_split_matches_the_jobs_in_the_file(self) -> None:
+        import nation_builder
+
+        lines = self._lines()
+        verify_at = next(i for i, ln in enumerate(lines) if ln.startswith("  verify:"))
+        e2e_at = next(i for i, ln in enumerate(lines) if ln.startswith("  e2e:"))
+        count = lambda lo, hi: sum(1 for ln in lines[lo:hi] if ln.strip().startswith("- name:"))
+        self.assertEqual(nation_builder.ci_step_split()["verify"], count(verify_at, e2e_at))
+        self.assertEqual(nation_builder.ci_step_split()["e2e"], count(e2e_at, len(lines)))
+
+    def test_the_dossier_publishes_the_split_not_a_bare_total(self) -> None:
+        import nation_builder
+
+        split = nation_builder.ci_step_split()
+        doc = self.DOC.read_text(encoding="utf-8")
+        self.assertIn(f"**{split['total']}** خطوة", doc)
+        self.assertIn(f"**{split['verify']}** في `verify`", doc)
+        self.assertIn(f"**{split['e2e']}** في `e2e`", doc)
+        self.assertEqual(split["total"], split["verify"] + split["e2e"])
+
+    def test_regression_gate_list_is_complete_and_exists_in_ci(self) -> None:
+        import nation_builder
+
+        names = set(self._lines())
+        declared = nation_builder.REGRESSION_GATE_NAMES
+        self.assertEqual(len(declared), len(set(declared)), "اسم مكرر في قائمة البوابات")
+        for gate in declared:
+            self.assertTrue(
+                any(gate in line for line in names),
+                f"بوابة انحدار معلنة وغير موجودة في ci.yml: {gate}",
+            )
+        doc = self.DOC.read_text(encoding="utf-8")
+        self.assertIn(f"**و{len(declared)} بوابات انحدار**", doc)
+        for gate in declared:
+            self.assertIn(gate, doc, f"البوابة {gate} معلنة في العدّ وغائبة عن السرد")

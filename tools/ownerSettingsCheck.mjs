@@ -26,6 +26,37 @@ import { pathToFileURL } from 'node:url';
 
 const REPO = 'celiaelazamey-arch/celasay';
 
+/**
+ * Turn a `gh api` read into a verdict without lying about it.
+ *
+ * This is the same bug the Production environment check already fixed: an
+ * unreadable item is UNVERIFIED (null), not FAIL. Before 2026-12-12, private
+ * reporting and topics passed `r.ok && …`, so a 403 — the steady state of this
+ * sandbox's token, documented in docs/OWNER-SETTINGS.md §8 — printed
+ * "[FAIL] Private vulnerability reporting — cannot read (403 …)". The tool
+ * asserted the setting was missing from the one outcome where it had not
+ * looked. Ruleset check had the same shape and was silently *passing* a read
+ * it never made.
+ *
+ * `discriminate` is pure so the three outcomes are tested, not hoped for.
+ */
+export function discriminate(read, interpret) {
+  if (!read || read.ok !== true) {
+    const first = String(read?.out ?? read?.output ?? 'error').split('\n')[0];
+    const unread = /HTTP 404|\b404\b/i.test(first);
+    return unread
+      ? { known: false, unread, detail: `not available (${first})` }
+      : { known: false, unread: true, detail: `cannot read (${first})` };
+  }
+  let parsed;
+  try {
+    parsed = JSON.parse(read.out);
+  } catch {
+    return { known: false, unread: true, detail: 'unreadable response (not JSON)' };
+  }
+  return { known: true, unread: false, ...interpret(parsed) };
+}
+
 const gh = (args) => {
   try {
     return { ok: true, out: execFileSync('gh', args, { encoding: 'utf8' }).trim() };
@@ -40,11 +71,14 @@ async function collectChecks() {
   // 1. Private vulnerability reporting
   {
     const r = gh(['api', `repos/${REPO}/private-vulnerability-reporting`]);
-    const enabled = r.ok && /"enabled"\s*:\s*true/.test(r.out);
+    const v = discriminate(r, (body) => ({
+      pass: body?.enabled === true,
+      detail: `enabled=${body?.enabled === true}`,
+    }));
     checks.push({
       name: 'Private vulnerability reporting',
-      pass: enabled,
-      detail: r.ok ? r.out : `cannot read (${r.out.split('\n')[0]})`,
+      pass: v.known ? v.pass : null,
+      detail: v.known ? v.detail : v.detail,
       fix: 'Settings → Security → Code security → Private vulnerability reporting → Enable',
     });
   }
@@ -52,11 +86,17 @@ async function collectChecks() {
   // 2. Topics
   {
     const r = gh(['api', `repos/${REPO}/topics`]);
-    const names = r.ok ? (JSON.parse(r.out).names ?? []) : [];
+    const v = discriminate(r, (body) => {
+      const names = Array.isArray(body?.names) ? body.names : [];
+      return {
+        pass: names.length >= 5,
+        detail: names.length ? `${names.length} set: ${names.join(', ')}` : 'none set',
+      };
+    });
     checks.push({
       name: 'Topics',
-      pass: names.length >= 5,
-      detail: names.length ? `${names.length} set: ${names.join(', ')}` : 'none set',
+      pass: v.known ? v.pass : null,
+      detail: v.detail,
       fix: 'gh api -X PUT repos/…/topics -f names[]=… (see docs/OWNER-SETTINGS.md §2)',
     });
   }
@@ -64,16 +104,20 @@ async function collectChecks() {
   // 3. Branch ruleset on the default branch
   {
     const r = gh(['api', `repos/${REPO}/rulesets`]);
-    let list = [];
-    try {
-      list = r.ok ? JSON.parse(r.out) : [];
-    } catch {
-      list = [];
-    }
+    // The old shape defaulted an unreadable list to `[]` and then reported
+    // "none" — a FAIL — for the same 403 that means "not read". Worse, an
+    // unreadable read was indistinguishable from an empty one in the output.
+    const v = discriminate(r, (body) => {
+      const list = Array.isArray(body) ? body : [];
+      return {
+        pass: list.length > 0,
+        detail: list.length ? list.map((x) => x?.name).filter(Boolean).join(', ') : 'none',
+      };
+    });
     checks.push({
       name: 'Ruleset on default branch',
-      pass: list.length > 0,
-      detail: list.length ? list.map((x) => x.name).join(', ') : 'none',
+      pass: v.known ? v.pass : null,
+      detail: v.detail,
       fix: 'gh api -X POST repos/…/rulesets --input /tmp/main-ruleset.json (docs/OWNER-SETTINGS.md §3)',
     });
   }

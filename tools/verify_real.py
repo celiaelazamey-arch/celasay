@@ -279,6 +279,47 @@ def scan_dangerous_patterns(root: Path = ROOT) -> dict:
     }
 
 
+UNCHUNKED_LIMIT = 2_000_000
+CHUNK_SIZE = 1_000_000
+# Overlap between chunks so a shape straddling a boundary is still seen. Every
+# pattern is far shorter than this; the headroom is the point.
+CHUNK_OVERLAP = 8192
+
+
+def chunked_secret_hits(path: Path):
+    """Yield each credential kind in a file too big to read in one piece.
+
+    The patterns here are text patterns (str), so the file is decoded as it is
+    streamed and undecodable bytes are dropped (`errors="ignore"`) — the same
+    way an unreadable binary file was never scannable before. No line numbers
+    are reported: a chunk-relative line is not a file line, and inventing one
+    would send a reviewer to the wrong row.
+
+    Matches are deduplicated by absolute offset, so the overlap does its job
+    without counting a shape twice: the count equals what a whole-file scan
+    would have produced.
+    """
+    seen: set[tuple[str, int]] = set()
+    tail = ""
+    base = 0
+    with path.open("r", encoding="utf-8", errors="ignore") as handle:
+        while True:
+            chunk = handle.read(CHUNK_SIZE)
+            if not chunk:
+                return
+            data = tail + chunk
+            for kind, rx in SECRET_PATTERNS:
+                for found in rx.finditer(data):
+                    key = (kind, base + found.start())  # base is the absolute offset of data[0]
+                    if key in seen:
+                        continue
+                    seen.add(key)
+                    yield kind
+            keep = min(CHUNK_OVERLAP, len(data))
+            base += len(data) - keep
+            tail = data[-keep:] if keep else ""
+
+
 def scan_hardcoded_secrets(root: Path = ROOT, allowlist: set[str] | None = None) -> dict:
     """مسح الملفات المتتبعة بحثاً عن بادئات أسرار صلبة (باستثناء fixtures الصريحة)."""
     allowed = SECRET_SCAN_ALLOWLIST if allowlist is None else allowlist
@@ -291,10 +332,18 @@ def scan_hardcoded_secrets(root: Path = ROOT, allowlist: set[str] | None = None)
     for p in sorted(root.rglob("*")):
         if any(part in skip_dirs or part.startswith("wt-") for part in p.parts):
             continue
-        if not p.is_file() or p.stat().st_size > 2_000_000:
+        if not p.is_file():
             continue
         rel = p.relative_to(root).as_posix()
         if rel in allowed:
+            continue
+        # No size ceiling. A file is skipped only when it is not text, and a
+        # file too large to load whole is scanned in chunks instead of being
+        # dropped — the old `st_size > 2_000_000: continue` made every big file
+        # invisible to the scanner while the shipper still scanned it.
+        if p.stat().st_size > UNCHUNKED_LIMIT:
+            for kind in chunked_secret_hits(p):
+                findings.append({"kind": kind, "file": rel, "line": 0})
             continue
         try:
             txt = p.read_text(encoding="utf-8")
@@ -719,8 +768,10 @@ def run_local_suite(quick: bool, root: Path = ROOT) -> dict:
         "tail": out[-400:],
     }
 
-    code, out = run_cmd(["node", "--test", "tests/readinessScore.test.mjs"], cwd=root)
+    # مجموعة node:test كاملة بخطوة واحدة: كل ملف يُكتشف، واليتيم يُسقط الاختبار.
+    code, out = run_cmd(["node", "tools/nodeTestSuite.mjs"], cwd=root)
     suite["readiness_tests"] = {"ok": code == 0, "tail": out[-300:]}
+    suite["precommit_tests"] = {"ok": code == 0, "tail": out[-300:]}
 
     if quick:
         suite["build"] = {"ok": None, "skipped": "--quick"}
@@ -755,6 +806,7 @@ def build_claims(
     vit = suite.get("vitest", {})
     tests_ok = bool(vit.get("ok") is True) and (vit.get("tests_passed") or 0) > 0
     readiness_ok = suite.get("readiness_tests", {}).get("ok") is True
+    precommit_ok = suite.get("precommit_tests", {}).get("ok") is True
 
     build_entry = suite.get("build", {})
     build_skipped = build_entry.get("ok") is None and bool(build_entry.get("skipped"))
@@ -795,7 +847,7 @@ def build_claims(
             "claim": "بوابات الجودة المحلية: lint + typecheck + Vitest + readiness + build + npm audit",
             "status": (
                 "fail"
-                if not (lint_ok and typecheck_ok and tests_ok and readiness_ok)
+                if not (lint_ok and typecheck_ok and tests_ok and readiness_ok and precommit_ok)
                 or (not build_skipped and not build_ok)
                 or (not audit_skipped and not audit_ok)
                 else ("verified-bounded" if (build_skipped or audit_skipped) else "verified")
@@ -808,7 +860,7 @@ def build_claims(
             "evidence": (
                 f"lint={lint_ok} · typecheck={typecheck_ok} · "
                 f"vitest={vit.get('tests_passed')}/{vit.get('files_passed')}f · "
-                f"readiness={readiness_ok} · build={build_entry.get('ok')} · "
+                f"readiness={readiness_ok} · precommit={precommit_ok} · build={build_entry.get('ok')} · "
                 f"audit={audit_entry.get('ok')}"
             ),
         },
@@ -852,7 +904,14 @@ def build_claims(
         },
         {
             "id": "C5",
-            "claim": "Supabase ذرّي + RLS مرفوض افتراضياً + idempotency للـ claim مطبّق حياً (8/8 ترحيلات)",
+            # لا رقم ثابت في نصّ الادعاء: كان يقول «8/8 ترحيلات» بينما العدّاد
+            # في حقل evidence يقول 16/17. الادعاء صار يتضمّن العدد المقيس نفسه،
+            # فإذا انحرف سقط الاختبار في tests/test_verify_real.py بدل أن يكذب
+            # الادعاء في لقطة صادقة.
+            "claim": (
+                "Supabase ذرّي + RLS مرفوض افتراضياً + idempotency للـ claim مطبّق حياً "
+                f"({mig_audit.get('live_applied_migrations')}/{mig_audit.get('repo_migrations')} ترحيلات)"
+            ),
             "status": st(tests_ok and mig_audit.get("ok") is True and fn_owned.get("has_idempotency_key") is True),
             "evidence": (
                 f"project={sup_live.get('project_ref')} · "
@@ -895,8 +954,10 @@ def build_claims(
             ),
             "bound_note": (
                 "حقل commitSha في الشجرة + فحص --expected-sha في post-deploy-verify.yml؛ التطابق الحرفي "
-                "تأكّد خارج الصندوق (docs/real-verification-2026-12-06.md §3-ب: 10cc109… = رأس main). "
-                "يبقى bounded هنا فقط لأن urllib داخل الصندوق محجوب عن celasay.vercel.app."
+                "تأكّد خارج urllib داخل الصندوق، وهو محجوب عن celasay.vercel.app. "
+                "في جلسة 2026-12-12 قُرئ /api/health عبر fetch_page الخارجي: "
+                "commitSha=010ca9d12df7f3dd28f2ed1f7dd8c21d431dd094، وهو رأس main المدفوع. "
+                "تلك قراءة من مسار مختلف عن مسار هذا المسبار، فلا تُحوَّل تلقائياً إلى 'verified' هنا."
             ),
             "evidence": "src/app/api/health/route.ts + tools/postDeployVerify.mjs",
         },
@@ -904,7 +965,10 @@ def build_claims(
             "id": "G2",
             "claim": "تحديد المعدّل الموزّع + تغطية كل مسارات سطح المصادقة",
             "status": "verified-bounded" if (tests_ok and dist_rl_live and not static_audit["api_routes"]["missing_rate_limit"]) else "fail",
-            "bound_note": "distributedRateLimit=true حياً وكل 33 مسار API محمي؛ الإثبات السلوكي عبر مثيلات Serverless متعددة مؤجَّل لاختبار مصرّح به.",
+            "bound_note": (
+                f"distributedRateLimit=true حياً، وكل {static_audit['api_routes']['total_routes']} مسار API "
+                "محمي بـrequireUser (بلا عدّ مكرّر فوق السطح): الإثبات السلوكي عبر مثيلات Serverless متعددة مؤجَّل لاختبار مصرّح به."
+            ),
             "evidence": "tests/rateLimit.test.ts + tests/callbackRateLimit.test.ts + tests/authSurfaceRateLimit.test.ts",
         },
         {

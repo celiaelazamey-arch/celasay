@@ -211,6 +211,7 @@ class InventoryTests(unittest.TestCase):
         "SEMANTIC-CACHE-THRESHOLD-AR.md": "tests/semanticThresholdDocGuard.test.ts",
         "STATUS-REPORT-AR.md": "tests/test_status_report_guard.py",
         "QUANTUM-LATTICE-LAB-AR.md": "tests/test_quantum_doc_guard.py",
+        "VERIFICATION-REPORT-2026-12-12-AR.md": "tests/test_verification_report_guard.py",
     }
 
     def test_every_doc_listed_has_a_real_guard_file(self) -> None:

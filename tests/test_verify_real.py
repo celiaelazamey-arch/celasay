@@ -28,6 +28,7 @@ def _healthy_suite() -> dict:
         "typecheck": {"ok": True},
         "vitest": {"ok": True, "files_passed": 36, "tests_passed": 376},
         "readiness_tests": {"ok": True},
+        "precommit_tests": {"ok": True},
         "build": {"ok": True},
         "npm_audit": {"ok": True, "summary": "found 0 vulnerabilities"},
     }
@@ -250,3 +251,46 @@ class VerifyRealWorktreeIsolationTests(unittest.TestCase):
             )
             result = verify_real.scan_hardcoded_secrets(root, allowlist=set())
             self.assertTrue(result["ok"], f"worktree content must not be scanned: {result['findings']}")
+
+
+class ClaimCardHonestyTests(unittest.TestCase):
+    """The report must not hard-code a number the measured field contradicts.
+
+    Found on 2026-12-12: claim C5 read "8/8 ترحيلات" while its own evidence
+    field printed migrations=16/17, and G2's bound note said "33 مسار API" while
+    the static audit in the same run counted 40. Both were snapshots of an older
+    tree, published as current facts. These tests pin the prose to the data, so
+    a future migration or route cannot leave the sentence behind.
+    """
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.claims = vr.build_claims(
+            {}, _healthy_live() | {"reachable": True}, _healthy_suite(),
+            {k: True for k in ("title_in_layout", "gate_in_authmodal",
+                                "gateway_calls_sync_owned_only",
+                                "health_exposes_commit_sha", "api_default_no_store")},
+            {
+                "api_routes": {"total_routes": 40, "missing_auth": [], "missing_rate_limit": []},
+                "dangerous_patterns": {"total_pattern_hits": 0},
+                "hardcoded_secrets": {"findings": []},
+                "workflows": {"total_uses": 17, "unpinned": []},
+                "migrations": {"ok": True, "repo_migrations": 17, "live_applied_migrations": 16},
+                "retry_proof": {"ok": True, "sha_match": True},
+            },
+        )
+        cls.by_id = {c["id"]: c for c in cls.claims}
+
+    def test_c5_claim_states_the_measured_migration_ratio(self) -> None:
+        claim = self.by_id["C5"]
+        self.assertIn("16/17", claim["claim"])
+        self.assertNotIn("8/8", claim["claim"])
+
+    def test_g2_bound_note_states_the_measured_route_count(self) -> None:
+        note = self.by_id["G2"]["bound_note"]
+        self.assertIn("40", note)
+        self.assertNotIn("33", note)
+
+    def test_every_claim_has_an_evidence_field(self) -> None:
+        for claim in self.claims:
+            self.assertTrue(claim.get("evidence"), f"{claim['id']} has no evidence")
