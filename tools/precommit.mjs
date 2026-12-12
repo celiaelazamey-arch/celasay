@@ -20,6 +20,10 @@ const GENERATORS = [
   { label: 'readiness block', cmd: ['node', 'tools/readinessScore.mjs', '--write', 'README.md'], watch: ['README.md'] },
   { label: 'state dossier', cmd: ['python3', 'tools/nation_builder.py', '--write'], watch: ['docs/STATE-DOSSIER-AR.md', 'docs/assets/nation-map.svg'] },
   { label: 'theories gate', cmd: ['python3', 'tools/theories_gate.py', '--write'], watch: ['docs/AI-THEORY-TO-SYSTEM-AR.md'] },
+  { label: 'nexus map', cmd: ['python3', 'tools/nexus_map.py', '--write'], watch: ['src/data/nexusMap.json'] },
+  // Not a generator: a cross-system consistency check. It fails the commit if
+  // Drive naming, the sync ceiling, or the /api/health commit contract drift.
+  { label: 'nexus check', cmd: ['python3', 'tools/nexus_check.py'], watch: [] },
 ];
 
 function run(cmd) {

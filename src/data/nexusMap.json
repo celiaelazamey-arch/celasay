@@ -1,0 +1,3794 @@
+{
+  "_generated": "tools/nexus_map.py --write — لا يُحرَّر يدويًا",
+  "_why": "المسار الواحد له اسم مختلف في كل نظام؛ هذا هو الربط البيني الوحيد.",
+  "identity": {
+    "repo": "celiaelazamey-arch/celasay",
+    "branch": "arena/ui-polish-fullbleed",
+    "commit": "0cc2943c65890b270abe40f45b743d83ebbd5c79",
+    "commitSubject": "feat(drive): back the whole project up to Drive from the owner's own session",
+    "productionUrl": "https://celasay.pro",
+    "healthPath": "/api/health",
+    "repoFiles": 575,
+    "driveFiles": 78
+  },
+  "rule": {
+    "driveNumbering": "width = max(2, digits(total)) — مطابقة numberedName في الكود",
+    "driveScope": "docs/*.md فقط؛ المصدر يبقى في git",
+    "vercelScope": "الالتزام المنشور يُستنسخ في commitSha داخل /api/health"
+  },
+  "counts": {
+    "github": 575,
+    "drive": 78,
+    "vercel": 1
+  },
+  "entries": [
+    {
+      "path": ".agent/anchors.json",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": ".agent/log.md",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": ".agent/state.json",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": ".cursorrules",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": ".devcontainer/devcontainer.json",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": ".env.example",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": ".github/CODEOWNERS",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": ".github/ISSUE_TEMPLATE/bug_report.yml",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": ".github/ISSUE_TEMPLATE/config.yml",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": ".github/ISSUE_TEMPLATE/licensing.yml",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": ".github/PULL_REQUEST_TEMPLATE.md",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": ".github/codeql/codeql-config.yml",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": ".github/dependabot.yml",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": ".github/workflows/ci.yml",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": ".github/workflows/codeql.yml",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": ".github/workflows/deploy-production.yml",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": ".github/workflows/post-deploy-verify.yml",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": ".github/workflows/queue-drain.yml",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": ".github/workflows/sentinel.yml",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": ".github/workflows/welcome.yml",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": ".gitignore",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": ".nvmrc",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "AGENTS.md",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "CONTRIBUTING.md",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "LICENSE.md",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "README.md",
+      "surfaces": [
+        "github",
+        "vercel-home"
+      ],
+      "vercelPath": "/"
+    },
+    {
+      "path": "SECURITY.md",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "config/capability-profiles.json",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "docs/AGENT-SYSTEM-REVIEW-2027.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "01 · AGENT-SYSTEM-REVIEW-2027.md",
+      "driveFolder": "celasay"
+    },
+    {
+      "path": "docs/AI-COMPREHENSION-LAYERS-AR.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "02 · AI-COMPREHENSION-LAYERS-AR.md",
+      "driveFolder": "celasay"
+    },
+    {
+      "path": "docs/AI-SECRETS-2026-PLAN-AR.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "03 · AI-SECRETS-2026-PLAN-AR.md",
+      "driveFolder": "celasay"
+    },
+    {
+      "path": "docs/AI-THEORY-TO-SYSTEM-AR.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "04 · AI-THEORY-TO-SYSTEM-AR.md",
+      "driveFolder": "celasay"
+    },
+    {
+      "path": "docs/AUDIT_2027.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "05 · AUDIT_2027.md",
+      "driveFolder": "celasay"
+    },
+    {
+      "path": "docs/CELASAY-EXECUTION-CONTRACT-V1-AR.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "06 · CELASAY-EXECUTION-CONTRACT-V1-AR.md",
+      "driveFolder": "celasay"
+    },
+    {
+      "path": "docs/CELIA-CORE-CONTRACT-MIGRATION-AR.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "07 · CELIA-CORE-CONTRACT-MIGRATION-AR.md",
+      "driveFolder": "celasay"
+    },
+    {
+      "path": "docs/CELIA-ENGINEERING-LAWS-AR.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "08 · CELIA-ENGINEERING-LAWS-AR.md",
+      "driveFolder": "celasay"
+    },
+    {
+      "path": "docs/CELIA-GOLDEN-RUNNER-DESIGN-AR.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "09 · CELIA-GOLDEN-RUNNER-DESIGN-AR.md",
+      "driveFolder": "celasay"
+    },
+    {
+      "path": "docs/CELIA-LEARNING-ENGINE-AR.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "10 · CELIA-LEARNING-ENGINE-AR.md",
+      "driveFolder": "celasay"
+    },
+    {
+      "path": "docs/CELIA-MANUS-2027-RELEASE-READINESS-AR.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "11 · CELIA-MANUS-2027-RELEASE-READINESS-AR.md",
+      "driveFolder": "celasay"
+    },
+    {
+      "path": "docs/CELIA-MVP-GOLDEN-DATASET-AR.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "12 · CELIA-MVP-GOLDEN-DATASET-AR.md",
+      "driveFolder": "celasay"
+    },
+    {
+      "path": "docs/CELIA-MVP-SCOPE-BOUNDARIES-AR.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "13 · CELIA-MVP-SCOPE-BOUNDARIES-AR.md",
+      "driveFolder": "celasay"
+    },
+    {
+      "path": "docs/CELIA-OS-2027-GAP-AUDIT-AR.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "14 · CELIA-OS-2027-GAP-AUDIT-AR.md",
+      "driveFolder": "celasay"
+    },
+    {
+      "path": "docs/CELIA-TRUST-ACTIVATION-PHASE2-AR.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "15 · CELIA-TRUST-ACTIVATION-PHASE2-AR.md",
+      "driveFolder": "celasay"
+    },
+    {
+      "path": "docs/CONFLICT-PLAN-AR.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "16 · CONFLICT-PLAN-AR.md",
+      "driveFolder": "celasay"
+    },
+    {
+      "path": "docs/CONSTRUCTIVE-CRITIQUE-PROTOCOL.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "17 · CONSTRUCTIVE-CRITIQUE-PROTOCOL.md",
+      "driveFolder": "celasay"
+    },
+    {
+      "path": "docs/COUNCIL-MODE-AR.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "18 · COUNCIL-MODE-AR.md",
+      "driveFolder": "celasay"
+    },
+    {
+      "path": "docs/CRYPTO-INVENTORY.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "19 · CRYPTO-INVENTORY.md",
+      "driveFolder": "celasay"
+    },
+    {
+      "path": "docs/DATA-RETENTION.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "20 · DATA-RETENTION.md",
+      "driveFolder": "celasay"
+    },
+    {
+      "path": "docs/DEPLOYMENT-AGENT-AR.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "21 · DEPLOYMENT-AGENT-AR.md",
+      "driveFolder": "celasay"
+    },
+    {
+      "path": "docs/DOC-GUARD-INVENTORY-AR.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "22 · DOC-GUARD-INVENTORY-AR.md",
+      "driveFolder": "celasay"
+    },
+    {
+      "path": "docs/DOC-STYLE.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "23 · DOC-STYLE.md",
+      "driveFolder": "celasay"
+    },
+    {
+      "path": "docs/ENV-MATRIX.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "24 · ENV-MATRIX.md",
+      "driveFolder": "celasay"
+    },
+    {
+      "path": "docs/EXECUTION-PLAN.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "25 · EXECUTION-PLAN.md",
+      "driveFolder": "celasay"
+    },
+    {
+      "path": "docs/FULL-AUDIT-2026-12-05.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "26 · FULL-AUDIT-2026-12-05.md",
+      "driveFolder": "celasay"
+    },
+    {
+      "path": "docs/GITHUB-FREE-PLAN-ASSESSMENT.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "27 · GITHUB-FREE-PLAN-ASSESSMENT.md",
+      "driveFolder": "celasay"
+    },
+    {
+      "path": "docs/GITHUB-REACH-ASSESSMENT.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "28 · GITHUB-REACH-ASSESSMENT.md",
+      "driveFolder": "celasay"
+    },
+    {
+      "path": "docs/INVESTOR-ONE-PAGER-2027.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "29 · INVESTOR-ONE-PAGER-2027.md",
+      "driveFolder": "celasay"
+    },
+    {
+      "path": "docs/ISOLATION-QUALIFICATION-V1-AR.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "30 · ISOLATION-QUALIFICATION-V1-AR.md",
+      "driveFolder": "celasay"
+    },
+    {
+      "path": "docs/ISOLATION-TARGET-MANIFEST-V1-AR.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "31 · ISOLATION-TARGET-MANIFEST-V1-AR.md",
+      "driveFolder": "celasay"
+    },
+    {
+      "path": "docs/KNOWN-LIMITS.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "32 · KNOWN-LIMITS.md",
+      "driveFolder": "celasay"
+    },
+    {
+      "path": "docs/L3-EXPANDED-BASELINE-AR.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "33 · L3-EXPANDED-BASELINE-AR.md",
+      "driveFolder": "celasay"
+    },
+    {
+      "path": "docs/LANGUAGE-INTEGRATION-ROADMAP-AR.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "34 · LANGUAGE-INTEGRATION-ROADMAP-AR.md",
+      "driveFolder": "celasay"
+    },
+    {
+      "path": "docs/MANUS-2027-COMPETITIVE-PLAN-AR.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "35 · MANUS-2027-COMPETITIVE-PLAN-AR.md",
+      "driveFolder": "celasay"
+    },
+    {
+      "path": "docs/MOTION-STUDIO-AR.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "36 · MOTION-STUDIO-AR.md",
+      "driveFolder": "celasay"
+    },
+    {
+      "path": "docs/ONE-PAGER.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "37 · ONE-PAGER.md",
+      "driveFolder": "celasay"
+    },
+    {
+      "path": "docs/OWNER-SETTINGS.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "38 · OWNER-SETTINGS.md",
+      "driveFolder": "celasay"
+    },
+    {
+      "path": "docs/OWNERSHIP-AND-COMMERCIAL-USE-AR.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "39 · OWNERSHIP-AND-COMMERCIAL-USE-AR.md",
+      "driveFolder": "celasay"
+    },
+    {
+      "path": "docs/PHASE-5-AL-JABR-BLUEPRINT-AR.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "40 · PHASE-5-AL-JABR-BLUEPRINT-AR.md",
+      "driveFolder": "celasay"
+    },
+    {
+      "path": "docs/PHASE-6-ADAPTIVE-ROUTING-AR.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "41 · PHASE-6-ADAPTIVE-ROUTING-AR.md",
+      "driveFolder": "celasay"
+    },
+    {
+      "path": "docs/PHASE-7-LOCAL-LEARNING-LOOP-AR.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "42 · PHASE-7-LOCAL-LEARNING-LOOP-AR.md",
+      "driveFolder": "celasay"
+    },
+    {
+      "path": "docs/PHASE-8-LOCAL-TASK-COMPLETION-AR.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "43 · PHASE-8-LOCAL-TASK-COMPLETION-AR.md",
+      "driveFolder": "celasay"
+    },
+    {
+      "path": "docs/PITCH-DECK-2027.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "44 · PITCH-DECK-2027.md",
+      "driveFolder": "celasay"
+    },
+    {
+      "path": "docs/PR-CHECKLIST.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "45 · PR-CHECKLIST.md",
+      "driveFolder": "celasay"
+    },
+    {
+      "path": "docs/PREVIEW-FRAME-ANCESTORS.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "46 · PREVIEW-FRAME-ANCESTORS.md",
+      "driveFolder": "celasay"
+    },
+    {
+      "path": "docs/PROOF-OF-READINESS.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "47 · PROOF-OF-READINESS.md",
+      "driveFolder": "celasay"
+    },
+    {
+      "path": "docs/PURGE-CONTROLLED-OPS-AR.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "48 · PURGE-CONTROLLED-OPS-AR.md",
+      "driveFolder": "celasay"
+    },
+    {
+      "path": "docs/QUANTUM-LATTICE-LAB-AR.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "49 · QUANTUM-LATTICE-LAB-AR.md",
+      "driveFolder": "celasay"
+    },
+    {
+      "path": "docs/RESEARCH-LEDGER-AR.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "50 · RESEARCH-LEDGER-AR.md",
+      "driveFolder": "celasay"
+    },
+    {
+      "path": "docs/RESEARCH-PLAN-AR.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "51 · RESEARCH-PLAN-AR.md",
+      "driveFolder": "celasay"
+    },
+    {
+      "path": "docs/RSA-LOCK-LAB-AR.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "52 · RSA-LOCK-LAB-AR.md",
+      "driveFolder": "celasay"
+    },
+    {
+      "path": "docs/SAFE-COMPLETION-PLAN-AR.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "53 · SAFE-COMPLETION-PLAN-AR.md",
+      "driveFolder": "celasay"
+    },
+    {
+      "path": "docs/SECURITY-FLASHCARDS-AR.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "54 · SECURITY-FLASHCARDS-AR.md",
+      "driveFolder": "celasay"
+    },
+    {
+      "path": "docs/SEMANTIC-CACHE-THRESHOLD-AR.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "55 · SEMANTIC-CACHE-THRESHOLD-AR.md",
+      "driveFolder": "celasay"
+    },
+    {
+      "path": "docs/SEMANTIC-SAMPLE-COLLECTION-AR.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "56 · SEMANTIC-SAMPLE-COLLECTION-AR.md",
+      "driveFolder": "celasay"
+    },
+    {
+      "path": "docs/STALE-FINGERPRINT-PLAN-AR.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "57 · STALE-FINGERPRINT-PLAN-AR.md",
+      "driveFolder": "celasay"
+    },
+    {
+      "path": "docs/STATE-DOSSIER-AR.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "58 · STATE-DOSSIER-AR.md",
+      "driveFolder": "celasay"
+    },
+    {
+      "path": "docs/STATUS-REPORT-AR.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "59 · STATUS-REPORT-AR.md",
+      "driveFolder": "celasay"
+    },
+    {
+      "path": "docs/TLS-PQ-PROBE-AR.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "60 · TLS-PQ-PROBE-AR.md",
+      "driveFolder": "celasay"
+    },
+    {
+      "path": "docs/UI-EVIDENCE-AR.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "61 · UI-EVIDENCE-AR.md",
+      "driveFolder": "celasay"
+    },
+    {
+      "path": "docs/VERIFICATION-REPORT-2026-12-10-AR.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "62 · VERIFICATION-REPORT-2026-12-10-AR.md",
+      "driveFolder": "celasay"
+    },
+    {
+      "path": "docs/adr/0001-local-execution-isolation-ar.md",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "docs/assets/nation-map.svg",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "docs/assets/request-flow.svg",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "docs/capability-extraction-plan.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "63 · capability-extraction-plan.md",
+      "driveFolder": "celasay"
+    },
+    {
+      "path": "docs/compliance/README.md",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "docs/connector-expansion-plan.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "64 · connector-expansion-plan.md",
+      "driveFolder": "celasay"
+    },
+    {
+      "path": "docs/critique-notion-connector-2026-12-05.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "65 · critique-notion-connector-2026-12-05.md",
+      "driveFolder": "celasay"
+    },
+    {
+      "path": "docs/developer-rules-and-architecture.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "66 · developer-rules-and-architecture.md",
+      "driveFolder": "celasay"
+    },
+    {
+      "path": "docs/dropbox-connector-setup.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "67 · dropbox-connector-setup.md",
+      "driveFolder": "celasay"
+    },
+    {
+      "path": "docs/evidence/agent-eval.json",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "docs/evidence/cvab-report.json",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "docs/evidence/golden-public-report.json",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "docs/evidence/output-verification.json",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "docs/evidence/phase8-local-completion-report.json",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "docs/evidence/retry-proof.json",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "docs/github-connector-setup.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "68 · github-connector-setup.md",
+      "driveFolder": "celasay"
+    },
+    {
+      "path": "docs/google-drive-oauth-setup.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "69 · google-drive-oauth-setup.md",
+      "driveFolder": "celasay"
+    },
+    {
+      "path": "docs/google-workspace-oauth-setup.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "70 · google-workspace-oauth-setup.md",
+      "driveFolder": "celasay"
+    },
+    {
+      "path": "docs/linear-connector-setup.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "71 · linear-connector-setup.md",
+      "driveFolder": "celasay"
+    },
+    {
+      "path": "docs/mcp-security-guidelines.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "72 · mcp-security-guidelines.md",
+      "driveFolder": "celasay"
+    },
+    {
+      "path": "docs/notion-connector-setup.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "73 · notion-connector-setup.md",
+      "driveFolder": "celasay"
+    },
+    {
+      "path": "docs/production-verification-2026-12-05.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "74 · production-verification-2026-12-05.md",
+      "driveFolder": "celasay"
+    },
+    {
+      "path": "docs/real-verification-2026-12-05.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "75 · real-verification-2026-12-05.md",
+      "driveFolder": "celasay"
+    },
+    {
+      "path": "docs/real-verification-2026-12-06.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "76 · real-verification-2026-12-06.md",
+      "driveFolder": "celasay"
+    },
+    {
+      "path": "docs/security-01-reproducible-report.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "77 · security-01-reproducible-report.md",
+      "driveFolder": "celasay"
+    },
+    {
+      "path": "docs/security-01.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "78 · security-01.md",
+      "driveFolder": "celasay"
+    },
+    {
+      "path": "e2e/security-and-gate.spec.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "eslint.config.mjs",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "evals/agentTasks.json",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "next.config.mjs",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "package-lock.json",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "package.json",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "playwright.config.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "postcss.config.mjs",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "public/celasay-logo.webp",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "public/docs/manus-interface-tour-2026-12-07.pdf",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "public/googled557a5e51bf19b56.html",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "public/motion-studio-demo.html",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/app/api/agent/queue/drain/route.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/app/api/agent/route.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/app/api/auth/callback/route.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/app/api/auth/oauth/route.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/app/api/auth/session/route.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/app/api/auth/signin/route.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/app/api/auth/signout/route.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/app/api/auth/signup/route.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/app/api/connectors/dropbox/account/route.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/app/api/connectors/dropbox/callback/route.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/app/api/connectors/dropbox/connect/route.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/app/api/connectors/dropbox/disconnect/route.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/app/api/connectors/dropbox/status/route.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/app/api/connectors/github/callback/route.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/app/api/connectors/github/connect/route.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/app/api/connectors/github/disconnect/route.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/app/api/connectors/github/status/route.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/app/api/connectors/google-drive/callback/route.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/app/api/connectors/google-drive/connect/route.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/app/api/connectors/google-drive/route.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/app/api/connectors/google-drive/status/route.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/app/api/connectors/google-workspace/route.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/app/api/connectors/linear/callback/route.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/app/api/connectors/linear/connect/route.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/app/api/connectors/linear/disconnect/route.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/app/api/connectors/linear/issues/route.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/app/api/connectors/linear/status/route.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/app/api/connectors/notion/callback/route.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/app/api/connectors/notion/connect/route.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/app/api/connectors/notion/disconnect/route.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/app/api/connectors/notion/status/route.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/app/api/diagnostics/route.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/app/api/github/route.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/app/api/health/route.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/app/api/health/subsystems/route.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/app/api/leaderboard/route.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/app/api/supabase/purge/route.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/app/api/supabase/route.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/app/api/vercel/route.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/app/globals.css",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/app/layout.tsx",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/app/manus-tour/page.tsx",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/app/page.tsx",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/app/preview-tab/page.tsx",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/app/robots.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/app/sitemap.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/app/system/page.tsx",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/app/tools/diff/page.tsx",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/components/AgentChatPanel.tsx",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/components/AuthModal.tsx",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/components/AutomationsView.tsx",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/components/ConnectorsModal.tsx",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/components/CouncilPanel.tsx",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/components/GoogleWorkspaceCard.tsx",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/components/LeaderboardView.tsx",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/components/LibraryView.tsx",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/components/LoopGuardBadges.tsx",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/components/PluginsView.tsx",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/components/PurgeDataSection.tsx",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/components/SandboxesView.tsx",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/components/SettingsModal.tsx",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/components/Sidebar.tsx",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/components/VerificationBadge.tsx",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/components/WideResearchView.tsx",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/components/WorkspaceStudio.tsx",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/components/manus/ComposerFigure.tsx",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/components/manus/PdfEmbed.tsx",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/components/manus/ZoneMap.tsx",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/data/arenaData.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/data/manusPdfReport.json",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/data/manusTourData.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/adaptiveRouter.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/agentEngine.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/agentMetrics.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/authErrorCodes.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/authMessages.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/battleReceipt.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/bodyGuard.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/boundedResponse.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/cells/CHANGELOG.md",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/cells/CONTRIBUTING.md",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/cells/LIMITATIONS.md",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/cells/README.md",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/cells/arabicCell.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/cells/arabicNormalizer.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/cells/cell.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/cells/contract.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/cells/evals/baseline.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/cells/evals/golden.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/cells/events.sql",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/cells/examples.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/cells/index.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/cells/intent.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/cells/lexicon.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/cells/mcp.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/cells/numbers.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/cells/search.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/cells/stem.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/cloudSync.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/conflictGuard.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/connectorAuth.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/connectorMessages.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/connectorMetrics.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/connectors/dropbox.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/connectors/github.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/connectors/linear.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/council.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/csrfGuard.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/deployConsent.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/diffEngine.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/driveProjectSync.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/evidenceDecision.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/evidenceProvenance.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/executionProof.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/focusTrap.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/goldenRunner.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/googleDriveConnector.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/googleWorkspaceConnector.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/intentContract.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/intentPlanAlignment.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/learningCore.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/liveLeaderboard.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/llmTransport.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/localLearningLoop.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/localSmallGenerative.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/localTaskCompletionBenchmark.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/manusDoc.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/models.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/motionPresets.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/notionConnector.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/offlineQueue.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/operationalAudit.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/patchProposal.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/piiGuard.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/planVerifier.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/postgrestProbe.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/previewBundle.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/purgeControl.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/purgeGeneration.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/purgeToken.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/queueStats.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/rateLimit.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/redis.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/repoRetrieval.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/requireAuth.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/responseCache.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/semanticMemory.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/semanticProbe.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/semanticProbeHook.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/ssrfGuard.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/storage.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/subsystemAlerts.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/subsystemStatus.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/supabaseAuth.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/supabaseBrowserAuth.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/supabaseConfig.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/supabaseServerAuth.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/supabaseServiceEnv.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/supabaseWriteGuard.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/taskLifecycle.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/templates/analyticsDashboard.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/templates/cloudOrganizer.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/templates/kanbanBoard.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/templates/landingPage.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/templates/motionStudio.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/templates/repoHealth.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/tokenEncryption.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/toolGuard.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/uncertainty.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/userConnectorsStore.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/vercelStatus.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/workspace.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/zipExport.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/proxy.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/types/arena.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "supabase/.gitignore",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "supabase/checks/PROD-READONLY-AUDIT.sql",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "supabase/config.jsonc",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "supabase/migrations/20261203000000_init_schema.sql",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "supabase/migrations/20261203000001_add_user_id_auth.sql",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "supabase/migrations/20261203145012_harden_rls_and_owner_token.sql",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "supabase/migrations/20261204000000_atomic_session_sync.sql",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "supabase/migrations/20261205000000_message_ordering.sql",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "supabase/migrations/20261206000000_user_connectors.sql",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "supabase/migrations/20261206000001_revoke_user_connectors_seq_privs.sql",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "supabase/migrations/20261206000002_revoke_workspace_files_seq_privs.sql",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "supabase/migrations/20261207000000_claim_idempotency.sql",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "supabase/migrations/20261208000000_retention.sql",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "supabase/migrations/20261209000000_purge_user_data.sql",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "supabase/migrations/20261210000000_response_cache.sql",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "supabase/migrations/20261211000000_offline_queue.sql",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "supabase/migrations/20261212000000_semantic_probe_samples.sql",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "supabase/migrations/20261213000000_function_public_execute.sql",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "supabase/migrations/20261213000001_fix_rows_today_revoke.sql",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "supabase/migrations/20261214000000_purge_preview.sql",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/adaptiveRouter.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/agentEngine.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/agentEval.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/agentGuardrails.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/agentLoop.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/agentMetrics.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/agentSampling.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/agentStreamPayload.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/apiRoutes.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/appShell.test.tsx",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/arabicExamples.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/arabicGolden.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/arabicNormalizer.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/arabicOpsCell.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/arabicSuite.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/arenaData.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/authFailSecure.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/authGateBehaviour.test.tsx",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/authMessages.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/authRoutesCoverage.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/authSurfaceRateLimit.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/b3RebaseCheck.test.mjs",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/bodyGuard.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/branding.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/browserAuth.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/callbackRateLimit.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/cellContract.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/claimIdempotency.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/claimRetryThroughRoute.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/cloudSync.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/conflictGuard.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/connectorAuth.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/connectorCsrf.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/connectorMetrics.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/connectorsModal.test.tsx",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/council.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/councilRoute.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/crossProjectIsolation.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/cryptoInventoryAndRotation.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/csrfGuard.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/deployConsent.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/deployWorkflowHalt.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/diagnosticsRoute.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/diffEngine.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/driveProjectRoute.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/driveProjectSync.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/dropboxConnector.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/dropboxResolver.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/envMatrix.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/evidenceDecision.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/evidenceManipulation.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/executionContract.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/executionProof.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/executionProofShadow.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/fixtures/intentFixturesL3.json",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/fixtures/intentFixturesL3After.json",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/fixtures/intentFixturesL3Baseline.json",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/fixtures/semanticLayerBaseline.json",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/fixtures/semanticLayerPairs.json",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/githubConnector.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/golden/localTaskCompletionCorpus.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/golden/public/v1/cases.json",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/golden/public/v1/manifest.json",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/golden/rate-cards/mock-usd-v1.json",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/goldenRunner.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/googleDriveConnector.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/googleDriveStatus.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/googleWorkspaceCard.test.tsx",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/googleWorkspaceConnector.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/healthDeep.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/healthSubsystems.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/helpers/authStub.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/ingestPreflight.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/intentBaselineL3.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/intentContract.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/intentIntegration.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/intentPlanAlignment.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/launcherUI.test.tsx",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/layersL2.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/leaderboardView.test.tsx",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/learningCore.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/linearConnector.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/linearIssues.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/liveLeaderboard.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/localLearningLoop.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/localTaskCompletionBenchmark.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/loopGuardBadges.test.tsx",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/loopToolsReadOnly.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/manusTour.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/manusTourPage.test.tsx",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/migrationOwnership.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/modelRouting.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/motionStudio.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/mutationCsrf.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/notionConnector.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/offlineQueue.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/offlineQueueRoute.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/offlineQueueSql.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/operationalAudit.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/optionalGatesContract.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/ownerSettingsVerdict.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/patchProposal.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/phase5Architecture.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/piiGuard.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/planVerifier.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/postDeployVerify.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/postgres-isolation.mjs",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/previewBundle.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/previewFrameAncestors.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/previewMessagingGuards.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/previewTemplateXss.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/probeDiagnostics.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/productionApproval.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/propertyFuzz.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/purgeControl.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/purgeGeneration.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/purgePreviewSql.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/purgeRoute.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/purgeSection.test.tsx",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/purgeToken.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/purgeUserData.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/queueDrainState.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/queueStats.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/rateLimit.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/rateLimitBackendProbe.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/rateLimitProbe.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/readOnlyDiagnosticsConsole.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/readinessScore.test.mjs",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/redis.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/repoConsistency.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/repoRetrieval.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/requireAuth.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/responseCache.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/retention.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/saltLabsRegression.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/security2027.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/semanticCacheMigration.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/semanticCacheRoute.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/semanticGateExitCodes.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/semanticLayerThreshold.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/semanticMemory.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/semanticProbe.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/semanticProbeReport.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/semanticProbeRoute.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/semanticProbeSql.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/semanticThresholdDocGuard.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/sentinelNotify.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/sentinelSubsystems.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/shadowPerformance.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/ssrAuthAndCsp.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/subsystemAlerts.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/supabaseAtomic.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/supabaseAuth.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/supabaseIsolation.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/supabaseWriteGuard.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/syncSameOrigin.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/systemPage.test.tsx",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/taskLifecycle.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/test_arabic_batch.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/test_arabic_cell.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/test_arabic_examples.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/test_arabic_golden.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/test_arabic_normalizer.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/test_arabic_suite.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/test_auto_ship.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/test_deploy_gate.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/test_l3_fixtures.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/test_layers.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/test_manus_pdf_inventory.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/test_nation_builder.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/test_quantum_doc_guard.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/test_quantum_lattice_lab.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/test_rsa_lab.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/test_status_report_guard.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/test_text_diff.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/test_theories_gate.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/test_tls_pq_probe.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/test_vercel_deploy_agent.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/test_verify_real.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/toolGuard.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/toolingCli.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/uncertainty.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/userConnectorsStore.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/vercelDeploy.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/vercelStatus.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/verificationEvidence.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/workspace.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/workspaceStudioPatch.test.tsx",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/workspaceUi.test.tsx",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/zipExport.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/agent_system_review.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/arabicBatch.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/arabic_cell.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/arabic_examples.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/arabic_golden.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/arabic_lexicon.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/arabic_normalizer.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/arabic_suite.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/auto_ship.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/b3RebaseCheck.sh",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/cvab.mjs",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/deploy_gate.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/distributedRateLimitProbe.mjs",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/env_matrix_allowlist.json",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/env_matrix_audit.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/evidence/real-verification-2026-12-05.json",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/evidence/real-verification-2026-12-06.json",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/evidence/verify-real-report.json",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/golden/run-public.mjs",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/ingestPreflight.mjs",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/installHooks.mjs",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/l3Baseline.mjs",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/layers.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/manus_pdf_inventory.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/nation_builder.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/ownerSettingsCheck.mjs",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/postDeployVerify.d.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/postDeployVerify.mjs",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/precommit.mjs",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/proofRetry.mjs",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/proofVerification.mjs",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/quantum_lattice_lab.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/rateLimitBackendProbe.mjs",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/readinessScore.mjs",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/rotateConnectorKeys.d.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/rotateConnectorKeys.mjs",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/rsa_cli.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/rsa_lab.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/rsa_locks/lock2-demo.json",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/rsa_locks/lock2-demo.txt",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/rsa_locks/lock2-repro.md",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/rsa_locks/locks.json",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/secret-waivers.tsv",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/secret_waiver_audit.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/secret_waivers_report.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/semanticLayerProbe.mjs",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/semanticProbeReport.mjs",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/sentinelNotify.d.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/sentinelNotify.mjs",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/sentinelSubsystems.d.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/sentinelSubsystems.mjs",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/solve_lock2_ecm.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/text_diff.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/theories_gate.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/tls_pq_probe.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/vercelDeploy.d.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/vercelDeploy.mjs",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/vercel_deploy_agent.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/verify_real.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tsconfig.json",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "vercel.json",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "vitest.config.mts",
+      "surfaces": [
+        "github"
+      ]
+    }
+  ],
+  "drift": {
+    "docsLastCommit": {
+      "docs/AGENT-SYSTEM-REVIEW-2027.md": "0b0e56d",
+      "docs/AI-COMPREHENSION-LAYERS-AR.md": "0b0e56d",
+      "docs/AI-SECRETS-2026-PLAN-AR.md": "0b0e56d",
+      "docs/AI-THEORY-TO-SYSTEM-AR.md": "0b0e56d",
+      "docs/AUDIT_2027.md": "0b0e56d",
+      "docs/CELASAY-EXECUTION-CONTRACT-V1-AR.md": "0b0e56d",
+      "docs/CELIA-CORE-CONTRACT-MIGRATION-AR.md": "0b0e56d",
+      "docs/CELIA-ENGINEERING-LAWS-AR.md": "0b0e56d",
+      "docs/CELIA-GOLDEN-RUNNER-DESIGN-AR.md": "0b0e56d",
+      "docs/CELIA-LEARNING-ENGINE-AR.md": "0b0e56d",
+      "docs/CELIA-MANUS-2027-RELEASE-READINESS-AR.md": "0b0e56d",
+      "docs/CELIA-MVP-GOLDEN-DATASET-AR.md": "0b0e56d",
+      "docs/CELIA-MVP-SCOPE-BOUNDARIES-AR.md": "0b0e56d",
+      "docs/CELIA-OS-2027-GAP-AUDIT-AR.md": "0b0e56d",
+      "docs/CELIA-TRUST-ACTIVATION-PHASE2-AR.md": "0b0e56d",
+      "docs/CONFLICT-PLAN-AR.md": "0b0e56d",
+      "docs/CONSTRUCTIVE-CRITIQUE-PROTOCOL.md": "0b0e56d",
+      "docs/COUNCIL-MODE-AR.md": "0b0e56d",
+      "docs/CRYPTO-INVENTORY.md": "0cc2943",
+      "docs/DATA-RETENTION.md": "0b0e56d",
+      "docs/DEPLOYMENT-AGENT-AR.md": "0b0e56d",
+      "docs/DOC-GUARD-INVENTORY-AR.md": "0b0e56d",
+      "docs/DOC-STYLE.md": "0b0e56d",
+      "docs/ENV-MATRIX.md": "c4441f6",
+      "docs/EXECUTION-PLAN.md": "0b0e56d",
+      "docs/FULL-AUDIT-2026-12-05.md": "0b0e56d",
+      "docs/GITHUB-FREE-PLAN-ASSESSMENT.md": "0b0e56d",
+      "docs/GITHUB-REACH-ASSESSMENT.md": "0b0e56d",
+      "docs/INVESTOR-ONE-PAGER-2027.md": "0b0e56d",
+      "docs/ISOLATION-QUALIFICATION-V1-AR.md": "0b0e56d",
+      "docs/ISOLATION-TARGET-MANIFEST-V1-AR.md": "0b0e56d",
+      "docs/KNOWN-LIMITS.md": "0b0e56d",
+      "docs/L3-EXPANDED-BASELINE-AR.md": "0b0e56d",
+      "docs/LANGUAGE-INTEGRATION-ROADMAP-AR.md": "0b0e56d",
+      "docs/MANUS-2027-COMPETITIVE-PLAN-AR.md": "0b0e56d",
+      "docs/MOTION-STUDIO-AR.md": "0b0e56d",
+      "docs/ONE-PAGER.md": "0b0e56d",
+      "docs/OWNER-SETTINGS.md": "0b0e56d",
+      "docs/OWNERSHIP-AND-COMMERCIAL-USE-AR.md": "0cc2943",
+      "docs/PHASE-5-AL-JABR-BLUEPRINT-AR.md": "0b0e56d",
+      "docs/PHASE-6-ADAPTIVE-ROUTING-AR.md": "0b0e56d",
+      "docs/PHASE-7-LOCAL-LEARNING-LOOP-AR.md": "0b0e56d",
+      "docs/PHASE-8-LOCAL-TASK-COMPLETION-AR.md": "0b0e56d",
+      "docs/PITCH-DECK-2027.md": "0b0e56d",
+      "docs/PR-CHECKLIST.md": "0b0e56d",
+      "docs/PREVIEW-FRAME-ANCESTORS.md": "0b0e56d",
+      "docs/PROOF-OF-READINESS.md": "0b0e56d",
+      "docs/PURGE-CONTROLLED-OPS-AR.md": "0b0e56d",
+      "docs/QUANTUM-LATTICE-LAB-AR.md": "0b0e56d",
+      "docs/RESEARCH-LEDGER-AR.md": "0b0e56d",
+      "docs/RESEARCH-PLAN-AR.md": "0b0e56d",
+      "docs/RSA-LOCK-LAB-AR.md": "0b0e56d",
+      "docs/SAFE-COMPLETION-PLAN-AR.md": "0b0e56d",
+      "docs/SECURITY-FLASHCARDS-AR.md": "0b0e56d",
+      "docs/SEMANTIC-CACHE-THRESHOLD-AR.md": "0b0e56d",
+      "docs/SEMANTIC-SAMPLE-COLLECTION-AR.md": "0b0e56d",
+      "docs/STALE-FINGERPRINT-PLAN-AR.md": "0b0e56d",
+      "docs/STATE-DOSSIER-AR.md": "0cc2943",
+      "docs/STATUS-REPORT-AR.md": "0b0e56d",
+      "docs/TLS-PQ-PROBE-AR.md": "0b0e56d",
+      "docs/UI-EVIDENCE-AR.md": "0b0e56d",
+      "docs/VERIFICATION-REPORT-2026-12-10-AR.md": "0b0e56d",
+      "docs/capability-extraction-plan.md": "0b0e56d",
+      "docs/connector-expansion-plan.md": "0b0e56d",
+      "docs/critique-notion-connector-2026-12-05.md": "0b0e56d",
+      "docs/developer-rules-and-architecture.md": "0b0e56d",
+      "docs/dropbox-connector-setup.md": "0b0e56d",
+      "docs/github-connector-setup.md": "0b0e56d",
+      "docs/google-drive-oauth-setup.md": "0b0e56d",
+      "docs/google-workspace-oauth-setup.md": "0b0e56d",
+      "docs/linear-connector-setup.md": "0b0e56d",
+      "docs/mcp-security-guidelines.md": "0b0e56d",
+      "docs/notion-connector-setup.md": "0b0e56d",
+      "docs/production-verification-2026-12-05.md": "0b0e56d",
+      "docs/real-verification-2026-12-05.md": "0b0e56d",
+      "docs/real-verification-2026-12-06.md": "0b0e56d",
+      "docs/security-01-reproducible-report.md": "0b0e56d",
+      "docs/security-01.md": "0b0e56d"
+    }
+  }
+}

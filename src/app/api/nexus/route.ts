@@ -1,0 +1,86 @@
+import { NextResponse, type NextRequest } from 'next/server';
+import nexusMap from '@/data/nexusMap.json';
+import { requireUser } from '@/lib/requireAuth';
+import { enforceRateLimit } from '@/lib/rateLimit';
+
+/**
+ * The system's own answer to "what am I, right now, and where do I live?"
+ *
+ * Every surface speaks one name per file: git speaks `docs/x.md`, Drive speaks
+ * `20 · x.md`, Vercel speaks a commit. Nothing tied them together, so a change
+ * in one could quietly break another. `src/data/nexusMap.json` is that tie,
+ * generated from the tree by `tools/nexus_map.py` and verified by
+ * `tools/nexus_check.py` before every commit.
+ *
+ * Signed-in only. The map is not secret, but it is a complete inventory of the
+ * repository's paths — the shape of the system — and this codebase does not
+ * publish its internals to anonymous callers. Deploy identity remains public on
+ * `/api/health`, which is what the post-deploy contract reads.
+ */
+
+const GIT_SHA_RE = /^[0-9a-f]{7,40}$/i;
+const REPO_RE = /^[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/;
+
+function deployedCommit(): string | null {
+  const raw = (process.env.VERCEL_GIT_COMMIT_SHA || process.env.NEXT_PUBLIC_COMMIT_SHA || '').trim();
+  return GIT_SHA_RE.test(raw) ? raw.toLowerCase() : null;
+}
+
+export async function GET(req: NextRequest) {
+  const auth = await requireUser(req);
+  if (!auth.ok) return auth.response;
+
+  const limit = await enforceRateLimit(`nexus-read:${auth.user.id}`, 60, 60_000);
+  if (!limit.ok) {
+    return NextResponse.json(
+      { ok: false, error: 'rate-limited', retryAfterSec: limit.retryAfterSec },
+      { status: 429, headers: { 'Retry-After': String(limit.retryAfterSec) } }
+    );
+  }
+
+  const applyCookies = <T extends Response>(res: T): T =>
+    auth.applyCookies ? auth.applyCookies(res) : res;
+
+  const identity = nexusMap.identity;
+  const repo = REPO_RE.test(identity.repo) ? identity.repo : null;
+  const commit = deployedCommit() || identity.commit;
+
+  return applyCookies(
+    NextResponse.json(
+      {
+        ok: true,
+        generated: nexusMap._generated,
+        identity: {
+          repo,
+          branch: identity.branch,
+          // The commit this build actually carries. Falls back to the commit the
+          // map was generated at, and says which one it is — never a guess.
+          commit,
+          commitSource: deployedCommit() ? 'deployment' : 'generated-map',
+          commitSubject: identity.commitSubject,
+          productionUrl: identity.productionUrl,
+          healthPath: identity.healthPath,
+        },
+        surfaces: {
+          github: {
+            files: nexusMap.counts.github,
+            repoUrl: repo ? `https://github.com/${repo}` : null,
+          },
+          drive: {
+            files: nexusMap.counts.drive,
+            folder: 'celasay',
+            naming: nexusMap.rule.driveNumbering,
+          },
+          vercel: {
+            home: nexusMap.rule.vercelScope,
+          },
+        },
+        rule: nexusMap.rule,
+        // The map itself, so a caller can resolve any single path across systems
+        // without a second request.
+        entries: nexusMap.entries,
+      },
+      { headers: { 'Cache-Control': 'private, no-store' } }
+    )
+  );
+}
