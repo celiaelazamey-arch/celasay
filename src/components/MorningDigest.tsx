@@ -95,7 +95,7 @@ export default function MorningDigest({ lang }: Props) {
   const t = COPY[lang];
   const [unread, setUnread] = useState<UnreadDigest | null>(null);
   const [events, setEvents] = useState<CalendarEvent[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [draftState, setDraftState] = useState<'idle' | 'working' | 'done' | 'failed'>('idle');
   // المسوّدة تحتاج عنوانًا صالحًا؛ «me» ليس بريدًا ويرفضه المحلّل. بريد الحساب
@@ -103,8 +103,9 @@ export default function MorningDigest({ lang }: Props) {
   const [accountEmail, setAccountEmail] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
+    // التحديث المتزامن داخل التأثير يسبب رندرات متسلسلة، وتمنعه قاعدة
+    // react-hooks/set-state-in-effect. فكل ما قبل أول await هنا يُعيد قيمة،
+    // ولا يلمس الحالة؛ الحالة تُكتب بعد الاستجابة فقط.
     try {
       const [unreadRes, eventsRes, statusRes] = await Promise.all([
         fetch('/api/connectors/google-workspace?service=unread&limit=5', { cache: 'no-store' }),
@@ -150,6 +151,20 @@ export default function MorningDigest({ lang }: Props) {
   }, [t]);
 
   useEffect(() => {
+    let cancelled = false;
+    const run = async () => {
+      await load();
+      if (cancelled) return;
+    };
+    void run();
+    return () => {
+      cancelled = true;
+    };
+  }, [load]);
+
+  const refresh = useCallback(() => {
+    setLoading(true);
+    setError(null);
     void load();
   }, [load]);
 
@@ -213,7 +228,7 @@ export default function MorningDigest({ lang }: Props) {
         </div>
         <button
           type="button"
-          onClick={() => void load()}
+          onClick={refresh}
           disabled={loading}
           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 disabled:opacity-50 text-zinc-200 text-xs"
         >
