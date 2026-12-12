@@ -369,6 +369,12 @@ def survey() -> dict:
     auth_routes_also_protected = [
         f for f in auth_routes if "requireUser" in read(f)
     ]
+    # Counted, not just listed: an auth route that is NOT protected must stay
+    # visible too, otherwise a new unprotected identity endpoint disappears
+    # silently from a report that only names the protected ones.
+    auth_routes_unprotected = [
+        f for f in auth_routes if f not in auth_routes_also_protected
+    ]
 
     migrations = sorted(under("supabase/migrations", (".sql",)))
     workflows = sorted(under(".github/workflows", (".yml",)))
@@ -450,6 +456,11 @@ def survey() -> dict:
         "protected_pct": f"{(100 * len(protected) / max(1, len(non_auth_routes))):.0f}",
         "non_auth_routes": str(len(non_auth_routes)),
         "auth_routes_also_protected": str(len(auth_routes_also_protected)),
+        "auth_routes_unprotected": str(len(auth_routes_unprotected)),
+        "auth_routes_split": (
+            f"{len(auth_routes)} = {len(auth_routes_also_protected)} محمي"
+            f" + {len(auth_routes_unprotected)} غير محمي"
+        ),
         "auth_routes_also_protected_note": (
             "ومنها "
             + ", ".join(sorted(str(f.relative_to(ROOT)).replace("\\", "/") for f in auth_routes_also_protected))
@@ -840,6 +851,7 @@ Issue مسبقًا)، **Structural** (بنية جديدة)، **Polish** (توث�
   وما بعد النشر تحقّق (`tools/postDeployVerify.mjs`) لا تصفيق.
 - **الجمارك:** <<protected_pct>>% من البوابات غير الهوية (<<protected_routes>> من <<non_auth_routes>>)
   محروسة بـ `requireUser`. البوابات الهوية (<<auth_routes>>) سطح منفصل لا يدخل النسبة.
+  التصنيف: <<auth_routes_split>>.
   <<auth_routes_also_protected_note>> — الاستثناء **مُعلَنٌ**، لا صامت، والنسبة لا تتجاوز 100%.
 
 ### 4.4 ميزانية الدولة المعلنة
