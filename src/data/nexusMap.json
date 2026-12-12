@@ -6,10 +6,10 @@
     "repo": "celiaelazamey-arch/celasay",
     "productionUrl": "https://celasay.pro",
     "healthPath": "/api/health",
-    "repoFiles": 605,
-    "driveFiles": 82,
+    "repoFiles": 606,
+    "driveFiles": 83,
     "drivePresent": 79,
-    "drivePending": 3,
+    "drivePending": 4,
     "driveManifestAt": "2026-12-12"
   },
   "rule": {
@@ -18,8 +18,8 @@
     "vercelScope": "الالتزام المنشور يُستنسخ في commitSha داخل /api/health"
   },
   "counts": {
-    "github": 605,
-    "drive": 82,
+    "github": 606,
+    "drive": 83,
     "vercel": 1
   },
   "entries": [
@@ -728,6 +728,16 @@
       "driveName": "49 · QUANTUM-LATTICE-LAB-AR.md",
       "driveFolder": "celasay",
       "driveState": "present"
+    },
+    {
+      "path": "docs/QURAN-UNIT-EVALUATION-AR.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "83 · QURAN-UNIT-EVALUATION-AR.md",
+      "driveFolder": "celasay",
+      "driveState": "pending"
     },
     {
       "path": "docs/RESEARCH-LEDGER-AR.md",
