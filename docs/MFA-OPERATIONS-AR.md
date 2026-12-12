@@ -79,6 +79,33 @@ Auth عند المصادقة الفعلية لتلك الجلسة:
 السقف ساعتان. سبب تجاهل مفتاح بلا انتهاء: تعطيل منسي يبقى للأبد، وهو أخطر من
 الميزة التي يحميها.
 
+### Runbook: تعطيل MFA الآن
+
+```bash
+# الأمر الحرفي. EX إلزامي: لا يوجد إصدار بلا انتهاء.
+redis-cli -u "$UPSTASH_REDIS_URL" SET celasay:mfa:disabled 1 EX 7200
+# ثم تحقّق:
+redis-cli -u "$UPSTASH_REDIS_URL" TTL celasay:mfa:disabled   # يجب أن يعطي 1..7200
+```
+
+عبر Upstash REST (نفس ما يستخدمه التطبيق):
+
+```bash
+curl -s "$UPSTASH_REDIS_REST_URL/set/celasay:mfa:disabled/1/EX/7200"      -H "Authorization: Bearer $UPSTASH_REDIS_REST_TOKEN"
+curl -s "$UPSTASH_REDIS_REST_URL/ttl/celasay:mfa:disabled"      -H "Authorization: Bearer $UPSTASH_REDIS_REST_TOKEN"
+```
+
+**ماذا يحدث بدون `EX`:** المفتاح يُكتب، ويبدو لمشغّل يقرأ Redis أن MFA معطّل،
+بينما التطبيق يعتبره منتهيًا ويتجاهله. السطر التالي يظهر في السجلات عند كل قراءة:
+
+```
+[mfa] kill key ignored: ttl=-1 must be 1..7200s. Fix: redis-cli SET celasay:mfa:disabled 1 EX 7200
+```
+
+أي أن الأثر موجود، لكنه في سجل — لا في الواجهة. لذلك `TTL` يُفحص بعد الكتابة.
+
+لإعادة التفعيل: `DEL celasay:mfa:disabled` — ويسري خلال 5 ثوانٍ.
+
 عند التعطيل: تُرفض إجراءات `/api/auth/mfa` بـ`503 mfa-disabled` (قراءة الحالة
 تبقى متاحة)، ويتوقف `requireUser` عن طلب AAL2، فلا يُقفل أحد أثناء التراجع.
 

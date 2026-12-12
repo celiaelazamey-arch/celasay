@@ -38,10 +38,14 @@ export const MFA_KILL_REDIS_KEY = 'celasay:mfa:disabled';
  */
 export const MAX_KILL_TTL_SECONDS = 2 * 60 * 60;
 const READ_TIMEOUT_MS = 1200;
-/** مدة إمساك "مفعّل" قبل إعادة القراءة. */
-const CACHE_ENABLED_MS = 5_000;
-/** مدة إمساك "معطّل" — أطول، لأن تفعيله المتأخر يضر أكثر. */
-const CACHE_DISABLED_MS = 30_000;
+/**
+ * مدة واحدة لكلا القرارين، عمدًا.
+ *
+ * كان "معطّل" يُمسك 30 ثانية: أي أن إعادة تفعيل MFA تترك نافذة تصل إلى نصف
+ * دقيقة لا يُطلب فيها AAL2 ممن عليه عامل. التماثل يُلغي تلك النافذة ويجعل
+ * زمن انتشار أي تغيير واحدًا وسهل الشرح: 5 ثوانٍ.
+ */
+const CACHE_MS = 5_000;
 
 export type MfaFlagSource = 'env' | 'redis' | 'cache' | 'default';
 
@@ -108,14 +112,14 @@ export async function mfaFlagState(
     // A present-but-ignored key deserves a signal: it looks disabled to a human
     // reading Redis and is treated as enabled by the app.
     if (present && !withinCap) {
+      // The message carries the exact command: an operator in an incident who
+      // forgot EX needs the fix, not a description of the problem.
       console.error(
-        `[mfa] kill key ignored: ttl=${ttlNumber} must be 1..${MAX_KILL_TTL_SECONDS}s (set EX when writing it)`
+        `[mfa] kill key ignored: ttl=${ttlNumber} must be 1..${MAX_KILL_TTL_SECONDS}s. ` +
+        `Fix: redis-cli SET ${MFA_KILL_REDIS_KEY} 1 EX 7200`
       );
     }
-    cached = {
-      state,
-      until: now + (state.enabled ? CACHE_ENABLED_MS : CACHE_DISABLED_MS),
-    };
+    cached = { state, until: now + CACHE_MS };
     return state;
   } catch {
     // Unreadable store: enforce rather than assume MFA was switched off.

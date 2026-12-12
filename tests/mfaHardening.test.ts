@@ -518,3 +518,55 @@ describe('the re-authentication window', () => {
     expect(isSessionRecent(token)).toBe(false);
   });
 });
+
+describe('every authentication method the SDK knows about is accepted on freshness alone', () => {
+  const tokenWith = (method: string, ageMs = 60_000) => {
+    const payload = Buffer.from(
+      JSON.stringify({
+        sub: 'u-123',
+        aal: 'aal1',
+        amr: [{ method, timestamp: Math.floor((Date.now() - ageMs) / 1000) }],
+      })
+    ).toString('base64url');
+    return `${Buffer.from('{"alg":"HS256"}').toString('base64url')}.${payload}.sig`;
+  };
+
+  // The SDK declares these (AMRMethods). A Google/GitHub account has no
+  // password, so refusing 'oauth' would lock those users out of enrolment —
+  // the very failure this gate exists to prevent.
+  for (const method of [
+    'password',
+    'oauth',
+    'otp',
+    'magiclink',
+    'sso/saml',
+    'oauth_provider/authorization_code',
+    'web3',
+    'anonymous',
+  ]) {
+    it(`accepts a recent '${method}' session`, () => {
+      expect(isSessionRecent(tokenWith(method))).toBe(true);
+    });
+  }
+
+  it('still rejects any of them when the session is old', () => {
+    for (const method of ['password', 'oauth', 'magiclink']) {
+      expect(isSessionRecent(tokenWith(method, 60 * 60_000))).toBe(false);
+    }
+  });
+
+  it('accepts the newest entry when amr carries several methods', () => {
+    const now = Math.floor(Date.now() / 1000);
+    const payload = Buffer.from(
+      JSON.stringify({
+        sub: 'u',
+        aal: 'aal2',
+        amr: [
+          { method: 'password', timestamp: now - 3 * 60 * 60 },
+          { method: 'mfa/totp', timestamp: now - 30 },
+        ],
+      })
+    ).toString('base64url');
+    expect(isSessionRecent(`${Buffer.from('{}').toString('base64url')}.${payload}.sig`)).toBe(true);
+  });
+});

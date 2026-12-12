@@ -126,13 +126,17 @@ describe('reading the switch is cheap and bounded', () => {
     expect(get).toHaveBeenCalledTimes(2);
   });
 
-  it('holds a disabled decision longer (30s) than an enabled one', async () => {
+  it('does not hold a disabled decision longer than an enabled one', async () => {
+    // The 30s window was a hole: re-enabling MFA left up to half a minute in
+    // which a factor holder was not asked for AAL2. One window for both.
     const get = vi.fn(async () => '1');
     const t0 = 1_000_000;
     await mfaFlagState(ENV_BASE, redisStub(get), t0);
-    const stillCached = await mfaFlagState(ENV_BASE, redisStub(get), t0 + 20_000);
+    const stillCached = await mfaFlagState(ENV_BASE, redisStub(get), t0 + 4_000);
     expect(stillCached).toEqual({ enabled: false, source: 'cache' });
-    expect(get).toHaveBeenCalledTimes(1);
+    const refreshed = await mfaFlagState(ENV_BASE, redisStub(get), t0 + 6_000);
+    expect(refreshed.source).toBe('redis');
+    expect(get).toHaveBeenCalledTimes(2);
   });
 
   it('lets the environment switch bypass a cached enabled decision', async () => {
@@ -183,5 +187,18 @@ describe('a global off-switch must expire by itself', () => {
 
   it('caps the window at two hours', () => {
     expect(MAX_KILL_TTL_SECONDS).toBe(2 * 60 * 60);
+  });
+});
+
+describe('an operator who forgets EX gets told the exact command', () => {
+  beforeEach(() => __resetMfaFlagCache());
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('logs a copy-pasteable fix when the key has no expiry', async () => {
+    const lines: string[] = [];
+    vi.stubGlobal('console', { ...console, error: (m: string) => lines.push(m) });
+    const state = await mfaFlagState(ENV_BASE, redisStub(async () => '1', async () => -1));
+    expect(state.enabled).toBe(true);
+    expect(lines.join('\n')).toContain('SET celasay:mfa:disabled 1 EX 7200');
   });
 });
