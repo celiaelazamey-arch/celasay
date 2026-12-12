@@ -11,6 +11,10 @@
   4. نطاق Drive: هل مسارات Drive كلها داخل docs/*.md كما تُعلن القاعدة؟
   5. **الحتمية:** هل الخريطة خالية من أي أثر لسجل git (SHA، فرع، موضوع التزام)؟
      خبزُها لِـ`HEAD` هو ما أسقط CI: ملف مولَّد يحمل SHA لا يكون حاليًا أبدًا.
+  6. **الثبات مقابل Drive الحقيقي:** هل كل اسم في الخريطة موجود فعلًا في المجلد
+     بنفس الرقم؟ النسخة الأولى كانت تفحص الخريطة ضد نفسها فتمرّ، بينما المجلد
+     الحقيقي يحمل `37 · ONE-PAGER.md` والخريطة تقول `38 ·`. بوابة تطابق نفسها
+     ليست بوابة — هذه تقارن بـ`driveManifest.json` المقروء من Drive.
 
 التشغيل:
   python3 tools/nexus_check.py          # فحص بشري
@@ -28,6 +32,7 @@ MAP = ROOT / "src" / "data" / "nexusMap.json"
 DRIVE_SYNC = ROOT / "src" / "lib" / "driveProjectSync.ts"
 HEALTH = ROOT / "src" / "app" / "api" / "health" / "route.ts"
 BUILD_IDENTITY = ROOT / "src" / "lib" / "buildIdentity.ts"
+DRIVE_MANIFEST = ROOT / "src" / "data" / "driveManifest.json"
 
 # أي أثر لسجل git داخل ملف مولَّد هو انحراف حتمية، لا تفصيل.
 VOLATILE_COMMIT = re.compile(r"\b[0-9a-f]{40}\b", re.IGNORECASE)
@@ -71,12 +76,27 @@ def main() -> int:
     drive_entries = [e for e in nexus["entries"] if "drive" in e["surfaces"]]
     if not drive_entries:
         problems.append("لا مسارات Drive في الخريطة — سيُعلن النظام صفر نسخ احتياطي")
-    for i, entry in enumerate(drive_entries):
-        expected = numbered_name(i, Path(entry["path"]).name, len(drive_entries))
-        if entry.get("driveName") != expected:
+    if "assignNumbers" not in ts:
+        problems.append("driveProjectSync.ts لا يعرّف assignNumbers — الترقيم بالموضع عاد")
+    # صيغة الاسم: `NN · basename`، بعرض ٢ على الأقل. الترقيم نفسه يُفحص
+    # مقابل Drive الحقيقي في الفحص ٦، لا مقابل موضع في قائمة (وإلا دُرنا في حلقة).
+    seen_numbers: dict[int, str] = {}
+    for entry in drive_entries:
+        name = entry.get("driveName") or ""
+        m = re.fullmatch(r"(\d{2,4}) · (.+)", name)
+        if not m:
+            problems.append(f"اسم Drive لا يطابق الصيغة «NN · name»: {entry['path']} → {name!r}")
+            continue
+        if "/" in name:
+            problems.append(f"اسم Drive يحوي «/» — Drive يرفضه: {name}")
+        if m.group(2) != Path(entry["path"]).name:
             problems.append(
-                f"ترميز Drive منحرف: {entry['path']} → {entry.get('driveName')} بدل {expected}"
+                f"اسم Drive لا يخصّ مساره: {entry['path']} → {name}"
             )
+        n = int(m.group(1))
+        if n in seen_numbers:
+            problems.append(f"رقم Drive مكرّر {n}: {seen_numbers[n]} و{entry['path']}")
+        seen_numbers[n] = entry["path"]
 
     # 2) الحدود
     limits = parse_ts_limits(ts)
@@ -100,6 +120,34 @@ def main() -> int:
     if outside:
         problems.append(f"مسارات Drive خارج docs/: {outside[:3]}")
 
+    # 6) الثبات مقابل Drive الحقيقي — الفحص الذي كان غائبًا
+    manifest = None
+    if DRIVE_MANIFEST.exists():
+        try:
+            manifest = json.loads(DRIVE_MANIFEST.read_text(encoding="utf-8"))
+        except ValueError:
+            problems.append("driveManifest.json غير قابل للقراءة — المرساة مفقودة")
+    if manifest is None:
+        problems.append(
+            "driveManifest.json غائب — لا مرساة حقيقية، والفحص يقارن الخريطة بنفسها"
+        )
+    else:
+        real = {f["name"] for f in manifest["files"]}
+        by_state = {}
+        for e in drive_entries:
+            by_state.setdefault(e.get("driveState"), []).append(e)
+        # كل ما تدّعي الخريطة أنه «حاضر» يجب أن يوجد بالاسم نفسه في Drive.
+        lying = [e["driveName"] for e in by_state.get("present", []) if e["driveName"] not in real]
+        if lying:
+            problems.append(f"الخريطة تدّعي حضورًا وDrive لا يحمله: {lying[:3]}")
+        # وما هو «معلّق» يجب ألا يكون موجودًا فعلًا (وإلا وُصف بأنه ناقص وهو ليس كذلك).
+        phantom = [e["driveName"] for e in by_state.get("pending", []) if e["driveName"] in real]
+        if phantom:
+            problems.append(f"وصفنا موجودًا بأنه معلّق: {phantom[:3]}")
+        listed = sum(1 for e in drive_entries if e.get("driveState") == "present")
+        if listed != len(real & {e["driveName"] for e in drive_entries}):
+            problems.append("عدد «الحاضر» لا يطابق التقاطع مع المجلد الحقيقي")
+
     # 5) الحتمية: لا SHA ولا فرع ولا موضوع التزام مخبوز في المولَّد
     for field in VOLATILE_KEYS:
         if field in nexus.get("identity", {}):
@@ -121,6 +169,8 @@ def main() -> int:
         "ok": True,
         "github": nexus["counts"]["github"],
         "drive": nexus["counts"]["drive"],
+        "drivePresent": nexus["identity"].get("drivePresent"),
+        "drivePending": nexus["identity"].get("drivePending"),
         "deterministic": True,
     }
     if "--json" in sys.argv:
@@ -129,6 +179,7 @@ def main() -> int:
         print(
             f"nexus: متوافق — {summary['github']} مسار في git، "
             f"{summary['drive']} في Drive بأسماء مطابقة للكود، "
+            f"{summary['drivePresent']} حاضرًا فعلًا في Drive و{summary['drivePending']} معلّقًا، "
             f"الهوية من مصدر واحد (buildIdentity)، والخريطة بلا سجل git"
         )
     return 0

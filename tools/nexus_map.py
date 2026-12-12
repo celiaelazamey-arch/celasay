@@ -32,6 +32,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -47,6 +48,11 @@ DEFAULT_PROD = "https://celasay.pro"
 # المصدر يعيش في Git؛ نسخه إلى Drive يخلق نسخة تتقادم بصمت (موثّق في
 # docs/OWNERSHIP-AND-COMMERCIAL-USE-AR.md).
 DRIVE_DOC_GLOBS = ("docs/*.md",)
+
+# مرساة الحقيقة: ما هو **فعلًا** في مجلد Drive، مقروءًا من Drive لا مولَّدًا.
+# بلا هذا الملف كان `nexus_check` يفحص الخريطة ضد نفسها فيمرّ، بينما مجلد
+# Drive الحقيقي يحمل أسماء أخرى — بوابةٌ تطابق نفسها ليست بوابة.
+DRIVE_MANIFEST = ROOT / "src" / "data" / "driveManifest.json"
 
 
 def git(*args: str) -> str:
@@ -74,14 +80,66 @@ def tracked_files() -> list[str]:
     return sorted(p for p in out.split("\0") if p)
 
 
-def numbered_name(index: int, name: str, total: int) -> str:
-    """مطابقة `numberedName` في src/lib/driveProjectSync.ts بالضبط.
+def drive_key(path: str) -> str:
+    """مطابقة `driveKey` في الكود: المجلد مسطّح، والمفتاح هو اسم الملف وحده."""
+    return path.rsplit("/", 1)[-1]
 
-    عرض الأرقام يأتي من الإجمالي: مشروع من ١٢٠ ملفًا يحتاج ثلاث خانات
-    للملف الأول كما للـ١٢٠، وإلا رُتّب «99» بعد «100».
+
+def flatten(path: str) -> str:
+    """مطابقة `flattenPath`: بلا «/» داخل الاسم."""
+    return drive_key(path).replace("/", " · ")
+
+
+def strip_number(name: str) -> str | None:
+    """يطابق `stripDriveNumber`: يعيد الاسم بلا رقمه، أو None لاسم ليس من صنعنا."""
+    m = re.match(r"^\d{2,4} · (.*)$", name)
+    return m.group(1) if m else None
+
+
+def drive_manifest() -> dict | None:
+    """الملف الملتزم من Drive نفسه. غيابه يعني «لا أعرف» لا «صفر»."""
+    if not DRIVE_MANIFEST.exists():
+        return None
+    try:
+        return json.loads(DRIVE_MANIFEST.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+
+
+def assign_numbers(paths: list[str], existing_names: list[str]) -> dict[str, str]:
+    """يطابق `assignNumbers` في src/lib/driveProjectSync.ts.
+
+    الرقم يُثبَّت على **الملف** لا على موضعه في القائمة. النسخة الأولى رقّمت
+    بالموضع، فإدخال وثيقة واحدة في المنتصف زحزح كل ما بعدها برقم — ونظام
+    المزامنة يبحث بالاسم، فلم يجد الأسماء الجديدة وأعاد رفع نسخ مكرّرة
+    وترك الأصلية يتيمة. الأرقام لا تتحرك هنا أبدًا.
+
+    الاسم داخل Drive هو **اسم الملف وحده** (`20 · DATA-RETENTION.md`)، لأن
+    المجلد مسطّح: ما فيه 65 ملفًا كلها في مستوى واحد. أما محتوى مجلدات
+    `docs/` الفرعية فخارج نطاق النسخ (القاعدة `docs/*.md`)، فلا تصادم أسماء.
     """
-    width = max(2, len(str(max(total, 1))))
-    return f"{index + 1:0{width}d} · {name}"
+    by_name: dict[str, str] = {}
+    highest = 0
+    for name in existing_names:
+        stem = strip_number(name)
+        if stem is None:
+            continue
+        by_name[stem] = name
+        highest = max(highest, int(name.split(" ", 1)[0]))
+
+    # العرض من الإجمالي، مطابقةً لـ`numberedName(index, path, total)`.
+    width = max(2, len(str(max(len(paths), 1))))
+    names: dict[str, str] = {}
+    nxt = highest
+    for path in paths:
+        stem = Path(path).name
+        anchored = by_name.get(stem)
+        if anchored:
+            names[path] = anchored
+            continue
+        nxt += 1
+        names[path] = f"{nxt:0{width}d} · {stem}"
+    return names
 
 
 def surface_of(path: str) -> list[str]:
@@ -98,13 +156,22 @@ def build() -> dict:
     files = tracked_files()
     docs = [p for p in files if any(Path(p).match(g) for g in DRIVE_DOC_GLOBS)]
 
+    manifest = drive_manifest()
+    existing_names = [f["name"] for f in manifest["files"]] if manifest else []
+    names = assign_numbers(docs, existing_names)
+    in_drive = {n for n in existing_names if strip_number(n) is not None}
+
     entries = []
     for path in files:
         surfaces = surface_of(path)
         entry = {"path": path, "surfaces": surfaces}
         if "drive" in surfaces and path in docs:
-            entry["driveName"] = numbered_name(docs.index(path), Path(path).name, len(docs))
+            name = names[path]
+            entry["driveName"] = name
             entry["driveFolder"] = "celasay"
+            # الحالة الحقيقية: حاضر في Drive فعلًا أم لا. هذا ما يمنع البوابة
+            # من أن تطابق نفسها وتظن أنها تعرف.
+            entry["driveState"] = "present" if name in in_drive else "pending"
         if path == "README.md":
             entry["vercelPath"] = "/"
         entries.append(entry)
@@ -122,6 +189,14 @@ def build() -> dict:
             "healthPath": "/api/health",
             "repoFiles": len(files),
             "driveFiles": len(docs),
+            # ما في Drive فعلًا كما قرأناه، لا كما نتمنّاه.
+            "drivePresent": sum(
+                1 for e in entries if e.get("driveState") == "present"
+            ),
+            "drivePending": sum(
+                1 for e in entries if e.get("driveState") == "pending"
+            ),
+            "driveManifestAt": (manifest or {}).get("listedAt"),
         },
         "rule": {
             "driveNumbering": "width = max(2, digits(total)) — مطابقة numberedName في الكود",

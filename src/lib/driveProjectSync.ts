@@ -48,6 +48,8 @@ export interface ProjectSyncResult {
   synced: DriveSyncedFile[];
   skipped: SyncSkip[];
   failed: { path: string; status: number }[];
+  /** Files whose number changed. Should stay empty: see `assignNumbers`. */
+  renumbered: { path: string; from: string; to: string }[];
 }
 
 /**
@@ -110,22 +112,105 @@ export function contentTypeForPath(path: string): string {
 }
 
 /**
- * Number the files so a folder listing preserves the project's own order.
+ * The key a document is recognised by inside the folder.
  *
- * Drive sorts by name in most views, so `01-…` is what makes a folder readable
- * instead of alphabetical noise. The prefix is idempotent: a file whose name
- * already starts with its own number is not re-numbered on the next sync.
+ * The backup folder is **flat** — every file sits at one level — and the name
+ * Drive holds is the document's basename: `20 · DATA-RETENTION.md`. Using the
+ * full path as the key (`docs · DATA-RETENTION.md`) does not match anything
+ * that exists, so every sync would look "not found" and upload again. Scope is
+ * `docs/*.md`, one directory, so basenames are unique.
  */
+export function driveKey(path: string): string {
+  const base = path.slice(path.lastIndexOf('/') + 1);
+  return base;
+}
+
+/** Turn a Drive key into the file name Drive accepts: no path separators. */
+export function flattenPath(path: string): string {
+  return driveKey(path).replace(/\//g, ' · ');
+}
+
+/**
+ * The name a file took the first time it was backed up, independent of order.
+ *
+ * `"20 · DATA-RETENTION.md"` → `"DATA-RETENTION.md"`. Anything not matching the
+ * numbered shape (the index file, a hand-renamed file) returns null and is left
+ * alone — a name we did not create is not ours to re-number.
+ */
+export function stripDriveNumber(name: string): string | null {
+  const match = /^\d{2,4} · (.*)$/.exec(name);
+  return match ? match[1] : null;
+}
+
 export function numberedName(index: number, path: string, total: number): string {
-  // The width comes from the total, not from the current number: a project of
-  // 120 files needs three digits for file 1 as much as for file 120, otherwise
-  // "99 · x" sorts after "100 · y".
   const width = Math.max(2, String(total).length);
   const prefix = String(index + 1).padStart(width, '0');
-  // Flatten path separators: Drive has no nested folders here, and a slash in a
-  // file *name* is rejected outright.
-  const flat = path.replace(/\//g, ' · ');
-  return `${prefix} · ${flat}`;
+  return `${prefix} · ${flattenPath(path)}`;
+}
+
+/**
+ * Anchor a number to a *file*, not to a position in a list.
+ *
+ * The first version numbered by index. It looked idempotent — the same input
+ * gave the same output — but the input was an array position, and inserting one
+ * document in the middle shifted every later document by one. Since the sync
+ * finds files by name, a shifted name is "not found", so the next run uploaded
+ * a duplicate and orphaned the original. The owner's folder grew a second copy
+ * of every document after the insertion point, and the old copies kept the old
+ * numbers forever.
+ *
+ * The fix: a document that already exists in Drive keeps its name, byte for
+ * byte. Only documents without a home get a number, drawn from the first free
+ * slot after the highest one in use. Numbers therefore never move, and a new
+ * document is inserted at the end of the sequence instead of renumbering the
+ * project.
+ *
+ * Returns the names plus any file that *would* have been renumbered under
+ * position-based numbering, so the caller can report a surprise instead of
+ * silently doing it.
+ */
+export function assignNumbers(
+  paths: string[],
+  existingNames: Iterable<string>
+): { names: Map<string, string>; renumbered: { path: string; from: string; to: string }[] } {
+  const existing = [...existingNames];
+  const byFlat = new Map<string, string>(); // flattened path -> existing name
+  let highest = 0;
+
+  for (const name of existing) {
+    const flat = stripDriveNumber(name);
+    if (flat === null) continue;
+    byFlat.set(flat, name);
+    const n = Number.parseInt(name, 10);
+    if (Number.isFinite(n) && n > highest) highest = n;
+  }
+
+  const width = Math.max(2, String(Math.max(highest + paths.length, existing.length + 1)).length);
+  const names = new Map<string, string>();
+  const renumbered: { path: string; from: string; to: string }[] = [];
+  let next = highest;
+
+  for (const path of paths) {
+    const flat = flattenPath(path);
+    const anchored = byFlat.get(flat);
+    if (anchored) {
+      // Already in Drive. Keep the exact name: this is the idempotence that the
+      // position-based version only claimed to have.
+      names.set(path, anchored);
+      continue;
+    }
+    next += 1;
+    const name = `${String(next).padStart(width, '0')} · ${flat}`;
+    // A collision means the manifest and the folder disagree; surface it rather
+    // than overwriting a file that belongs to a different document.
+    if (existing.includes(name)) {
+      renumbered.push({ path, from: name, to: name });
+      continue;
+    }
+    names.set(path, name);
+  }
+
+  return { names, renumbered };
 }
 
 async function existingIdsByName(
@@ -203,14 +288,19 @@ export async function syncProjectFiles(
   const { accepted, skipped } = prepareProjectFiles(files, sanitize);
   const existing = await existingIdsByName(accessToken, folderId);
 
+  const { names, renumbered } = assignNumbers(
+    accepted.map((f) => f.path),
+    existing.keys()
+  );
+
   const synced: DriveSyncedFile[] = [];
   const failed: { path: string; status: number }[] = [];
 
   for (let start = 0; start < accepted.length; start += UPLOAD_CONCURRENCY) {
     const batch = accepted.slice(start, start + UPLOAD_CONCURRENCY);
     const results = await Promise.all(
-      batch.map((file, offset) => {
-        const name = numberedName(start + offset, file.path, accepted.length);
+      batch.map((file) => {
+        const name = names.get(file.path) ?? flattenPath(file.path);
         return uploadOne(accessToken, folderId, name, file.content, existing.get(name)).then(
           (r) => ({ path: file.path, result: r })
         );
@@ -223,5 +313,5 @@ export async function syncProjectFiles(
     }
   }
 
-  return { synced, skipped, failed };
+  return { synced, skipped, failed, renumbered };
 }

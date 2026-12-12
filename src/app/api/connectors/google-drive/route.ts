@@ -293,6 +293,10 @@ export async function POST(req: NextRequest) {
           skippedCount: result.skipped.length,
           skipped: result.skipped.slice(0, 20),
           failed: result.failed.slice(0, 20),
+          // Numbers are anchored to files, so this should always be empty.
+          // If it is not, the folder and the manifest disagree and the owner
+          // must see it rather than discover a silent rename later.
+          renumbered: result.renumbered.slice(0, 20),
           folderId: folder.id,
           folderUrl: folder.webViewLink,
         })

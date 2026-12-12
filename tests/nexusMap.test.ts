@@ -39,10 +39,43 @@ describe('nexus map — the single source of truth across systems', () => {
     }
   });
 
-  it('numbers consecutively with no gaps or repeats — a gap means a lost backup', () => {
+  /**
+   * Numbers are anchored to files, not to positions. The old assertion here
+   * demanded `[1..n]` in list order — which is exactly the rule that caused the
+   * bug, since inserting one document mid-list renumbered everything after it.
+   * What must hold instead: the numbers already in Drive never move, new files
+   * take a fresh number after the highest one, and no two files share a number.
+   */
+  it('keeps numbers unique and keeps every already-backed-up file on its number', () => {
     const drive = nexusMap.entries.filter((e) => e.surfaces.includes('drive'));
     const numbers = drive.map((e) => Number(e.driveName!.split(' · ')[0]));
-    expect(numbers).toEqual(Array.from({ length: drive.length }, (_, i) => i + 1));
+
+    expect(new Set(numbers).size).toBe(numbers.length); // no two files, one number
+
+    const present = drive.filter((e) => e.driveState === 'present');
+    const pending = drive.filter((e) => e.driveState === 'pending');
+    expect(present.length).toBe(nexusMap.identity.drivePresent);
+    expect(pending.length).toBe(nexusMap.identity.drivePending);
+
+    // A new file must never take a number below the highest one already in use,
+    // because that slot belongs to a document that already exists.
+    const highestPresent = Math.max(
+      ...present.map((e) => Number(e.driveName!.split(' · ')[0])),
+      0
+    );
+    for (const entry of pending) {
+      expect(Number(entry.driveName!.split(' · ')[0])).toBeGreaterThan(highestPresent);
+    }
+  });
+
+  it('does not renumber when a document is inserted in the middle', () => {
+    // ONE-PAGER sits at 37 in the real folder and must stay there, even though
+    // NEXUS-MAP-AR.md sorts before it alphabetically.
+    const onePager = nexusMap.entries.find((e) => e.path === 'docs/ONE-PAGER.md');
+    expect(onePager?.driveName).toBe('37 · ONE-PAGER.md');
+    const nexus = nexusMap.entries.find((e) => e.path === 'docs/NEXUS-MAP-AR.md');
+    // Appended after the highest real number, not inserted at 37.
+    expect(Number(nexus?.driveName!.split(' · ')[0])).toBeGreaterThan(64);
   });
 
   it('keeps Drive scope at docs/ so source never silently forks into a second copy', () => {
