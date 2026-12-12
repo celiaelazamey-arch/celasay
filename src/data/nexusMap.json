@@ -6,10 +6,10 @@
     "repo": "celiaelazamey-arch/celasay",
     "productionUrl": "https://celasay.pro",
     "healthPath": "/api/health",
-    "repoFiles": 606,
-    "driveFiles": 83,
+    "repoFiles": 607,
+    "driveFiles": 84,
     "drivePresent": 79,
-    "drivePending": 4,
+    "drivePending": 5,
     "driveManifestAt": "2026-12-12"
   },
   "rule": {
@@ -18,8 +18,8 @@
     "vercelScope": "الالتزام المنشور يُستنسخ في commitSha داخل /api/health"
   },
   "counts": {
-    "github": 606,
-    "drive": 83,
+    "github": 607,
+    "drive": 84,
     "vercel": 1
   },
   "entries": [
@@ -580,6 +580,16 @@
       "driveState": "present"
     },
     {
+      "path": "docs/MERGE-PROTOCOL-AR.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "83 · MERGE-PROTOCOL-AR.md",
+      "driveFolder": "celasay",
+      "driveState": "pending"
+    },
+    {
       "path": "docs/MOTION-STUDIO-AR.md",
       "surfaces": [
         "github",
@@ -735,7 +745,7 @@
         "github",
         "drive"
       ],
-      "driveName": "83 · QURAN-UNIT-EVALUATION-AR.md",
+      "driveName": "84 · QURAN-UNIT-EVALUATION-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
