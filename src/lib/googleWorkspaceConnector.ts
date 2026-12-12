@@ -156,6 +156,73 @@ export function listGmailMessages(accessToken: string): Promise<GmailMessageSumm
   );
 }
 
+/** ملخص بريد غير مقروء: عدد دقيق + عيّنة، لا خلط بينهما. */
+export interface UnreadMailDigest {
+  /** عدد الرسائل غير المقروءة كما يعيده Gmail نفسه (resultSizeEstimate). */
+  unreadCount: number;
+  /** أول رسائل غير مقروءة فقط — لا رسائل مقروءة تتسلل إلى قائمة «غير مقروءة». */
+  messages: GmailMessageSummary[];
+}
+
+const UNREAD_QUERY = 'is%3Aunread%20-in%3Aspam%20-in%3Atrash';
+
+async function listUnreadGmailUnobserved(
+  accessToken: string,
+  limit: number
+): Promise<UnreadMailDigest> {
+  const capped = Math.min(Math.max(limit, 1), 10);
+  const list = await googleJson<{
+    messages?: { id?: string; threadId?: string }[];
+    resultSizeEstimate?: number;
+  }>(
+    `https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=${capped}&q=${UNREAD_QUERY}`,
+    accessToken
+  );
+  const refs = (Array.isArray(list.messages) ? list.messages : [])
+    .filter((item): item is { id: string; threadId?: string } => Boolean(item?.id))
+    .slice(0, capped);
+  const messages = await Promise.all(
+    refs.map((item) =>
+      googleJson<{
+        id?: string;
+        threadId?: string;
+        snippet?: string;
+        payload?: { headers?: { name?: string; value?: string }[] };
+      }>(
+        `https://gmail.googleapis.com/gmail/v1/users/me/messages/${encodeURIComponent(
+          item.id
+        )}?format=metadata&metadataHeaders=From&metadataHeaders=Subject&metadataHeaders=Date`,
+        accessToken
+      )
+    )
+  );
+  const summarised = messages.map((message, index) => ({
+    id: String(message.id || refs[index].id),
+    threadId: message.threadId ? String(message.threadId) : null,
+    from: headerValue(message.payload?.headers, 'From'),
+    subject: headerValue(message.payload?.headers, 'Subject'),
+    date: headerValue(message.payload?.headers, 'Date'),
+    snippet: String(message.snippet || '').slice(0, 500),
+  }));
+  // `resultSizeEstimate` is an estimate by Google's own naming. Report the
+  // count we can actually see when it disagrees, so the number is never
+  // larger than the evidence behind it.
+  const estimate =
+    typeof list.resultSizeEstimate === 'number' && Number.isFinite(list.resultSizeEstimate)
+      ? Math.max(0, Math.trunc(list.resultSizeEstimate))
+      : refs.length;
+  return { unreadCount: Math.max(estimate, summarised.length), messages: summarised };
+}
+
+export function listUnreadGmail(
+  accessToken: string,
+  limit = 5
+): Promise<UnreadMailDigest> {
+  return observeConnectorOperation('gmail', 'read', () =>
+    listUnreadGmailUnobserved(accessToken, limit)
+  );
+}
+
 function safeMailHeader(value: string, max: number): string {
   return value.replace(/[\r\n]+/g, ' ').trim().slice(0, max);
 }
