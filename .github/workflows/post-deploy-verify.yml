@@ -47,7 +47,10 @@ jobs:
       # تعرفها، ولا يمكنك استخراج قيمة لا تعرفها.
       - name: Pinned Drive folder is the one the owner chose (digest, not id)
         env:
-          EXPECTED_DIGEST: ${{ vars.GOOGLE_DRIVE_PINNED_FOLDER_DIGEST }}
+          # يُقرأ من `vars` أولًا ثم من `secrets`: كونه بذرة تحقّق عمومية لا يعني
+          # أن أحدًا سيختار المكان الصحيح. القيمة بصمة لا سرّ — لكن اختيار
+          # «variable» بدل «secret» تفصيلٌ إداري لا يجوز أن يُبطل بوابة.
+          EXPECTED_DIGEST: ${{ vars.GOOGLE_DRIVE_PINNED_FOLDER_DIGEST || secrets.GOOGLE_DRIVE_PINNED_FOLDER_DIGEST }}
         run: |
           # تنشر البصمةَ كإشعار دائم: قيمة عامة أصلًا (الصحّة تنشرها)، وقراءتها
           # من صفحة التشغيل تجعل «أي مجلد يخدمه الإنتاج؟» سؤالًا يُجاب بلا SSH.
@@ -62,8 +65,9 @@ jobs:
           "
           set -e
           if [ -z "${EXPECTED_DIGEST:-}" ]; then
-            echo "::warning::GOOGLE_DRIVE_PINNED_FOLDER_DIGEST غير مضبوط كمتغيّر مستودع — البصمة لم تُقَس."
-            echo "Gate skipped (declared, not silently passed). Set the repo variable to arm it."
+            echo "::warning::EXPECTED_DIGEST غير موجود: لا variable ولا secret باسم GOOGLE_DRIVE_PINNED_FOLDER_DIGEST — البصمة لم تُقَس."
+            echo "Gate skipped (declared, not silently passed). Set it on the REPOSITORY (Settings → Secrets and variables → Actions)."
+            echo "Note: this arms the gate only. It does not change what production serves."
             exit 0
           fi
           node tools/postDeployVerify.mjs --url 'https://celasay.vercel.app/api/health' --attempts 3 --delay-ms 5000 --expected-pinned-digest "$EXPECTED_DIGEST"
