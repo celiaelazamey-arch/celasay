@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useRef, useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import Image from 'next/image';
 import {
   Send,
@@ -391,6 +392,26 @@ export default function AgentChatPanel({
   const [attachError, setAttachError] = useState<string | null>(null);
   const [isListening, setIsListening] = useState(false);
   const [showRoutingModal, setShowRoutingModal] = useState(false);
+  const [showOpsMenu, setShowOpsMenu] = useState(false);
+  const [opsAnchor, setOpsAnchor] = useState<{ top: number; left: number } | null>(null);
+  const opsButtonRef = useRef<HTMLButtonElement>(null);
+
+  // Open the runtime menu beneath its own button. Measured once per open:
+  // the popover lives in a portal, outside the clipped header row.
+  function toggleOpsMenu() {
+    if (showOpsMenu) {
+      setShowOpsMenu(false);
+      return;
+    }
+    const rect = opsButtonRef.current?.getBoundingClientRect();
+    if (rect) {
+      const width = 256; // w-64
+      // RTL: anchor the menu's right edge to the button's right edge.
+      const left = Math.min(Math.max(8, rect.right - width), window.innerWidth - width - 8);
+      setOpsAnchor({ top: rect.bottom + 6, left });
+    }
+    setShowOpsMenu(true);
+  }
   const fileInputRef = useRef<HTMLInputElement>(null);
   const composerRef = useRef<HTMLTextAreaElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -541,7 +562,7 @@ export default function AgentChatPanel({
     <section
       data-testid="agent-chat-panel"
       className={`relative flex-1 flex flex-col min-w-0 overflow-hidden text-zinc-900 dark:text-zinc-100 ${
-        launcher ? 'launcher-surface' : 'bg-zinc-50 dark:bg-[#0c0e13]'
+        launcher ? 'launcher-surface launcher-hero-field' : 'bg-zinc-50 dark:bg-[#0c0e13]'
       }`}
     >
       {/* Calm global toolbar: task context stays available without dominating the launcher. */}
@@ -557,9 +578,9 @@ export default function AgentChatPanel({
               <Menu className="w-4 h-4" />
             </button>
           )}
-          <span className="inline-flex min-w-0 items-center gap-1.5 px-2.5 py-1 rounded-lg bg-zinc-100 dark:bg-zinc-800/90 text-xs font-medium">
+          <span className="inline-flex min-w-0 max-w-full shrink items-center gap-1.5 px-2.5 py-1 rounded-lg bg-zinc-100 dark:bg-zinc-800/90 text-xs font-medium">
             <GitBranch className="w-3.5 h-3.5 shrink-0 text-emerald-500" />
-            <span className="truncate font-mono">{repoName}</span>
+            <span className="min-w-0 truncate font-mono">{repoName}</span>
             {!launcher && (
               <>
                 <span className="text-zinc-400">·</span>
@@ -579,39 +600,86 @@ export default function AgentChatPanel({
             {lang === 'ar' ? 'الرئيسية / مهمة جديدة' : 'Home / New task'}
           </button>
 
-          {/* Smart Model Routing Badge (Clickable for technical details) */}
-          <button
-            type="button"
-            data-testid="model-routing-badge"
-            onClick={() => setShowRoutingModal((prev) => !prev)}
-            title={lang === 'ar' ? 'انقر لعرض تفاصيل التوجيه الذكي ومقاييس الوفر' : 'Click to view model routing & token savings details'}
-            className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-zinc-100 hover:bg-zinc-200/70 border border-zinc-200 text-zinc-600 dark:bg-white/[.04] dark:hover:bg-white/[.07] dark:border-brand-silver-800 dark:text-zinc-300 text-[11px] font-medium transition shrink-0"
-          >
-            <Zap className="w-3.5 h-3.5 text-brand-red-500" />
-            <span>
-              {selectedModelId === 'claude-sonnet-5-5'
-                ? lang === 'ar' ? 'استدلال فائق' : 'Frontier Reasoning'
-                : selectedModelId === 'gpt-6-luna'
-                ? lang === 'ar' ? 'متوازن · Luna' : 'Balanced · Luna'
-                : selectedModelId === 'gemini-3.6-flash'
-                ? lang === 'ar' ? 'سريع · Flash' : 'Fast · Flash'
-                : lang === 'ar' ? 'التوجيه التكيفي · 3 طبقات' : 'Adaptive 3-Tier Router'}
-            </span>
-          </button>
-
-          {/* Security Guard Badge */}
-          <div
-            title={lang === 'ar' ? 'بيئة تشغيل معزولة مع توثيق SHA-256' : 'Deterministic Isolated Sandbox'}
-            className="hidden md:inline-flex items-center gap-1.5 px-2 py-1 rounded-md bg-emerald-500/10 border border-emerald-600/20 text-emerald-700 dark:text-emerald-400 text-[11px] font-medium shrink-0"
-          >
-            <ShieldCheck className="w-3.5 h-3.5" />
-            <span className="hidden xl:inline">{lang === 'ar' ? 'بيئة معزولة' : 'Isolated'}</span>
+          {/* Operational status: one small button, the same facts one click away.
+              The header keeps task controls; telemetry lives here. */}
+          <div className="relative hidden shrink-0 items-stretch sm:inline-flex">
+            <button
+              type="button"
+              aria-haspopup="dialog"
+              aria-expanded={showRoutingModal}
+              data-testid="model-routing-badge"
+              onClick={() => setShowRoutingModal((prev) => !prev)}
+              title={lang === 'ar' ? 'حالة التشغيل والتوجيه' : 'Runtime status'}
+              className="inline-flex items-center gap-1.5 rounded-s-md border border-zinc-200 px-2 py-1.5 text-[11px] font-medium text-zinc-600 transition hover:border-brand-red-500/50 hover:text-zinc-950 dark:border-brand-silver-800 dark:text-zinc-300 dark:hover:border-brand-red-500/60 dark:hover:text-white"
+            >
+              <Zap className="h-3.5 w-3.5 text-brand-red-500" />
+              <span className="hidden sm:inline">
+                {selectedModelId === 'claude-sonnet-5-5'
+                  ? lang === 'ar' ? 'استدلال فائق' : 'Frontier'
+                  : selectedModelId === 'gpt-6-luna'
+                  ? lang === 'ar' ? 'متوازن · Luna' : 'Balanced · Luna'
+                  : selectedModelId === 'gemini-3.6-flash'
+                  ? lang === 'ar' ? 'سريع · Flash' : 'Fast · Flash'
+                  : lang === 'ar' ? 'التوجيه التكيفي · 3 طبقات' : 'Adaptive 3-Tier Router'}
+              </span>
+            </button>
+            <button
+              ref={opsButtonRef}
+              type="button"
+              aria-haspopup="menu"
+              aria-expanded={showOpsMenu}
+              aria-label={lang === 'ar' ? 'حالة التشغيل والبيئة' : 'Runtime and sandbox status'}
+              onClick={toggleOpsMenu}
+              className="-ms-px inline-flex items-center rounded-md border border-zinc-200 px-1.5 py-1.5 text-zinc-500 transition hover:border-brand-red-500/50 hover:text-zinc-950 dark:border-brand-silver-800 dark:text-zinc-400 dark:hover:border-brand-red-500/60 dark:hover:text-white"
+            >
+              <ChevronDown className="h-3 w-3 opacity-70" />
+            </button>
+            {showOpsMenu && opsAnchor && createPortal(
+              <div
+                role="menu"
+                style={{ top: opsAnchor.top, left: opsAnchor.left, width: 256 }}
+                className="fixed z-50 w-64 rounded-lg border border-zinc-200 bg-white p-1.5 shadow-2xl dark:border-brand-silver-800 dark:bg-[#12151c]"
+              >
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => { setShowOpsMenu(false); setShowRoutingModal(true); }}
+                  className="flex w-full items-start gap-2.5 rounded-md px-2.5 py-2 text-start transition hover:bg-zinc-100 dark:hover:bg-white/[.06]"
+                >
+                  <Zap className="mt-0.5 h-3.5 w-3.5 shrink-0 text-brand-red-500" />
+                  <span className="min-w-0">
+                    <span className="block text-[11px] font-medium text-zinc-800 dark:text-zinc-100">
+                      {lang === 'ar' ? 'سياسة التوجيه' : 'Routing policy'}
+                    </span>
+                    <span className="block text-[10px] text-zinc-500 dark:text-zinc-400">
+                      {lang === 'ar' ? 'المقاييس والوفر لكل دورة' : 'Per-turn telemetry'}
+                    </span>
+                  </span>
+                </button>
+                <div className="flex items-start gap-2.5 px-2.5 py-2">
+                  <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                  <span className="min-w-0">
+                    <span className="block text-[11px] font-medium text-zinc-800 dark:text-zinc-100">
+                      {lang === 'ar' ? 'بيئة معزولة' : 'Isolated sandbox'}
+                    </span>
+                    <span className="block text-[10px] text-zinc-500 dark:text-zinc-400">
+                      {lang === 'ar' ? 'تشغيل حتمي مع توثيق SHA-256' : 'Deterministic, SHA-256 attested'}
+                    </span>
+                  </span>
+                </div>
+              </div>,
+              document.body
+            )}
           </div>
         </div>
 
         {/* Technical Details Popover */}
-        {showRoutingModal && (
-          <div className="absolute top-16 start-4 sm:start-20 z-50 p-4 w-80 rounded-2xl bg-white dark:bg-[#12151C] border border-brand-red-500/40 shadow-2xl text-zinc-900 dark:text-zinc-100 text-xs space-y-3 animate-in fade-in zoom-in-95">
+        {showRoutingModal && createPortal(
+          <div
+            className="fixed top-16 start-4 z-50 max-h-[70vh] w-80 overflow-y-auto rounded-lg border border-brand-red-500/40 bg-white p-4 text-xs text-zinc-900 shadow-2xl dark:bg-[#12151C] dark:text-zinc-100 sm:start-20"
+            role="dialog"
+            aria-label={lang === 'ar' ? 'سياسة التوجيه والقياس الفعلي' : 'Model routing and telemetry'}
+          >
             <div className="flex items-center justify-between border-b border-zinc-200 dark:border-[#1E232F] pb-2">
               <span className="font-bold flex items-center gap-1.5 text-brand-red-600 dark:text-brand-red-400">
                 <Zap className="w-4 h-4" />
@@ -653,7 +721,8 @@ export default function AgentChatPanel({
                 <span className="text-cyan-600 dark:text-cyan-400 font-mono text-[10px]">ExecutionProof SHA-256</span>
               </div>
             </div>
-          </div>
+          </div>,
+          document.body
         )}
 
         <div className="flex items-center gap-2">
@@ -705,18 +774,24 @@ export default function AgentChatPanel({
             {/* Hero lockup. The mark is the anchor; the rule below it is the
                 orbit fragment taken from the mark itself, not a divider. */}
             <div className="brand-rise brand-rise-1 flex w-full justify-center">
-              <div className="brand-plate w-[13.5rem] p-1 sm:w-[17rem] md:w-[20.5rem] lg:w-[22rem]">
-                <div className="brand-plate-inner aspect-[3/2]">
-                  <Image
-                    src="/celasay-logo.webp"
-                    alt="Celasay — شعار العلامة"
-                    width={600}
-                    height={400}
-                    priority
-                    sizes="(max-width: 640px) 232px, (max-width: 768px) 272px, 352px"
-                    className="h-full w-full object-contain"
-                  />
-                </div>
+              {/*
+                Full-bleed mark. The artwork has no alpha channel, so instead of
+                cutting it or faking transparency with an edited file, the black
+                in the artwork is dissolved into the surface with screen blending:
+                black contributes nothing, the silver and red stay exact. The
+                file itself is untouched.
+              */}
+              <div className="brand-bleed-mark relative w-[15rem] sm:w-[19rem] md:w-[23rem] lg:w-[25rem]">
+                <span className="brand-bleed-halo" aria-hidden="true" />
+                <Image
+                  src="/celasay-logo.webp"
+                  alt="Celasay — شعار العلامة"
+                  width={600}
+                  height={400}
+                  priority
+                  sizes="(max-width: 640px) 240px, (max-width: 768px) 304px, 400px"
+                  className="brand-bleed-image relative aspect-[3/2] h-auto w-full object-contain"
+                />
               </div>
             </div>
 
@@ -1088,7 +1163,7 @@ export default function AgentChatPanel({
             }}
             aria-label={lang === 'ar' ? 'صف المهمة التي تريد إنجازها' : 'Describe the task you want completed'}
             placeholder={t.composerPlaceholder}
-            className={`w-full resize-none bg-transparent px-4 pb-2 pt-3.5 text-zinc-900 placeholder:text-zinc-400 focus:outline-none dark:text-zinc-100 dark:placeholder:text-zinc-600 ${launcher ? 'text-[15px] leading-7 md:px-4 md:pt-4' : 'text-sm'}`}
+            className={`w-full resize-none bg-transparent px-4 pb-1.5 pt-2.5 text-zinc-900 placeholder:text-zinc-400 focus:outline-none dark:text-zinc-100 dark:placeholder:text-zinc-600 ${launcher ? 'text-[15px] leading-6 md:px-4 md:pt-3' : 'text-sm'}`}
           />
 
           <div className="flex flex-wrap items-center justify-between gap-2 px-3 pb-3">

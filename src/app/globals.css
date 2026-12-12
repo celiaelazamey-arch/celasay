@@ -193,6 +193,73 @@
   clip-path: polygon(50% 0%, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0% 50%, 39% 39%);
 }
 
+/* ---------------------------------------------------------------------------
+   Full-bleed hero mark.
+
+   The artwork is opaque (no alpha channel). Rather than cutting it, keying it,
+   or editing the file, `screen` blending dissolves the artwork's black into
+   whatever is behind it: black adds nothing to the surface, while silver and
+   red survive exactly. The mark therefore sits *in* the page instead of in a
+   frame around it.
+
+   Light mode falls back to normal blending, because screen-on-white would wash
+   the mark out instead of dissolving it.
+--------------------------------------------------------------------------- */
+.brand-bleed-mark {
+  /* No `isolation: isolate` here: it would trap the blend inside an empty
+     stacking context and the artwork would render as an opaque rectangle. */
+  position: relative;
+}
+
+.brand-bleed-image {
+  display: block;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  /* Feather the outermost edge so no rectangle can be perceived even if a
+     future asset reintroduces a hard border. */
+  mask-image:
+    linear-gradient(to bottom, transparent 0%, #000 9%, #000 86%, transparent 100%),
+    linear-gradient(to right, transparent 0%, #000 7%, #000 93%, transparent 100%);
+  mask-composite: intersect;
+  -webkit-mask-image:
+    linear-gradient(to bottom, transparent 0%, #000 9%, #000 86%, transparent 100%),
+    linear-gradient(to right, transparent 0%, #000 7%, #000 93%, transparent 100%);
+  -webkit-mask-composite: source-in;
+}
+
+/* The orbit's red, spilled onto the surface behind the mark. Not a neon glow:
+   it is the mark's own accent at ~7% and it fades to nothing well inside the
+   container, so no edge is ever visible. */
+.brand-bleed-halo {
+  position: absolute;
+  inset: -22% -18% -14%;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 46% 38% at 50% 46%, color-mix(in oklab, var(--color-brand-red-600) 16%, transparent), transparent 72%),
+    radial-gradient(ellipse 62% 52% at 50% 54%, color-mix(in oklab, var(--color-brand-silver-400) 7%, transparent), transparent 76%);
+  filter: blur(18px);
+}
+
+html:not(.dark) .brand-bleed-mark {
+  /* The artwork is a dark object on a dark stage. On paper it keeps a stage of
+     its own, softened into the sheet so it reads as an object, not a picture
+     frame. */
+  background:
+    radial-gradient(ellipse 62% 58% at 50% 48%, color-mix(in oklab, #0b0b0d 96%, transparent), transparent 78%);
+}
+
+html:not(.dark) .brand-bleed-image {
+  mix-blend-mode: normal;
+  /* A gentler feather: the plate itself now supplies the transition. */
+  mask-image: radial-gradient(ellipse 74% 70% at 50% 50%, #000 58%, transparent 96%);
+  -webkit-mask-image: radial-gradient(ellipse 74% 70% at 50% 50%, #000 58%, transparent 96%);
+}
+
+html:not(.dark) .brand-bleed-halo {
+  display: none;
+}
+
 /* A rule that reads as a ring edge: silver hairline fading both ways, with a
    single red segment. Direction-aware (mirrors correctly under RTL). */
 .brand-orbit-rule {
@@ -370,8 +437,22 @@ html:not(.dark) .celasay-app [class*="dark:bg-[#0c0e13]"],
 html:not(.dark) .celasay-app [class*="dark:bg-[#141720]"] {
   background-color: #fbfbfa;
 }
+/* Full-bleed ambient field for the hero: the surface itself carries the mark's
+   light, so the glow has no frame and no edge. Anchored to the top-centre where
+   the mark sits, it resolves to the base colour well before the viewport edge. */
+html.dark .celasay-app .launcher-hero-field {
+  background-image:
+    radial-gradient(46rem 26rem at 50% 6%, rgba(214, 42, 42, 0.10), transparent 68%),
+    radial-gradient(58rem 30rem at 50% -2%, rgba(201, 205, 212, 0.06), transparent 72%);
+}
+
 html:not(.dark) .celasay-app .launcher-surface {
   background-color: #f4f4f2;
+}
+
+html:not(.dark) .celasay-app .launcher-hero-field {
+  background-image:
+    radial-gradient(46rem 26rem at 50% 6%, rgba(214, 42, 42, 0.07), transparent 70%);
 }
 
 /*
@@ -437,6 +518,8 @@ html:not(.dark) .celasay-app .launcher-surface {
   align-items: center;
   justify-content: center;
   background: #050506;
+  /* Square-ish frame at the artwork's own ratio: 3:2, never a letterbox band. */
+  border-radius: 3px;
   overflow: hidden;
 }
 .celasay-logo-frame img {
