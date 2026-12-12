@@ -63,6 +63,20 @@ export function isRecoveryCode(value: unknown): value is string {
 }
 
 /**
+ * طرق الدخول المفعّلة في هذا التطبيق — قائمة سماح صريحة، لا كل ما يعرفه SDK.
+ *
+ * المصدر ليس SDK بل الكود: `signInWithPassword` في `/api/auth/signin`، و
+ * `OAUTH_PROVIDERS = ['github', 'google']` في `supabaseBrowserAuth.ts`، وصفر
+ * استخدام لـ`signInWithOtp` أو `signInAnonymously` أو `web3`.
+ *
+ * السبب: SDK يعلن 13 طريقة (`AMRMethods`)، منها `anonymous` و`web3`. قبولها
+ * يعني أن أي طريقة تُفعَّل لاحقًا في مشروع Supabase تصبح تلقائيًا «مصادقة
+ * حديثة كافية لربط عامل جديد». هذا قرار يجب أن يكون صريحًا لا ضمنيًّا.
+ * إضافة طريقة هنا قرار واعٍ، ويُرفَق بتفعيلها في المشروع.
+ */
+export const ALLOWED_AMR_METHODS: readonly string[] = ['password', 'oauth'];
+
+/**
  * حداثة المصادقة **مربوطة بالجلسة**، لا بالمستخدم.
  *
  * `last_sign_in_at` خاصية المستخدم: لو دخل المالك من هاتفه قبل دقيقة، فإن جلسة
@@ -116,12 +130,35 @@ export function sessionAuthTime(token: string | null | undefined): number | null
   return Math.max(...stamps);
 }
 
+/**
+ * أحدث مدخل **مسموح** في `amr`. مدخل غير مسموح لا يُحتسب، ولو كان أحدث:
+ * جلسة دخلت بـ`anonymous` قبل دقيقة لا تُعدّ حديثة لربط عامل.
+ */
+export function allowedAuthTime(
+  token: string | null | undefined,
+  allowed: readonly string[] = ALLOWED_AMR_METHODS
+): number | null {
+  const amr = amrFromAccessToken(token);
+  if (!Array.isArray(amr) || amr.length === 0) return null;
+  const stamps = amr
+    .map((entry) => {
+      if (!entry || typeof entry !== 'object' || !('timestamp' in entry)) return null;
+      const method = (entry as { method?: unknown }).method;
+      if (typeof method !== 'string' || !allowed.includes(method)) return null;
+      const t = Number((entry as AmrEntry).timestamp);
+      return Number.isFinite(t) ? t : null;
+    })
+    .filter((t): t is number => t !== null);
+  if (stamps.length === 0) return null;
+  return Math.max(...stamps);
+}
+
 export function isSessionRecent(
   token: string | null | undefined,
   now: number = Date.now(),
   windowMs: number = RECENT_AUTH_WINDOW_MS
 ): boolean {
-  const authTimeSec = sessionAuthTime(token);
+  const authTimeSec = allowedAuthTime(token);
   if (authTimeSec === null) return false;
   const ms = authTimeSec * 1000;
   const age = now - ms;

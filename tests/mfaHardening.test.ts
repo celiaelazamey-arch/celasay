@@ -4,7 +4,7 @@ import { requireUser } from '@/lib/requireAuth';
 import * as supabaseServerAuth from '@/lib/supabaseServerAuth';
 import { POST as signinPost } from '@/app/api/auth/signin/route';
 import { POST as mfaPost, GET as mfaGet } from '@/app/api/auth/mfa/route';
-import { aalFromAccessToken, isRecentAuthentication, isSessionRecent, sessionAuthTime, RECENT_AUTH_WINDOW_MS } from '@/lib/mfaPolicy';
+import { aalFromAccessToken, allowedAuthTime, isRecentAuthentication, isSessionRecent, sessionAuthTime, ALLOWED_AMR_METHODS, RECENT_AUTH_WINDOW_MS } from '@/lib/mfaPolicy';
 
 /**
  * These four groups exist because the MFA branch proved its gate through the
@@ -531,21 +531,31 @@ describe('every authentication method the SDK knows about is accepted on freshne
     return `${Buffer.from('{"alg":"HS256"}').toString('base64url')}.${payload}.sig`;
   };
 
-  // The SDK declares these (AMRMethods). A Google/GitHub account has no
-  // password, so refusing 'oauth' would lock those users out of enrolment —
-  // the very failure this gate exists to prevent.
+  // Only the methods this app actually offers. Source of truth is the code,
+  // not the SDK: signInWithPassword + OAUTH_PROVIDERS = ['github','google'].
+  // A Google/GitHub account has no password, so 'oauth' must pass or those
+  // users would be locked out of enrolment — the failure this gate prevents.
+  for (const method of ['password', 'oauth']) {
+    it(`accepts a recent '${method}' session`, () => {
+      expect(isSessionRecent(tokenWith(method))).toBe(true);
+    });
+  }
+
+  // Everything else the SDK knows is refused until someone enables it on
+  // purpose. Enabling a method in Supabase must not silently widen this gate.
   for (const method of [
-    'password',
-    'oauth',
     'otp',
     'magiclink',
     'sso/saml',
     'oauth_provider/authorization_code',
     'web3',
     'anonymous',
+    'totp',
+    'mfa/totp',
   ]) {
-    it(`accepts a recent '${method}' session`, () => {
-      expect(isSessionRecent(tokenWith(method))).toBe(true);
+    it(`refuses a '${method}' session as proof of a human sign-in`, () => {
+      expect(isSessionRecent(tokenWith(method))).toBe(false);
+      expect(allowedAuthTime(tokenWith(method))).toBeNull();
     });
   }
 
@@ -555,6 +565,10 @@ describe('every authentication method the SDK knows about is accepted on freshne
     }
   });
 
+  it('declares exactly the two methods this app ships', () => {
+    expect([...ALLOWED_AMR_METHODS]).toEqual(['password', 'oauth']);
+  });
+
   it('accepts the newest entry when amr carries several methods', () => {
     const now = Math.floor(Date.now() / 1000);
     const payload = Buffer.from(
@@ -562,8 +576,11 @@ describe('every authentication method the SDK knows about is accepted on freshne
         sub: 'u',
         aal: 'aal2',
         amr: [
+          // An old password, then an OAuth hop minutes ago: the newest
+          // ALLOWED entry decides. (mfa/totp is not an allowed *sign-in*
+          // method — it is a factor step, covered by the refusal tests.)
           { method: 'password', timestamp: now - 3 * 60 * 60 },
-          { method: 'mfa/totp', timestamp: now - 30 },
+          { method: 'oauth', timestamp: now - 30 },
         ],
       })
     ).toString('base64url');
