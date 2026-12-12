@@ -48,7 +48,14 @@ function createHarness(overrides: Record<string, unknown> = {}) {
 function request(action: string, fields: Record<string, unknown> = {}) {
   return new NextRequest('https://celasay.example/api/auth/mfa', {
     method: 'POST',
-    headers: { cookie: COOKIE, 'content-type': 'application/json', 'x-forwarded-for': '192.0.2.41' },
+    headers: {
+      cookie: COOKIE,
+      'content-type': 'application/json',
+      'x-forwarded-for': '192.0.2.41',
+      // The route now enforces same-origin on mutations, like every other
+      // mutating route in this app. A browser sends this header on its own.
+      origin: 'https://celasay.example',
+    },
     body: JSON.stringify({ action, ...fields }),
   });
 }

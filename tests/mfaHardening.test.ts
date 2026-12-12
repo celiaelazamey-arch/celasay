@@ -267,3 +267,76 @@ describe('same-origin guard on the MFA route', () => {
     expect(res!.status).toBe(200);
   });
 });
+
+// ---------------------------------------------------------------------------
+// 6. الإقراء: هل تكفي جلسة AAL1 لتسجيل عامل يملكه المهاجم؟
+//    هذا هو السؤال الذي طرحه المراجع. الجواب موثَّق كاختبار لا كرأي.
+// ---------------------------------------------------------------------------
+describe('enrolment surface: what an AAL1 cookie session can do', () => {
+  it('lets a hijacked AAL1 session start enrolment of a new factor', async () => {
+    const enroll = vi.fn(async () => ({
+      data: { id: 'attacker-factor-1', type: 'totp', totp: { qr_code: 'data:image/svg+xml;utf8,<svg/>', secret: 'SECRET', uri: 'otpauth://x' } },
+      error: null,
+    }));
+    mockRouteClient({
+      getUser: vi.fn(async () => ({ data: { user: { id: 'u-123', email: 'o@e.com', factors: [] } }, error: null })),
+      mfa: {
+        listFactors: vi.fn(async () => ({ data: { all: [], totp: [] }, error: null })),
+        enroll,
+        challengeAndVerify: vi.fn(),
+        unenroll: vi.fn(),
+      },
+    });
+    const res = await mfaPost(
+      new NextRequest('https://celasay.vercel.app/api/auth/mfa', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-forwarded-for': nextIp(), cookie: AUTH_COOKIE, origin: 'https://celasay.vercel.app' },
+        body: JSON.stringify({ action: 'enroll' }),
+      })
+    );
+    expect(enroll).toHaveBeenCalledOnce();
+    expect(res!.status).toBe(200);
+    const body = (await res!.json()) as { secret?: string };
+    // The new factor's secret is returned to whoever holds the AAL1 session.
+    expect(typeof body.secret).toBe('string');
+  });
+
+  it('refuses to enrol a second factor when one is already verified', async () => {
+    mockRouteClient({
+      getUser: vi.fn(async () => ({ data: { user: { id: 'u-123', email: 'o@e.com', factors: [VERIFIED_FACTOR] } }, error: null })),
+      mfa: {
+        listFactors: vi.fn(async () => ({ data: { all: [VERIFIED_FACTOR], totp: [VERIFIED_FACTOR] }, error: null })),
+        enroll: vi.fn(),
+      },
+    });
+    const res = await mfaPost(
+      new NextRequest('https://celasay.vercel.app/api/auth/mfa', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-forwarded-for': nextIp(), cookie: AUTH_COOKIE, origin: 'https://celasay.vercel.app' },
+        body: JSON.stringify({ action: 'enroll' }),
+      })
+    );
+    expect(res!.status).toBe(409);
+  });
+
+  it('requires the current TOTP code to disable, not merely the session', async () => {
+    const unenroll = vi.fn();
+    mockRouteClient({
+      getUser: vi.fn(async () => ({ data: { user: { id: 'u-123', email: 'o@e.com', factors: [VERIFIED_FACTOR] } }, error: null })),
+      mfa: {
+        listFactors: vi.fn(async () => ({ data: { all: [VERIFIED_FACTOR], totp: [VERIFIED_FACTOR] }, error: null })),
+        challengeAndVerify: vi.fn(async () => ({ data: null, error: { message: 'bad code' } })),
+        unenroll,
+      },
+    });
+    const res = await mfaPost(
+      new NextRequest('https://celasay.vercel.app/api/auth/mfa', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-forwarded-for': nextIp(), cookie: AUTH_COOKIE, origin: 'https://celasay.vercel.app' },
+        body: JSON.stringify({ action: 'disable', factorId: VERIFIED_FACTOR.id, code: '000000' }),
+      })
+    );
+    expect(res!.status).toBe(401);
+    expect(unenroll).not.toHaveBeenCalled();
+  });
+});

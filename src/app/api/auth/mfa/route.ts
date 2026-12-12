@@ -3,6 +3,7 @@ import { requireUser } from '@/lib/requireAuth';
 import { createSupabaseRouteClient, hasSupabaseAuthCookie } from '@/lib/supabaseServerAuth';
 import { clientKey, enforceRateLimit } from '@/lib/rateLimit';
 import { checkCookieSameOrigin } from '@/lib/csrfGuard';
+import { mfaFlagState } from '@/lib/mfaFlag';
 import { isRecoveryCode, isTotpCode } from '@/lib/mfaPolicy';
 
 const NO_STORE = { 'Cache-Control': 'private, no-store' };
@@ -116,6 +117,14 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(
       { ok: false, error: `csrf-${csrf.reason}` },
       { status: 403, headers: NO_STORE }
+    );
+  }
+
+  const flag = await mfaFlagState();
+  if (!flag.enabled) {
+    return NextResponse.json(
+      { ok: false, error: 'mfa-disabled', source: flag.source },
+      { status: 503, headers: NO_STORE }
     );
   }
 

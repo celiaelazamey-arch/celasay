@@ -7,6 +7,7 @@ import {
 } from '@/lib/supabaseServerAuth';
 import { clientKey, enforceRateLimit } from '@/lib/rateLimit';
 import { aalFromAccessToken, requiresAal2, shouldEnforceAal2 } from '@/lib/mfaPolicy';
+import { isMfaEnabled } from '@/lib/mfaFlag';
 
 /**
  * Sign-in is mandatory: every API route calls this first.
@@ -73,6 +74,7 @@ export async function requireUser(
       if (
         enforceAal2 &&
         shouldEnforceAal2(result.user.id, req.nextUrl.pathname) &&
+        (await isMfaEnabled()) &&
         requiresAal2(result.aal, result.hasVerifiedFactor)
       ) {
         return { ok: false, response: NextResponse.json({ ok: false, error: 'mfa-required' }, { status: 403, headers: { 'Cache-Control': 'private, no-store' } }) };
@@ -146,7 +148,7 @@ export async function requireUser(
         response: NextResponse.json({ ok: false, error: 'unauthorized' }, { status: 401 }),
       };
     }
-    if (enforceAal2 && shouldEnforceAal2(data.user.id, req.nextUrl.pathname)) {
+    if (enforceAal2 && shouldEnforceAal2(data.user.id, req.nextUrl.pathname) && (await isMfaEnabled())) {
       const hasVerifiedFactor = Array.isArray(data.user.factors) && data.user.factors.some((factor) => factor.status === 'verified');
       const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
       const accessToken = sessionData.session?.access_token;
