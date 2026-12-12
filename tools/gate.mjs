@@ -2,11 +2,14 @@
 /**
  * `npm run gate` — the CI steps, in CI's order, on your machine.
  *
- * `npm run gate -- --fast` runs the cheap three (lint, typecheck, artefact
- * drift). That is what the pre-push hook calls: the full list takes ~248s on
- * this repo, which is long enough that people disable the hook with
- * `--no-verify` and then nothing is guarded at all. 23s is short enough to
- * leave on. The full gate stays the pre-merge run, and CI stays the authority.
+ * `npm run gate -- --fast` runs the cheap four: lint, typecheck, artefact
+ * drift, and the README guard (~1.3s on its own). That is what the pre-push
+ * hook calls: the full list takes ~250s on this repo, long enough that people
+ * disable the hook with `--no-verify` and then nothing is guarded at all.
+ * The guard earns its place — the README count went stale three times this
+ * session, and every time the surface was a 73-case test file the fast gate
+ * would otherwise never have run. The full gate stays the pre-merge run, and
+ * CI stays the authority.
  *
  * The point is not to run *some* checks. It is that a green `gate` means the
  * branch will pass CI, and a red one means it will fail — same steps, same
@@ -51,12 +54,24 @@ const STEPS = [
   { name: 'Golden public suite (fails on regression)', cmd: 'node tools/golden/run-public.mjs --write' },
   { name: 'Golden public report is current (no stale pass)', cmd: 'git diff --exit-code docs/evidence/golden-public-report.json' },
   { name: 'Production build (Next 16 Turbopack)', cmd: 'npm run build' },
+  // The README's numbers are generated now, but the guard is what proves the
+  // generator and the tree agree. It is also the only step here that runs
+  // Vitest, so it lives last: cheap, and it fails on the surface people edit.
+  {
+    name: 'README guard (the numbers must agree with the tree)',
+    cmd: 'npx vitest run tests/repoConsistency.test.ts',
+  },
 ];
+
+// The fast list names steps that also exist in the full list, so a drift in
+// either is caught by tests/gateCoverage.test.ts. The README guard runs the
+// one test file that asserts the README's numbers match the tree.
 
 const FAST_STEPS = [
   'Lint (ESLint 10 flat config)',
   'Typecheck',
   'Generated artefacts are current (same check as the local hook)',
+  'README guard (the numbers must agree with the tree)',
 ];
 
 const only = process.argv.indexOf('--only');
@@ -101,7 +116,7 @@ for (const [index, step] of steps.entries()) {
 const total = ((Date.now() - started) / 1000).toFixed(1);
 console.log(`\n${'─'.repeat(72)}\ngate: ${steps.length}/${steps.length} steps passed in ${total}s`);
 if (fast) {
-  console.log('gate: --fast is lint, typecheck and artefact drift only. Run the full gate before merging.');
+  console.log('gate: --fast is lint, typecheck, artefact drift and the README guard only. Run the full gate before merging.');
 } else if (!filter) {
   console.log('gate: this is the CI list minus install, Playwright and the PR-base benchmark.');
 }

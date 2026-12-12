@@ -27,7 +27,8 @@ function ciStepNames(): string[] {
 }
 
 function gateStepNames(): string[] {
-  return [...gate.matchAll(/name: '([^']+)', cmd:/g)].map((m) => m[1]);
+  // Step objects may be one line or several, so match the name, then the cmd.
+  return [...gate.matchAll(/name: '([^']+)',[\s\S]{0,40}?cmd:/g)].map((m) => m[1]);
 }
 
 const LOCAL_IMPOSSIBLE: Record<string, string> = {
@@ -40,10 +41,10 @@ const LOCAL_IMPOSSIBLE: Record<string, string> = {
 };
 
 describe('npm run gate -- --fast is the cheap subset the hook runs', () => {
-  it('names three steps that all exist in the full list', () => {
+  it('names four steps that all exist in the full list', () => {
     const fastBlock = gate.slice(gate.indexOf('const FAST_STEPS'), gate.indexOf(']', gate.indexOf('const FAST_STEPS')));
     const fast = [...fastBlock.matchAll(/'([^']+)'/g)].map((m) => m[1]);
-    expect(fast).toHaveLength(3);
+    expect(fast).toHaveLength(4);
     const full = new Set(gateStepNames());
     for (const name of fast) expect(full.has(name), `--fast names a step not in STEPS: ${name}`).toBe(true);
   });
@@ -73,14 +74,22 @@ describe('npm run gate covers the CI verify job', () => {
 
   it('invents no gate step that CI does not run', () => {
     const ciNames = new Set(ciStepNames());
-    const extra = gateStepNames().filter((name) => !ciNames.has(name));
+    // LOCAL_ONLY runs earlier in CI inside another step, so it needs a local
+    // name of its own. `npm test` in CI covers repoConsistency; the fast gate
+    // runs only that file, so it gets a step with its own name.
+    const LOCAL_ONLY = new Set(['README guard (the numbers must agree with the tree)']);
+    const extra = gateStepNames().filter((name) => !ciNames.has(name) && !LOCAL_ONLY.has(name));
     expect(extra, `gate steps absent from CI: ${extra.join(' | ')}`).toEqual([]);
   });
 
   it('runs them in the same order', () => {
     const ciOrder = ciStepNames().filter((n) => !(n in LOCAL_IMPOSSIBLE));
-    // The upload step is skipped above, so compare the surviving sequence.
-    expect(gateStepNames()).toEqual(ciOrder);
+    // Local-only steps appended after the CI sequence are expected; anything
+    // interleaved would mean the local run reorders CI.
+    const gateOrder = gateStepNames().filter(
+      (n) => n !== 'README guard (the numbers must agree with the tree)'
+    );
+    expect(gateOrder).toEqual(ciOrder);
   });
 
   it('every gate command is a script or a tool that exists', () => {
