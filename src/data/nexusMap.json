@@ -6,7 +6,7 @@
     "repo": "celiaelazamey-arch/celasay",
     "productionUrl": "https://celasay.pro",
     "healthPath": "/api/health",
-    "repoFiles": 600,
+    "repoFiles": 602,
     "driveFiles": 81,
     "drivePresent": 79,
     "drivePending": 2,
@@ -18,7 +18,7 @@
     "vercelScope": "الالتزام المنشور يُستنسخ في commitSha داخل /api/health"
   },
   "counts": {
-    "github": 600,
+    "github": 602,
     "drive": 81,
     "vercel": 1
   },
@@ -3062,6 +3062,12 @@
       ]
     },
     {
+      "path": "tests/productionPass.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "tests/propertyFuzz.test.ts",
       "surfaces": [
         "github"
@@ -3747,6 +3753,12 @@
     },
     {
       "path": "tools/precommit.mjs",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/productionPass.mjs",
       "surfaces": [
         "github"
       ]

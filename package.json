@@ -24,6 +24,7 @@
     "changelog:check": "node tools/changelogCheck.mjs",
     "eval:competitive": "node tools/competitiveEval.mjs",
     "eval:competitive:write": "node tools/competitiveEval.mjs --write",
+    "gate:production": "node tools/productionPass.mjs",
     "verify:owner-settings": "node tools/ownerSettingsCheck.mjs",
     "verify:python": "python3 tools/verify_real.py --static-only --no-write",
     "deploy:plan": "python3 tools/vercel_deploy_agent.py plan --allow-dirty",

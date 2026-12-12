@@ -34,10 +34,10 @@ Stack: **Next.js 16.5 (Turbopack) · React 19.3 · TypeScript 6.0 (strict) · Ta
 
 | | Signal | Measured | Evidence |
 |---|---|---|---|
-| ✅ | اختبارات معلنة (ثابتة بلا حلقات) | 1786 / 250 | `163 ملفات في tests/` |
+| ✅ | اختبارات معلنة (ثابتة بلا حلقات) | 1792 / 250 | `164 ملفات في tests/` |
 | ✅ | مسارات API محمية بـ requireUser | 100% | `34/34 مسار (+6 سطح مصادقة مستثنى صراحةً)` |
 | ✅ | بوابات CI مفعّلة | 12 / 12 | `.github/workflows/ci.yml` |
-| ✅ | actions مثبّتة بـ SHA | 100% | `18/18 مرجع في 7 ملف` |
+| ✅ | actions مثبّتة بـ SHA | 100% | `19/19 مرجع في 7 ملف` |
 | ✅ | موصّلات بعقد status موحّد | 5 / 5 | `src/app/api/connectors/*/status/route.ts` |
 | ✅ | حدود موثقة صراحة | 3 / 1 | `docs/real-verification-2026-12-05.md §9` |
 | ✅ | مستندات + SECURITY + CONTRIBUTING | 85 / 10 | `docs/*.md + SECURITY.md + CONTRIBUTING.md` |
