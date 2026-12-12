@@ -39,6 +39,23 @@ const LOCAL_IMPOSSIBLE: Record<string, string> = {
   'Upload local benchmark results (including failures)': 'artifact upload, CI-only',
 };
 
+describe('npm run gate -- --fast is the cheap subset the hook runs', () => {
+  it('names three steps that all exist in the full list', () => {
+    const fastBlock = gate.slice(gate.indexOf('const FAST_STEPS'), gate.indexOf(']', gate.indexOf('const FAST_STEPS')));
+    const fast = [...fastBlock.matchAll(/'([^']+)'/g)].map((m) => m[1]);
+    expect(fast).toHaveLength(3);
+    const full = new Set(gateStepNames());
+    for (const name of fast) expect(full.has(name), `--fast names a step not in STEPS: ${name}`).toBe(true);
+  });
+
+  it('is what the pre-push hook calls, and the hook is not the full gate', () => {
+    const hooks = readFileSync('tools/installHooks.mjs', 'utf8');
+    expect(hooks).toContain('gate -- --fast');
+    // A full gate in pre-push measured ~248s; a hook that slow gets bypassed.
+    expect(hooks).not.toMatch(/npm run --silent gate \|\|/);
+  });
+});
+
 describe('npm run gate covers the CI verify job', () => {
   it('parses both sides without silently returning nothing', () => {
     // A regex that stops matching must fail loudly, not compare two empty lists.

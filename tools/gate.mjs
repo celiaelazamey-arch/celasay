@@ -2,6 +2,12 @@
 /**
  * `npm run gate` — the CI steps, in CI's order, on your machine.
  *
+ * `npm run gate -- --fast` runs the cheap three (lint, typecheck, artefact
+ * drift). That is what the pre-push hook calls: the full list takes ~248s on
+ * this repo, which is long enough that people disable the hook with
+ * `--no-verify` and then nothing is guarded at all. 23s is short enough to
+ * leave on. The full gate stays the pre-merge run, and CI stays the authority.
+ *
  * The point is not to run *some* checks. It is that a green `gate` means the
  * branch will pass CI, and a red one means it will fail — same steps, same
  * order, same commands, stopping at the first failure and naming it.
@@ -47,9 +53,25 @@ const STEPS = [
   { name: 'Production build (Next 16 Turbopack)', cmd: 'npm run build' },
 ];
 
+const FAST_STEPS = [
+  'Lint (ESLint 10 flat config)',
+  'Typecheck',
+  'Generated artefacts are current (same check as the local hook)',
+];
+
 const only = process.argv.indexOf('--only');
 const filter = only !== -1 ? process.argv[only + 1] : null;
-const steps = filter ? STEPS.filter((s) => s.name.toLowerCase().includes(filter.toLowerCase())) : STEPS;
+const fast = process.argv.includes('--fast');
+const steps = filter
+  ? STEPS.filter((s) => s.name.toLowerCase().includes(filter.toLowerCase()))
+  : fast
+    ? STEPS.filter((s) => FAST_STEPS.includes(s.name))
+    : STEPS;
+
+if (fast && steps.length !== FAST_STEPS.length) {
+  console.error('gate: a fast step is missing from STEPS — the two lists have drifted');
+  process.exit(2);
+}
 
 if (steps.length === 0) {
   console.error(`gate: no step matches "${filter}"`);
@@ -78,7 +100,9 @@ for (const [index, step] of steps.entries()) {
 
 const total = ((Date.now() - started) / 1000).toFixed(1);
 console.log(`\n${'─'.repeat(72)}\ngate: ${steps.length}/${steps.length} steps passed in ${total}s`);
-if (!filter) {
+if (fast) {
+  console.log('gate: --fast is lint, typecheck and artefact drift only. Run the full gate before merging.');
+} else if (!filter) {
   console.log('gate: this is the CI list minus install, Playwright and the PR-base benchmark.');
 }
 process.exit(0);
