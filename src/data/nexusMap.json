@@ -6,10 +6,10 @@
     "repo": "celiaelazamey-arch/celasay",
     "productionUrl": "https://celasay.pro",
     "healthPath": "/api/health",
-    "repoFiles": 610,
-    "driveFiles": 84,
+    "repoFiles": 611,
+    "driveFiles": 85,
     "drivePresent": 79,
-    "drivePending": 5,
+    "drivePending": 6,
     "driveManifestAt": "2026-12-12"
   },
   "rule": {
@@ -18,8 +18,8 @@
     "vercelScope": "الالتزام المنشور يُستنسخ في commitSha داخل /api/health"
   },
   "counts": {
-    "github": 610,
-    "drive": 84,
+    "github": 611,
+    "drive": 85,
     "vercel": 1
   },
   "entries": [
@@ -480,12 +480,22 @@
       "driveState": "present"
     },
     {
+      "path": "docs/GAWDAT-CONTRACTS-AR.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "82 · GAWDAT-CONTRACTS-AR.md",
+      "driveFolder": "celasay",
+      "driveState": "pending"
+    },
+    {
       "path": "docs/GAWDAT-MAP-AR.md",
       "surfaces": [
         "github",
         "drive"
       ],
-      "driveName": "82 · GAWDAT-MAP-AR.md",
+      "driveName": "83 · GAWDAT-MAP-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -585,7 +595,7 @@
         "github",
         "drive"
       ],
-      "driveName": "83 · MERGE-PROTOCOL-AR.md",
+      "driveName": "84 · MERGE-PROTOCOL-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -745,7 +755,7 @@
         "github",
         "drive"
       ],
-      "driveName": "84 · QURAN-UNIT-EVALUATION-AR.md",
+      "driveName": "85 · QURAN-UNIT-EVALUATION-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
