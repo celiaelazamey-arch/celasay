@@ -147,15 +147,24 @@ export async function requireUser(
       };
     }
     if (enforceAal2 && shouldEnforceAal2(data.user.id, req.nextUrl.pathname)) {
+      const hasVerifiedFactor = Array.isArray(data.user.factors) && data.user.factors.some((factor) => factor.status === 'verified');
       const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
-      if (sessionError) {
+      const accessToken = sessionData.session?.access_token;
+      if (sessionError || !accessToken) {
+        // An unreadable session is not the same fact as an AAL1 session, and the
+        // difference matters: 'mfa-required' tells the client to verify a code it
+        // may already have verified, which is a dead end. When the user carries a
+        // verified factor, say the truth — the session could not be read — and log
+        // the reason so the failure is diagnosable instead of looking like a lockout.
+        if (hasVerifiedFactor) {
+          console.error('[auth] mfa gate could not read the session:', sessionError?.message ?? 'no access token in session');
+        }
         return {
           ok: false,
           response: applyCookies(NextResponse.json({ ok: false, error: 'auth-unavailable' }, { status: 503, headers: { 'Cache-Control': 'private, no-store' } })),
         };
       }
-      const hasVerifiedFactor = Array.isArray(data.user.factors) && data.user.factors.some((factor) => factor.status === 'verified');
-      const currentLevel = aalFromAccessToken(sessionData.session?.access_token);
+      const currentLevel = aalFromAccessToken(accessToken);
       if (requiresAal2(currentLevel, hasVerifiedFactor)) {
         return {
           ok: false,

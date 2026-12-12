@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireUser } from '@/lib/requireAuth';
 import { createSupabaseRouteClient, hasSupabaseAuthCookie } from '@/lib/supabaseServerAuth';
 import { clientKey, enforceRateLimit } from '@/lib/rateLimit';
+import { checkCookieSameOrigin } from '@/lib/csrfGuard';
 import { isRecoveryCode, isTotpCode } from '@/lib/mfaPolicy';
 
 const NO_STORE = { 'Cache-Control': 'private, no-store' };
@@ -107,6 +108,17 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  // Same guard as every other mutating route in this app: enroll/verify/disable
+  // change an account's second factor, and the session that authorises them is
+  // a cookie the browser attaches on its own.
+  const csrf = checkCookieSameOrigin(req);
+  if (!csrf.ok) {
+    return NextResponse.json(
+      { ok: false, error: `csrf-${csrf.reason}` },
+      { status: 403, headers: NO_STORE }
+    );
+  }
+
   let body: { action?: unknown; factorId?: unknown; code?: unknown };
   try {
     const parsed: unknown = await req.json();
