@@ -42,7 +42,7 @@
  * This file is the single copy of the generator list; a test parses ci.yml and
  * fails if the gates drift from it.
  */
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';

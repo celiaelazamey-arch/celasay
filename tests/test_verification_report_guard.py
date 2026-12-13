@@ -84,9 +84,9 @@ class NumbersMatchTheTreeTests(unittest.TestCase):
             json.loads(vr.EVIDENCE_PATH.read_text(encoding="utf-8"))
         )
         total = audit["api_routes"]["total_routes"]
-        self.assertEqual(total, 40, "العدد تغيّر — حدّث التقرير أو أثبت السبب")
-        self.assertIn("**40**", self.doc)
-        self.assertIn("40 مسارًا", self.doc)
+        self.assertEqual(total, 41, "العدد تغيّر — حدّث التقرير أو أثبت السبب")
+        self.assertIn("**41**", self.doc)
+        self.assertIn("41 مسارًا", self.doc)
         # والادعاء G2 نفسه يجب أن يحمل الرقم المقيس بعد الإصلاح.
         claims = vr.build_claims(
             {}, {"reachable": False, "health": {}}, {"vitest": {"ok": True, "tests_passed": 1}},

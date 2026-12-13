@@ -7,6 +7,8 @@ import {
   hasSupabaseAuthCookie,
 } from '@/lib/supabaseServerAuth';
 import { clientKey, enforceRateLimit } from '@/lib/rateLimit';
+import { aalFromAccessToken, requiresAal2, shouldEnforceAal2 } from '@/lib/mfaPolicy';
+import { isMfaEnabled } from '@/lib/mfaFlag';
 
 /**
  * Sign-in is mandatory: every API route calls this first.
@@ -30,12 +32,15 @@ function isRetryableAuthError(err: unknown): boolean {
   return false;
 }
 
-export async function requireUser(req: NextRequest): Promise<RequireUserResult> {
+export async function requireUser(
+  req: NextRequest,
+  options: { enforceAal2?: boolean } = {}
+): Promise<RequireUserResult> {
   if (blockProjectTraffic()) {
     return { ok: false, response: NextResponse.json({ error: 'project-not-approved' },
       { status: 503, headers: { 'Cache-Control': 'private, no-store' } }) };
   }
-  const result = await verifyIdentity(req);
+  const result = await verifyIdentity(req, options);
   // A stale tab may now be sending another account's cookies. The expected
   // account can only reject a request, never establish its identity.
   const expected = req.headers.get('x-expected-user');
@@ -48,7 +53,11 @@ export async function requireUser(req: NextRequest): Promise<RequireUserResult> 
   return result;
 }
 
-async function verifyIdentity(req: NextRequest): Promise<RequireUserResult> {
+async function verifyIdentity(
+  req: NextRequest,
+  options: { enforceAal2?: boolean } = {}
+): Promise<RequireUserResult> {
+  const enforceAal2 = options.enforceAal2 !== false;
   const { url, anonKey } = getPublicSupabaseConfig();
   const hasAuthHeader = req.headers.has('authorization');
 
@@ -81,8 +90,21 @@ async function verifyIdentity(req: NextRequest): Promise<RequireUserResult> {
       };
     }
 
-    const result = await checkSupabaseAccessToken(req.headers.get('authorization'), url, apiKey);
-    if (result.status === 'ok') return { ok: true, user: result.user };
+    const authorization = req.headers.get('authorization');
+    const result = await checkSupabaseAccessToken(authorization, url, apiKey);
+    if (result.status === 'ok') {
+      // Cheap pure checks first: a user with no verified factor, or an exempt
+      // path, never causes a Redis read.
+      if (
+        enforceAal2 &&
+        shouldEnforceAal2(result.user.id, req.nextUrl.pathname) &&
+        requiresAal2(result.aal, result.hasVerifiedFactor) &&
+        (await isMfaEnabled())
+      ) {
+        return { ok: false, response: NextResponse.json({ ok: false, error: 'mfa-required' }, { status: 403, headers: { 'Cache-Control': 'private, no-store' } }) };
+      }
+      return { ok: true, user: result.user };
+    }
     if (result.status === 'unavailable') {
       return {
         ok: false,
@@ -149,6 +171,33 @@ async function verifyIdentity(req: NextRequest): Promise<RequireUserResult> {
         ok: false,
         response: NextResponse.json({ ok: false, error: 'unauthorized' }, { status: 401 }),
       };
+    }
+    const hasVerifiedFactor = Array.isArray(data.user.factors) && data.user.factors.some((factor) => factor.status === 'verified');
+    // Same ordering as the bearer path: no verified factor -> no switch read.
+    if (enforceAal2 && shouldEnforceAal2(data.user.id, req.nextUrl.pathname) && hasVerifiedFactor && (await isMfaEnabled())) {
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+      const accessToken = sessionData.session?.access_token;
+      if (sessionError || !accessToken) {
+        // An unreadable session is not the same fact as an AAL1 session, and the
+        // difference matters: 'mfa-required' tells the client to verify a code it
+        // may already have verified, which is a dead end. When the user carries a
+        // verified factor, say the truth — the session could not be read — and log
+        // the reason so the failure is diagnosable instead of looking like a lockout.
+        if (hasVerifiedFactor) {
+          console.error('[auth] mfa gate could not read the session:', sessionError?.message ?? 'no access token in session');
+        }
+        return {
+          ok: false,
+          response: applyCookies(NextResponse.json({ ok: false, error: 'auth-unavailable' }, { status: 503, headers: { 'Cache-Control': 'private, no-store' } })),
+        };
+      }
+      const currentLevel = aalFromAccessToken(accessToken);
+      if (requiresAal2(currentLevel, hasVerifiedFactor)) {
+        return {
+          ok: false,
+          response: applyCookies(NextResponse.json({ ok: false, error: 'mfa-required' }, { status: 403, headers: { 'Cache-Control': 'private, no-store' } })),
+        };
+      }
     }
     return {
       ok: true,
