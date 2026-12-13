@@ -1,3 +1,5 @@
+import { sunnahAnswer } from '@/lib/sunnah';
+import { checkTurn } from '@/lib/quranCharter';
 import { buildHeaders } from '@/app/api/supabase/route';
 import { resolveServiceEnv, type SupabaseServiceEnv } from '@/lib/supabaseServiceEnv';
 import type { AgentMode } from '@/types/arena';
@@ -290,7 +292,14 @@ export async function drainOfflineQueue(
   for (const job of jobs) {
     summary.ids.push(job.id);
     try {
-      const text = await options.run(job);
+      // Legacy jobs may predate the charter. Never auto-retry a human decision.
+      const stop = checkTurn(job.payload.prompt, job.payload.files);
+      if (stop) {
+        await markJobFailed(env, job.id, `charter-${stop.decision}:${stop.rule}`, job.attempts, 0);
+        summary.failed += 1;
+        continue;
+      }
+      const text = sunnahAnswer(job.payload.prompt, job.payload.lang) ?? await options.run(job);
       if (!text.trim()) throw new Error('empty-result');
       const ok = await markJobCompleted(env, job.id, text);
       if (ok) summary.completed += 1;

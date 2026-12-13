@@ -1,3 +1,4 @@
+import { checkTransfer } from '@/lib/quranCharter';
 import { NextRequest, NextResponse } from 'next/server';
 import { requireUser } from '@/lib/requireAuth';
 import { enforceRateLimit } from '@/lib/rateLimit';
@@ -318,6 +319,11 @@ export async function POST(req: NextRequest) {
     })
     .filter((f): f is NonNullable<typeof f> => f !== null)
     .slice(0, MAX_FILES_PER_SYNC);
+
+  if (checkTransfer(files)) {
+    // 403 triggers the legacy ownership-claim flow; this is a content rejection.
+    return applyCookies(NextResponse.json({ ok: false, error: 'charter-private-file' }, { status: 422 }));
+  }
 
   const messages = (Array.isArray(input.messages) ? (input.messages as IncomingMessage[]) : [])
     .filter(

@@ -1,3 +1,5 @@
+import { sunnahAnswer } from '@/lib/sunnah';
+import { checkTurn, charterNotice } from '@/lib/quranCharter';
 import { NextRequest, NextResponse } from 'next/server';
 import {
   runAgentLoop,
@@ -487,13 +489,32 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    // Enforce before council, cache lookup, streaming, queueing and local fallback.
+    const files = sanitizeFiles(body?.files);
+    const stop = checkTurn(rawPrompt, files);
+    if (stop) {
+      return withCookies(NextResponse.json(charterNotice(stop, lang), {
+        status: stop.decision === 'block' ? 403 : 422,
+      }));
+    }
+
+    const excerpt = sunnahAnswer(rawPrompt, lang);
+    if (excerpt !== null) {
+      const result = {
+        source: 'sunnah-register', content: excerpt, modelLabel: lang === 'ar' ? 'سجل السنة المحلي' : 'Local Sunnah register',
+        thinking: '', thinkingDurationMs: 0, toolCalls: [], updatedFiles: [],
+        suggestions: [], terminalOutput: [], traceId: crypto.randomUUID(),
+      };
+      return withCookies(NextResponse.json(result));
+    }
+
     // 3. PII guard: redact user data BEFORE any upstream LLM call. One vault
     //    per request keeps tokens consistent across prompt/history/files; it
     //    stays in this scope and is used only to rehydrate the reply — it is
     //    never sent to the provider.
     const piiVault = createPiiVault();
     const prompt = redactPii(rawPrompt, piiVault);
-    const currentFiles = sanitizeFiles(body?.files).map((f) => ({
+    const currentFiles = files.map((f) => ({
       ...f,
       content: redactPii(f.content, piiVault),
       originalContent: redactPii(f.originalContent, piiVault),

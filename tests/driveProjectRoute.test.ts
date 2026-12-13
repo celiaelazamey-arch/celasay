@@ -141,4 +141,13 @@ describe('POST sync-project — full project backup to Drive', () => {
     const sessionCall = calls.find((u) => u.includes('/rest/v1/agent_sessions'));
     expect(sessionCall).toContain(`user_id=eq.${TEST_USER.id}`);
   });
+
+  it.each(['sync', 'sync-project'])('blocks credential files before %s upload', async action => {
+    const files = [{ path: 'private/.env', content: 'fixture' }];
+    const { calls } = stubSupabase({files});
+    const response = await drivePost(post({ action, files, sessionId: 'sess-1' }));
+    expect(response.status).toBe(403);
+    expect(await response.json()).toMatchObject({error: 'charter-private-file'});
+    expect(calls.some(url => url.includes('googleapis.com'))).toBe(false);
+  });
 });

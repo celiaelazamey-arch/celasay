@@ -1,3 +1,7 @@
+import hikmah from '../../../docs/evidence/hikmah.json';
+import sunnah from '@/data/sunnah.json';
+import { reference, sourceUrl } from '@/lib/sunnah';
+import principles from '@/data/quranCharter.json';
 import React from 'react';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -89,6 +93,72 @@ const PILL_BAD =
   'text-[10px] px-2 py-0.5 rounded-full bg-brand-red-500/15 text-brand-red-500 font-semibold';
 const MUTED = 'text-[11px] text-zinc-500 dark:text-zinc-400';
 
+function HikmahPanel() {
+  const { summary, sections, priorities, items, suites, unlinked } = hikmah;
+  const labels: Record<string, string> = {
+    complete: 'مكتمل', partial: 'جزئي', missing: 'غير مثبت', excluded: 'مستبعد',
+  };
+  const tested = items.filter(item => item.suites.length > 0).length;
+  return (
+    <section id="hikmah" aria-labelledby="hikmah-title" className={CARD}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 id="hikmah-title" className="text-lg font-bold">الحكمة · قياس اكتمال الوكيل</h2>
+        <span className="text-xs text-zinc-500 dark:text-zinc-400">آخر تقرير محلي محفوظ</span>
+      </div>
+      <div className="rounded-xl bg-emerald-950 text-emerald-50 p-5">
+        <div className="flex flex-wrap items-baseline gap-3">
+          <bdi className="text-4xl font-bold tabular-nums">{summary.percent}%</bdi>
+          <span className="text-sm">{summary.points} نقطة من {summary.total} · تقدير هيكلي وليس جاهزية الإنتاج</span>
+        </div>
+        <div className="flex h-2 overflow-hidden rounded-full mt-4 bg-emerald-900" aria-hidden="true">
+          <span className="bg-emerald-300" style={{width: `${100 * summary.complete / summary.total}%`}} />
+          <span className="bg-amber-300" style={{width: `${50 * summary.partial / summary.total}%`}} />
+        </div>
+        <p className="mt-3 text-sm leading-7">
+          {summary.complete} مكتمل · {summary.partial} جزئي بنصف نقطة · {summary.missing} غير مثبت · {summary.excluded} خارج الحساب
+        </p>
+      </div>
+      <div className="grid grid-cols-3 gap-2">
+        {priorities.map(p => (
+          <div key={p.title} className="rounded-lg bg-zinc-100 dark:bg-white/5 text-center py-3">
+            <span className="text-xs">الأولوية <bdi>{p.title}</bdi></span>
+            <bdi className="block text-lg font-bold tabular-nums">{p.percent}%</bdi>
+          </div>
+        ))}
+      </div>
+      <p className="text-sm leading-7">
+        تستند القائمة إلى مراجعة الكود. يدعم الفحص {tested} بنود باختبارات مركزة عددها {Object.values(suites).reduce((a,b) => a+b, 0)}،
+        ولا يعني نجاحها اختبار كل مكوّن. افتح القسم لمراجعة الدليل.
+      </p>
+      {sections.map(section => (
+        <details key={section.title} className="border-t border-zinc-200 dark:border-zinc-800 py-2">
+          <summary className="cursor-pointer font-semibold text-sm">
+            <bdi className="float-left tabular-nums text-emerald-700 dark:text-emerald-300">{section.percent}%</bdi>
+            {section.title}
+          </summary>
+          <ul className="mt-2 space-y-3">
+            {items.filter(item => item.section === section.title).map(item => (
+              <li key={item.name} className="text-sm">
+                <span className="font-bold">{labels[item.status]} · </span>{item.name}
+                {item.suites.length > 0 && <span className={PILL_OK}>اختبار مركّز</span>}
+                {[...item.paths, ...item.suites].map(path => (
+                  <code className="block text-xs break-all text-zinc-500 dark:text-zinc-400" dir="ltr" key={path}>{path}</code>
+                ))}
+              </li>
+            ))}
+          </ul>
+        </details>
+      ))}
+      <details className="text-sm">
+        <summary className="cursor-pointer font-bold">مسارات الاستيراد · {hikmah.reachable} من {hikmah.modules} وحدة</summary>
+        <p className="my-2">لم يظهر اتصال الوحدات التالية بنقاط دخول التطبيق. قد تستخدمها الاختبارات أو الأدوات، فلا يعني ذلك أنها زائدة.</p>
+        {unlinked.map(path => <code key={path} dir="ltr" className="block break-all text-xs">{path}</code>)}
+      </details>
+      <code dir="ltr" className="block text-xs break-all">npm run hikmah:audit -- --check</code>
+    </section>
+  );
+}
+
 export default function SystemPage() {
   const cvab = readCvabReport();
   const verify = readVerificationReport();
@@ -119,6 +189,45 @@ export default function SystemPage() {
             بيد. إن غاب الملف ظهر تحذير بدل رقم.
           </p>
         </header>
+
+        <HikmahPanel />
+
+        <section id="charter" className={CARD}>
+          <h2 className="font-bold text-lg">ميثاق النظام المستلهم من القرآن الكريم والسنة النبوية</h2>
+          <p className="text-sm leading-7 mt-2">
+            هذه تطبيقات برمجية اجتهادية لمبادئ عامة، وليست نصوص آيات أو فتاوى.
+            يوقف النظام طلبات محددة، ويطلب مراجعة بشرية عند التباس الإذن أو طلب فتوى شخصية.
+            المراجعة لا ترسل الطلب إلى أحد. ولا يضمن الفحص اللغوي اكتشاف كل مخالفة.
+          </p>
+          <dl className="grid gap-3 sm:grid-cols-2 mt-4">
+            {Object.entries(principles).map(([id, p]) => (
+              <div key={id} className="rounded-xl border border-emerald-600/20 p-4">
+                <dt className="font-bold flex flex-wrap justify-between gap-2">
+                  {p.title}
+                  <span className="text-sm text-emerald-700 dark:text-emerald-300">{p.source} · <bdi dir="ltr">{p.verse}</bdi></span>
+                </dt>
+                <dd className="mt-2 text-sm leading-6">{p.rule}</dd>
+              </div>
+            ))}
+          </dl>
+          <div id="sunnah" className="mt-6 border-t border-emerald-600/20 pt-5">
+            <h3 className="font-bold">من سنّة النبي ﷺ · مختارات من الصحيحين</h3>
+            <p className="mt-2 text-sm leading-7">
+              من مراجع الاقتداء بالنبي ﷺ: النساء 80 والأحزاب 21. افتح عنوانًا لقراءة المقتطف ومصدره. التطبيق البرمجي اجتهاد بشري وليس من كلام النبي ﷺ.
+              لطلب مقتطف في المحادثة اكتب مثلًا «صحيح مسلم 2594». قد يختلف الترقيم بين الطبعات.
+            </p>
+            {sunnah.map(h => (
+              <details key={`${h.book}-${h.number}`} className="border-b border-emerald-600/15 py-3">
+                <summary className="cursor-pointer text-sm font-bold">{h.topic} · {reference(h)}</summary>
+                <blockquote className="my-3 text-lg leading-9">«{h.excerpt}»</blockquote>
+                <p className="text-sm leading-7">تطبيق برمجي: {h.application}</p>
+                <a href={sourceUrl(h)} target="_blank" rel="noreferrer" className="text-sm underline">
+                  مراجعة الرواية في النسخة الرقمية
+                </a>
+              </details>
+            ))}
+          </div>
+        </section>
 
         <section className={CARD}>
           <div className="flex items-center gap-2 flex-wrap">

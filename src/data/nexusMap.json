@@ -6,10 +6,10 @@
     "repo": "celiaelazamey-arch/celasay",
     "productionUrl": "https://celasay.pro",
     "healthPath": "/api/health",
-    "repoFiles": 610,
-    "driveFiles": 84,
+    "repoFiles": 626,
+    "driveFiles": 86,
     "drivePresent": 79,
-    "drivePending": 5,
+    "drivePending": 7,
     "driveManifestAt": "2026-12-12"
   },
   "rule": {
@@ -18,8 +18,8 @@
     "vercelScope": "الالتزام المنشور يُستنسخ في commitSha داخل /api/health"
   },
   "counts": {
-    "github": 610,
-    "drive": 84,
+    "github": 626,
+    "drive": 86,
     "vercel": 1
   },
   "entries": [
@@ -169,6 +169,12 @@
     },
     {
       "path": "CONTRIBUTING.md",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "Celasay-Audit-AR.html",
       "surfaces": [
         "github"
       ]
@@ -510,6 +516,16 @@
       "driveState": "present"
     },
     {
+      "path": "docs/HIKMAH-AR.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "83 · HIKMAH-AR.md",
+      "driveFolder": "celasay",
+      "driveState": "pending"
+    },
+    {
       "path": "docs/INVESTOR-ONE-PAGER-2027.md",
       "surfaces": [
         "github",
@@ -585,7 +601,7 @@
         "github",
         "drive"
       ],
-      "driveName": "83 · MERGE-PROTOCOL-AR.md",
+      "driveName": "84 · MERGE-PROTOCOL-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -740,12 +756,22 @@
       "driveState": "present"
     },
     {
+      "path": "docs/QURAN-CHARTER-AR.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "85 · QURAN-CHARTER-AR.md",
+      "driveFolder": "celasay",
+      "driveState": "pending"
+    },
+    {
       "path": "docs/QURAN-UNIT-EVALUATION-AR.md",
       "surfaces": [
         "github",
         "drive"
       ],
-      "driveName": "84 · QURAN-UNIT-EVALUATION-AR.md",
+      "driveName": "86 · QURAN-UNIT-EVALUATION-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -973,6 +999,12 @@
     },
     {
       "path": "docs/evidence/golden-public-report.json",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "docs/evidence/hikmah.json",
       "surfaces": [
         "github"
       ]
@@ -1628,6 +1660,18 @@
       ]
     },
     {
+      "path": "src/data/quranCharter.json",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/data/sunnah.json",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "src/lib/adaptiveRouter.ts",
       "surfaces": [
         "github"
@@ -1916,6 +1960,12 @@
       ]
     },
     {
+      "path": "src/lib/hikmah/intent.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "src/lib/intentContract.ts",
       "surfaces": [
         "github"
@@ -2054,6 +2104,12 @@
       ]
     },
     {
+      "path": "src/lib/quranCharter.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "src/lib/rateLimit.ts",
       "surfaces": [
         "github"
@@ -2121,6 +2177,12 @@
     },
     {
       "path": "src/lib/subsystemStatus.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/sunnah.ts",
       "surfaces": [
         "github"
       ]
@@ -2858,6 +2920,12 @@
       ]
     },
     {
+      "path": "tests/hikmahIntent.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "tests/ingestPreflight.test.ts",
       "surfaces": [
         "github"
@@ -3182,6 +3250,12 @@
       ]
     },
     {
+      "path": "tests/quranCharter.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "tests/rateLimit.test.ts",
       "surfaces": [
         "github"
@@ -3440,6 +3514,12 @@
       ]
     },
     {
+      "path": "tests/test_hikmah.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "tests/test_l3_fixtures.py",
       "surfaces": [
         "github"
@@ -3471,6 +3551,12 @@
     },
     {
       "path": "tests/test_quantum_lattice_lab.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/test_quran_charter.py",
       "surfaces": [
         "github"
       ]
@@ -3740,6 +3826,18 @@
       ]
     },
     {
+      "path": "tools/hikmah/audit.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/hikmah/graph.mjs",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "tools/ingestPreflight.mjs",
       "surfaces": [
         "github"
@@ -3999,6 +4097,12 @@
     },
     {
       "path": "tools/verify_real.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/verify_sunnah.py",
       "surfaces": [
         "github"
       ]

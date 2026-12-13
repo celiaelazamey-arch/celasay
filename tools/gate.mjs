@@ -33,6 +33,7 @@ const STEPS = [
   { name: 'Typecheck', cmd: 'npx tsc --noEmit' },
   { name: 'Unit + PGlite atomic RPC tests', cmd: 'npm test' },
   { name: 'Coverage thresholds (no silent regression)', cmd: 'npm run test:coverage' },
+  { name: 'Hikmah evidence and integration graph', cmd: 'npm run hikmah:audit -- --check' },
   { name: 'Readiness block is reproducible (no drift)', cmd: 'npm run readiness:check' },
   { name: 'README capability table matches the tree (no stale claims)', cmd: 'npm run capabilities:check' },
   { name: 'Changelog is structurally valid and tracks merged PRs', cmd: 'npm run changelog:check' },

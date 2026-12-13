@@ -83,6 +83,9 @@ jobs:
       - name: Coverage thresholds (no silent regression)
         run: npm run test:coverage
 
+      - name: Hikmah evidence and integration graph
+        run: npm run hikmah:audit -- --check
+
       - name: Readiness block is reproducible (no drift)
         run: |
           node tools/readinessScore.mjs --write README.md

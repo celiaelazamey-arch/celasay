@@ -1,0 +1,809 @@
+{
+  "summary": {
+    "complete": 22,
+    "partial": 25,
+    "missing": 10,
+    "excluded": 1,
+    "total": 57,
+    "points": 34.5,
+    "percent": 60.5
+  },
+  "sections": [
+    {
+      "title": "1. النواة",
+      "complete": 4,
+      "partial": 2,
+      "missing": 1,
+      "excluded": 0,
+      "total": 7,
+      "points": 5.0,
+      "percent": 71.4
+    },
+    {
+      "title": "2. التنفيذ والأدوات",
+      "complete": 2,
+      "partial": 3,
+      "missing": 3,
+      "excluded": 1,
+      "total": 8,
+      "points": 3.5,
+      "percent": 43.8
+    },
+    {
+      "title": "3. الذاكرة والسياق",
+      "complete": 4,
+      "partial": 3,
+      "missing": 1,
+      "excluded": 0,
+      "total": 8,
+      "points": 5.5,
+      "percent": 68.8
+    },
+    {
+      "title": "4. الوكلاء والتنسيق",
+      "complete": 3,
+      "partial": 2,
+      "missing": 1,
+      "excluded": 0,
+      "total": 6,
+      "points": 4.0,
+      "percent": 66.7
+    },
+    {
+      "title": "5. الأمان والحوكمة",
+      "complete": 5,
+      "partial": 5,
+      "missing": 0,
+      "excluded": 0,
+      "total": 10,
+      "points": 7.5,
+      "percent": 75.0
+    },
+    {
+      "title": "6. التقييم والمراقبة",
+      "complete": 4,
+      "partial": 4,
+      "missing": 1,
+      "excluded": 0,
+      "total": 9,
+      "points": 6.0,
+      "percent": 66.7
+    },
+    {
+      "title": "7. التكلفة والنماذج",
+      "complete": 0,
+      "partial": 3,
+      "missing": 1,
+      "excluded": 0,
+      "total": 4,
+      "points": 1.5,
+      "percent": 37.5
+    },
+    {
+      "title": "8. التحسين الذاتي",
+      "complete": 0,
+      "partial": 1,
+      "missing": 2,
+      "excluded": 0,
+      "total": 3,
+      "points": 0.5,
+      "percent": 16.7
+    },
+    {
+      "title": "9. الواجهة",
+      "complete": 0,
+      "partial": 2,
+      "missing": 0,
+      "excluded": 0,
+      "total": 2,
+      "points": 1.0,
+      "percent": 50.0
+    }
+  ],
+  "priorities": [
+    {
+      "title": "P1",
+      "complete": 12,
+      "partial": 11,
+      "missing": 0,
+      "excluded": 1,
+      "total": 23,
+      "points": 17.5,
+      "percent": 76.1
+    },
+    {
+      "title": "P2",
+      "complete": 8,
+      "partial": 9,
+      "missing": 2,
+      "excluded": 0,
+      "total": 19,
+      "points": 12.5,
+      "percent": 65.8
+    },
+    {
+      "title": "P3",
+      "complete": 2,
+      "partial": 5,
+      "missing": 8,
+      "excluded": 0,
+      "total": 15,
+      "points": 4.5,
+      "percent": 30.0
+    }
+  ],
+  "modules": 174,
+  "reachable": 167,
+  "unlinked": [
+    "src/lib/cells/arabicCell.ts",
+    "src/lib/cells/contract.ts",
+    "src/lib/cells/evals/baseline.ts",
+    "src/lib/cells/evals/golden.ts",
+    "src/lib/cells/examples.ts",
+    "src/lib/cells/index.ts",
+    "src/lib/goldenRunner.ts"
+  ],
+  "suites": {
+    "tests/hikmahIntent.test.ts": 548,
+    "tests/intentPlanAlignment.test.ts": 10,
+    "tests/launcherUI.test.tsx": 10,
+    "tests/purgePreviewSql.test.ts": 5,
+    "tests/purgeRoute.test.ts": 20,
+    "tests/quranCharter.test.ts": 38
+  },
+  "items": [
+    {
+      "name": "موجّه نماذج (رخيص/قوي)",
+      "section": "1. النواة",
+      "priority": "P1",
+      "status": "partial",
+      "paths": [
+        "src/lib/models.ts"
+      ],
+      "suites": []
+    },
+    {
+      "name": "حلقة وكيل: تخطيط ← تنفيذ ← تحقق ← تصحيح",
+      "section": "1. النواة",
+      "priority": "P1",
+      "status": "complete",
+      "paths": [
+        "src/app/api/agent/route.ts",
+        "src/lib/agentEngine.ts",
+        "tests/agentLoop.test.ts"
+      ],
+      "suites": []
+    },
+    {
+      "name": "مخطط بنفس النموذج مع تقدير تكلفة",
+      "section": "1. النواة",
+      "priority": "P2",
+      "status": "missing",
+      "paths": [],
+      "suites": []
+    },
+    {
+      "name": "تنفيذ دائم: نقاط حفظ واستئناف",
+      "section": "1. النواة",
+      "priority": "P1",
+      "status": "partial",
+      "paths": [
+        "src/lib/cloudSync.ts",
+        "supabase/migrations/20261204000000_atomic_session_sync.sql",
+        "supabase/migrations/20261207000000_claim_idempotency.sql"
+      ],
+      "suites": []
+    },
+    {
+      "name": "مخرجات مقيّدة بمخطط JSON مع تحقق",
+      "section": "1. النواة",
+      "priority": "P1",
+      "status": "complete",
+      "paths": [
+        "src/lib/agentEngine.ts",
+        "src/lib/llmTransport.ts"
+      ],
+      "suites": []
+    },
+    {
+      "name": "مترجم نية: طلب طبيعي ← سير عمل منظم",
+      "section": "1. النواة",
+      "priority": "P2",
+      "status": "complete",
+      "paths": [
+        "src/lib/agentEngine.ts",
+        "src/lib/cells/intent.ts",
+        "src/lib/cells/lexicon.ts"
+      ],
+      "suites": []
+    },
+    {
+      "name": "محرك سياسات يفصل القرار عن النموذج",
+      "section": "1. النواة",
+      "priority": "P2",
+      "status": "complete",
+      "paths": [
+        "src/app/api/agent/route.ts",
+        "src/lib/offlineQueue.ts",
+        "src/lib/quranCharter.ts",
+        "src/lib/rateLimit.ts",
+        "src/lib/requireAuth.ts",
+        "src/lib/ssrfGuard.ts"
+      ],
+      "suites": [
+        "tests/quranCharter.test.ts",
+        "tests/hikmahIntent.test.ts"
+      ]
+    },
+    {
+      "name": "بيئة تنفيذ معزولة (shell، ملفات، متصفح)",
+      "section": "2. التنفيذ والأدوات",
+      "priority": "P1",
+      "status": "partial",
+      "paths": [
+        "src/app/preview-tab/page.tsx",
+        "src/lib/previewBundle.ts"
+      ],
+      "suites": []
+    },
+    {
+      "name": "أدوات عبر MCP",
+      "section": "2. التنفيذ والأدوات",
+      "priority": "P1",
+      "status": "partial",
+      "paths": [
+        "docs/mcp-security-guidelines.md",
+        "src/lib/cells/mcp.ts"
+      ],
+      "suites": []
+    },
+    {
+      "name": "تحكم بالشاشة (رؤية، نقر، كتابة)",
+      "section": "2. التنفيذ والأدوات",
+      "priority": "P3",
+      "status": "missing",
+      "paths": [],
+      "suites": []
+    },
+    {
+      "name": "تحكم بالمتصفح عبر DOM / accessibility tree",
+      "section": "2. التنفيذ والأدوات",
+      "priority": "P1",
+      "status": "excluded",
+      "paths": [],
+      "suites": []
+    },
+    {
+      "name": "تحميل الأدوات عند الحاجة (lazy)",
+      "section": "2. التنفيذ والأدوات",
+      "priority": "P1",
+      "status": "complete",
+      "paths": [
+        "src/lib/agentEngine.ts",
+        "tests/agentLoop.test.ts"
+      ],
+      "suites": []
+    },
+    {
+      "name": "أدوات تُولَّد عند الطلب وتُختبر وتُسجَّل",
+      "section": "2. التنفيذ والأدوات",
+      "priority": "P3",
+      "status": "missing",
+      "paths": [],
+      "suites": []
+    },
+    {
+      "name": "مكتبة playbooks من تنفيذ بشري",
+      "section": "2. التنفيذ والأدوات",
+      "priority": "P2",
+      "status": "partial",
+      "paths": [
+        "src/lib/templates/analyticsDashboard.ts",
+        "src/lib/templates/cloudOrganizer.ts",
+        "src/lib/templates/kanbanBoard.ts",
+        "src/lib/templates/landingPage.ts",
+        "src/lib/templates/repoHealth.ts"
+      ],
+      "suites": []
+    },
+    {
+      "name": "مهارات قابلة للتركيب والإصدار",
+      "section": "2. التنفيذ والأدوات",
+      "priority": "P2",
+      "status": "complete",
+      "paths": [
+        "src/lib/cells/CHANGELOG.md",
+        "src/lib/cells/cell.ts",
+        "src/lib/cells/contract.ts"
+      ],
+      "suites": []
+    },
+    {
+      "name": "سوق مهارات داخلي بتقييمات",
+      "section": "2. التنفيذ والأدوات",
+      "priority": "P3",
+      "status": "missing",
+      "paths": [],
+      "suites": []
+    },
+    {
+      "name": "ذاكرة قصيرة + طويلة + ملفات",
+      "section": "3. الذاكرة والسياق",
+      "priority": "P1",
+      "status": "complete",
+      "paths": [
+        "src/lib/agentEngine.ts",
+        "supabase/migrations/20261203000000_init_schema.sql",
+        "supabase/migrations/20261205000000_message_ordering.sql"
+      ],
+      "suites": []
+    },
+    {
+      "name": "هندسة السياق: ضغط، تلخيص، تخزين مؤقت",
+      "section": "3. الذاكرة والسياق",
+      "priority": "P1",
+      "status": "partial",
+      "paths": [
+        "src/lib/agentEngine.ts",
+        "src/lib/repoRetrieval.ts"
+      ],
+      "suites": []
+    },
+    {
+      "name": "ذاكرة رسومية: كيانات وعلاقات",
+      "section": "3. الذاكرة والسياق",
+      "priority": "P3",
+      "status": "missing",
+      "paths": [],
+      "suites": []
+    },
+    {
+      "name": "ذاكرة تخزين دلالية للاستجابات",
+      "section": "3. الذاكرة والسياق",
+      "priority": "P1",
+      "status": "complete",
+      "paths": [
+        "src/app/api/agent/route.ts",
+        "src/lib/responseCache.ts",
+        "src/lib/semanticMemory.ts",
+        "supabase/migrations/20261210000000_response_cache.sql",
+        "tests/semanticCacheRoute.test.ts"
+      ],
+      "suites": []
+    },
+    {
+      "name": "ملف تفضيلات قابل للعرض والتعديل والحذف",
+      "section": "3. الذاكرة والسياق",
+      "priority": "P2",
+      "status": "complete",
+      "paths": [
+        "docs/DATA-RETENTION.md",
+        "src/components/SettingsModal.tsx",
+        "supabase/migrations/20261209000000_purge_user_data.sql"
+      ],
+      "suites": []
+    },
+    {
+      "name": "بريد وتقويم ومستندات كسياق دائم",
+      "section": "3. الذاكرة والسياق",
+      "priority": "P3",
+      "status": "partial",
+      "paths": [
+        "src/app/api/connectors/dropbox/connect/route.ts",
+        "src/app/api/connectors/google-workspace/route.ts",
+        "src/app/api/connectors/linear/connect/route.ts",
+        "src/lib/googleWorkspaceConnector.ts"
+      ],
+      "suites": []
+    },
+    {
+      "name": "مزامنة حالة عبر الأجهزة",
+      "section": "3. الذاكرة والسياق",
+      "priority": "P3",
+      "status": "complete",
+      "paths": [
+        "src/app/api/supabase/route.ts",
+        "src/lib/cloudSync.ts"
+      ],
+      "suites": []
+    },
+    {
+      "name": "مخزن artifacts بإصدارات وروابط مشاركة",
+      "section": "3. الذاكرة والسياق",
+      "priority": "P3",
+      "status": "partial",
+      "paths": [
+        "src/lib/workspace.ts",
+        "src/lib/zipExport.ts"
+      ],
+      "suites": []
+    },
+    {
+      "name": "وكلاء فرعيون بالتوازي",
+      "section": "4. الوكلاء والتنسيق",
+      "priority": "P2",
+      "status": "partial",
+      "paths": [
+        "src/app/api/agent/route.ts"
+      ],
+      "suites": []
+    },
+    {
+      "name": "بروتوكول وكيل↔وكيل (A2A)",
+      "section": "4. الوكلاء والتنسيق",
+      "priority": "P2",
+      "status": "missing",
+      "paths": [],
+      "suites": []
+    },
+    {
+      "name": "نموذج مُقيِّم مستقل",
+      "section": "4. الوكلاء والتنسيق",
+      "priority": "P2",
+      "status": "partial",
+      "paths": [
+        "evals/agentTasks.json",
+        "src/components/LeaderboardView.tsx"
+      ],
+      "suites": []
+    },
+    {
+      "name": "وكيل مراقبة استباقي (webhooks)",
+      "section": "4. الوكلاء والتنسيق",
+      "priority": "P2",
+      "status": "complete",
+      "paths": [
+        ".github/workflows/sentinel.yml",
+        "tools/postDeployVerify.mjs",
+        "tools/sentinelNotify.mjs",
+        "tools/sentinelSubsystems.mjs"
+      ],
+      "suites": []
+    },
+    {
+      "name": "وضع غير متصل: طابور مهام",
+      "section": "4. الوكلاء والتنسيق",
+      "priority": "P1",
+      "status": "complete",
+      "paths": [
+        "src/app/api/agent/queue/drain/route.ts",
+        "src/app/api/agent/route.ts",
+        "src/lib/offlineQueue.ts",
+        "supabase/migrations/20261211000000_offline_queue.sql",
+        "tests/offlineQueueRoute.test.ts"
+      ],
+      "suites": []
+    },
+    {
+      "name": "تعدد المستأجرين وعزل البيانات",
+      "section": "4. الوكلاء والتنسيق",
+      "priority": "P3",
+      "status": "complete",
+      "paths": [
+        "src/lib/requireAuth.ts",
+        "supabase/migrations/20261203000001_add_user_id_auth.sql",
+        "tests/postgres-isolation.mjs"
+      ],
+      "suites": []
+    },
+    {
+      "name": "صلاحيات + موافقات بشرية + سجل تدقيق",
+      "section": "5. الأمان والحوكمة",
+      "priority": "P1",
+      "status": "partial",
+      "paths": [
+        "src/lib/cells/events.sql",
+        "src/lib/requireAuth.ts",
+        "tools/readinessScore.mjs"
+      ],
+      "suites": []
+    },
+    {
+      "name": "خزنة اعتماد + OAuth بصلاحيات ضيقة",
+      "section": "5. الأمان والحوكمة",
+      "priority": "P1",
+      "status": "complete",
+      "paths": [
+        "src/lib/connectorAuth.ts",
+        "src/lib/googleDriveConnector.ts",
+        "src/lib/tokenEncryption.ts",
+        "supabase/migrations/20261206000000_user_connectors.sql"
+      ],
+      "suites": []
+    },
+    {
+      "name": "دفاع من حقن التعليمات",
+      "section": "5. الأمان والحوكمة",
+      "priority": "P1",
+      "status": "complete",
+      "paths": [
+        ".github/workflows/codeql.yml",
+        "src/lib/agentEngine.ts",
+        "src/lib/ssrfGuard.ts",
+        "tests/security2027.test.ts"
+      ],
+      "suites": []
+    },
+    {
+      "name": "إخفاء PII قبل إرسالها للنماذج",
+      "section": "5. الأمان والحوكمة",
+      "priority": "P1",
+      "status": "complete",
+      "paths": [
+        "src/app/api/agent/route.ts",
+        "src/lib/piiGuard.ts",
+        "tests/piiGuard.test.ts"
+      ],
+      "suites": []
+    },
+    {
+      "name": "محاكاة تنفيذ (dry-run) قبل الإجراء المدمّر",
+      "section": "5. الأمان والحوكمة",
+      "priority": "P2",
+      "status": "partial",
+      "paths": [
+        "src/app/api/supabase/purge/route.ts"
+      ],
+      "suites": [
+        "tests/purgeRoute.test.ts",
+        "tests/purgePreviewSql.test.ts"
+      ]
+    },
+    {
+      "name": "تراجع (rollback) للإجراءات الخارجية",
+      "section": "5. الأمان والحوكمة",
+      "priority": "P2",
+      "status": "partial",
+      "paths": [
+        "src/app/api/agent/route.ts",
+        "supabase/migrations/20261204000000_atomic_session_sync.sql"
+      ],
+      "suites": []
+    },
+    {
+      "name": "تحويل ذكي للبشر عند عدم اليقين",
+      "section": "5. الأمان والحوكمة",
+      "priority": "P2",
+      "status": "partial",
+      "paths": [
+        "src/lib/agentEngine.ts"
+      ],
+      "suites": []
+    },
+    {
+      "name": "حدود موارد لكل وكيل (وقت، خطوات، استدعاءات)",
+      "section": "5. الأمان والحوكمة",
+      "priority": "P1",
+      "status": "complete",
+      "paths": [
+        "src/app/api/agent/route.ts",
+        "src/lib/agentEngine.ts",
+        "src/lib/cells/contract.ts"
+      ],
+      "suites": []
+    },
+    {
+      "name": "مراقب انحراف الهدف",
+      "section": "5. الأمان والحوكمة",
+      "priority": "P2",
+      "status": "partial",
+      "paths": [
+        "src/lib/agentEngine.ts"
+      ],
+      "suites": [
+        "tests/intentPlanAlignment.test.ts"
+      ]
+    },
+    {
+      "name": "كاشف حلقات وتكرار",
+      "section": "5. الأمان والحوكمة",
+      "priority": "P1",
+      "status": "complete",
+      "paths": [
+        "src/lib/agentEngine.ts",
+        "tests/agentLoop.test.ts"
+      ],
+      "suites": []
+    },
+    {
+      "name": "تقييم مستمر: اختبارات + مقاييس تكلفة وجودة",
+      "section": "6. التقييم والمراقبة",
+      "priority": "P1",
+      "status": "partial",
+      "paths": [
+        ".github/workflows/ci.yml",
+        "package.json",
+        "src/app/api/health/subsystems/route.ts",
+        "src/lib/agentMetrics.ts",
+        "src/lib/queueStats.ts",
+        "tests/agentEval.test.ts"
+      ],
+      "suites": []
+    },
+    {
+      "name": "تتبع كامل (tracing) وإعادة تشغيل",
+      "section": "6. التقييم والمراقبة",
+      "priority": "P1",
+      "status": "partial",
+      "paths": [
+        "docs/evidence/retry-proof.json",
+        "src/lib/agentEngine.ts",
+        "src/lib/cells/contract.ts",
+        "tools/proofRetry.mjs"
+      ],
+      "suites": []
+    },
+    {
+      "name": "مجموعة اختبارات ذهبية",
+      "section": "6. التقييم والمراقبة",
+      "priority": "P1",
+      "status": "complete",
+      "paths": [
+        "evals/agentTasks.json",
+        "src/lib/cells/evals/baseline.ts",
+        "src/lib/cells/evals/golden.ts"
+      ],
+      "suites": []
+    },
+    {
+      "name": "بيئة محاكاة لاختبار الوكلاء",
+      "section": "6. التقييم والمراقبة",
+      "priority": "P3",
+      "status": "partial",
+      "paths": [
+        "src/lib/agentEngine.ts",
+        "tests/postgres-isolation.mjs"
+      ],
+      "suites": []
+    },
+    {
+      "name": "تفسير القرار: سجل مقروء",
+      "section": "6. التقييم والمراقبة",
+      "priority": "P2",
+      "status": "complete",
+      "paths": [
+        "src/components/AgentChatPanel.tsx",
+        "src/lib/agentEngine.ts"
+      ],
+      "suites": []
+    },
+    {
+      "name": "تحقق من المصادر: ادعاء ← دليل",
+      "section": "6. التقييم والمراقبة",
+      "priority": "P2",
+      "status": "partial",
+      "paths": [
+        "docs/compliance/README.md",
+        "tools/readinessScore.mjs"
+      ],
+      "suites": []
+    },
+    {
+      "name": "تحليل أسباب الفشل وتصنيفها",
+      "section": "6. التقييم والمراقبة",
+      "priority": "P2",
+      "status": "complete",
+      "paths": [
+        "src/lib/agentEngine.ts",
+        "src/lib/queueStats.ts",
+        "src/lib/subsystemAlerts.ts",
+        "tests/agentStreamPayload.test.ts",
+        "tools/sentinelSubsystems.mjs"
+      ],
+      "suites": []
+    },
+    {
+      "name": "تصحيح ذاتي من فشل الاختبارات",
+      "section": "6. التقييم والمراقبة",
+      "priority": "P2",
+      "status": "complete",
+      "paths": [
+        "src/lib/agentEngine.ts",
+        "tests/agentLoop.test.ts"
+      ],
+      "suites": []
+    },
+    {
+      "name": "قياس العائد: وقت موفَّر مقابل تكلفة",
+      "section": "6. التقييم والمراقبة",
+      "priority": "P3",
+      "status": "missing",
+      "paths": [],
+      "suites": []
+    },
+    {
+      "name": "عدّاد تكلفة لكل مهمة بسقف صارم",
+      "section": "7. التكلفة والنماذج",
+      "priority": "P1",
+      "status": "partial",
+      "paths": [
+        "src/lib/cells/arabicCell.ts",
+        "src/lib/cells/contract.ts",
+        "src/lib/llmTransport.ts"
+      ],
+      "suites": []
+    },
+    {
+      "name": "جدولة واعية بالحصص بين المزودين المجانيين",
+      "section": "7. التكلفة والنماذج",
+      "priority": "P1",
+      "status": "partial",
+      "paths": [
+        "src/lib/models.ts",
+        "src/lib/rateLimit.ts"
+      ],
+      "suites": []
+    },
+    {
+      "name": "نموذج محلي صغير للمهام الخاصة",
+      "section": "7. التكلفة والنماذج",
+      "priority": "P2",
+      "status": "partial",
+      "paths": [
+        "src/lib/cells/cell.ts",
+        "tools/arabic_cell.py"
+      ],
+      "suites": []
+    },
+    {
+      "name": "نماذج صغيرة مخصصة (LoRA) للمهام المتكررة",
+      "section": "7. التكلفة والنماذج",
+      "priority": "P3",
+      "status": "missing",
+      "paths": [],
+      "suites": []
+    },
+    {
+      "name": "استخراج مهارات من سجلات النجاح",
+      "section": "8. التحسين الذاتي",
+      "priority": "P3",
+      "status": "missing",
+      "paths": [],
+      "suites": []
+    },
+    {
+      "name": "حلقة تغذية راجعة: تقييم المستخدم ← تحسين",
+      "section": "8. التحسين الذاتي",
+      "priority": "P3",
+      "status": "partial",
+      "paths": [
+        "src/app/api/leaderboard/route.ts",
+        "src/components/AgentChatPanel.tsx",
+        "src/lib/liveLeaderboard.ts"
+      ],
+      "suites": []
+    },
+    {
+      "name": "وكيل تحسين كود عبر PR بموافقة بشرية",
+      "section": "8. التحسين الذاتي",
+      "priority": "P3",
+      "status": "missing",
+      "paths": [],
+      "suites": []
+    },
+    {
+      "name": "مهام خلفية وجدولة + واجهة دردشة",
+      "section": "9. الواجهة",
+      "priority": "P1",
+      "status": "partial",
+      "paths": [
+        ".github/workflows/sentinel.yml",
+        "src/app/api/agent/route.ts",
+        "src/components/AgentChatPanel.tsx"
+      ],
+      "suites": []
+    },
+    {
+      "name": "واجهة صوتية ومتعددة الوسائط",
+      "section": "9. الواجهة",
+      "priority": "P3",
+      "status": "partial",
+      "paths": [
+        "src/components/AgentChatPanel.tsx"
+      ],
+      "suites": [
+        "tests/launcherUI.test.tsx"
+      ]
+    }
+  ]
+}

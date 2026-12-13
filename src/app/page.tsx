@@ -1,5 +1,6 @@
 'use client';
 
+import { checkTransfer, checkTurn, charterNotice } from '@/lib/quranCharter';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Sidebar from '@/components/Sidebar';
 import AgentChatPanel from '@/components/AgentChatPanel';
@@ -367,6 +368,7 @@ export default function ArenaAgentApp() {
   }, []);
 
   const activeSession = sessions.find((s) => s.id === activeSessionId) || sessions[0];
+  const privateFiles = React.useMemo(() => checkTransfer(activeSession?.files ?? []), [activeSession?.files]);
   const activeSessionRunning = !!activeSession && runningSessionIds.includes(activeSession.id);
 
   // Debounced cloud persistence to Supabase (server gateway). Rows belong to
@@ -381,7 +383,7 @@ export default function ArenaAgentApp() {
     const timer = setTimeout(() => {
       void (async () => {
         const current = sessionsRef.current.find((s) => s.id === sessionId);
-        if (!current || !isPurgeGenerationCurrent(generation)) return;
+        if (!current || !isPurgeGenerationCurrent(generation) || checkTransfer(current.files)) return;
         const res = await syncSessionToCloud({
           session: { ...current },
           ownerToken,
@@ -659,6 +661,17 @@ export default function ArenaAgentApp() {
 
     const turnBaseFiles = mergeAttachments(activeSession.files, attachedFiles);
 
+    // Keep rejected prompts and attachments out of subsequent turns and cloud history.
+    const stop = checkTurn(prompt, turnBaseFiles);
+    if (stop) {
+      const notice: ChatMessage = {
+        id: newId('msg'), role: 'assistant', timestamp: new Date().toISOString(),
+        content: charterNotice(stop, lang).message, modelLabel: lang === 'ar' ? 'ميثاق النظام' : 'Workspace charter',
+      };
+      updateSessionById(sessionId, s => ({ ...s, messages: [...s.messages, notice] }));
+      return;
+    }
+
     // All workspace/message mutations go through functional updaters so edits
     // made while the agent runs are never overwritten by a stale snapshot.
     updateSessionById(sessionId, (s) => ({
@@ -752,6 +765,9 @@ export default function ArenaAgentApp() {
 
       if (!res.ok) {
         const errData = await res.json().catch(() => null);
+        if (errData?.error === 'charter-review' || errData?.error === 'charter-block') {
+          throw new Error(errData.message);
+        }
         const retryAfter = errData?.retryAfterSec;
         throw new Error(
           res.status === 429
@@ -906,7 +922,7 @@ export default function ArenaAgentApp() {
         thinkingDurationMs: data.thinkingDurationMs as number | undefined,
         toolCalls: data.toolCalls as ChatMessage['toolCalls'],
         modelLabel: data.modelLabel as string | undefined,
-        simulated: data.simulated !== false,
+        simulated: data.source === 'sunnah-register' ? undefined : data.simulated !== false,
         liveFallback:
           typeof data.fallbackReason === 'string' &&
           data.fallbackReason !== 'no-api-key-configured',
@@ -1319,6 +1335,12 @@ export default function ArenaAgentApp() {
         />
       ) : (
         <div className="flex-1 flex flex-col min-w-0 overflow-hidden relative">
+          {privateFiles && (
+            <div role="status" className="bg-amber-100 text-amber-950 px-4 py-2 text-sm">
+              {lang === 'ar' ? 'توقّفت المزامنة السحابية. ' : 'Cloud sync paused. '}
+              {charterNotice(privateFiles, lang).message}
+            </div>
+          )}
           {cloudRestoreNotice && (
             <div role="status" className="absolute top-2 inset-x-4 lg:inset-x-auto lg:end-4 z-40 px-3 py-2 rounded-xl bg-emerald-500/15 border border-emerald-500/40 text-emerald-600 dark:text-emerald-300 text-xs font-semibold shadow-lg">
               {cloudRestoreNotice}
