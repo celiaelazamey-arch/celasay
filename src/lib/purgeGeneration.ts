@@ -19,9 +19,13 @@ export interface AdvancePurgeGenerationResult {
   error?: 'purge-generation-storage-unavailable' | 'purge-generation-exhausted';
 }
 
-let capturedGeneration: PurgeGeneration | null = null;
-let observedGeneration: PurgeGeneration = 0;
+// A purge in one account must not invalidate another account's workspace.
+const captures = new Map<string, number>();
+const observed = new Map<string, number>();
 let observingStorage = false;
+function generationKey(account?: string) {
+  return account === undefined ? PURGE_GENERATION_KEY : `celasay:v2:${encodeURIComponent(account)}:generation`;
+}
 
 function parseGeneration(value: string | null): PurgeGeneration | null {
   if (value === null || !/^\d+$/.test(value)) return null;
@@ -38,59 +42,60 @@ function browserStorage(): Storage | null {
   }
 }
 
-function readStoredGeneration(): PurgeGeneration {
+function readStoredGeneration(key: string): PurgeGeneration {
   const storage = browserStorage();
-  if (!storage) return observedGeneration;
+  if (!storage) return observed.get(key) ?? 0;
   try {
-    return parseGeneration(storage.getItem(PURGE_GENERATION_KEY)) ?? 0;
+    return parseGeneration(storage.getItem(key)) ?? 0;
   } catch {
-    return observedGeneration;
+    return observed.get(key) ?? 0;
   }
 }
 
-function observeGeneration(generation: PurgeGeneration): void {
+function observeGeneration(key: string, generation: PurgeGeneration): void {
   // Generations written by this application only increase. Keeping the
   // greatest observed value makes a delayed/cleared storage event fail closed
   // for a document that has already seen a verified purge.
-  observedGeneration = Math.max(observedGeneration, generation);
+  observed.set(key, Math.max(observed.get(key) ?? 0, generation));
 }
 
-function ensureCrossTabObservation(): void {
+function ensureCrossTabObservation(key: string): void {
   if (typeof window === 'undefined') return;
-  observeGeneration(readStoredGeneration());
+  observeGeneration(key, readStoredGeneration(key));
   if (observingStorage) return;
 
   window.addEventListener('storage', (event) => {
-    if (event.key !== PURGE_GENERATION_KEY) return;
+    if (!event.key || !observed.has(event.key)) return;
     const next = parseGeneration(event.newValue);
-    if (next !== null) observeGeneration(next);
+    if (next !== null) observeGeneration(event.key, next);
   });
   observingStorage = true;
 }
 
 /** Capture this document's immutable generation. Repeated calls are stable. */
-export function capturePurgeGeneration(): PurgeGeneration {
+export function capturePurgeGeneration(account?: string): PurgeGeneration {
   // Do not capture during SSR: a server module instance must never pin all
   // later browser work to generation zero.
   if (typeof window === 'undefined') return 0;
-  ensureCrossTabObservation();
-  if (capturedGeneration === null) capturedGeneration = observedGeneration;
-  return capturedGeneration;
+  const key = generationKey(account);
+  ensureCrossTabObservation(key);
+  if (!captures.has(key)) captures.set(key, observed.get(key) ?? 0);
+  return captures.get(key)!;
 }
 
 /** Return the greatest valid generation this document can currently observe. */
-export function getCurrentPurgeGeneration(): PurgeGeneration {
-  ensureCrossTabObservation();
-  observeGeneration(readStoredGeneration());
-  return observedGeneration;
+export function getCurrentPurgeGeneration(account?: string): PurgeGeneration {
+  const key = generationKey(account);
+  ensureCrossTabObservation(key);
+  return observed.get(key) ?? 0;
 }
 
 /** True only while a captured document generation is still current. */
-export function isPurgeGenerationCurrent(generation: PurgeGeneration): boolean {
+export function isPurgeGenerationCurrent(generation: PurgeGeneration, account?: string): boolean {
   return (
     Number.isSafeInteger(generation) &&
     generation >= 0 &&
-    generation === getCurrentPurgeGeneration()
+    generation === getCurrentPurgeGeneration(account)
   );
 }
 
@@ -99,9 +104,10 @@ export function isPurgeGenerationCurrent(generation: PurgeGeneration): boolean {
  * not update `capturedGeneration`: all already-open documents become stale and
  * cannot restore their in-memory pre-purge data.
  */
-export function advancePurgeGenerationAfterVerified(): AdvancePurgeGenerationResult {
-  ensureCrossTabObservation();
-  const current = getCurrentPurgeGeneration();
+export function advancePurgeGenerationAfterVerified(account?: string): AdvancePurgeGenerationResult {
+  const key = generationKey(account);
+  ensureCrossTabObservation(key);
+  const current = getCurrentPurgeGeneration(account);
   if (current >= Number.MAX_SAFE_INTEGER) {
     return { ok: false, generation: current, error: 'purge-generation-exhausted' };
   }
@@ -117,8 +123,8 @@ export function advancePurgeGenerationAfterVerified(): AdvancePurgeGenerationRes
 
   const next = current + 1;
   try {
-    storage.setItem(PURGE_GENERATION_KEY, String(next));
-    observeGeneration(next);
+    storage.setItem(key, String(next));
+    observeGeneration(key, next);
     return { ok: true, generation: next };
   } catch {
     return {

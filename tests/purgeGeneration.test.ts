@@ -129,3 +129,42 @@ describe('generation-tagged browser persistence', () => {
     expect(storage.loadPersistedState([], freshGeneration)).toBeNull();
   });
 });
+
+describe('account-scoped workspace', () => {
+  it('quarantines unowned state, isolates tokens and memory, and never stores the personal key', async () => {
+    const storage = await import('@/lib/storage');
+    const legacy = JSON.stringify(state);
+    localStorage.setItem(storage.STORAGE_KEY, legacy);
+    localStorage.setItem(storage.OWNER_TOKEN_KEY, state.ownerToken);
+    expect(storage.loadPersistedState([], 0, 'a')).toBeNull();
+    const ownerToken = storage.getOrCreateOwnerToken(0, 'a');
+    expect(ownerToken).not.toBe(state.ownerToken);
+    expect(storage.getOrCreateOwnerToken(0, 'b')).not.toBe(ownerToken);
+    const temporaryValue = crypto.randomUUID();
+    const saved = storage.savePersistedState({
+      ...state, ownerToken, apiSettings: { ...state.apiSettings, apiKey: temporaryValue },
+      councilDecisions: [{ decision: 'proceed', rationale: 'private decision', prompt: 'a', decidedAt: 'today' }],
+    }, 0, 'a');
+    expect(saved.ok).toBe(true);
+    expect(storage.loadPersistedState([], 0, 'a')?.councilDecisions[0].prompt).toBe('a');
+    expect(storage.loadPersistedState([], 0, 'b')).toBeNull();
+    const raw = localStorage.getItem('celasay:v2:a:workspace')!;
+    expect(raw).not.toContain(temporaryValue);
+    localStorage.setItem('celasay:v2:b:workspace', raw);
+    expect(storage.loadPersistedState([], 0, 'b')).toBeNull();
+    expect(localStorage.getItem(storage.STORAGE_KEY)).toBe(legacy);
+  });
+
+  it('a verified purge invalidates only the intended account', async () => {
+    const generation = await import('@/lib/purgeGeneration');
+    const storage = await import('@/lib/storage');
+    for (const account of ['a', 'b']) {
+      expect(generation.capturePurgeGeneration(account)).toBe(0);
+      expect(storage.savePersistedState(state, 0, account).ok).toBe(true);
+    }
+    expect(generation.advancePurgeGenerationAfterVerified('a').ok).toBe(true);
+    expect(storage.loadPersistedState([], 0, 'a')).toBeNull();
+    expect(storage.savePersistedState(state, 0, 'a').ok).toBe(false);
+    expect(storage.loadPersistedState([], 0, 'b')?.sessions[0].id).toBe('session-1');
+  });
+});

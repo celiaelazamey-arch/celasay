@@ -286,6 +286,7 @@ export default function ConnectorsModal({
         session: { ...activeSession },
         ownerToken,
         signedIn: Boolean(authUserId),
+        account: authUserId ?? undefined,
       });
       const res = { status: result.status };
       const data = result.data as { error?: string } | null;
@@ -332,7 +333,7 @@ export default function ConnectorsModal({
     try {
       const res = await fetch('/api/connectors/google-drive', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'x-expected-user': authUserId ?? '' },
         body: JSON.stringify({ action: 'sync-project', sessionId: activeSession.id }),
       });
       const data = (await res.json().catch(() => null)) as
@@ -385,7 +386,7 @@ export default function ConnectorsModal({
     try {
       const res = await fetch('/api/connectors/google-drive', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'x-expected-user': authUserId ?? '' },
         body: JSON.stringify({
           action: 'sync',
           files: activeSession.files.map((f) => ({ path: f.path, content: f.content })),
@@ -425,7 +426,7 @@ export default function ConnectorsModal({
     try {
       const res = await fetch('/api/connectors/google-drive', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'x-expected-user': authUserId ?? '' },
         body: JSON.stringify({ action: 'disconnect' }),
       });
       if (res.ok) {

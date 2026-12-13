@@ -30,6 +30,20 @@ function isRetryableAuthError(err: unknown): boolean {
 }
 
 export async function requireUser(req: NextRequest): Promise<RequireUserResult> {
+  const result = await verifyIdentity(req);
+  // A stale tab may now be sending another account's cookies. The expected
+  // account can only reject a request, never establish its identity.
+  const expected = req.headers.get('x-expected-user');
+  if (result.ok && expected !== null && expected !== result.user.id) {
+    return { ok: false, response: NextResponse.json(
+      { ok: false, error: 'account-changed' },
+      { status: 409, headers: { 'Cache-Control': 'private, no-store' } }
+    ) };
+  }
+  return result;
+}
+
+async function verifyIdentity(req: NextRequest): Promise<RequireUserResult> {
   const { url, anonKey } = getPublicSupabaseConfig();
   const hasAuthHeader = req.headers.has('authorization');
 

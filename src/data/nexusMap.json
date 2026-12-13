@@ -6,7 +6,7 @@
     "repo": "celiaelazamey-arch/celasay",
     "productionUrl": "https://celasay.pro",
     "healthPath": "/api/health",
-    "repoFiles": 626,
+    "repoFiles": 627,
     "driveFiles": 86,
     "drivePresent": 79,
     "drivePending": 7,
@@ -18,7 +18,7 @@
     "vercelScope": "الالتزام المنشور يُستنسخ في commitSha داخل /api/health"
   },
   "counts": {
-    "github": 626,
+    "github": 627,
     "drive": 86,
     "vercel": 1
   },
@@ -1136,6 +1136,12 @@
       "driveName": "79 · security-01.md",
       "driveFolder": "celasay",
       "driveState": "present"
+    },
+    {
+      "path": "e2e/account-isolation.spec.ts",
+      "surfaces": [
+        "github"
+      ]
     },
     {
       "path": "e2e/security-and-gate.spec.ts",
