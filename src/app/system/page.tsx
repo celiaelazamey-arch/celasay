@@ -5,6 +5,7 @@ import principles from '@/data/quranCharter.json';
 import { totals, verseOfDay, todayISO } from '@/lib/surahquran';
 import { totals as legendsTotals, legendsByRank } from '@/lib/legendsMirror';
 import { totals as aiHistoryTotals, erasByRank } from '@/lib/aiHistory';
+import { totals as neuralTotals, chaptersByRank } from '@/lib/neuralNetwork';
 import React from 'react';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -295,6 +296,53 @@ function AiHistoryPanel() {
   );
 }
 
+function NeuralNetworkPanel() {
+  // كل فصل ومختبر هنا من src/data/neuralNetwork.json — الفصل كما تقدمه
+  // الحلقة بوسم مصدره وطابعه الزمني، والمختبر كما يُختبَر بمرساته.
+  const t = neuralTotals();
+  return (
+    <section id="neural-network" className={CARD}>
+      <div className="flex items-center gap-2 flex-wrap">
+        <FlaskConical className="w-4 h-4 text-emerald-500" />
+        <h2 className="text-sm font-bold">داخل الشبكة العصبية · حلقة الغندور بمختبرات حية</h2>
+        <span className={PILL_OK}>
+          {t.chapters} فصول · {t.labs} مختبرات
+        </span>
+      </div>
+      <p className={MUTED}>
+        المصدر: <code className="text-[10px]">src/data/neuralNetwork.json</code> — مبني من لقطة{' '}
+        <code className="text-[10px]">
+          docs/evidence/gandour-neural-network-capture-2026-12-13.md
+        </code>{' '}
+        ({t.capturedAt}) للحلقة الثالثة «الشبكة العصبية» (الغندور/وايدبوت، {t.duration}).
+      </p>
+      <ul className="space-y-1">
+        {chaptersByRank().map((chapter) => (
+          <li key={chapter.id} className="text-xs leading-6">
+            <bdi dir="ltr" className="text-zinc-400">
+              {chapter.rank}.
+            </bdi>{' '}
+            <b>{chapter.titleAr}</b> ({chapter.timestampLabel}) —{' '}
+            <code className="text-[10px] break-all">{chapter.lab.path}</code>
+          </li>
+        ))}
+      </ul>
+      <p className="text-sm leading-7">
+        <Link href="/learn/neural-network" className="underline">
+          افتح مسار داخل الشبكة كاملًا
+        </Link>{' '}
+        (كل فصل: ما تقوله الحلقة + السر البرمجي + أمر تشغيل مختبره). البوابة:{' '}
+        <code className="text-[10px]">python3 tools/neural_network_engine.py --check</code>
+      </p>
+      <p className={`${MUTED} leading-relaxed`}>
+        حدود: النص المفرّغ في اللقطة ينقطع عند حديث الذكاء الفائق — {t.transcriptChapters} فصول
+        فقط موسومة «نص مفرّغ في اللقطة»، والباقي «وصف الفيديو» بفواصله الرسمية (التفاصيل في
+        docs/NEURAL-NETWORK-PYTHON-MAGIC-AR.md).
+      </p>
+    </section>
+  );
+}
+
 export default function SystemPage() {
   const cvab = readCvabReport();
   const verify = readVerificationReport();
@@ -333,6 +381,8 @@ export default function SystemPage() {
         <LegendsPanel />
 
         <AiHistoryPanel />
+
+        <NeuralNetworkPanel />
 
         <section id="charter" className={CARD}>
           <h2 className="font-bold text-lg">ميثاق النظام المستلهم من القرآن الكريم والسنة النبوية</h2>

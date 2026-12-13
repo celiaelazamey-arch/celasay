@@ -6,10 +6,10 @@
     "repo": "celiaelazamey-arch/celasay",
     "productionUrl": "https://celasay.pro",
     "healthPath": "/api/health",
-    "repoFiles": 705,
-    "driveFiles": 94,
+    "repoFiles": 721,
+    "driveFiles": 95,
     "drivePresent": 79,
-    "drivePending": 15,
+    "drivePending": 16,
     "driveManifestAt": "2026-12-12"
   },
   "rule": {
@@ -18,8 +18,8 @@
     "vercelScope": "الالتزام المنشور يُستنسخ في commitSha داخل /api/health"
   },
   "counts": {
-    "github": 705,
-    "drive": 94,
+    "github": 721,
+    "drive": 95,
     "vercel": 1
   },
   "entries": [
@@ -646,6 +646,16 @@
       "driveState": "present"
     },
     {
+      "path": "docs/NEURAL-NETWORK-PYTHON-MAGIC-AR.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "88 · NEURAL-NETWORK-PYTHON-MAGIC-AR.md",
+      "driveFolder": "celasay",
+      "driveState": "pending"
+    },
+    {
       "path": "docs/NEXUS-MAP-AR.md",
       "surfaces": [
         "github",
@@ -791,7 +801,7 @@
         "github",
         "drive"
       ],
-      "driveName": "88 · QURAN-CHARTER-AR.md",
+      "driveName": "89 · QURAN-CHARTER-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -801,7 +811,7 @@
         "github",
         "drive"
       ],
-      "driveName": "89 · QURAN-SOURCES-AR.md",
+      "driveName": "90 · QURAN-SOURCES-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -811,7 +821,7 @@
         "github",
         "drive"
       ],
-      "driveName": "90 · QURAN-UNIT-EVALUATION-AR.md",
+      "driveName": "91 · QURAN-UNIT-EVALUATION-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -921,7 +931,7 @@
         "github",
         "drive"
       ],
-      "driveName": "91 · SUPABASE-UNIFY-KIT-AR.md",
+      "driveName": "92 · SUPABASE-UNIFY-KIT-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -931,7 +941,7 @@
         "github",
         "drive"
       ],
-      "driveName": "92 · TENANT-ROLLOUT-AR.md",
+      "driveName": "93 · TENANT-ROLLOUT-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -971,7 +981,7 @@
         "github",
         "drive"
       ],
-      "driveName": "93 · VERIFICATION-REPORT-2026-12-12-AR.md",
+      "driveName": "94 · VERIFICATION-REPORT-2026-12-12-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -981,7 +991,7 @@
         "github",
         "drive"
       ],
-      "driveName": "94 · VERIFICATION-REPORT-2026-12-12-B-AR.md",
+      "driveName": "95 · VERIFICATION-REPORT-2026-12-12-B-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -1085,6 +1095,12 @@
     },
     {
       "path": "docs/evidence/cvab-report.json",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "docs/evidence/gandour-neural-network-capture-2026-12-13.md",
       "surfaces": [
         "github"
       ]
@@ -1590,6 +1606,12 @@
       ]
     },
     {
+      "path": "src/app/learn/neural-network/page.tsx",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "src/app/legends/page.tsx",
       "surfaces": [
         "github"
@@ -1813,6 +1835,12 @@
     },
     {
       "path": "src/data/manusTourData.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/data/neuralNetwork.json",
       "surfaces": [
         "github"
       ]
@@ -2227,6 +2255,12 @@
     },
     {
       "path": "src/lib/motionPresets.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/neuralNetwork.ts",
       "surfaces": [
         "github"
       ]
@@ -3360,6 +3394,18 @@
       ]
     },
     {
+      "path": "tests/neuralNetwork.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/neuralNetworkPage.test.tsx",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "tests/nexusMap.test.ts",
       "surfaces": [
         "github"
@@ -3912,6 +3958,12 @@
       ]
     },
     {
+      "path": "tests/test_neural_network_labs.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "tests/test_nexus_check.py",
       "surfaces": [
         "github"
@@ -4351,6 +4403,54 @@
     },
     {
       "path": "tools/nation_builder.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/neural_network_engine.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/neural_network_labs/__init__.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/neural_network_labs/lab01_scope_types.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/neural_network_labs/lab02_seeing_classifier.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/neural_network_labs/lab03_forward_pass.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/neural_network_labs/lab04_learning_types.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/neural_network_labs/lab05_overfitting.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/neural_network_labs/lab06_data_curve.py",
       "surfaces": [
         "github"
       ]

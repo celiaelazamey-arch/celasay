@@ -193,6 +193,11 @@ export default function AiHistoryPage() {
             بناء السجل من اللقطة بايتًا ببايت وتفحص مرساة كل مختبر. التحديث: {aiHistory.meta.updateNote}.
             المنهج الكامل والتمارين في <code className="text-[10px]">docs/AI-HISTORY-PYTHON-MAGIC-AR.md</code>.
           </p>
+          <p>
+            التتمة: <Link href="/learn/neural-network" className="underline">داخل الشبكة العصبية</Link>{' '}
+            — الحلقة الثالثة للغندور (الرؤية والقرار والخطأ والبيانات) بمختبراتها الستة على هذا
+            الأساس نفسه.
+          </p>
         </footer>
       </div>
     </main>
