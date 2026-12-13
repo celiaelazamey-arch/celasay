@@ -18,13 +18,20 @@ import { legendsByRank, legendsMirror, totals } from '@/lib/legendsMirror';
 
 describe('/legends — مرآة العظماء', () => {
   // فك ترميز HTML قبل المقارنة: React يحوّل & إلى &amp; ونحوه، والنص العربي
-  // يجب أن يُقارَن كما هو لا كما يُرمَّز في المصدر.
-  const html = renderToStaticMarkup(createElement(LegendsPage))
-    .replace(/&amp;/g, '&')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&#x27;/g, "'");
+  // يجب أن يُقارَن كما هو لا كما يُرمَّز في المصدر. فكٌّ بتمريرة واحدة فقط:
+  // سلسلة استبدالات متتالية تُنتج '&' قد تُفكَّك مرتين (تحذير CodeQL
+  // double-escaping)، والنمط الآمن هو قاموس كيانات في تمريرة واحدة.
+  const entities: Record<string, string> = {
+    amp: '&',
+    lt: '<',
+    gt: '>',
+    quot: '"',
+    '#x27': "'",
+  };
+  const html = renderToStaticMarkup(createElement(LegendsPage)).replace(
+    /&(amp|lt|gt|quot|#x27);/g,
+    (match, entity: string) => entities[entity] ?? match,
+  );
 
   it('البطاقات الاثنتا عشرة كاملة بالأسماء والترتيب', () => {
     for (const legend of legendsByRank()) {

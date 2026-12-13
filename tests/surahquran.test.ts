@@ -108,7 +108,11 @@ describe('السجل الملتزم يحقق العقد نفسه', () => {
       ...surahquran.core,
       ...surahquran.services,
     ]) {
-      expect(entry.url.startsWith('https://surahquran.com')).toBe(true);
+      // مقارنة بالمصدر الفعلي عبر تحليل الرابط لا بمقطع نصّي: فحص
+      // startsWith('https://surahquran.com') يمرّ مع 'surahquran.com.attacker'
+      // (تحذير CodeQL incomplete-url-substring-sanitization)، والمقارنة
+      // بالـ origin أدقّ وأقوى في العقد نفسه.
+      expect(new URL(entry.url).origin).toBe('https://surahquran.com');
     }
   });
 
