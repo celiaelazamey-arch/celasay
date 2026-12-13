@@ -1,0 +1,315 @@
+{
+  "meta": {
+    "source": "https://www.youtube.com/watch?v=iBQ87RmUnlE",
+    "sourceTitle": "كيف بدأ الذكاء الاصطناعي؟ | القصة الكاملة منذ البداية – الجزء الأول",
+    "channel": "ما بعد الصفر (@After_Zero7)",
+    "uploadedAt": "2026-12-11",
+    "duration": "21:45",
+    "capturedAt": "2026-12-13",
+    "captureEvidence": "docs/evidence/afterzero-ai-history-capture-2026-12-13.md",
+    "generatedBy": "python3 tools/ai_history_engine.py --from-md docs/evidence/afterzero-ai-history-capture-2026-12-13.md",
+    "checkCommand": "python3 tools/ai_history_engine.py --check",
+    "updateNote": "لا تحديث آلي: الشبكة إلى يوتيوب محجوبة في بيئة البناء؛ التحديث يدوي بلقطة جديدة تُراجَع قبل تحديث البصمة",
+    "transcriptCoverage": "النص المفرّغ المُستَرجَع في اللقطة يمتد من تقرير 1958 حتى فقرة ELIZA (1966) وينقطع في منتصف جملة؛ العصور اللاحقة موسومة «وصف الفيديو» أو «خلفية قياسية» لا «نص مفرّغ»",
+    "scope": "تاريخ الذكاء الاصطناعي كما يقدمه الجزء الأول من الوثائقي (تلخيص وقائع لا اقتباس نص مفرّغ) + مختبرات بايثون قياسية تثبت كل عصر بتشغيلها — لا ادعاء فهم آلي ولا تغطية دقيقة-بدقيقة"
+  },
+  "eras": [
+    {
+      "id": "mcculloch-pitts-1943",
+      "rank": 1,
+      "yearLabel": "1943",
+      "yearSort": 1943,
+      "titleAr": "الخلية العصبية تصبح رياضيات",
+      "titleEn": "McCulloch–Pitts neuron (1943)",
+      "sourceLevel": "transcript",
+      "sourceLevelAr": "نص مفرّغ في اللقطة",
+      "videoSays": "في ذروة الحرب العالمية الثانية نشر وارن ماكولوك ووالتر بيتس (1943) ورقة تسأل: ماذا لو مثّلنا وظائف الخلايا العصبية بالرياضيات؟ وحدة حسابية تستقبل إشارات فتنتج قيمة وفق قاعدة رياضية، وربط وحدات كهذه يؤدي عمليات منطقية — حجر أساس نظري للشبكات العصبية لاحقًا، لا نموذجًا كاملًا للدماغ.",
+      "secret": "التمثيل قبل التعلم — كل «ذكاء» لاحق يبدأ باختيار كيفية تحويل العالم إلى أرقام تدخل الدالة.",
+      "limit": "النموذج مبسّط بشدة: عتبة ثابتة بلا تعلم؛ هو يُثبت أن المنطق قابل للحوسبة بالوحدات، لا أن الوحدات تفكر.",
+      "lab": {
+        "id": "lab01",
+        "labelAr": "العصبونة الرياضية (ماكولوك–بيتس 1943)",
+        "path": "tools/ai_history_labs/lab01_neuron_logic.py",
+        "marker": "AIHIST_LAB01_NEURON_LOGIC",
+        "command": "python3 tools/ai_history_labs/lab01_neuron_logic.py",
+        "proves": "AND/OR/NOT بعصبونة واحدة وXOR بشبكة ثلاث عصبونات تطابق جدول الحقيقة"
+      }
+    },
+    {
+      "id": "turing-test-1950",
+      "rank": 2,
+      "yearLabel": "1950",
+      "yearSort": 1950,
+      "titleAr": "هل تستطيع الآلة أن تفكّر؟",
+      "titleEn": "Turing's \"Computing Machinery and Intelligence\" (1950)",
+      "sourceLevel": "transcript",
+      "sourceLevelAr": "نص مفرّغ في اللقطة",
+      "videoSays": "طرح آلان تورينغ (1950) سؤاله الشهير ثم بدّله باختبار سلوكي: محاوِر أمام شاشة يراسل إنسانًا وحاسوبًا نصيًا بلا صوت ولا مرأى؛ إن صعب تمييز الحاسوب عن الإنسان فماذا يخبرنا ذلك عن قدراته؟ صارت الفكرة «اختبار تورينغ»/«لعبة المحاكاة». الفيديو يشدّد: ليس إثباتًا للوعي، بل طريقة لدراسة سلوك قابل للملاحظة.",
+      "secret": "عرّف ما يمكن قياسه قبل أن تدّعي ما لا يُقاس — الاختبار الجيد يحوّل سؤالًا فلسفيًا إلى بروتوكول قابل للتنفيذ والمحاكاة.",
+      "limit": "النجاح السلوكي لا يثبت الفهم الداخلي؛ ولهذا يبقى سؤال «هل تفهم؟» مفتوحًا حتى نهاية الفيديو.",
+      "lab": {
+        "id": "lab02",
+        "labelAr": "اختبار تورينغ وELIZA (1950–1966)",
+        "path": "tools/ai_history_labs/lab02_turing_eliza.py",
+        "marker": "AIHIST_LAB02_TURING_ELIZA",
+        "command": "python3 tools/ai_history_labs/lab02_turing_eliza.py",
+        "proves": "محادثة قالبية بلا فهم: مطابقة أنماط وعكس ضمائر وإعادة صياغة"
+      }
+    },
+    {
+      "id": "dartmouth-1956",
+      "rank": 3,
+      "yearLabel": "1955–1956",
+      "yearSort": 1955,
+      "titleAr": "دارتموث — ولادة الاسم والحلم الرمزي",
+      "titleEn": "Dartmouth workshop and the term \"AI\" (1956)",
+      "sourceLevel": "transcript",
+      "sourceLevelAr": "نص مفرّغ في اللقطة",
+      "videoSays": "في 31 أغسطس 1955 قدّم أربعة باحثين بينهم جون مكارثي اقتراح مشروع صيفي ظهر فيه مصطلح «الذكاء الاصطناعي» لأول مرة، على فرضية أن جوانب التعلم والذكاء يمكن وصفها بدقة كافية لبناء آلة تحاكيها. في الصيف التالي اجتمع الباحثون في كلية دارتموث — لحظة تأسيسية للمجال كعلم مستقل. ساد الحماس: إن كان الإنسان يحل بالمنطق فلم لا نعلّم الحاسوب المنطق نفسه؟ فظهرت برامج برهنت نظريات رياضية وحلّت ألغازًا بمسار القواعد المكتوبة يدويًا.",
+      "secret": "البرمجة الرمزية (Symbolic AI) — القاعدة تكتبها البشري صراحة؛ قوتها أنها قابلة للشرح والتتبع، وضعفها أنها لا تعرف إلا ما كُتب لها.",
+      "limit": "«كل الذكاء قواعد» فرضية تاريخية لا قانون؛ الأنظمة الرمزية تنهار هشاشةً أمام ما لم يُكتب لها — وهذا أحد جذور الشتاء اللاحق.",
+      "lab": {
+        "id": "lab03",
+        "labelAr": "النظام الخبير الرمزي (دارتموث 1956 والشتاء)",
+        "path": "tools/ai_history_labs/lab03_symbolic_expert.py",
+        "marker": "AIHIST_LAB03_SYMBOLIC_EXPERT",
+        "command": "python3 tools/ai_history_labs/lab03_symbolic_expert.py",
+        "proves": "Forward chaining يصنّف المعلن بقواعد ويعلن «لا أعرف» خارجها"
+      }
+    },
+    {
+      "id": "perceptron-1958",
+      "rank": 4,
+      "yearLabel": "1957–1958",
+      "yearSort": 1957,
+      "titleAr": "البيرسيبترون — حين تعلمت الآلة من الأمثلة",
+      "titleEn": "Rosenblatt's Perceptron (1957) and the 1958 press hype",
+      "sourceLevel": "transcript",
+      "sourceLevelAr": "نص مفرّغ في اللقطة",
+      "videoSays": "يفتتح الفيديو بتقرير نيويورك تايمز (يوليو 1958) عن آلة توقّع لها التقرير المشي والكلام والرؤية والكتابة وربما الوعي الذاتي، بينما كانت فعليًا تتعلم تمييز أنماط بصرية بسيطة. في أواخر الخمسينيات بنى فرانك روزنبلات نموذج «البيرسيبترون»: اعرض مثالًا، فإذا أخطأ عدّلنا قيمًا عددية اسمها الأوزان بمقدار الخطأ، وكرّر — فيتعلم تمييز أنماط لم تُكتب له قواعدها قاعدةً قاعدة. لكن قدراته محدودة: مشكلات تبدو بسيطة تعجز عنها الطبقة الواحدة.",
+      "secret": "الأوزان (weights) هي الذاكرة القابلة للتعديل — البرنامج لا يُكتب بل يُدرَّب، والخطأ هو إشارة التصحيح.",
+      "limit": "البيرسيبترون أحادي الطبقة يفشل في XOR (غير القابل للفصل خطيًا) — المختبر يُظهر الفشل نفسه لا يخفيه؛ والضجيج الصحفي (1958) درس مبكر في الفرق بين القدرة الفعلية والسرد.",
+      "lab": {
+        "id": "lab04",
+        "labelAr": "البيرسيبترون (روزنبلات 1957)",
+        "path": "tools/ai_history_labs/lab04_perceptron.py",
+        "marker": "AIHIST_LAB04_PERCEPTRON",
+        "command": "python3 tools/ai_history_labs/lab04_perceptron.py",
+        "proves": "تقارب على AND/OR وعدم تقارب بنيوي على XOR مهما طال التدريب"
+      }
+    },
+    {
+      "id": "eliza-1966",
+      "rank": 5,
+      "yearLabel": "1966",
+      "yearSort": 1966,
+      "titleAr": "ELIZA — وهم الفهم من قواعد الأنماط",
+      "titleEn": "Weizenbaum's ELIZA (1966)",
+      "sourceLevel": "transcript",
+      "sourceLevelAr": "نص مفرّغ في اللقطة",
+      "videoSays": "نشر جوزيف فايزنباوم (1966) برنامج ELIZA الذي حاور نصيًا بمطابقة كلمات وأنماط وقواعد إعادة صياغة، بأسلوب محاكٍ لأسئلة المعالجين النفسيين: تكتب أنك حزين فيسألك لماذا تشعر بالحزن. قد يبدو الجواب كأنه فهم حقيقي، لكن آليته مطابقة أنماط لا فهم. (النص المُستَرجَع في هذه اللقطة ينقطع في منتصف شرح الآلية؛ ما قبل الانقطاع موثّق أعلاه.)",
+      "secret": "الاستدلال العكسي — محاكاة المحادثة ممكنة بقوالب سطحية؛ لذلك «يبدو ذكيًا في المحادثة» معيار هش وحده.",
+      "limit": "ELIZA لا تملك نموذجًا للعالم ولا ذاكرة دلالية عنك؛ إعادة الصياغة القالبية تنجح اجتماعيًا وتفشل معرفيًا — وهي مرآة مبكرة لاختبار تورينغ ونقده معًا.",
+      "lab": {
+        "id": "lab02",
+        "labelAr": "اختبار تورينغ وELIZA (1950–1966)",
+        "path": "tools/ai_history_labs/lab02_turing_eliza.py",
+        "marker": "AIHIST_LAB02_TURING_ELIZA",
+        "command": "python3 tools/ai_history_labs/lab02_turing_eliza.py",
+        "proves": "محادثة قالبية بلا فهم: مطابقة أنماط وعكس ضمائر وإعادة صياغة"
+      }
+    },
+    {
+      "id": "ai-winter-1970s",
+      "rank": 6,
+      "yearLabel": "1970s",
+      "yearSort": 1970,
+      "titleAr": "شتاء الذكاء الاصطناعي — حين جفّ التمويل",
+      "titleEn": "The AI winters (1970s onwards)",
+      "sourceLevel": "description",
+      "sourceLevelAr": "وصف الفيديو",
+      "videoSays": "يذكر الوصف الرسمي صراحة «شتاء الذكاء الاصطناعي» ضمن الرحلة، ويربط افتتاح الفيديو بين الوعود الكبيرة المتعثرة وفقدان كثيرين الإيمان بالمشروع كله: لم يكن الطريق مستقيمًا بل مليئًا بالإخفاقات والوعود غير المنفذة. الخلفية القياسية: توقعات مبالغ فيها (من لغة تقرير 1958 إلى وعود دارتموث) اصطدمت بمحدودية القواعد والحوسبة، فجفّ التمويل وتراجع الاهتمام دورات متكررة.",
+      "secret": "الدورة خطيرة على الصدق العلمي — حين يسبق السردُ القدرةَ تنهار الثقة بالقدرة الحقيقية نفسها؛ الحل الهندسي تواضع الادعاءات وقياسها بمختبرات قابلة لإعادة التشغيل.",
+      "limit": "تفاصيل الدورات (تقارير مثل Lighthill 1973، وانهيارات الأنظمة الخبيرة لاحقًا) خلفية قياسية لاستكمال الشرح، لا نص مفرّغ مُستَرجَع في هذه اللقطة.",
+      "lab": {
+        "id": "lab03",
+        "labelAr": "النظام الخبير الرمزي (دارتموث 1956 والشتاء)",
+        "path": "tools/ai_history_labs/lab03_symbolic_expert.py",
+        "marker": "AIHIST_LAB03_SYMBOLIC_EXPERT",
+        "command": "python3 tools/ai_history_labs/lab03_symbolic_expert.py",
+        "proves": "Forward chaining يصنّف المعلن بقواعد ويعلن «لا أعرف» خارجها"
+      }
+    },
+    {
+      "id": "backprop-1986",
+      "rank": 7,
+      "yearLabel": "1986",
+      "yearSort": 1986,
+      "titleAr": "الانتشار الخلفي — الشبكة تتعلم بعمق",
+      "titleEn": "Backpropagation revival (1986)",
+      "sourceLevel": "background",
+      "sourceLevelAr": "خلفية قياسية موثّقة",
+      "videoSays": "يمرّ الوصف بـ«الشبكات العصبية» كمحطة مركزية بين شتاء الذكاء الاصطناعي وانتصارات الآلات؛ فالفصل الضمني في الرحلة هو عودة الشبكات بعد حلّ مشكلة الطبقة الواحدة. الخلفية القياسية: أعاد روملهارت وهينتون وويليامز (1986) إحياء الشبكات متعددة الطبقات بخوارزمية الانتشار الخلفي (backpropagation) التي تمرّر الخطأ عكسيًا فتعدّل أوزان كل طبقة — فصارت XOR وأخواتها قابلة للتعلم بالطبقة الخفية.",
+      "secret": "سلسلة التدرجات (gradient chain) — كل وزن يعرف حصته من الخطأ، فتتحول الطبقات من زخرفة إلى آلة تعلم فعلية.",
+      "limit": "الانتشار الخلفي وحده لا يكفي تاريخيًا؛ احتاج أيضًا بيانات وحوسبة أكبر، وهو ما يظهر في عصر التعلم العميق تاليًا.",
+      "lab": {
+        "id": "lab05",
+        "labelAr": "الانتشار الخلفي (1986)",
+        "path": "tools/ai_history_labs/lab05_mlp_backprop.py",
+        "marker": "AIHIST_LAB05_MLP_BACKPROP",
+        "command": "python3 tools/ai_history_labs/lab05_mlp_backprop.py",
+        "proves": "MLP بطبقة خفية يتعلم XOR ببذرة مثبتة وخطأ يقترب من الصفر"
+      }
+    },
+    {
+      "id": "deepblue-1997",
+      "rank": 8,
+      "yearLabel": "1997",
+      "yearSort": 1997,
+      "titleAr": "ديب بلو يهزم كاسباروف — نصر البحث",
+      "titleEn": "Deep Blue beats Kasparov (1997)",
+      "sourceLevel": "description",
+      "sourceLevelAr": "وصف الفيديو",
+      "videoSays": "يذكر الوصف «انتصار الآلات في الشطرنج» محطةً في الرحلة من آلة عجزت عن تمييز إشكال بسيطة إلى أنظمة تحل مسائل رياضية وعلمية معقدة. الخلفية القياسية: في مايو 1997 هزم حاسوب ديب بلو (IBM) بطل العالم غاري كاسباروف بتقييم مئات الملايين من الوضعيات في الثانية — بحث عميق (minimax) مع تقييم موضعي هندسي وحوسبة متخصصة، لا تعلمًا عصبيًا.",
+      "secret": "البحث + التقييم — حين تكون القواعد تامة والمعلومات كاملة، يغلب الحاسوبُ الشاملُ الإنسانَ؛ وحين تنكسر هذه الشروط (غو) نحتاج شيئًا آخر.",
+      "limit": "نصر الشطرنج لا يعمّم على العالم المفتوح؛ هو قمة مسار القواعد والبحث لا نهاية تاريخ الذكاء.",
+      "lab": {
+        "id": "lab06",
+        "labelAr": "البحث من ديب بلو إلى ألفا غو (1997–2016)",
+        "path": "tools/ai_history_labs/lab06_search_selfplay.py",
+        "marker": "AIHIST_LAB06_SEARCH_SELFPLAY",
+        "command": "python3 tools/ai_history_labs/lab06_search_selfplay.py",
+        "proves": "Alpha-beta يطابق قرار minimax بعقد أقل واللعب المثالي لا يخسر ضد العشوائي"
+      }
+    },
+    {
+      "id": "deeplearning-alphago-2012-2016",
+      "rank": 9,
+      "yearLabel": "2012–2016",
+      "yearSort": 2012,
+      "titleAr": "التعلم العميق وألفا غو — حين تعلمت الآلة من ذاتها",
+      "titleEn": "Deep learning (AlexNet 2012) and AlphaGo (2016)",
+      "sourceLevel": "background",
+      "sourceLevelAr": "خلفية قياسية موثّقة",
+      "videoSays": "يذكر الوصف «انتصار الآلات في ... لعبة غو» و«ثورة التعلّم العميق» قبل ظهور ChatGPT مباشرة. الخلفية القياسية: في 2012 فازت أليكس نت (Krizhevsky وSutskever وHinton) بمسابقة ImageNet بهامش ضخم، مدفوعة بوحدات GPU والبيانات الضخمة؛ وفي 2016 هزم ألفا غو (DeepMind) لي سيدول 4–1 في غو، لعبة يفوق عدد أوضاعها الذرات المرئية فلا يحسمها البحث الشامل وحده، فجمع ألفا غو بين بحث مونت كارلو وشبكات عصبية تعلمت التقييم — وفي نسخته الصفرية تعلم من الصفر باللعب ضد ذاته (self-play).",
+      "secret": "ثلاثية الثورة — بيانات أكبر + حوسبة أسرع (GPU) + تمثيل متعلم عميق؛ والتعلم الذاتي باللعب يولّد بياناته بنفسه حين تكون البيئة مغلقة القواعد.",
+      "limit": "مختبرنا يبني نصف ألفا غو القابل للبرهان في صفحة واحدة (البحث) ويعلن النصف الآخر (الشبكات المتعلمة ذاتيًا) ولا يدّعيه؛ التعلم الذاتي يحتاج محاكاة وحوسبة لا يملكها مختبر تعليمي.",
+      "lab": {
+        "id": "lab06",
+        "labelAr": "البحث من ديب بلو إلى ألفا غو (1997–2016)",
+        "path": "tools/ai_history_labs/lab06_search_selfplay.py",
+        "marker": "AIHIST_LAB06_SEARCH_SELFPLAY",
+        "command": "python3 tools/ai_history_labs/lab06_search_selfplay.py",
+        "proves": "Alpha-beta يطابق قرار minimax بعقد أقل واللعب المثالي لا يخسر ضد العشوائي"
+      }
+    },
+    {
+      "id": "transformer-chatgpt-2017-2022",
+      "rank": 10,
+      "yearLabel": "2017–2022",
+      "yearSort": 2017,
+      "titleAr": "المحوّل وChatGPT — الكلمة التالية أولًا",
+      "titleEn": "Transformer (2017) to ChatGPT (2022)",
+      "sourceLevel": "background",
+      "sourceLevelAr": "خلفية قياسية موثّقة",
+      "videoSays": "يختم الوصف الرحلة بـ«ثورة التعلّم العميق وظهور ChatGPT» ويسأل بعدها مباشرة: هل يفهم الذكاء حقًا ما يقوله؟ الخلفية القياسية: قدّم Vaswani وآخرون (2017) بنية المحوّل (Transformer) القائمة على الانتباه (attention) بلا تسلسل قسري، فصارت النماذج اللغوية الضخمة تتعلم توزيع الكلمة التالية من نصوص عملاقة؛ أطلق ChatGPT (نوفمبر 2022) فجعل التنبؤ بالكلمة التالية واجهةً يومية للملايين.",
+      "secret": "الانتباه = أوزان صلة بين الرموز تُحسب في كل طبقة؛ والتنبؤ بالرمز التالي (next-token prediction) هدفٌ بسيط بصياغته ضخمٌ بآثاره حين تُدرَّب عليه مليارات الرموز.",
+      "limit": "مختبر الانتباه هنا نموذج رياضي مصغّر بيدًا (embeddings يدوية)، ومختبر الكلمة التالية نموذج إحصائي (n-gram) لا محوّل؛ كلاهما يشرح المبدأ ولا يعيد بناء GPT — والفريق بينهما يُعلَن في المختبرين أنفسهم.",
+      "lab": {
+        "id": "lab07",
+        "labelAr": "الانتباه في المحوّل (2017)",
+        "path": "tools/ai_history_labs/lab07_attention.py",
+        "marker": "AIHIST_LAB07_ATTENTION",
+        "command": "python3 tools/ai_history_labs/lab07_attention.py",
+        "proves": "أوزان انتباه مجموعها 1 وقناع سببي صفري فوق القطر (رياضيات مصغرة)"
+      }
+    },
+    {
+      "id": "open-question-understanding",
+      "rank": 11,
+      "yearLabel": "2022–اليوم",
+      "yearSort": 2022,
+      "titleAr": "السؤال الأكبر المفتوح — هل تفهم الآلة؟",
+      "titleEn": "The open question: does it understand? (Part Two teaser)",
+      "sourceLevel": "description",
+      "sourceLevelAr": "وصف الفيديو",
+      "videoSays": "يختم الوصف بسؤاله الأكبر — «هل يفهم الذكاء الاصطناعي حقًا ما يقوله؟» — ويعلن أنه موضوع الجزء الثاني «داخل عقل الآلة». الافتتاح نفسه زرع السؤال من الطرف الآخر: من آلة 1958 التي لا تجري محادثة بسيطة إلى أنظمة 2026 تكتب البرامج وتحلل الصور وتتكلم لغات وتساعد في اكتشافات علمية، وبعض أحلام العلماء صار واقعًا والطريق إليه لم يكن مستقيمًا.",
+      "secret": "التمييز بين المحاكاة السلوكية والتمثيل الداخلي سؤال هندسي قابل للفحص جزئيًا (هل توجد تمثيلات؟ هل تنتقل المهارة؟ هل تنهار خارج التوزيع؟) لا حكمًا انطباعيًا بـ«يبدو ذكيًا».",
+      "limit": "هذا المسار يعلّم تاريخ الجزء الأول وآلياته القابلة للبناء؛ حسم «الفهم» موضوع الجزء الثاني المعلن، ونحن لا نحسمه هنا بالادعاء.",
+      "lab": {
+        "id": "lab08",
+        "labelAr": "توقع الكلمة التالية (سلف عصر ChatGPT)",
+        "path": "tools/ai_history_labs/lab08_next_token.py",
+        "marker": "AIHIST_LAB08_NEXT_TOKEN",
+        "command": "python3 tools/ai_history_labs/lab08_next_token.py",
+        "proves": "Bigram يتوقع التالي داخل مدونته ويدخل دورات ويعلن «لا أعرف» خارجها"
+      }
+    }
+  ],
+  "labs": [
+    {
+      "id": "lab01",
+      "labelAr": "العصبونة الرياضية (ماكولوك–بيتس 1943)",
+      "path": "tools/ai_history_labs/lab01_neuron_logic.py",
+      "marker": "AIHIST_LAB01_NEURON_LOGIC",
+      "command": "python3 tools/ai_history_labs/lab01_neuron_logic.py",
+      "proves": "AND/OR/NOT بعصبونة واحدة وXOR بشبكة ثلاث عصبونات تطابق جدول الحقيقة"
+    },
+    {
+      "id": "lab02",
+      "labelAr": "اختبار تورينغ وELIZA (1950–1966)",
+      "path": "tools/ai_history_labs/lab02_turing_eliza.py",
+      "marker": "AIHIST_LAB02_TURING_ELIZA",
+      "command": "python3 tools/ai_history_labs/lab02_turing_eliza.py",
+      "proves": "محادثة قالبية بلا فهم: مطابقة أنماط وعكس ضمائر وإعادة صياغة"
+    },
+    {
+      "id": "lab03",
+      "labelAr": "النظام الخبير الرمزي (دارتموث 1956 والشتاء)",
+      "path": "tools/ai_history_labs/lab03_symbolic_expert.py",
+      "marker": "AIHIST_LAB03_SYMBOLIC_EXPERT",
+      "command": "python3 tools/ai_history_labs/lab03_symbolic_expert.py",
+      "proves": "Forward chaining يصنّف المعلن بقواعد ويعلن «لا أعرف» خارجها"
+    },
+    {
+      "id": "lab04",
+      "labelAr": "البيرسيبترون (روزنبلات 1957)",
+      "path": "tools/ai_history_labs/lab04_perceptron.py",
+      "marker": "AIHIST_LAB04_PERCEPTRON",
+      "command": "python3 tools/ai_history_labs/lab04_perceptron.py",
+      "proves": "تقارب على AND/OR وعدم تقارب بنيوي على XOR مهما طال التدريب"
+    },
+    {
+      "id": "lab05",
+      "labelAr": "الانتشار الخلفي (1986)",
+      "path": "tools/ai_history_labs/lab05_mlp_backprop.py",
+      "marker": "AIHIST_LAB05_MLP_BACKPROP",
+      "command": "python3 tools/ai_history_labs/lab05_mlp_backprop.py",
+      "proves": "MLP بطبقة خفية يتعلم XOR ببذرة مثبتة وخطأ يقترب من الصفر"
+    },
+    {
+      "id": "lab06",
+      "labelAr": "البحث من ديب بلو إلى ألفا غو (1997–2016)",
+      "path": "tools/ai_history_labs/lab06_search_selfplay.py",
+      "marker": "AIHIST_LAB06_SEARCH_SELFPLAY",
+      "command": "python3 tools/ai_history_labs/lab06_search_selfplay.py",
+      "proves": "Alpha-beta يطابق قرار minimax بعقد أقل واللعب المثالي لا يخسر ضد العشوائي"
+    },
+    {
+      "id": "lab07",
+      "labelAr": "الانتباه في المحوّل (2017)",
+      "path": "tools/ai_history_labs/lab07_attention.py",
+      "marker": "AIHIST_LAB07_ATTENTION",
+      "command": "python3 tools/ai_history_labs/lab07_attention.py",
+      "proves": "أوزان انتباه مجموعها 1 وقناع سببي صفري فوق القطر (رياضيات مصغرة)"
+    },
+    {
+      "id": "lab08",
+      "labelAr": "توقع الكلمة التالية (سلف عصر ChatGPT)",
+      "path": "tools/ai_history_labs/lab08_next_token.py",
+      "marker": "AIHIST_LAB08_NEXT_TOKEN",
+      "command": "python3 tools/ai_history_labs/lab08_next_token.py",
+      "proves": "Bigram يتوقع التالي داخل مدونته ويدخل دورات ويعلن «لا أعرف» خارجها"
+    }
+  ]
+}

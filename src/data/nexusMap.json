@@ -6,10 +6,10 @@
     "repo": "celiaelazamey-arch/celasay",
     "productionUrl": "https://celasay.pro",
     "healthPath": "/api/health",
-    "repoFiles": 687,
-    "driveFiles": 93,
+    "repoFiles": 705,
+    "driveFiles": 94,
     "drivePresent": 79,
-    "drivePending": 14,
+    "drivePending": 15,
     "driveManifestAt": "2026-12-12"
   },
   "rule": {
@@ -18,8 +18,8 @@
     "vercelScope": "الالتزام المنشور يُستنسخ في commitSha داخل /api/health"
   },
   "counts": {
-    "github": 687,
-    "drive": 93,
+    "github": 705,
+    "drive": 94,
     "vercel": 1
   },
   "entries": [
@@ -226,6 +226,16 @@
       "driveState": "present"
     },
     {
+      "path": "docs/AI-HISTORY-PYTHON-MAGIC-AR.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "80 · AI-HISTORY-PYTHON-MAGIC-AR.md",
+      "driveFolder": "celasay",
+      "driveState": "pending"
+    },
+    {
       "path": "docs/AI-SECRETS-2026-PLAN-AR.md",
       "surfaces": [
         "github",
@@ -261,7 +271,7 @@
         "github",
         "drive"
       ],
-      "driveName": "80 · BRANCH-TRIAGE.md",
+      "driveName": "81 · BRANCH-TRIAGE.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -451,7 +461,7 @@
         "github",
         "drive"
       ],
-      "driveName": "81 · DURABILITY-STORAGE-AR.md",
+      "driveName": "82 · DURABILITY-STORAGE-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -491,7 +501,7 @@
         "github",
         "drive"
       ],
-      "driveName": "82 · GAWDAT-MAP-AR.md",
+      "driveName": "83 · GAWDAT-MAP-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -521,7 +531,7 @@
         "github",
         "drive"
       ],
-      "driveName": "83 · HIKMAH-AR.md",
+      "driveName": "84 · HIKMAH-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -591,7 +601,7 @@
         "github",
         "drive"
       ],
-      "driveName": "84 · LEGENDS-MIRROR-AR.md",
+      "driveName": "85 · LEGENDS-MIRROR-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -611,7 +621,7 @@
         "github",
         "drive"
       ],
-      "driveName": "85 · MERGE-PROTOCOL-AR.md",
+      "driveName": "86 · MERGE-PROTOCOL-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -621,7 +631,7 @@
         "github",
         "drive"
       ],
-      "driveName": "86 · MFA-OPERATIONS-AR.md",
+      "driveName": "87 · MFA-OPERATIONS-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -781,7 +791,7 @@
         "github",
         "drive"
       ],
-      "driveName": "87 · QURAN-CHARTER-AR.md",
+      "driveName": "88 · QURAN-CHARTER-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -791,7 +801,7 @@
         "github",
         "drive"
       ],
-      "driveName": "88 · QURAN-SOURCES-AR.md",
+      "driveName": "89 · QURAN-SOURCES-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -801,7 +811,7 @@
         "github",
         "drive"
       ],
-      "driveName": "89 · QURAN-UNIT-EVALUATION-AR.md",
+      "driveName": "90 · QURAN-UNIT-EVALUATION-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -911,7 +921,7 @@
         "github",
         "drive"
       ],
-      "driveName": "90 · SUPABASE-UNIFY-KIT-AR.md",
+      "driveName": "91 · SUPABASE-UNIFY-KIT-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -921,7 +931,7 @@
         "github",
         "drive"
       ],
-      "driveName": "91 · TENANT-ROLLOUT-AR.md",
+      "driveName": "92 · TENANT-ROLLOUT-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -961,7 +971,7 @@
         "github",
         "drive"
       ],
-      "driveName": "92 · VERIFICATION-REPORT-2026-12-12-AR.md",
+      "driveName": "93 · VERIFICATION-REPORT-2026-12-12-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -971,7 +981,7 @@
         "github",
         "drive"
       ],
-      "driveName": "93 · VERIFICATION-REPORT-2026-12-12-B-AR.md",
+      "driveName": "94 · VERIFICATION-REPORT-2026-12-12-B-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -1048,6 +1058,12 @@
       "driveName": "68 · dropbox-connector-setup.md",
       "driveFolder": "celasay",
       "driveState": "present"
+    },
+    {
+      "path": "docs/evidence/afterzero-ai-history-capture-2026-12-13.md",
+      "surfaces": [
+        "github"
+      ]
     },
     {
       "path": "docs/evidence/agent-eval.json",
@@ -1568,6 +1584,12 @@
       ]
     },
     {
+      "path": "src/app/learn/ai-history/page.tsx",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "src/app/legends/page.tsx",
       "surfaces": [
         "github"
@@ -1760,6 +1782,12 @@
       ]
     },
     {
+      "path": "src/data/aiHistory.json",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "src/data/arenaData.ts",
       "surfaces": [
         "github"
@@ -1833,6 +1861,12 @@
     },
     {
       "path": "src/lib/agentMetrics.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/aiHistory.ts",
       "surfaces": [
         "github"
       ]
@@ -2673,6 +2707,18 @@
     },
     {
       "path": "tests/agentStreamPayload.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/aiHistory.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/aiHistoryPage.test.tsx",
       "surfaces": [
         "github"
       ]
@@ -3764,6 +3810,12 @@
       ]
     },
     {
+      "path": "tests/test_ai_history_labs.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "tests/test_arabic_batch.py",
       "surfaces": [
         "github"
@@ -4023,6 +4075,66 @@
     },
     {
       "path": "tools/agent_system_review.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/ai_history_engine.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/ai_history_labs/__init__.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/ai_history_labs/lab01_neuron_logic.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/ai_history_labs/lab02_turing_eliza.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/ai_history_labs/lab03_symbolic_expert.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/ai_history_labs/lab04_perceptron.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/ai_history_labs/lab05_mlp_backprop.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/ai_history_labs/lab06_search_selfplay.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/ai_history_labs/lab07_attention.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/ai_history_labs/lab08_next_token.py",
       "surfaces": [
         "github"
       ]

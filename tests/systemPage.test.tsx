@@ -6,6 +6,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import principles from '@/data/quranCharter.json';
 import { totals, verseOfDay, todayISO } from '@/lib/surahquran';
 import { totals as legendsTotals, legendsByRank } from '@/lib/legendsMirror';
+import { totals as aiHistoryTotals, erasByRank as aiHistoryErasByRank } from '@/lib/aiHistory';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import SystemPage from '../src/app/system/page';
@@ -141,4 +142,20 @@ it('قسم مرآة العظماء: دروس من السجل الملتزم بم
   expect(html).toContain('python3 tools/legends_mirror.py --check');
   expect(html).toContain('href="/legends"');
   expect(html).toContain('لا سير موثقة');
+});
+
+it('قسم سحر بايثون: عصور من السجل الملتزم ومراسي مختبرات حقيقية، وحدود التغطية معلنة', () => {
+  const html = renderToStaticMarkup(createElement(SystemPage));
+  expect(html).toContain('id="ai-history"');
+  expect(html).toContain('src/data/aiHistory.json');
+  expect(html).toContain('docs/evidence/afterzero-ai-history-capture-2026-12-13.md');
+  const t = aiHistoryTotals();
+  expect(html).toContain(`${t.eras} عصرًا · ${t.labs} مختبرًا`);
+  for (const era of aiHistoryErasByRank()) {
+    expect(html).toContain(era.titleAr);
+    expect(html).toContain(era.lab.path);
+  }
+  expect(html).toContain('python3 tools/ai_history_engine.py --check');
+  expect(html).toContain('href="/learn/ai-history"');
+  expect(html).toContain('ELIZA (1966)');
 });

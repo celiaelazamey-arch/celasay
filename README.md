@@ -17,6 +17,8 @@
 
 **مرآة العظماء** — دروس هندسية من مقال «أعظم المبرمجين في العالم» ([codingmirror](https://codingmirror.com/article/top-programmer-in-the-world)): 12 عظيمًا في طبقتين معلنَتَين — الادعاء كما نُشر بتاريخه (بما فيه ما هو محل نظر تحريري، موثّق في [ملاحظات التحرير](docs/LEGENDS-MIRROR-AR.md))، ودرس اجتهادي **مربوط بملف حقيقي وعلامة نصّية** تثبّتها بوابة `--check` (مطبَّق/جزئي/غائب كما في theories_gate). المرآة في [`/legends`](src/app/legends/page.tsx) وبطاقة في `/system#legends`.
 
+**سحر بايثون · كيف بدأ الذكاء الاصطناعي؟** — مسار تعليمي نظامي من وثائقي «ما بعد الصفر» (الجزء الأول، 21:45): 11 عصرًا من 1943 إلى سؤال «هل تفهم الآلة؟» موسومة بسوية مصدرها (النص المفرّغ في اللقطة ينقطع عند ELIZA 1966 — معلن لا مخفي)، وكل عصر مربوط بمختبر بايثون قياسي في `tools/ai_history_labs/` **بملف حقيقي وعلامة نصّية** تثبّتها بوابة `--check` — تشغيل المختبر برهان العصر. المسار في [`/learn/ai-history`](src/app/learn/ai-history/page.tsx) وبطاقة في `/system#ai-history`. [النطاق والحدود والتمارين](docs/AI-HISTORY-PYTHON-MAGIC-AR.md).
+
 **المجلس الاستشاري:** وضع `council` يُرسل المشكلة إلى ثلاثة مقاعد (معماري · مدقق أمني · مصمم تجربة) كلٌّ يرى برّيفًا مختلفًا، ثم قرار واحد معلَّل بقاعدة مكتوبة في الكود — لا بالانطباع. التفاصيل والحدود: [`docs/COUNCIL-MODE-AR.md`](docs/COUNCIL-MODE-AR.md).
 
 **الخريطة النظرية:** [`docs/AI-THEORY-TO-SYSTEM-AR.md`](docs/AI-THEORY-TO-SYSTEM-AR.md) — 33 مبدأً هندسيًا من 1950 إلى 2027، منها **31 مربوطًا بملف وعلامة نصّية** في هذه الشجرة (يُتحقَّق منها بـ`python3 tools/theories_gate.py --check`)، والمبدآن 3 و28 معلنان **غير مطبَّقين** لا مخفيان.
@@ -42,16 +44,16 @@ Stack: **Next.js 16.5 (Turbopack) · React 19.3 · TypeScript 6.0 (strict) · Ta
 
 | | Signal | Measured | Evidence |
 |---|---|---|---|
-| ✅ | اختبارات معلنة (ثابتة بلا حلقات) | 1992 / 250 | `183 ملفات في tests/` |
+| ✅ | اختبارات معلنة (ثابتة بلا حلقات) | 2004 / 250 | `185 ملفات في tests/` |
 | ✅ | مسارات API محمية بـ requireUser | 100% | `34/34 مسار (+7 سطح مصادقة مستثنى صراحةً)` |
 | ✅ | بوابات CI مفعّلة | 12 / 12 | `.github/workflows/ci.yml` |
 | ✅ | actions مثبّتة بـ SHA | 100% | `21/21 مرجع في 7 ملف` |
 | ✅ | موصّلات بعقد status موحّد | 5 / 5 | `src/app/api/connectors/*/status/route.ts` |
 | ✅ | حدود موثقة صراحة | 3 / 1 | `docs/real-verification-2026-12-05.md §9` |
-| ✅ | مستندات + SECURITY + CONTRIBUTING | 99 / 10 | `docs/*.md + SECURITY.md + CONTRIBUTING.md` |
+| ✅ | مستندات + SECURITY + CONTRIBUTING | 101 / 10 | `docs/*.md + SECURITY.md + CONTRIBUTING.md` |
 | ✅ | مكوّنات تحمل وسوم صدق صريحة | 2 / 1 | `src/components/*.tsx` |
 
-> 1992 اختباراً في 183 ملفاً — **معلنة** لا منفَّذة؛ العدد المنفَّذ يطبعه Vitest.
+> 2004 اختباراً في 185 ملفاً — **معلنة** لا منفَّذة؛ العدد المنفَّذ يطبعه Vitest.
 
 <!-- readiness:end -->
 

@@ -4,6 +4,7 @@ import { reference, sourceUrl } from '@/lib/sunnah';
 import principles from '@/data/quranCharter.json';
 import { totals, verseOfDay, todayISO } from '@/lib/surahquran';
 import { totals as legendsTotals, legendsByRank } from '@/lib/legendsMirror';
+import { totals as aiHistoryTotals, erasByRank } from '@/lib/aiHistory';
 import React from 'react';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -249,6 +250,51 @@ function LegendsPanel() {
   );
 }
 
+function AiHistoryPanel() {
+  // كل عصر ومختبر هنا من src/data/aiHistory.json — العصر كما يقدمه الفيديو
+  // بوسم مصدره، والمختبر كما يُختبَر: ملف حقيقي وعلامة تثبّتها بوابة --check.
+  const t = aiHistoryTotals();
+  return (
+    <section id="ai-history" className={CARD}>
+      <div className="flex items-center gap-2 flex-wrap">
+        <FlaskConical className="w-4 h-4 text-emerald-500" />
+        <h2 className="text-sm font-bold">سحر بايثون · تاريخ الذكاء الاصطناعي بمختبرات حية</h2>
+        <span className={PILL_OK}>
+          {t.eras} عصرًا · {t.labs} مختبرًا
+        </span>
+      </div>
+      <p className={MUTED}>
+        المصدر: <code className="text-[10px]">src/data/aiHistory.json</code> — مبني من لقطة{' '}
+        <code className="text-[10px]">docs/evidence/afterzero-ai-history-capture-2026-12-13.md</code>{' '}
+        ({t.capturedAt}) لوثائقي «كيف بدأ الذكاء الاصطناعي؟» لقناة ما بعد الصفر ({t.duration}).
+      </p>
+      <ul className="space-y-1">
+        {erasByRank().map((era) => (
+          <li key={era.id} className="text-xs leading-6">
+            <bdi dir="ltr" className="text-zinc-400">
+              {era.rank}.
+            </bdi>{' '}
+            <b>{era.titleAr}</b> ({era.yearLabel}) —{' '}
+            <code className="text-[10px] break-all">{era.lab.path}</code>
+          </li>
+        ))}
+      </ul>
+      <p className="text-sm leading-7">
+        <Link href="/learn/ai-history" className="underline">
+          افتح مسار التعلم كاملًا
+        </Link>{' '}
+        (كل عصر: ما في الفيديو + السر البرمجي + أمر تشغيل مختبره). البوابة:{' '}
+        <code className="text-[10px]">python3 tools/ai_history_engine.py --check</code>
+      </p>
+      <p className={`${MUTED} leading-relaxed`}>
+        حدود: النص المفرّغ في اللقطة ينقطع عند ELIZA (1966) — {t.transcriptEras} عصور فقط موسومة
+        «نص مفرّغ في اللقطة»، والباقي «وصف الفيديو» أو «خلفية قياسية» (التفاصيل في
+        docs/AI-HISTORY-PYTHON-MAGIC-AR.md). المختبرات مبادئ مصغّرة مشغّلة، لا ادعاء فهم آلي.
+      </p>
+    </section>
+  );
+}
+
 export default function SystemPage() {
   const cvab = readCvabReport();
   const verify = readVerificationReport();
@@ -285,6 +331,8 @@ export default function SystemPage() {
         <QuranPanel />
 
         <LegendsPanel />
+
+        <AiHistoryPanel />
 
         <section id="charter" className={CARD}>
           <h2 className="font-bold text-lg">ميثاق النظام المستلهم من القرآن الكريم والسنة النبوية</h2>
