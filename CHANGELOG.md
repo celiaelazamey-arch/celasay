@@ -15,6 +15,35 @@ not a product release.
 - This file records changes, not claims of quality: capability claims live in the README table and
   only count when they carry evidence.
 
+## [0.1.1] — 2026-12-13
+
+Hardening pass after the first audit tag: the completion audit landed as a permanent tool, the
+deploy pipeline was repaired and then guarded, MFA and the Supabase unification package were
+merged, and the dependency baseline moved with TypeScript held at `~6.0.3`.
+
+### 2026-12-13
+- fix(deploy): تثبيت الحزم قبل خطة ما قبل النشر — إصلاح سقوط Deploy production ([#227](https://github.com/celiaelazamey-arch/celasay/pull/227), `c2cd11a`)
+- chore(deps): تحديث 8 من 9 حزم مع إبقاء TypeScript ~6.0.3 (يستبدل #223) ([#226](https://github.com/celiaelazamey-arch/celasay/pull/226), `aa6ceae`)
+- chore(deps): bump the npm-updates group across 1 directory with 9 updates ([#223](https://github.com/celiaelazamey-arch/celasay/pull/223), `aa6ceae`)
+- docs(supabase): دمج حزمة التوحيد بعد توليد الأدلة (يستبدل #221) ([#225](https://github.com/celiaelazamey-arch/celasay/pull/225), `e781a00`)
+- docs(supabase): حزمة توحيد مشروعَي Supabase — مسار يدوي آمن نحو الإنتاج ([#221](https://github.com/celiaelazamey-arch/celasay/pull/221), `e781a00`)
+- feat(auth): دمج MFA بعد حل التعارضات — تغطية وصلحت العتبة وحارس أُصلح (يستبدل #211) ([#224](https://github.com/celiaelazamey-arch/celasay/pull/224), `ae33576`)
+- feat(auth): MFA rebuilt on main with the three review gaps closed (supersedes #177) ([#211](https://github.com/celiaelazamey-arch/celasay/pull/211), `ae33576`)
+- docs(verification): audit the tree across Node and Python, fix four gate defects ([#207](https://github.com/celiaelazamey-arch/celasay/pull/207), `a90a211`)
+- feat(gates): دمج تدقيق #207 بعد حل التعارضات — بوابة precommit الموفَّقة + حرس محدَّثون ([#222](https://github.com/celiaelazamey-arch/celasay/pull/222), `a90a211`)
+- feat(quran+legends): جسرا surahquran ومرآة العظماء — محركا بايثون ببوابات تحقق ([#220](https://github.com/celiaelazamey-arch/celasay/pull/220), `0dd87eb`)
+- chore(deps): bump the actions-updates group with 2 updates ([#213](https://github.com/celiaelazamey-arch/celasay/pull/213), `3c2c77f`)
+- feat(audit): مقياس اكتمال النظام — 13 بُعداً + دليل مُقاس (96.71%) ([#219](https://github.com/celiaelazamey-arch/celasay/pull/219), `d93429d`)
+- feat(tenants): stage verified-account onboarding, database checks and agent limits ([#218](https://github.com/celiaelazamey-arch/celasay/pull/218), `bb21136`)
+- fix(auth): isolate local workspaces and reject stale account sync ([#217](https://github.com/celiaelazamey-arch/celasay/pull/217), `3c9093c`)
+- feat(hikmah): integrate charter, Sunnah register and evidence panel ([#216](https://github.com/celiaelazamey-arch/celasay/pull/216), `ee4dfb6`)
+- feat(automations): honest counters and a digest that reads real mail (rebuilt #206) ([#210](https://github.com/celiaelazamey-arch/celasay/pull/210), `9d5723e`)
+
+### 2026-12-12
+- feat(tooling): npm run gate runs the CI list locally; make the artefact check read-only ([#215](https://github.com/celiaelazamey-arch/celasay/pull/215), `dcf404c`)
+- fix(tools): one route set for the protected-routes ratio, exemption printed not subtracted ([#212](https://github.com/celiaelazamey-arch/celasay/pull/212), `4708a4f`)
+- feat(audit): branch triage, honest README, changelog, 40-task eval & Production PASS gate ([#209](https://github.com/celiaelazamey-arch/celasay/pull/209), `e3b37b4`)
+
 ## [0.1.0-audit] — 2026-12-12
 
 First annotated tag on `main` (`0a759da`). Production served the same SHA at tag time
