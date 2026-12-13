@@ -1,0 +1,187 @@
+{
+  "schemaVersion": 1,
+  "tool": "tools/system_completion_audit.py",
+  "mode": "full",
+  "measured_at": "2026-12-13T11:46:17Z",
+  "git_sha": "bb21136",
+  "score_percent": 96.71,
+  "weight_measured": 100,
+  "weight_total": 100,
+  "dimensions_measured": 13,
+  "dimensions_total": 13,
+  "dimensions": [
+    {
+      "id": "typecheck",
+      "name": "فحص الأنواع (tsc)",
+      "weight": 8,
+      "ratio": 1.0,
+      "achieved": 8.0,
+      "how": "منفَّذ الآن",
+      "evidence": "خطوة Typecheck في gate — ناجحة",
+      "detail": {}
+    },
+    {
+      "id": "lint",
+      "name": "التنقيح (ESLint)",
+      "weight": 5,
+      "ratio": 1.0,
+      "achieved": 5.0,
+      "how": "منفَّذ الآن",
+      "evidence": "خطوة Lint في gate — ناجحة",
+      "detail": {}
+    },
+    {
+      "id": "unit_tests",
+      "name": "اختبارات الوحدة (Vitest)",
+      "weight": 18,
+      "ratio": 1.0,
+      "achieved": 18.0,
+      "how": "منفَّذ الآن",
+      "evidence": "2610/2610 اختباراً في 171/171 ملفاً — منفَّذة الآن (ناجحة)",
+      "detail": {}
+    },
+    {
+      "id": "python_tests",
+      "name": "اختبارات بايثون",
+      "weight": 6,
+      "ratio": 1.0,
+      "achieved": 6.0,
+      "how": "منفَّذ الآن",
+      "evidence": "283 اختبار بايثون — ناجح",
+      "detail": {}
+    },
+    {
+      "id": "coverage",
+      "name": "التغطية المقيسة",
+      "weight": 12,
+      "ratio": 0.8023,
+      "achieved": 9.628,
+      "how": "منفَّذ الآن",
+      "evidence": "statements 83.77% · branches 71.91% · functions 79.13% · lines 86.11%",
+      "detail": {}
+    },
+    {
+      "id": "ci_gates",
+      "name": "بوابات CI المنفَّذة",
+      "weight": 12,
+      "ratio": 0.9655,
+      "achieved": 11.586,
+      "how": "منفَّذ الآن",
+      "evidence": "28/29 خطوة CI",
+      "detail": {}
+    },
+    {
+      "id": "api_protection",
+      "name": "حماية مسارات API",
+      "weight": 8,
+      "ratio": 1.0,
+      "achieved": 8.0,
+      "how": "فحص ساكن",
+      "evidence": "",
+      "detail": {
+        "total": 40,
+        "protected": 34,
+        "exempt_auth": 6,
+        "open": []
+      }
+    },
+    {
+      "id": "secrets",
+      "name": "أسرار النظام ونظافتها",
+      "weight": 8,
+      "ratio": 1.0,
+      "achieved": 8.0,
+      "how": "فحص ساكن",
+      "evidence": "مسح مضمَّن: 0 أثر; سجل تنازلات الأسرار محدَّث; مصفوفة البيئة مطابقة للكود",
+      "detail": {
+        "hardcoded_hits": [],
+        "waiver_ledger_current": true,
+        "env_matrix_ok": true
+      }
+    },
+    {
+      "id": "docs",
+      "name": "التوثيق والمعرفة",
+      "weight": 6,
+      "ratio": 1.0,
+      "achieved": 6.0,
+      "how": "فحص ساكن",
+      "evidence": "الملفات الأساسية 4/4; docs/*.md = 87; كتلة Readiness في README; قيود CHANGELOG = 198; روابط مكسورة = 0",
+      "detail": {
+        "docs_md": 87,
+        "changelog_entries": 198,
+        "broken_links": []
+      }
+    },
+    {
+      "id": "database",
+      "name": "قاعدة البيانات وRLS",
+      "weight": 5,
+      "ratio": 1.0,
+      "achieved": 5.0,
+      "how": "فحص ساكن",
+      "evidence": "الترحيلات = 18; الجداول = 8; RLS مفعّل على 8/8 (deny-by-default)",
+      "detail": {
+        "migrations": 18,
+        "tables": 8,
+        "rls_enabled": 8,
+        "missing_rls": []
+      }
+    },
+    {
+      "id": "hygiene",
+      "name": "نظافة الشجرة",
+      "weight": 4,
+      "ratio": 1.0,
+      "achieved": 4.0,
+      "how": "فحص ساكن",
+      "evidence": "ملفات فارغة = 0; علامات TODO حقيقية = 0; الأدلة المولَّدة محدَّثة",
+      "detail": {
+        "empty_files": [],
+        "todo_markers": [],
+        "artefacts_current": true
+      }
+    },
+    {
+      "id": "connectors",
+      "name": "عقود الموصلات",
+      "weight": 3,
+      "ratio": 1.0,
+      "achieved": 3.0,
+      "how": "فحص ساكن",
+      "evidence": "عقد status موحّد 5/5",
+      "detail": {
+        "connectors": [
+          "dropbox",
+          "github",
+          "google-drive",
+          "linear",
+          "notion"
+        ],
+        "with_status_contract": [
+          "dropbox",
+          "github",
+          "google-drive",
+          "linear",
+          "notion"
+        ]
+      }
+    },
+    {
+      "id": "evals",
+      "name": "التقييمات الوظيفية",
+      "weight": 5,
+      "ratio": 0.9,
+      "achieved": 4.5,
+      "how": "فحص ساكن",
+      "evidence": "التقييم التنافسي 90.00% على 40 مهمة",
+      "detail": {
+        "mean_success_rate": 0.9,
+        "suite_size": 40
+      }
+    }
+  ],
+  "notes": [
+    "E2E (Playwright) غير منفَّذ محلياً: تنزيل المتصفح محجوب في هذه البيئة — احتُسبت خطوة غير مكتملة من أصل 29."
+  ]
+}

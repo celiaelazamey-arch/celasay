@@ -6,7 +6,7 @@
     "repo": "celiaelazamey-arch/celasay",
     "productionUrl": "https://celasay.pro",
     "healthPath": "/api/health",
-    "repoFiles": 638,
+    "repoFiles": 640,
     "driveFiles": 87,
     "drivePresent": 79,
     "drivePending": 8,
@@ -18,7 +18,7 @@
     "vercelScope": "الالتزام المنشور يُستنسخ في commitSha داخل /api/health"
   },
   "counts": {
-    "github": 638,
+    "github": 640,
     "drive": 87,
     "vercel": 1
   },
@@ -1033,6 +1033,12 @@
     },
     {
       "path": "docs/evidence/retry-proof.json",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "docs/evidence/system-completion-report.json",
       "surfaces": [
         "github"
       ]
@@ -4131,6 +4137,12 @@
     },
     {
       "path": "tools/solve_lock2_ecm.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/system_completion_audit.py",
       "surfaces": [
         "github"
       ]
