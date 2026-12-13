@@ -24,7 +24,12 @@ export const PROBE_TIMEOUT_MS = 1_500;
 export async function probeWorkspaceRead() {
   if (projectStatus() !== 'approved') return 'not-approved';
   const env = resolveServiceEnv();
-  if (!env || !process.env.NEXT_PUBLIC_SUPABASE_URL || env.serviceKey.startsWith('sb_publishable_')) {
+  // لا شرطَ على NEXT_PUBLIC تحديدًا: resolveServiceEnv يقبل SUPABASE_URL أيضًا،
+  // وحين يكون المشروع approved فالعنوان الصريح في env لا بد أن يساوي عنوانَ
+  // التثبيت (projectStatus يقارن auth وservice به) — فالمسبار يقرأ البوابة
+  // المعتمدة أيًّا كان أيُّ المتغيرين حملها. بلا أي عنوان صريح تبقى
+  // resolveServiceEnv فارغةً والحالة unconfigured كما كانت.
+  if (!env || env.serviceKey.startsWith('sb_publishable_')) {
     return 'unconfigured';
   }
   try {

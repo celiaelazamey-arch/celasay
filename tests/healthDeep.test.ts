@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 import { GET as healthGet } from '../src/app/api/health/route';
 import { stubSupabaseAuth, TEST_ACCESS_TOKEN, TEST_USER } from './helpers/authStub';
+import { DEFAULT_SUPABASE_PROJECT_REF, DEFAULT_SUPABASE_URL } from '../src/lib/supabaseConfig';
 
 function deepRequest(token?: string): NextRequest {
   return new NextRequest('http://localhost/api/health?deep=true', {
@@ -119,6 +120,49 @@ describe('/api/health?deep=true (admin-gated deep probe)', () => {
       expect(JSON.stringify(data)).not.toContain(key);
       expect(JSON.stringify(data)).not.toContain(origin);
     });
+
+  it('probes through SUPABASE_URL when the approved pin is the default project and NEXT_PUBLIC_SUPABASE_URL is unset', async () => {
+    // الربط المخالف: projectStatus() يعتمد الافتراضي عند غياب NEXT_PUBLIC،
+    // وresolveServiceEnv يقبل SUPABASE_URL — فالمسبار وحده كان يشترط
+    // NEXT_PUBLIC تحديدًا فيعود «unconfigured» رغم اكتمال بيئة الخدمة.
+    vi.stubEnv('CELASAY_APPROVED_PROJECT_REF', DEFAULT_SUPABASE_PROJECT_REF);
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', '');
+    vi.stubEnv('SUPABASE_URL', DEFAULT_SUPABASE_URL);
+    const key = `sb_secret_${crypto.randomUUID()}`;
+    vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', key);
+    const probe = vi.fn<(url: RequestInfo | URL, init?: RequestInit) => Response>(() =>
+      new Response(null, { status: 200, headers: { 'content-range': '*/*' } }));
+    const fallback = fetch;
+    vi.stubGlobal('fetch', async (url: RequestInfo | URL, init?: RequestInit) =>
+      String(url).includes('/rest/v1/agent_sessions') ? probe(url, init) : fallback(url, init));
+    vi.stubEnv('ADMIN_USER_IDS', TEST_USER.id);
+    const data = await (await healthGet(deepRequest(TEST_ACCESS_TOKEN))).json();
+    expect(data.tenant.project).toBe('approved');
+    expect(data.tenant.workspaceRead).toBe('ok');
+    expect(probe).toHaveBeenCalledExactlyOnceWith(
+      `${DEFAULT_SUPABASE_URL}/rest/v1/agent_sessions?select=id,user_id&limit=0`,
+      expect.objectContaining({ method: 'HEAD', headers: { apikey: key, 'Content-Type': 'application/json' } }),
+    );
+    expect(JSON.stringify(data)).not.toContain(key);
+  });
+
+  it('stays unconfigured when neither explicit service URL is set, even for the default pin', async () => {
+    // الإصلاح لا يخترع عنوانًا افتراضيًا للبوابة: بلا NEXT_PUBLIC وبلا
+    // SUPABASE_URL لا بيئةَ خدمة صريحة، والحالة الصادقة هي unconfigured.
+    vi.stubEnv('CELASAY_APPROVED_PROJECT_REF', DEFAULT_SUPABASE_PROJECT_REF);
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', '');
+    vi.stubEnv('SUPABASE_URL', '');
+    const probe = vi.fn<(url: RequestInfo | URL, init?: RequestInit) => Response>(() =>
+      new Response(null, { status: 200, headers: { 'content-range': '*/*' } }));
+    const fallback = fetch;
+    vi.stubGlobal('fetch', async (url: RequestInfo | URL, init?: RequestInit) =>
+      String(url).includes('/rest/v1/agent_sessions') ? probe(url, init) : fallback(url, init));
+    vi.stubEnv('ADMIN_USER_IDS', TEST_USER.id);
+    const data = await (await healthGet(deepRequest(TEST_ACCESS_TOKEN))).json();
+    expect(data.tenant.project).toBe('approved');
+    expect(data.tenant.workspaceRead).toBe('unconfigured');
+    expect(probe).not.toHaveBeenCalled();
+  });
 
   it('answers the admin with connectivity states only — no secrets', async () => {
     vi.stubEnv('ADMIN_USER_IDS', TEST_USER.id);
