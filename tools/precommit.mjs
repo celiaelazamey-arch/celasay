@@ -1,181 +1,261 @@
 #!/usr/bin/env node
-/**
- * Guard against stale generated artefacts.
+/** Guard against stale generated artefacts.
  *
  * Two modes, because a pre-commit hook and CI need different questions:
  *
  *   (default)  Hook: regenerate, then fail if anything changed. The changes are
  *              staged, so the author re-commits with the correct content.
  *
- *   --check    CI: fail if the working tree's artefacts differ from what the
- *              generators would produce — WITHOUT leaving the tree changed.
+ *   --check    CI: regenerate, then fail if regeneration changed a byte —
+ *              WITHOUT leaving the tree changed. It must observe, never repair.
  *
- * `--check` has to be read-only, and the first version of it was not. It
- * regenerated first and compared afterwards, so the write destroyed the very
- * evidence it was looking for: `git diff HEAD` saw a clean tree because the
- * generator had just rewritten the file to match, and the gate exited 0 on
- * real local drift. Proved by injecting a wrong number into README's readiness
- * table: `precommit --check` exited 0 and the injected value was gone.
+ * Two entry kinds, because they answer different questions:
  *
- * The fix is order plus recovery, not the comparison:
+ *   GENERATORS  rewrite a tracked file; drift is detected by diffing that file.
+ *   CHECKS      a cross-system invariant with nothing to diff (e.g. "the health
+ *               route still exposes commitSha"). Their verdict is their exit
+ *               code.
  *
- *   1. Snapshot EVERY watched file before ANY generator runs.
- *   2. Run the generators, comparing bytes to the snapshot.
- *   3. Restore from the snapshot — per file as it drifts, and again in
- *      `finally`, and again from a SIGINT/SIGTERM handler.
+ * Drift is detected by content, not by `git diff HEAD`. The old `--check` read
+ * `git diff HEAD`, which is only meaningful in a clean CI checkout: run it in a
+ * working tree that already carries the regenerated (staged or unstaged) file,
+ * and it reports that file as stale while regenerating it to the identical
+ * bytes. Comparing the file's hash before and after its generator is
+ * state-independent: identical bytes pass whether the change is committed,
+ * staged, or still in the worktree. Pinned in tests/precommit.test.mjs.
  *
- * Step 3 needs the generators to be *asynchronous* children. `execFileSync`
- * blocks the event loop, so a signal handler cannot run while a generator is
- * running: the child finishes, the run proceeds, and the interrupt is felt only
- * after every file has already been rewritten. Measured on this repository —
- * with `execFileSync` a SIGINT delivered mid-run printed nothing and the run
- * completed normally; with `spawn` the handler fired and the process exited
- * 130. A gate that can lose uncommitted work is worse than no gate.
+ * Why CHECKS exist: `nexus check` used to be listed among GENERATORS with
+ * `watch: []`. A generator is only ever inspected through the files it touched,
+ * so the command ran and its exit code was thrown away — `--check` stayed green
+ * while `python3 tools/nexus_check.py` printed "❌ health لم يعد يكشف commitSha"
+ * and exited 1 (reproduced on 2026-12-12 by renaming the field). A check now
+ * fails the run by its exit code.
+ *
+ * Why restore exists: regenerating first and comparing afterwards repaired the
+ * drift it was meant to report, and a Ctrl-C mid-run could leave the writers'
+ * output on disk, destroying whatever the author had not committed. In
+ * `--check` mode every watched path is snapshotted as raw bytes before any
+ * generator runs, restored per drift as it is detected, and restored again from
+ * `finally` and from the signal handlers. Pinned in the "artefact gate is
+ * read-only" block of tests/gateCoverage.test.ts.
+ *
+ * This file is the single copy of the generator list; a test parses ci.yml and
+ * fails if the gates drift from it.
  */
-import { spawn, spawnSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-
-const checkOnly = process.argv.includes('--check');
+import { pathToFileURL } from 'node:url';
 
 // Order matters: this list is executed top to bottom.
 // `nation_builder` counts every line under `src/`, and `nexusMap.json` lives
 // there. Generating the map *after* the dossier shipped a dossier that was
 // stale by the map's own line count — the exact +40 lines that failed CI.
 // Producers run before consumers.
-const GENERATORS = [
+export const GENERATORS = [
   { label: 'nexus map', cmd: ['python3', 'tools/nexus_map.py', '--write'], watch: ['src/data/nexusMap.json'] },
   { label: 'readiness block', cmd: ['node', 'tools/readinessScore.mjs', '--write', 'README.md'], watch: ['README.md'] },
   { label: 'theories gate', cmd: ['python3', 'tools/theories_gate.py', '--write'], watch: ['docs/AI-THEORY-TO-SYSTEM-AR.md'] },
   // Last: it counts the output of everything above.
   { label: 'state dossier', cmd: ['python3', 'tools/nation_builder.py', '--write'], watch: ['docs/STATE-DOSSIER-AR.md', 'docs/assets/nation-map.svg'] },
-  // Not a generator: a cross-system consistency check. It fails the commit if
-  // Drive naming, the sync ceiling, or the /api/health commit contract drift.
-  { label: 'nexus check', cmd: ['python3', 'tools/nexus_check.py'], watch: [] },
-  // Documentation honesty: README's capability table must match the tree.
-  { label: 'capability table', cmd: ['node', 'tools/capabilityTable.mjs', '--check'], watch: [] },
 ];
 
-/** Run a command asynchronously; resolve to {ok, output}. Never throws. */
-function run(cmd) {
-  return new Promise((resolve) => {
-    const child = spawn(cmd[0], cmd.slice(1), { stdio: ['ignore', 'pipe', 'pipe'] });
-    let output = '';
-    child.stdout.on('data', (chunk) => {
-      output += chunk;
-    });
-    child.stderr.on('data', (chunk) => {
-      output += chunk;
-    });
-    child.on('error', (error) => resolve({ ok: false, output: String(error) }));
-    child.on('close', (code) => resolve({ ok: code === 0, output }));
-  });
-}
+// Not generators: invariants with no file to diff. Exit code is the verdict.
+export const CHECKS = [
+  // Fails the commit if Drive naming, the sync ceiling, or the /api/health
+  // commit contract drift.
+  { label: 'nexus check', cmd: ['python3', 'tools/nexus_check.py'] },
+  // Documentation honesty: README's capability table must match the tree.
+  { label: 'capability table', cmd: ['node', 'tools/capabilityTable.mjs', '--check'] },
+];
 
-function runSync(cmd) {
-  // Only used for `git diff`/`git add`, which are fast and cannot be the point
-  // at which an interrupt matters. Async would complicate the ordering for no
-  // gain; the generators are the long part and they go through `run`.
+export function run(cmd) {
   try {
-    const result = spawnSync(cmd[0], cmd.slice(1), { encoding: 'utf8' });
-    return { ok: result.status === 0, output: result.stdout ?? '' };
-  } catch {
-    return { ok: false, output: '' };
+    return execFileSync(cmd[0], cmd.slice(1), { encoding: 'utf8', stdio: 'pipe' });
+  } catch (error) {
+    return `${error.stdout ?? ''}${error.stderr ?? ''}`;
   }
 }
 
-const dirty = () => {
-  // Hook mode: unstaged changes only (what the author forgot to re-stage).
-  return runSync(['git', 'diff', '--name-only']).output.split('\n').filter(Boolean);
-};
-
-const snapshot = (path) => (existsSync(path) ? readFileSync(path) : null);
-
-/** @type {Map<string, Buffer | null>} path -> bytes as found, before any write */
-const pristine = new Map();
-
-function restoreAll() {
-  for (const [path, bytes] of pristine) {
-    const now = snapshot(path);
-    const same = now === null || bytes === null ? now === bytes : bytes.equals(now);
-    if (same) continue;
-    if (bytes === null) rmSync(path, { force: true });
-    else writeFileSync(path, bytes);
+/** Runs a command and reports { ok, output } without throwing. */
+export function runStatus(cmd) {
+  try {
+    const stdout = execFileSync(cmd[0], cmd.slice(1), { encoding: 'utf8', stdio: 'pipe' });
+    return { ok: true, output: stdout };
+  } catch (error) {
+    return { ok: false, output: `${error.stdout ?? ''}${error.stderr ?? ''}` };
   }
 }
 
-if (checkOnly) {
-  for (const generator of GENERATORS) {
-    if (!existsSync(generator.cmd[1])) continue;
-    for (const path of generator.watch) {
-      if (!pristine.has(path)) pristine.set(path, snapshot(path));
+/** Content hash of each watched path, or null when the file does not exist. */
+export function snapshot(paths) {
+  const state = new Map();
+  for (const path of paths) {
+    try {
+      state.set(path, createHash('sha256').update(readFileSync(path)).digest('hex'));
+    } catch {
+      state.set(path, null);
     }
   }
-  for (const signal of ['SIGINT', 'SIGTERM']) {
-    process.on(signal, () => {
-      restoreAll();
-      console.error(`\n  precommit: interrupted (${signal}); working tree restored to how it was found.`);
-      process.exit(130);
-    });
+  return state;
+}
+
+/** Watched paths whose bytes changed between two snapshots (created counts). */
+export function changedBetween(before, after) {
+  const changed = [];
+  for (const [path, hash] of after) {
+    if (before.get(path) !== hash) changed.push(path);
+  }
+  return changed;
+}
+
+/** Raw bytes of a path, or null when it does not exist. */
+function readRaw(path) {
+  try {
+    return readFileSync(path);
+  } catch {
+    return null;
   }
 }
 
-async function main() {
+/** Put one path back exactly as it was found. */
+function restorePath(path, bytes) {
+  if (bytes === null) rmSync(path, { force: true });
+  else writeFileSync(path, bytes);
+}
+
+/**
+ * Pure decision: what failed, and what to print.
+ * @param {{drifted: Array<{label: string, files: string[]}>, failedChecks: Array<{label: string, output: string}>, broken?: Array<{label: string, reason: string}>}} outcome
+ * @param {boolean} checkOnly
+ */
+export function verdict(outcome, checkOnly) {
+  const { drifted, failedChecks, broken = [] } = outcome;
+  const ok = drifted.length === 0 && failedChecks.length === 0 && broken.length === 0;
+  if (ok) return { ok, exitCode: 0, message: 'precommit: generated artefacts are current' };
+
+  const lines = [];
+  if (drifted.length) {
+    lines.push(
+      checkOnly
+        ? '\n  Generated artefacts are stale (CI would fail on drift):\n'
+        : '\n  Generated artefacts were stale and have been regenerated:\n',
+    );
+    for (const { label, files } of drifted) lines.push(`    ${label}: ${files.join(', ')}`);
+    lines.push(
+      checkOnly
+        ? '\n  Run `npm run precommit` locally and commit the result.\n'
+        : '\n  They are now staged. Re-run your commit; CI will agree with you.\n',
+    );
+  }
+  for (const { label, reason } of broken) {
+    lines.push(`\n  Generator could not run: ${label}\n`);
+    lines.push(reason.split('\n').map((l) => `    ${l}`).join('\n'));
+    lines.push('');
+  }
+  for (const { label, output } of failedChecks) {
+    lines.push(`\n  Consistency check failed: ${label}\n`);
+    const tail = output.trim().split('\n').slice(-8).join('\n');
+    if (tail) lines.push(tail.split('\n').map((l) => `    ${l}`).join('\n'));
+    lines.push('');
+  }
+  return { ok, exitCode: 1, message: lines.join('\n') };
+}
+
+/**
+ * Execute generators + checks. Exported so a test can prove a failing check
+ * fails the run instead of being swallowed, and that `--check` restores the
+ * tree it found.
+ * @param {{generators?: typeof GENERATORS, checks?: typeof CHECKS, checkOnly: boolean}} options
+ */
+export function execute({ generators = GENERATORS, checks = CHECKS, checkOnly }) {
+  // Raw bytes of every watched path, taken before ANY generator runs. In
+  // --check mode this is what "leave the tree as you found it" means — the
+  // hand edits included, not the pre-edit bytes.
+  const pristine = new Map();
+  if (checkOnly) {
+    for (const generator of generators) {
+      for (const path of generator.watch ?? []) {
+        if (!pristine.has(path)) pristine.set(path, readRaw(path));
+      }
+    }
+  }
+
   const drifted = [];
-
+  // A generator that stopped existing, stopped running, or watches nothing used
+  // to leave `execute` with a clean drift list, so the gate printed "current".
+  // All three are silence of the same kind; all three now fail the run.
+  const broken = [];
   try {
-    for (const generator of GENERATORS) {
-      if (!existsSync(generator.cmd[1])) continue;
-
-      if (checkOnly) {
-        await run(generator.cmd);
-        const touched = [];
-        // Only the files the generator actually changed are rewritten —
-        // restoring every watched file would touch mtimes for no reason.
-        for (const path of generator.watch) {
-          const found = pristine.get(path) ?? null;
-          const after = snapshot(path);
-          const differs =
-            found === null || after === null ? found !== after : !found.equals(after);
-          if (!differs) continue;
-          touched.push(path);
-          if (found === null) rmSync(path, { force: true });
-          else writeFileSync(path, found);
-        }
-        if (touched.length) drifted.push({ label: generator.label, files: touched });
+    for (const generator of generators) {
+      if (!Array.isArray(generator.watch) || generator.watch.length === 0) {
+        broken.push({ label: generator.label, reason: 'watches nothing — drift cannot be detected' });
         continue;
       }
-
-      await run(generator.cmd);
-      const touched = generator.watch.filter((path) => dirty().includes(path));
+      // Only judge a *script argument* by existence. `node -e '…'` is a valid
+      // command whose arguments are not paths; the existence check must not
+      // mislabel it as missing. Commands without a script argument are judged
+      // solely by their exit code below.
+      const scriptArg = generator.cmd.slice(1).find((part) => /\.(?:py|mjs|cjs|js)$/.test(part));
+      if (scriptArg && !existsSync(scriptArg)) {
+        broken.push({ label: generator.label, reason: `script not found: ${scriptArg}` });
+        continue;
+      }
+      const before = snapshot(generator.watch);
+      const outcome = runStatus(generator.cmd);
+      if (!outcome.ok) {
+        broken.push({ label: generator.label, reason: `generator exited non-zero\n${outcome.output.trim()}` });
+        continue;
+      }
+      const touched = changedBetween(before, snapshot(generator.watch));
       if (touched.length) {
         drifted.push({ label: generator.label, files: touched });
-        // In hook mode, stage the regenerated content so the commit carries it.
-        runSync(['git', 'add', ...touched]);
+        if (checkOnly) {
+          // Observe, never repair: put the bytes back the moment they move.
+          for (const path of touched) restorePath(path, pristine.get(path) ?? null);
+        } else {
+          // In hook mode, stage the regenerated content so the commit carries it.
+          run(['git', 'add', ...touched]);
+        }
       }
     }
   } finally {
     // An exception anywhere above must not leave generated bytes behind.
-    if (checkOnly) restoreAll();
-  }
-
-  if (drifted.length) {
     if (checkOnly) {
-      console.error('\n  Generated artefacts are stale (CI would fail on drift):\n');
-    } else {
-      console.error('\n  Generated artefacts were stale and have been regenerated:\n');
+      for (const [path, bytes] of pristine) {
+        const now = readRaw(path);
+        const same = bytes === null || now === null ? bytes === now : bytes.equals(now);
+        if (!same) restorePath(path, bytes);
+      }
     }
-    for (const { label, files } of drifted) {
-      console.error(`    ${label}: ${files.join(', ')}`);
-    }
-    console.error(
-      checkOnly
-        ? '\n  Run `npm run precommit` locally and commit the result.\n'
-        : '\n  They are now staged. Re-run your commit; CI will agree with you.\n'
-    );
-    process.exit(1);
   }
 
-  console.log('precommit: generated artefacts are current');
+  const failedChecks = [];
+  for (const check of checks) {
+    const result = runStatus(check.cmd);
+    if (!result.ok) failedChecks.push({ label: check.label, output: result.output });
+  }
+
+  return verdict({ drifted, failedChecks, broken }, checkOnly);
 }
 
-await main();
+function main(argv) {
+  const checkOnly = argv.includes('--check');
+  const outcome = execute({ checkOnly });
+  const stream = outcome.ok ? console.log : console.error;
+  stream(outcome.message);
+  return outcome.exitCode;
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+  // A signal that lands while a child runs kills the child, `execFileSync`
+  // throws, `execute`'s `finally` restores, and only then does this handler
+  // fire — so the tree is already whole when we exit.
+  for (const signal of ['SIGINT', 'SIGTERM']) {
+    process.on(signal, () => {
+      console.error(`\n  precommit: interrupted (${signal}); working tree restored to how it was found.`);
+      process.exit(130);
+    });
+  }
+  process.exit(main(process.argv.slice(2)));
+}

@@ -6,10 +6,10 @@
     "repo": "celiaelazamey-arch/celasay",
     "productionUrl": "https://celasay.pro",
     "healthPath": "/api/health",
-    "repoFiles": 660,
-    "driveFiles": 89,
+    "repoFiles": 669,
+    "driveFiles": 91,
     "drivePresent": 79,
-    "drivePending": 10,
+    "drivePending": 12,
     "driveManifestAt": "2026-12-12"
   },
   "rule": {
@@ -18,8 +18,8 @@
     "vercelScope": "الالتزام المنشور يُستنسخ في commitSha داخل /api/health"
   },
   "counts": {
-    "github": 660,
-    "drive": 89,
+    "github": 669,
+    "drive": 91,
     "vercel": 1
   },
   "entries": [
@@ -934,6 +934,26 @@
       "driveName": "62 · VERIFICATION-REPORT-2026-12-10-AR.md",
       "driveFolder": "celasay",
       "driveState": "present"
+    },
+    {
+      "path": "docs/VERIFICATION-REPORT-2026-12-12-AR.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "90 · VERIFICATION-REPORT-2026-12-12-AR.md",
+      "driveFolder": "celasay",
+      "driveState": "pending"
+    },
+    {
+      "path": "docs/VERIFICATION-REPORT-2026-12-12-B-AR.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "91 · VERIFICATION-REPORT-2026-12-12-B-AR.md",
+      "driveFolder": "celasay",
+      "driveState": "pending"
     },
     {
       "path": "docs/adr/0001-local-execution-isolation-ar.md",
@@ -3268,6 +3288,12 @@
       ]
     },
     {
+      "path": "tests/plainJsScope.test.mjs",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "tests/planVerifier.test.ts",
       "surfaces": [
         "github"
@@ -3281,6 +3307,12 @@
     },
     {
       "path": "tests/postgres-isolation.mjs",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/precommit.test.mjs",
       "surfaces": [
         "github"
       ]
@@ -3473,6 +3505,12 @@
     },
     {
       "path": "tests/saltLabsRegression.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/secretScanCeiling.test.mjs",
       "surfaces": [
         "github"
       ]
@@ -3718,6 +3756,12 @@
       ]
     },
     {
+      "path": "tests/test_nexus_check.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "tests/test_quantum_doc_guard.py",
       "surfaces": [
         "github"
@@ -3743,6 +3787,12 @@
     },
     {
       "path": "tests/test_status_report_guard.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/test_stdlib_posture.py",
       "surfaces": [
         "github"
       ]
@@ -3779,6 +3829,12 @@
     },
     {
       "path": "tests/test_vercel_deploy_agent.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/test_verification_report_guard.py",
       "surfaces": [
         "github"
       ]
@@ -4085,6 +4141,12 @@
     },
     {
       "path": "tools/nexus_map.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/nodeTestSuite.mjs",
       "surfaces": [
         "github"
       ]

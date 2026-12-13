@@ -1,6 +1,11 @@
 #!/usr/bin/env python3
 """Fail-closed local verification and current-branch Git shipper.
 
+  [1/4] Zero-Leak scanner (every changed file, named credential shapes + waivers)
+  [2/4] CI-mirror gates, in order
+  [3/4] precommit --check (generated artefacts are current, by content)
+  [4/4] clean tree after the commit (no generator ran behind the commit's back)
+
 The shipper never changes branches and never pushes a branch other than the
 branch checked out at invocation. Run from the repository root via ``npm run ship``.
 """
@@ -241,23 +246,28 @@ def secret_gate() -> list[str]:
     findings = scan_files(paths)
     if findings:
         raise ShipError("Zero-Leak scanner blocked the ship:\n  - " + "\n  - ".join(findings))
-    print(f"[1/3] Zero-Leak scanner: clean ({len(paths)} changed file(s))", flush=True)
+    print(f"[1/4] Zero-Leak scanner: clean ({len(paths)} changed file(s))", flush=True)
     return [path.as_posix() for path in paths]
 
 
 def run_gates() -> list[dict[str, object]]:
     results: list[dict[str, object]] = []
-    print("[2/3] Running deterministic CI-mirror gates in required order", flush=True)
+    total = len(GATES)
+    print(f"[2/4] Running {total} deterministic CI-mirror gates in required order", flush=True)
     for index, command in enumerate(GATES, start=1):
         label = " ".join(command)
-        print(f"  [{index}/8] {label}", flush=True)
+        # The counter is derived from GATES, never hard-coded. It read "x/8"
+        # after the secret-waiver audit made the tuple nine gates long: the gate
+        # ran, but its own progress line said otherwise — a small lie printed by
+        # the component whose job is to refuse them.
+        print(f"  [{index}/{total}] {label}", flush=True)
         try:
             completed = run(command, capture=True)
         except subprocess.CalledProcessError as exc:
             output = exc.stdout or ""
             if output:
                 print(output[-12000:], file=sys.stderr, flush=True)
-            raise ShipError(f"gate {index}/8 failed ({label}), exit={exc.returncode}") from exc
+            raise ShipError(f"gate {index}/{total} failed ({label}), exit={exc.returncode}") from exc
         output = completed.stdout or ""
         if index == 6:
             try:
@@ -271,6 +281,27 @@ def run_gates() -> list[dict[str, object]]:
             print(output[-2400:], flush=True)
         results.append({"gate": index, "command": label, "status": "passed"})
     return results
+
+
+def generated_artefacts_gate() -> None:
+    """[3/4] The same no-drift check CI owns, run before a commit exists.
+
+    Why this is a gate and not a reminder: on 2026-12-12 the branch was pushed
+    with a stale dossier (this very report changed the line count that
+    nation_builder measures), so CI's "generated artefacts are current" step
+    failed on a commit that had passed every local gate. The fix belongs in the
+    shipper: a generator whose output would change must stop the ship while the
+    change is still amendable, not after it is public.
+    """
+    completed = run(("node", "tools/precommit.mjs", "--check"), capture=True, check=False)
+    if completed.returncode != 0:
+        output = (completed.stdout or "").strip()
+        if output:
+            print(output[-8000:], file=sys.stderr, flush=True)
+        raise ShipError(
+            "generated artefacts are stale; run `npm run precommit` and re-run the ship"
+        )
+    print("[3/4] Generated artefacts are current (precommit --check)", flush=True)
 
 
 def ensure_git_identity() -> None:
@@ -317,6 +348,17 @@ def git_ship(message: str, gate_results: list[dict[str, object]]) -> dict[str, o
     if not staged_paths:
         return {"status": "no_changes", "branch": branch, "commit": run(("git", "rev-parse", "HEAD"), capture=True).stdout.strip(), "files": [], "gates": gate_results, "push_attempts": 0}
     run(("git", "commit", "-m", message))
+    # Committing while a hook is bypassed can still leave generators that only
+    # run on commit (e.g. the pre-commit hook's staging) behind. Prove the
+    # committed tree is clean, not just the pre-commit worktree: a rebase onto a
+    # newer origin follows below, and it must not merge a stale artefact.
+    committed = run(("git", "status", "--porcelain"), capture=True, check=False)
+    if (committed.stdout or "").strip():
+        raise ShipError(
+            "working tree is not clean after commit — a generator changed files during the ship; "
+            "run `npm run precommit` and re-run"
+        )
+    print("[4/4] Committed tree is clean (no post-commit drift)", flush=True)
     # A first push of a new branch has no remote ref yet: fetching it would fail.
     remote_ref = run(
         ("git", "ls-remote", "--heads", "origin", branch), capture=True, check=False
@@ -368,8 +410,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         paths = secret_gate()
         gates = run_gates()
+        generated_artefacts_gate()
         message = args.msg or generated_commit_message(paths)
-        result = git_ship(message, gates)
+        result = git_ship(message, gates + [{"gate": "precommit", "command": "node tools/precommit.mjs --check", "status": "passed"}])
         print("SHIP_RECEIPT " + json.dumps(result, ensure_ascii=False, separators=(",", ":")), flush=True)
         return 0
     except (ShipError, subprocess.CalledProcessError, OSError) as exc:
