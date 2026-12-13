@@ -1,3 +1,4 @@
+import { admitAgent } from '@/lib/agentAllowance';
 import { sunnahAnswer } from '@/lib/sunnah';
 import { checkTurn, charterNotice } from '@/lib/quranCharter';
 import { NextRequest, NextResponse } from 'next/server';
@@ -506,6 +507,13 @@ export async function POST(req: NextRequest) {
         suggestions: [], terminalOutput: [], traceId: crypto.randomUUID(),
       };
       return withCookies(NextResponse.json(result));
+    }
+
+    const denied = await admitAgent(auth.user.id, mode);
+    if (denied) {
+      const headers = new Headers({ 'Cache-Control': 'private, no-store' });
+      if ('retryAfterSec' in denied) headers.set('Retry-After', String(denied.retryAfterSec));
+      return withCookies(NextResponse.json(denied, { status: denied.status, headers }));
     }
 
     // 3. PII guard: redact user data BEFORE any upstream LLM call. One vault

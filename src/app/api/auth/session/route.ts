@@ -1,3 +1,4 @@
+import { blockProjectTraffic } from '@/lib/tenantPolicy';
 import { NextRequest, NextResponse } from 'next/server';
 import { getPublicSupabaseConfig } from '@/lib/supabaseBrowserAuth';
 import {
@@ -18,6 +19,8 @@ export async function GET(req: NextRequest) {
     );
   }
 
+  if (blockProjectTraffic()) return NextResponse.json({ ok: false, error: 'project-not-approved' },
+    { status: 503, headers: { 'Cache-Control': 'private, no-store' } });
   const { configured } = getPublicSupabaseConfig();
   if (!configured) {
     return NextResponse.json(

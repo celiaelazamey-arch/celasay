@@ -105,6 +105,8 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npx playwright install --with-deps chromium
       - name: Check guest session, project, Google PKCE and callback (no provider login)
+        env:
+          CELASAY_APPROVED_PROJECT_REF: ${{ vars.CELASAY_APPROVED_PROJECT_REF }}
         run: node tools/productionIdentity.mjs
       - name: Check deployed UI with simulated accounts, not live credentials
         if: success() || failure()

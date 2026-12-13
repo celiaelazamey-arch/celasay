@@ -1,3 +1,5 @@
+import { allowanceReport } from '@/lib/agentAllowance';
+import { projectStatus, canProvision } from '@/lib/tenantPolicy';
 import { createHash } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { getBuildIdentity } from '@/lib/buildIdentity';
@@ -138,6 +140,7 @@ export async function GET(req: NextRequest) {
       {
         ok: true,
         deep: true,
+        tenant: { project: projectStatus(), provisioning: canProvision(), resources: await allowanceReport() },
         latencyMs: Date.now() - started,
         checks: {
           supabase,

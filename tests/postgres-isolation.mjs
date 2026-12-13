@@ -53,9 +53,9 @@ const ownerB = 'owner-token-B-123456';
 const userA = '00000000-0000-4000-8000-000000000001';
 const userB = '00000000-0000-4000-8000-000000000002';
 const session = id => ({ id, title: 'original', mode: 'agent', model_id: 'm', repo: 'r', branch: 'b' });
-const sql = 'select public.sync_owned_session($1, $2::uuid, $3, $4::jsonb, $5::jsonb, $6::jsonb, $7) as result';
-const invoke = (c, { id, owner = ownerA, user = null, action = 'sync', files = [], messages = [], title = 'original' }) =>
-  c.query(sql, [action, user, owner, JSON.stringify({ ...session(id), title }), JSON.stringify(files), JSON.stringify(messages), false]).then(r => r.rows[0].result);
+const sql = 'select public.sync_owned_session($1, $2::uuid, $3, $4::jsonb, $5::jsonb, $6::jsonb, $7, $8) as result';
+const invoke = (c, { id, owner = ownerA, user = null, action = 'sync', key = null, files = [], messages = [], title = 'original' }) =>
+  c.query(sql, [action, user, owner, JSON.stringify({ ...session(id), title }), JSON.stringify(files), JSON.stringify(messages), false, key]).then(r => r.rows[0].result);
 const delay = ms => new Promise(r => setTimeout(r, ms));
 const waitForLock = async (observer, pid) => {
   for (let i = 0; i < 100; i++) {
@@ -73,7 +73,7 @@ try {
   const admin = await connect();
   await admin.query(`create role anon; create role authenticated; create role service_role bypassrls;
     create schema auth; create table auth.users (id uuid primary key);`);
-  for (const file of ['20261203000000_init_schema.sql', '20261203000001_add_user_id_auth.sql', '20261204000000_atomic_session_sync.sql', '20261205000000_message_ordering.sql', '20261206000000_user_connectors.sql']) {
+  for (const file of ['20261203000000_init_schema.sql', '20261203000001_add_user_id_auth.sql', '20261204000000_atomic_session_sync.sql', '20261205000000_message_ordering.sql', '20261206000000_user_connectors.sql', '20261207000000_claim_idempotency.sql', '20261215000000_personal_workspace.sql']) {
     await admin.query(readFileSync(join(root, 'supabase/migrations', file), 'utf8'));
   }
   // Match the privileges normally provided to the Supabase service role.
@@ -87,6 +87,19 @@ try {
   assert.equal((await a.query('show transaction_isolation')).rows[0].transaction_isolation, 'read committed');
   assert.equal((await b.query('show transaction_isolation')).rows[0].transaction_isolation, 'read committed');
   console.log(`PostgreSQL ${((await admin.query('show server_version')).rows[0]).server_version}: distinct backend connections confirmed`);
+
+  // Two devices sign in before either has finished onboarding.
+  const provision = async client => (await client.query(
+    "select public.ensure_personal_workspace($1, 'ar') as workspace", [userA])).rows[0].workspace;
+  await a.query('begin');
+  const initial = await provision(a);
+  assert.equal(initial.created, true);
+  const retry = provision(b);
+  await waitForLock(admin, b.processID);
+  await a.query('commit');
+  assert.deepEqual(await retry, { ...initial, created: false });
+  await admin.query('delete from public.agent_sessions where id=$1', [initial.id]);
+  console.log('PASS simultaneous first-login provisioning returned one workspace');
 
   // New-session creation race: B must wait on A's uncommitted INSERT, then
   // recheck ownership against the committed row rather than overwrite it.
@@ -166,17 +179,18 @@ try {
     has_function_privilege('service_role', p.oid, 'EXECUTE') as service,
     exists (select 1 from aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a
       where a.grantee = 0 and a.privilege_type = 'EXECUTE') as public_execute
-    from pg_proc p where p.oid = 'public.sync_owned_session(text,uuid,text,jsonb,jsonb,jsonb,boolean)'::regprocedure`);
+    from pg_proc p where p.oid = 'public.sync_owned_session(text,uuid,text,jsonb,jsonb,jsonb,boolean,text)'::regprocedure`);
   assert.deepEqual(functionMetadata.rows[0], { prosecdef: false, proconfig: ['search_path=pg_catalog, public'], anon: false, authenticated: false, service: true, public_execute: false });
   console.log('PASS: fresh-schema RLS, table privileges, RPC permissions and function settings');
 
-  // Model the database outcome of a lost response, without simulating network
-  // loss: a claim committed successfully, but its replay is not idempotent.
-  await invoke(a, { id: 'claim-retry-gap' });
-  assert.equal((await invoke(a, { id: 'claim-retry-gap', action: 'claim', user: userA })).ok, true);
-  assert.equal((await invoke(a, { id: 'claim-retry-gap', action: 'claim', user: userA })).error, 'forbidden');
-  console.log('GAP: repeating a committed claim returns forbidden; no idempotency key exists');
-  console.log('Local isolation assertions passed; retry safety remains unimplemented.');
+  // Only retries with the same key can recover a lost claim response.
+  await invoke(a, { id: 'claim-retry' });
+  const keyedClaim = { id: 'claim-retry', action: 'claim', user: userA, key: 'same-claim-retry' };
+  const committed = await invoke(a, keyedClaim);
+  assert.equal(committed.ok, true);
+  assert.deepEqual(await invoke(b, keyedClaim), committed);
+  assert.equal((await invoke(a, { ...keyedClaim, key: null })).error, 'forbidden');
+  console.log('PASS keyed claim replay across connections; unkeyed replay rejected.');
 } finally {
   await Promise.allSettled(clients.map(c => c.end()));
   if (started) run(pgctl, ['-D', data, '-m', 'immediate', '-w', 'stop']);

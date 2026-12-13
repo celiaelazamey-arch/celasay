@@ -299,12 +299,23 @@ describe('Pinned Drive folder (owner-chosen workspace root)', () => {
     }
   });
 
+  it('ignores the platform pin even if it was previously cached by another account', async () => {
+    vi.stubEnv('GOOGLE_DRIVE_PINNED_FOLDER_ID', VALID_PIN);
+    vi.stubEnv('CELASAY_OWNER_ID', TEST_USER.id);
+    const fetchMock = vi.fn().mockResolvedValue(Response.json({ files: [{ id: 'personal-folder' }] }));
+    vi.stubGlobal('fetch', fetchMock);
+    const folder = await ensureWorkspaceFolder(TEST_ACCESS_TOKEN, VALID_PIN, 'other-account');
+    expect(folder.id).toBe('personal-folder');
+    expect(fetchMock.mock.calls[0][0]).not.toContain(VALID_PIN);
+  });
+
   it('uses the pinned folder without searching for or creating another one', async () => {
     vi.stubEnv('GOOGLE_DRIVE_PINNED_FOLDER_ID', VALID_PIN);
     const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
 
-    const folder = await ensureWorkspaceFolder(TEST_ACCESS_TOKEN, 'cached-folder-id');
+    vi.stubEnv('CELASAY_OWNER_ID', TEST_USER.id);
+    const folder = await ensureWorkspaceFolder(TEST_ACCESS_TOKEN, 'cached-folder-id', TEST_USER.id);
 
     expect(folder.id).toBe(VALID_PIN);
     expect(folder.webViewLink).toContain(encodeURIComponent(VALID_PIN));

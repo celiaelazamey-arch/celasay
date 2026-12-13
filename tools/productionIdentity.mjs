@@ -14,10 +14,16 @@ export function originDigest(value) {
   return createHash('sha256').update(url.origin).digest('hex').slice(0, 16);
 }
 
-export function inspectIdentity({ settingsUrl, settings, redirect, status, guest }) {
+export function expectedProject(ref) {
+  if (!ref) return DEFAULT_SUPABASE_URL;
+  if (!/^[a-z0-9]{20}$/.test(ref)) throw new Error('Invalid approved project');
+  return `https://${ref}.supabase.co`;
+}
+
+export function inspectIdentity({ settingsUrl, settings, redirect, status, guest }, expected = DEFAULT_SUPABASE_URL) {
   const result = {
     guestSession: guest === true,
-    browserProject: settingsUrl === `${DEFAULT_SUPABASE_URL}/auth/v1/settings`,
+    browserProject: settingsUrl === `${expected}/auth/v1/settings`,
     serverProject: false,
     callback: false,
     googlePkce: false,
@@ -28,7 +34,7 @@ export function inspectIdentity({ settingsUrl, settings, redirect, status, guest
   if (![302, 303, 307].includes(status) || !URL.canParse(redirect)) return result;
   const url = new URL(redirect);
   const one = key => url.searchParams.getAll(key).length === 1 ? url.searchParams.get(key) : null;
-  result.serverProject = url.origin === DEFAULT_SUPABASE_URL && !url.username && !url.password &&
+  result.serverProject = url.origin === expected && !url.username && !url.password &&
     url.pathname === '/auth/v1/authorize';
   result.callback = one('redirect_to') === `${site}/api/auth/callback`;
   result.googlePkce = one('provider') === 'google' && one('code_challenge_method')?.toLowerCase() === 's256' &&
@@ -37,6 +43,7 @@ export function inspectIdentity({ settingsUrl, settings, redirect, status, guest
 }
 
 async function measure() {
+  const expected = expectedProject(process.env.CELASAY_APPROVED_PROJECT_REF);
   const { chromium } = await import('@playwright/test');
   const browser = await chromium.launch();
   try {
@@ -51,7 +58,7 @@ async function measure() {
     // Stop at the first hop. No provider login, signup, persistent cookies or consent.
     const oauth = await page.request.get(`${site}/api/auth/oauth?provider=google`, { maxRedirects: 0 });
     const origins = {
-      expected: originDigest(DEFAULT_SUPABASE_URL),
+      expected: originDigest(expected),
       browser: originDigest(settingsResponse?.url()),
       server: originDigest(oauth.headers().location),
     };
@@ -60,7 +67,7 @@ async function measure() {
       settingsUrl: settingsResponse?.url(), settings,
       guest: session?.ok === true && session.user === null,
       status: oauth.status(), redirect: oauth.headers().location,
-    });
+    }, expected);
   } finally {
     await browser.close();
   }
