@@ -6,10 +6,10 @@
     "repo": "celiaelazamey-arch/celasay",
     "productionUrl": "https://celasay.pro",
     "healthPath": "/api/health",
-    "repoFiles": 721,
-    "driveFiles": 95,
+    "repoFiles": 737,
+    "driveFiles": 96,
     "drivePresent": 79,
-    "drivePending": 16,
+    "drivePending": 17,
     "driveManifestAt": "2026-12-12"
   },
   "rule": {
@@ -18,8 +18,8 @@
     "vercelScope": "الالتزام المنشور يُستنسخ في commitSha داخل /api/health"
   },
   "counts": {
-    "github": 721,
-    "drive": 95,
+    "github": 737,
+    "drive": 96,
     "vercel": 1
   },
   "entries": [
@@ -596,12 +596,22 @@
       "driveState": "present"
     },
     {
+      "path": "docs/LEGEND-LAWS-PYTHON-MAGIC-AR.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "85 · LEGEND-LAWS-PYTHON-MAGIC-AR.md",
+      "driveFolder": "celasay",
+      "driveState": "pending"
+    },
+    {
       "path": "docs/LEGENDS-MIRROR-AR.md",
       "surfaces": [
         "github",
         "drive"
       ],
-      "driveName": "85 · LEGENDS-MIRROR-AR.md",
+      "driveName": "86 · LEGENDS-MIRROR-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -621,7 +631,7 @@
         "github",
         "drive"
       ],
-      "driveName": "86 · MERGE-PROTOCOL-AR.md",
+      "driveName": "87 · MERGE-PROTOCOL-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -631,7 +641,7 @@
         "github",
         "drive"
       ],
-      "driveName": "87 · MFA-OPERATIONS-AR.md",
+      "driveName": "88 · MFA-OPERATIONS-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -651,7 +661,7 @@
         "github",
         "drive"
       ],
-      "driveName": "88 · NEURAL-NETWORK-PYTHON-MAGIC-AR.md",
+      "driveName": "89 · NEURAL-NETWORK-PYTHON-MAGIC-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -801,7 +811,7 @@
         "github",
         "drive"
       ],
-      "driveName": "89 · QURAN-CHARTER-AR.md",
+      "driveName": "90 · QURAN-CHARTER-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -811,7 +821,7 @@
         "github",
         "drive"
       ],
-      "driveName": "90 · QURAN-SOURCES-AR.md",
+      "driveName": "91 · QURAN-SOURCES-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -821,7 +831,7 @@
         "github",
         "drive"
       ],
-      "driveName": "91 · QURAN-UNIT-EVALUATION-AR.md",
+      "driveName": "92 · QURAN-UNIT-EVALUATION-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -931,7 +941,7 @@
         "github",
         "drive"
       ],
-      "driveName": "92 · SUPABASE-UNIFY-KIT-AR.md",
+      "driveName": "93 · SUPABASE-UNIFY-KIT-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -941,7 +951,7 @@
         "github",
         "drive"
       ],
-      "driveName": "93 · TENANT-ROLLOUT-AR.md",
+      "driveName": "94 · TENANT-ROLLOUT-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -981,7 +991,7 @@
         "github",
         "drive"
       ],
-      "driveName": "94 · VERIFICATION-REPORT-2026-12-12-AR.md",
+      "driveName": "95 · VERIFICATION-REPORT-2026-12-12-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -991,7 +1001,7 @@
         "github",
         "drive"
       ],
-      "driveName": "95 · VERIFICATION-REPORT-2026-12-12-B-AR.md",
+      "driveName": "96 · VERIFICATION-REPORT-2026-12-12-B-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -1113,6 +1123,12 @@
     },
     {
       "path": "docs/evidence/hikmah.json",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "docs/evidence/legend-laws-capture-2026-12-13.md",
       "surfaces": [
         "github"
       ]
@@ -1606,6 +1622,12 @@
       ]
     },
     {
+      "path": "src/app/learn/legend-laws/page.tsx",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "src/app/learn/neural-network/page.tsx",
       "surfaces": [
         "github"
@@ -1817,6 +1839,12 @@
     },
     {
       "path": "src/data/driveManifest.json",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/data/legendLaws.json",
       "surfaces": [
         "github"
       ]
@@ -2189,6 +2217,12 @@
     },
     {
       "path": "src/lib/learningCore.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/legendLaws.ts",
       "surfaces": [
         "github"
       ]
@@ -3262,6 +3296,18 @@
       ]
     },
     {
+      "path": "tests/legendLaws.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/legendLawsPage.test.tsx",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "tests/legendsMirror.test.ts",
       "surfaces": [
         "github"
@@ -3934,6 +3980,12 @@
       ]
     },
     {
+      "path": "tests/test_legend_laws_labs.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "tests/test_legends_mirror.py",
       "surfaces": [
         "github"
@@ -4379,6 +4431,54 @@
     },
     {
       "path": "tools/layers.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/legend_laws_engine.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/legend_laws_labs/__init__.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/legend_laws_labs/lab01_three_voices.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/legend_laws_labs/lab02_corpus_registry.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/legend_laws_labs/lab03_consensus_gate.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/legend_laws_labs/lab04_four_laws_codecheck.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/legend_laws_labs/lab05_forensic_audit.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/legend_laws_labs/lab06_agent_forgets.py",
       "surfaces": [
         "github"
       ]

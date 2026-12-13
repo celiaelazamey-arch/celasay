@@ -173,6 +173,14 @@ export default function NeuralNetworkPage() {
             {neuralNetwork.meta.updateNote}. المنهج الكامل والتمارين في{' '}
             <code className="text-[10px]">docs/NEURAL-NETWORK-PYTHON-MAGIC-AR.md</code>.
           </p>
+          <p>
+            التتمة الثانية:{' '}
+            <Link href="/learn/legend-laws" className="underline">
+              قوانين أساطير البرمجة الأربعة
+            </Link>{' '}
+            — حلقة «هل تتوقف عن تعلم البرمجة؟» بمنهج بوابة الإجماع والتدقيق الجنائي ومختبراتها
+            الستة على هذا الأساس نفسه.
+          </p>
         </footer>
       </div>
     </main>

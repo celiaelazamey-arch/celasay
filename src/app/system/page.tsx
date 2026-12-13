@@ -6,6 +6,7 @@ import { totals, verseOfDay, todayISO } from '@/lib/surahquran';
 import { totals as legendsTotals, legendsByRank } from '@/lib/legendsMirror';
 import { totals as aiHistoryTotals, erasByRank } from '@/lib/aiHistory';
 import { totals as neuralTotals, chaptersByRank } from '@/lib/neuralNetwork';
+import { totals as legendTotals, chaptersByRank as legendChaptersByRank } from '@/lib/legendLaws';
 import React from 'react';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -343,6 +344,52 @@ function NeuralNetworkPanel() {
   );
 }
 
+function LegendLawsPanel() {
+  // كل فصل ومختبر هنا من src/data/legendLaws.json — الفصل كما تقدمه
+  // الحلقة بوسم مصدره وطابعه الزمني، والمختبر كما يُختبَر بمرساته.
+  const t = legendTotals();
+  return (
+    <section id="legend-laws" className={CARD}>
+      <div className="flex items-center gap-2 flex-wrap">
+        <FlaskConical className="w-4 h-4 text-emerald-500" />
+        <h2 className="text-sm font-bold">قوانين أساطير البرمجة الأربعة · بوابة إجماع بلا كذب</h2>
+        <span className={PILL_OK}>
+          {t.chapters} فصول · {t.labs} مختبرات
+        </span>
+      </div>
+      <p className={MUTED}>
+        المصدر: <code className="text-[10px]">src/data/legendLaws.json</code> — مبني من لقطة{' '}
+        <code className="text-[10px]">docs/evidence/legend-laws-capture-2026-12-13.md</code> (
+        {t.capturedAt}) لحلقة «هل تتوقف عن تعلم البرمجة؟» (80 ساعة من كلام الأساطير،{' '}
+        {t.duration}).
+      </p>
+      <ul className="space-y-1">
+        {legendChaptersByRank().map((chapter) => (
+          <li key={chapter.id} className="text-xs leading-6">
+            <bdi dir="ltr" className="text-zinc-400">
+              {chapter.rank}.
+            </bdi>{' '}
+            <b>{chapter.titleAr}</b> ({chapter.timestampLabel}) —{' '}
+            <code className="text-[10px] break-all">{chapter.lab.path}</code>
+          </li>
+        ))}
+      </ul>
+      <p className="text-sm leading-7">
+        <Link href="/learn/legend-laws" className="underline">
+          افتح مسار القوانين الأربعة كاملًا
+        </Link>{' '}
+        (كل فصل: ما تقوله الحلقة + السر البرمجي + أمر تشغيل مختبره). البوابة:{' '}
+        <code className="text-[10px]">python3 tools/legend_laws_engine.py --check</code>
+      </p>
+      <p className={`${MUTED} leading-relaxed`}>
+        حدود: النص المفرّغ في اللقطة ينقطع في فصل الـ80 ساعة — {t.transcriptChapters} فصول فقط
+        موسومة «نص مفرّغ في اللقطة»، والباقي «وصف الفيديو» (التفاصيل في
+        docs/LEGEND-LAWS-PYTHON-MAGIC-AR.md).
+      </p>
+    </section>
+  );
+}
+
 export default function SystemPage() {
   const cvab = readCvabReport();
   const verify = readVerificationReport();
@@ -383,6 +430,8 @@ export default function SystemPage() {
         <AiHistoryPanel />
 
         <NeuralNetworkPanel />
+
+        <LegendLawsPanel />
 
         <section id="charter" className={CARD}>
           <h2 className="font-bold text-lg">ميثاق النظام المستلهم من القرآن الكريم والسنة النبوية</h2>

@@ -8,6 +8,7 @@ import { totals, verseOfDay, todayISO } from '@/lib/surahquran';
 import { totals as legendsTotals, legendsByRank } from '@/lib/legendsMirror';
 import { totals as aiHistoryTotals, erasByRank as aiHistoryErasByRank } from '@/lib/aiHistory';
 import { totals as neuralTotals, chaptersByRank } from '@/lib/neuralNetwork';
+import { totals as legendTotals, chaptersByRank as legendChaptersByRank } from '@/lib/legendLaws';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import SystemPage from '../src/app/system/page';
@@ -175,4 +176,20 @@ it('قسم داخل الشبكة العصبية: فصول ملتزَمة ومر�
   expect(html).toContain('python3 tools/neural_network_engine.py --check');
   expect(html).toContain('href="/learn/neural-network"');
   expect(html).toContain('ينقطع عند حديث الذكاء الفائق');
+});
+
+it('قسم قوانين الأساطير الأربعة: فصول ملتزَمة ومراسي مختبرات حقيقية، وحدود تغطية معلنة', () => {
+  const html = renderToStaticMarkup(createElement(SystemPage));
+  expect(html).toContain('id="legend-laws"');
+  expect(html).toContain('src/data/legendLaws.json');
+  expect(html).toContain('docs/evidence/legend-laws-capture-2026-12-13.md');
+  const t = legendTotals();
+  expect(html).toContain(`${t.chapters} فصول · ${t.labs} مختبرات`);
+  for (const chapter of legendChaptersByRank()) {
+    expect(html).toContain(chapter.titleAr);
+    expect(html).toContain(chapter.lab.path);
+  }
+  expect(html).toContain('python3 tools/legend_laws_engine.py --check');
+  expect(html).toContain('href="/learn/legend-laws"');
+  expect(html).toContain('ينقطع في فصل الـ80 ساعة');
 });

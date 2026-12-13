@@ -1,0 +1,258 @@
+{
+  "meta": {
+    "source": "https://www.youtube.com/watch?v=CTA4WwMf2I0",
+    "sourceTitle": "هل تتوقف عن تعلم البرمجة؟ 🤯 حللت 80 ساعة من كلام أساطير البرمجة | YouMind",
+    "channel": "Python Arabic Community (مجتمع بايثون العربي @PythonArab)",
+    "uploadedAt": "2026-11-16",
+    "duration": "21:49",
+    "capturedAt": "2026-12-13",
+    "captureEvidence": "docs/evidence/legend-laws-capture-2026-12-13.md",
+    "generatedBy": "python3 tools/legend_laws_engine.py --from-md docs/evidence/legend-laws-capture-2026-12-13.md",
+    "checkCommand": "python3 tools/legend_laws_engine.py --check",
+    "updateNote": "لا تحديث آلي: الشبكة إلى يوتيوب محجوبة في بيئة البناء؛ التحديث يدوي بلقطة جديدة تُراجَع قبل تحديث البصمة",
+    "transcriptCoverage": "النص المفرّغ المُستَرجَع في اللقطة يمتد من المقدمة حتى منتصف فصل معضلة الـ80 ساعة وينقطع في منتصف جملة؛ الفصول 06:42 فصاعدًا موسومة «وصف الفيديو» — ووصفه غني استثنائياً: يسمي القوانين الأربعة وعدد الاقتباسات (42) والتكلفة (3,094 رصيداً) وروابط المقاطع الافتتاحية بتوقيتات قابلة للتدقيق الحسابي",
+    "prerequisite": "لا متطلب إلزامي قبلي — مسارا الجزء الأول /learn/ai-history والثاني /learn/neural-network مكمّلان اختياريان لا يفترضهما هذا المسار",
+    "scope": "داخل منهج الحلقة: الأصوات المتصارعة وبناء مختبر الـ80 ساعة وبوابة الإجماع والقوانين الأربعة والتدقيق الجنائي وسؤال الخوف ونسيان الوكيل والحكم النهائي وإفصاح الرعاية — بتلخيص وقائع لا اقتباس نص مفرّغ، ومختبرات تثبت كل فصل بتشغيلها؛ لا ادعاء لسماع المقاطع الأصلية ولا تجربة للمنصة الراعية"
+  },
+  "chapters": [
+    {
+      "id": "intro-three-voices",
+      "rank": 1,
+      "timestampLabel": "00:00",
+      "timestampSeconds": 0,
+      "titleAr": "المقدمة — ثلاثة أصوات متصارعة",
+      "titleEn": "Introduction: three voices, three answers (00:00)",
+      "sourceLevel": "transcript",
+      "sourceLevelAr": "نص مفرّغ في اللقطة",
+      "videoSays": "يفتح بسؤال متعلم البرمجة الخائف: هل أضيع عمري في مهنة توشك على الانقراض؟ ثم يعرض ثلاثة مواقف لأساطير حقيقيين متصارعة ظاهريًا: Boris Cherny رئيس فريق Claude Code يقول إن الذكاء الاصطناعي يكتب 100% من كوده ولم يحرّر سطرًا واحدًا بيده منذ نوفمبر 2025؛ وDHH صانع Ruby on Rails في الطرف المقابل: يستخدم الذكاء الاصطناعي للبحث والمسودة لكنه يصرّ على كتابة الكود بنفسه لأنك «تتعلم بأصابعك»؛ وLinus Torvalds صانع Linux يقلب الطاولة بملاحظة مختلفة: النماذج سريعة من الصفر إلى نموذج أولي، أما من الصفر إلى كود إنتاج حقيقي فهو غير مقتنع أنها أسرع أصلًا. الأساطير أنفسهم منقسمون — ومن هنا قرار التجربة المجنونة: جمع 37 فيديو لأكثر من 20 أسطورة برمجة (79.5 ساعة كلام متواصل) لاستخراج «الدستور» الذي يتفقون عليه فعلًا.",
+      "secret": "الخلاف على الوسائل (من يكتب الكود) لا يلغي احتمال اتفاق أعمق على المبادئ (كيف يُبنى ويُختبر ويُقرأ) — فصلُ طبقات السؤال هو أول خطوة منهجية قبل أي جمع آراء.",
+      "limit": "النص المفرّغ الآلي يسمّي المتحدث الأول بصيغة مشوّهة صوتيًا تخالف نسبة وصف الفيديو نفسه (Boris Cherny مع رابط مقطعه في Lenny's Podcast بدقيقة 16:51)؛ نسبناه كما نسبه الوصف ودوّنا الخلاف هنا لا تحته.",
+      "lab": {
+        "id": "lab01",
+        "labelAr": "ثلاثة أصوات متصارعة (00:00)",
+        "path": "tools/legend_laws_labs/lab01_three_voices.py",
+        "marker": "LEGEND_LAW_LAB01_THREE_VOICES",
+        "command": "python3 tools/legend_laws_labs/lab01_three_voices.py",
+        "proves": "تصادم حقيقي معلن على طبقة التوليد بين Cherny وDHH، وموقف Linus الإنتاجي مفصول طبقيًا"
+      }
+    },
+    {
+      "id": "dilemma-80-hours",
+      "rank": 2,
+      "timestampLabel": "02:50",
+      "timestampSeconds": 170,
+      "titleAr": "معضلة الـ80 ساعة.. وبناء المختبر",
+      "titleEn": "The 80-hour dilemma and building the lab (02:50)",
+      "sourceLevel": "transcript",
+      "sourceLevelAr": "نص مفرّغ في اللقطة",
+      "videoSays": "المشكلة اليومية: كل أسبوع محاضرة أو مقابلة بعرض 3–5 ساعات لأسطورة برمجة أو ذكاء اصطناعي، نتحمس فنحفظها في قائمة المشاهدة ولا نشاهدها أبدًا. والحل المعتاد (رمي رابط فيديو واحد على ChatGPT) يعطي ملخصًا عامًا سطحيًا لفيديو واحد. فكيف بمحتوى 37 فيديو؟ كيف يُقرأ 80 ساعة دفعة واحدة ويُكتشف أين يتفق العمالقة وأين يتصادمون؟ الإجابة التجريبية: بناء مختبر افتراضي واحد يجمع المقابلات والمحاضرات بالنص الكامل والتوقيت قبل توجيه أي سؤال.",
+      "secret": "قبل أن تسأل الذكاء، ابنِ مكتبته: مدخل منظم (نصوص كاملة موقوتة في مكان واحد) شرطٌ مسبق لأي سؤال موثوق لاحق — السؤال الجيد على مدخل رديء هذيان مهذب.",
+      "limit": "النص المفرّغ يغطي عرض المعضلة وينقطع في منتصف الجملة التالية؛ تفصيل بناء المختبر على YouMind (لوحة واحدة، نص كامل وتوقيت) من وصف الفيديو، ولا يدّعي المسار خصائص المنصة تقنيًا.",
+      "lab": {
+        "id": "lab02",
+        "labelAr": "سجل مختبر الـ80 ساعة (02:50)",
+        "path": "tools/legend_laws_labs/lab02_corpus_registry.py",
+        "marker": "LEGEND_LAW_LAB02_CORPUS_REGISTRY",
+        "command": "python3 tools/legend_laws_labs/lab02_corpus_registry.py",
+        "proves": "مجموع القائمة 37 ومداخلها 23 وأيام مشاهدتها 3.312 — أرقام التجربة المعلنة متسقة داخليًا"
+      }
+    },
+    {
+      "id": "how-agent-thinks",
+      "rank": 3,
+      "timestampLabel": "06:42",
+      "timestampSeconds": 402,
+      "titleAr": "كيف يفكر الوكيل؟",
+      "titleEn": "How does the agent think? (06:42)",
+      "sourceLevel": "description",
+      "sourceLevelAr": "وصف الفيديو",
+      "videoSays": "عنوان الفصل الرسمي: كيف يفكر الوكيل. المنهج المعلن في الوصف: تكليف الوكيل بشروط صارمة — لا قانون إلا إذا قاله 3 أساطير على الأقل، وكل اقتباس بالدقيقة والثانية، وممنوع اختراع أي شيء. أي أن بوابة القبول تُكتب قبل البحث: عتبة عددية ودليل مطلوب لكل بند.",
+      "secret": "بوابة القبول (قاعدة ≥3 ودليل موقوت لكل قانون) تُصمَّم قبل الاستخراج لا بعده؛ هكذا يُمنع الهذيان بنيويًا بالقيود لا بالنوايا الطيبة.",
+      "limit": "خطوات الوكيل الداخلية وتفصيل جلسته من وصف الفيديو؛ أعداد دعم القوانين في مختبرنا بيانات توضيحية مُعلنة لا إعادة عدّ للاقتباسات الحقيقية.",
+      "lab": {
+        "id": "lab03",
+        "labelAr": "بوابة الإجماع: لا قانون إلا بـ3 (06:42)",
+        "path": "tools/legend_laws_labs/lab03_consensus_gate.py",
+        "marker": "LEGEND_LAW_LAB03_CONSENSUS_GATE",
+        "command": "python3 tools/legend_laws_labs/lab03_consensus_gate.py",
+        "proves": "القوانين الأربعة تمر بعتبة ≥3 أساطير والمرشح المختلق مرفوض بأسبابه المعلنة"
+      }
+    },
+    {
+      "id": "four-laws",
+      "rank": 4,
+      "timestampLabel": "09:04",
+      "timestampSeconds": 544,
+      "titleAr": "القوانين الأربعة.. وما رفض اختراعه",
+      "titleEn": "The four laws — and what it refused to invent (09:04)",
+      "sourceLevel": "description",
+      "sourceLevelAr": "وصف الفيديو",
+      "videoSays": "النتيجة المعلنة: 4 قوانين فقط اتفق عليها الأساطير فعلًا: البساطة، التعلم بالبناء، الاختبار والتحقق، والكود المقروء للبشر — مدعومة بـ42 اقتباسًا حرفيًا بتوقيت صحيح، ووكيلٌ رفض أن يخترع قانونًا خامسًا مهما أُلحّ.",
+      "secret": "عتبة «≥3 أساطير» تُنتج قوانين قليلة صلبة بدل قائمة أمنيات طويلة؛ والرفض المعلن (لا يوجد خامس بالدليل المطلوب) جزء من صحة النتيجة لا فشل فيها.",
+      "limit": "نصوص الاقتباسات الـ42 الحرفية في تجربة الفيديو نفسها ولا يعيد المسار نشرها؛ المختبر يفحص القوانين الأربعة كقواعد قابلة للتنفيذ على كود عينة.",
+      "lab": {
+        "id": "lab04",
+        "labelAr": "القوانين الأربعة على كود عينة (09:04)",
+        "path": "tools/legend_laws_labs/lab04_four_laws_codecheck.py",
+        "marker": "LEGEND_LAW_LAB04_FOUR_LAWS",
+        "command": "python3 tools/legend_laws_labs/lab04_four_laws_codecheck.py",
+        "proves": "البساطة والاختبار والقراءة تُفحص آليًا على الكود؛ والتعلم بالبناء يُعلن غير قابل للفحص الآلي"
+      }
+    },
+    {
+      "id": "forensic-audit",
+      "rank": 5,
+      "timestampLabel": "12:55",
+      "timestampSeconds": 775,
+      "titleAr": "التدقيق الجنائي.. هل يكذب علينا؟",
+      "titleEn": "The forensic audit: is it lying to us? (12:55)",
+      "sourceLevel": "description",
+      "sourceLevelAr": "وصف الفيديو",
+      "videoSays": "عنوان الفصل الرسمي: التدقيق الجنائي. في الوصف: صاحب التجربة دقّق كل اقتباس بنفسه، وتظهر حالة تحتاج عينًا بشرية حيث السياق يغيّر المعنى: قصة Carmack وRomero. أي أن التحقق مرحلتان: مطابقة النص بالدقيقة والثانية، ثم فحص سياقه الذي قد يقلب دلالته.",
+      "secret": "الاقتباس بلا سياق نصف دليل: تحقق من النص، ثم من موضعه الزمني، ثم من السؤال الذي قيل جوابًا عنه — قبل أن تبني عليه قانونًا.",
+      "limit": "تفاصيل تدقيق صاحب التجربة وقصة Carmack وRomero كما يلخصها الوصف؛ مختبرنا يعيد تدقيق ما هو قابل لإعادة الحساب من الوصف نفسه (توقيتات الروابط والأعداد) ويعلن ما لا يُتحقق منه هنا.",
+      "lab": {
+        "id": "lab05",
+        "labelAr": "التدقيق الجنائي بالأرقام (12:55 · 21:01)",
+        "path": "tools/legend_laws_labs/lab05_forensic_audit.py",
+        "marker": "LEGEND_LAW_LAB05_FORENSIC_AUDIT",
+        "command": "python3 tools/legend_laws_labs/lab05_forensic_audit.py",
+        "proves": "توقيتات المقاطع الأربعة في الوصف صحيحة حسابيًا، والاقتباس بلا سياق حكم مرفوض بنيويًا"
+      }
+    },
+    {
+      "id": "scary-question",
+      "rank": 6,
+      "timestampLabel": "14:01",
+      "timestampSeconds": 841,
+      "titleAr": "السؤال الذي يخيف الجميع",
+      "titleEn": "The question everyone fears (14:01)",
+      "sourceLevel": "description",
+      "sourceLevelAr": "وصف الفيديو",
+      "videoSays": "عنوان الفصل الرسمي: السؤال الذي يخيف الجميع. موضوعه المعلن: ماذا يقول الأساطير عن مستقبل المبرمج مع الذكاء الاصطناعي، ونصيحتهم لكل مبتدئ — في مواجهة سؤال الحلقة المركزي: هل نتابع تعلم البرمجة أم نغيّر التخصص؟",
+      "secret": "السؤال الوجودي يُفكّك إلى سؤالين قابلين للفحص: ما المهارات التي ما زال الكل يمارسها رغم اختلاف أدواتهم؟ وما الذي تغيّر فعلًا في طريقة الكتابة؟ الأول يجيب عنه الإجماع، والثاني تعلنه مواقف المقدمة نفسها.",
+      "limit": "صياغات نصائح الأساطير للمبتدئين الحرفية غير مُستَرجَعة في هذه اللقطة (لا نص مفرّغ بعد 02:50)؛ الفصل هنا كسؤال وإطار، وجوابه التركيبي يُبنى من القوانين الأربعة المعلنة لا من نص مختلق.",
+      "lab": {
+        "id": "lab01",
+        "labelAr": "ثلاثة أصوات متصارعة (00:00)",
+        "path": "tools/legend_laws_labs/lab01_three_voices.py",
+        "marker": "LEGEND_LAW_LAB01_THREE_VOICES",
+        "command": "python3 tools/legend_laws_labs/lab01_three_voices.py",
+        "proves": "تصادم حقيقي معلن على طبقة التوليد بين Cherny وDHH، وموقف Linus الإنتاجي مفصول طبقيًا"
+      }
+    },
+    {
+      "id": "agent-forgot",
+      "rank": 7,
+      "timestampLabel": "16:44",
+      "timestampSeconds": 1004,
+      "titleAr": "عندما نسي الوكيل!",
+      "titleEn": "When the agent forgot! (16:44)",
+      "sourceLevel": "description",
+      "sourceLevelAr": "وصف الفيديو",
+      "videoSays": "عنوان الفصل الرسمي: عندما نسي الوكيل. الدرس المعلن في بنية الحلقة: وكيل بلا ذاكرة منظمة يفقد بدايات المحتوى الطويل فيخطئ؛ والعلاج المنهجي الذي تتقاسمه التجربة مع هذا المستودع: سجل خارجي منظم (قوانين واقتباسات موقوتة) يُستشار بدل الاعتماد على تذكر النافذة.",
+      "secret": "النافذة السياقية ذاكرة عابرة لا أرشيف: ما خرج منها لم يعد موجودًا مهما بدا النموذج ذكيًا — الأرشيف الحقيقي جدولٌ خارج النافذة.",
+      "limit": "تفاصيل لحظة النسيان في جلسة التجربة من وصف الفيديو؛ مختبرنا محاكاة حتمية للظاهرة (نافذة ونسيان وسجل) لا قياس لمنتج بعينه.",
+      "lab": {
+        "id": "lab06",
+        "labelAr": "نسيان الوكيل والسجل الخارجي (16:44)",
+        "path": "tools/legend_laws_labs/lab06_agent_forgets.py",
+        "marker": "LEGEND_LAW_LAB06_AGENT_FORGETS",
+        "command": "python3 tools/legend_laws_labs/lab06_agent_forgets.py",
+        "proves": "نافذة سياق من 8 تتبخر منها 29 من 37 مدخلًا، والسجل الخارجي يسترجع البداية كاملة"
+      }
+    },
+    {
+      "id": "final-verdict",
+      "rank": 8,
+      "timestampLabel": "18:48",
+      "timestampSeconds": 1128,
+      "titleAr": "الخلاصة.. والحكم النهائي",
+      "titleEn": "Verdict: the final word (18:48)",
+      "sourceLevel": "description",
+      "sourceLevelAr": "وصف الفيديو",
+      "videoSays": "الخلاصة المعلنة: الدستور النهائي أربعة قوانين بـ42 اقتباسًا حرفيًا موقوتًا، ووكيل رفض اختراع خامس، وتجربة كلفت 3,094 رصيدًا فقط. الحكم التركيبي للحلقة: ما يبقى من مهنة المبرمج هو ما اتفق عليه الأساطير رغم اختلاف أدواتهم — البناء والاختبار والبساطة والكتابة المقروءة.",
+      "secret": "الحكم النهائي الجيد يحمل فاتورته ودليله معًا: عدد الاقتباسات، وقاعدة القبول، وما رُفض ولماذا — نتيجة بلا منهج معلن رأيٌ آخر.",
+      "limit": "صياغة الحكم الختامية الحرفية من وصف الفيديو؛ رقم التكلفة (3,094 رصيدًا) برقم المنصة المعلن من صاحب التجربة ولا يُتحقق منه من هنا.",
+      "lab": {
+        "id": "lab03",
+        "labelAr": "بوابة الإجماع: لا قانون إلا بـ3 (06:42)",
+        "path": "tools/legend_laws_labs/lab03_consensus_gate.py",
+        "marker": "LEGEND_LAW_LAB03_CONSENSUS_GATE",
+        "command": "python3 tools/legend_laws_labs/lab03_consensus_gate.py",
+        "proves": "القوانين الأربعة تمر بعتبة ≥3 أساطير والمرشح المختلق مرفوض بأسبابه المعلنة"
+      }
+    },
+    {
+      "id": "promo-and-close",
+      "rank": 9,
+      "timestampLabel": "21:01",
+      "timestampSeconds": 1261,
+      "titleAr": "جرّب YouMind بنفسك — وسؤال الختام",
+      "titleEn": "Try YouMind yourself (+ closing question) (21:01)",
+      "sourceLevel": "description",
+      "sourceLevelAr": "وصف الفيديو",
+      "videoSays": "فصل دعوة الجمهور لتجربة المنصة الراعية بنفسه عبر رابط إحالة معلن بامتيازاته (500 رصيد مجاني عند التسجيل، وخصومات معلنة عند الترقية)، تليه فقرة «سؤال لكم.. وشكرًا لكم» في 21:28. الرعاية معلَنة في المحتوى نفسه وفي صدر الوصف.",
+      "secret": "الرعاية المعلَنة داخل المحتوى شرط صدق لا تفصيل شكلي: اقرأ إعلان المصالح قبل النتائج، وافرِز «ما تحقق منه المختبر» عن «ما تعلنه الجهة الراعية».",
+      "limit": "شروط المنصة التجارية كما في الوصف عند اللقطة؛ لا يجرّب المسار المنصة ولا يوصي بها، والفصل هنا درسٌ في قراءة الإفصاح لا إعلان.",
+      "lab": {
+        "id": "lab05",
+        "labelAr": "التدقيق الجنائي بالأرقام (12:55 · 21:01)",
+        "path": "tools/legend_laws_labs/lab05_forensic_audit.py",
+        "marker": "LEGEND_LAW_LAB05_FORENSIC_AUDIT",
+        "command": "python3 tools/legend_laws_labs/lab05_forensic_audit.py",
+        "proves": "توقيتات المقاطع الأربعة في الوصف صحيحة حسابيًا، والاقتباس بلا سياق حكم مرفوض بنيويًا"
+      }
+    }
+  ],
+  "labs": [
+    {
+      "id": "lab01",
+      "labelAr": "ثلاثة أصوات متصارعة (00:00)",
+      "path": "tools/legend_laws_labs/lab01_three_voices.py",
+      "marker": "LEGEND_LAW_LAB01_THREE_VOICES",
+      "command": "python3 tools/legend_laws_labs/lab01_three_voices.py",
+      "proves": "تصادم حقيقي معلن على طبقة التوليد بين Cherny وDHH، وموقف Linus الإنتاجي مفصول طبقيًا"
+    },
+    {
+      "id": "lab02",
+      "labelAr": "سجل مختبر الـ80 ساعة (02:50)",
+      "path": "tools/legend_laws_labs/lab02_corpus_registry.py",
+      "marker": "LEGEND_LAW_LAB02_CORPUS_REGISTRY",
+      "command": "python3 tools/legend_laws_labs/lab02_corpus_registry.py",
+      "proves": "مجموع القائمة 37 ومداخلها 23 وأيام مشاهدتها 3.312 — أرقام التجربة المعلنة متسقة داخليًا"
+    },
+    {
+      "id": "lab03",
+      "labelAr": "بوابة الإجماع: لا قانون إلا بـ3 (06:42)",
+      "path": "tools/legend_laws_labs/lab03_consensus_gate.py",
+      "marker": "LEGEND_LAW_LAB03_CONSENSUS_GATE",
+      "command": "python3 tools/legend_laws_labs/lab03_consensus_gate.py",
+      "proves": "القوانين الأربعة تمر بعتبة ≥3 أساطير والمرشح المختلق مرفوض بأسبابه المعلنة"
+    },
+    {
+      "id": "lab04",
+      "labelAr": "القوانين الأربعة على كود عينة (09:04)",
+      "path": "tools/legend_laws_labs/lab04_four_laws_codecheck.py",
+      "marker": "LEGEND_LAW_LAB04_FOUR_LAWS",
+      "command": "python3 tools/legend_laws_labs/lab04_four_laws_codecheck.py",
+      "proves": "البساطة والاختبار والقراءة تُفحص آليًا على الكود؛ والتعلم بالبناء يُعلن غير قابل للفحص الآلي"
+    },
+    {
+      "id": "lab05",
+      "labelAr": "التدقيق الجنائي بالأرقام (12:55 · 21:01)",
+      "path": "tools/legend_laws_labs/lab05_forensic_audit.py",
+      "marker": "LEGEND_LAW_LAB05_FORENSIC_AUDIT",
+      "command": "python3 tools/legend_laws_labs/lab05_forensic_audit.py",
+      "proves": "توقيتات المقاطع الأربعة في الوصف صحيحة حسابيًا، والاقتباس بلا سياق حكم مرفوض بنيويًا"
+    },
+    {
+      "id": "lab06",
+      "labelAr": "نسيان الوكيل والسجل الخارجي (16:44)",
+      "path": "tools/legend_laws_labs/lab06_agent_forgets.py",
+      "marker": "LEGEND_LAW_LAB06_AGENT_FORGETS",
+      "command": "python3 tools/legend_laws_labs/lab06_agent_forgets.py",
+      "proves": "نافذة سياق من 8 تتبخر منها 29 من 37 مدخلًا، والسجل الخارجي يسترجع البداية كاملة"
+    }
+  ]
+}
