@@ -245,3 +245,92 @@ npm run verify:owner-settings
 ```
 
 على جهاز به وصول خارجي + توكن `gh` إداري، سيطبع `PASS` للبند الرابع إن كان مغلقًا. لا يُكتب «مفعّل» قبل تشغيله.
+
+---
+
+## 11. خطة التنفيذ اليدوي — ثلاثة إعدادات لا يكتبها هذا الصندوق (2026-12-12)
+
+هذا القسم **خطة**، لا ادعاء تنفيذ. كل سطر منه إما أمر أُدرج للنسخ أو رقم قِيس في
+هذه الجلسة. القاعدة الحاكمة من §9 تُطبَّق هنا أيضًا: **لا يُكتب «مفعّل» قبل أن يعيد
+`npm run verify:owner-settings` رمز 0.**
+
+### 11.0 الحالة المقيسة الآن (الأساس الذي تُبنى عليه الخطة)
+
+```
+$ npm run verify:owner-settings
+[PASS]       Private vulnerability reporting — enabled=true
+[PASS]       Topics — 13 set: agent-workspaces, ai-agents, llm, nextjs, oauth2, …
+[PASS]       Ruleset on default branch — main-protection
+[UNVERIFIED] Supabase self-signup disabled — no SUPABASE_URL / publishable key in the environment
+[FAIL]       Production environment restricted to main — deployment_branch_policy = null
+1 owner setting(s) still missing — the repo is not ready for a public link. (1 could not be read)
+```
+
+قبل 2026-12-12 كان هذا المخرج نفسه يطبع **`[FAIL] … cannot read (403 …)`** لبند
+pvr و**`[FAIL] … none`** لبند Topics عند تعذّر القراءة. أي أن الأداة كانت تدّعي
+غياب إعداد في اللحظة التي لم تنظر فيها. أُصلح ذلك في نفس الدفعة (المصدر:
+`tools/ownerSettingsCheck.mjs` → `discriminate()`، والاختبارات الخمسة في
+`tests/ownerSettingsVerdict.test.ts`). المخرج أعلاه بعد الإصلاح: **عنصران
+مقروءان، وواحد غير مقروء، وواحد فاشل فعلًا** — وهذا هو التمييز الذي يجعل
+الجملة الأخيرة قابلة للتصديق.
+
+### 11.1 البند الوحيد الفاشل فعلًا: `Production` مفتوحة لكل الفروع
+
+| | |
+|---|---|
+| **القيمة المقيسة** | `"deployment_branch_policy": null` و`"protection_rules": []` |
+| **الأثر** | أي فرع في المستودع يستطيع الدخول إلى بيئة `Production`؛ ووظيفة النشر مرتبطة بها |
+| **لماذا لم يُصلَح هنا** | `PUT` يعيد `403 Resource not accessible by integration` رغم `admin: true` (§8) — صلاحية الصندوق تكتب الكود لا إعدادات المستودع |
+
+**الخطة (دقيقتان، بيد المالك):**
+
+1. `gh auth status` على جهاز المالك — يجب أن تظهر صلاحية `admin:org` أو مالك المستودع.
+2. نفّذ الخطوتين في §3-ب حرفيًا (`PUT …/environments/Production` ثم
+   `POST …/deployment-branch-policies -f name=main -f type=branch`).
+3. التخفيف المؤقت القائم لا يُغني عن الخطوة 2: وظيفة النشر ترفض أي `GITHUB_REF`
+   غير `main`، لكن الحارس في المستودع لا يمكن أن يمنع فرعًا من حذف السطر.
+4. **الدليل المطلوب:** `npm run verify:owner-settings` يجب أن يطبع
+   `[PASS] Production environment restricted to main`.
+5. في نفس الـPR: حدّث جدول §11.0 بالتاريخ والالتزام، أو اتركه — لكن لا تكتب
+   «مفعّل» بدونه.
+
+**معيار الإغلاق (قابل للقياس):** `deployment_branch_policy.custom_branch_policies
+== true` و`deployment-branch-policies` يعيد عنصرًا واحدًا اسمه `main`.
+
+### 11.2 العنصر غير المقروء: تسجيل Supabase الذاتي
+
+| | |
+|---|---|
+| **سبب `UNVERIFIED`** | لا `NEXT_PUBLIC_SUPABASE_URL` ولا مفتاح publishable في بيئة الصندوق |
+| **الحالة الفعلية بحسب §10** | `disable_signup: true` ومُتحقَّق عبر `get_auth_config` في 2026-12-05 |
+| **لماذا يبقى `UNVERIFIED`** | «تحقّقتُ مرة في لوحة» ≠ «الفحص يقرأه الآن»؛ الفحص لا يصدّق ذاكرة |
+
+**الخطة:**
+
+```bash
+# قيمة publishable علنية بطبيعتها (تظهر في حزمة العميل) — ليست سرًا.
+NEXT_PUBLIC_SUPABASE_URL=https://<ref>.supabase.co \
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=<publishable-key> \
+npm run verify:owner-settings
+```
+
+**معيار الإغلاق:** السطر الرابع يصبح `[PASS] … enabled=…` لا `[UNVERIFIED]`.
+**البديل إذا رفض المالك تمرير المفتاح:** يبقى `UNVERIFIED`، وهو صادق؛ لا يُرقّى
+إلى `PASS` أبدًا بلا قراءة.
+
+### 11.3 المحتوى: قسم §9 وما يبقى بيد المالك
+
+§9 نصّه أعلاه (سطر واحد): بعد التنفيذ، حدّث §الحالة المقاسة في نفس الـPR أو اتركها
+للمالك بتاريخ التنفيذ، ولا تكتب «مفعّل» قبل الفحص. لا يُغيّر شيء فيه؛ بند §11.1
+هو الذي يُحدّث جدوله.
+
+### 11.4 ما لا تدّعيه هذه الخطة
+
+- لا تدّعي أن `403` سيزول بتغيير في الكود — إنه حدّ صلاحية، وقد أُثبت مرتين (§8 و§7 من التقرير).
+- لا تعد بتغيير في `verify:owner-settings` يُخفي العناصر غير المقروءة. سلّم رموز
+  الخروج كما هو في `summarize()`: `1` إذا وُجد فشل **مقيس** (وقتها يُذكر عدد غير
+  المقروء بين قوسين)، و`2` إذا لم يُوجد فشل مقيس لكن وُجد عنصر لم يُقرأ، و`0` إذا
+  نجح كل ما قُرئ. الترتيب مقصود: الفشل المثبت يغلب الغموض، والغموض يغلب «نظيف».
+- لا تعتبر بند Topics/PVR «مكتملًا» بلا قراءة: `discriminate()` تعيد `known:false`
+  و`summarize()` يعدّه في «could not be read»، لا في «missing». هذا هو الفرق بين
+  «لم أجد» و«لم أنظر»، وقد صار مُختبَرًا.

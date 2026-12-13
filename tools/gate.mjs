@@ -40,6 +40,7 @@ const STEPS = [
   { name: 'Competitive eval (40 tasks, 3 runs, no regression)', cmd: 'npm run eval:competitive' },
   { name: 'Generated artefacts are current (same check as the local hook)', cmd: 'npm run artefacts:check' },
   { name: 'Readiness logic tests (node:test, no network)', cmd: 'node --test tests/readinessScore.test.mjs' },
+  { name: 'node:test suites — all of them, discovered (no orphans)', cmd: 'node tools/nodeTestSuite.mjs' },
   { name: 'State dossier is reproducible from the tree (no drift)', cmd: 'python3 tools/nation_builder.py --check' },
   { name: 'Engineering principles are anchored to real files (theories gate)', cmd: 'npm run theories:check' },
   { name: 'Python static security audit & harness tests (stdlib only)', cmd: 'npm run python:check' },
