@@ -50,3 +50,6 @@ __pycache__/
 # Private database exports (never commit archives)
 *.dump
 *.dump.age
+
+# personal reference notes (workspace-only, not project documentation)
+/manus-and-systems-reference-ar.md
