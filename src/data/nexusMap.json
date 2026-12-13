@@ -6,10 +6,10 @@
     "repo": "celiaelazamey-arch/celasay",
     "productionUrl": "https://celasay.pro",
     "healthPath": "/api/health",
-    "repoFiles": 660,
-    "driveFiles": 89,
+    "repoFiles": 662,
+    "driveFiles": 90,
     "drivePresent": 79,
-    "drivePending": 10,
+    "drivePending": 11,
     "driveManifestAt": "2026-12-12"
   },
   "rule": {
@@ -18,8 +18,8 @@
     "vercelScope": "الالتزام المنشور يُستنسخ في commitSha داخل /api/health"
   },
   "counts": {
-    "github": 660,
-    "drive": 89,
+    "github": 662,
+    "drive": 90,
     "vercel": 1
   },
   "entries": [
@@ -896,12 +896,22 @@
       "driveState": "present"
     },
     {
+      "path": "docs/SUPABASE-UNIFY-KIT-AR.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "89 · SUPABASE-UNIFY-KIT-AR.md",
+      "driveFolder": "celasay",
+      "driveState": "pending"
+    },
+    {
       "path": "docs/TENANT-ROLLOUT-AR.md",
       "surfaces": [
         "github",
         "drive"
       ],
-      "driveName": "89 · TENANT-ROLLOUT-AR.md",
+      "driveName": "90 · TENANT-ROLLOUT-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -2435,6 +2445,12 @@
     },
     {
       "path": "supabase/checks/PROD-READONLY-AUDIT.sql",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "supabase/checks/PROD-UNIFY-KIT-2026-12-13.sql",
       "surfaces": [
         "github"
       ]
