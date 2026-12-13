@@ -5,6 +5,7 @@ import { describe, it, expect } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
 import principles from '@/data/quranCharter.json';
 import { totals, verseOfDay, todayISO } from '@/lib/surahquran';
+import { totals as legendsTotals, legendsByRank } from '@/lib/legendsMirror';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import SystemPage from '../src/app/system/page';
@@ -124,4 +125,20 @@ it('قسم القرآن: أرقام من السجل الملتزم ومرجع آ
   expect(html).toContain('python3 tools/surahquran_engine.py --check');
   expect(html).toContain('لا نصوص آيات');
   expect(html).toContain('href="/quran"');
+});
+
+it('قسم مرآة العظماء: دروس من السجل الملتزم بمراسٍ حقيقية، لا اقتباسات بلا رباط', () => {
+  const html = renderToStaticMarkup(createElement(SystemPage));
+  expect(html).toContain('id="legends"');
+  expect(html).toContain('src/data/legendsMirror.json');
+  expect(html).toContain('docs/evidence/codingmirror-legends-capture-2026-12-13.md');
+  const t = legendsTotals();
+  expect(html).toContain(`${t.legends} عظيمًا · ${t.lessons} درسًا`);
+  for (const legend of legendsByRank()) {
+    expect(html).toContain(legend.lesson.principle);
+    expect(html).toContain(legend.lesson.anchor.path);
+  }
+  expect(html).toContain('python3 tools/legends_mirror.py --check');
+  expect(html).toContain('href="/legends"');
+  expect(html).toContain('لا سير موثقة');
 });

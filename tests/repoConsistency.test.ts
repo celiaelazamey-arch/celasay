@@ -614,7 +614,9 @@ describe('documentation matches the real suite', () => {
     // raising them is the point, lowering them is the regression this test
     // exists to catch. vitest.config.mts is the single source: no duplicated
     // table lives in the docs, so it cannot go stale behind this guard.
-    expect(cov.thresholds).toMatchObject({ statements: 78, branches: 65, functions: 69, lines: 80 });
+    // (2026-12-13: raised 78/65/69/80 → 83/71/79/86 with the surahquran +
+    // legends-mirror work — floor of the new measurement, still zero margin.)
+    expect(cov.thresholds).toMatchObject({ statements: 83, branches: 71, functions: 79, lines: 86 });
   });
 
   it('no personal contact or payment data is anywhere in the repository', () => {

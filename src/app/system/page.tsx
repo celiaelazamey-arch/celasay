@@ -3,11 +3,12 @@ import sunnah from '@/data/sunnah.json';
 import { reference, sourceUrl } from '@/lib/sunnah';
 import principles from '@/data/quranCharter.json';
 import { totals, verseOfDay, todayISO } from '@/lib/surahquran';
+import { totals as legendsTotals, legendsByRank } from '@/lib/legendsMirror';
 import React from 'react';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import Link from 'next/link';
-import { ShieldCheck, ShieldAlert, GitBranch, FlaskConical, BookOpen } from 'lucide-react';
+import { ShieldCheck, ShieldAlert, GitBranch, FlaskConical, BookOpen, Award } from 'lucide-react';
 
 /**
  * صفحة «حالة الحراس» — تعرض ما قِيس لا ما يُدَّعى.
@@ -203,6 +204,51 @@ function QuranPanel() {
   );
 }
 
+function LegendsPanel() {
+  // كل اسم ودرس هنا من src/data/legendsMirror.json — الادعاء كما نُشر، والدرس
+  // كما يُختبَر: مرساته ملف حقيقي وعلامة تثبّتها بوابة --check.
+  const t = legendsTotals();
+  return (
+    <section id="legends" className={CARD}>
+      <div className="flex items-center gap-2 flex-wrap">
+        <Award className="w-4 h-4 text-amber-500" />
+        <h2 className="text-sm font-bold">مرآة العظماء · دروس مرساة بملفات</h2>
+        <span className={PILL_OK}>
+          {t.legends} عظيمًا · {t.lessons} درسًا
+        </span>
+      </div>
+      <p className={MUTED}>
+        المصدر: <code className="text-[10px]">src/data/legendsMirror.json</code> — مبني من لقطة{' '}
+        <code className="text-[10px]">docs/evidence/codingmirror-legends-capture-2026-12-13.md</code>{' '}
+        ({t.capturedAt}) لمقال «أعظم المبرمجين في العالم» ({t.sourcePublished}).
+      </p>
+      <ul className="space-y-1">
+        {legendsByRank().map((legend) => (
+          <li key={legend.id} className="text-xs leading-6">
+            <bdi dir="ltr" className="text-zinc-400">
+              {legend.rank}.
+            </bdi>{' '}
+            <b>{legend.lesson.principle}</b> — {legend.nameAr} ·{' '}
+            <code className="text-[10px] break-all">{legend.lesson.anchor.path}</code>
+          </li>
+        ))}
+      </ul>
+      <p className="text-sm leading-7">
+        <Link href="/legends" className="underline">
+          افتح المرآة كاملة
+        </Link>{' '}
+        (الادعاء كما نشره المقال + التطبيق الهندسي لكل درس). البوابة:{' '}
+        <code className="text-[10px]">python3 tools/legends_mirror.py --check</code>
+      </p>
+      <p className={`${MUTED} leading-relaxed`}>
+        حدود: الادعاءات كما نُشرت بتاريخها بما فيها ما هو محل نظر تحريري، والدروس
+        اجتهادات هندسية مُختبَرة بمرساة — لا سير موثقة ولا حقائق مُتحقَّقة (ملاحظات
+        التحرير في docs/LEGENDS-MIRROR-AR.md).
+      </p>
+    </section>
+  );
+}
+
 export default function SystemPage() {
   const cvab = readCvabReport();
   const verify = readVerificationReport();
@@ -237,6 +283,8 @@ export default function SystemPage() {
         <HikmahPanel />
 
         <QuranPanel />
+
+        <LegendsPanel />
 
         <section id="charter" className={CARD}>
           <h2 className="font-bold text-lg">ميثاق النظام المستلهم من القرآن الكريم والسنة النبوية</h2>
