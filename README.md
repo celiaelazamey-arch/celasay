@@ -17,6 +17,8 @@
 
 **مرآة العظماء** — دروس هندسية من مقال «أعظم المبرمجين في العالم» ([codingmirror](https://codingmirror.com/article/top-programmer-in-the-world)): 12 عظيمًا في طبقتين معلنَتَين — الادعاء كما نُشر بتاريخه (بما فيه ما هو محل نظر تحريري، موثّق في [ملاحظات التحرير](docs/LEGENDS-MIRROR-AR.md))، ودرس اجتهادي **مربوط بملف حقيقي وعلامة نصّية** تثبّتها بوابة `--check` (مطبَّق/جزئي/غائب كما في theories_gate). المرآة في [`/legends`](src/app/legends/page.tsx) وبطاقة في `/system#legends`.
 
+**سحر بايثون × Supabase** — محرك حتمي بلا شبكة (`tools/supabase_magic.py`) يفكّك ترحيلات `supabase/migrations/` ويقارنها بلقطة حيّة مقيسة من لوحة Supabase (بتاريخ 2026-12-13): 18 ملفًا محليًا مقابل 18 صفًّا حيًّا، و8 جداول بـRLS كاملة في الطرفين، و10 «أسرار برمجية» (دروس مربوطة بملف وعلامة نصّية) تثبّتها بوابة `npm run supabase:magic`. التقرير في [`docs/evidence/supabase-magic-report.json`](docs/evidence/supabase-magic-report.json) والشرح والحدود في [`docs/SUPABASE-MAGIC-AR.md`](docs/SUPABASE-MAGIC-AR.md).
+
 **المجلس الاستشاري:** وضع `council` يُرسل المشكلة إلى ثلاثة مقاعد (معماري · مدقق أمني · مصمم تجربة) كلٌّ يرى برّيفًا مختلفًا، ثم قرار واحد معلَّل بقاعدة مكتوبة في الكود — لا بالانطباع. التفاصيل والحدود: [`docs/COUNCIL-MODE-AR.md`](docs/COUNCIL-MODE-AR.md).
 
 **الخريطة النظرية:** [`docs/AI-THEORY-TO-SYSTEM-AR.md`](docs/AI-THEORY-TO-SYSTEM-AR.md) — 33 مبدأً هندسيًا من 1950 إلى 2027، منها **31 مربوطًا بملف وعلامة نصّية** في هذه الشجرة (يُتحقَّق منها بـ`python3 tools/theories_gate.py --check`)، والمبدآن 3 و28 معلنان **غير مطبَّقين** لا مخفيان.
@@ -48,7 +50,7 @@ Stack: **Next.js 16.5 (Turbopack) · React 19.3 · TypeScript 6.0 (strict) · Ta
 | ✅ | actions مثبّتة بـ SHA | 100% | `21/21 مرجع في 7 ملف` |
 | ✅ | موصّلات بعقد status موحّد | 5 / 5 | `src/app/api/connectors/*/status/route.ts` |
 | ✅ | حدود موثقة صراحة | 3 / 1 | `docs/real-verification-2026-12-05.md §9` |
-| ✅ | مستندات + SECURITY + CONTRIBUTING | 99 / 10 | `docs/*.md + SECURITY.md + CONTRIBUTING.md` |
+| ✅ | مستندات + SECURITY + CONTRIBUTING | 100 / 10 | `docs/*.md + SECURITY.md + CONTRIBUTING.md` |
 | ✅ | مكوّنات تحمل وسوم صدق صريحة | 2 / 1 | `src/components/*.tsx` |
 
 > 1992 اختباراً في 183 ملفاً — **معلنة** لا منفَّذة؛ العدد المنفَّذ يطبعه Vitest.

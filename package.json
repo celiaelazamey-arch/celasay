@@ -16,6 +16,8 @@
     "test:all": "vitest run",
     "ship": "python3 tools/auto_ship.py",
     "proof:retry": "node tools/proofRetry.mjs",
+    "supabase:magic": "python3 tools/supabase_magic.py --check",
+    "supabase:magic:write": "python3 tools/supabase_magic.py --write-evidence",
     "eval:agent": "AGENT_EVAL_WRITE=1 vitest run tests/agentEval.test.ts",
     "eval:golden": "node tools/golden/run-public.mjs",
     "benchmark": "node tools/benchmark.mjs",

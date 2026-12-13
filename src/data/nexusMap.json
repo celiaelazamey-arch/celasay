@@ -6,10 +6,10 @@
     "repo": "celiaelazamey-arch/celasay",
     "productionUrl": "https://celasay.pro",
     "healthPath": "/api/health",
-    "repoFiles": 687,
-    "driveFiles": 93,
+    "repoFiles": 691,
+    "driveFiles": 94,
     "drivePresent": 79,
-    "drivePending": 14,
+    "drivePending": 15,
     "driveManifestAt": "2026-12-12"
   },
   "rule": {
@@ -18,8 +18,8 @@
     "vercelScope": "الالتزام المنشور يُستنسخ في commitSha داخل /api/health"
   },
   "counts": {
-    "github": 687,
-    "drive": 93,
+    "github": 691,
+    "drive": 94,
     "vercel": 1
   },
   "entries": [
@@ -906,12 +906,22 @@
       "driveState": "present"
     },
     {
+      "path": "docs/SUPABASE-MAGIC-AR.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "90 · SUPABASE-MAGIC-AR.md",
+      "driveFolder": "celasay",
+      "driveState": "pending"
+    },
+    {
       "path": "docs/SUPABASE-UNIFY-KIT-AR.md",
       "surfaces": [
         "github",
         "drive"
       ],
-      "driveName": "90 · SUPABASE-UNIFY-KIT-AR.md",
+      "driveName": "91 · SUPABASE-UNIFY-KIT-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -921,7 +931,7 @@
         "github",
         "drive"
       ],
-      "driveName": "91 · TENANT-ROLLOUT-AR.md",
+      "driveName": "92 · TENANT-ROLLOUT-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -961,7 +971,7 @@
         "github",
         "drive"
       ],
-      "driveName": "92 · VERIFICATION-REPORT-2026-12-12-AR.md",
+      "driveName": "93 · VERIFICATION-REPORT-2026-12-12-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -971,7 +981,7 @@
         "github",
         "drive"
       ],
-      "driveName": "93 · VERIFICATION-REPORT-2026-12-12-B-AR.md",
+      "driveName": "94 · VERIFICATION-REPORT-2026-12-12-B-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -1099,6 +1109,12 @@
     },
     {
       "path": "docs/evidence/retry-proof.json",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "docs/evidence/supabase-magic-report.json",
       "surfaces": [
         "github"
       ]
@@ -3902,6 +3918,12 @@
       ]
     },
     {
+      "path": "tests/test_supabase_magic.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "tests/test_surahquran_engine.py",
       "surfaces": [
         "github"
@@ -4431,6 +4453,12 @@
     },
     {
       "path": "tools/solve_lock2_ecm.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/supabase_magic.py",
       "surfaces": [
         "github"
       ]

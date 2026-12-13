@@ -1,0 +1,911 @@
+{
+ "dashboard_org_url_from_operator": "https://supabase.com/dashboard/org/ftypomuzlunvebnmhdqr/general",
+ "diff": {
+  "functions_live_only": [
+   "sync_agent_session"
+  ],
+  "functions_local_only": [
+   "ensure_personal_workspace"
+  ],
+  "migration_match": {
+   "live_rows_total": 18,
+   "live_unmatched_names": [],
+   "local_only_files": [
+    "20261215000000_personal_workspace.sql"
+   ],
+   "mapping": [
+    {
+     "live_rows": [
+      {
+       "name": "init_celasay_arena_schema",
+       "version": "20261203142310"
+      }
+     ],
+     "local_file": "20261203000000_init_schema.sql"
+    },
+    {
+     "live_rows": [
+      {
+       "name": "add_user_id_auth",
+       "version": "20261204014822"
+      }
+     ],
+     "local_file": "20261203000001_add_user_id_auth.sql"
+    },
+    {
+     "live_rows": [
+      {
+       "name": "harden_rls_and_owner_token",
+       "version": "20261203145012"
+      }
+     ],
+     "local_file": "20261203145012_harden_rls_and_owner_token.sql"
+    },
+    {
+     "live_rows": [
+      {
+       "name": "20261204000000_atomic_session_sync",
+       "version": "20261204165601"
+      },
+      {
+       "name": "atomic_session_sync",
+       "version": "20261204014854"
+      }
+     ],
+     "local_file": "20261204000000_atomic_session_sync.sql"
+    },
+    {
+     "live_rows": [
+      {
+       "name": "20261205000000_message_ordering",
+       "version": "20261204220650"
+      }
+     ],
+     "local_file": "20261205000000_message_ordering.sql"
+    },
+    {
+     "live_rows": [
+      {
+       "name": "20261206000000_user_connectors",
+       "version": "20261204224108"
+      }
+     ],
+     "local_file": "20261206000000_user_connectors.sql"
+    },
+    {
+     "live_rows": [
+      {
+       "name": "revoke_user_connectors_seq_privs",
+       "version": "20261205120149"
+      }
+     ],
+     "local_file": "20261206000001_revoke_user_connectors_seq_privs.sql"
+    },
+    {
+     "live_rows": [
+      {
+       "name": "revoke_workspace_files_seq_privs",
+       "version": "20261205121734"
+      }
+     ],
+     "local_file": "20261206000002_revoke_workspace_files_seq_privs.sql"
+    },
+    {
+     "live_rows": [
+      {
+       "name": "claim_idempotency",
+       "version": "20261206081339"
+      }
+     ],
+     "local_file": "20261207000000_claim_idempotency.sql"
+    },
+    {
+     "live_rows": [
+      {
+       "name": "retention_policy",
+       "version": "20261206185216"
+      }
+     ],
+     "local_file": "20261208000000_retention.sql"
+    },
+    {
+     "live_rows": [
+      {
+       "name": "purge_user_data",
+       "version": "20261207092035"
+      }
+     ],
+     "local_file": "20261209000000_purge_user_data.sql"
+    },
+    {
+     "live_rows": [
+      {
+       "name": "response_cache",
+       "version": "20261210000000"
+      }
+     ],
+     "local_file": "20261210000000_response_cache.sql"
+    },
+    {
+     "live_rows": [
+      {
+       "name": "offline_queue",
+       "version": "20261211000000"
+      }
+     ],
+     "local_file": "20261211000000_offline_queue.sql"
+    },
+    {
+     "live_rows": [
+      {
+       "name": "semantic_probe_samples",
+       "version": "20261208000143"
+      }
+     ],
+     "local_file": "20261212000000_semantic_probe_samples.sql"
+    },
+    {
+     "live_rows": [
+      {
+       "name": "function_public_execute",
+       "version": "20261208000309"
+      }
+     ],
+     "local_file": "20261213000000_function_public_execute.sql"
+    },
+    {
+     "live_rows": [
+      {
+       "name": "fix_rows_today_revoke",
+       "version": "20261208000328"
+      }
+     ],
+     "local_file": "20261213000001_fix_rows_today_revoke.sql"
+    },
+    {
+     "live_rows": [
+      {
+       "name": "purge_preview",
+       "version": "20261213070932"
+      }
+     ],
+     "local_file": "20261214000000_purge_preview.sql"
+    },
+    {
+     "live_rows": [],
+     "local_file": "20261215000000_personal_workspace.sql"
+    }
+   ]
+  },
+  "tables_live_only": [],
+  "tables_local_only": []
+ },
+ "invariants": [
+  {
+   "detail_ar": "18 ملف ترحيل، كل اسمٍ برقم 14 خانة فريد — الترتيب الزمني شرطُ تطبيق لا زخرفة.",
+   "id": "migration_names_ordered_unique",
+   "ok": true
+  },
+  {
+   "detail_ar": "جداول مُنشأة: 8؛ عليها RLS: 8؛ المجموعتان متطابقتان اسمًا فلا جدولَ بلا قفل.",
+   "id": "tables_created_equal_tables_rls_enabled",
+   "ok": true
+  },
+  {
+   "detail_ar": "لكل دالة تطبيق سطرُ سحبٍ صريح من anon/authenticated",
+   "id": "every_function_revoked_from_anon_authenticated",
+   "ok": true
+  },
+  {
+   "detail_ar": "10/10 درسًا بعلامته النصّية في ملفها.",
+   "id": "lessons_markers_present",
+   "ok": true
+  },
+  {
+   "detail_ar": "جداول الحيّ الثمانية هي حرفيًا جداول الشجرة الثمانية.",
+   "id": "live_tables_equal_local_tables",
+   "ok": true
+  },
+  {
+   "detail_ar": "في اللقطة الحيّة: RLS مفعّل على الثمانية، وanon بلا قراءة ولا إدخال مباشر.",
+   "id": "live_tables_rls_on_anon_denied",
+   "ok": true
+  },
+  {
+   "detail_ar": "دوال التطبيق الاثنتا عشرة: service_role وحده ينفّذ في الحيّ.",
+   "id": "live_app_functions_service_role_only",
+   "ok": true
+  },
+  {
+   "detail_ar": "امتداد vector حيّ (شرط ترحيل response_cache) وجدول الذاكرة الدلالية في الشجرة.",
+   "id": "vector_extension_present_live",
+   "ok": true
+  },
+  {
+   "detail_ar": "المحليّ فقط عند القياس: 20261215000000_personal_workspace.sql — أي تغيّر يُسقط البوابة حتى تُحدَّث اللقطة بقياس جديد.",
+   "id": "local_only_migrations_pinned",
+   "ok": true
+  },
+  {
+   "detail_ar": "18 صف ترحيل حيّ، كلها مربوطة بملف محلي بالاسم أو بالخريطة المعلنة.",
+   "id": "live_migration_rows_all_mapped",
+   "ok": true
+  },
+  {
+   "detail_ar": "صفر أنماط سرّية الشكل (JWT/مفتاح/PEM) في migrations وchecks.",
+   "id": "no_secret_shaped_strings_in_sql",
+   "ok": true
+  }
+ ],
+ "lessons": [
+  {
+   "claim_ar": "RLS مفعّل وصفر سياسات ⟹ لا وصول لـanon/authenticated أصلًا؛ الوصول الوحيد عبر service_role من الخادم.",
+   "limit_ar": "يحمي الجدول لا الدالةَ المستدعاة بصلاحية أعلى — الدوال تحتاج سحب EXECUTE منفصلًا (الدرس 5).",
+   "marker": "deny-by-default",
+   "marker_hits": 1,
+   "n": 1,
+   "path": "supabase/migrations/20261206000000_user_connectors.sql",
+   "state": "مطبَّق",
+   "title_ar": "الإنكار الافتراضي: RLS بلا سياسات"
+  },
+  {
+   "claim_ar": "كل الكتابة والتحقق في معاملة واحدة، والخادم وحده يشتقّ user_id من هوية موثّقة — المتصفح لا يختار صاحب الصف.",
+   "limit_ar": "الذرّية تضمن الاتساق لا صحة المحتوى المنقول؛ التحقق من الشكل يبقى على طبقة التطبيق.",
+   "marker": "callers never choose p_user_id",
+   "marker_hits": 1,
+   "n": 2,
+   "path": "supabase/migrations/20261204000000_atomic_session_sync.sql",
+   "state": "مطبَّق",
+   "title_ar": "الذرّية باشتقاق الهوية خادميًا"
+  },
+  {
+   "claim_ar": "الانتقال الكاتب للمرة الأولى بـ«claim» قد ينجح ثم يضيع ردّه؛ مفتاح idempotency بنطاق (user, key) يعيد النتيجة المخزنة حرفيًا بدل رفض كاذب أو تنفيذ ثانٍ.",
+   "limit_ar": "النطاق مقصود صغير: claim فقط. باقي الأفعال لا تحمل نفس الضمانة.",
+   "marker": "idempotent session claim",
+   "marker_hits": 1,
+   "n": 3,
+   "path": "supabase/migrations/20261207000000_claim_idempotency.sql",
+   "state": "مطبَّق",
+   "title_ar": "إعادة المحاولة بعد ضياع الرد"
+  },
+  {
+   "claim_ar": "سحب الصلاحية عن الجدول لا يسحبها عن sequence المولّد؛ بقي UPDATE على التسلسل مفتوحًا حتى سُحب بترحيل مستقل.",
+   "limit_ar": "القاعدة تُكتشف عند كل كائن جديد: جدولٌ له تسلسل يحتاج سحبين لا سحبًا واحدًا.",
+   "marker": "Close P3 privilege gap",
+   "marker_hits": 1,
+   "n": 4,
+   "path": "supabase/migrations/20261206000001_revoke_user_connectors_seq_privs.sql",
+   "state": "مطبَّق",
+   "title_ar": "التسلسلات كائنات مستقلة الصلاحية"
+  },
+  {
+   "claim_ar": "Supabase يمنح anon/authenticated صلاحية EXECUTE على كل دالة جديدة في public افتراضيًا؛ الدالة الجديدة تولد مفتوحة ما لم تُسحب صراحةً.",
+   "limit_ar": "الفخّ في المنح الوراثي لا في الدالة: أي دالة جديدة مستقبلًا ترثه ما لم يُصلَح على مستوى المخطط.",
+   "marker": "default privileges",
+   "marker_hits": 1,
+   "n": 5,
+   "path": "supabase/migrations/20261213000000_function_public_execute.sql",
+   "state": "مطبَّق",
+   "title_ar": "فخّ default privileges في EXECUTE"
+  },
+  {
+   "claim_ar": "حين المنح صريح للدورين لا مدخل PUBLIC، فـ`revoke from public` وحده لا يفعل شيئًا؛ السحب الصحيح يسمّي الثلاثة ويأتي بعد أي منح.",
+   "limit_ar": "ترتيب السطر مهم: سحبٌ قبل منحٍ لاحق يلغيه المنح، فيجب أن يكون السحب آخر عملية على الدالة.",
+   "marker": "from public, anon, authenticated",
+   "marker_hits": 4,
+   "n": 6,
+   "path": "supabase/migrations/20261213000000_function_public_execute.sql",
+   "state": "مطبَّق",
+   "title_ar": "السحب من الأدوار بالاسم، وبعد المنح"
+  },
+  {
+   "claim_ar": "تصلب RLS طُبّق يدويًا على الحيّ ولم يُحفظ في الشجرة؛ أي قاعدة تُبنى من الشجرة وحدها كانت ستخرج بلا RLS. استُعيد النص من schema_migrations بايتًا ببايت.",
+   "limit_ar": "الاستعادة تثبت النص لا التاريخ: ترتيب التطبيق الأصلي يبقى موثّقًا في تعليق الملف لا في بصمته.",
+   "marker": "بايتًا ببايت",
+   "marker_hits": 1,
+   "n": 7,
+   "path": "supabase/migrations/20261203145012_harden_rls_and_owner_token.sql",
+   "state": "مطبَّق",
+   "title_ar": "ترحيل بلا ملف = فجوة صامتة"
+  },
+  {
+   "claim_ar": "الرقم الحيّ لـfix_rows_today_revoke يسبق رقم ملفه، لأن السحب يجب أن يأتي بعد إنشاء الدالة. الاختلاف مقصود وموثّق، و`migration list` سيُظهره حتى يُصلَح بـrepair يدوي.",
+   "limit_ar": "مقصود لا يعني بلا كلفة: أي `db push` قبل repair سيفشل — وهذا الفشل هو الحارس لا العطل.",
+   "marker": "20261208000328",
+   "marker_hits": 2,
+   "n": 8,
+   "path": "supabase/migrations/20261213000001_fix_rows_today_revoke.sql",
+   "state": "مطبَّق",
+   "title_ar": "انحراف رقم الإصدار قيدٌ معلَن"
+  },
+  {
+   "claim_ar": "كل دالة تطبيق تثبّت مسار بحثها، فلا يظلّل تعريفٌ في public اسمَ دالة كتالوجية عبر search_path الجلسة.",
+   "limit_ar": "التثبيت يحمي الاستدعاءات الداخلية للدالة لا من يستدعيها؛ والقائمة البيضاء تبقى بلا دوال public من ملف الفحص.",
+   "marker": "set search_path = pg_catalog, public",
+   "marker_hits": 1,
+   "n": 9,
+   "path": "supabase/migrations/20261204000000_atomic_session_sync.sql",
+   "state": "مطبَّق",
+   "title_ar": "تثبيت search_path على الدوال"
+  },
+  {
+   "claim_ar": "عمود embedding وفهرس HNSW يشترطان امتداد vector؛ غيابه يعني فشلَ الترحيل على أي مشروع جديد، ووجوده مُتحقَّق حيًّا (0.8.0).",
+   "limit_ar": "الامتداد شرطُ بناء لا شرطُ صلاحية: دوال pgvector العامة تظهر anon_exec=true وراثةً، والحماية على الجدول والدالة التطبيقية.",
+   "marker": "(pgvector)",
+   "marker_hits": 1,
+   "n": 10,
+   "path": "supabase/migrations/20261210000000_response_cache.sql",
+   "state": "مطبَّق",
+   "title_ar": "شرط pgvector المسبق للذاكرة الدلالية"
+  }
+ ],
+ "live_snapshot": {
+  "app_functions": [
+   {
+    "anon_exec": false,
+    "authenticated_exec": false,
+    "name": "claim_offline_jobs",
+    "service_role_exec": true
+   },
+   {
+    "anon_exec": false,
+    "authenticated_exec": false,
+    "name": "execute_previewed_purge",
+    "service_role_exec": true
+   },
+   {
+    "anon_exec": false,
+    "authenticated_exec": false,
+    "name": "match_response_cache",
+    "service_role_exec": true
+   },
+   {
+    "anon_exec": false,
+    "authenticated_exec": false,
+    "name": "preview_user_data",
+    "service_role_exec": true
+   },
+   {
+    "anon_exec": false,
+    "authenticated_exec": false,
+    "name": "purge_expired_data",
+    "service_role_exec": true
+   },
+   {
+    "anon_exec": false,
+    "authenticated_exec": false,
+    "name": "purge_owner_data",
+    "service_role_exec": true
+   },
+   {
+    "anon_exec": false,
+    "authenticated_exec": false,
+    "name": "purge_semantic_probe_samples",
+    "service_role_exec": true
+   },
+   {
+    "anon_exec": false,
+    "authenticated_exec": false,
+    "name": "purge_user_data",
+    "service_role_exec": true
+   },
+   {
+    "anon_exec": false,
+    "authenticated_exec": false,
+    "name": "requeue_stale_offline_jobs",
+    "service_role_exec": true
+   },
+   {
+    "anon_exec": false,
+    "authenticated_exec": false,
+    "name": "semantic_probe_rows_today",
+    "service_role_exec": true
+   },
+   {
+    "anon_exec": false,
+    "authenticated_exec": false,
+    "name": "sync_agent_session",
+    "service_role_exec": true
+   },
+   {
+    "anon_exec": false,
+    "authenticated_exec": false,
+    "name": "sync_owned_session",
+    "service_role_exec": true
+   }
+  ],
+  "extensions": [
+   {
+    "name": "pg_cron",
+    "version": "1.6.4"
+   },
+   {
+    "name": "pg_stat_statements",
+    "version": "1.11"
+   },
+   {
+    "name": "pgcrypto",
+    "version": "1.3"
+   },
+   {
+    "name": "plpgsql",
+    "version": "1.0"
+   },
+   {
+    "name": "supabase_vault",
+    "version": "0.3.1"
+   },
+   {
+    "name": "uuid-ossp",
+    "version": "1.1"
+   },
+   {
+    "name": "vector",
+    "version": "0.8.0"
+   }
+  ],
+  "measured_on": "2026-12-13",
+  "migrations": [
+   {
+    "name": "init_celasay_arena_schema",
+    "version": "20261203142310"
+   },
+   {
+    "name": "harden_rls_and_owner_token",
+    "version": "20261203145012"
+   },
+   {
+    "name": "add_user_id_auth",
+    "version": "20261204014822"
+   },
+   {
+    "name": "atomic_session_sync",
+    "version": "20261204014854"
+   },
+   {
+    "name": "20261204000000_atomic_session_sync",
+    "version": "20261204165601"
+   },
+   {
+    "name": "20261205000000_message_ordering",
+    "version": "20261204220650"
+   },
+   {
+    "name": "20261206000000_user_connectors",
+    "version": "20261204224108"
+   },
+   {
+    "name": "revoke_user_connectors_seq_privs",
+    "version": "20261205120149"
+   },
+   {
+    "name": "revoke_workspace_files_seq_privs",
+    "version": "20261205121734"
+   },
+   {
+    "name": "claim_idempotency",
+    "version": "20261206081339"
+   },
+   {
+    "name": "retention_policy",
+    "version": "20261206185216"
+   },
+   {
+    "name": "purge_user_data",
+    "version": "20261207092035"
+   },
+   {
+    "name": "semantic_probe_samples",
+    "version": "20261208000143"
+   },
+   {
+    "name": "function_public_execute",
+    "version": "20261208000309"
+   },
+   {
+    "name": "fix_rows_today_revoke",
+    "version": "20261208000328"
+   },
+   {
+    "name": "response_cache",
+    "version": "20261210000000"
+   },
+   {
+    "name": "offline_queue",
+    "version": "20261211000000"
+   },
+   {
+    "name": "purge_preview",
+    "version": "20261213070932"
+   }
+  ],
+  "project": {
+   "created_at": "2026-05-25T02:55:53.211848Z",
+   "database_host": "db.yqzhgogmtscoqejuxplv.supabase.co",
+   "name": "supabase-aero-cable",
+   "organization_name": "cela's projects",
+   "organization_slug": "vercel_icfg_snS75HTjERGCZVpSxM7wU8x8",
+   "postgres_engine": "17",
+   "postgres_version": "17.6.1.121",
+   "ref": "yqzhgogmtscoqejuxplv",
+   "region": "us-east-1",
+   "release_channel": "ga",
+   "status": "ACTIVE_HEALTHY"
+  },
+  "services": {
+   "auth": {
+    "healthy": true,
+    "info": "GoTrue v2.199.0"
+   },
+   "db": {
+    "healthy": true
+   },
+   "db_postgres_user": {
+    "healthy": true
+   },
+   "pg_bouncer": {
+    "healthy": true
+   },
+   "pooler": {
+    "healthy": true
+   },
+   "realtime": {
+    "healthy": true,
+    "info": "healthy=true while db_connected=false (measured, unexplained)"
+   },
+   "rest": {
+    "healthy": true,
+    "info": "public,graphql_public"
+   },
+   "storage": {
+    "healthy": true
+   }
+  },
+  "source": "Supabase connector, read-only: list_projects + get_project + get_project_health + list_migrations + pg_catalog queries (pg_class/pg_proc/pg_extension)",
+  "tables": [
+   {
+    "anon_insert": false,
+    "anon_select": false,
+    "name": "agent_messages",
+    "rls_enabled": true
+   },
+   {
+    "anon_insert": false,
+    "anon_select": false,
+    "name": "agent_sessions",
+    "rls_enabled": true
+   },
+   {
+    "anon_insert": false,
+    "anon_select": false,
+    "name": "offline_agent_queue",
+    "rls_enabled": true
+   },
+   {
+    "anon_insert": false,
+    "anon_select": false,
+    "name": "response_cache",
+    "rls_enabled": true
+   },
+   {
+    "anon_insert": false,
+    "anon_select": false,
+    "name": "semantic_probe_samples",
+    "rls_enabled": true
+   },
+   {
+    "anon_insert": false,
+    "anon_select": false,
+    "name": "session_op_idempotency",
+    "rls_enabled": true
+   },
+   {
+    "anon_insert": false,
+    "anon_select": false,
+    "name": "user_connectors",
+    "rls_enabled": true
+   },
+   {
+    "anon_insert": false,
+    "anon_select": false,
+    "name": "workspace_files",
+    "rls_enabled": true
+   }
+  ]
+ },
+ "local": {
+  "functions_created": [
+   "claim_offline_jobs",
+   "ensure_personal_workspace",
+   "execute_previewed_purge",
+   "match_response_cache",
+   "preview_user_data",
+   "purge_expired_data",
+   "purge_owner_data",
+   "purge_semantic_probe_samples",
+   "purge_user_data",
+   "requeue_stale_offline_jobs",
+   "semantic_probe_rows_today",
+   "sync_owned_session"
+  ],
+  "functions_without_explicit_revoke": [],
+  "migrations": [
+   {
+    "file": "20261203000000_init_schema.sql",
+    "functions_created": [],
+    "name_well_formed": true,
+    "rls_enabled": [
+     "agent_messages",
+     "agent_sessions",
+     "workspace_files"
+    ],
+    "sha256_16": "80025e5726d5c538",
+    "suffix": "init_schema",
+    "tables_created": [
+     "agent_messages",
+     "agent_sessions",
+     "workspace_files"
+    ],
+    "version": "20261203000000"
+   },
+   {
+    "file": "20261203000001_add_user_id_auth.sql",
+    "functions_created": [],
+    "name_well_formed": true,
+    "rls_enabled": [],
+    "sha256_16": "46ef4b19c293230b",
+    "suffix": "add_user_id_auth",
+    "tables_created": [],
+    "version": "20261203000001"
+   },
+   {
+    "file": "20261203145012_harden_rls_and_owner_token.sql",
+    "functions_created": [],
+    "name_well_formed": true,
+    "rls_enabled": [
+     "agent_messages",
+     "agent_sessions",
+     "workspace_files"
+    ],
+    "sha256_16": "8560dda51d699531",
+    "suffix": "harden_rls_and_owner_token",
+    "tables_created": [
+     "agent_messages",
+     "agent_sessions",
+     "workspace_files"
+    ],
+    "version": "20261203145012"
+   },
+   {
+    "file": "20261204000000_atomic_session_sync.sql",
+    "functions_created": [
+     "sync_owned_session"
+    ],
+    "name_well_formed": true,
+    "rls_enabled": [],
+    "sha256_16": "5e21009e7a39fe9f",
+    "suffix": "atomic_session_sync",
+    "tables_created": [],
+    "version": "20261204000000"
+   },
+   {
+    "file": "20261205000000_message_ordering.sql",
+    "functions_created": [
+     "sync_owned_session"
+    ],
+    "name_well_formed": true,
+    "rls_enabled": [],
+    "sha256_16": "6737ab2b2034cb30",
+    "suffix": "message_ordering",
+    "tables_created": [],
+    "version": "20261205000000"
+   },
+   {
+    "file": "20261206000000_user_connectors.sql",
+    "functions_created": [],
+    "name_well_formed": true,
+    "rls_enabled": [
+     "user_connectors"
+    ],
+    "sha256_16": "5bb1882e27144cbe",
+    "suffix": "user_connectors",
+    "tables_created": [
+     "user_connectors"
+    ],
+    "version": "20261206000000"
+   },
+   {
+    "file": "20261206000001_revoke_user_connectors_seq_privs.sql",
+    "functions_created": [],
+    "name_well_formed": true,
+    "rls_enabled": [],
+    "sha256_16": "2b787ba4f97a134d",
+    "suffix": "revoke_user_connectors_seq_privs",
+    "tables_created": [],
+    "version": "20261206000001"
+   },
+   {
+    "file": "20261206000002_revoke_workspace_files_seq_privs.sql",
+    "functions_created": [],
+    "name_well_formed": true,
+    "rls_enabled": [],
+    "sha256_16": "63c25b59f75f4486",
+    "suffix": "revoke_workspace_files_seq_privs",
+    "tables_created": [],
+    "version": "20261206000002"
+   },
+   {
+    "file": "20261207000000_claim_idempotency.sql",
+    "functions_created": [
+     "sync_owned_session"
+    ],
+    "name_well_formed": true,
+    "rls_enabled": [
+     "session_op_idempotency"
+    ],
+    "sha256_16": "be000aef2deaedab",
+    "suffix": "claim_idempotency",
+    "tables_created": [
+     "session_op_idempotency"
+    ],
+    "version": "20261207000000"
+   },
+   {
+    "file": "20261208000000_retention.sql",
+    "functions_created": [
+     "purge_expired_data",
+     "purge_owner_data"
+    ],
+    "name_well_formed": true,
+    "rls_enabled": [],
+    "sha256_16": "2cc23033418493c6",
+    "suffix": "retention",
+    "tables_created": [],
+    "version": "20261208000000"
+   },
+   {
+    "file": "20261209000000_purge_user_data.sql",
+    "functions_created": [
+     "purge_user_data"
+    ],
+    "name_well_formed": true,
+    "rls_enabled": [],
+    "sha256_16": "e19fd82b314253d8",
+    "suffix": "purge_user_data",
+    "tables_created": [],
+    "version": "20261209000000"
+   },
+   {
+    "file": "20261210000000_response_cache.sql",
+    "functions_created": [
+     "match_response_cache",
+     "purge_user_data"
+    ],
+    "name_well_formed": true,
+    "rls_enabled": [
+     "response_cache"
+    ],
+    "sha256_16": "db5f942c1dba4c19",
+    "suffix": "response_cache",
+    "tables_created": [
+     "response_cache"
+    ],
+    "version": "20261210000000"
+   },
+   {
+    "file": "20261211000000_offline_queue.sql",
+    "functions_created": [
+     "claim_offline_jobs",
+     "purge_user_data",
+     "requeue_stale_offline_jobs"
+    ],
+    "name_well_formed": true,
+    "rls_enabled": [
+     "offline_agent_queue"
+    ],
+    "sha256_16": "0365564534520e89",
+    "suffix": "offline_queue",
+    "tables_created": [
+     "offline_agent_queue"
+    ],
+    "version": "20261211000000"
+   },
+   {
+    "file": "20261212000000_semantic_probe_samples.sql",
+    "functions_created": [
+     "purge_semantic_probe_samples",
+     "semantic_probe_rows_today"
+    ],
+    "name_well_formed": true,
+    "rls_enabled": [
+     "semantic_probe_samples"
+    ],
+    "sha256_16": "34df862a88dcef55",
+    "suffix": "semantic_probe_samples",
+    "tables_created": [
+     "semantic_probe_samples"
+    ],
+    "version": "20261212000000"
+   },
+   {
+    "file": "20261213000000_function_public_execute.sql",
+    "functions_created": [],
+    "name_well_formed": true,
+    "rls_enabled": [],
+    "sha256_16": "9a6b4403eff9df42",
+    "suffix": "function_public_execute",
+    "tables_created": [],
+    "version": "20261213000000"
+   },
+   {
+    "file": "20261213000001_fix_rows_today_revoke.sql",
+    "functions_created": [],
+    "name_well_formed": true,
+    "rls_enabled": [],
+    "sha256_16": "5cf1c642d8314c99",
+    "suffix": "fix_rows_today_revoke",
+    "tables_created": [],
+    "version": "20261213000001"
+   },
+   {
+    "file": "20261214000000_purge_preview.sql",
+    "functions_created": [
+     "execute_previewed_purge",
+     "preview_user_data"
+    ],
+    "name_well_formed": true,
+    "rls_enabled": [],
+    "sha256_16": "15cd1ff4a1cb61a1",
+    "suffix": "purge_preview",
+    "tables_created": [],
+    "version": "20261214000000"
+   },
+   {
+    "file": "20261215000000_personal_workspace.sql",
+    "functions_created": [
+     "ensure_personal_workspace"
+    ],
+    "name_well_formed": true,
+    "rls_enabled": [],
+    "sha256_16": "742fb1facb27f56e",
+    "suffix": "personal_workspace",
+    "tables_created": [],
+    "version": "20261215000000"
+   }
+  ],
+  "migrations_dir": "supabase/migrations",
+  "tables_created": [
+   "agent_messages",
+   "agent_sessions",
+   "offline_agent_queue",
+   "response_cache",
+   "semantic_probe_samples",
+   "session_op_idempotency",
+   "user_connectors",
+   "workspace_files"
+  ],
+  "tables_rls_enabled": [
+   "agent_messages",
+   "agent_sessions",
+   "offline_agent_queue",
+   "response_cache",
+   "semantic_probe_samples",
+   "session_op_idempotency",
+   "user_connectors",
+   "workspace_files"
+  ]
+ },
+ "summary": {
+  "functions_local": 12,
+  "gate": "pass",
+  "invariants_passed": 11,
+  "invariants_total": 11,
+  "lessons_applied": 10,
+  "lessons_total": 10,
+  "live_migration_rows": 18,
+  "local_migrations": 18,
+  "tables": 8
+ },
+ "tool": "tools/supabase_magic.py",
+ "tool_version": 1
+}
