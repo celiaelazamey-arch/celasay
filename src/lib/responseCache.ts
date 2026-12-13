@@ -1,3 +1,4 @@
+import { needsFreshAnswer } from '@/lib/quranCharter';
 import { buildHeaders } from '@/app/api/supabase/route';
 import { probeTableState, type TableState } from '@/lib/postgrestProbe';
 import { resolveServiceEnv } from '@/lib/supabaseServiceEnv';
@@ -85,7 +86,8 @@ export function isCacheEligible(input: CacheEligibilityInput): boolean {
   if (input.usesStatefulTools) return false;
   if (input.historyTurns > 0 || input.fileCount > 0 || input.connectorCount > 0) return false;
   const text = input.prompt.trim();
-  return text.length >= MIN_CACHE_PROMPT_CHARS && text.length <= MAX_CACHE_PROMPT_CHARS;
+  return text.length >= MIN_CACHE_PROMPT_CHARS && text.length <= MAX_CACHE_PROMPT_CHARS
+    && !needsFreshAnswer(text);
 }
 
 export interface CachedResponse {

@@ -1,6 +1,9 @@
+import hikmah from '../docs/evidence/hikmah.json';
+import sunnah from '@/data/sunnah.json';
 // @vitest-environment node
 import { describe, it, expect } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
+import principles from '@/data/quranCharter.json';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import SystemPage from '../src/app/system/page';
@@ -80,4 +83,30 @@ describe('/system — أرقام من الملفات لا من النص', () => 
     const html = renderToStaticMarkup(createElement(SystemPage));
     expect(html).toContain('صفر انحدار مكتشَف');
   });
+  it('يعرض مبادئ الميثاق ومراجعها بوصفها تطبيقات لا نصوص آيات', () => {
+    const html = renderToStaticMarkup(createElement(SystemPage));
+    expect(html).toContain('وليست نصوص آيات أو فتاوى');
+    for (const p of Object.values(principles)) {
+      expect(html).toContain(p.verse);
+      expect(html).toContain(p.rule);
+    }
+  });
+  it('يفصل نصوص السنة عن التطبيقات ويربط كل مقتطف بروايته', () => {
+    const html = renderToStaticMarkup(createElement(SystemPage));
+    expect(html).toContain('id="sunnah"');
+    for (const h of sunnah) {
+      expect(html).toContain(`«${h.excerpt}»`);
+      expect(html).toContain(`تطبيق برمجي: ${h.application}`);
+      expect(html).toContain(`/editions/ara-${h.book}/${h.sourceId}.json`);
+    }
+  });
+});
+
+it('يعرض لقطة الحكمة وأدلة البنود دون ادعاء جاهزية الإنتاج', () => {
+  const html = renderToStaticMarkup(createElement(SystemPage));
+  expect(html).toContain('id="hikmah"');
+  expect(html).toContain(`${hikmah.summary.percent}%`);
+  expect(html).toContain('وليس جاهزية الإنتاج');
+  for (const part of hikmah.sections) expect(html).toContain(part.title);
+  expect(html).toContain('tests/hikmahIntent.test.ts');
 });

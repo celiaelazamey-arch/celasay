@@ -215,3 +215,10 @@ describe('responsive launcher sidebar', () => {
     expect(onCloseMobile).toHaveBeenCalledOnce();
   });
 });
+
+it('voice input reports an unsupported browser without submitting a prompt', () => {
+  const { onSendPrompt } = renderLauncher();
+  fireEvent.click(screen.getByRole('button', {name: 'Voice input'}));
+  expect(screen.getByText(/Voice input is not supported/)).toBeTruthy();
+  expect(onSendPrompt).not.toHaveBeenCalled();
+});

@@ -1,3 +1,4 @@
+import { checkTransfer } from '@/lib/quranCharter';
 import { syncProjectFiles } from '@/lib/driveProjectSync';
 import { buildHeaders } from '@/app/api/supabase/route';
 import { sanitizeWorkspacePath } from '@/lib/workspace';
@@ -246,6 +247,9 @@ export async function POST(req: NextRequest) {
         )
         .map((r) => ({ path: r.path, content: r.content }));
 
+      if (checkTransfer(files)) {
+        return finish(NextResponse.json({ ok: false, error: 'charter-private-file' }, { status: 403 }));
+      }
       if (files.length === 0) {
         return finish(
           NextResponse.json({ ok: false, error: 'project-has-no-files' }, { status: 400 })
@@ -323,6 +327,9 @@ export async function POST(req: NextRequest) {
     )
     .slice(0, 50);
 
+  if (checkTransfer(validFiles)) {
+    return finish(NextResponse.json({ ok: false, error: 'charter-private-file' }, { status: 403 }));
+  }
   if (validFiles.length === 0) {
     return finish(
       NextResponse.json({ ok: false, error: 'no-files-to-sync' }, { status: 400 })
