@@ -6,10 +6,10 @@
     "repo": "celiaelazamey-arch/celasay",
     "productionUrl": "https://celasay.pro",
     "healthPath": "/api/health",
-    "repoFiles": 683,
-    "driveFiles": 92,
+    "repoFiles": 686,
+    "driveFiles": 93,
     "drivePresent": 79,
-    "drivePending": 13,
+    "drivePending": 14,
     "driveManifestAt": "2026-12-12"
   },
   "rule": {
@@ -18,8 +18,8 @@
     "vercelScope": "الالتزام المنشور يُستنسخ في commitSha داخل /api/health"
   },
   "counts": {
-    "github": 683,
-    "drive": 92,
+    "github": 686,
+    "drive": 93,
     "vercel": 1
   },
   "entries": [
@@ -906,12 +906,22 @@
       "driveState": "present"
     },
     {
+      "path": "docs/SUPABASE-UNIFY-KIT-AR.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "90 · SUPABASE-UNIFY-KIT-AR.md",
+      "driveFolder": "celasay",
+      "driveState": "pending"
+    },
+    {
       "path": "docs/TENANT-ROLLOUT-AR.md",
       "surfaces": [
         "github",
         "drive"
       ],
-      "driveName": "90 · TENANT-ROLLOUT-AR.md",
+      "driveName": "91 · TENANT-ROLLOUT-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -951,7 +961,7 @@
         "github",
         "drive"
       ],
-      "driveName": "91 · VERIFICATION-REPORT-2026-12-12-AR.md",
+      "driveName": "92 · VERIFICATION-REPORT-2026-12-12-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -961,7 +971,7 @@
         "github",
         "drive"
       ],
-      "driveName": "92 · VERIFICATION-REPORT-2026-12-12-B-AR.md",
+      "driveName": "93 · VERIFICATION-REPORT-2026-12-12-B-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -2500,6 +2510,12 @@
       ]
     },
     {
+      "path": "supabase/checks/PROD-UNIFY-KIT-2026-12-13.sql",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "supabase/config.jsonc",
       "surfaces": [
         "github"
@@ -3827,6 +3843,12 @@
     },
     {
       "path": "tests/test_manus_pdf_inventory.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/test_migrations_pin.py",
       "surfaces": [
         "github"
       ]
