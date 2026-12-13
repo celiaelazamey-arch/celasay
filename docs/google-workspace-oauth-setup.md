@@ -29,6 +29,13 @@ Drive remains an independent narrow first grant. The user explicitly selects **U
 3. Keep the callback URI exactly:
    - `https://celasay.vercel.app/api/connectors/google-drive/callback`
    - add the corresponding preview/local callback only for controlled test environments.
+
+   The callback is built from the request origin (`${origin}/api/connectors/google-drive/callback`),
+   so every origin you open the app from needs its own entry on **this** client — the one whose ID is
+   in Vercel `GOOGLE_CLIENT_ID`, which may be a different Google client/project than the Supabase Auth
+   Google provider client. If Google answers `redirect_uri_mismatch`, open its "error details" link:
+   it prints the exact `redirect_uri` received — register that string verbatim on the
+   `GOOGLE_CLIENT_ID` client (registering it on the Supabase Auth client does not fix this flow).
 4. Add the scopes listed above to the OAuth consent configuration.
 5. Complete Google verification for the restricted Gmail scopes before moving beyond test users.
 6. Configure these server-only production variables without pasting them into issues, logs, or chat:
