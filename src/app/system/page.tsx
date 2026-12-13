@@ -2,11 +2,12 @@ import hikmah from '../../../docs/evidence/hikmah.json';
 import sunnah from '@/data/sunnah.json';
 import { reference, sourceUrl } from '@/lib/sunnah';
 import principles from '@/data/quranCharter.json';
+import { totals, verseOfDay, todayISO } from '@/lib/surahquran';
 import React from 'react';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import Link from 'next/link';
-import { ShieldCheck, ShieldAlert, GitBranch, FlaskConical } from 'lucide-react';
+import { ShieldCheck, ShieldAlert, GitBranch, FlaskConical, BookOpen } from 'lucide-react';
 
 /**
  * صفحة «حالة الحراس» — تعرض ما قِيس لا ما يُدَّعى.
@@ -159,6 +160,49 @@ function HikmahPanel() {
   );
 }
 
+function QuranPanel() {
+  // كل رقم هنا من src/data/surahquran.json — لا كتابة يدوية. المرجع حتمي
+  // (نفس التاريخ = نفس المرجع)، والنص محفوظ لأصحابه: روابط وفهارس وحسب.
+  const t = totals();
+  const verse = verseOfDay(todayISO());
+  return (
+    <section id="quran" className={CARD}>
+      <div className="flex items-center gap-2 flex-wrap">
+        <BookOpen className="w-4 h-4 text-emerald-500" />
+        <h2 className="text-sm font-bold">فهرس القرآن · جسر surahquran.com</h2>
+        <span className={PILL_OK}>
+          {t.surahs} سورة · {t.ayahs} آية
+        </span>
+      </div>
+      <p className={MUTED}>
+        المصدر: <code className="text-[10px]">src/data/surahquran.json</code> — مبني من لقطة{' '}
+        <code className="text-[10px]">docs/evidence/surahquran-capture-2026-12-13.md</code> (
+        {t.capturedAt})، وفيه {t.riwayat} روايات و{t.tafsirBooks} كتب تفسير وروابط الصوت
+        والخدمات.
+      </p>
+      <p className="text-sm leading-7">
+        آية اليوم (UTC): مرجع <bdi dir="ltr">{verse.ref}</bdi> — {verse.surah.name} ·{' '}
+        <a href={verse.url} target="_blank" rel="noreferrer" className="underline">
+          اقرأها على surahquran.com
+        </a>
+        . محسوب حتميًا من جدول السور، بلا عشوائية وبلا نص آية.
+      </p>
+      <p className="text-sm leading-7">
+        <Link href="/quran" className="underline">
+          افتح الفهرس الكامل
+        </Link>{' '}
+        (114 سورة بروابط الروايات والتفاسير). البوابة:{' '}
+        <code className="text-[10px]">python3 tools/surahquran_engine.py --check</code>
+      </p>
+      <p className={`${MUTED} leading-relaxed`}>
+        حدود: بيانات مرجعية وروابط فقط — لا نصوص آيات ولا تفسير؛ ونوع النزول كما نشره
+        المصدر (ثلاث اختلافات عن أغلب المراجع موثقة في docs/QURAN-SOURCES-AR.md ولا تُصحح
+        صامتًا).
+      </p>
+    </section>
+  );
+}
+
 export default function SystemPage() {
   const cvab = readCvabReport();
   const verify = readVerificationReport();
@@ -191,6 +235,8 @@ export default function SystemPage() {
         </header>
 
         <HikmahPanel />
+
+        <QuranPanel />
 
         <section id="charter" className={CARD}>
           <h2 className="font-bold text-lg">ميثاق النظام المستلهم من القرآن الكريم والسنة النبوية</h2>

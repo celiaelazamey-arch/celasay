@@ -107,6 +107,17 @@ export const CAPABILITIES = [
     limit: 'PGlite locally, not a live Supabase project.',
   },
   {
+    capability: 'Quran source register (surahquran.com snapshot + offline gate)',
+    evidence: [
+      'tools/surahquran_engine.py',
+      'src/data/surahquran.json',
+      'docs/evidence/surahquran-capture-2026-12-13.md',
+      'tests/surahquran.test.ts',
+    ],
+    command: 'python3 tools/surahquran_engine.py --check',
+    limit: 'Metadata and links only — no verse or tafsir text; the live --update path needs network access to surahquran.com and is unexercised in the build env.',
+  },
+  {
     capability: 'Public evaluation package for buyers',
     evidence: ['docs/compliance/README.md'],
     command: 'npm test',

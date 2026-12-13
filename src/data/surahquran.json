@@ -1,0 +1,1344 @@
+{
+  "meta": {
+    "site": "https://surahquran.com",
+    "sourcePage": "https://surahquran.com/fahras.html",
+    "capturedAt": "2026-12-13",
+    "captureMethod": "markdown render of the live pages, transcribed verbatim (see capture header)",
+    "captureEvidence": "docs/evidence/surahquran-capture-2026-12-13.md",
+    "generatedBy": "python3 tools/surahquran_engine.py --from-md docs/evidence/surahquran-capture-2026-12-13.md",
+    "updateCommand": "python3 tools/surahquran_engine.py --update",
+    "checkCommand": "python3 tools/surahquran_engine.py --check",
+    "scope": "بيانات مرجعية وروابط فقط — لا نصوص آيات ولا نصوص تفسير",
+    "totalAyahs": 6236,
+    "revelationNote": "revelationRaw هو نوع النزول كما نشره المصدر حرفيًا، وrevelation نسخته المعيارية. ثلاث اختلافات عن أغلب المراجع المقنّنة: سورة النور (24) نُشرت «مكية» وهي مدنية بالاتفاق، وسورتا الفلق والناس (113 و114) نُشرتا «مدنية» وهما مكيتان بالاتفاق. نُبقي النشر ولا نُصححه صامتًا؛ التصحيح مذكور في docs/QURAN-SOURCES-AR.md."
+  },
+  "riwayat": [
+    {
+      "id": "hafs",
+      "title": "رواية حفص عن عاصم",
+      "indexUrl": "https://surahquran.com/fahras.html",
+      "surahUrlPattern": "https://surahquran.com/{n}.html",
+      "patternBasis": "observed-2026-12-13"
+    },
+    {
+      "id": "shouba",
+      "title": "رواية شعبة عن عاصم",
+      "indexUrl": "https://surahquran.com/shouba/fahras.html",
+      "surahUrlPattern": "https://surahquran.com/shouba/{n}.html",
+      "patternBasis": "derived-same-template"
+    },
+    {
+      "id": "warsh",
+      "title": "رواية ورش عن نافع",
+      "indexUrl": "https://surahquran.com/warsh/fahras.html",
+      "surahUrlPattern": "https://surahquran.com/warsh/{n}.html",
+      "patternBasis": "observed-2026-12-13"
+    },
+    {
+      "id": "qaloon",
+      "title": "رواية قالون عن نافع",
+      "indexUrl": "https://surahquran.com/qaloon/fahras.html",
+      "surahUrlPattern": "https://surahquran.com/qaloon/{n}.html",
+      "patternBasis": "derived-same-template"
+    },
+    {
+      "id": "alsosi",
+      "title": "رواية السوسي عن أبي عمرو",
+      "indexUrl": "https://surahquran.com/alsosi/fahras.html",
+      "surahUrlPattern": "https://surahquran.com/alsosi/{n}.html",
+      "patternBasis": "derived-same-template"
+    },
+    {
+      "id": "qumbul",
+      "title": "رواية قنبل عن ابن كثير",
+      "indexUrl": "https://surahquran.com/qumbul/fahras.html",
+      "surahUrlPattern": "https://surahquran.com/qumbul/{n}.html",
+      "patternBasis": "derived-same-template"
+    },
+    {
+      "id": "aldoori",
+      "title": "رواية الدوري عن أبي عمر",
+      "indexUrl": "https://surahquran.com/aldoori/fahras.html",
+      "surahUrlPattern": "https://surahquran.com/aldoori/{n}.html",
+      "patternBasis": "derived-same-template"
+    },
+    {
+      "id": "albazzi",
+      "title": "رواية البزي عن ابن كثير",
+      "indexUrl": "https://surahquran.com/albazzi/fahras.html",
+      "surahUrlPattern": "https://surahquran.com/albazzi/{n}.html",
+      "patternBasis": "derived-same-template"
+    }
+  ],
+  "surahs": [
+    {
+      "number": 1,
+      "name": "الفاتحة",
+      "revelation": "مكية",
+      "revelationRaw": "مكية",
+      "ayahs": 7,
+      "page": 1,
+      "url": "https://surahquran.com/1.html"
+    },
+    {
+      "number": 2,
+      "name": "البقرة",
+      "revelation": "مدنية",
+      "revelationRaw": "مدنية",
+      "ayahs": 286,
+      "page": 2,
+      "url": "https://surahquran.com/2.html"
+    },
+    {
+      "number": 3,
+      "name": "آل عمران",
+      "revelation": "مدنية",
+      "revelationRaw": "مدنية",
+      "ayahs": 200,
+      "page": 50,
+      "url": "https://surahquran.com/3.html"
+    },
+    {
+      "number": 4,
+      "name": "النساء",
+      "revelation": "مدنية",
+      "revelationRaw": "مدنية",
+      "ayahs": 176,
+      "page": 77,
+      "url": "https://surahquran.com/4.html"
+    },
+    {
+      "number": 5,
+      "name": "المائدة",
+      "revelation": "مدنية",
+      "revelationRaw": "مدنيّة",
+      "ayahs": 120,
+      "page": 106,
+      "url": "https://surahquran.com/5.html"
+    },
+    {
+      "number": 6,
+      "name": "الأنعام",
+      "revelation": "مكية",
+      "revelationRaw": "مكية",
+      "ayahs": 165,
+      "page": 128,
+      "url": "https://surahquran.com/6.html"
+    },
+    {
+      "number": 7,
+      "name": "الأعراف",
+      "revelation": "مكية",
+      "revelationRaw": "مكية",
+      "ayahs": 206,
+      "page": 151,
+      "url": "https://surahquran.com/7.html"
+    },
+    {
+      "number": 8,
+      "name": "الأنفال",
+      "revelation": "مدنية",
+      "revelationRaw": "مدنية",
+      "ayahs": 75,
+      "page": 177,
+      "url": "https://surahquran.com/8.html"
+    },
+    {
+      "number": 9,
+      "name": "التوبة",
+      "revelation": "مدنية",
+      "revelationRaw": "مدنية",
+      "ayahs": 129,
+      "page": 187,
+      "url": "https://surahquran.com/9.html"
+    },
+    {
+      "number": 10,
+      "name": "يونس",
+      "revelation": "مكية",
+      "revelationRaw": "مكية",
+      "ayahs": 109,
+      "page": 208,
+      "url": "https://surahquran.com/10.html"
+    },
+    {
+      "number": 11,
+      "name": "هود",
+      "revelation": "مكية",
+      "revelationRaw": "مكية",
+      "ayahs": 123,
+      "page": 221,
+      "url": "https://surahquran.com/11.html"
+    },
+    {
+      "number": 12,
+      "name": "يوسف",
+      "revelation": "مكية",
+      "revelationRaw": "مكية",
+      "ayahs": 111,
+      "page": 235,
+      "url": "https://surahquran.com/12.html"
+    },
+    {
+      "number": 13,
+      "name": "الرعد",
+      "revelation": "مدنية",
+      "revelationRaw": "مدنية",
+      "ayahs": 43,
+      "page": 249,
+      "url": "https://surahquran.com/13.html"
+    },
+    {
+      "number": 14,
+      "name": "ابراهيم",
+      "revelation": "مكية",
+      "revelationRaw": "مكية",
+      "ayahs": 52,
+      "page": 255,
+      "url": "https://surahquran.com/14.html"
+    },
+    {
+      "number": 15,
+      "name": "الحجر",
+      "revelation": "مكية",
+      "revelationRaw": "مكية",
+      "ayahs": 99,
+      "page": 262,
+      "url": "https://surahquran.com/15.html"
+    },
+    {
+      "number": 16,
+      "name": "النحل",
+      "revelation": "مكية",
+      "revelationRaw": "مكية",
+      "ayahs": 128,
+      "page": 267,
+      "url": "https://surahquran.com/16.html"
+    },
+    {
+      "number": 17,
+      "name": "الإسراء",
+      "revelation": "مكية",
+      "revelationRaw": "مكية",
+      "ayahs": 111,
+      "page": 282,
+      "url": "https://surahquran.com/17.html"
+    },
+    {
+      "number": 18,
+      "name": "الكهف",
+      "revelation": "مكية",
+      "revelationRaw": "مكية",
+      "ayahs": 110,
+      "page": 293,
+      "url": "https://surahquran.com/18.html"
+    },
+    {
+      "number": 19,
+      "name": "مريم",
+      "revelation": "مكية",
+      "revelationRaw": "مكية",
+      "ayahs": 98,
+      "page": 305,
+      "url": "https://surahquran.com/19.html"
+    },
+    {
+      "number": 20,
+      "name": "طه",
+      "revelation": "مكية",
+      "revelationRaw": "مكية",
+      "ayahs": 135,
+      "page": 312,
+      "url": "https://surahquran.com/20.html"
+    },
+    {
+      "number": 21,
+      "name": "الأنبياء",
+      "revelation": "مكية",
+      "revelationRaw": "مكية",
+      "ayahs": 112,
+      "page": 322,
+      "url": "https://surahquran.com/21.html"
+    },
+    {
+      "number": 22,
+      "name": "الحج",
+      "revelation": "مدنية",
+      "revelationRaw": "مدنية",
+      "ayahs": 78,
+      "page": 332,
+      "url": "https://surahquran.com/22.html"
+    },
+    {
+      "number": 23,
+      "name": "المؤمنون",
+      "revelation": "مكية",
+      "revelationRaw": "مكية",
+      "ayahs": 118,
+      "page": 342,
+      "url": "https://surahquran.com/23.html"
+    },
+    {
+      "number": 24,
+      "name": "النور",
+      "revelation": "مكية",
+      "revelationRaw": "مكية",
+      "ayahs": 64,
+      "page": 350,
+      "url": "https://surahquran.com/24.html"
+    },
+    {
+      "number": 25,
+      "name": "الفرقان",
+      "revelation": "مكية",
+      "revelationRaw": "مكية",
+      "ayahs": 77,
+      "page": 359,
+      "url": "https://surahquran.com/25.html"
+    },
+    {
+      "number": 26,
+      "name": "الشعراء",
+      "revelation": "مكية",
+      "revelationRaw": "مكية",
+      "ayahs": 227,
+      "page": 367,
+      "url": "https://surahquran.com/26.html"
+    },
+    {
+      "number": 27,
+      "name": "النمل",
+      "revelation": "مكية",
+      "revelationRaw": "مكية",
+      "ayahs": 93,
+      "page": 377,
+      "url": "https://surahquran.com/27.html"
+    },
+    {
+      "number": 28,
+      "name": "القصص",
+      "revelation": "مكية",
+      "revelationRaw": "مكية",
+      "ayahs": 88,
+      "page": 385,
+      "url": "https://surahquran.com/28.html"
+    },
+    {
+      "number": 29,
+      "name": "العنكبوت",
+      "revelation": "مكية",
+      "revelationRaw": "مكية",
+      "ayahs": 69,
+      "page": 396,
+      "url": "https://surahquran.com/29.html"
+    },
+    {
+      "number": 30,
+      "name": "الروم",
+      "revelation": "مكية",
+      "revelationRaw": "مكية",
+      "ayahs": 60,
+      "page": 404,
+      "url": "https://surahquran.com/30.html"
+    },
+    {
+      "number": 31,
+      "name": "لقمان",
+      "revelation": "مكية",
+      "revelationRaw": "مكية",
+      "ayahs": 34,
+      "page": 411,
+      "url": "https://surahquran.com/31.html"
+    },
+    {
+      "number": 32,
+      "name": "السجدة",
+      "revelation": "مكية",
+      "revelationRaw": "مكية",
+      "ayahs": 30,
+      "page": 415,
+      "url": "https://surahquran.com/32.html"
+    },
+    {
+      "number": 33,
+      "name": "الأحزاب",
+      "revelation": "مدنية",
+      "revelationRaw": "مدنية",
+      "ayahs": 73,
+      "page": 418,
+      "url": "https://surahquran.com/33.html"
+    },
+    {
+      "number": 34,
+      "name": "سبأ",
+      "revelation": "مكية",
+      "revelationRaw": "مكية",
+      "ayahs": 54,
+      "page": 428,
+      "url": "https://surahquran.com/34.html"
+    },
+    {
+      "number": 35,
+      "name": "فاطر",
+      "revelation": "مكية",
+      "revelationRaw": "مكية",
+      "ayahs": 45,
+      "page": 434,
+      "url": "https://surahquran.com/35.html"
+    },
+    {
+      "number": 36,
+      "name": "يس",
+      "revelation": "مكية",
+      "revelationRaw": "مكية",
+      "ayahs": 83,
+      "page": 440,
+      "url": "https://surahquran.com/36.html"
+    },
+    {
+      "number": 37,
+      "name": "الصافات",
+      "revelation": "مكية",
+      "revelationRaw": "مكية",
+      "ayahs": 182,
+      "page": 446,
+      "url": "https://surahquran.com/37.html"
+    },
+    {
+      "number": 38,
+      "name": "سورة ص",
+      "revelation": "مكية",
+      "revelationRaw": "مكية",
+      "ayahs": 88,
+      "page": 453,
+      "url": "https://surahquran.com/38.html"
+    },
+    {
+      "number": 39,
+      "name": "الزمر",
+      "revelation": "مكية",
+      "revelationRaw": "مكية",
+      "ayahs": 75,
+      "page": 458,
+      "url": "https://surahquran.com/39.html"
+    },
+    {
+      "number": 40,
+      "name": "غافر",
+      "revelation": "مكية",
+      "revelationRaw": "مكية",
+      "ayahs": 85,
+      "page": 467,
+      "url": "https://surahquran.com/40.html"
+    },
+    {
+      "number": 41,
+      "name": "فصلت",
+      "revelation": "مكية",
+      "revelationRaw": "مكية",
+      "ayahs": 54,
+      "page": 477,
+      "url": "https://surahquran.com/41.html"
+    },
+    {
+      "number": 42,
+      "name": "الشورى",
+      "revelation": "مكية",
+      "revelationRaw": "مكية",
+      "ayahs": 53,
+      "page": 483,
+      "url": "https://surahquran.com/42.html"
+    },
+    {
+      "number": 43,
+      "name": "الزخرف",
+      "revelation": "مكية",
+      "revelationRaw": "مكية",
+      "ayahs": 89,
+      "page": 489,
+      "url": "https://surahquran.com/43.html"
+    },
+    {
+      "number": 44,
+      "name": "الدخان",
+      "revelation": "مكية",
+      "revelationRaw": "مكية",
+      "ayahs": 59,
+      "page": 496,
+      "url": "https://surahquran.com/44.html"
+    },
+    {
+      "number": 45,
+      "name": "الجاثية",
+      "revelation": "مكية",
+      "revelationRaw": "مكية",
+      "ayahs": 37,
+      "page": 499,
+      "url": "https://surahquran.com/45.html"
+    },
+    {
+      "number": 46,
+      "name": "الأحقاف",
+      "revelation": "مكية",
+      "revelationRaw": "مكية",
+      "ayahs": 35,
+      "page": 502,
+      "url": "https://surahquran.com/46.html"
+    },
+    {
+      "number": 47,
+      "name": "محمد",
+      "revelation": "مدنية",
+      "revelationRaw": "مدنية",
+      "ayahs": 38,
+      "page": 507,
+      "url": "https://surahquran.com/47.html"
+    },
+    {
+      "number": 48,
+      "name": "الفتح",
+      "revelation": "مدنية",
+      "revelationRaw": "مدنية",
+      "ayahs": 29,
+      "page": 511,
+      "url": "https://surahquran.com/48.html"
+    },
+    {
+      "number": 49,
+      "name": "الحجرات",
+      "revelation": "مدنية",
+      "revelationRaw": "مدنية",
+      "ayahs": 18,
+      "page": 515,
+      "url": "https://surahquran.com/49.html"
+    },
+    {
+      "number": 50,
+      "name": "سورة ق",
+      "revelation": "مكية",
+      "revelationRaw": "مكية",
+      "ayahs": 45,
+      "page": 518,
+      "url": "https://surahquran.com/50.html"
+    },
+    {
+      "number": 51,
+      "name": "الذاريات",
+      "revelation": "مكية",
+      "revelationRaw": "مكية",
+      "ayahs": 60,
+      "page": 520,
+      "url": "https://surahquran.com/51.html"
+    },
+    {
+      "number": 52,
+      "name": "الطور",
+      "revelation": "مكية",
+      "revelationRaw": "مكية",
+      "ayahs": 49,
+      "page": 523,
+      "url": "https://surahquran.com/52.html"
+    },
+    {
+      "number": 53,
+      "name": "النجم",
+      "revelation": "مكية",
+      "revelationRaw": "مكية",
+      "ayahs": 62,
+      "page": 526,
+      "url": "https://surahquran.com/53.html"
+    },
+    {
+      "number": 54,
+      "name": "القمر",
+      "revelation": "مكية",
+      "revelationRaw": "مكية",
+      "ayahs": 55,
+      "page": 528,
+      "url": "https://surahquran.com/54.html"
+    },
+    {
+      "number": 55,
+      "name": "الرحمن",
+      "revelation": "مدنية",
+      "revelationRaw": "مدنية",
+      "ayahs": 78,
+      "page": 531,
+      "url": "https://surahquran.com/55.html"
+    },
+    {
+      "number": 56,
+      "name": "الواقعة",
+      "revelation": "مكية",
+      "revelationRaw": "مكية",
+      "ayahs": 96,
+      "page": 534,
+      "url": "https://surahquran.com/56.html"
+    },
+    {
+      "number": 57,
+      "name": "الحديد",
+      "revelation": "مدنية",
+      "revelationRaw": "مدنية",
+      "ayahs": 29,
+      "page": 537,
+      "url": "https://surahquran.com/57.html"
+    },
+    {
+      "number": 58,
+      "name": "المجادلة",
+      "revelation": "مدنية",
+      "revelationRaw": "مدنية",
+      "ayahs": 22,
+      "page": 542,
+      "url": "https://surahquran.com/58.html"
+    },
+    {
+      "number": 59,
+      "name": "الحشر",
+      "revelation": "مدنية",
+      "revelationRaw": "مدنية",
+      "ayahs": 24,
+      "page": 545,
+      "url": "https://surahquran.com/59.html"
+    },
+    {
+      "number": 60,
+      "name": "الممتحنة",
+      "revelation": "مدنية",
+      "revelationRaw": "مدنية",
+      "ayahs": 13,
+      "page": 549,
+      "url": "https://surahquran.com/60.html"
+    },
+    {
+      "number": 61,
+      "name": "الصف",
+      "revelation": "مدنية",
+      "revelationRaw": "مدنية",
+      "ayahs": 14,
+      "page": 551,
+      "url": "https://surahquran.com/61.html"
+    },
+    {
+      "number": 62,
+      "name": "الجمعة",
+      "revelation": "مدنية",
+      "revelationRaw": "مدنية",
+      "ayahs": 11,
+      "page": 553,
+      "url": "https://surahquran.com/62.html"
+    },
+    {
+      "number": 63,
+      "name": "المنافقون",
+      "revelation": "مدنية",
+      "revelationRaw": "مدنية",
+      "ayahs": 11,
+      "page": 554,
+      "url": "https://surahquran.com/63.html"
+    },
+    {
+      "number": 64,
+      "name": "التغابن",
+      "revelation": "مدنية",
+      "revelationRaw": "مدنية",
+      "ayahs": 18,
+      "page": 556,
+      "url": "https://surahquran.com/64.html"
+    },
+    {
+      "number": 65,
+      "name": "الطلاق",
+      "revelation": "مدنية",
+      "revelationRaw": "مدنية",
+      "ayahs": 12,
+      "page": 558,
+      "url": "https://surahquran.com/65.html"
+    },
+    {
+      "number": 66,
+      "name": "التحريم",
+      "revelation": "مدنية",
+      "revelationRaw": "مدنية",
+      "ayahs": 12,
+      "page": 560,
+      "url": "https://surahquran.com/66.html"
+    },
+    {
+      "number": 67,
+      "name": "الملك",
+      "revelation": "مكية",
+      "revelationRaw": "مكية",
+      "ayahs": 30,
+      "page": 562,
+      "url": "https://surahquran.com/67.html"
+    },
+    {
+      "number": 68,
+      "name": "القلم",
+      "revelation": "مكية",
+      "revelationRaw": "مكية",
+      "ayahs": 52,
+      "page": 564,
+      "url": "https://surahquran.com/68.html"
+    },
+    {
+      "number": 69,
+      "name": "الحاقة",
+      "revelation": "مكية",
+      "revelationRaw": "مكية",
+      "ayahs": 52,
+      "page": 566,
+      "url": "https://surahquran.com/69.html"
+    },
+    {
+      "number": 70,
+      "name": "المعارج",
+      "revelation": "مكية",
+      "revelationRaw": "مكية",
+      "ayahs": 44,
+      "page": 568,
+      "url": "https://surahquran.com/70.html"
+    },
+    {
+      "number": 71,
+      "name": "نوح",
+      "revelation": "مكية",
+      "revelationRaw": "مكية",
+      "ayahs": 28,
+      "page": 570,
+      "url": "https://surahquran.com/71.html"
+    },
+    {
+      "number": 72,
+      "name": "الجن",
+      "revelation": "مكية",
+      "revelationRaw": "مكية",
+      "ayahs": 28,
+      "page": 572,
+      "url": "https://surahquran.com/72.html"
+    },
+    {
+      "number": 73,
+      "name": "المزمل",
+      "revelation": "مكية",
+      "revelationRaw": "مكية",
+      "ayahs": 20,
+      "page": 574,
+      "url": "https://surahquran.com/73.html"
+    },
+    {
+      "number": 74,
+      "name": "المدثر",
+      "revelation": "مكية",
+      "revelationRaw": "مكية",
+      "ayahs": 56,
+      "page": 575,
+      "url": "https://surahquran.com/74.html"
+    },
+    {
+      "number": 75,
+      "name": "القيامة",
+      "revelation": "مكية",
+      "revelationRaw": "مكية",
+      "ayahs": 40,
+      "page": 577,
+      "url": "https://surahquran.com/75.html"
+    },
+    {
+      "number": 76,
+      "name": "الإنسان",
+      "revelation": "مدنية",
+      "revelationRaw": "مدنية",
+      "ayahs": 31,
+      "page": 578,
+      "url": "https://surahquran.com/76.html"
+    },
+    {
+      "number": 77,
+      "name": "المرسلات",
+      "revelation": "مكية",
+      "revelationRaw": "مكية",
+      "ayahs": 50,
+      "page": 580,
+      "url": "https://surahquran.com/77.html"
+    },
+    {
+      "number": 78,
+      "name": "النبأ",
+      "revelation": "مكية",
+      "revelationRaw": "مكية",
+      "ayahs": 40,
+      "page": 582,
+      "url": "https://surahquran.com/78.html"
+    },
+    {
+      "number": 79,
+      "name": "النازعات",
+      "revelation": "مكية",
+      "revelationRaw": "مكية",
+      "ayahs": 46,
+      "page": 583,
+      "url": "https://surahquran.com/79.html"
+    },
+    {
+      "number": 80,
+      "name": "عبس",
+      "revelation": "مكية",
+      "revelationRaw": "مكية",
+      "ayahs": 42,
+      "page": 585,
+      "url": "https://surahquran.com/80.html"
+    },
+    {
+      "number": 81,
+      "name": "التكوير",
+      "revelation": "مكية",
+      "revelationRaw": "مكية",
+      "ayahs": 29,
+      "page": 586,
+      "url": "https://surahquran.com/81.html"
+    },
+    {
+      "number": 82,
+      "name": "الانفطار",
+      "revelation": "مكية",
+      "revelationRaw": "مكية",
+      "ayahs": 19,
+      "page": 587,
+      "url": "https://surahquran.com/82.html"
+    },
+    {
+      "number": 83,
+      "name": "المطففين",
+      "revelation": "مكية",
+      "revelationRaw": "مكية",
+      "ayahs": 36,
+      "page": 587,
+      "url": "https://surahquran.com/83.html"
+    },
+    {
+      "number": 84,
+      "name": "الانشقاق",
+      "revelation": "مكية",
+      "revelationRaw": "مكية",
+      "ayahs": 25,
+      "page": 589,
+      "url": "https://surahquran.com/84.html"
+    },
+    {
+      "number": 85,
+      "name": "البروج",
+      "revelation": "مكية",
+      "revelationRaw": "مكية",
+      "ayahs": 22,
+      "page": 590,
+      "url": "https://surahquran.com/85.html"
+    },
+    {
+      "number": 86,
+      "name": "الطارق",
+      "revelation": "مكية",
+      "revelationRaw": "مكية",
+      "ayahs": 17,
+      "page": 591,
+      "url": "https://surahquran.com/86.html"
+    },
+    {
+      "number": 87,
+      "name": "الأعلى",
+      "revelation": "مكية",
+      "revelationRaw": "مكية",
+      "ayahs": 19,
+      "page": 591,
+      "url": "https://surahquran.com/87.html"
+    },
+    {
+      "number": 88,
+      "name": "الغاشية",
+      "revelation": "مكية",
+      "revelationRaw": "مكية",
+      "ayahs": 26,
+      "page": 592,
+      "url": "https://surahquran.com/88.html"
+    },
+    {
+      "number": 89,
+      "name": "الفجر",
+      "revelation": "مكية",
+      "revelationRaw": "مكية",
+      "ayahs": 30,
+      "page": 593,
+      "url": "https://surahquran.com/89.html"
+    },
+    {
+      "number": 90,
+      "name": "البلد",
+      "revelation": "مكية",
+      "revelationRaw": "مكية",
+      "ayahs": 20,
+      "page": 594,
+      "url": "https://surahquran.com/90.html"
+    },
+    {
+      "number": 91,
+      "name": "الشمس",
+      "revelation": "مكية",
+      "revelationRaw": "مكية",
+      "ayahs": 15,
+      "page": 595,
+      "url": "https://surahquran.com/91.html"
+    },
+    {
+      "number": 92,
+      "name": "الليل",
+      "revelation": "مكية",
+      "revelationRaw": "مكية",
+      "ayahs": 21,
+      "page": 595,
+      "url": "https://surahquran.com/92.html"
+    },
+    {
+      "number": 93,
+      "name": "الضحى",
+      "revelation": "مكية",
+      "revelationRaw": "مكية",
+      "ayahs": 11,
+      "page": 596,
+      "url": "https://surahquran.com/93.html"
+    },
+    {
+      "number": 94,
+      "name": "الشرح",
+      "revelation": "مكية",
+      "revelationRaw": "مكية",
+      "ayahs": 8,
+      "page": 596,
+      "url": "https://surahquran.com/94.html"
+    },
+    {
+      "number": 95,
+      "name": "التين",
+      "revelation": "مكية",
+      "revelationRaw": "مكية",
+      "ayahs": 8,
+      "page": 597,
+      "url": "https://surahquran.com/95.html"
+    },
+    {
+      "number": 96,
+      "name": "العلق",
+      "revelation": "مكية",
+      "revelationRaw": "مكية",
+      "ayahs": 19,
+      "page": 597,
+      "url": "https://surahquran.com/96.html"
+    },
+    {
+      "number": 97,
+      "name": "القدر",
+      "revelation": "مكية",
+      "revelationRaw": "مكية",
+      "ayahs": 5,
+      "page": 598,
+      "url": "https://surahquran.com/97.html"
+    },
+    {
+      "number": 98,
+      "name": "البينة",
+      "revelation": "مدنية",
+      "revelationRaw": "مدنية",
+      "ayahs": 8,
+      "page": 598,
+      "url": "https://surahquran.com/98.html"
+    },
+    {
+      "number": 99,
+      "name": "الزلزلة",
+      "revelation": "مدنية",
+      "revelationRaw": "مدنية",
+      "ayahs": 8,
+      "page": 599,
+      "url": "https://surahquran.com/99.html"
+    },
+    {
+      "number": 100,
+      "name": "العاديات",
+      "revelation": "مكية",
+      "revelationRaw": "مكية",
+      "ayahs": 11,
+      "page": 599,
+      "url": "https://surahquran.com/100.html"
+    },
+    {
+      "number": 101,
+      "name": "القارعة",
+      "revelation": "مكية",
+      "revelationRaw": "مكية",
+      "ayahs": 11,
+      "page": 600,
+      "url": "https://surahquran.com/101.html"
+    },
+    {
+      "number": 102,
+      "name": "التكاثر",
+      "revelation": "مكية",
+      "revelationRaw": "مكية",
+      "ayahs": 8,
+      "page": 600,
+      "url": "https://surahquran.com/102.html"
+    },
+    {
+      "number": 103,
+      "name": "العصر",
+      "revelation": "مكية",
+      "revelationRaw": "مكية",
+      "ayahs": 3,
+      "page": 601,
+      "url": "https://surahquran.com/103.html"
+    },
+    {
+      "number": 104,
+      "name": "الهمزة",
+      "revelation": "مكية",
+      "revelationRaw": "مكية",
+      "ayahs": 9,
+      "page": 601,
+      "url": "https://surahquran.com/104.html"
+    },
+    {
+      "number": 105,
+      "name": "الفيل",
+      "revelation": "مكية",
+      "revelationRaw": "مكية",
+      "ayahs": 5,
+      "page": 601,
+      "url": "https://surahquran.com/105.html"
+    },
+    {
+      "number": 106,
+      "name": "قريش",
+      "revelation": "مكية",
+      "revelationRaw": "مكية",
+      "ayahs": 4,
+      "page": 602,
+      "url": "https://surahquran.com/106.html"
+    },
+    {
+      "number": 107,
+      "name": "الماعون",
+      "revelation": "مكية",
+      "revelationRaw": "مكية",
+      "ayahs": 7,
+      "page": 602,
+      "url": "https://surahquran.com/107.html"
+    },
+    {
+      "number": 108,
+      "name": "الكوثر",
+      "revelation": "مكية",
+      "revelationRaw": "مكية",
+      "ayahs": 3,
+      "page": 602,
+      "url": "https://surahquran.com/108.html"
+    },
+    {
+      "number": 109,
+      "name": "الكافرون",
+      "revelation": "مكية",
+      "revelationRaw": "مكية",
+      "ayahs": 6,
+      "page": 603,
+      "url": "https://surahquran.com/109.html"
+    },
+    {
+      "number": 110,
+      "name": "النصر",
+      "revelation": "مدنية",
+      "revelationRaw": "مدنية",
+      "ayahs": 3,
+      "page": 603,
+      "url": "https://surahquran.com/110.html"
+    },
+    {
+      "number": 111,
+      "name": "المسد",
+      "revelation": "مكية",
+      "revelationRaw": "مكية",
+      "ayahs": 5,
+      "page": 603,
+      "url": "https://surahquran.com/111.html"
+    },
+    {
+      "number": 112,
+      "name": "الإخلاص",
+      "revelation": "مكية",
+      "revelationRaw": "مكية",
+      "ayahs": 4,
+      "page": 604,
+      "url": "https://surahquran.com/112.html"
+    },
+    {
+      "number": 113,
+      "name": "الفلق",
+      "revelation": "مدنية",
+      "revelationRaw": "مدنية",
+      "ayahs": 5,
+      "page": 604,
+      "url": "https://surahquran.com/113.html"
+    },
+    {
+      "number": 114,
+      "name": "الناس",
+      "revelation": "مدنية",
+      "revelationRaw": "مدنية",
+      "ayahs": 6,
+      "page": 604,
+      "url": "https://surahquran.com/114.html"
+    }
+  ],
+  "tafsir": [
+    {
+      "id": "tafsir-ibn-kathir",
+      "title": "تفسير ابن كثير",
+      "indexUrl": "https://surahquran.com/tafsir-ibn-kathir/altafsir.html",
+      "kind": "book",
+      "surahUrlPattern": "https://surahquran.com/tafsir-ibn-kathir/{page}.html",
+      "patternBasis": "observed-2026-12-13"
+    },
+    {
+      "id": "page",
+      "title": "التفسير الميسر",
+      "indexUrl": "https://surahquran.com/page/altafsir.html",
+      "kind": "book",
+      "surahUrlPattern": "https://surahquran.com/page/{page}.html",
+      "patternBasis": "derived-same-template"
+    },
+    {
+      "id": "tafsir-tabari",
+      "title": "تفسير الطبري",
+      "indexUrl": "https://surahquran.com/tafsir-tabari/altafsir.html",
+      "kind": "book",
+      "surahUrlPattern": "https://surahquran.com/tafsir-tabari/{page}.html",
+      "patternBasis": "derived-same-template"
+    },
+    {
+      "id": "tafsir-alqurtubi",
+      "title": "تفسير القرطبي",
+      "indexUrl": "https://surahquran.com/tafsir-alqurtubi/altafsir.html",
+      "kind": "book",
+      "surahUrlPattern": "https://surahquran.com/tafsir-alqurtubi/{page}.html",
+      "patternBasis": "derived-same-template"
+    },
+    {
+      "id": "tafsir-mokhtasar",
+      "title": "المختصر في التفسير",
+      "indexUrl": "https://surahquran.com/tafsir-mokhtasar/altafsir.html",
+      "kind": "book",
+      "surahUrlPattern": "https://surahquran.com/tafsir-mokhtasar/{page}.html",
+      "patternBasis": "derived-same-template"
+    },
+    {
+      "id": "tafsir-assadi",
+      "title": "تفسير السعدي",
+      "indexUrl": "https://surahquran.com/tafsir-assadi/altafsir.html",
+      "kind": "book",
+      "surahUrlPattern": "https://surahquran.com/tafsir-assadi/{page}.html",
+      "patternBasis": "derived-same-template"
+    },
+    {
+      "id": "tafsir-shawkani",
+      "title": "تفسير الشوكاني",
+      "indexUrl": "https://surahquran.com/tafsir-shawkani/altafsir.html",
+      "kind": "book",
+      "surahUrlPattern": "https://surahquran.com/tafsir-shawkani/{page}.html",
+      "patternBasis": "derived-same-template"
+    },
+    {
+      "id": "tafsir-shanqiti",
+      "title": "تفسير الشنقيطي",
+      "indexUrl": "https://surahquran.com/tafsir-shanqiti/altafsir.html",
+      "kind": "book",
+      "surahUrlPattern": "https://surahquran.com/tafsir-shanqiti/{page}.html",
+      "patternBasis": "derived-same-template"
+    },
+    {
+      "id": "tafseer-alquran",
+      "title": "تفسير سور القرآن",
+      "indexUrl": "https://surahquran.com/tafseer-alquran.html",
+      "kind": "hub",
+      "surahUrlPattern": null,
+      "patternBasis": "hub-index"
+    },
+    {
+      "id": "quran-expressed",
+      "title": "إعراب القرآن الكريم",
+      "indexUrl": "https://surahquran.com/quran-expressed/altafsir.html",
+      "kind": "irab",
+      "surahUrlPattern": "https://surahquran.com/quran-expressed/{page}.html",
+      "patternBasis": "derived-same-template"
+    }
+  ],
+  "audio": [
+    {
+      "id": "download-quran-mp3",
+      "title": "القرآن الكريم mp3",
+      "url": "https://surahquran.com/Download-Quran-mp3.html"
+    },
+    {
+      "id": "qura",
+      "title": "قراء القرآن الكريم",
+      "url": "https://surahquran.com/qura.html"
+    },
+    {
+      "id": "quran-khashie",
+      "title": "تلاوات خاشعة",
+      "url": "https://surahquran.com/quran-khashie.html"
+    },
+    {
+      "id": "quran-mp3-full",
+      "title": "المصاحف الكاملة",
+      "url": "https://surahquran.com/quran-mp3-full.html"
+    },
+    {
+      "id": "radio-quran-cairo",
+      "title": "اذاعة القرآن الكريم",
+      "url": "https://surahquran.com/Radio-Quran-Cairo.html"
+    },
+    {
+      "id": "download-surahs-quran-mp3",
+      "title": "سور القرآن الكريم mp3",
+      "url": "https://surahquran.com/download-surahs-quran-mp3.html"
+    }
+  ],
+  "core": [
+    {
+      "id": "quran-search-quran",
+      "title": "سور القرآن",
+      "url": "https://surahquran.com/quran-search/quran.html"
+    },
+    {
+      "id": "quran-search-chapter",
+      "title": "أجزاء القرآن",
+      "url": "https://surahquran.com/quran-search/chapter.html"
+    },
+    {
+      "id": "ahzab-alquran",
+      "title": "أحزاب القرآن",
+      "url": "https://surahquran.com/Ahzab-alquran.html"
+    },
+    {
+      "id": "pages",
+      "title": "صفحات القرآن",
+      "url": "https://surahquran.com/pages.html"
+    },
+    {
+      "id": "quran-pdf",
+      "title": "القرآن الكريم pdf",
+      "url": "https://surahquran.com/quran-pdf.html"
+    },
+    {
+      "id": "tajweed",
+      "title": "أحكام التجويد",
+      "url": "https://surahquran.com/Tajweed/"
+    },
+    {
+      "id": "surah-translation-translating-meanings-quran",
+      "title": "ترجمات القرآن الكريم",
+      "url": "https://surahquran.com/Surah-translation/Translating-meanings-Quran.html"
+    },
+    {
+      "id": "irabu-alquran",
+      "title": "إعراب القرآن الكريم",
+      "url": "https://surahquran.com/irabu-alquran.html"
+    },
+    {
+      "id": "virtues-quran",
+      "title": "فضائل سور القرآن",
+      "url": "https://surahquran.com/virtues-quran.html"
+    },
+    {
+      "id": "tafseer-alquran",
+      "title": "تفسير سور القرآن",
+      "url": "https://surahquran.com/tafseer-alquran.html"
+    },
+    {
+      "id": "quran-search-quran_topic",
+      "title": "مواضيع الآيات",
+      "url": "https://surahquran.com/quran-search/quran_topic.html"
+    },
+    {
+      "id": "99-names-of-allah-with-meaning",
+      "title": "أسماء الله الحسنى",
+      "url": "https://surahquran.com/99-Names-of-Allah-with-Meaning.html"
+    }
+  ],
+  "services": [
+    {
+      "id": "quran-ar",
+      "title": "قراءة القرآن الكريم",
+      "url": "https://surahquran.com/quran-ar.html"
+    },
+    {
+      "id": "quran-mp3-ar",
+      "title": "القرآن الكريم MP3",
+      "url": "https://surahquran.com/quran-mp3-ar.html"
+    },
+    {
+      "id": "quran-pdf-ar",
+      "title": "القرآن الكريم PDF",
+      "url": "https://surahquran.com/quran-pdf-ar.html"
+    },
+    {
+      "id": "hifz-ar",
+      "title": "حفظ القرآن الكريم",
+      "url": "https://surahquran.com/hifz-ar.html"
+    },
+    {
+      "id": "quran-quiz-ar",
+      "title": "اختبار القرآن الكريم",
+      "url": "https://surahquran.com/quran-quiz-ar.html"
+    },
+    {
+      "id": "verse-of-the-day-ar",
+      "title": "آية اليوم",
+      "url": "https://surahquran.com/verse-of-the-day-ar.html"
+    },
+    {
+      "id": "mushaf-page-1-ar",
+      "title": "المصحف التفاعلي",
+      "url": "https://surahquran.com/mushaf-page-1-ar.html"
+    },
+    {
+      "id": "search-ar",
+      "title": "الباحث القرآني",
+      "url": "https://surahquran.com/search-ar.html"
+    },
+    {
+      "id": "mutashabihat-ar",
+      "title": "متشابهات القرآن الكريم",
+      "url": "https://surahquran.com/mutashabihat-ar.html"
+    },
+    {
+      "id": "mushaf-qeraat-index",
+      "title": "مصحف القراءات العشر التفاعلي",
+      "url": "https://surahquran.com/mushaf-qeraat-index.html"
+    },
+    {
+      "id": "mushaf-tajweed-index",
+      "title": "مصحف التجويد الملوَّن",
+      "url": "https://surahquran.com/mushaf-tajweed-index.html"
+    },
+    {
+      "id": "quran-word",
+      "title": "معجم الكلمات القرآنية",
+      "url": "https://surahquran.com/quran-word.php"
+    },
+    {
+      "id": "arabic-names",
+      "title": "موسوعة أسماء المواليد",
+      "url": "https://surahquran.com/Arabic-names.html"
+    }
+  ]
+}

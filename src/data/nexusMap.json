@@ -6,10 +6,10 @@
     "repo": "celiaelazamey-arch/celasay",
     "productionUrl": "https://celasay.pro",
     "healthPath": "/api/health",
-    "repoFiles": 641,
-    "driveFiles": 87,
+    "repoFiles": 651,
+    "driveFiles": 88,
     "drivePresent": 79,
-    "drivePending": 8,
+    "drivePending": 9,
     "driveManifestAt": "2026-12-12"
   },
   "rule": {
@@ -18,8 +18,8 @@
     "vercelScope": "الالتزام المنشور يُستنسخ في commitSha داخل /api/health"
   },
   "counts": {
-    "github": 641,
-    "drive": 87,
+    "github": 651,
+    "drive": 88,
     "vercel": 1
   },
   "entries": [
@@ -766,12 +766,22 @@
       "driveState": "pending"
     },
     {
+      "path": "docs/QURAN-SOURCES-AR.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "86 · QURAN-SOURCES-AR.md",
+      "driveFolder": "celasay",
+      "driveState": "pending"
+    },
+    {
       "path": "docs/QURAN-UNIT-EVALUATION-AR.md",
       "surfaces": [
         "github",
         "drive"
       ],
-      "driveName": "86 · QURAN-UNIT-EVALUATION-AR.md",
+      "driveName": "87 · QURAN-UNIT-EVALUATION-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -881,7 +891,7 @@
         "github",
         "drive"
       ],
-      "driveName": "87 · TENANT-ROLLOUT-AR.md",
+      "driveName": "88 · TENANT-ROLLOUT-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -1033,6 +1043,12 @@
     },
     {
       "path": "docs/evidence/retry-proof.json",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "docs/evidence/surahquran-capture-2026-12-13.md",
       "surfaces": [
         "github"
       ]
@@ -1508,6 +1524,12 @@
       ]
     },
     {
+      "path": "src/app/quran/page.tsx",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "src/app/robots.ts",
       "surfaces": [
         "github"
@@ -1695,6 +1717,12 @@
     },
     {
       "path": "src/data/sunnah.json",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/data/surahquran.json",
       "surfaces": [
         "github"
       ]
@@ -2253,6 +2281,12 @@
     },
     {
       "path": "src/lib/supabaseWriteGuard.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/surahquran.ts",
       "surfaces": [
         "github"
       ]
@@ -2888,6 +2922,12 @@
       ]
     },
     {
+      "path": "tests/fixtures/surahquran-fahras-snippet.html",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "tests/gateCoverage.test.ts",
       "surfaces": [
         "github"
@@ -3314,6 +3354,12 @@
       ]
     },
     {
+      "path": "tests/quranPage.test.tsx",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "tests/rateLimit.test.ts",
       "surfaces": [
         "github"
@@ -3506,6 +3552,12 @@
       ]
     },
     {
+      "path": "tests/surahquran.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "tests/syncSameOrigin.test.ts",
       "surfaces": [
         "github"
@@ -3639,6 +3691,12 @@
     },
     {
       "path": "tests/test_status_report_guard.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/test_surahquran_engine.py",
       "surfaces": [
         "github"
       ]
@@ -4143,6 +4201,12 @@
     },
     {
       "path": "tools/solve_lock2_ecm.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/surahquran_engine.py",
       "surfaces": [
         "github"
       ]

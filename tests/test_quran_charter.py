@@ -13,6 +13,11 @@ class QuranCharterTests(unittest.TestCase):
             'verification': ('الحجرات', '49:6'), 'privacy': ('الحجرات', '49:12'),
             'consultation': ('الشورى', '42:38'), 'knowledge': ('الإسراء', '17:36'),
             'honesty': ('الأحزاب', '33:70'), 'resources': ('الإسراء', '17:26'),
+            # المبادئ الثلاثة المضافة 2026-12-13 من مصادر surahquran.com:
+            # التدبّر (ص:29 كما في ذيل فهرس المصدر)، والتيسير (القمر:17)،
+            # واحترام الروايات الثماني (الزمر:18) — تطبيقات اجتهادية لا فتاوى.
+            'tadabbur': ('ص', '38:29'), 'taysir': ('القمر', '54:17'),
+            'riwayah': ('الزمر', '39:18'),
         }
         rules = json.loads((ROOT / 'src/data/quranCharter.json').read_text(encoding='utf-8'))
         self.assertEqual({k: (v['source'], v['verse']) for k, v in rules.items()}, expected)

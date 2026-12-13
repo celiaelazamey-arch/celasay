@@ -4,6 +4,7 @@ import sunnah from '@/data/sunnah.json';
 import { describe, it, expect } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
 import principles from '@/data/quranCharter.json';
+import { totals, verseOfDay, todayISO } from '@/lib/surahquran';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import SystemPage from '../src/app/system/page';
@@ -109,4 +110,18 @@ it('يعرض لقطة الحكمة وأدلة البنود دون ادعاء ج�
   expect(html).toContain('وليس جاهزية الإنتاج');
   for (const part of hikmah.sections) expect(html).toContain(part.title);
   expect(html).toContain('tests/hikmahIntent.test.ts');
+});
+
+it('قسم القرآن: أرقام من السجل الملتزم ومرجع آية اليوم، لا كتابة يدوية', () => {
+  const html = renderToStaticMarkup(createElement(SystemPage));
+  expect(html).toContain('id="quran"');
+  expect(html).toContain('src/data/surahquran.json');
+  expect(html).toContain('docs/evidence/surahquran-capture-2026-12-13.md');
+  const t = totals();
+  expect(html).toContain(`${t.surahs} سورة · ${t.ayahs} آية`);
+  expect(html).toContain(`${t.riwayat} روايات و${t.tafsirBooks} كتب تفسير`);
+  expect(html).toContain(verseOfDay(todayISO()).ref);
+  expect(html).toContain('python3 tools/surahquran_engine.py --check');
+  expect(html).toContain('لا نصوص آيات');
+  expect(html).toContain('href="/quran"');
 });
