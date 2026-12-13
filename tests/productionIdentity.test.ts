@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { DEFAULT_SUPABASE_URL } from '../src/lib/supabaseConfig';
-import { inspectIdentity } from '../tools/productionIdentity.mjs';
+import { inspectIdentity, originDigest } from '../tools/productionIdentity.mjs';
 
 const query = new URLSearchParams({
   provider: 'google', redirect_to: 'https://celasay.vercel.app/api/auth/callback',
@@ -31,4 +31,12 @@ it('checks exact hosts, unambiguous callbacks and a PKCE challenge', () => {
   expect(inspectIdentity({ ...baseline, redirect })).toMatchObject({
     serverProject: false, callback: false, googlePkce: false,
   });
+});
+
+it('compares origins without retaining paths, query strings or credentials', () => {
+  expect(originDigest(baseline.redirect)).toMatch(/^[a-f0-9]{16}$/);
+  expect(originDigest(baseline.redirect)).toBe(originDigest(baseline.settingsUrl));
+  expect(originDigest('https://other.invalid')).not.toBe(originDigest(baseline.redirect));
+  expect(originDigest('https://name@example.invalid')).toBeNull();
+  expect(originDigest(undefined)).toBeNull();
 });

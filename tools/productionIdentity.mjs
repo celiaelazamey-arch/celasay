@@ -1,9 +1,18 @@
 // Read-only launch check. Never log redirect URLs, request headers, PKCE
 // verifier cookies, provider responses or identifiers taken from the network.
+import { createHash } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import { DEFAULT_SUPABASE_URL } from '../src/lib/supabaseConfig.ts';
 
 const site = 'https://celasay.vercel.app';
+
+// Compare only HTTPS origins. A digest excludes paths, cookies and query parameters.
+export function originDigest(value) {
+  if (!URL.canParse(value)) return null;
+  const url = new URL(value);
+  if (url.protocol !== 'https:' || url.username || url.password) return null;
+  return createHash('sha256').update(url.origin).digest('hex').slice(0, 16);
+}
 
 export function inspectIdentity({ settingsUrl, settings, redirect, status, guest }) {
   const result = {
@@ -41,6 +50,12 @@ async function measure() {
     const settings = settingsResponse?.ok() ? await settingsResponse.json().catch(() => null) : null;
     // Stop at the first hop. No provider login, signup, persistent cookies or consent.
     const oauth = await page.request.get(`${site}/api/auth/oauth?provider=google`, { maxRedirects: 0 });
+    const origins = {
+      expected: originDigest(DEFAULT_SUPABASE_URL),
+      browser: originDigest(settingsResponse?.url()),
+      server: originDigest(oauth.headers().location),
+    };
+    console.log(`::notice title=Auth origin digests::${JSON.stringify(origins)}`);
     return inspectIdentity({
       settingsUrl: settingsResponse?.url(), settings,
       guest: session?.ok === true && session.user === null,
