@@ -68,6 +68,26 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
+          cache: npm
+
+      # ---------------------------------------------------------------------
+      # الحزم قبل الخطة — بلا هذا تفشل الخطة نفسها.
+      #
+      # فحوصات الخطة تشمل `nodeTestSuite.mjs` (أُضيف إلى الوكيل في #207)،
+      # واختباره `tests/plainJsScope.test.mjs` يشغّل `npx eslint` على شجرة
+      # كاملة. بلا `node_modules` لا يجد npx سوى تحميل eslint وحده، فيفشل
+      # استيراد `eslint.config.mjs` (يستورد `globals` و`typescript-eslint`)
+      # بـERR_MODULE_NOT_FOUND، ويخرج برمز ≠1 فتسقط asserting الحارس ثم
+      # تسقط الخطة كلها وتُتخطى خطوات النشر.
+      #
+      # القياس: أول دفع بعد دمج #222 (2026-12-13 16:33Z) سقطت الخطوة
+      # `Run Python deployment agent preflight plan` بينما `verify` كان
+      # أخضرًا — لأن verify يشغّل `npm ci` أولًا وهذه الوظيفة لا تشغّله.
+      # التخطي الصامت كان سيُعلن «جاهز» بلا تغطية؛ التثبيت هو الإصلاح.
+      # ---------------------------------------------------------------------
+      - name: Install dependencies the preflight suites need
+        if: steps.source.outputs.allowed == 'true' && steps.halt.outputs.halted != 'true'
+        run: npm ci --no-audit --no-fund
 
       # ---------------------------------------------------------------------
       # مفتاح الإيقاف على مسار الدمج نفسه.
