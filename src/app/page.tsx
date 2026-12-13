@@ -89,7 +89,73 @@ function createFreshSession(lang: Language = 'ar'): ChatSession {
   };
 }
 
+type SessionStatus = Awaited<ReturnType<typeof fetchCookieAuthSession>>;
+const SESSION_NOTICE = 'celasay:v2:session-change';
+
+// A change hint only. Never restore an identity from browser storage.
+function notifyAccount(user: BrowserAuthUser | null) {
+  try {
+    localStorage.setItem(SESSION_NOTICE, user ? `user:${user.id}` : 'guest');
+  } catch { /* Session checks on focus still work without storage. */ }
+}
+
 export default function ArenaAgentApp() {
+  const [status, setStatus] = useState<SessionStatus>();
+  const revision = useRef(0);
+  const applyAuthUser = useCallback((user: BrowserAuthUser | null) => {
+    revision.current++;
+    if (!user) scrubLegacyAuthStorage();
+    setStatus({ user });
+    // Invalidation only: a notification can never authenticate another tab.
+    notifyAccount(user);
+  }, []);
+
+  useEffect(() => {
+    let disposed = false;
+    const verify = async () => {
+      const ticket = ++revision.current;
+      const result = await fetchCookieAuthSession().catch(() => ({ user: null, unavailable: true }));
+      if (disposed || ticket !== revision.current) return;
+      setStatus(result);
+      // Also invalidate older tabs after an OAuth redirect (no form callback).
+      if (!result.unavailable) notifyAccount(result.user);
+    };
+    const invalidate = () => {
+      setStatus(undefined);
+      void verify();
+    };
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === SESSION_NOTICE || event.key === null) invalidate();
+    };
+    const onShow = (event: PageTransitionEvent) => { if (event.persisted) invalidate(); };
+    const onFocus = () => { void verify(); };
+    scrubLegacyAuthStorage();
+    void verify();
+    window.addEventListener('storage', onStorage);
+    window.addEventListener('pageshow', onShow);
+    window.addEventListener('focus', onFocus);
+    return () => {
+      disposed = true;
+      window.removeEventListener('storage', onStorage);
+      window.removeEventListener('pageshow', onShow);
+      window.removeEventListener('focus', onFocus);
+    };
+  }, []);
+
+  // React discards the entire workspace, including drafts, pending patches and
+  // model context, rather than copying state across identity transitions.
+  if (!status) return <div role="status" aria-busy="true" className="grid h-dvh place-items-center"><Loader2 className="animate-spin" /></div>;
+  return <AccountWorkspace key={status.user ? `user:${status.user.id}` : 'guest'} status={status} applyAuthUser={applyAuthUser} />;
+}
+
+function AccountWorkspace({ status, applyAuthUser }: {
+  status: SessionStatus;
+  applyAuthUser: (user: BrowserAuthUser | null) => void;
+}) {
+  const authUser = status.user;
+  const authUserId = authUser?.id;
+  const authUnavailable = Boolean(status.unavailable);
+  const authNotConfigured = Boolean(status.notConfigured);
   const [hydrated, setHydrated] = useState(false);
   const [lang, setLang] = useState<Language>('ar');
   // The URL-restore effect must run once, on mount. Reading `lang` directly
@@ -112,21 +178,13 @@ export default function ArenaAgentApp() {
   const [connectorsModalOpen, setConnectorsModalOpen] = useState(false);
   const [settingsModalOpen, setSettingsModalOpen] = useState(false);
   const [authModalOpen, setAuthModalOpen] = useState(false);
-  const [authUser, setAuthUser] = useState<BrowserAuthUser | null>(null);
   const [connectorNotice, setConnectorNotice] = useState<{
     kind: 'success' | 'error';
     message: string;
   } | null>(null);
-  // False until the stored / callback session has been looked at, so neither
-  // the app nor the sign-in screen flashes before we know who the visitor is.
-  const [authChecked, setAuthChecked] = useState(false);
   // Only ever a code, never free text: this value originates in a URL, so the
   // dialog must not be able to display a sentence chosen by the link sender.
   const [authError, setAuthError] = useState<string | null>(null);
-  // Set when /api/auth/session answered 503: sign-in itself is unavailable, so
-  // showing a normal form would invite the visitor into a door that cannot open.
-  const [authUnavailable, setAuthUnavailable] = useState(false);
-  const [authNotConfigured, setAuthNotConfigured] = useState(false);
   // قرارات المجلس السابقة — تُغذّي سياق المجلس التالي. لا آراء ولا اعتراضات.
   const [councilDecisions, setCouncilDecisions] = useState<StoredCouncilDecision[]>([]);
   const [apiSettings, setApiSettings] = useState<ApiSettings>({
@@ -168,13 +226,17 @@ export default function ArenaAgentApp() {
     sessionsRef.current = sessions;
   }, [sessions]);
 
-  const applyAuthUser = useCallback((next: BrowserAuthUser | null) => {
-    if (!next) scrubLegacyAuthStorage();
-    setAuthUser(next);
+  useEffect(() => {
+    const controllers = abortControllersRef.current;
+    return () => {
+      for (const controller of controllers.values()) controller.abort();
+      controllers.clear();
+    };
   }, []);
 
   const handleVerifiedPurge = useCallback(() => {
-    const result = advancePurgeGenerationAfterVerified();
+    if (!authUserId) return;
+    const result = advancePurgeGenerationAfterVerified(authUserId);
     setStorageWarning(
       result.ok
         ? lang === 'ar'
@@ -184,13 +246,11 @@ export default function ArenaAgentApp() {
           ? 'تحقق الخادم من المحو، لكن تعذّر تسجيل حارس التبويبات محليًا. أغلق التبويبات القديمة وأعد تحميل الصفحة.'
           : 'The server verified erasure, but the browser tab guard could not be recorded. Close old tabs and reload.'
     );
-  }, [lang]);
+  }, [lang, authUserId]);
 
-  // Restore the signed-in user from the HttpOnly @supabase/ssr session cookie
-  // (and read any OAuth callback error from ?auth_error=).
+  // Read OAuth callback errors only after identity resolution.
   useEffect(() => {
-    const restore = async () => {
-      scrubLegacyAuthStorage();
+    const restore = () => {
       const params = new URLSearchParams(window.location.search);
       const authErrorParam = params.get('auth_error');
       if (authErrorParam) {
@@ -243,35 +303,27 @@ export default function ArenaAgentApp() {
         );
       }
 
-      const result = await fetchCookieAuthSession();
-      if (result.unavailable) {
-        setAuthUnavailable(true);
-        setAuthNotConfigured(Boolean(result.notConfigured));
-      }
-      if (result.user) {
-        applyAuthUser(result.user);
-      }
     };
-    void restore()
-      .catch(() => null)
-      .finally(() => setAuthChecked(true));
-  }, [applyAuthUser]);
+    restore();
+  }, []);
 
   // Hydrate from localStorage (validated field-by-field; malformed data is
   // dropped instead of silently breaking persistence).
   useEffect(() => {
+    if (!authUserId) return;
     // Capture exactly once for this document. A verified purge advances the
     // shared browser generation but never refreshes this ref, making every
     // already-open document stale by construction.
-    const generation = capturePurgeGeneration();
+    const generation = capturePurgeGeneration(authUserId);
     purgeGenerationRef.current = generation;
-    const token = getOrCreateOwnerToken(generation);
+    const token = getOrCreateOwnerToken(generation, authUserId);
     // One-time SSR → browser localStorage hydration on mount (external store read).
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setOwnerToken(token);
 
-    const stored = loadPersistedState(INITIAL_CONNECTORS, generation);
+    const stored = loadPersistedState(INITIAL_CONNECTORS, generation, authUserId);
     if (stored) {
+      setCouncilDecisions(stored.councilDecisions ?? []);
       setLang(stored.lang);
       setDarkMode(stored.darkMode);
       setApiSettings(stored.apiSettings);
@@ -291,12 +343,12 @@ export default function ArenaAgentApp() {
       setActiveSessionId((prev) => prev || sessionsRef.current[0].id);
     }
     setHydrated(true);
-  }, []);
+  }, [authUserId]);
 
   // Debounced localStorage persistence (400ms) so streaming tokens do not
   // serialize & write megabytes on every animation frame. Flushes on pagehide.
   useEffect(() => {
-    if (!hydrated || !ownerToken) return;
+    if (!hydrated || !ownerToken || !authUserId) return;
     latestPersistRef.current = {
       lang,
       darkMode,
@@ -311,7 +363,8 @@ export default function ArenaAgentApp() {
       if (!latestPersistRef.current || purgeGenerationRef.current === null) return;
       const result = savePersistedState(
         latestPersistRef.current,
-        purgeGenerationRef.current
+        purgeGenerationRef.current,
+        authUserId
       );
       if (!result.ok) {
         setStorageWarning(
@@ -335,6 +388,7 @@ export default function ArenaAgentApp() {
     };
   }, [
     hydrated,
+    authUserId,
     ownerToken,
     lang,
     darkMode,
@@ -372,22 +426,23 @@ export default function ArenaAgentApp() {
   const activeSessionRunning = !!activeSession && runningSessionIds.includes(activeSession.id);
 
   // Debounced cloud persistence to Supabase (server gateway). Rows belong to
-  // the signed-in account; a session saved anonymously by this browser before
-  // sign-in became mandatory is claimed on its first sync.
-  const authUserId = authUser?.id ?? null;
+  // the signed-in account. Unowned legacy storage is never auto-imported.
   useEffect(() => {
     const generation = purgeGenerationRef.current;
     if (!hydrated || !activeSession || !ownerToken || !authUserId || generation === null) return;
     if (activeSession.messages.length === 0) return;
     const sessionId = activeSession.id;
+    const controller = new AbortController();
     const timer = setTimeout(() => {
       void (async () => {
         const current = sessionsRef.current.find((s) => s.id === sessionId);
-        if (!current || !isPurgeGenerationCurrent(generation) || checkTransfer(current.files)) return;
+        if (!current || !isPurgeGenerationCurrent(generation, authUserId) || checkTransfer(current.files)) return;
         const res = await syncSessionToCloud({
           session: { ...current },
           ownerToken,
           signedIn: true,
+          account: authUserId,
+          signal: controller.signal,
           generation,
         }).catch(() => null);
         if (res?.ok) {
@@ -400,7 +455,7 @@ export default function ArenaAgentApp() {
         }
       })();
     }, 1500);
-    return () => clearTimeout(timer);
+    return () => { clearTimeout(timer); controller.abort(); };
   }, [hydrated, ownerToken, activeSession, authUserId]);
 
   // Cloud restore on sign-in: pull sessions saved on other devices that are
@@ -411,22 +466,26 @@ export default function ArenaAgentApp() {
     if (restoredUserRef.current === authUserId) return;
     // A stale tab is rejected before the first cloud read. Do not mark this
     // user restored: a future full reload at the current generation may retry.
-    if (!isPurgeGenerationCurrent(generation)) return;
+    if (!isPurgeGenerationCurrent(generation, authUserId)) return;
     restoredUserRef.current = authUserId;
     let cancelled = false;
+    const controller = new AbortController();
+    const options: RequestInit = {
+      cache: 'no-store', signal: controller.signal, headers: { 'x-expected-user': authUserId },
+    };
 
     void (async () => {
       try {
-        if (cancelled || !isPurgeGenerationCurrent(generation)) return;
-        const listRes = await fetch('/api/supabase', { cache: 'no-store' });
-        if (!listRes.ok || !isPurgeGenerationCurrent(generation)) return;
+        if (cancelled || !isPurgeGenerationCurrent(generation, authUserId)) return;
+        const listRes = await fetch('/api/supabase', options);
+        if (!listRes.ok || !isPurgeGenerationCurrent(generation, authUserId)) return;
         const listData = (await listRes.json()) as {
           liveReachable?: boolean;
           sessions?: { id: string; updated_at?: string }[];
         };
         if (
           cancelled ||
-          !isPurgeGenerationCurrent(generation) ||
+          !isPurgeGenerationCurrent(generation, authUserId) ||
           !Array.isArray(listData.sessions)
         ) return;
 
@@ -452,20 +511,20 @@ export default function ArenaAgentApp() {
         if (missing.length === 0) return;
         const restored: ChatSession[] = [];
         for (const row of missing) {
-          if (cancelled || !isPurgeGenerationCurrent(generation)) return;
+          if (cancelled || !isPurgeGenerationCurrent(generation, authUserId)) return;
           const fullRes = await fetch(
             `/api/supabase?sessionId=${encodeURIComponent(row.id)}`,
-            { cache: 'no-store' }
+            options
           ).catch(() => null);
           if (
             !fullRes?.ok ||
             cancelled ||
-            !isPurgeGenerationCurrent(generation)
+            !isPurgeGenerationCurrent(generation, authUserId)
           ) continue;
           const fullData = (await fullRes.json().catch(() => null)) as {
             session?: ChatSession;
           } | null;
-          if (cancelled || !isPurgeGenerationCurrent(generation)) return;
+          if (cancelled || !isPurgeGenerationCurrent(generation, authUserId)) return;
           const cs = fullData?.session;
           if (
             cs &&
@@ -482,7 +541,7 @@ export default function ArenaAgentApp() {
         }
         if (
           cancelled ||
-          !isPurgeGenerationCurrent(generation) ||
+          !isPurgeGenerationCurrent(generation, authUserId) ||
           restored.length === 0
         ) return;
         setSessions((prev) => {
@@ -513,6 +572,8 @@ export default function ArenaAgentApp() {
 
     return () => {
       cancelled = true;
+      controller.abort();
+      restoredUserRef.current = null;
     };
   }, [hydrated, authUserId, lang]);
 
@@ -727,10 +788,12 @@ export default function ArenaAgentApp() {
 
     try {
       const shouldStream = activeSession.mode !== 'battle';
+      if (!authUserId) return;
       const res = await fetch('/api/agent', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
+          'x-expected-user': authUserId,
         },
         body: JSON.stringify({
           prompt,
@@ -753,6 +816,7 @@ export default function ArenaAgentApp() {
         signal: controller.signal,
       });
 
+      if (controller.signal.aborted) return;
       if (res.status === 401) {
         // The server rejected the HttpOnly session cookie: back to sign-in.
         applyAuthUser(null);
@@ -1198,7 +1262,7 @@ export default function ArenaAgentApp() {
   // ---- Mandatory sign-in gate -------------------------------------------
   // Nothing of the app is rendered for a visitor who is not signed in. The
   // API routes enforce the same rule on the server (src/lib/requireAuth.ts).
-  if (!hydrated || !authChecked) {
+  if (authUser && !hydrated) {
     return (
       <div
         role="status"
@@ -1539,7 +1603,7 @@ export default function ArenaAgentApp() {
         connectors={connectors}
         activeSession={activeSession}
         ownerToken={ownerToken}
-        authUserId={authUserId}
+        authUserId={authUserId ?? null}
         connectorNotice={connectorNotice}
         onClearNotice={() => setConnectorNotice(null)}
         onClose={() => setConnectorsModalOpen(false)}

@@ -263,6 +263,8 @@ describe('page.tsx — the sign-in gate', () => {
     expect(screen.getByTestId('auth-page')).toBeTruthy();
     expect(screen.queryByTestId('sidebar')).toBeNull();
     expect(screen.queryByTestId('studio')).toBeNull();
+    expect(persisted).not.toHaveBeenCalled();
+    expect(ownerTokenAtGeneration).not.toHaveBeenCalled();
   });
 
   it('renders the app once a session exists, and never both at once', async () => {
@@ -393,6 +395,7 @@ describe('page.tsx — hydration and persistence', () => {
     expect(cloudSync.mock.calls.at(-1)?.[0]).toMatchObject({
       ownerToken: 'owner-token-1',
       signedIn: true,
+      account: 'user-1',
       generation: 7,
       session: { id: 'sync-session' },
     });
@@ -548,6 +551,29 @@ describe('page.tsx — one agent turn over SSE', () => {
       expect(assistant?.content).not.toContain('upstream-timeout');
       expect(assistant?.liveFallback).toBe(true);
     });
+  });
+
+  it('aborts the old agent and ignores late unauthorized responses after switching accounts', async () => {
+    signedIn();
+    let finish!: (response: Response) => void;
+    let pending: RequestInit | undefined;
+    stubFetch({
+      '/api/supabase': () => Response.json({ sessions: [] }),
+      '/api/agent': (init) => {
+        pending = init;
+        return new Promise<Response>(resolve => { finish = resolve; });
+      },
+    });
+    await renderApp();
+    fireEvent.click(screen.getByLabelText('send'));
+    await waitFor(() => expect(pending?.signal).toBeTruthy());
+    expect(new Headers(pending?.headers).get('x-expected-user')).toBe('user-1');
+    authSession.mockResolvedValue({ user: { id: 'user-2' } });
+    await act(async () => { window.dispatchEvent(new Event('focus')); });
+    await waitFor(() => expect(pending?.signal?.aborted).toBe(true));
+    await act(async () => { finish(Response.json({}, { status: 401 })); });
+    expect(screen.getByTestId('chat')).toBeTruthy();
+    expect(screen.queryByTestId('auth-page')).toBeNull();
   });
 
   it('treats 401 as an expired session: back to the sign-in page', async () => {

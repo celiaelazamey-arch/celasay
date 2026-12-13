@@ -70,6 +70,13 @@ function sanitizeCouncilDecisions(raw: unknown): StoredCouncilDecision[] {
 export const STORAGE_KEY = 'celasay_arena_state_v1';
 export const OWNER_TOKEN_KEY = 'celasay_arena_owner_v1';
 
+// Unscoped keys are legacy only. Never fall back to them for a signed-in user.
+function localKey(account: string | undefined, legacy: string) {
+  if (account === undefined) return legacy;
+  if (!account.trim()) throw new Error('missing-account');
+  return `celasay:v2:${encodeURIComponent(account)}:${legacy === STORAGE_KEY ? 'workspace' : 'owner'}`;
+}
+
 const MAX_SESSIONS = 30;
 const MAX_MESSAGES_PER_SESSION = 200;
 const MAX_FILES_PER_SESSION = 100;
@@ -239,17 +246,18 @@ export function mergeConnectors(
 
 export function loadPersistedState(
   canonicalConnectors: ConnectorApp[],
-  generation: PurgeGeneration
+  generation: PurgeGeneration,
+  account?: string
 ): PersistedState | null {
   try {
     // Reject a document that became stale before or during hydration. Legacy
     // state has generation zero and remains readable until the first verified
     // purge advances the browser generation.
-    if (!isPurgeGenerationCurrent(generation)) return null;
-    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!isPurgeGenerationCurrent(generation, account)) return null;
+    const raw = localStorage.getItem(localKey(account, STORAGE_KEY));
     if (!raw) return null;
     const parsed: unknown = JSON.parse(raw);
-    if (!isObj(parsed)) return null;
+    if (!isObj(parsed) || parsed.account !== account) return null;
     const storedGeneration = parseGeneration(parsed.purgeGeneration);
     if (storedGeneration !== generation) return null;
 
@@ -286,16 +294,18 @@ export interface SaveResult {
 
 export function savePersistedState(
   state: PersistedState,
-  generation: PurgeGeneration
+  generation: PurgeGeneration,
+  account?: string
 ): SaveResult {
   try {
-    if (!isPurgeGenerationCurrent(generation)) {
+    if (!isPurgeGenerationCurrent(generation, account)) {
       return { ok: false, error: 'stale-purge-generation' };
     }
 
     // Trim before writing so quota is never silently blown by growth.
     const trimmed: PersistedState = {
       ...state,
+      apiSettings: { ...state.apiSettings, apiKey: '' },
       // سقف صريح: الذاكرة سياق لا أرشيف.
       councilDecisions: sanitizeCouncilDecisions(state.councilDecisions),
       sessions: state.sessions
@@ -310,12 +320,12 @@ export function savePersistedState(
 
     // Check again immediately before the only state write. A purge may have
     // completed while a large workspace was being serialized/trimmed.
-    if (!isPurgeGenerationCurrent(generation)) {
+    if (!isPurgeGenerationCurrent(generation, account)) {
       return { ok: false, error: 'stale-purge-generation' };
     }
     localStorage.setItem(
-      STORAGE_KEY,
-      JSON.stringify({ ...trimmed, purgeGeneration: generation })
+      localKey(account, STORAGE_KEY),
+      JSON.stringify({ ...trimmed, account, purgeGeneration: generation })
     );
     return { ok: true };
   } catch (err) {
@@ -330,15 +340,15 @@ export function savePersistedState(
 }
 
 /** Per-browser ownership token used to scope cloud sync rows (never a secret credential). */
-export function getOrCreateOwnerToken(generation: PurgeGeneration): string {
+export function getOrCreateOwnerToken(generation: PurgeGeneration, account?: string): string {
   try {
-    const existing = localStorage.getItem(OWNER_TOKEN_KEY);
+    const existing = localStorage.getItem(localKey(account, OWNER_TOKEN_KEY));
     if (existing && existing.length >= 16) return existing;
     const token = newId('own');
     // Token creation is also a localStorage write, so an old document must be
     // rejected here just like it is at the larger state-write boundary.
-    if (isPurgeGenerationCurrent(generation)) {
-      localStorage.setItem(OWNER_TOKEN_KEY, token);
+    if (isPurgeGenerationCurrent(generation, account)) {
+      localStorage.setItem(localKey(account, OWNER_TOKEN_KEY), token);
     }
     return token;
   } catch {

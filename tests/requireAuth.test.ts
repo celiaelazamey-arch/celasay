@@ -109,6 +109,20 @@ describe('mandatory sign-in on API routes', () => {
     });
   });
 
+  it('rejects stale workspace requests without trusting an account header for identity', async () => {
+    const upstream = stubSupabaseAuth('valid');
+    const req = request('http://localhost/api/supabase', { method: 'GET', token: TEST_ACCESS_TOKEN });
+    req.headers.set('x-expected-user', 'other-account');
+    const response = await supabaseGet(req);
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({ error: 'account-changed' });
+    expect(upstream).toHaveBeenCalledTimes(1);
+    req.headers.set('x-expected-user', TEST_USER.id);
+    expect((await requireUser(req)).ok).toBe(true);
+    req.headers.delete('authorization');
+    expect((await requireUser(req)).ok).toBe(false);
+  });
+
   it('lets a verified user through to the route', async () => {
     stubSupabaseAuth('valid');
     vi.stubEnv('OPENAI_API_KEY', '');

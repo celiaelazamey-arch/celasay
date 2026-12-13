@@ -125,8 +125,8 @@ function SettingsDialog({
                 <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" />
                 <span>
                   {lang === 'ar'
-                    ? 'اترك حقول المفتاح فارغة لاستخدام مفاتيح الخادم (Vercel env). المفتاح المخصص يُحفظ في متصفحك فقط (localStorage) ويُرسل للخادم لحظة التنفيذ. عنوان baseUrl مخصص يتطلب مفتاحك الخاص وHTTPS عاماً.'
-                    : 'Leave the key blank to use server env keys (Vercel). A custom key is stored in this browser (localStorage) and sent only at execution time. A custom baseUrl requires your own key and public HTTPS.'}
+                    ? 'اترك حقول المفتاح فارغة لاستخدام مفاتيح الخادم (Vercel env). المفتاح الشخصي يبقى في الذاكرة فقط حتى إعادة التحميل أو الخروج، ويُرسل للخادم وقت التنفيذ. عنوان baseUrl مخصص يتطلب مفتاحك الخاص وHTTPS عاماً.'
+                    : 'Leave the key blank to use server env keys (Vercel). A personal key stays in memory until reload or sign-out and is sent to the server at execution time. A custom baseUrl requires your own key and public HTTPS.'}
                 </span>
               </div>
 

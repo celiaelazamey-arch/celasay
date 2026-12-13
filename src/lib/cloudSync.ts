@@ -22,6 +22,8 @@ export interface CloudSyncInput {
   accessToken?: string | null;
   /** True when authenticated via HttpOnly session cookie without a JS bearer token. */
   signedIn?: boolean;
+  account?: string;
+  signal?: AbortSignal;
   /**
    * F9b — key for the claim this call may perform. Omit it for a new attempt
    * (a fresh random key is generated); pass the key of a previous attempt only
@@ -75,25 +77,29 @@ export async function syncSessionToCloud({
   accessToken,
   signedIn = false,
   claimKey,
-  generation = capturePurgeGeneration(),
+  account,
+  signal,
+  generation = capturePurgeGeneration(account),
   fetchImpl = fetch,
 }: CloudSyncInput): Promise<CloudSyncResult> {
   // Local rejection happens before headers, idempotency keys, or any fetch.
-  if (!isPurgeGenerationCurrent(generation)) return staleGenerationResult();
+  if (!isPurgeGenerationCurrent(generation, account)) return staleGenerationResult();
 
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
     'x-owner-token': ownerToken,
   };
+  if (account) headers['x-expected-user'] = account;
   if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
 
   const post = async (body: Record<string, unknown>) => {
     // Re-check before every request in the claim/retry sequence. A purge in a
     // different tab can make this document stale between two awaited calls.
-    if (!isPurgeGenerationCurrent(generation)) return null;
+    if (!isPurgeGenerationCurrent(generation, account)) return null;
     const res = await fetchImpl('/api/supabase', {
       method: 'POST',
       headers,
+      signal,
       body: JSON.stringify(body),
     });
     const data = (await res.json().catch(() => null)) as Record<string, unknown> | null;
