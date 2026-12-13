@@ -6,7 +6,7 @@
     "repo": "celiaelazamey-arch/celasay",
     "productionUrl": "https://celasay.pro",
     "healthPath": "/api/health",
-    "repoFiles": 635,
+    "repoFiles": 638,
     "driveFiles": 87,
     "drivePresent": 79,
     "drivePending": 8,
@@ -18,7 +18,7 @@
     "vercelScope": "الالتزام المنشور يُستنسخ في commitSha داخل /api/health"
   },
   "counts": {
-    "github": 635,
+    "github": 638,
     "drive": 87,
     "vercel": 1
   },
@@ -2618,6 +2618,12 @@
       ]
     },
     {
+      "path": "tests/backup_roundtrip.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "tests/benchmarkRegression.test.ts",
       "surfaces": [
         "github"
@@ -3560,6 +3566,12 @@
       ]
     },
     {
+      "path": "tests/test_backup_workspace.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "tests/test_deploy_gate.py",
       "surfaces": [
         "github"
@@ -3777,6 +3789,12 @@
     },
     {
       "path": "tools/b3RebaseCheck.sh",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/backup_workspace.py",
       "surfaces": [
         "github"
       ]
