@@ -1,3 +1,5 @@
+import { admitAgent } from '@/lib/agentAllowance';
+import { blockProjectTraffic } from '@/lib/tenantPolicy';
 import { NextRequest, NextResponse } from 'next/server';
 
 import { runAgentLoop, runExternalLLM, sanitizeFallbackReason } from '@/lib/agentEngine';
@@ -62,6 +64,8 @@ async function executeJob(job: OfflineJob): Promise<string> {
       }))
     : [];
 
+  const denied = await admitAgent(job.user_id, mode);
+  if (denied) throw new Error(denied.error);
   const optionsFor = { modelId: payload.modelId, signal: AbortSignal.timeout(45_000) };
   const result =
     mode === 'agent'
@@ -109,6 +113,9 @@ export async function POST(req: NextRequest) {
     scopeUserId = auth.user.id;
   }
 
+  if (blockProjectTraffic() || process.env.AGENT_EXECUTION_PAUSED === 'true') {
+    return applyCookies(NextResponse.json({ error: 'queue-paused' }, { status: 503 }));
+  }
   const env = resolveQueueEnv();
   if (!env) {
     return applyCookies(

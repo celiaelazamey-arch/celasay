@@ -1,3 +1,4 @@
+import { blockProjectTraffic } from '@/lib/tenantPolicy';
 import { NextRequest, NextResponse } from 'next/server';
 import { checkSupabaseAccessToken, type VerifiedAuthUser } from '@/lib/supabaseAuth';
 import { getPublicSupabaseConfig } from '@/lib/supabaseBrowserAuth';
@@ -30,6 +31,10 @@ function isRetryableAuthError(err: unknown): boolean {
 }
 
 export async function requireUser(req: NextRequest): Promise<RequireUserResult> {
+  if (blockProjectTraffic()) {
+    return { ok: false, response: NextResponse.json({ error: 'project-not-approved' },
+      { status: 503, headers: { 'Cache-Control': 'private, no-store' } }) };
+  }
   const result = await verifyIdentity(req);
   // A stale tab may now be sending another account's cookies. The expected
   // account can only reject a request, never establish its identity.

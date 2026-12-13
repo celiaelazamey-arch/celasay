@@ -94,6 +94,32 @@ describe('/api/health?deep=true (admin-gated deep probe)', () => {
     expect(data.error).toBe('forbidden');
   });
 
+  it.each([[200, 'ok'], [403, 'denied'], [503, 'error']] as const)(
+    'checks the approved database with a zero-row HEAD (%s) only for admins', async (status, state) => {
+      const ref = 'a'.repeat(20);
+      const origin = `https://${ref}.supabase.co`;
+      vi.stubEnv('CELASAY_APPROVED_PROJECT_REF', ref);
+      vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', origin);
+      vi.stubEnv('SUPABASE_URL', origin);
+      const key = `sb_secret_${crypto.randomUUID()}`;
+      vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', key);
+      const probe = vi.fn<(url: RequestInfo | URL, init?: RequestInit) => Response>(() =>
+        new Response(null, { status, headers: { 'content-range': '*/*' } }));
+      const fallback = fetch;
+      vi.stubGlobal('fetch', async (url: RequestInfo | URL, init?: RequestInit) =>
+        String(url).includes('/rest/v1/agent_sessions') ? probe(url, init) : fallback(url, init));
+      expect((await healthGet(deepRequest(TEST_ACCESS_TOKEN))).status).toBe(403);
+      expect(probe).not.toHaveBeenCalled();
+      vi.stubEnv('ADMIN_USER_IDS', TEST_USER.id);
+      const data = await (await healthGet(deepRequest(TEST_ACCESS_TOKEN))).json();
+      expect(data.tenant.workspaceRead).toBe(state);
+      expect(probe).toHaveBeenCalledExactlyOnceWith(`${origin}/rest/v1/agent_sessions?select=id,user_id&limit=0`,
+        expect.objectContaining({ method: 'HEAD', redirect: 'error', cache: 'no-store',
+          headers: { apikey: key, 'Content-Type': 'application/json' } }));
+      expect(JSON.stringify(data)).not.toContain(key);
+      expect(JSON.stringify(data)).not.toContain(origin);
+    });
+
   it('answers the admin with connectivity states only — no secrets', async () => {
     vi.stubEnv('ADMIN_USER_IDS', TEST_USER.id);
     stubConfiguredDriveEnv();
@@ -102,6 +128,7 @@ describe('/api/health?deep=true (admin-gated deep probe)', () => {
     const data = await res.json();
     expect(data.ok).toBe(true);
     expect(data.deep).toBe(true);
+    expect(data.tenant.workspaceRead).toBe('not-approved');
     expect(data.checks.supabase).toBe('ok');
     expect(data.checks.redis).toBe('disabled');
     expect(typeof data.latencyMs).toBe('number');

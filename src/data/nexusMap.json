@@ -6,10 +6,10 @@
     "repo": "celiaelazamey-arch/celasay",
     "productionUrl": "https://celasay.pro",
     "healthPath": "/api/health",
-    "repoFiles": 627,
-    "driveFiles": 86,
+    "repoFiles": 638,
+    "driveFiles": 87,
     "drivePresent": 79,
-    "drivePending": 7,
+    "drivePending": 8,
     "driveManifestAt": "2026-12-12"
   },
   "rule": {
@@ -18,8 +18,8 @@
     "vercelScope": "الالتزام المنشور يُستنسخ في commitSha داخل /api/health"
   },
   "counts": {
-    "github": 627,
-    "drive": 86,
+    "github": 638,
+    "drive": 87,
     "vercel": 1
   },
   "entries": [
@@ -876,6 +876,16 @@
       "driveState": "present"
     },
     {
+      "path": "docs/TENANT-ROLLOUT-AR.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "87 · TENANT-ROLLOUT-AR.md",
+      "driveFolder": "celasay",
+      "driveState": "pending"
+    },
+    {
       "path": "docs/TLS-PQ-PROBE-AR.md",
       "surfaces": [
         "github",
@@ -1139,6 +1149,12 @@
     },
     {
       "path": "e2e/account-isolation.spec.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "e2e/onboarding.spec.ts",
       "surfaces": [
         "github"
       ]
@@ -1679,6 +1695,12 @@
     },
     {
       "path": "src/lib/adaptiveRouter.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/agentAllowance.ts",
       "surfaces": [
         "github"
       ]
@@ -2272,6 +2294,12 @@
       ]
     },
     {
+      "path": "src/lib/tenantPolicy.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "src/lib/tokenEncryption.ts",
       "surfaces": [
         "github"
@@ -2446,6 +2474,12 @@
       ]
     },
     {
+      "path": "supabase/migrations/20261215000000_personal_workspace.sql",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "tests/adaptiveRouter.test.ts",
       "surfaces": [
         "github"
@@ -2579,6 +2613,12 @@
     },
     {
       "path": "tests/b3RebaseCheck.test.mjs",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/backup_roundtrip.py",
       "surfaces": [
         "github"
       ]
@@ -3190,6 +3230,12 @@
       ]
     },
     {
+      "path": "tests/productionIdentity.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "tests/productionPass.test.ts",
       "surfaces": [
         "github"
@@ -3472,6 +3518,12 @@
       ]
     },
     {
+      "path": "tests/tenantCore.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "tests/test_arabic_batch.py",
       "surfaces": [
         "github"
@@ -3509,6 +3561,12 @@
     },
     {
       "path": "tests/test_auto_ship.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/test_backup_workspace.py",
       "surfaces": [
         "github"
       ]
@@ -3736,6 +3794,12 @@
       ]
     },
     {
+      "path": "tools/backup_workspace.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "tools/benchmark.mjs",
       "surfaces": [
         "github"
@@ -3917,6 +3981,12 @@
     },
     {
       "path": "tools/precommit.mjs",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/productionIdentity.mjs",
       "surfaces": [
         "github"
       ]

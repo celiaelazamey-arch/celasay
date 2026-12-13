@@ -1,3 +1,6 @@
+import { allowanceReport } from '@/lib/agentAllowance';
+import { projectStatus, provisioningState } from '@/lib/tenantPolicy';
+import { probeWorkspaceRead } from '@/lib/postgrestProbe';
 import { createHash } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { getBuildIdentity } from '@/lib/buildIdentity';
@@ -127,10 +130,11 @@ export async function GET(req: NextRequest) {
         { status: 403 }
       );
     }
-    const [supabase, redis, report] = await Promise.all([
+    const [supabase, redis, report, workspaceRead] = await Promise.all([
       probeSupabase(),
       probeRedis(),
       getSubsystemReport(),
+      probeWorkspaceRead(),
     ]);
     const driveCfg = getGoogleDriveConfig();
     const notionCfg = getNotionConfig();
@@ -138,6 +142,10 @@ export async function GET(req: NextRequest) {
       {
         ok: true,
         deep: true,
+        tenant: {
+          project: projectStatus(), workspaceRead, rollout: provisioningState(),
+          provisioning: provisioningState() === 'pilot', resources: await allowanceReport(),
+        },
         latencyMs: Date.now() - started,
         checks: {
           supabase,

@@ -78,6 +78,12 @@ export async function GET(req: NextRequest) {
     });
 
     const existing = await getDriveConnectorRecord(auth.user.id);
+    const accountEmail = await fetchGoogleUserEmail(tokens.access_token);
+    // Never merge grants, folders or refresh tokens across different Google accounts.
+    if (existing && (!accountEmail || !existing.account_email ||
+        existing.account_email.toLowerCase() !== accountEmail.toLowerCase())) {
+      return redirectWithClearedCookie(req, '/?connector_error=google_drive_account_changed');
+    }
     let refreshToken = tokens.refresh_token || '';
     if (!refreshToken && existing?.encrypted_refresh_token) {
       refreshToken = decryptSecret(existing.encrypted_refresh_token);
@@ -86,7 +92,6 @@ export async function GET(req: NextRequest) {
       return redirectWithClearedCookie(req, '/?connector_error=missing_refresh_token');
     }
 
-    const accountEmail = await fetchGoogleUserEmail(tokens.access_token);
     const mergedScope = Array.from(
       new Set(`${existing?.scope || ''} ${tokens.scope || ''}`.trim().split(/\s+/).filter(Boolean))
     ).join(' ');

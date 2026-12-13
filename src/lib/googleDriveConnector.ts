@@ -259,11 +259,14 @@ export async function getDriveConnectorRecord(
   userId: string
 ): Promise<StoredConnectorRecord | null> {
   const cfg = getGoogleDriveConfig();
-  return getConnectorRecord(
+  const record = await getConnectorRecord(
     { supabaseUrl: cfg.supabaseUrl, serviceKey: cfg.serviceKey },
     userId,
     GOOGLE_DRIVE_PROVIDER
   );
+  if (record?.drive_folder_id && record.drive_folder_id === cfg.pinnedFolderId &&
+      userId !== process.env.CELASAY_OWNER_ID?.trim()) return { ...record, drive_folder_id: null };
+  return record;
 }
 
 export async function upsertDriveConnectorRecord(params: {
@@ -409,12 +412,17 @@ export interface DriveFileSummary {
 
 async function ensureWorkspaceFolderUnobserved(
   accessToken: string,
-  cachedFolderId?: string | null
+  cachedFolderId: string | null | undefined,
+  userId: string
 ): Promise<{ id: string; webViewLink: string }> {
   // A folder pinned by the owner wins over everything: the system must use the
   // folder they chose, not one it once created for itself.
   const pinned = getGoogleDriveConfig().pinnedFolderId;
-  if (pinned) {
+  // Never route a different account to the owner's configured or cached folder.
+  const owner = process.env.CELASAY_OWNER_ID?.trim();
+  const usePin = Boolean(owner && userId === owner);
+  if (!usePin && cachedFolderId === pinned) cachedFolderId = null;
+  if (pinned && usePin) {
     return {
       id: pinned,
       webViewLink: `https://drive.google.com/drive/folders/${encodeURIComponent(pinned)}`,
@@ -458,7 +466,7 @@ async function ensureWorkspaceFolderUnobserved(
       files?: { id: string; webViewLink?: string }[];
     };
     const found = data.files?.[0];
-    if (found?.id) {
+    if (found?.id && found.id !== pinned) {
       return {
         id: found.id,
         webViewLink:
@@ -495,10 +503,11 @@ async function ensureWorkspaceFolderUnobserved(
 
 export function ensureWorkspaceFolder(
   accessToken: string,
-  cachedFolderId?: string | null
+  cachedFolderId: string | null | undefined,
+  userId: string
 ): Promise<{ id: string; webViewLink: string }> {
   return observeConnectorOperation('google-drive', 'read', () =>
-    ensureWorkspaceFolderUnobserved(accessToken, cachedFolderId)
+    ensureWorkspaceFolderUnobserved(accessToken, cachedFolderId, userId)
   );
 }
 

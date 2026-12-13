@@ -297,3 +297,23 @@ describe('كل دالة محميّة من anon/authenticated', () => {
     expect(sql).toMatch(/raise exception 'function execute still granted to anon\/authenticated/);
   });
 });
+
+describe('first-login workspace', () => {
+  it('creates once, restores the same account and participates in preview and purge', async () => {
+    const user = '88888888-aaaa-4444-bbbb-999999999999';
+    await db.query('insert into auth.users(id) values ($1)', [user]);
+    const ensure = async () => (await db.query<{ result: { id: string; created: boolean } }>(
+      "select public.ensure_personal_workspace($1, 'ar') result", [user])).rows[0].result;
+    const first = await ensure();
+    expect(first.created).toBe(true);
+    expect(await ensure()).toEqual({ ...first, created: false });
+    const result = await db.query<{targets: string[]}>("select public.preview_user_data($1)->'targets' targets", [user]);
+    expect(result.rows[0].targets).toEqual([`session:${first.id}`]);
+    await db.query('select public.purge_user_data($1)', [user]);
+    expect(await countOwned('agent_sessions', user)).toBe(0);
+    const grants = await db.query(`select has_function_privilege('authenticated','public.ensure_personal_workspace(uuid,text)','execute') as client,
+      has_function_privilege('anon','public.ensure_personal_workspace(uuid,text)','execute') as guest,
+      has_function_privilege('service_role','public.ensure_personal_workspace(uuid,text)','execute') as service`);
+    expect(grants.rows[0]).toEqual({ client: false, guest: false, service: true });
+  });
+});

@@ -2,6 +2,8 @@ import { test, expect } from '@playwright/test';
 
 test('shared browser: A → B → A, cross-tab signout and legacy quarantine', async ({ page, context }) => {
   let id: string | null = 'account-a';
+  // Never send synthetic sessions or workspace contents to real API handlers.
+  await context.route('**/api/**', route => route.fulfill({ status: 403, json: {} }));
   await context.route('**/api/auth/session', route => route.fulfill({
     json: { ok: true, user: id ? { id, email: `${id}@example.invalid` } : null },
   }));

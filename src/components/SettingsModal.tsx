@@ -8,6 +8,7 @@ import PurgeDataSection from '@/components/PurgeDataSection';
 
 interface SettingsModalProps {
   open: boolean;
+  account?: string;
   lang: Language;
   settings: ApiSettings;
   onSave: (next: ApiSettings) => void;
@@ -23,6 +24,7 @@ export default function SettingsModal(props: SettingsModalProps) {
 }
 
 function SettingsDialog({
+  account,
   lang,
   settings,
   onSave,
@@ -254,6 +256,7 @@ function SettingsDialog({
           )}
         </form>
         <div className="px-6">
+          {account && <OwnerUsage account={account} lang={lang} />}
           <PurgeDataSection lang={lang} onVerifiedPurge={onVerifiedPurge} />
         </div>
         <div className="px-6 pb-5 pt-1 flex justify-end gap-2">
@@ -292,5 +295,49 @@ function SettingsDialog({
         </div>
       </div>
     </div>
+  );
+}
+
+
+interface TenantReport {
+  project: 'approved' | 'unapproved' | 'mismatch';
+  rollout: 'off' | 'blocked' | 'pilot' | 'invalid-list';
+  workspaceRead: 'ok' | 'not-approved' | 'unconfigured' | 'denied' | 'error';
+  resources: {
+    paused: boolean; enabled: boolean; unavailable?: boolean;
+    today?: number; thisMonth?: number; dayLimit: number; monthLimit: number; accountLimit: number;
+  };
+}
+
+// The server decides admin membership. Do not fetch other users' records.
+function OwnerUsage({ account, lang }: { account: string; lang: Language }) {
+  const [report, setReport] = useState<TenantReport>();
+  useEffect(() => {
+    const controller = new AbortController();
+    void fetch('/api/health?deep=true', {
+      cache: 'no-store', signal: controller.signal, headers: { 'x-expected-user': account },
+    }).then(r => r.ok ? r.json() : null).then(data => {
+      if (data?.deep && data.tenant?.resources && !controller.signal.aborted) setReport(data.tenant);
+    }).catch(() => {});
+    return () => controller.abort();
+  }, [account]);
+  if (!report) return null;
+  const ar = lang === 'ar';
+  const usage = report.resources;
+  const state = usage.paused ? (ar ? 'متوقف' : 'Paused') : !usage.enabled ? (ar ? 'الحدود غير مفعّلة' : 'Limits off') :
+    usage.unavailable || !usage.accountLimit || !usage.monthLimit || !usage.dayLimit ? (ar ? 'الحدود غير جاهزة' : 'Limits unavailable') : (ar ? 'مفعّل' : 'Active');
+  return (
+    <section className="mb-4 rounded-xl border border-zinc-500/30 p-4 text-xs leading-6">
+      <h3 className="font-bold">{ar ? 'لوحة المالك · وحدات الوكيل' : 'Owner · agent units'}</h3>
+      <p>{ar ? 'المشروع' : 'Project'}: {report.project} · {ar ? 'التجهيز التلقائي' : 'Provisioning'}: {ar ? ({ off: 'متوقف', blocked: 'محظور', pilot: 'حسابات محددة', 'invalid-list': 'قائمة غير صالحة' })[report.rollout] : report.rollout}</p>
+      <p>{ar ? 'قراءة جدول الجلسات' : 'Session table read'}: {ar ? ({ ok: 'نجحت', 'not-approved': 'لم يُعتمد المشروع', unconfigured: 'غير مهيأة', denied: 'رُفضت', error: 'تعذّر التحقق' })[report.workspaceRead] : report.workspaceRead}</p>
+      <p>{ar ? 'حالة التنفيذ' : 'Execution'}: {state}</p>
+      {usage.enabled && <dl className="grid grid-cols-2 gap-x-3 tabular-nums">
+        <dt>{ar ? 'المنصة اليوم' : 'Today'}</dt><dd dir="ltr">{usage.today ?? '—'} / {usage.dayLimit}</dd>
+        <dt>{ar ? 'المنصة هذا الشهر' : 'This month'}</dt><dd dir="ltr">{usage.thisMonth ?? '—'} / {usage.monthLimit}</dd>
+        <dt>{ar ? 'حد الحساب اليومي' : 'Daily per account'}</dt><dd>{usage.accountLimit}</dd>
+      </dl>}
+      <p className="text-zinc-500">{ar ? 'وحدات طلبات بتوقيت UTC وليست فاتورة مالية.' : 'UTC request units, not a monetary bill.'}</p>
+    </section>
   );
 }

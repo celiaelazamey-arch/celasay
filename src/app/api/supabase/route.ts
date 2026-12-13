@@ -1,3 +1,4 @@
+import { canProvision } from '@/lib/tenantPolicy';
 import { checkTransfer } from '@/lib/quranCharter';
 import { NextRequest, NextResponse } from 'next/server';
 import { requireUser } from '@/lib/requireAuth';
@@ -70,7 +71,7 @@ function notConfiguredResponse(projectRef: string) {
       liveReachable: false,
       ok: false,
       error: 'supabase-not-configured',
-      hint: 'Set SUPABASE_SERVICE_ROLE_KEY in the server environment (Vercel → Project → Settings → Environment Variables), then apply all SQL files in supabase/migrations in order.',
+      hint: 'Set SUPABASE_SERVICE_ROLE_KEY in the server environment (Vercel → Project → Settings → Environment Variables), then verify the approved project and its migration history before applying reviewed changes.',
       projectRef,
       tables: SUPABASE_TABLES,
       sessions: [],
@@ -240,6 +241,7 @@ export async function GET(req: NextRequest) {
         projectRef: cfg.projectRef,
         url: cfg.url,
         tables: SUPABASE_TABLES,
+        provisioning: Array.isArray(sessions) && canProvision(userId),
         sessions: Array.isArray(sessions) ? sessions : [],
       })
     );
@@ -273,6 +275,24 @@ export async function POST(req: NextRequest) {
     body = (await req.json()) as Record<string, unknown>;
   } catch {
     return NextResponse.json({ ok: false, error: 'invalid-json' }, { status: 400 });
+  }
+
+  if (body?.action === 'provision') {
+    const headers = { 'Cache-Control': 'private, no-store' };
+    if (!canProvision(userId)) return applyCookies(NextResponse.json({ error: 'provisioning-disabled' }, { status: 503, headers }));
+    try {
+      const response = await fetch(`${cfg.url}/rest/v1/rpc/ensure_personal_workspace`, {
+        method: 'POST', headers: buildHeaders(cfg.serviceKey), cache: 'no-store', redirect: 'error',
+        signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+        body: JSON.stringify({ p_user_id: userId, p_language: body.lang === 'en' ? 'en' : 'ar' }),
+      });
+      if (!response.ok) throw new Error('rpc-unavailable');
+      const result = await response.json();
+      if (typeof result?.id !== 'string' || !result.id || typeof result.created !== 'boolean') throw new Error('rpc-invalid');
+      return applyCookies(NextResponse.json({ ok: true, id: result.id, created: result.created }, { headers }));
+    } catch {
+      return applyCookies(NextResponse.json({ error: 'workspace-unavailable' }, { status: 503, headers }));
+    }
   }
 
   const session = body?.session;

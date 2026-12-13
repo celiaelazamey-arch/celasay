@@ -209,6 +209,7 @@ function AccountWorkspace({ status, applyAuthUser }: {
   // Per-session running state: one busy session no longer blocks the others.
   const [runningSessionIds, setRunningSessionIds] = useState<string[]>([]);
   const [cloudSyncedIds, setCloudSyncedIds] = useState<Set<string>>(new Set());
+  const [setup, setSetup] = useState<'idle' | 'preparing' | 'drive' | 'failed'>('idle');
   const [cloudRestoreNotice, setCloudRestoreNotice] = useState<string | null>(null);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [mobileView, setMobileView] = useState<'chat' | 'studio'>('chat');
@@ -481,6 +482,7 @@ function AccountWorkspace({ status, applyAuthUser }: {
         if (!listRes.ok || !isPurgeGenerationCurrent(generation, authUserId)) return;
         const listData = (await listRes.json()) as {
           liveReachable?: boolean;
+          provisioning?: boolean;
           sessions?: { id: string; updated_at?: string }[];
         };
         if (
@@ -488,6 +490,33 @@ function AccountWorkspace({ status, applyAuthUser }: {
           !isPurgeGenerationCurrent(generation, authUserId) ||
           !Array.isArray(listData.sessions)
         ) return;
+
+        if (listData.provisioning === true && listData.sessions.length === 0) {
+          setSetup('preparing');
+          const draft = sessionsRef.current.length === 1 ? sessionsRef.current[0] : null;
+          const ready = await fetch('/api/supabase', {
+            ...options, method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'x-expected-user': authUserId },
+            body: JSON.stringify({ action: 'provision', lang }),
+          }).then(r => r.ok ? r.json() : null).catch(() => null);
+          if (cancelled || !isPurgeGenerationCurrent(generation, authUserId)) return;
+          if (!ready?.ok || typeof ready.id !== 'string') { setSetup('failed'); return; }
+          setSetup('idle');
+          // A delayed first-login result must never overwrite work typed meanwhile.
+          if (ready.created && draft && draft.messages.length === 0 && draft.createdAt === draft.updatedAt &&
+              sessionsRef.current.length === 1 && sessionsRef.current[0] === draft) {
+            setSessions(prev => prev.map(item => item === draft ? { ...item, id: ready.id } : item));
+            setActiveSessionId(id => id === draft.id ? ready.id : id);
+          } else {
+            listData.sessions.push({ id: ready.id });
+          }
+          if (ready.created) {
+            const drive = await fetch('/api/connectors/google-drive/status', options)
+              .then(r => r.ok ? r.json() : null).catch(() => null);
+            if (cancelled || !isPurgeGenerationCurrent(generation, authUserId)) return;
+            if (drive?.configured === true && drive.connected === false) setSetup('drive');
+          }
+        }
 
         setCloudSyncedIds((prev) => {
           const next = new Set(prev);
@@ -831,6 +860,12 @@ function AccountWorkspace({ status, applyAuthUser }: {
         const errData = await res.json().catch(() => null);
         if (errData?.error === 'charter-review' || errData?.error === 'charter-block') {
           throw new Error(errData.message);
+        }
+        if (errData?.error === 'agent-allowance-exhausted') {
+          throw new Error(lang === 'ar' ? 'انتهت حصة الاستخدام لهذه الفترة.' : 'Usage limit reached for this period.');
+        }
+        if (errData?.error === 'agent-paused' || errData?.error === 'agent-allowance-unavailable') {
+          throw new Error(lang === 'ar' ? 'تنفيذ الوكيل متوقف مؤقتًا.' : 'Agent execution is temporarily paused.');
         }
         const retryAfter = errData?.retryAfterSec;
         throw new Error(
@@ -1399,6 +1434,20 @@ function AccountWorkspace({ status, applyAuthUser }: {
         />
       ) : (
         <div className="flex-1 flex flex-col min-w-0 overflow-hidden relative">
+          {setup !== 'idle' && (
+            <section aria-live="polite" className="mx-3 mt-3 rounded-xl border border-zinc-300 bg-white p-4 text-sm dark:border-white/15 dark:bg-zinc-900">
+              {setup === 'preparing' && (lang === 'ar' ? 'جارٍ تجهيز مساحة عملك…' : 'Preparing your workspace…')}
+              {setup === 'failed' && (lang === 'ar' ? 'لم يكتمل التجهيز السحابي. يمكنك العمل محليًا وإعادة التحميل للمحاولة.' : 'Cloud setup failed. Continue locally or reload to retry.')}
+              {setup === 'drive' && (
+                <>
+                  <h2 className="font-semibold">{lang === 'ar' ? 'مساحتك جاهزة. هل تريد ربط Google Drive؟' : 'Your workspace is ready. Connect Google Drive?'}</h2>
+                  <p className="mt-1 text-xs leading-5">{lang === 'ar' ? 'اختياري. ستوافق في Google على مشاركة عنوان بريدك وإدارة الملفات التي تنشئها أو تفتحها بهذا التطبيق فقط. يمكنك الفصل من الموصلات.' : 'Optional. Approve your email address and access to files you create or open with this app in Google. Disconnect anytime in Connectors.'}</p>
+                  <a href="/api/connectors/google-drive/connect" className="mt-3 inline-block rounded-lg bg-red-600 px-4 py-2 font-medium text-white">{lang === 'ar' ? 'المتابعة إلى Google' : 'Continue to Google'}</a>
+                </>
+              )}
+              {setup !== 'preparing' && <button type="button" onClick={() => setSetup('idle')} className="ms-3 px-2 py-2 underline">{lang === 'ar' ? 'المتابعة دون ربط' : 'Continue without connecting'}</button>}
+            </section>
+          )}
           {privateFiles && (
             <div role="status" className="bg-amber-100 text-amber-950 px-4 py-2 text-sm">
               {lang === 'ar' ? 'توقّفت المزامنة السحابية. ' : 'Cloud sync paused. '}
@@ -1615,6 +1664,7 @@ function AccountWorkspace({ status, applyAuthUser }: {
       />
 
       <SettingsModal
+        account={authUserId}
         open={settingsModalOpen}
         lang={lang}
         settings={apiSettings}

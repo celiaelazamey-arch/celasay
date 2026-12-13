@@ -82,7 +82,7 @@ class GateContractTests(unittest.TestCase):
         # Re-wording the promise is allowed: same behaviour, new sentence.
         self.assertTrue(
             self._mutate(
-                "مساحة عمل خاصة: المحادثة والملفات والمعاينة تُحفظ في حسابك وحده.",
+                "سجّل الدخول لفتح محادثاتك ومشاريعك الخاصة.",
                 "مساحتك وحدك: كل محادثة وملف يبقيان في حسابك.",
             )
         )

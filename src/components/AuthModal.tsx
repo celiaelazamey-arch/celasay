@@ -169,7 +169,7 @@ export default function AuthModal({
     <div
       className={`fixed inset-0 z-50 flex items-center justify-center p-4 ${
         isPage
-          ? 'celasay-auth-surface text-zinc-100'
+          ? 'celasay-auth-surface pt-14 pb-3 text-zinc-100'
           : 'bg-black/70'
       }`}
     >
@@ -198,7 +198,7 @@ export default function AuthModal({
         tabIndex={-1}
         className={
           isPage
-            ? 'w-full max-w-[420px] max-h-[90dvh] overflow-y-auto rounded-lg focus:outline-none'
+            ? 'w-full max-w-[420px] max-h-[calc(100dvh-4.5rem)] overflow-y-auto rounded-lg focus:outline-none'
             : 'w-full max-w-md max-h-[90dvh] overflow-y-auto rounded-lg border border-zinc-200 dark:border-brand-silver-800 bg-white dark:bg-[#111114] shadow-2xl focus:outline-none'
         }
       >
@@ -218,10 +218,10 @@ export default function AuthModal({
           </div>
         )}
 
-        <div className={isPage ? 'px-6 py-7 sm:px-7 space-y-4' : 'p-5 space-y-4'}>
+        <div className={isPage ? 'px-5 py-4 space-y-2.5 sm:px-7 sm:py-6 sm:space-y-4' : 'p-5 space-y-4'}>
           {isPage && (
-            <div className="flex flex-col items-center text-center gap-3 pt-1">
-              <div className="brand-plate w-[15rem] p-1 sm:w-[16.5rem]">
+            <div className="flex flex-col items-center text-center gap-1 sm:gap-2">
+              <div className="brand-plate w-[min(31vw,18dvh)] p-1 sm:w-40">
                 <div className="brand-plate-inner aspect-[3/2]">
                   <Image
                     src="/celasay-logo.webp"
@@ -239,10 +239,10 @@ export default function AuthModal({
             </div>
           )}
           {isPage && (
-            <p className="text-xs leading-6 text-zinc-400 text-center">
+            <p className="text-xs leading-5 text-zinc-400 text-center">
               {lang === 'ar'
-                ? 'مساحة عمل خاصة: المحادثة والملفات والمعاينة تُحفظ في حسابك وحده.'
-                : 'A private workspace: chat, files and previews stay in your account.'}
+                ? 'سجّل الدخول لفتح محادثاتك ومشاريعك الخاصة.'
+                : 'Sign in to open your private chats and projects.'}
             </p>
           )}
           {!configured && (

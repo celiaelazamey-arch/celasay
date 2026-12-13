@@ -80,7 +80,7 @@ export async function GET(req: NextRequest) {
       if (resolved) {
         const folder = await ensureWorkspaceFolder(
           resolved.accessToken,
-          resolved.record.drive_folder_id
+          resolved.record.drive_folder_id, auth.user.id
         );
         if (folder.id !== resolved.record.drive_folder_id) {
           await updateDriveFolderCache(auth.user.id, folder.id);
@@ -268,7 +268,7 @@ export async function POST(req: NextRequest) {
 
       const folder = await ensureWorkspaceFolder(
         resolved.accessToken,
-        resolved.record.drive_folder_id
+        resolved.record.drive_folder_id, auth.user.id
       );
       if (folder.id !== resolved.record.drive_folder_id) {
         await updateDriveFolderCache(auth.user.id, folder.id);
@@ -349,7 +349,7 @@ export async function POST(req: NextRequest) {
 
     const folder = await ensureWorkspaceFolder(
       resolved.accessToken,
-      resolved.record.drive_folder_id
+      resolved.record.drive_folder_id, auth.user.id
     );
     if (folder.id !== resolved.record.drive_folder_id) {
       await updateDriveFolderCache(auth.user.id, folder.id);
