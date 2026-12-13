@@ -1,0 +1,249 @@
+{
+  "meta": {
+    "source": "https://codingmirror.com/article/top-programmer-in-the-world",
+    "sourceTitle": "أعظم المبرمجين في العالم",
+    "sourcePublished": "2021-08-17",
+    "capturedAt": "2026-12-13",
+    "captureEvidence": "docs/evidence/codingmirror-legends-capture-2026-12-13.md",
+    "generatedBy": "python3 tools/legends_mirror.py --from-md docs/evidence/codingmirror-legends-capture-2026-12-13.md",
+    "updateCommand": "python3 tools/legends_mirror.py --update",
+    "checkCommand": "python3 tools/legends_mirror.py --check",
+    "scope": "ادعاءات المقال كما نُشرت + تطبيقات هندسية اجتهادية مربوطة بملفات هذه الشجرة — لا سير موثقة ولا حقائق مُتحققة",
+    "correctionsNote": "ملاحظات التحرير على ادعاءات المقال (نسبة C، وأول OOP، وصياغات متأخرة) في docs/LEGENDS-MIRROR-AR.md — لا تُدمج في الادعاءات صامتة."
+  },
+  "legends": [
+    {
+      "id": "dennis-ritchie",
+      "rank": 1,
+      "nameAr": "دينس ريتشي",
+      "nameEn": "Dennis Ritchie",
+      "publishedClaims": [
+        "«أب لغة البرمجة C» الذي أنشأ أيضًا نظام تشغيل UNIX مع زميله كين طومسون.",
+        "حصل على جائزة تورينغ 1983 من ACM، ووسام Hamming 1990 من IEEE، وNational Medal of Technology عام 1999 من الرئيس كلينتون.",
+        "عمل رئيسًا لشركة Lucent للتكنولوجيا حتى تقاعده عام 2007، وتوفي في أكتوبر 2011.",
+        "«90% من التطبيقات في العالم مكتوبة بلغة C» — نسبة كما نشرها المقال بلا مصدر."
+      ],
+      "sourceUrl": "https://codingmirror.com/article/top-programmer-in-the-world",
+      "lesson": {
+        "principle": "الأساس البسيط العميق يبقى",
+        "application": "أثر C وUNIX في أدوات المستودع: كل أدوات الجودة بايثون على المكتبة القياسية وحدها، بلا اعتماديات تتعفن.",
+        "anchor": {
+          "path": "tools/manus_pdf_inventory.py",
+          "marker": "المكتبة القياسية فقط"
+        }
+      }
+    },
+    {
+      "id": "linus-torvalds",
+      "rank": 2,
+      "nameAr": "لينوس تورفالدز",
+      "nameEn": "Linus Torvalds",
+      "publishedClaims": [
+        "مهندس برمجيات أمريكي فنلندي، مؤسس ومنسق نظام التشغيل Linux الذي أنشأه في غرفة سكنه بجامعة هلسنكي.",
+        "مؤسس نظام التحكم Git المستخدم الآن في جميع أنحاء العالم.",
+        "حصل على لقب «واحد من أفضل 100 مبتكر تحت سن 35» من MIT Technology Review TR100."
+      ],
+      "sourceUrl": "https://codingmirror.com/article/top-programmer-in-the-world",
+      "lesson": {
+        "principle": "التعاون المنضبط لا يحتمل الفوضى",
+        "application": "أثر Linux وGit في قانون الشحن: لا تحويل فروع ولا دفع لغير الفرع الحالي، والبوابات لا تُتجاوز.",
+        "anchor": {
+          "path": "AGENTS.md",
+          "marker": "must never switch branches"
+        }
+      }
+    },
+    {
+      "id": "bjarne-stroustrup",
+      "rank": 3,
+      "nameAr": "بيارن ستروستروب",
+      "nameEn": "Bjarne Stroustrup",
+      "publishedClaims": [
+        "عالم كمبيوتر دنماركي، اخترع وطور لغة البرمجة ++C في Bell Lab.",
+        "«وهي أول لغة تعمل بنظام Object Oriented programming» — كما نشرها المقال (ملاحظة التوثيق: لغة Simula سبقتها)."
+      ],
+      "sourceUrl": "https://codingmirror.com/article/top-programmer-in-the-world",
+      "lesson": {
+        "principle": "العقود الصارمة تمنع الفوضى",
+        "application": "أثر تضمين الأنواع في C++: strict في TypeScript لكل شيفرة الواجهة، والعقد يُكتب لا يُفترض.",
+        "anchor": {
+          "path": "tsconfig.json",
+          "marker": "\"strict\": true"
+        }
+      }
+    },
+    {
+      "id": "james-gosling",
+      "rank": 4,
+      "nameAr": "جيمس جوسلنج",
+      "nameEn": "James Gosling",
+      "publishedClaims": [
+        "عالم كمبيوتر كندي، اشتهر بلقب «أب لغة برمجة جافا (JAVA)».",
+        "قدم مساهمات كبيرة في أنظمة أخرى مثل NeWS و Gosling Emacs.",
+        "انتُخب عضوًا مشاركًا أجنبيًا في الأكاديمية الوطنية للهندسة بالولايات المتحدة."
+      ],
+      "sourceUrl": "https://codingmirror.com/article/top-programmer-in-the-world",
+      "lesson": {
+        "principle": "العقود المعلنة تحمي التكامل",
+        "application": "أثر عقود المنصات في Java: كل قدرة في README تحمل ملف دليل وأمرًا قابلًا للتشغيل — عقد لا شعار.",
+        "anchor": {
+          "path": "tools/capabilityTable.mjs",
+          "marker": "The capability contract"
+        }
+      }
+    },
+    {
+      "id": "tim-berners-lee",
+      "rank": 5,
+      "nameAr": "تيم بيرنرز لي",
+      "nameEn": "Tim Berners-Lee",
+      "publishedClaims": [
+        "عالم كمبيوتر بريطاني، مخترع شبكة الإنترنت.",
+        "تمكن من تحقيق أول اتصال بين مستخدم وخادم (client-server) باستخدام بروتوكول HTTP."
+      ],
+      "sourceUrl": "https://codingmirror.com/article/top-programmer-in-the-world",
+      "lesson": {
+        "principle": "الشبكة تُصنع بإحالات موثوقة",
+        "application": "أثر الويب في جسور المصادر: الفهارس والروابط والإحالات لا نسخ المحتوى — وكل رابط يعود لأصله.",
+        "anchor": {
+          "path": "docs/QURAN-SOURCES-AR.md",
+          "marker": "فهارس وإحالات"
+        }
+      }
+    },
+    {
+      "id": "donald-knuth",
+      "rank": 6,
+      "nameAr": "دونالد كنوث",
+      "nameEn": "Donald Knuth",
+      "publishedClaims": [
+        "درس الرياضيات وحصل على الدكتوراه من معهد كاليفورنيا للتكنولوجيا.",
+        "يُعرف بأنه «أبو تحليل الخوارزميات» لمساهمته في التحليل والتعقيد الحسابي للخوارزميات."
+      ],
+      "sourceUrl": "https://codingmirror.com/article/top-programmer-in-the-world",
+      "lesson": {
+        "principle": "قِس قبل أن تدّعي",
+        "application": "أثر تحليل الخوارزميات: عتبات التغطية سقف تحسين (ratchet) بلا هامش — الرقم المقيس وحده يتحرك.",
+        "anchor": {
+          "path": "vitest.config.mts",
+          "marker": "سقف التحسين (ratchet)"
+        }
+      }
+    },
+    {
+      "id": "ken-thompson",
+      "rank": 7,
+      "nameAr": "كينيث طومسون",
+      "nameEn": "Kenneth Thompson",
+      "publishedClaims": [
+        "اسم الشهرة «كين»، وهو الاسم الذي أطلقه عليه مجتمع الهاكرز.",
+        "كان أحد العاملين في جوجل وساهم في تطوير لغة Go.",
+        "ساهم بشكل كبير في تطوير نظام UNIX وأنشأ لغة B التي تعتمد على لغة C."
+      ],
+      "sourceUrl": "https://codingmirror.com/article/top-programmer-in-the-world",
+      "lesson": {
+        "principle": "أدوات صغيرة تُركَّب بترتيب صريح",
+        "application": "أثر أنابيب Unix: مولّدات الألواح قبل مستهلكيها في سلسلة التحقق، والترتيب جزء من الصحة.",
+        "anchor": {
+          "path": "tools/precommit.mjs",
+          "marker": "Producers run before consumers"
+        }
+      }
+    },
+    {
+      "id": "brian-kernighan",
+      "rank": 8,
+      "nameAr": "برايان كيرنيغان",
+      "nameEn": "Brian Wilson Kernighan",
+      "publishedClaims": [
+        "تخرج من جامعة تورنتو وأتم تعليمه في جامعة برينستون.",
+        "شارك في اختراع وتطوير نظام تشغيل Unix إضافة إلى لغات AWK و AMPL."
+      ],
+      "sourceUrl": "https://codingmirror.com/article/top-programmer-in-the-world",
+      "lesson": {
+        "principle": "الوضوح قبل الذكاء",
+        "application": "أثر أسلوب K&R في التوثيق: اختصار بلا حشو، وكل جملة تحمل معلومة.",
+        "anchor": {
+          "path": "docs/DOC-STYLE.md",
+          "marker": "كل جملة تحمل معلومة"
+        }
+      }
+    },
+    {
+      "id": "guido-van-rossum",
+      "rank": 9,
+      "nameAr": "خيدو فان روسوم",
+      "nameEn": "Guido van Rossum",
+      "publishedClaims": [
+        "مبرمج كمبيوتر هولندي معروف باختراع لغة البرمجة Python.",
+        "تخرج من جامعة أمستردام وعمل في معاهد بحثية مثل NIST و CNRI.",
+        "انضم إلى شركة Dropbox في يناير 2013."
+      ],
+      "sourceUrl": "https://codingmirror.com/article/top-programmer-in-the-world",
+      "lesson": {
+        "principle": "لغة واحدة واضحة لكل أدوات الجودة",
+        "application": "أثر Python في مستودع كله: بوابات التحقق والأدوات والسحر البرمجي كلها بايثون قياسي يُقرأ ويُعاد تشغيله.",
+        "anchor": {
+          "path": "tools/surahquran_engine.py",
+          "marker": "«سحر بايثون»"
+        }
+      }
+    },
+    {
+      "id": "ada-lovelace",
+      "rank": 10,
+      "nameAr": "أيدا لوفلايس",
+      "nameEn": "Ada Lovelace",
+      "publishedClaims": [
+        "أول من قامت بالبرمجة في التاريخ، ولغة البرمجة Ada سميت باسمها.",
+        "ابنة الشاعر اللورد بيرون، متخصصة بالرياضيات، وعملت على المحرك التحليلي «Analytical Engine» لتشارلز باباج."
+      ],
+      "sourceUrl": "https://codingmirror.com/article/top-programmer-in-the-world",
+      "lesson": {
+        "principle": "الخوارزمية قبل الآلة",
+        "application": "أثر أول خوارزمية مكتوبة: «آية اليوم» حتمية بالكامل — نفس المدخلات نفس المخرجات، وتُختبَر بقيم ذهبية.",
+        "anchor": {
+          "path": "src/lib/surahquran.ts",
+          "marker": "حتمية كاملة"
+        }
+      }
+    },
+    {
+      "id": "niklaus-wirth",
+      "rank": 11,
+      "nameAr": "نيكلاوس ويرث",
+      "nameEn": "Niklaus Wirth",
+      "publishedClaims": [
+        "أحد رواد علم البرمجة، وله الفضل في وجود لغات مثل باسكال و Euler و Algol."
+      ],
+      "sourceUrl": "https://codingmirror.com/article/top-programmer-in-the-world",
+      "lesson": {
+        "principle": "الخوارزميات وهياكل البيانات تسبق الشيفرة",
+        "application": "أثر «خوارزميات + هياكل بيانات = برامج»: السجل المرجعي مبني هيكليًا بثوابت، والخوارزميات تمشي عليه لا عليهما معًا.",
+        "anchor": {
+          "path": "src/data/surahquran.json",
+          "marker": "\"totalAyahs\": 6236"
+        }
+      }
+    },
+    {
+      "id": "bill-gates",
+      "rank": 12,
+      "nameAr": "بيل غيتس",
+      "nameEn": "Bill Gates",
+      "publishedClaims": [
+        "مؤسس شركة مايكروسوفت و«مخترع نظام تشغيل الويندوز» — كما صاغها المقال.",
+        "«لا يمكن أن تكتمل لائحة بأعظم المبرمجين أو أكثرهم تأثيرًا دون ذكره»."
+      ],
+      "sourceUrl": "https://codingmirror.com/article/top-programmer-in-the-world",
+      "lesson": {
+        "principle": "المنتج يحتاج تجربة صادقة",
+        "application": "أثر صناعة البرمجيات كمنتج: صفحة الأدلة تعرض الرقم بملفه والغياب معلنًا — لا رقم بلا ملف.",
+        "anchor": {
+          "path": "src/app/system/page.tsx",
+          "marker": "لا رقم بلا ملف"
+        }
+      }
+    }
+  ]
+}
