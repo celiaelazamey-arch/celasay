@@ -148,6 +148,6 @@ describe('POST sync-project — full project backup to Drive', () => {
     const response = await drivePost(post({ action, files, sessionId: 'sess-1' }));
     expect(response.status).toBe(403);
     expect(await response.json()).toMatchObject({error: 'charter-private-file'});
-    expect(calls.some(url => url.includes('googleapis.com'))).toBe(false);
+    expect(calls.some(url => /(^|\.)googleapis\.com$/.test(new URL(url).hostname))).toBe(false);
   });
 });
