@@ -10,8 +10,23 @@ export function projectStatus(): 'unapproved' | 'mismatch' | 'approved' {
   return /^[a-z0-9]{20}$/.test(pin) && auth === expected && service === expected ? 'approved' : 'mismatch';
 }
 
-export function canProvision() {
-  return process.env.CELASAY_PROVISIONING === 'true' && projectStatus() === 'approved';
+const UUID = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/;
+
+// No implicit global rollout: a missing, truncated or malformed list enables nobody.
+function provisioningCohort(): string[] {
+  const ids = (process.env.CELASAY_PROVISIONING_USER_IDS ?? '').split(',')
+    .map(id => id.trim().toLowerCase());
+  return ids.length <= 100 && ids.every(id => UUID.test(id)) ? ids : [];
+}
+
+export function provisioningState() {
+  if (process.env.CELASAY_PROVISIONING !== 'true') return 'off';
+  if (projectStatus() !== 'approved') return 'blocked';
+  return provisioningCohort().length ? 'pilot' : 'invalid-list';
+}
+
+export function canProvision(verifiedUserId: string) {
+  return provisioningState() === 'pilot' && provisioningCohort().includes(verifiedUserId.toLowerCase());
 }
 
 export function blockProjectTraffic() {

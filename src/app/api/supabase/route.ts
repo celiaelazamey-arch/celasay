@@ -71,7 +71,7 @@ function notConfiguredResponse(projectRef: string) {
       liveReachable: false,
       ok: false,
       error: 'supabase-not-configured',
-      hint: 'Set SUPABASE_SERVICE_ROLE_KEY in the server environment (Vercel → Project → Settings → Environment Variables), then apply all SQL files in supabase/migrations in order.',
+      hint: 'Set SUPABASE_SERVICE_ROLE_KEY in the server environment (Vercel → Project → Settings → Environment Variables), then verify the approved project and its migration history before applying reviewed changes.',
       projectRef,
       tables: SUPABASE_TABLES,
       sessions: [],
@@ -241,7 +241,7 @@ export async function GET(req: NextRequest) {
         projectRef: cfg.projectRef,
         url: cfg.url,
         tables: SUPABASE_TABLES,
-        provisioning: Array.isArray(sessions) && canProvision(),
+        provisioning: Array.isArray(sessions) && canProvision(userId),
         sessions: Array.isArray(sessions) ? sessions : [],
       })
     );
@@ -279,7 +279,7 @@ export async function POST(req: NextRequest) {
 
   if (body?.action === 'provision') {
     const headers = { 'Cache-Control': 'private, no-store' };
-    if (!canProvision()) return applyCookies(NextResponse.json({ error: 'provisioning-disabled' }, { status: 503, headers }));
+    if (!canProvision(userId)) return applyCookies(NextResponse.json({ error: 'provisioning-disabled' }, { status: 503, headers }));
     try {
       const response = await fetch(`${cfg.url}/rest/v1/rpc/ensure_personal_workspace`, {
         method: 'POST', headers: buildHeaders(cfg.serviceKey), cache: 'no-store', redirect: 'error',

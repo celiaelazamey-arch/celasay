@@ -57,6 +57,7 @@
 | `SUPABASE_SERVICE_ROLE_KEY` | **للمزامنة والحذف والمتصدّرين** | Vercel Production + Preview | المزامنة السحابية، `/api/supabase/purge`، `/api/leaderboard` تُعطَّل وتُعلن `supabaseSyncConfigured=false` | `src/app/api/health/route.ts` · `src/lib/cloudSync.ts` |
 | `SUPABASE_URL` | بديل للخادم | Vercel Production | يُستخدم كبديل عند غياب `NEXT_PUBLIC_SUPABASE_URL` في مسار الخدمة فقط | `src/lib/supabaseServiceEnv.ts` |
 | `CELASAY_APPROVED_PROJECT_REF` | اعتماد بعد التحقق | خادم | لا تجهيز تلقائيا دون تطابق هوية المشروع | `src/lib/tenantPolicy.ts` |
+| `CELASAY_PROVISIONING_USER_IDS` | مطلوب للتجربة | خادم فقط | قائمة UUID مفصولة بفواصل، حتى 100 حساب، بلا نجمة | `src/lib/tenantPolicy.ts` |
 | `CELASAY_PROVISIONING` | اختياري | خادم | true بعد تطبيق الترحيل والمطابقة فقط | `src/lib/tenantPolicy.ts` |
 | `CELASAY_OWNER_ID` | لتثبيت مجلد المالك | خادم | UUID المالك وحده يستخدم المجلد المثبّت | `src/lib/googleDriveConnector.ts` |
 | `AGENT_EXECUTION_PAUSED` | اختياري | خادم | true لإيقاف قبول تنفيذ الوكيل | `src/lib/agentAllowance.ts` |

@@ -2,7 +2,7 @@
 // cluster; no external URL, credentials, or production database is accepted.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -72,21 +72,77 @@ try {
   started = true;
   const admin = await connect();
   await admin.query(`create role anon; create role authenticated; create role service_role bypassrls;
-    create schema auth; create table auth.users (id uuid primary key);`);
-  for (const file of ['20261203000000_init_schema.sql', '20261203000001_add_user_id_auth.sql', '20261204000000_atomic_session_sync.sql', '20261205000000_message_ordering.sql', '20261206000000_user_connectors.sql', '20261207000000_claim_idempotency.sql', '20261215000000_personal_workspace.sql']) {
-    await admin.query(readFileSync(join(root, 'supabase/migrations', file), 'utf8'));
+    create schema auth; create table auth.users (id uuid primary key);
+    insert into auth.users values ('${userA}'), ('${userB}');
+    grant usage on schema public to anon, authenticated, service_role;
+    alter default privileges in schema public grant all on tables to service_role, anon, authenticated;
+    alter default privileges in schema public grant all on sequences to service_role, anon, authenticated;
+    alter default privileges in schema public grant execute on functions to service_role, anon, authenticated;`);
+
+  // Rehearse an upgrade from the original three-table database, not just a
+  // clean install. Even the first pass runs only in this disposable cluster.
+  const dir = join(root, 'supabase/migrations');
+  const migrations = readdirSync(dir).filter(name => name.endsWith('.sql')).sort();
+  const apply = async files => {
+    for (const file of files) await admin.query(readFileSync(join(dir, file), 'utf8'));
+  };
+  await apply(migrations.slice(0, 3));
+  const accounts = async () => (await admin.query('select id from auth.users order by id')).rows;
+  const before = await accounts();
+  const vector = (await admin.query("select name from pg_available_extensions where name='vector'")).rowCount === 1;
+  if (process.env.REQUIRE_PGVECTOR === '1') assert.ok(vector, 'pgvector required but unavailable');
+  const tables = ['agent_messages', 'agent_sessions', 'workspace_files', 'user_connectors',
+    'offline_agent_queue', 'session_op_idempotency', 'semantic_probe_samples'];
+  const functions = ['sync_owned_session', 'ensure_personal_workspace', 'preview_user_data',
+    'execute_previewed_purge', 'purge_user_data', 'purge_owner_data', 'purge_expired_data',
+    'claim_offline_jobs', 'requeue_stale_offline_jobs', 'semantic_probe_rows_today', 'purge_semantic_probe_samples'];
+  if (vector) {
+    tables.push('response_cache');
+    functions.push('match_response_cache');
   }
-  // Match the privileges normally provided to the Supabase service role.
-  await admin.query(`grant usage on schema public to anon, authenticated, service_role;
-    grant all on all tables in schema public to service_role;
-    grant usage, select on all sequences in schema public to service_role;
-    insert into auth.users values ('${userA}'), ('${userB}');`);
+  for (const finish of ['rollback', 'commit']) {
+    await admin.query('begin');
+    await apply(migrations.slice(3));
+    const protectedTables = await admin.query(`select relname from pg_class
+      where relnamespace='public'::regnamespace and relname=any($1) and relrowsecurity
+        and not has_table_privilege('anon',oid,'SELECT,INSERT,UPDATE,DELETE')
+        and not has_table_privilege('authenticated',oid,'SELECT,INSERT,UPDATE,DELETE')`, [tables]);
+    assert.equal(protectedTables.rowCount, tables.length);
+    const rpc = await admin.query(`select proname, not prosecdef
+      and has_function_privilege('service_role',oid,'EXECUTE')
+      and not has_function_privilege('anon',oid,'EXECUTE')
+      and not has_function_privilege('authenticated',oid,'EXECUTE') as safe
+      from pg_proc where pronamespace='public'::regnamespace and proname=any($1)`, [functions]);
+    assert.deepEqual(rpc.rows.map(r => r.proname).sort(), [...functions].sort());
+    assert.ok(rpc.rows.every(r => r.safe));
+    await admin.query(finish);
+    assert.deepEqual(await accounts(), before);
+    if (finish === 'rollback') {
+      const baseline = await admin.query(`select relname from pg_class
+        where relnamespace='public'::regnamespace and relname=any($1)`, [tables]);
+      assert.deepEqual(baseline.rows.map(r => r.relname).sort(), tables.slice(0, 3));
+      assert.equal((await admin.query(`select 1 from pg_proc where pronamespace='public'::regnamespace
+        and proname=any($1)`, [functions])).rowCount, 0);
+    }
+  }
+  console.log(`PASS upgrade rollback + commit: ${tables.length} tables, ${functions.length} RPCs; vector=${vector}`);
   const [a, b] = await Promise.all([connect(), connect()]);
   await Promise.all([a.query('set role service_role'), b.query('set role service_role')]);
   assert.notEqual(a.processID, b.processID);
   assert.equal((await a.query('show transaction_isolation')).rows[0].transaction_isolation, 'read committed');
   assert.equal((await b.query('show transaction_isolation')).rows[0].transaction_isolation, 'read committed');
   console.log(`PostgreSQL ${((await admin.query('show server_version')).rows[0]).server_version}: distinct backend connections confirmed`);
+
+  if (vector) {
+    const embedding = JSON.stringify(Array(128).fill(0.1));
+    await a.query(`insert into public.response_cache
+      (user_id, prompt_hash, embedding, prompt_text, response_text, model)
+      values ($1, repeat('a',64), $2, 'synthetic', 'sample', 'local')`, [userA, embedding]);
+    const match = 'select id from public.match_response_cache($1,$2)';
+    assert.equal((await a.query(match, [userA, embedding])).rowCount, 1);
+    assert.equal((await b.query(match, [userB, embedding])).rowCount, 0);
+    console.log('PASS vector: identical embedding returned only to the owning account');
+  }
 
   // Two devices sign in before either has finished onboarding.
   const provision = async client => (await client.query(
@@ -160,7 +216,7 @@ try {
   for (const role of ['anon', 'authenticated']) {
     const roleClient = await connect();
     await roleClient.query(`set role ${role}`);
-    for (const table of ['agent_sessions', 'agent_messages', 'workspace_files']) {
+    for (const table of tables) {
       await assert.rejects(roleClient.query(`select * from public.${table}`), /permission denied/);
       for (const privilege of ['SELECT', 'INSERT', 'UPDATE', 'DELETE']) {
         const privilegeResult = await admin.query('select has_table_privilege($1, $2, $3) as allowed', [role, `public.${table}`, privilege]);

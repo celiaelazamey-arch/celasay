@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
-import { POST } from '@/app/api/supabase/route';
+import { GET, POST } from '@/app/api/supabase/route';
 import { POST as agent } from '@/app/api/agent/route';
 import { DEFAULT_SUPABASE_PROJECT_REF, DEFAULT_SUPABASE_URL } from '@/lib/supabaseConfig';
 import { admitAgent, allowanceReport } from '@/lib/agentAllowance';
@@ -13,6 +13,7 @@ afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); vi.resetAllMocks();
 function prepare() {
   vi.stubEnv('CELASAY_APPROVED_PROJECT_REF', DEFAULT_SUPABASE_PROJECT_REF);
   vi.stubEnv('CELASAY_PROVISIONING', 'true');
+  vi.stubEnv('CELASAY_PROVISIONING_USER_IDS', TEST_USER.id);
   vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', DEFAULT_SUPABASE_URL);
   vi.stubEnv('SUPABASE_URL', DEFAULT_SUPABASE_URL);
   vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', crypto.randomUUID());
@@ -38,8 +39,36 @@ describe('tenant rollout', () => {
     expect((await POST(request())).status).toBe(503);
     expect(fetchMock).not.toHaveBeenCalled();
     vi.stubEnv('CELASAY_APPROVED_PROJECT_REF', '');
-    expect(canProvision()).toBe(false);
+    expect(canProvision(TEST_USER.id)).toBe(false);
     expect((await POST(request())).status).toBe(503);
+  });
+  it('fails closed for missing, malformed, wildcard or oversized pilot lists', () => {
+    prepare();
+    for (const value of [undefined, '', '*', `${TEST_USER.id},`, `${TEST_USER.id},bad`, Array(101).fill(TEST_USER.id).join(',')]) {
+      vi.stubEnv('CELASAY_PROVISIONING_USER_IDS', value);
+      expect(canProvision(TEST_USER.id)).toBe(false);
+    }
+    vi.stubEnv('CELASAY_PROVISIONING_USER_IDS', ` ${crypto.randomUUID()}, ${TEST_USER.id} `);
+    expect(canProvision(TEST_USER.id)).toBe(true);
+    vi.stubEnv('CELASAY_PROVISIONING', 'false');
+    expect(canProvision(TEST_USER.id)).toBe(false);
+  });
+  it('keeps normal reads available but denies direct provisioning outside the pilot', async () => {
+    prepare();
+    const pilot = crypto.randomUUID();
+    vi.stubEnv('CELASAY_PROVISIONING_USER_IDS', pilot);
+    const upstream = vi.fn().mockResolvedValueOnce(Response.json(TEST_USER))
+      .mockResolvedValueOnce(Response.json([])).mockResolvedValueOnce(Response.json(TEST_USER));
+    vi.stubGlobal('fetch', upstream);
+    const url = 'https://example.invalid/api/supabase';
+    const headers = { Authorization: `Bearer ${TEST_ACCESS_TOKEN}` };
+    const list = await GET(new NextRequest(url, { headers }));
+    expect(await list.json()).toMatchObject({ ok: true, provisioning: false });
+    const denied = await POST(new NextRequest(url, { method: 'POST', headers,
+      body: JSON.stringify({ action: 'provision', userId: pilot }) }));
+    expect(denied.status).toBe(503);
+    expect(await denied.text()).not.toContain(pilot);
+    expect(upstream).toHaveBeenCalledTimes(3);
   });
   it('uses only the verified identity and returns no service metadata', async () => {
     prepare();

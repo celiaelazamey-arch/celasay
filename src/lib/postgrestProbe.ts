@@ -1,5 +1,6 @@
 import { buildHeaders } from '@/app/api/supabase/route';
-import type { SupabaseServiceEnv } from '@/lib/supabaseServiceEnv';
+import { resolveServiceEnv, type SupabaseServiceEnv } from '@/lib/supabaseServiceEnv';
+import { projectStatus } from '@/lib/tenantPolicy';
 
 /**
  * مجسّات PostgREST للقراءة فقط — الطبقة الدنيا لمراقبة الأنظمة الفرعية.
@@ -17,6 +18,26 @@ import type { SupabaseServiceEnv } from '@/lib/supabaseServiceEnv';
 
 /** سقف زمني قصير: المراقبة لا تُبطئ فحص الصحة. */
 export const PROBE_TIMEOUT_MS = 1_500;
+
+/** Admin diagnostic only. Check the gateway's explicit origin, not its default.
+ * HEAD with limit zero tests read access, not RPC availability or write access. */
+export async function probeWorkspaceRead() {
+  if (projectStatus() !== 'approved') return 'not-approved';
+  const env = resolveServiceEnv();
+  if (!env || !process.env.NEXT_PUBLIC_SUPABASE_URL || env.serviceKey.startsWith('sb_publishable_')) {
+    return 'unconfigured';
+  }
+  try {
+    const res = await fetch(`${env.url}/rest/v1/agent_sessions?select=id,user_id&limit=0`, {
+      method: 'HEAD', headers: buildHeaders(env.serviceKey), cache: 'no-store',
+      redirect: 'error', signal: AbortSignal.timeout(PROBE_TIMEOUT_MS),
+    });
+    if (res.status === 401 || res.status === 403) return 'denied';
+    return res.ok && res.headers.has('content-range') ? 'ok' : 'error';
+  } catch {
+    return 'error';
+  }
+}
 
 /** حالة جدول في القاعدة الحيّة. */
 export type TableState = 'active' | 'pending-migration' | 'unconfigured' | 'error';
