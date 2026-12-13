@@ -24,10 +24,10 @@
 
 | الإشارة | القيمة | الأمر / الدليل |
 |---|---|---|
-| اختبارات ناجحة | **2662 / 2662** في 175 ملفًا (+39 `node:test` +341 `unittest` (واحد منها skip)) | `npm test` |
+| اختبارات ناجحة | **2770 / 2770** في 182 ملفًا (+39 `node:test` +341 `unittest` (واحد منها skip)) | `npm test` |
 | ترحيلات Postgres في الشجرة ومختبرة على PGlite | **18** — اللقطة التاريخية تخص مشروعًا مختلفًا عن مصادقة الإنتاج. ترحيل مساحة العمل الشخصية لم يُنشر | `tests/purgePreviewSql.test.ts` · `tools/evidence/real-verification-2026-12-06.json` |
 | إعادة محاولة عبر الـ route الحقيقي بلا كتابة مكررة | مثبَتة (النقل محاكى) | `tests/claimRetryThroughRoute.test.ts` |
-| مسارات API محمية بالمصادقة | **33 / 33** (+6 مسارات مصادقة مستثناة صراحةً) | `tools/readinessScore.mjs` |
+| مسارات API محمية بالمصادقة | **34 / 34** (+7 مسارات مصادقة مستثناة صراحةً) | `tools/readinessScore.mjs` |
 | أسطح حالة الموصّلات الحية | **6**: العقد الموحّد لـGitHub/Drive/Notion/Linear/Dropbox + حالة Google Workspace ونطاقاته | `src/app/api/connectors/*/status/route.ts` · `src/app/api/connectors/google-workspace/route.ts` |
 | بوابات CI | **7 / 7** على Node 24 و26 + CodeQL + e2e | `.github/workflows/ci.yml` |
 | ثغرات الاعتماديات (high/critical) | **0** | `npm audit --audit-level=high` |

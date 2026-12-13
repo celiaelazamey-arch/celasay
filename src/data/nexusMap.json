@@ -6,10 +6,10 @@
     "repo": "celiaelazamey-arch/celasay",
     "productionUrl": "https://celasay.pro",
     "healthPath": "/api/health",
-    "repoFiles": 669,
-    "driveFiles": 91,
+    "repoFiles": 683,
+    "driveFiles": 92,
     "drivePresent": 79,
-    "drivePending": 12,
+    "drivePending": 13,
     "driveManifestAt": "2026-12-12"
   },
   "rule": {
@@ -18,8 +18,8 @@
     "vercelScope": "الالتزام المنشور يُستنسخ في commitSha داخل /api/health"
   },
   "counts": {
-    "github": 669,
-    "drive": 91,
+    "github": 683,
+    "drive": 92,
     "vercel": 1
   },
   "entries": [
@@ -616,6 +616,16 @@
       "driveState": "pending"
     },
     {
+      "path": "docs/MFA-OPERATIONS-AR.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "86 · MFA-OPERATIONS-AR.md",
+      "driveFolder": "celasay",
+      "driveState": "pending"
+    },
+    {
       "path": "docs/MOTION-STUDIO-AR.md",
       "surfaces": [
         "github",
@@ -771,7 +781,7 @@
         "github",
         "drive"
       ],
-      "driveName": "86 · QURAN-CHARTER-AR.md",
+      "driveName": "87 · QURAN-CHARTER-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -781,7 +791,7 @@
         "github",
         "drive"
       ],
-      "driveName": "87 · QURAN-SOURCES-AR.md",
+      "driveName": "88 · QURAN-SOURCES-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -791,7 +801,7 @@
         "github",
         "drive"
       ],
-      "driveName": "88 · QURAN-UNIT-EVALUATION-AR.md",
+      "driveName": "89 · QURAN-UNIT-EVALUATION-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -901,7 +911,7 @@
         "github",
         "drive"
       ],
-      "driveName": "89 · TENANT-ROLLOUT-AR.md",
+      "driveName": "90 · TENANT-ROLLOUT-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -941,7 +951,7 @@
         "github",
         "drive"
       ],
-      "driveName": "90 · VERIFICATION-REPORT-2026-12-12-AR.md",
+      "driveName": "91 · VERIFICATION-REPORT-2026-12-12-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -951,7 +961,7 @@
         "github",
         "drive"
       ],
-      "driveName": "91 · VERIFICATION-REPORT-2026-12-12-B-AR.md",
+      "driveName": "92 · VERIFICATION-REPORT-2026-12-12-B-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -1308,6 +1318,12 @@
       ]
     },
     {
+      "path": "src/app/api/auth/mfa/route.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "src/app/api/auth/oauth/route.ts",
       "surfaces": [
         "github"
@@ -1645,6 +1661,18 @@
     },
     {
       "path": "src/components/LoopGuardBadges.tsx",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/components/MfaChallengeForm.tsx",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/components/MfaSecuritySection.tsx",
       "surfaces": [
         "github"
       ]
@@ -2131,6 +2159,18 @@
     },
     {
       "path": "src/lib/manusDoc.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/mfaFlag.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/mfaPolicy.ts",
       "surfaces": [
         "github"
       ]
@@ -3192,6 +3232,42 @@
       ]
     },
     {
+      "path": "tests/mfaChallengeForm.test.tsx",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/mfaFlag.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/mfaHardening.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/mfaPolicy.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/mfaRoute.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/mfaSecuritySection.test.tsx",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "tests/migrationOwnership.test.ts",
       "surfaces": [
         "github"
@@ -3463,6 +3539,12 @@
     },
     {
       "path": "tests/readinessScore.test.mjs",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/realRedisFlag.test.ts",
       "surfaces": [
         "github"
       ]
@@ -4351,6 +4433,12 @@
     },
     {
       "path": "tools/tls_pq_probe.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/upstashStub.mjs",
       "surfaces": [
         "github"
       ]
