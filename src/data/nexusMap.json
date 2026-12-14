@@ -6,7 +6,7 @@
     "repo": "celiaelazamey-arch/celasay",
     "productionUrl": "https://celasay.pro",
     "healthPath": "/api/health",
-    "repoFiles": 787,
+    "repoFiles": 788,
     "driveFiles": 99,
     "drivePresent": 79,
     "drivePending": 20,
@@ -18,7 +18,7 @@
     "vercelScope": "الالتزام المنشور يُستنسخ في commitSha داخل /api/health"
   },
   "counts": {
-    "github": 787,
+    "github": 788,
     "drive": 99,
     "vercel": 1
   },
@@ -1177,6 +1177,12 @@
     },
     {
       "path": "docs/evidence/legend-laws-capture-2026-12-13.md",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "docs/evidence/manus-2-live-capture-2026-12-13.md",
       "surfaces": [
         "github"
       ]

@@ -36,6 +36,10 @@ import {
   COMPONENT_ROWS,
   ENVIRONMENT_NOTES,
   GROUP_LABELS,
+  LIVE_UPDATE_2026,
+  LIVE_UPDATE_CAPTURED_AT,
+  LIVE_UPDATE_EVIDENCE,
+  LIVE_UPDATE_SCOPE,
   PAGE_KINDS,
   REPORT,
   SCOPE_LIMITS,
@@ -691,11 +695,64 @@ export default function ManusTourPage() {
           </div>
         </section>
 
+        <section aria-labelledby="live-title" id="live-update" className="mb-16">
+          <h2 id="live-title" className="sr-only">
+            تحديث حي — مانوس 2.0 من صفحاته الرسمية
+          </h2>
+          <SectionHead
+            index="10"
+            kicker="مصدر حي ثانٍ"
+            title="تحديث حي — مانوس 2.0 من صفحاته الرسمية"
+            intro="طبقة ثانية مؤرخة من صفحتين رسميتين حيّتين (إعلان 2.0 وصفحة الأسعار)، فوق جولة المستند التي لم تُلمَس وحارسها قائم. كل صف يذكر مصدره بنفسه؛ والحدود معلنة أسفل القسم."
+          />
+          <ul className="space-y-2">
+            {LIVE_UPDATE_2026.map((row) => (
+              <li
+                key={row.id}
+                className="rounded-xl border border-arena-border bg-arena-surface px-4 py-3"
+              >
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-sm font-bold text-white">{row.areaAr}</span>
+                  <Tag tone="derived">مشتق — صفحة رسمية</Tag>
+                </div>
+                <p className="mt-1.5 text-sm leading-relaxed text-slate-300">{row.claimAr}</p>
+                <p className="mt-1.5 font-mono text-[11px] text-slate-500" dir="ltr">
+                  <a
+                    href={row.sourceUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="underline decoration-dotted hover:text-slate-300"
+                  >
+                    {row.sourceUrl}
+                  </a>
+                </p>
+              </li>
+            ))}
+          </ul>
+          <div className="mt-4 rounded-xl border border-amber-800/50 bg-amber-950/20 p-4">
+            <p className="flex items-center gap-2 text-xs font-medium text-amber-300">
+              <TriangleAlert size={14} aria-hidden /> حدود طبقة التحديث الحي
+            </p>
+            <ul className="mt-2 space-y-1">
+              {LIVE_UPDATE_SCOPE.map((note) => (
+                <li key={note} className="text-xs leading-relaxed text-slate-400">
+                  · {note}
+                </li>
+              ))}
+            </ul>
+            <p className="mt-2 text-xs text-slate-500">
+              وثيقة اللقطة:{' '}
+              <code className="font-mono text-[11px]">{LIVE_UPDATE_EVIDENCE}</code> (جُلبت{' '}
+              {LIVE_UPDATE_CAPTURED_AT})
+            </p>
+          </div>
+        </section>
+
         <section aria-labelledby="tools-title" className="mb-10">
           <h2 id="tools-title" className="sr-only">
             اقتباس، نسخ، وإعادة محاولة
           </h2>
-          <SectionHead index="10" kicker="الخلاف في السياق" title="اقتباس، نسخ، وإعادة محاولة" />
+          <SectionHead index="11" kicker="الخلاف في السياق" title="اقتباس، نسخ، وإعادة محاولة" />
           <ul className="space-y-2">
             {riskRows.map((row) => (
               <li key={row.id} className="flex flex-wrap items-center gap-2 rounded-xl border border-arena-border bg-arena-surface px-4 py-2.5 text-sm">
