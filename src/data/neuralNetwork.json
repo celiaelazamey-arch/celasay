@@ -1,0 +1,258 @@
+{
+  "meta": {
+    "source": "https://www.youtube.com/watch?v=kDPCrNFg3g4",
+    "sourceTitle": "الحلقة الثالثة - الشبكة العصبية | سلسلة عقل في ضيافة الغندور",
+    "channel": "WideBot AI وايدبوت للذكاء الاصطناعي (@WideBot)",
+    "uploadedAt": "2026-09-20",
+    "duration": "21:36",
+    "capturedAt": "2026-12-13",
+    "captureEvidence": "docs/evidence/gandour-neural-network-capture-2026-12-13.md",
+    "generatedBy": "python3 tools/neural_network_engine.py --from-md docs/evidence/gandour-neural-network-capture-2026-12-13.md",
+    "checkCommand": "python3 tools/neural_network_engine.py --check",
+    "updateNote": "لا تحديث آلي: الشبكة إلى يوتيوب محجوبة في بيئة البناء؛ التحديث يدوي بلقطة جديدة تُراجَع قبل تحديث البصمة",
+    "transcriptCoverage": "النص المفرّغ المُستَرجَع في اللقطة يمتد من مقدمة حادثة 2018 حتى حديث الذكاء الفائق وينقطع في منتصفه؛ الفصول 08:46 فصاعدًا موسومة «وصف الفيديو» لأن عناوينها وفواصلها من فصول الوصف الرسمي",
+    "prerequisite": "المسار التمهيدي: /learn/ai-history (العصبونة والبيرسيبترون والانتشار الخلفي في tools/ai_history_labs/)",
+    "scope": "داخل الشبكة العصبية كما تقدمه الحلقة الثالثة (حادثة الرؤية والتعريف والأنواع والعمل والتعلم والقرار والأخطاء والبيانات) بتلخيص وقائع لا اقتباس نص مفرّغ + مختبرات قياسية تثبت كل فصل بتشغيلها — لا ادعاء فهم آلي ولا إعادة بناء لأي نظام إنتاج"
+  },
+  "chapters": [
+    {
+      "id": "intro-seeing-2018",
+      "rank": 1,
+      "timestampLabel": "00:00",
+      "timestampSeconds": 0,
+      "titleAr": "عندما لا يفهم الذكاء ما يراه — حادثة 2018",
+      "titleEn": "Introduction: when AI does not understand what it sees (00:00)",
+      "sourceLevel": "transcript",
+      "sourceLevelAr": "نص مفرّغ في اللقطة",
+      "videoSays": "يفتح الغندور بقصة حادثة 18 مارس 2018: امرأة تعبر الشارع ليلًا بعجلة تدفعها أمام سيارة أوبر تجريبية ذاتية القيادة وبها مراقبة أمان. النظام رصد شيئًا عابرًا لكنه لم «يفهم» ما هو: أهو مشاة أم دراجة أم دراجة تشد إنسانًا؟ لأن فئاته المعرفة كانت مشاة ومكان عبور مشاة، والمرأة تعبر خارج الممر. أخطأ التصنيف وتكرر التردد والمراقبة لم تلحق فوقع القدر المحتوم، وأوقفت أوبر اختباراتها — ومن هنا سؤال الحلقة: ماذا يحدث في الداخل؟",
+      "secret": "الكشف (يوجد شيء) ليس التصنيف (ما هذا الشيء)؛ والقرار يُبنى على احتمالات فئات مدربة — خارجها يصير العالم غريبًا على النموذج مهما تقدمت حساساته.",
+      "limit": "سرد الحلقة للواقعة تبسيط وجداني مقصود لمعاينة الدرس؛ تفاصيل التحقيقات الرسمية والمسؤوليات القانونية خارج نطاق الحلقة هنا ولا يدّعيها المسار.",
+      "lab": {
+        "id": "lab02",
+        "labelAr": "الرؤية تصنيفًا والقرار احتمالًا (00:00 · 14:18)",
+        "path": "tools/neural_network_labs/lab02_seeing_classifier.py",
+        "marker": "NEURAL_LAB02_SEEING_CLASSIFIER",
+        "command": "python3 tools/neural_network_labs/lab02_seeing_classifier.py",
+        "proves": "احتمالات فئات + عتبة امتناع + انقلاب القرار عند الحدود ومصفوفة التباس مقاسة"
+      }
+    },
+    {
+      "id": "what-is-ai",
+      "rank": 2,
+      "timestampLabel": "02:50",
+      "timestampSeconds": 170,
+      "titleAr": "ما هو الذكاء الاصطناعي؟ مصطنع لا مصنوع",
+      "titleEn": "What is AI? Artificial, not manufactured (02:50)",
+      "sourceLevel": "transcript",
+      "sourceLevelAr": "نص مفرّغ في اللقطة",
+      "videoSays": "يعرّف الغندور الذكاء الاصطناعي بأنه محاولة الآلة أن «تتصنع» الذكاء: تبدو فاهمة ذكية وتبين لك ذلك فعلًا في السلوك، لكنها ليست فاهمة بالمعنى البشري. ويلعب على الفرق اللغوي بين «اصطناعي» (مُصطنع، مفتعل) و«صناعي» (مصنوع): الآلة تحاول أن تشتغلك — وحين تنجح في التظاهر تكون النتيجة مفيدة حقًا. يقسم قدرة الأنظمة ثلاث مسارات مجازية قبل التفصيل.",
+      "secret": "المظهر السلوكي للفهم منفصل هندسيًا عن آليته؛ اسأل دومًا عن الآلية (بيانات/أوزان/قرار) لا عن الانطباع.",
+      "limit": "التعريف مدخل تبسيطي للجمهور العام كما يقدّمه الغندور نفسه؛ التعريفات الأكاديمية متعددة ولم تُحسم بصيغة واحدة.",
+      "lab": {
+        "id": "lab01",
+        "labelAr": "النطاق: ضيق وعام وفائق (02:50 · 03:43)",
+        "path": "tools/neural_network_labs/lab01_scope_types.py",
+        "marker": "NEURAL_LAB01_SCOPE_TYPES",
+        "command": "python3 tools/neural_network_labs/lab01_scope_types.py",
+        "proves": "الضيق يرفض خارج مجاله صراحةً والعام يجيب عبر المجالات والفائق فرضية معلنة"
+      }
+    },
+    {
+      "id": "ai-types",
+      "rank": 3,
+      "timestampLabel": "03:43",
+      "timestampSeconds": 223,
+      "titleAr": "الأنواع الثلاثة — ضيق وعام وفائق",
+      "titleEn": "Narrow, General, and Super AI (03:43)",
+      "sourceLevel": "transcript",
+      "sourceLevelAr": "نص مفرّغ في اللقطة",
+      "videoSays": "الضيق (Narrow): مصمم لمهمة واحدة فيتقنها ويعجز عن غيرها — مثاله Google Translate عبقري ترجمة لا يلعب شطرنج ولا يبرمج، وكذلك Google Maps وخصم الشطرنج وألعاب الحاسوب. العام (General): تصور نظري لنموذج كالإنسان يعبر المهام ويفكر معك ويقرر بحسب سؤالك — عيبه أنه قد يخطئ، فأحيانًا النموذج الضيق المتخصص أضمن. ويتساءل أين يقع ChatGPT بينهما: يجيب في كل موضوع ويترجم ويكتب ويساعد في الكود، لكنه متدرب على بيانات عامة صعب عليه الخروج عما تدرب عليه، فيتركه موضع نقاش. الفائق (Super): عقل أقوى من البشري بمراحل قد يفهم كل شيء ويدرك ذاته — توقع علمي نظري. (النص المُستَرجَع ينقطع هنا في منتصف حديث الفائق.)",
+      "secret": "النطاق (scope) قرار تصميمي لا خاصية سحرية — واختيار النموذج الضيق الصحيح غالبًا أصدق هندسيًا من ادعاء عمومية لا تُقاس.",
+      "limit": "تصنيف النماذج الحديثة (كنماذج لغوية كبيرة) بين الضيق والعام محل نقاش علمي مفتوح، والحلقة نفسها تعلن تحيرها فيه؛ «الفائق الواعي بذاته» فرضية لا واقع مقاس.",
+      "lab": {
+        "id": "lab01",
+        "labelAr": "النطاق: ضيق وعام وفائق (02:50 · 03:43)",
+        "path": "tools/neural_network_labs/lab01_scope_types.py",
+        "marker": "NEURAL_LAB01_SCOPE_TYPES",
+        "command": "python3 tools/neural_network_labs/lab01_scope_types.py",
+        "proves": "الضيق يرفض خارج مجاله صراحةً والعام يجيب عبر المجالات والفائق فرضية معلنة"
+      }
+    },
+    {
+      "id": "how-networks-work",
+      "rank": 4,
+      "timestampLabel": "08:46",
+      "timestampSeconds": 526,
+      "titleAr": "كيف تعمل الشبكات العصبية الاصطناعية؟",
+      "titleEn": "How artificial neural networks work (08:46)",
+      "sourceLevel": "description",
+      "sourceLevelAr": "وصف الفيديو",
+      "videoSays": "عنوان الفصل في الوصف الرسمي: كيف تعمل الشبكات. الخلفية الهندسية القياسية التي يستعرضها هذا المقطع في السرد التبسيطي: مدخل يمر بطبقات من وحدات بأوزان وانحيازات ودوال تنشيط، فتتحول الإشارة طبقة بعد طبقة إلى تمثيل ثم إلى مخرجات احتمالية للفئات. متطلب المسار القبلي: مختبرا الجزء الأول 01 (العصبونة) و05 (الانتشار الخلفي).",
+      "secret": "البنية (layers) هي التي تصنع التمثيلات الوسيطة؛ الأوزان نفسها صامتة حتى تمر عبر الطبقات.",
+      "limit": "شرح الحلقة تبسيطي للجمهور؛ تفاصيل البنى الحديثة (convolution/attention) موضوع فصول قادمة لا هذا الفصل التمهيدي.",
+      "lab": {
+        "id": "lab03",
+        "labelAr": "التمرير الأمامي طبقة طبقة (08:46)",
+        "path": "tools/neural_network_labs/lab03_forward_pass.py",
+        "marker": "NEURAL_LAB03_FORWARD_PASS",
+        "command": "python3 tools/neural_network_labs/lab03_forward_pass.py",
+        "proves": "كشوف خفية وقرار يتبدل بتبدل سمة واحدة عبر الطبقات المعلنة الأوزان"
+      }
+    },
+    {
+      "id": "how-networks-learn",
+      "rank": 5,
+      "timestampLabel": "12:46",
+      "timestampSeconds": 766,
+      "titleAr": "كيف تتعلم الشبكات العصبية؟",
+      "titleEn": "How neural networks learn (12:46)",
+      "sourceLevel": "description",
+      "sourceLevelAr": "وصف الفيديو",
+      "videoSays": "عنوان الفصل الرسمي: كيف تتعلم الشبكات. الخلفية القياسية: مقارنة التوقع بالهدف (خسارة)، ثم تعديل كل وزن بحسب حصته من الخطأ بالتدرجات، دورة بعد دورة (epochs) على دفعات البيانات، حتى تصغر الخسارة على بيانات لم تُر من قبل. التكملة العملية في مختبر الجزء الأول 05.",
+      "secret": "التعلم مقلوب حسابي للقرار: القرار أمامًا (forward) والتصحيح خلفًا (backward) — آليتان متعاكستان لشبكة واحدة.",
+      "limit": "«كيف تتعلم» في هذا المسار مبادئ مصغرة قابلة للتشغيل؛ جدولة التعلم والتحسينات الحديثة (Adam ونحوها) خارج نطاق فصل تبسيطي.",
+      "lab": {
+        "id": "lab04",
+        "labelAr": "أنواع التعلم الثلاثة (12:46 · 17:24)",
+        "path": "tools/neural_network_labs/lab04_learning_types.py",
+        "marker": "NEURAL_LAB04_LEARNING_TYPES",
+        "command": "python3 tools/neural_network_labs/lab04_learning_types.py",
+        "proves": "خاضع يبلغ الدقة الكاملة، وغير خاضع يكتشف التجميعات، ومعزز يستقر على أفضل ذراع"
+      }
+    },
+    {
+      "id": "network-decision",
+      "rank": 6,
+      "timestampLabel": "14:18",
+      "timestampSeconds": 858,
+      "titleAr": "كيف تتخذ الشبكة قرارها؟",
+      "titleEn": "How the network makes its decision (14:18)",
+      "sourceLevel": "description",
+      "sourceLevelAr": "وصف الفيديو",
+      "videoSays": "عنوان الفصل الرسمي: كيف تتخذ الشبكة قرارها. الخلفية القياسية: المخرجات احتمالات فوق الفئات (softmax) والقرار أعلى احتمال (argmax) — ومنه تنشأ أخطاء التصنيف عند الحدود: تغيير بسيط في المدخلات يقلب القرار، والمدخل الغريب عن التدريب قد يوزع احتمالاته عشوائيًا بلا «لا أعرف».",
+      "secret": "القرار عتبة مقنعة: argmax يخفي توزيع الاحتمالات كله خلف اسم واحد؛ قراءة التوزيع ودرجة الثقة جزء من القرار لا زخرفة.",
+      "limit": "لا يدّعي المسار إعادة بناء منطق سيارة أوبر الفعلي؛ مختبر التصنيف مجرد تعليمي بفئات حادثة الحلقة الافتتاحية نفسها.",
+      "lab": {
+        "id": "lab02",
+        "labelAr": "الرؤية تصنيفًا والقرار احتمالًا (00:00 · 14:18)",
+        "path": "tools/neural_network_labs/lab02_seeing_classifier.py",
+        "marker": "NEURAL_LAB02_SEEING_CLASSIFIER",
+        "command": "python3 tools/neural_network_labs/lab02_seeing_classifier.py",
+        "proves": "احتمالات فئات + عتبة امتناع + انقلاب القرار عند الحدود ومصفوفة التباس مقاسة"
+      }
+    },
+    {
+      "id": "learning-types",
+      "rank": 7,
+      "timestampLabel": "17:24",
+      "timestampSeconds": 1044,
+      "titleAr": "أنواع تعلم الشبكات العصبية",
+      "titleEn": "Types of learning: supervised, unsupervised, reinforcement (17:24)",
+      "sourceLevel": "description",
+      "sourceLevelAr": "وصف الفيديو",
+      "videoSays": "عنوان الفصل الرسمي: أنواع تعلم الشبكات. الخلفية القياسية للثلاثية: خاضع بإشراف (supervised: بيانات موسومة بصحيحها)، غير خاضع (unsupervised: بلا أوسمة فيُكتشف البنيان كالتجميع)، ومعزز (reinforcement: مكافأة وعقوبة من بيئة كاللعب). النماذج اللغوية مثلا تُدرَّب خاضعة ثم تُضبط معززة.",
+      "secret": "نوع الإشارة التعليمية هو الفرق لا خوارزمية واحدة: وسم صحيح، أم بنيان مكتشف، أم مكافأة متأخرة.",
+      "limit": "ثلاثية تعليمية مبسطة (توجد هجائن كالتعلم الذاتي ونصف الخاضع)؛ مختبراتنا مصغرة حتمية البذرة.",
+      "lab": {
+        "id": "lab04",
+        "labelAr": "أنواع التعلم الثلاثة (12:46 · 17:24)",
+        "path": "tools/neural_network_labs/lab04_learning_types.py",
+        "marker": "NEURAL_LAB04_LEARNING_TYPES",
+        "command": "python3 tools/neural_network_labs/lab04_learning_types.py",
+        "proves": "خاضع يبلغ الدقة الكاملة، وغير خاضع يكتشف التجميعات، ومعزز يستقر على أفضل ذراع"
+      }
+    },
+    {
+      "id": "why-models-err",
+      "rank": 8,
+      "timestampLabel": "18:29",
+      "timestampSeconds": 1109,
+      "titleAr": "لماذا تخطئ نماذج الذكاء الاصطناعي؟",
+      "titleEn": "Why do AI models make mistakes? (18:29)",
+      "sourceLevel": "description",
+      "sourceLevelAr": "وصف الفيديو",
+      "videoSays": "عنوان الفصل الرسمي: لماذا تخطئ النماذج. الخلفية القياسية: خطأ التدريب الصغير قد يخفي خطأ العالم الكبير (overfitting: حفظ بلا فهم)؛ وبيانات ناقصة أو منحازة تعلم النموذج حدودًا خاطئة (كتعليم المشاة بالممر فقط في قصة الافتتاح)؛ وأسواق التوزيع المختلفة عن التدريب تكسر القرارات الهشة عند الحدود. جسر الفصل للسابق: الحادثة مثال على خطأ التوزيع لا على عطل حسابي.",
+      "secret": "قِس الخطأ حيث سيعيش النموذج لا حيث تدرب — مجموعة اختبار منفصلة عن التدريب هي مرآة الصدق الوحيدة.",
+      "limit": "أسباب الأخطاء أوسع (تسميات خاطئة، حساسات، زمن استجابة، قرار بشري) من أن تُختزل في الإفراط في التلاؤم وحده؛ هذا الفصل يثبّت سببه المركزي القابل للمختبر.",
+      "lab": {
+        "id": "lab05",
+        "labelAr": "لماذا تخطئ النماذج؟ الإفراط في التلاؤم (18:29)",
+        "path": "tools/neural_network_labs/lab05_overfitting.py",
+        "marker": "NEURAL_LAB05_OVERFITTING",
+        "command": "python3 tools/neural_network_labs/lab05_overfitting.py",
+        "proves": "الدرجة الأعلى تخطئ التدريب أقل والاختبار أكثر — الحفظ ضد التعميم بالأرقام"
+      }
+    },
+    {
+      "id": "data-and-accuracy",
+      "rank": 9,
+      "timestampLabel": "19:57",
+      "timestampSeconds": 1197,
+      "titleAr": "البيانات والتعلم — كيف يصبح النموذج أكثر دقة؟",
+      "titleEn": "Data and learning: how accuracy improves (19:57)",
+      "sourceLevel": "description",
+      "sourceLevelAr": "وصف الفيديو",
+      "videoSays": "عنوان الفصل الرسمي الختامي: البيانات والتعلم والدقة. الخلفية القياسية: مزيد من البيانات المختلفة المفيدة يصغر خطأ التعميم حتى هضبة، والبيانات المكررة بلا تنوع لا تضيف معلومة، وجودة التوسيم تسبق الكمية العمياء.",
+      "secret": "منحنى التعلم (learning curve): فضيلة البيانات متناقصة العوائد — والقيمة في التنوع الصحيح لا في العدد وحده.",
+      "limit": "منحنيات حقيقية لنماذج إنتاج تحتاج بيانات وحوسبة لا يملكها مختبر تعليمي؛ المثبت هنا اتجاه المبدأ لا أرقام أي نموذج بعينه.",
+      "lab": {
+        "id": "lab06",
+        "labelAr": "البيانات والدقة: منحنى التعلم (19:57)",
+        "path": "tools/neural_network_labs/lab06_data_curve.py",
+        "marker": "NEURAL_LAB06_DATA_CURVE",
+        "command": "python3 tools/neural_network_labs/lab06_data_curve.py",
+        "proves": "الدقة تصعد بالتدريب المتنوع ثم تستقر، والتكرار الأعمى لا يرفعها"
+      }
+    }
+  ],
+  "labs": [
+    {
+      "id": "lab01",
+      "labelAr": "النطاق: ضيق وعام وفائق (02:50 · 03:43)",
+      "path": "tools/neural_network_labs/lab01_scope_types.py",
+      "marker": "NEURAL_LAB01_SCOPE_TYPES",
+      "command": "python3 tools/neural_network_labs/lab01_scope_types.py",
+      "proves": "الضيق يرفض خارج مجاله صراحةً والعام يجيب عبر المجالات والفائق فرضية معلنة"
+    },
+    {
+      "id": "lab02",
+      "labelAr": "الرؤية تصنيفًا والقرار احتمالًا (00:00 · 14:18)",
+      "path": "tools/neural_network_labs/lab02_seeing_classifier.py",
+      "marker": "NEURAL_LAB02_SEEING_CLASSIFIER",
+      "command": "python3 tools/neural_network_labs/lab02_seeing_classifier.py",
+      "proves": "احتمالات فئات + عتبة امتناع + انقلاب القرار عند الحدود ومصفوفة التباس مقاسة"
+    },
+    {
+      "id": "lab03",
+      "labelAr": "التمرير الأمامي طبقة طبقة (08:46)",
+      "path": "tools/neural_network_labs/lab03_forward_pass.py",
+      "marker": "NEURAL_LAB03_FORWARD_PASS",
+      "command": "python3 tools/neural_network_labs/lab03_forward_pass.py",
+      "proves": "كشوف خفية وقرار يتبدل بتبدل سمة واحدة عبر الطبقات المعلنة الأوزان"
+    },
+    {
+      "id": "lab04",
+      "labelAr": "أنواع التعلم الثلاثة (12:46 · 17:24)",
+      "path": "tools/neural_network_labs/lab04_learning_types.py",
+      "marker": "NEURAL_LAB04_LEARNING_TYPES",
+      "command": "python3 tools/neural_network_labs/lab04_learning_types.py",
+      "proves": "خاضع يبلغ الدقة الكاملة، وغير خاضع يكتشف التجميعات، ومعزز يستقر على أفضل ذراع"
+    },
+    {
+      "id": "lab05",
+      "labelAr": "لماذا تخطئ النماذج؟ الإفراط في التلاؤم (18:29)",
+      "path": "tools/neural_network_labs/lab05_overfitting.py",
+      "marker": "NEURAL_LAB05_OVERFITTING",
+      "command": "python3 tools/neural_network_labs/lab05_overfitting.py",
+      "proves": "الدرجة الأعلى تخطئ التدريب أقل والاختبار أكثر — الحفظ ضد التعميم بالأرقام"
+    },
+    {
+      "id": "lab06",
+      "labelAr": "البيانات والدقة: منحنى التعلم (19:57)",
+      "path": "tools/neural_network_labs/lab06_data_curve.py",
+      "marker": "NEURAL_LAB06_DATA_CURVE",
+      "command": "python3 tools/neural_network_labs/lab06_data_curve.py",
+      "proves": "الدقة تصعد بالتدريب المتنوع ثم تستقر، والتكرار الأعمى لا يرفعها"
+    }
+  ]
+}

@@ -4,6 +4,12 @@ import { reference, sourceUrl } from '@/lib/sunnah';
 import principles from '@/data/quranCharter.json';
 import { totals, verseOfDay, todayISO } from '@/lib/surahquran';
 import { totals as legendsTotals, legendsByRank } from '@/lib/legendsMirror';
+import { totals as aiHistoryTotals, erasByRank } from '@/lib/aiHistory';
+import { totals as neuralTotals, chaptersByRank } from '@/lib/neuralNetwork';
+import { totals as legendTotals, chaptersByRank as legendChaptersByRank } from '@/lib/legendLaws';
+import { totals as roadmapTotals, chaptersByRank as roadmapChaptersByRank } from '@/lib/aiRoadmap';
+import { totals as rightToolTotals, chaptersByRank as rightToolChaptersByRank } from '@/lib/rightTool';
+import { totals as elzeroTotals, chaptersByRank as elzeroChaptersByRank } from '@/lib/elzeroJourney';
 import React from 'react';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -78,6 +84,38 @@ interface VerificationReport {
 interface EvalReport {
   suite?: string;
   tasks?: { id: string; kind: string; checks: number; passed: boolean }[];
+}
+
+function readCompetitiveEval(): EvidenceRead<CompetitiveEvalReport> {
+  const label = 'docs/evidence/competitive-eval.json';
+  try {
+    const raw = readFileSync(
+      path.join(process.cwd(), 'docs/evidence/competitive-eval.json'),
+      'utf8'
+    );
+    return { data: JSON.parse(raw) as CompetitiveEvalReport, error: null };
+  } catch {
+    return { data: null, error: label };
+  }
+}
+
+interface CompetitiveEvalReport {
+  tier?: string;
+  suiteSize?: number;
+  meanSuccessRate?: number;
+  stdevSuccessRate?: number;
+  runs?: {
+    run: number;
+    completed: number;
+    total: number;
+    successRate: number;
+    meanDurationMs: number;
+    blockedEgressAttempts: number;
+  }[];
+  tasks?: { caseId: string; category: string; completed: boolean; stable: boolean }[];
+  perCategory?: Record<string, { completed: number; total: number; rate: number }>;
+  cost?: { usd: number; basis: string };
+  limits?: string[];
 }
 
 const GUARDS: [string, string][] = [
@@ -249,6 +287,387 @@ function LegendsPanel() {
   );
 }
 
+function AiHistoryPanel() {
+  // كل عصر ومختبر هنا من src/data/aiHistory.json — العصر كما يقدمه الفيديو
+  // بوسم مصدره، والمختبر كما يُختبَر: ملف حقيقي وعلامة تثبّتها بوابة --check.
+  const t = aiHistoryTotals();
+  return (
+    <section id="ai-history" className={CARD}>
+      <div className="flex items-center gap-2 flex-wrap">
+        <FlaskConical className="w-4 h-4 text-emerald-500" />
+        <h2 className="text-sm font-bold">سحر بايثون · تاريخ الذكاء الاصطناعي بمختبرات حية</h2>
+        <span className={PILL_OK}>
+          {t.eras} عصرًا · {t.labs} مختبرًا
+        </span>
+      </div>
+      <p className={MUTED}>
+        المصدر: <code className="text-[10px]">src/data/aiHistory.json</code> — مبني من لقطة{' '}
+        <code className="text-[10px]">docs/evidence/afterzero-ai-history-capture-2026-12-13.md</code>{' '}
+        ({t.capturedAt}) لوثائقي «كيف بدأ الذكاء الاصطناعي؟» لقناة ما بعد الصفر ({t.duration}).
+      </p>
+      <ul className="space-y-1">
+        {erasByRank().map((era) => (
+          <li key={era.id} className="text-xs leading-6">
+            <bdi dir="ltr" className="text-zinc-400">
+              {era.rank}.
+            </bdi>{' '}
+            <b>{era.titleAr}</b> ({era.yearLabel}) —{' '}
+            <code className="text-[10px] break-all">{era.lab.path}</code>
+          </li>
+        ))}
+      </ul>
+      <p className="text-sm leading-7">
+        <Link href="/learn/ai-history" className="underline">
+          افتح مسار التعلم كاملًا
+        </Link>{' '}
+        (كل عصر: ما في الفيديو + السر البرمجي + أمر تشغيل مختبره). البوابة:{' '}
+        <code className="text-[10px]">python3 tools/ai_history_engine.py --check</code>
+      </p>
+      <p className={`${MUTED} leading-relaxed`}>
+        حدود: النص المفرّغ في اللقطة ينقطع عند ELIZA (1966) — {t.transcriptEras} عصور فقط موسومة
+        «نص مفرّغ في اللقطة»، والباقي «وصف الفيديو» أو «خلفية قياسية» (التفاصيل في
+        docs/AI-HISTORY-PYTHON-MAGIC-AR.md). المختبرات مبادئ مصغّرة مشغّلة، لا ادعاء فهم آلي.
+      </p>
+    </section>
+  );
+}
+
+function NeuralNetworkPanel() {
+  // كل فصل ومختبر هنا من src/data/neuralNetwork.json — الفصل كما تقدمه
+  // الحلقة بوسم مصدره وطابعه الزمني، والمختبر كما يُختبَر بمرساته.
+  const t = neuralTotals();
+  return (
+    <section id="neural-network" className={CARD}>
+      <div className="flex items-center gap-2 flex-wrap">
+        <FlaskConical className="w-4 h-4 text-emerald-500" />
+        <h2 className="text-sm font-bold">داخل الشبكة العصبية · حلقة الغندور بمختبرات حية</h2>
+        <span className={PILL_OK}>
+          {t.chapters} فصول · {t.labs} مختبرات
+        </span>
+      </div>
+      <p className={MUTED}>
+        المصدر: <code className="text-[10px]">src/data/neuralNetwork.json</code> — مبني من لقطة{' '}
+        <code className="text-[10px]">
+          docs/evidence/gandour-neural-network-capture-2026-12-13.md
+        </code>{' '}
+        ({t.capturedAt}) للحلقة الثالثة «الشبكة العصبية» (الغندور/وايدبوت، {t.duration}).
+      </p>
+      <ul className="space-y-1">
+        {chaptersByRank().map((chapter) => (
+          <li key={chapter.id} className="text-xs leading-6">
+            <bdi dir="ltr" className="text-zinc-400">
+              {chapter.rank}.
+            </bdi>{' '}
+            <b>{chapter.titleAr}</b> ({chapter.timestampLabel}) —{' '}
+            <code className="text-[10px] break-all">{chapter.lab.path}</code>
+          </li>
+        ))}
+      </ul>
+      <p className="text-sm leading-7">
+        <Link href="/learn/neural-network" className="underline">
+          افتح مسار داخل الشبكة كاملًا
+        </Link>{' '}
+        (كل فصل: ما تقوله الحلقة + السر البرمجي + أمر تشغيل مختبره). البوابة:{' '}
+        <code className="text-[10px]">python3 tools/neural_network_engine.py --check</code>
+      </p>
+      <p className={`${MUTED} leading-relaxed`}>
+        حدود: النص المفرّغ في اللقطة ينقطع عند حديث الذكاء الفائق — {t.transcriptChapters} فصول
+        فقط موسومة «نص مفرّغ في اللقطة»، والباقي «وصف الفيديو» بفواصله الرسمية (التفاصيل في
+        docs/NEURAL-NETWORK-PYTHON-MAGIC-AR.md).
+      </p>
+    </section>
+  );
+}
+
+function LegendLawsPanel() {
+  // كل فصل ومختبر هنا من src/data/legendLaws.json — الفصل كما تقدمه
+  // الحلقة بوسم مصدره وطابعه الزمني، والمختبر كما يُختبَر بمرساته.
+  const t = legendTotals();
+  return (
+    <section id="legend-laws" className={CARD}>
+      <div className="flex items-center gap-2 flex-wrap">
+        <FlaskConical className="w-4 h-4 text-emerald-500" />
+        <h2 className="text-sm font-bold">قوانين أساطير البرمجة الأربعة · بوابة إجماع بلا كذب</h2>
+        <span className={PILL_OK}>
+          {t.chapters} فصول · {t.labs} مختبرات
+        </span>
+      </div>
+      <p className={MUTED}>
+        المصدر: <code className="text-[10px]">src/data/legendLaws.json</code> — مبني من لقطة{' '}
+        <code className="text-[10px]">docs/evidence/legend-laws-capture-2026-12-13.md</code> (
+        {t.capturedAt}) لحلقة «هل تتوقف عن تعلم البرمجة؟» (80 ساعة من كلام الأساطير،{' '}
+        {t.duration}).
+      </p>
+      <ul className="space-y-1">
+        {legendChaptersByRank().map((chapter) => (
+          <li key={chapter.id} className="text-xs leading-6">
+            <bdi dir="ltr" className="text-zinc-400">
+              {chapter.rank}.
+            </bdi>{' '}
+            <b>{chapter.titleAr}</b> ({chapter.timestampLabel}) —{' '}
+            <code className="text-[10px] break-all">{chapter.lab.path}</code>
+          </li>
+        ))}
+      </ul>
+      <p className="text-sm leading-7">
+        <Link href="/learn/legend-laws" className="underline">
+          افتح مسار القوانين الأربعة كاملًا
+        </Link>{' '}
+        (كل فصل: ما تقوله الحلقة + السر البرمجي + أمر تشغيل مختبره). البوابة:{' '}
+        <code className="text-[10px]">python3 tools/legend_laws_engine.py --check</code>
+      </p>
+      <p className={`${MUTED} leading-relaxed`}>
+        حدود: النص المفرّغ في اللقطة ينقطع في فصل الـ80 ساعة — {t.transcriptChapters} فصول فقط
+        موسومة «نص مفرّغ في اللقطة»، والباقي «وصف الفيديو» (التفاصيل في
+        docs/LEGEND-LAWS-PYTHON-MAGIC-AR.md).
+      </p>
+    </section>
+  );
+}
+
+function AiRoadmapPanel() {
+  // كل فصل ومختبر هنا من src/data/aiRoadmap.json — الفصل كما تقدمه
+  // الحلقة بوسم مصدره وطابعه الزمني، والمختبر كما يُختبَر بمرساته.
+  const t = roadmapTotals();
+  return (
+    <section id="ai-roadmap" className={CARD}>
+      <div className="flex items-center gap-2 flex-wrap">
+        <FlaskConical className="w-4 h-4 text-emerald-500" />
+        <h2 className="text-sm font-bold">خريطة الطريق إلى AI Engineer · خمس خطوات تُشغَّل</h2>
+        <span className={PILL_OK}>
+          {t.chapters} فصول · {t.labs} مختبرات
+        </span>
+      </div>
+      <p className={MUTED}>
+        المصدر: <code className="text-[10px]">src/data/aiRoadmap.json</code> — مبني من لقطة{' '}
+        <code className="text-[10px]">
+          docs/evidence/it-dose-ai-roadmap-capture-2026-12-13.md
+        </code>{' '}
+        ({t.capturedAt}) لحلقة IT Dose «Roadmap 2026» ({t.duration}).
+      </p>
+      <ul className="space-y-1">
+        {roadmapChaptersByRank().map((chapter) => (
+          <li key={chapter.id} className="text-xs leading-6">
+            <bdi dir="ltr" className="text-zinc-400">
+              {chapter.rank}.
+            </bdi>{' '}
+            <b>{chapter.titleAr}</b> ({chapter.timestampLabel}) —{' '}
+            <code className="text-[10px] break-all">{chapter.lab.path}</code>
+          </li>
+        ))}
+      </ul>
+      <p className="text-sm leading-7">
+        <Link href="/learn/ai-roadmap" className="underline">
+          افتح مسار خريطة الطريق كاملًا
+        </Link>{' '}
+        (كل فصل: ما تقوله الحلقة + السر البرمجي + أمر تشغيل مختبره). البوابة:{' '}
+        <code className="text-[10px]">python3 tools/ai_roadmap_engine.py --check</code>
+      </p>
+      <p className={`${MUTED} leading-relaxed`}>
+        حدود: النص المفرّغ في اللقطة ينقطع عند فصل المستخدم/المهندس — {t.transcriptChapters}{' '}
+        فصول فقط موسومة «نص مفرّغ في اللقطة»، والباقي «وصف الفيديو» (التفاصيل في
+        docs/AI-ROADMAP-PYTHON-MAGIC-AR.md).
+      </p>
+    </section>
+  );
+}
+
+function RightToolPanel() {
+  // كل فصل ومختبر هنا من src/data/rightTool.json — الفصل بترتيب أجندة
+  // النقاط الخمس المعلنة ووسم مصدره، والمختبر كما يُختبَر بمرساته.
+  // الحلقة لم تنشر فصولًا زمنية فلا ختم زمنيًّا في أي سطر هنا.
+  const t = rightToolTotals();
+  return (
+    <section id="right-tool" className={CARD}>
+      <div className="flex items-center gap-2 flex-wrap">
+        <FlaskConical className="w-4 h-4 text-emerald-500" />
+        <h2 className="text-sm font-bold">الأداة الصح في المكان الصح · توجيه يُشغَّل</h2>
+        <span className={PILL_OK}>
+          {t.chapters} فصول · {t.labs} مختبرات
+        </span>
+      </div>
+      <p className={MUTED}>
+        المصدر: <code className="text-[10px]">src/data/rightTool.json</code> — مبني من لقطة{' '}
+        <code className="text-[10px]">
+          docs/evidence/ahmed-mamdoh-right-tool-capture-2026-12-13.md
+        </code>{' '}
+        ({t.capturedAt}) لحلقة أحمد ممدوح «وفّر 5 سنين» ({t.duration}).
+      </p>
+      <ul className="space-y-1">
+        {rightToolChaptersByRank().map((chapter) => (
+          <li key={chapter.id} className="text-xs leading-6">
+            <bdi dir="ltr" className="text-zinc-400">
+              {chapter.rank}.
+            </bdi>{' '}
+            <b>{chapter.titleAr}</b> —{' '}
+            <code className="text-[10px] break-all">{chapter.lab.path}</code>
+          </li>
+        ))}
+      </ul>
+      <p className="text-sm leading-7">
+        <Link href="/learn/right-tool" className="underline">
+          افتح مسار الأداة الصح كاملًا
+        </Link>{' '}
+        (كل فصل: ما تقوله الحلقة + السر البرمجي + أمر تشغيل مختبره). البوابة:{' '}
+        <code className="text-[10px]">python3 tools/right_tool_engine.py --check</code>
+      </p>
+      <p className={`${MUTED} leading-relaxed`}>
+        حدود: النص المفرّغ في اللقطة ينقطع في منتصف جملة Claude — {t.transcriptChapters}{' '}
+        فصول فقط موسومة «نص مفرّغ في اللقطة»، والباقي «وصف الفيديو» على أجندة النقاط الخمس
+        المعلنة؛ والحلقة بلا فصول زمنية منشورة (التفاصيل في
+        docs/RIGHT-TOOL-PYTHON-MAGIC-AR.md).
+      </p>
+    </section>
+  );
+}
+
+function ElzeroJourneyPanel() {
+  // كل فصل ومختبر هنا من src/data/elzeroJourney.json — الفصل كما تقدمه
+  // الحلقة بوسم مصدره وطابعه الزمني، والمختبر كما يُختبَر بمرساته.
+  const t = elzeroTotals();
+  return (
+    <section id="elzero-journey" className={CARD}>
+      <div className="flex items-center gap-2 flex-wrap">
+        <FlaskConical className="w-4 h-4 text-emerald-500" />
+        <h2 className="text-sm font-bold">رحلة الزيرو · عشر سنوات تُشغَّل</h2>
+        <span className={PILL_OK}>
+          {t.chapters} فصول · {t.labs} مختبرات
+        </span>
+      </div>
+      <p className={MUTED}>
+        المصدر: <code className="text-[10px]">src/data/elzeroJourney.json</code> — مبني من لقطة{' '}
+        <code className="text-[10px]">
+          docs/evidence/elzero-journey-capture-2026-12-13.md
+        </code>{' '}
+        ({t.capturedAt}) لحلقة بودكاست بترولي مع أسامة الزيرو ({t.duration}).
+      </p>
+      <ul className="space-y-1">
+        {elzeroChaptersByRank().map((chapter) => (
+          <li key={chapter.id} className="text-xs leading-6">
+            <bdi dir="ltr" className="text-zinc-400">
+              {chapter.rank}.
+            </bdi>{' '}
+            <b>{chapter.titleAr}</b> ({chapter.timestampLabel}) —{' '}
+            <code className="text-[10px] break-all">{chapter.lab.path}</code>
+          </li>
+        ))}
+      </ul>
+      <p className="text-sm leading-7">
+        <Link href="/learn/elzero-journey" className="underline">
+          افتح مسار رحلة الزيرو كاملًا
+        </Link>{' '}
+        (كل فصل: ما تقوله الحلقة + السر البرمجي + أمر تشغيل مختبره). البوابة:{' '}
+        <code className="text-[10px]">python3 tools/elzero_journey_engine.py --check</code>
+      </p>
+      <p className={`${MUTED} leading-relaxed`}>
+        حدود: النص المفرّغ في اللقطة ينقطع عند قصة المستثمر السعودي — {t.transcriptChapters}{' '}
+        فصول فقط موسومة «نص مفرّغ في اللقطة»، والباقي «وصف الفيديو» على فصوله الرسمية
+        العشرين (التفاصيل في docs/ELZERO-JOURNEY-PYTHON-MAGIC-AR.md).
+      </p>
+    </section>
+  );
+}
+
+function CompetitiveEvalPanel() {
+  // كل رقم هنا من docs/evidence/competitive-eval.json — ناتج تشغيل
+  // `node tools/competitiveEval.mjs` الفعلي (40 مهمة حتمية، صفر شبكة)،
+  // لا رقم مكتوب يدويًّا. الغياب يُعلن بحبة حمراء كأخواتها.
+  const report = readCompetitiveEval();
+  const data = report.data;
+  const ratePct =
+    typeof data?.meanSuccessRate === 'number'
+      ? `${Math.round(data.meanSuccessRate * 100)}%`
+      : null;
+  const firstRun = data?.runs?.[0];
+  const failedTasks = (data?.tasks ?? []).filter((task) => !task.completed);
+  const categoryLabels: Record<string, string> = {
+    calculation: 'حسابات',
+    'code-edit': 'تحرير كود',
+    other: 'أخرى',
+    question: 'أسئلة',
+    'workspace-search': 'بحث في مساحة العمل',
+  };
+  return (
+    <section id="competitive-eval" className={CARD}>
+      <div className="flex items-center gap-2 flex-wrap">
+        <Award className="w-4 h-4 text-amber-500" />
+        <h2 className="text-sm font-bold">التقييم التنافسي — أربعون مهمة بلا شبكة</h2>
+        {report.error || !data ? (
+          <span className={PILL_BAD}>ملف الدليل غائب</span>
+        ) : (
+          <span data-testid="competitive-rate" className={PILL_OK}>
+            {ratePct} نجاح · {firstRun ? `${firstRun.completed}/${firstRun.total}` : '—'}
+          </span>
+        )}
+      </div>
+      <p className={MUTED}>
+        المصدر: <code className="text-[10px]">docs/evidence/competitive-eval.json</code> — ناتج{' '}
+        <code className="text-[10px]">node tools/competitiveEval.mjs</code> (مجموعة من 40 مهمة
+        حتمية تعمل بلا أي socket؛ يُحظر الشبكة برمجيًّا ثم يُقاس الامتثال).
+      </p>
+      {data && (
+        <>
+          <p className="text-sm leading-7">
+            المستوى: <code className="text-[10px]">{data.tier ?? '—'}</code> · الانحراف
+            المعياري بين الدورات: <bdi dir="ltr">{data.stdevSuccessRate ?? '—'}</bdi> (حتمي
+            بالبناء) · التكلفة:{' '}
+            <bdi dir="ltr">${data.cost?.usd ?? '—'}</bdi> — {data.cost?.basis ?? ''}
+          </p>
+          <ul className="space-y-1">
+            {(data.runs ?? []).map((run) => (
+              <li key={run.run} className="text-xs leading-6">
+                الدورة {run.run}: <b>{run.completed}/{run.total}</b> (
+                <bdi dir="ltr">{Math.round(run.successRate * 100)}%</bdi>) — متوسط{' '}
+                <bdi dir="ltr">{run.meanDurationMs}ms</bdi> · محاولات شبكة محظورة:{' '}
+                <bdi dir="ltr">{run.blockedEgressAttempts}</bdi>
+              </li>
+            ))}
+          </ul>
+          {data.perCategory && (
+            <p className={`${MUTED} leading-relaxed`}>
+              بالفئة:{' '}
+              {Object.entries(data.perCategory)
+                .map(
+                  ([category, score]) =>
+                    `${categoryLabels[category] ?? category}: ${score.completed}/${score.total}`
+                )
+                .join(' · ')}
+            </p>
+          )}
+          {failedTasks.length > 0 && (
+            <p className="text-[11px] leading-relaxed text-amber-700 dark:text-amber-400">
+              المهام غير المنجزة مُعلنة لا مخفية:{' '}
+              {failedTasks.map((task) => task.caseId).join('، ')}.
+            </p>
+          )}
+          {data.limits && data.limits.length > 0 && (
+            <div className="rounded-lg bg-amber-500/10 px-3 py-2">
+              <p className="text-[11px] font-bold text-amber-700 dark:text-amber-400">
+                حدود الادعاء (من الملف نفسه):
+              </p>
+              <ul className="mt-1 space-y-0.5">
+                {data.limits.map((limit) => (
+                  <li
+                    key={limit}
+                    className="text-[11px] leading-relaxed text-amber-700 dark:text-amber-400"
+                  >
+                    · {limit}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          <p className={`${MUTED} leading-relaxed`}>
+            هذا قياس على مجموعة محلية حتمية بأحكام مستقلة لكل حالة، لا مواجهة مباشرة مع أي
+            منصة خارجية على مهام حقيقية — الرقم قابل لإعادة الإنتاج بالأمر أعلاه، وغيابه
+            سيُعلن هنا بدل رقم.
+          </p>
+        </>
+      )}
+    </section>
+  );
+}
+
 export default function SystemPage() {
   const cvab = readCvabReport();
   const verify = readVerificationReport();
@@ -285,6 +704,20 @@ export default function SystemPage() {
         <QuranPanel />
 
         <LegendsPanel />
+
+        <AiHistoryPanel />
+
+        <NeuralNetworkPanel />
+
+        <LegendLawsPanel />
+
+        <AiRoadmapPanel />
+
+        <RightToolPanel />
+
+        <ElzeroJourneyPanel />
+
+        <CompetitiveEvalPanel />
 
         <section id="charter" className={CARD}>
           <h2 className="font-bold text-lg">ميثاق النظام المستلهم من القرآن الكريم والسنة النبوية</h2>

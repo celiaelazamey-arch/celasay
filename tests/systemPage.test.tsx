@@ -1,4 +1,5 @@
 import hikmah from '../docs/evidence/hikmah.json';
+import competitiveEval from '../docs/evidence/competitive-eval.json';
 import sunnah from '@/data/sunnah.json';
 // @vitest-environment node
 import { describe, it, expect } from 'vitest';
@@ -6,6 +7,12 @@ import { existsSync, readFileSync } from 'node:fs';
 import principles from '@/data/quranCharter.json';
 import { totals, verseOfDay, todayISO } from '@/lib/surahquran';
 import { totals as legendsTotals, legendsByRank } from '@/lib/legendsMirror';
+import { totals as aiHistoryTotals, erasByRank as aiHistoryErasByRank } from '@/lib/aiHistory';
+import { totals as neuralTotals, chaptersByRank } from '@/lib/neuralNetwork';
+import { totals as legendTotals, chaptersByRank as legendChaptersByRank } from '@/lib/legendLaws';
+import { totals as roadmapTotals, chaptersByRank as roadmapChaptersByRank } from '@/lib/aiRoadmap';
+import { totals as rightToolTotals, chaptersByRank as rightToolChaptersByRank } from '@/lib/rightTool';
+import { totals as elzeroTotals, chaptersByRank as elzeroChaptersByRank } from '@/lib/elzeroJourney';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import SystemPage from '../src/app/system/page';
@@ -141,4 +148,128 @@ it('قسم مرآة العظماء: دروس من السجل الملتزم بم
   expect(html).toContain('python3 tools/legends_mirror.py --check');
   expect(html).toContain('href="/legends"');
   expect(html).toContain('لا سير موثقة');
+});
+
+it('قسم سحر بايثون: عصور من السجل الملتزم ومراسي مختبرات حقيقية، وحدود التغطية معلنة', () => {
+  const html = renderToStaticMarkup(createElement(SystemPage));
+  expect(html).toContain('id="ai-history"');
+  expect(html).toContain('src/data/aiHistory.json');
+  expect(html).toContain('docs/evidence/afterzero-ai-history-capture-2026-12-13.md');
+  const t = aiHistoryTotals();
+  expect(html).toContain(`${t.eras} عصرًا · ${t.labs} مختبرًا`);
+  for (const era of aiHistoryErasByRank()) {
+    expect(html).toContain(era.titleAr);
+    expect(html).toContain(era.lab.path);
+  }
+  expect(html).toContain('python3 tools/ai_history_engine.py --check');
+  expect(html).toContain('href="/learn/ai-history"');
+  expect(html).toContain('ELIZA (1966)');
+});
+
+it('قسم داخل الشبكة العصبية: فصول ملتزَمة ومراسي مختبرات حقيقية، وحدود تغطية معلنة', () => {
+  const html = renderToStaticMarkup(createElement(SystemPage));
+  expect(html).toContain('id="neural-network"');
+  expect(html).toContain('src/data/neuralNetwork.json');
+  expect(html).toContain('docs/evidence/gandour-neural-network-capture-2026-12-13.md');
+  const t = neuralTotals();
+  expect(html).toContain(`${t.chapters} فصول · ${t.labs} مختبرات`);
+  for (const chapter of chaptersByRank()) {
+    expect(html).toContain(chapter.titleAr);
+    expect(html).toContain(chapter.lab.path);
+  }
+  expect(html).toContain('python3 tools/neural_network_engine.py --check');
+  expect(html).toContain('href="/learn/neural-network"');
+  expect(html).toContain('ينقطع عند حديث الذكاء الفائق');
+});
+
+it('قسم قوانين الأساطير الأربعة: فصول ملتزَمة ومراسي مختبرات حقيقية، وحدود تغطية معلنة', () => {
+  const html = renderToStaticMarkup(createElement(SystemPage));
+  expect(html).toContain('id="legend-laws"');
+  expect(html).toContain('src/data/legendLaws.json');
+  expect(html).toContain('docs/evidence/legend-laws-capture-2026-12-13.md');
+  const t = legendTotals();
+  expect(html).toContain(`${t.chapters} فصول · ${t.labs} مختبرات`);
+  for (const chapter of legendChaptersByRank()) {
+    expect(html).toContain(chapter.titleAr);
+    expect(html).toContain(chapter.lab.path);
+  }
+  expect(html).toContain('python3 tools/legend_laws_engine.py --check');
+  expect(html).toContain('href="/learn/legend-laws"');
+  expect(html).toContain('ينقطع في فصل الـ80 ساعة');
+});
+
+it('قسم خريطة الطريق: فصول ملتزَمة ومراسي مختبرات حقيقية، وحدود تغطية معلنة', () => {
+  const html = renderToStaticMarkup(createElement(SystemPage));
+  expect(html).toContain('id="ai-roadmap"');
+  expect(html).toContain('src/data/aiRoadmap.json');
+  expect(html).toContain('docs/evidence/it-dose-ai-roadmap-capture-2026-12-13.md');
+  const t = roadmapTotals();
+  expect(html).toContain(`${t.chapters} فصول · ${t.labs} مختبرات`);
+  for (const chapter of roadmapChaptersByRank()) {
+    expect(html).toContain(chapter.titleAr);
+    expect(html).toContain(chapter.lab.path);
+  }
+  expect(html).toContain('python3 tools/ai_roadmap_engine.py --check');
+  expect(html).toContain('href="/learn/ai-roadmap"');
+  expect(html).toContain('ينقطع عند فصل المستخدم/المهندس');
+});
+
+it('قسم الأداة الصح: فصول ملتزَمة ومراسي مختبرات حقيقية، وحدود تغطية معلنة', () => {
+  const html = renderToStaticMarkup(createElement(SystemPage));
+  expect(html).toContain('id="right-tool"');
+  expect(html).toContain('src/data/rightTool.json');
+  expect(html).toContain('docs/evidence/ahmed-mamdoh-right-tool-capture-2026-12-13.md');
+  const t = rightToolTotals();
+  expect(html).toContain(`${t.chapters} فصول · ${t.labs} مختبرات`);
+  for (const chapter of rightToolChaptersByRank()) {
+    expect(html).toContain(chapter.titleAr);
+    expect(html).toContain(chapter.lab.path);
+    expect(chapter.timestampSeconds).toBeNull();
+  }
+  expect(html).toContain('python3 tools/right_tool_engine.py --check');
+  expect(html).toContain('href="/learn/right-tool"');
+  expect(html).toContain('ينقطع في منتصف جملة Claude');
+});
+
+it('قسم رحلة الزيرو: فصول ملتزَمة ومراسي مختبرات حقيقية، وحدود تغطية معلنة', () => {
+  const html = renderToStaticMarkup(createElement(SystemPage));
+  expect(html).toContain('id="elzero-journey"');
+  expect(html).toContain('src/data/elzeroJourney.json');
+  expect(html).toContain('docs/evidence/elzero-journey-capture-2026-12-13.md');
+  const t = elzeroTotals();
+  expect(html).toContain(`${t.chapters} فصول · ${t.labs} مختبرات`);
+  for (const chapter of elzeroChaptersByRank()) {
+    expect(html).toContain(chapter.titleAr);
+    expect(html).toContain(chapter.lab.path);
+  }
+  expect(html).toContain('python3 tools/elzero_journey_engine.py --check');
+  expect(html).toContain('href="/learn/elzero-journey"');
+  expect(html).toContain('ينقطع عند قصة المستثمر السعودي');
+});
+
+it('لوحة التقييم التنافسي: أرقام حية من competitive-eval.json بلا حرف مكتوب يدويًّا', () => {
+  const html = renderToStaticMarkup(createElement(SystemPage));
+  expect(html).toContain('id="competitive-eval"');
+  expect(html).toContain('docs/evidence/competitive-eval.json');
+  expect(html).toContain('node tools/competitiveEval.mjs');
+  const pct = `${Math.round(competitiveEval.meanSuccessRate * 100)}%`;
+  expect(html).toContain(pct);
+  const first = competitiveEval.runs[0];
+  expect(html).toContain(`${first.completed}/${first.total}`);
+  expect(html).toContain(competitiveEval.tier);
+  // صفر محاولات شبكة في كل دورة — الادعاء المركزي للوحة
+  for (const run of competitiveEval.runs) {
+    expect(run.blockedEgressAttempts).toBe(0);
+  }
+  expect(html).toContain('محاولات شبكة محظورة');
+  // المهام الفاشلة معلنة بأسمائها من الملف
+  for (const task of competitiveEval.tasks.filter((t) => !t.completed)) {
+    expect(html).toContain(task.caseId);
+  }
+  // حدود الادعاء من الملف نفسه تظهر في اللوحة
+  for (const limit of competitiveEval.limits) {
+    expect(html).toContain(limit.slice(0, 30));
+  }
+  expect(competitiveEval.cost.usd).toBe(0);
+  expect(html).toContain('حدود الادعاء');
 });

@@ -1,0 +1,321 @@
+{
+  "meta": {
+    "source": "https://www.youtube.com/watch?v=MhvuC5xC5fA",
+    "sourceTitle": "إزاي تبدأ في الذكاء الاصطناعي وتبقى AI Engineer؟ | Roadmap 2026",
+    "channel": "IT Dose (@ITDose22)",
+    "uploadedAt": "2026-10-18",
+    "duration": "12:15",
+    "capturedAt": "2026-12-13",
+    "captureEvidence": "docs/evidence/it-dose-ai-roadmap-capture-2026-12-13.md",
+    "generatedBy": "python3 tools/ai_roadmap_engine.py --from-md docs/evidence/it-dose-ai-roadmap-capture-2026-12-13.md",
+    "checkCommand": "python3 tools/ai_roadmap_engine.py --check",
+    "updateNote": "لا تحديث آلي: الشبكة إلى يوتيوب محجوبة في بيئة البناء؛ التحديث يدوي بلقطة جديدة تُراجَع قبل تحديث البصمة",
+    "transcriptCoverage": "النص المفرّغ المُستَرجَع في اللقطة يمتد من المقدمة حتى منتصف فصل الفرق بين المستخدم والمهندس (04:11) وينقطع في منتصف جملة؛ الفصول 05:11 فصاعدًا موسومة «وصف الفيديو» — ووصفه مسار منظم: خطوات مرقمة بمصادر مسماة لكل خطوة وقائمة فصول كاملة بفواصلها",
+    "prerequisite": "المسارات السابقة في النظام مكمّلة مفيدة لا متطلبات: /learn/ai-history (التاريخ) و/learn/neural-network (الداخل) و/learn/legend-laws (المنهج) — هذا المسار خطة طريق عملية مستقلة",
+    "scope": "داخل خريطة الحلقة: حيرة البداية وتعريف الذكاء وتخصصاته والشبكات العصبية وسؤال المستخدم/المهندس والخطوات الخمس (رياضيات، بايثون، بيانات وSQL، تعلم آلة، تعلم عميق) والبورتفوليو وسؤال الاستبدال — بتلخيص وقائع لا اقتباس نص مفرّغ، ومختبرات تثبت كل فصل بتشغيلها؛ روابط المصادر التجارية في الوصف لا يوصي المسار بها ولا يتحقق من عملها"
+  },
+  "chapters": [
+    {
+      "id": "intro-confusion",
+      "rank": 1,
+      "timestampLabel": "00:00",
+      "timestampSeconds": 0,
+      "titleAr": "المقدمة — لماذا تبدو البداية محيّرة؟",
+      "titleEn": "Introduction: why starting in AI feels confusing (00:00)",
+      "sourceLevel": "transcript",
+      "sourceLevelAr": "نص مفرّغ في اللقطة",
+      "videoSays": "كل يوم تستيقظ على جديد: وظائف تختفي وأخرى تولد، وأدوات ذكاء تظهر باستمرار، وصوت يقول «ابدأ قبل ما يفوتك». تفتح يوتيوب فهذا يقول يجب أن تتعلم البرمجة وبايثون وأشياء كثيرة، وآخر يقول يستحيل بدون أن تصبح رياضيًّا، وثالث يفرض تعلم الآلة — فتغلق الفيديو أكثر حيرة مما فتحته. لكن الحقيقة: البدء في المجال أسهل بكثير من الصورة التي ترسمها تلك الفيديوهات؛ المشكلة ليست أن المجال صعب بل أن أحدًا لم يخبرك بأي طريق تسلك وبأي ترتيب. الحلقة ستزيل هذا الارتباك: ما الذكاء الاصطناعي فعلًا؟ هل يجب أن تكون مبرمجًا؟ وهل تحتاج فعلًا أن تكون قويًّا في الرياضيات؟ وما أول شيء تتعلمه؟ وكيف تصل لأول وظيفة أو أول مصدر دخل؟ ومن لا يعرف من أين يبدأ فالنصيحة ألا يغلق الفيديو.",
+      "secret": "الحيرة غالبًا مشكلة ترتيب لا مشكلة قدرة: خريطة خطوات مرتبة تحوّل ضجيج النصائح المتضاربة إلى قائمة مهام واحدة قابلة للتنفيذ.",
+      "limit": "سرد المقدمة تحفيزي عام كما يقدّمه الفيديو؛ الأرقام السوقية (اختفاء وظائف) ادعاء افتتاحي لا يقيسه المسار ولا يبني عليه.",
+      "lab": {
+        "id": "lab01",
+        "labelAr": "يعني إيه ذكاء اصطناعي؟ (00:00 · 01:33)",
+        "path": "tools/ai_roadmap_labs/lab01_ai_abilities.py",
+        "marker": "AI_ROADMAP_LAB01_AI_ABILITIES",
+        "command": "python3 tools/ai_roadmap_labs/lab01_ai_abilities.py",
+        "proves": "ست قدرات بشرية من النص، وكل قدرة لها تخصص يحاكيها — التعريف محاكاةٌ لمهمة محددة قابل للفحص"
+      }
+    },
+    {
+      "id": "what-is-ai",
+      "rank": 2,
+      "timestampLabel": "01:33",
+      "timestampSeconds": 93,
+      "titleAr": "يعني إيه ذكاء اصطناعي؟",
+      "titleEn": "What does artificial intelligence mean? (01:33)",
+      "sourceLevel": "transcript",
+      "sourceLevelAr": "نص مفرّغ في اللقطة",
+      "videoSays": "ببساطة: الذكاء الاصطناعي محاولة جعل الحاسوب يفكر ويتعلم ويعمل بطريقة تشبه البشر في تنفيذ مهام معينة. وركّز على كلمة «يشبه البشر»: إنه فقط يحاول تقليد طريقة الإنسان في تنفيذ مهمة محددة. كيف وصلنا للفكرة؟ سأل العلماء أنفسهم: ما الذي يجعل الإنسان ذكيًّا؟ فوجدوا قدرات: أن يرى ويفهم ما أمامه، وأن يسمع ويميّز الأصوات، وأن يفهم اللغة ويتحدث، وأن يتعلم من أخطائه وتجاربه، وأن يحلل المعلومات ويتخذ القرارات، وأخيرًا أن يكون مبدعًا ومبتكرًا. فتساءلوا: لماذا لا نجعل الحواسيب تفعل هذه الأشياء؟ ومن هنا بدأت رحلة الذكاء الاصطناعي.",
+      "secret": "التعريف هنا تشغيلي لا سحري: «محاكاة قدرة بشرية محددة في مهمة محددة» — معيار فحص برمجي لكل ادعاء ذكاء: ما القدرة؟ وما المهمة؟ وأين المحاكاة في الكود؟",
+      "limit": "نص مفرّغ في اللقطة؛ قائمة القدرات ستٌّ كما عددها المتحدث حرفيًّا.",
+      "lab": {
+        "id": "lab01",
+        "labelAr": "يعني إيه ذكاء اصطناعي؟ (00:00 · 01:33)",
+        "path": "tools/ai_roadmap_labs/lab01_ai_abilities.py",
+        "marker": "AI_ROADMAP_LAB01_AI_ABILITIES",
+        "command": "python3 tools/ai_roadmap_labs/lab01_ai_abilities.py",
+        "proves": "ست قدرات بشرية من النص، وكل قدرة لها تخصص يحاكيها — التعريف محاكاةٌ لمهمة محددة قابل للفحص"
+      }
+    },
+    {
+      "id": "ai-specializations",
+      "rank": 3,
+      "timestampLabel": "02:37",
+      "timestampSeconds": 157,
+      "titleAr": "أهم تخصصات الـ AI",
+      "titleEn": "The main AI specializations (02:37)",
+      "sourceLevel": "transcript",
+      "sourceLevelAr": "نص مفرّغ في اللقطة",
+      "videoSays": "كل قدرة بشرية احتاجت علمًا وتقنيات مختلفة: نريد للحاسوب أن يرى ويفهم الصور فظهر تخصص Computer Vision؛ ونريد أن يفهم اللغة ويكتب ويرد علينا فظهر NLP؛ ونريد أن يتعلم من البيانات بدل برمجة كل خطوة فظهر Machine Learning؛ وحين أردنا حل مشاكل أصعب والتعامل مع بيانات ضخمة ظهر Deep Learning؛ وحين أردنا إنشاء محتوى جديد كنصوص وصور وفيديو ظهر Generative AI؛ وأخيرًا إن أردناه أن يتحرك ويتفاعل مع العالم الحقيقي ظهرت Robotics. والخلاصة: الذكاء الاصطناعي ليس مجرد برنامج أو تطبيق بل مجال ضخم جدًّا، وكل تخصص فيه يحاول محاكاة قدرة بشرية محددة.",
+      "secret": "التخصصات إجابات عن سؤال واحد: «أي قدرة بشرية تحاكي؟» — اسأله قبل اسم التخصص وستتضح الخريطة كلها.",
+      "limit": "نص مفرّغ في اللقطة؛ قدرتا السمع والقرار وردتا في قائمة القدرات (الفصل السابق) دون تخصص مسمّى لهما في هذا المقطع.",
+      "lab": {
+        "id": "lab02",
+        "labelAr": "التخصصات والعمق (02:37 · 03:32)",
+        "path": "tools/ai_roadmap_labs/lab02_specializations_depth.py",
+        "marker": "AI_ROADMAP_LAB02_SPECIALIZATIONS_DEPTH",
+        "command": "python3 tools/ai_roadmap_labs/lab02_specializations_depth.py",
+        "proves": "موجّه قدرة←تخصص من النص، وتمرير حقيقي يُظهر أن العمق يغيّر التمثيل والمسار"
+      }
+    },
+    {
+      "id": "neural-networks-deep-learning",
+      "rank": 4,
+      "timestampLabel": "03:32",
+      "timestampSeconds": 212,
+      "titleAr": "إيه هي Neural Networks وDeep Learning؟",
+      "titleEn": "What are neural networks and deep learning? (03:32)",
+      "sourceLevel": "transcript",
+      "sourceLevelAr": "نص مفرّغ في اللقطة",
+      "videoSays": "ما جعل الذكاء الاصطناعي ذكيًّا هو شيء يسمى الشبكات العصبية: ببساطة شديدة طريقة برمجة مستوحاة من كيفية عمل الدماغ البشري. بدل أن يتخذ الحاسوب قراره في خطوة واحدة يمرّر المعلومات عبر طبقات، وكل طبقة تستخرج جزءًا من المعلومات حتى تصل إلى النتيجة النهائية. وحين كبرت هذه الشبكات وتعمّقت ظهر ما نسميه التعلم العميق — وهو السبب الرئيسي للتقدم الكبير في الأدوات التي ظهرت: مثل ChatGPT وتوليد الصور والتعرف على الكلام وكل ما نستخدمه اليوم.",
+      "secret": "العمق هو الفارق الاسمي بين «شبكة» و«تعلم عميق»: نفس آلية الطبقات بعدّاد طبقات أكبر — العمق قرار لا سحر.",
+      "limit": "نص مفرّغ في اللقطة؛ التفصيل الآلي للطبقات والأوزان موضوع المسار الثاني في النظام (/learn/neural-network) ولا يعاد بناؤه هنا.",
+      "lab": {
+        "id": "lab02",
+        "labelAr": "التخصصات والعمق (02:37 · 03:32)",
+        "path": "tools/ai_roadmap_labs/lab02_specializations_depth.py",
+        "marker": "AI_ROADMAP_LAB02_SPECIALIZATIONS_DEPTH",
+        "command": "python3 tools/ai_roadmap_labs/lab02_specializations_depth.py",
+        "proves": "موجّه قدرة←تخصص من النص، وتمرير حقيقي يُظهر أن العمق يغيّر التمثيل والمسار"
+      }
+    },
+    {
+      "id": "user-vs-engineer",
+      "rank": 5,
+      "timestampLabel": "04:11",
+      "timestampSeconds": 251,
+      "titleAr": "الفرق بين AI User وAI Engineer",
+      "titleEn": "The difference between an AI user and an AI engineer (04:11)",
+      "sourceLevel": "transcript",
+      "sourceLevelAr": "نص مفرّغ في اللقطة",
+      "videoSays": "قبل أن تبدأ رحلة التعلم سؤال عليك إجابته: هل تريد استخدام الذكاء الاصطناعي أم بناءه؟ ومن هنا ينقسم الطريق: المسار الأول أن تكون AI User أي مستخدمًا للأدوات… (ينقطع النص المفرّغ هنا في منتصف الجملة). عنوان الفصل نفسه يقابل بين المستخدم والمهندس، وبقية الحلقة (الفصول 05:11 فصاعدًا) هي خريطة طريق الثاني خطوة بخطوة.",
+      "secret": "سؤال «تستخدم أم تبني؟» يُجاب قبل أول درس: إجابته تقرر الخريطة كلها (أدوات جاهزة أم خطوات بناء خمس) وتوفّر شهور تيه بين مسارين.",
+      "limit": "النص المفرّغ يغطي طرح السؤال وبداية جواب المستخدم وينقطع في منتصف الجملة؛ تفصيل طريق المهندس من عناوين الفصول التالية ووصف الحلقة، لا من نص مُستَرجَع لهذا الفصل.",
+      "lab": {
+        "id": "lab03",
+        "labelAr": "تستخدمه أم تبنيه؟ (04:11)",
+        "path": "tools/ai_roadmap_labs/lab03_user_vs_engineer.py",
+        "marker": "AI_ROADMAP_LAB03_USER_VS_ENGINEER",
+        "command": "python3 tools/ai_roadmap_labs/lab03_user_vs_engineer.py",
+        "proves": "محرك قرار يحوّل إجابة السؤال الحاسم إلى مسار بخطواته الحقيقية مرتبة"
+      }
+    },
+    {
+      "id": "step1-mathematics",
+      "rank": 6,
+      "timestampLabel": "05:11",
+      "timestampSeconds": 311,
+      "titleAr": "أول خطوة — الرياضيات",
+      "titleEn": "Step one: mathematics (05:11)",
+      "sourceLevel": "description",
+      "sourceLevelAr": "وصف الفيديو",
+      "videoSays": "أول خطوة في الخريطة: الرياضيات بفروعها الثلاثة المسماة في الوصف: الجبر الخطي (Linear Algebra) والتفاضل والتكامل (Calculus) والإحصاء والاحتمالات (Statistics & Probability)، ولكل فرع مصادر مقترحة في الوصف: Khan Academy وشروح عربية على يوتيوب (قوائم تشغيل) وكورس شامل للفروع الثلاثة، إضافة إلى سلسلة The Essence of Calculus.",
+      "secret": "الرياضيات المطلوبة للبداية ثلاث أدوات قابلة للتنفيذ فورًا: ضرب موزون، وميل/تدرج، واحتمال — لا «إتقان الرياضيات» ككل قبل لمس الكود.",
+      "limit": "من وصف الفيديو؛ روابط المصادر (بعضها تجاري مدفوع) كما وردت في الوصف عند اللقطة — لا يوصي المسار بها ولا يتحقق من عملها ولا من أهليتها.",
+      "lab": {
+        "id": "lab04",
+        "labelAr": "الرياضيات الثلاث في بايثون (05:11 · 06:07)",
+        "path": "tools/ai_roadmap_labs/lab04_math_toolkit.py",
+        "marker": "AI_ROADMAP_LAB04_MATH_TOOLKIT",
+        "command": "python3 tools/ai_roadmap_labs/lab04_math_toolkit.py",
+        "proves": "جبر خطي وتفاضل واحتمال دوالًا صغيرة محسوبة ومتحققًا منها برقم النظرية"
+      }
+    },
+    {
+      "id": "step2-python",
+      "rank": 7,
+      "timestampLabel": "06:07",
+      "timestampSeconds": 367,
+      "titleAr": "تاني خطوة — Python",
+      "titleEn": "Step two: Python (06:07)",
+      "sourceLevel": "description",
+      "sourceLevelAr": "وصف الفيديو",
+      "videoSays": "ثاني خطوة: البرمجة — أساسيات Python أولًا (شرح بالعربية على يوتيوب في الوصف)، ثم Python for Data Analysis، ويجاورها في قسم البرمجة بالوصف: Linux وSQL Server.",
+      "secret": "بايثون هو لغة تنفيذ الخريطة كلها: الرياضيات تُكتب به، والبيانات تُحلَّل به، والنماذج تُبنى به — لهذا جاء قبل البيانات والنماذج.",
+      "limit": "من وصف الفيديو؛ ترتيب الخمس خطوات كما عنونت الحلقة نفسها.",
+      "lab": {
+        "id": "lab04",
+        "labelAr": "الرياضيات الثلاث في بايثون (05:11 · 06:07)",
+        "path": "tools/ai_roadmap_labs/lab04_math_toolkit.py",
+        "marker": "AI_ROADMAP_LAB04_MATH_TOOLKIT",
+        "command": "python3 tools/ai_roadmap_labs/lab04_math_toolkit.py",
+        "proves": "جبر خطي وتفاضل واحتمال دوالًا صغيرة محسوبة ومتحققًا منها برقم النظرية"
+      }
+    },
+    {
+      "id": "step3-data-sql",
+      "rank": 8,
+      "timestampLabel": "07:00",
+      "timestampSeconds": 420,
+      "titleAr": "تالت خطوة — Data Analysis وSQL",
+      "titleEn": "Step three: data analysis and SQL (07:00)",
+      "sourceLevel": "description",
+      "sourceLevelAr": "وصف الفيديو",
+      "videoSays": "ثالث خطوة: تحليل البيانات وSQL — العمل على البيانات الحقيقية وسؤالها (استعلامات) قبل بناء أي نموذج، بمصادر مذكورة في قسمي البرمجة والبيانات من الوصف (Python for Data Analysis وSQL Server).",
+      "secret": "النموذج قبل البيانات الجيدة تخمين مكلف: جدولٌ واحد واستعلامٌ واحد صادق (SELECT موجّه) يسبقان أي خوارزمية.",
+      "limit": "من وصف الفيديو؛ أدوات الخطوة في المختبر محلية (sqlite3 قياسية) لا خادم SQL فعلي.",
+      "lab": {
+        "id": "lab05",
+        "labelAr": "بيانات وSQL ونموذج (07:00 · 08:19)",
+        "path": "tools/ai_roadmap_labs/lab05_data_sql_ml.py",
+        "marker": "AI_ROADMAP_LAB05_DATA_SQL_ML",
+        "command": "python3 tools/ai_roadmap_labs/lab05_data_sql_ml.py",
+        "proves": "جدول sqlite3 حقيقي يُسأل بـSELECT، وبيرسيبترون يتعلم الاجتياز من الأمثلة بدقة كاملة"
+      }
+    },
+    {
+      "id": "step4-machine-learning",
+      "rank": 9,
+      "timestampLabel": "08:19",
+      "timestampSeconds": 499,
+      "titleAr": "رابع خطوة — Machine Learning",
+      "titleEn": "Step four: machine learning (08:19)",
+      "sourceLevel": "description",
+      "sourceLevelAr": "وصف الفيديو",
+      "videoSays": "رابع خطوة: Machine Learning — بمصدرين مسميين في الوصف: كورس شامل من المبتدئ إلى المتقدم وشرح بالعربية. وهذا هو التحول المعلن في فصل التخصصات: التعلم من البيانات بدل برمجة كل خطوة يدويًّا.",
+      "secret": "خطوة التعلم الآلي هي نقطة التحول المفاهيمي في الخريطة: من كتابة القواعد بيدك إلى تعليمها من أمثلة موسومة — ولهذا جاءت بعد البيانات لا قبلها.",
+      "limit": "من وصف الفيديو؛ أسماء روابط المصادر فيه (منصات تجارية) بلا تحقق من عملها هنا.",
+      "lab": {
+        "id": "lab05",
+        "labelAr": "بيانات وSQL ونموذج (07:00 · 08:19)",
+        "path": "tools/ai_roadmap_labs/lab05_data_sql_ml.py",
+        "marker": "AI_ROADMAP_LAB05_DATA_SQL_ML",
+        "command": "python3 tools/ai_roadmap_labs/lab05_data_sql_ml.py",
+        "proves": "جدول sqlite3 حقيقي يُسأل بـSELECT، وبيرسيبترون يتعلم الاجتياز من الأمثلة بدقة كاملة"
+      }
+    },
+    {
+      "id": "step5-deep-learning",
+      "rank": 10,
+      "timestampLabel": "09:56",
+      "timestampSeconds": 596,
+      "titleAr": "خامس خطوة — Deep Learning",
+      "titleEn": "Step five: deep learning (09:56)",
+      "sourceLevel": "description",
+      "sourceLevelAr": "وصف الفيديو",
+      "videoSays": "خامس خطوة: Deep Learning — بمصدرين في الوصف: أساسيات التعلم العميق وكورس TensorFlow. وهي الشبكات الأعمق التي عرّفها فصل 03:32، موقعها أخيرًا في الخريطة لأنها تبني على ما قبلها.",
+      "secret": "العمق لا يسبق البنية: بيانات ضخمة ونماذج كلاسيكية مفهومة أولًا، ثم طبقات أعمق — الترتيب حماية من الحيرة لا بيروقراطية.",
+      "limit": "من وصف الفيديو؛ محرك الشبكات العميقة الحقيقي خارج مختبرات هذا المسار (موضوع المسار الثاني).",
+      "lab": {
+        "id": "lab06",
+        "labelAr": "الخريطة والبورتفوليو والاستبدال (09:56 · 10:37 · 11:37)",
+        "path": "tools/ai_roadmap_labs/lab06_roadmap_portfolio.py",
+        "marker": "AI_ROADMAP_LAB06_ROADMAP_PORTFOLIO",
+        "command": "python3 tools/ai_roadmap_labs/lab06_roadmap_portfolio.py",
+        "proves": "متعقّب خريطة بترتيب الحلقة وقاعدة جاهزية معلنة وإطار استبدالٍ موسوم الأساس"
+      }
+    },
+    {
+      "id": "portfolio-and-market",
+      "rank": 11,
+      "timestampLabel": "10:37",
+      "timestampSeconds": 637,
+      "titleAr": "إزاي تبني Portfolio وتستعد لسوق العمل؟",
+      "titleEn": "How to build a portfolio and prepare for the job market? (10:37)",
+      "sourceLevel": "description",
+      "sourceLevelAr": "وصف الفيديو",
+      "videoSays": "كيف تبني Portfolio وتستعد لسوق العمل: مشاريع تُترجم خطوات الخريطة إلى منتجات قابلة للعرض — ووصف الحلقة يعد من مقدمته: «هنمشي خطوة بخطوة … لحد بناء مشاريع تقدر تضيفها للـ Portfolio بتاعك» والجمهور المستهدف: طالب وخريج ومبرمج مبتدئ ومن يكتشف المجال.",
+      "secret": "البورتفوليو ترجمةٌ للخريطة لا سيرة ذاتية: مشروعٌ واحد عامل لكل خطوة خيرٌ من شهادات لكل موضوع.",
+      "limit": "من وصف الفيديو؛ معايير سوق العمل الحقيقية (توظيف وقبول) خارج نطاق الحلقة والمسار ولا تُدّعى.",
+      "lab": {
+        "id": "lab06",
+        "labelAr": "الخريطة والبورتفوليو والاستبدال (09:56 · 10:37 · 11:37)",
+        "path": "tools/ai_roadmap_labs/lab06_roadmap_portfolio.py",
+        "marker": "AI_ROADMAP_LAB06_ROADMAP_PORTFOLIO",
+        "command": "python3 tools/ai_roadmap_labs/lab06_roadmap_portfolio.py",
+        "proves": "متعقّب خريطة بترتيب الحلقة وقاعدة جاهزية معلنة وإطار استبدالٍ موسوم الأساس"
+      }
+    },
+    {
+      "id": "will-ai-replace-us",
+      "rank": 12,
+      "timestampLabel": "11:37",
+      "timestampSeconds": 697,
+      "titleAr": "هل الذكاء الاصطناعي هيستبدلنا؟",
+      "titleEn": "Will AI replace us? (11:37)",
+      "sourceLevel": "description",
+      "sourceLevelAr": "وصف الفيديو",
+      "videoSays": "السؤال الأخير بعنوانه الصريح ختامًا للحلقة. إطاره من بنية الحلقة نفسها: سؤال الفصل الخامس (تستخدم أم تبني؟) والخطوات الخمس للباني — من يبني الأنظمة ويحلل البيانات ويتحقق من المخرجات يشغل الأدوار الأصعب على الاستبدال، بينما يبقى المستخدم تابعًا لأدوات غيره.",
+      "secret": "سؤال الاستبدال لا يُجاب تنبؤًا بل تصنيفًا: ما الذي تفعله الآلة عنك اليوم؟ وما الذي ما زال يحتاج حكمك؟ الفرق هو موضعك في الخريطة.",
+      "limit": "النص الحرفي لجواب هذا الفصل غير مُستَرجَع في اللقطة (لا نص مفرّغ بعد 04:11)؛ هنا عنوانه وإطاره المعلن من فصول الحلقة لا نصٌّ منسوب للفيديو.",
+      "lab": {
+        "id": "lab06",
+        "labelAr": "الخريطة والبورتفوليو والاستبدال (09:56 · 10:37 · 11:37)",
+        "path": "tools/ai_roadmap_labs/lab06_roadmap_portfolio.py",
+        "marker": "AI_ROADMAP_LAB06_ROADMAP_PORTFOLIO",
+        "command": "python3 tools/ai_roadmap_labs/lab06_roadmap_portfolio.py",
+        "proves": "متعقّب خريطة بترتيب الحلقة وقاعدة جاهزية معلنة وإطار استبدالٍ موسوم الأساس"
+      }
+    }
+  ],
+  "labs": [
+    {
+      "id": "lab01",
+      "labelAr": "يعني إيه ذكاء اصطناعي؟ (00:00 · 01:33)",
+      "path": "tools/ai_roadmap_labs/lab01_ai_abilities.py",
+      "marker": "AI_ROADMAP_LAB01_AI_ABILITIES",
+      "command": "python3 tools/ai_roadmap_labs/lab01_ai_abilities.py",
+      "proves": "ست قدرات بشرية من النص، وكل قدرة لها تخصص يحاكيها — التعريف محاكاةٌ لمهمة محددة قابل للفحص"
+    },
+    {
+      "id": "lab02",
+      "labelAr": "التخصصات والعمق (02:37 · 03:32)",
+      "path": "tools/ai_roadmap_labs/lab02_specializations_depth.py",
+      "marker": "AI_ROADMAP_LAB02_SPECIALIZATIONS_DEPTH",
+      "command": "python3 tools/ai_roadmap_labs/lab02_specializations_depth.py",
+      "proves": "موجّه قدرة←تخصص من النص، وتمرير حقيقي يُظهر أن العمق يغيّر التمثيل والمسار"
+    },
+    {
+      "id": "lab03",
+      "labelAr": "تستخدمه أم تبنيه؟ (04:11)",
+      "path": "tools/ai_roadmap_labs/lab03_user_vs_engineer.py",
+      "marker": "AI_ROADMAP_LAB03_USER_VS_ENGINEER",
+      "command": "python3 tools/ai_roadmap_labs/lab03_user_vs_engineer.py",
+      "proves": "محرك قرار يحوّل إجابة السؤال الحاسم إلى مسار بخطواته الحقيقية مرتبة"
+    },
+    {
+      "id": "lab04",
+      "labelAr": "الرياضيات الثلاث في بايثون (05:11 · 06:07)",
+      "path": "tools/ai_roadmap_labs/lab04_math_toolkit.py",
+      "marker": "AI_ROADMAP_LAB04_MATH_TOOLKIT",
+      "command": "python3 tools/ai_roadmap_labs/lab04_math_toolkit.py",
+      "proves": "جبر خطي وتفاضل واحتمال دوالًا صغيرة محسوبة ومتحققًا منها برقم النظرية"
+    },
+    {
+      "id": "lab05",
+      "labelAr": "بيانات وSQL ونموذج (07:00 · 08:19)",
+      "path": "tools/ai_roadmap_labs/lab05_data_sql_ml.py",
+      "marker": "AI_ROADMAP_LAB05_DATA_SQL_ML",
+      "command": "python3 tools/ai_roadmap_labs/lab05_data_sql_ml.py",
+      "proves": "جدول sqlite3 حقيقي يُسأل بـSELECT، وبيرسيبترون يتعلم الاجتياز من الأمثلة بدقة كاملة"
+    },
+    {
+      "id": "lab06",
+      "labelAr": "الخريطة والبورتفوليو والاستبدال (09:56 · 10:37 · 11:37)",
+      "path": "tools/ai_roadmap_labs/lab06_roadmap_portfolio.py",
+      "marker": "AI_ROADMAP_LAB06_ROADMAP_PORTFOLIO",
+      "command": "python3 tools/ai_roadmap_labs/lab06_roadmap_portfolio.py",
+      "proves": "متعقّب خريطة بترتيب الحلقة وقاعدة جاهزية معلنة وإطار استبدالٍ موسوم الأساس"
+    }
+  ]
+}

@@ -8,11 +8,13 @@ import {
   ChevronDown,
   CircleUser,
   Cloud,
+  Compass,
   FileDiff,
   FileText,
   FolderKanban,
   FolderOpen,
   Globe,
+  GraduationCap,
   Layers,
   LayoutTemplate,
   LogIn,
@@ -300,6 +302,24 @@ export default function Sidebar({
                   <FolderKanban className="h-4 w-4 shrink-0 text-zinc-400 group-hover:text-brand-red-500" />
                   {expanded && <span>{lang === 'ar' ? 'المشاريع' : 'Projects'}</span>}
                 </button>
+                <Link
+                  href="/learn"
+                  onClick={closeMobile}
+                  aria-label={lang === 'ar' ? 'مسارات التعلم' : 'Learning paths'}
+                  className="group flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-sm text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-white/[.055] dark:hover:text-white"
+                >
+                  <GraduationCap className="h-4 w-4 shrink-0 text-zinc-400 group-hover:text-brand-red-500" />
+                  {expanded && <span>{lang === 'ar' ? 'مسارات التعلم' : 'Learning paths'}</span>}
+                </Link>
+                <Link
+                  href="/manus-tour"
+                  onClick={closeMobile}
+                  aria-label={lang === 'ar' ? 'جولة مانوس' : 'Manus tour'}
+                  className="group flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-sm text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-white/[.055] dark:hover:text-white"
+                >
+                  <Compass className="h-4 w-4 shrink-0 text-zinc-400 group-hover:text-brand-red-500" />
+                  {expanded && <span>{lang === 'ar' ? 'جولة مانوس' : 'Manus tour'}</span>}
+                </Link>
               </div>
               {expanded && activeSession && (
                 <button

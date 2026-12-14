@@ -17,6 +17,10 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import ManusTourPage from '@/app/manus-tour/page';
 import {
   COMPONENT_ROWS,
+  LIVE_UPDATE_2026,
+  LIVE_UPDATE_CAPTURED_AT,
+  LIVE_UPDATE_EVIDENCE,
+  LIVE_UPDATE_SCOPE,
   REPORT,
   VERIFIED_COUNT,
   ZONES,
@@ -127,5 +131,20 @@ describe('review export', () => {
     // الزر يتحول إلى رابط تنزيل؛ نولّد مرة أخرى عبر إعادة الرسم غير ممكن،
     // لذلك نتحقق أن التحرير يحدث عند إعادة التوليد من داخل الصفحة.
     expect(revokeObjectURL).not.toHaveBeenCalled();
+  });
+
+  it('يعرض قسم التحديث الحي بصفوفه ومصادره الرسمية وحدوده من طبقة manusDoc', () => {
+    render(<ManusTourPage />);
+    const text = screen.getByRole('main').textContent ?? '';
+    expect(text).toContain('تحديث حي — مانوس 2.0');
+    for (const row of LIVE_UPDATE_2026) {
+      expect(text).toContain(row.areaAr);
+      expect(text).toContain(row.sourceUrl);
+    }
+    expect(text).toContain(LIVE_UPDATE_EVIDENCE);
+    expect(text).toContain(LIVE_UPDATE_CAPTURED_AT);
+    for (const note of LIVE_UPDATE_SCOPE) {
+      expect(text).toContain(note.slice(0, 40));
+    }
   });
 });

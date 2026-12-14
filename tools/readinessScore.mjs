@@ -44,6 +44,9 @@ export function walk(dir, matches, acc = []) {
     return acc;
   }
   for (const name of entries) {
+    // مدخلات مخفية عابرة (مثل tests/.probe-* التي يكتبها مسبار الدلالية)
+    // ليست مصادر: رؤيتها هنا كانت تحرّك العدّادات أثناء تشغيل متوازٍ في CI.
+    if (name.startsWith('.')) continue;
     const rel = `${dir}/${name}`;
     let st;
     try {

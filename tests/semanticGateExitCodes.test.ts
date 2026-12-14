@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
@@ -54,7 +55,10 @@ describe('semanticLayerProbe — exit codes', () => {
   }, 120_000);
 
   it('gate run with any changed similarity returns 1 and names the difference', () => {
-    const dir = mkdtempSync(join(ROOT, 'tests', '.gate-'));
+    // في tmpdir حصرًا: مجلد مؤقت داخل الشجرة (tests/.gate-*) كان يُرى
+    // كملفات غير متتبعة فيُحرّف مولّد nexus أثناء تشغيل gateCoverage
+    // المتوازي في CI — انحراف "nexus map" الوهمي في PR #231.
+    const dir = mkdtempSync(join(tmpdir(), 'celia-gate-'));
     const tampered = join(dir, 'tampered.json');
     try {
       const baseline = JSON.parse(readFileSync(BASELINE, 'utf8')) as {

@@ -4,6 +4,10 @@ import { execFileSync } from 'node:child_process';
 import {
   COMPONENT_ROWS,
   GROUP_LABELS,
+  LIVE_UPDATE_2026,
+  LIVE_UPDATE_CAPTURED_AT,
+  LIVE_UPDATE_EVIDENCE,
+  LIVE_UPDATE_SCOPE,
   GROUP_OF,
   PAGE_KINDS,
   REPORT,
@@ -202,5 +206,42 @@ describe('the review export is self-contained', () => {
     } finally {
       injected.heading = original;
     }
+  });
+});
+
+describe('طبقة التحديث الحي (مانوس 2.0) — مصدر ثانٍ مؤرخ لا يمس طبقة الـPDF', () => {
+  it('كل صف له مصدر رسمي حي وتاريخ لقطة موثق في اسم ملف الدليل', () => {
+    expect(LIVE_UPDATE_CAPTURED_AT).toBe('2026-12-13');
+    expect(LIVE_UPDATE_EVIDENCE).toBe(
+      `docs/evidence/manus-2-live-capture-${LIVE_UPDATE_CAPTURED_AT}.md`,
+    );
+    expect(existsSync(LIVE_UPDATE_EVIDENCE)).toBe(true);
+    const ids = new Set<string>();
+    for (const row of LIVE_UPDATE_2026) {
+      expect(ids.has(row.id)).toBe(false);
+      ids.add(row.id);
+      expect(row.sourceUrl).toMatch(/^https:\/\/manus\.im\//);
+      expect(row.areaAr.length).toBeGreaterThan(3);
+      expect(row.claimAr.length).toBeGreaterThan(40);
+    }
+    expect(ids.size).toBe(LIVE_UPDATE_2026.length);
+    expect(ids.size).toBeGreaterThanOrEqual(10);
+  });
+
+  it('أرقام الأسعار الأولية تأتي من صفحة الأسعار الرسمية نفسها', () => {
+    const joined = LIVE_UPDATE_2026.map((r) => `${r.areaAr} ${r.claimAr}`).join(' ');
+    expect(joined).toContain('Cascade');
+    expect(joined).toContain('4,000');
+    expect(joined).toContain('40,000');
+    expect(joined).toContain('300');
+    expect(joined).toContain('Cloud Computer');
+  });
+
+  it('حدود الطبقة معلنة: حارس الـPDF وحقيقة عدادات الأسعار', () => {
+    expect(LIVE_UPDATE_SCOPE.length).toBeGreaterThanOrEqual(3);
+    const scope = LIVE_UPDATE_SCOPE.join(' ');
+    expect(scope).toContain('manus:check');
+    expect(scope).toContain('عدادات متحركة');
+    expect(scope).toContain('ادعاءات ناشر');
   });
 });
