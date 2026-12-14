@@ -50,6 +50,7 @@ __pycache__/
 # transient in-tree test temp dirs (must never pose as untracked sources
 # to the filesystem-scanning artefact generators)
 /tests/.gate-*/
+/tests/.probe-*/
 
 # Private database exports (never commit archives)
 *.dump
