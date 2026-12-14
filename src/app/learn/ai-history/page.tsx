@@ -198,6 +198,9 @@ export default function AiHistoryPage() {
             — الحلقة الثالثة للغندور (الرؤية والقرار والخطأ والبيانات) بمختبراتها الستة على هذا
             الأساس نفسه.
           </p>
+          <p>
+            كل المسارات في نظامٍ واحد: <Link href="/learn" className="underline">فهرس نظام التعلم</Link>.
+          </p>
         </footer>
       </div>
     </main>

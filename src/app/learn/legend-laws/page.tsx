@@ -173,6 +173,9 @@ export default function LegendLawsPage() {
             {legendLaws.meta.updateNote}. المنهج الكامل والتمارين في{' '}
             <code className="text-[10px]">docs/LEGEND-LAWS-PYTHON-MAGIC-AR.md</code>.
           </p>
+          <p>
+            كل المسارات في نظامٍ واحد: <Link href="/learn" className="underline">فهرس نظام التعلم</Link>.
+          </p>
         </footer>
       </div>
     </main>

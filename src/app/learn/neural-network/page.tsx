@@ -181,6 +181,9 @@ export default function NeuralNetworkPage() {
             — حلقة «هل تتوقف عن تعلم البرمجة؟» بمنهج بوابة الإجماع والتدقيق الجنائي ومختبراتها
             الستة على هذا الأساس نفسه.
           </p>
+          <p>
+            كل المسارات في نظامٍ واحد: <Link href="/learn" className="underline">فهرس نظام التعلم</Link>.
+          </p>
         </footer>
       </div>
     </main>

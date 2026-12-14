@@ -6,7 +6,7 @@
     "repo": "celiaelazamey-arch/celasay",
     "productionUrl": "https://celasay.pro",
     "healthPath": "/api/health",
-    "repoFiles": 737,
+    "repoFiles": 739,
     "driveFiles": 96,
     "drivePresent": 79,
     "drivePending": 17,
@@ -18,7 +18,7 @@
     "vercelScope": "الالتزام المنشور يُستنسخ في commitSha داخل /api/health"
   },
   "counts": {
-    "github": 737,
+    "github": 739,
     "drive": 96,
     "vercel": 1
   },
@@ -1629,6 +1629,12 @@
     },
     {
       "path": "src/app/learn/neural-network/page.tsx",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/app/learn/page.tsx",
       "surfaces": [
         "github"
       ]
@@ -3285,6 +3291,12 @@
     },
     {
       "path": "tests/leaderboardView.test.tsx",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/learnHub.test.tsx",
       "surfaces": [
         "github"
       ]
