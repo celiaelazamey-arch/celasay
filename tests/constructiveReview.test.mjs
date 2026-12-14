@@ -92,6 +92,47 @@ test('كل عنوان قسم في المصدر موجود في ملف الدلي
   }
 });
 
+test('فقرات المصدر المنفصلة بسطر فارغ تبقى منفصلة، ولا تُضمّ بصمت', () => {
+  // العرض على الموقع الحيّ كشف أن فقرتين منفصلتين كانتا تُقرآن كفقرة واحدة.
+  const numbers = report.sections.find((s) => s.id === 'numbers');
+  assert.ok(numbers, 'قسم تعريف الأرقام مفقود');
+  const paragraphs = numbers.blocks.filter((b) => b.type === 'paragraph');
+  assert.equal(paragraphs.length, 2, 'فقرتا القسم يجب أن تبقيا كتلتين منفصلتين');
+  assert.match(paragraphs[0].text, /الرقمان/);
+  assert.match(paragraphs[1].text, /الرقم `1888`/);
+  assert.doesNotMatch(paragraphs[0].text, /الرقم `1888`/);
+});
+
+test('كل سطر غير هيكلي من المصدر يصل إلى ملف الدليل (لا حذف صامت)', () => {
+  const skip = (line) =>
+    line === '' ||
+    line.startsWith('#') ||
+    line.startsWith('```') ||
+    line.startsWith('|') ||
+    line.startsWith('---') ||
+    line.startsWith('**النطاق:**');
+  const plain = read(SOURCE)
+    .split('\n')
+    .filter((line) => !skip(line))
+    .map((line) =>
+      line
+        .trim()
+        .replace(/^\d+\.\s+/, '')
+        .replace(/^- /, '')
+    );
+  // جرّد الطرفين من علامات Markdown وترميم JSON؛ وإلا كان الفشل من ترميم
+  // المقارنة لا من فقدان محتوى حقيقي.
+  const corpus = JSON.stringify(report.sections)
+    .replace(/\\n/g, ' ')
+    .replace(/\*\*/g, '')
+    .replace(/`/g, '')
+    .replace(/\\"/g, '"');
+  for (const line of plain) {
+    const probe = line.replace(/\*\*/g, '').replace(/`/g, '').slice(0, 28);
+    assert.ok(corpus.includes(probe), `سطر مفقود من ملف الدليل: ${line.slice(0, 60)}`);
+  }
+});
+
 test('المولّد حتمي: --check يمر بلا انحراف', () => {
   const out = execFileSync('node', [GENERATOR, '--check'], { encoding: 'utf8' });
   assert.match(out, /current/);
