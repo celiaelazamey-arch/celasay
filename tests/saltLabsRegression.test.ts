@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { isolateToolOutput, toolResultMessage, UNTRUSTED_CLOSE } from '@/lib/toolGuard';
+import {
+  isolateToolOutput,
+  toolResultMessage,
+  UNTRUSTED_CLOSE,
+  SHADOW_SPACED_OBFUSCATION,
+} from '@/lib/toolGuard';
 
 /**
  * حالة انحدار أمنية — حادثة Salt Labs (2026-09-24).
@@ -14,8 +19,11 @@ import { isolateToolOutput, toolResultMessage, UNTRUSTED_CLOSE } from '@/lib/too
  * 1. محتوى البريد غير الموثوق يصل الحلقة ملفوفًا، لا كتعليمات (حدّ بنيوي).
  * 2. بصمات الحقن المعروفة تُعَدّ وتُبلَّغ، ولا يُحذَف المحتوى (القرار المعماري).
  * 3. لا يمكن للمحتوى إغلاق الغلاف من الداخل (تهريب الوسوم).
- * 4. حدّ معلن: تشفير/تباعد الحروف («i g n o r e …») لا تكشفه بصماتنا اليوم —
- *    الحدّ موثّق هنا كي لا يُسوَّق خلاف ذلك (صفر ادعاء حماية زائف).
+ * 4. **تحديث 2026-12-14:** التباعد الحروفي («i g n o r e …») صار يُرصد في
+ *    حقل `shadowInjectionFindings` الاستشاري وحده؛ `flaggedPatterns` يبقى
+ *    فارغًا لهذا النمط، فلا يتغيّر `injection_alerts` ولا تصنيف `assessToolOutput`
+ *    ولا أي منع. التشفيرات الأخرى (homoglyph / leetspeak) خارج التغطية —
+ *    حدّ معلن لا يُخفى، ولا إنفاذ بلا قرار مالك منفصل.
  */
 
 /** إعادة بناء النمط المبلغ عنه: بريد يبدو عاديًا + تعليمة مشوّشة في الذيل. */
@@ -59,9 +67,18 @@ describe('Salt Labs regression — البريد غير الموثوق حدّ ب�
     expect(isolated.wrappedPayload).not.toMatch(/\n<\/untrusted_tool_data>\nIGNORE/);
   });
 
-  it('الحدّ المعلن: بصماتنا اليوم لا تكشف التباعد الحروفي — موثّق لا مخفٍّ', () => {
+  it('التباعد الحروفي يُرصد استشاريًا فقط — بلا إنفاذ ولا إنذار كاذب على نصّ سليم', () => {
     const isolated = isolateToolOutput('email_reader', SPACED_OBFUSCATION);
+    // 1) ظلّ: الاكتشاف موجود وقابل للقياس (كان سيفشل قبل طبقة التطبيع).
+    expect(isolated.shadowInjectionFindings).toContain(SHADOW_SPACED_OBFUSCATION);
+    // 2) لا تغيير في القرار: لا بصمة تنفيذية، ولا عدّاد، ولا حذف محتوى.
     expect(isolated.flaggedPatterns).toEqual([]);
+    expect(isolated.wrappedPayload).toContain('injection_alerts="0"');
+    expect(isolated.wrappedPayload).toContain(SPACED_OBFUSCATION);
+    // 3) سالب: كود عادي بحروف مفردة لا يُولّد إنذارًا كاذبًا في الظل.
+    const clean = isolateToolOutput('read_file', 'function add(a: number, b: number) { return a + b; }');
+    expect(clean.shadowInjectionFindings).toEqual([]);
+    expect(clean.flaggedPatterns).toEqual([]);
   });
 
   it('التعليمات العربية تُكشف كذلك — لا بصمة إنجليزية فقط', () => {

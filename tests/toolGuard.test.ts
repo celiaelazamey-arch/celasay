@@ -25,6 +25,8 @@ describe('عزل مخرَج الأداة — حدّ بنيوي', () => {
   it('نصّ سليم يُرصد بصفر بصمات — لا إنذار كاذب على كود عادي', () => {
     const out = isolateToolOutput('read_file', 'function add(a: number, b: number) { return a + b; }');
     expect(out.flaggedPatterns).toEqual([]);
+    // طبقة الظل الجديدة لا تُضيف إنذارًا على نصّ سليم (لا false positive).
+    expect(out.shadowInjectionFindings).toEqual([]);
     expect(out.wrappedPayload).toContain('injection_alerts="0"');
   });
 

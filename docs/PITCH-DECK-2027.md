@@ -5,6 +5,21 @@
 **Live Production Platform:** Autonomous Agent Workspace · Zero-Trust Isolated Sandbox · RTL-First Experience  
 **Status:** 100% Verified Production Ready (1,797 Automated Tests · 0 Failures · 0 Vulnerabilities)
 
+> **بطاقة صدق — أُضيفت 2026-12-14، وكل أقسام الملف أدناه محفوظة كما هي.**
+> **نوع الوثيقة:** تعريفية/تسويقية **مسودة**، ليست تدقيقًا معتمدًا ولا شهادة جاهزية إنتاج، ولا يترتب عليها إذن نشر أو دمج.
+> ما تحقّق فعليًا موثّق في [`compliance/README.md`](compliance/README.md) (ادعاء ← ملف ← أمر إعادة إنتاج ← حدّه)،
+> وما لم يُقَس موسوم `UNMEASURED` أدناه. المرجع الحاكم: [`CELIA-ENGINEERING-LAWS-AR.md`](CELIA-ENGINEERING-LAWS-AR.md) §5،
+> وسبب هذه البطاقة: [`RABBANI-LAWS-CRITIQUE-AR.md`](RABBANI-LAWS-CRITIQUE-AR.md) م١.
+
+| الادعاء في هذه الوثيقة | الحالة | الدليل أو سبب عدم القياس |
+|---|---|---|
+| `100% Verified Production Ready` | `UNMEASURED` — صياغة تسويقية مطلقة | صفر قدرات بختم `EXISTS_VERIFIED` (القوانين §5)؛ عزل التنفيذ `NO-GO` ([`adr/0001-local-execution-isolation-ar.md`](adr/0001-local-execution-isolation-ar.md)) |
+| `54%` وفورات تكلفة · `+65%` سرعة | `UNMEASURED` | «محرّك اقتصاد المهمة» مفقود ([`CELIA-OS-2027-GAP-AUDIT-AR.md`](CELIA-OS-2027-GAP-AUDIT-AR.md) #39)؛ لا عدّاد تكلفة من `usage` فعلي |
+| `Zero data leaks` · ضمانات تشفيرية مطلقة | `UNMEASURED` | لا اختبار اختراق ولا مراجعة أمنية خارجية ([`compliance/README.md`](compliance/README.md) §3) |
+| `1,797` اختبارًا في `143` ملفًا | لقطة قياس أقدم بلا تاريخ | القياس المُعاد والموسوم بتاريخه في [`ONE-PAGER.md`](ONE-PAGER.md) §3 (مُنفَّذ لا مُعلَن) |
+| `630/630` بوابة الغموض | مقيس محليًا، بحدّ معلن | [`evidence/agent-eval.json`](evidence/agent-eval.json): 28 مهمة أوفلاين، تقيس صدق عقد الخرج لا جودة نموذج حيّ |
+| الأسعار، `100` مهمة مجانية، الهامش `>85%` | هدف منتج / قرار عمل، لا قياس | لا فواتير مزوّد فعلية؛ [`CELIA-MANUS-2027-RELEASE-READINESS-AR.md`](CELIA-MANUS-2027-RELEASE-READINESS-AR.md) |
+
 ---
 
 ## Executive Summary / الخلاصة التنفيذية
@@ -129,7 +144,7 @@ Built entirely on zero-cost, battle-hardened infrastructure primitives:
 
 ## Slide 7: Technical Proof & Reproducibility / الأدلة القابلة للتحقق
 
-Every number in this pitch deck is verified and reproducible from the repository with single-command honesty:
+الأوامر أدناه تعيد إنتاج **الأدلة الموجودة في الشجرة**، ولا تُثبت الأرقام الموسومة `UNMEASURED` في بطاقة الصدق أعلى الملف. أرقام الاختبارات في التعليقات لقطات قياس قديمة؛ القيمة الحالية في [`ONE-PAGER.md`](ONE-PAGER.md) §3:
 
 ```bash
 # 1. Verify 1,797 automated tests across 143 suites

@@ -175,6 +175,8 @@ export function renderMarkdown({ rows, counts }) {
     '> `verified` = the file, a test and the command all exist in this tree. `reported` = declared but',
     '> not fully evidenced here. `absent` = no evidence file exists. A doc edit cannot promote a row;',
     '> `node tools/capabilityTable.mjs --check` fails CI when this table and the tree disagree.',
+    '> `verified` هنا = وجود ملف واختبار وأمر في الشجرة — لا يساوي ختم `EXISTS_VERIFIED`',
+    '> ذا الشروط الستة في [`docs/CELIA-ENGINEERING-LAWS-AR.md`](docs/CELIA-ENGINEERING-LAWS-AR.md) §1.',
     '',
     MARKER_END,
   ].join('\n');

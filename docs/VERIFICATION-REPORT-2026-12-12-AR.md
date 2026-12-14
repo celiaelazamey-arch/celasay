@@ -344,8 +344,8 @@ $ gh api repos/…/branches/main/protection
 
 | المقياس | على هذا الالتزام | بعد الدمج في الشجرة الحيّة |
 |---|---:|---:|
-| تصريحات `it()/test()` (عدّاد readiness) | 1760 | **2072** (+4 حراس طبقة التحديث الحي في جولة مانوس: طبقة ثانية من صفحتي مانوس الرسميتين، حارس `manus:check` قائم) |
-| وحدات `tools/*.py` | 27 | **38** وحدة (+1 محرك `elzero_journey_engine.py` فوق محركات الأجزاء الخمسة السابقة؛ مختبرات `elzero_journey_labs/` حزمة فرعية لا وحدات `tools/*.py` مفردة) |
+| تصريحات `it()/test()` (عدّاد readiness) | 1760 | **2075** (= **2072** بعد دمج جولة مانوس: +4 حراس طبقة التحديث الحي، ثم +3 من `tests/claimHonesty.test.ts` في جولة النقد البنّاء 2026-12-14؛ التفاصيل في [`RABBANI-LAWS-CRITIQUE-AR.md`](RABBANI-LAWS-CRITIQUE-AR.md) §6) |
+| وحدات `tools/*.py` | 27 | **40** وحدة (= **38** سابقة + 1 أداة `planVerifierShadow.py` في جولة Hindsight + 1 أداة `externalSourceGuard.py` في جولة LangCore، كلتاهما 2026-12-14؛ و+1 محرك `elzero_journey_engine.py` فوق محركات الأجزاء الخمسة السابقة؛ مختبرات `elzero_journey_labs/` حزمة فرعية لا وحدات `tools/*.py` مفردة) |
 | مسارات API | 40 | **41** — أضاف #211 route MFA؛ **41 مسارًا** في الشجرة الحيّة |
 | سجل تنازلات الأسرار | 117 | **123 تنازلًا** · 123 مطابقة · «ledger is current» (7 قيم اختبارات MFA +1 قديم حُذف) |
 | الترحيلات (مطبَّق حيًّا / في المستودع) | 16/17 | **16/18** — `purge_preview` و`personal_workspace` معلّقان معلنان |

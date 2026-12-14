@@ -1,0 +1,43 @@
+{
+  "schema": 1,
+  "purpose": "سجلّ المصادر الخارجية التي استُفيد منها + بوابة منع تلوث ترخيصي لمستودع خاص",
+  "selfSlug": "celiaelazamey-arch/celasay",
+  "selfLicense": "Proprietary — All Rights Reserved (LICENSE.md)",
+  "reviewCycleDays": 31,
+  "watch": [
+    "hindsightai/hindsight",
+    "Misakago/langcore-live2d-studio"
+  ],
+  "sources": [
+    {
+      "id": "hindsightai/hindsight",
+      "url": "https://github.com/hindsightai/hindsight",
+      "license": "MIT",
+      "licenseScope": "source code",
+      "snapshot": "46cdfe5 / 2026-12-13",
+      "reviewedAt": "2026-12-14",
+      "reviewBy": "2027-01-14",
+      "codeCopied": false,
+      "assetsCopied": false,
+      "taken": "concepts only — retain/recall/reflect, evidence-backed observations, hard directives, strict bank isolation",
+      "commercialUse": "MIT permits use; no code copied, so no notice obligation arose",
+      "risk": "low",
+      "notes": "Cloned read-only to /tmp/hindsight-review (509 MB). No dependency installed. Implementation: docs/HINDSIGHT-SHADOW-LEDGER-AR.md."
+    },
+    {
+      "id": "Misakago/langcore-live2d-studio",
+      "url": "https://github.com/Misakago/langcore-live2d-studio",
+      "license": "AGPL-3.0-only",
+      "licenseScope": "source code AGPL-3.0-only / character artwork CC BY-NC-ND 4.0 / bundled MediaPipe Apache-2.0 / trademarks All Rights Reserved",
+      "snapshot": "733ddba / 2026-12-14",
+      "reviewedAt": "2026-12-14",
+      "reviewBy": "2027-01-14",
+      "codeCopied": false,
+      "assetsCopied": false,
+      "taken": "governance concepts only — dual-scope licensing, mandatory license field per pack, decoupling-gate idea, local-first security checklist, 'nothing is sent automatically'",
+      "commercialUse": "AGPL §13 extends source-offer duties to network users; artwork is non-commercial and no-derivatives; any code or asset use needs prior written permission",
+      "risk": "high-if-contaminated",
+      "notes": "Cloned read-only to /tmp/langcore-review (376 MB). No build, no dependency, no Live2D feature, no artwork. Implementation: docs/EXTERNAL-SOURCE-REGISTER-AR.md."
+    }
+  ]
+}
