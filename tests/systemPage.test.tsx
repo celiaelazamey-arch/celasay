@@ -1,4 +1,5 @@
 import hikmah from '../docs/evidence/hikmah.json';
+import competitiveEval from '../docs/evidence/competitive-eval.json';
 import sunnah from '@/data/sunnah.json';
 // @vitest-environment node
 import { describe, it, expect } from 'vitest';
@@ -244,4 +245,31 @@ it('قسم رحلة الزيرو: فصول ملتزَمة ومراسي مختب�
   expect(html).toContain('python3 tools/elzero_journey_engine.py --check');
   expect(html).toContain('href="/learn/elzero-journey"');
   expect(html).toContain('ينقطع عند قصة المستثمر السعودي');
+});
+
+it('لوحة التقييم التنافسي: أرقام حية من competitive-eval.json بلا حرف مكتوب يدويًّا', () => {
+  const html = renderToStaticMarkup(createElement(SystemPage));
+  expect(html).toContain('id="competitive-eval"');
+  expect(html).toContain('docs/evidence/competitive-eval.json');
+  expect(html).toContain('node tools/competitiveEval.mjs');
+  const pct = `${Math.round(competitiveEval.meanSuccessRate * 100)}%`;
+  expect(html).toContain(pct);
+  const first = competitiveEval.runs[0];
+  expect(html).toContain(`${first.completed}/${first.total}`);
+  expect(html).toContain(competitiveEval.tier);
+  // صفر محاولات شبكة في كل دورة — الادعاء المركزي للوحة
+  for (const run of competitiveEval.runs) {
+    expect(run.blockedEgressAttempts).toBe(0);
+  }
+  expect(html).toContain('محاولات شبكة محظورة');
+  // المهام الفاشلة معلنة بأسمائها من الملف
+  for (const task of competitiveEval.tasks.filter((t) => !t.completed)) {
+    expect(html).toContain(task.caseId);
+  }
+  // حدود الادعاء من الملف نفسه تظهر في اللوحة
+  for (const limit of competitiveEval.limits) {
+    expect(html).toContain(limit.slice(0, 30));
+  }
+  expect(competitiveEval.cost.usd).toBe(0);
+  expect(html).toContain('حدود الادعاء');
 });

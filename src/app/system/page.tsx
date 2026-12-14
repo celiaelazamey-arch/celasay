@@ -86,6 +86,38 @@ interface EvalReport {
   tasks?: { id: string; kind: string; checks: number; passed: boolean }[];
 }
 
+function readCompetitiveEval(): EvidenceRead<CompetitiveEvalReport> {
+  const label = 'docs/evidence/competitive-eval.json';
+  try {
+    const raw = readFileSync(
+      path.join(process.cwd(), 'docs/evidence/competitive-eval.json'),
+      'utf8'
+    );
+    return { data: JSON.parse(raw) as CompetitiveEvalReport, error: null };
+  } catch {
+    return { data: null, error: label };
+  }
+}
+
+interface CompetitiveEvalReport {
+  tier?: string;
+  suiteSize?: number;
+  meanSuccessRate?: number;
+  stdevSuccessRate?: number;
+  runs?: {
+    run: number;
+    completed: number;
+    total: number;
+    successRate: number;
+    meanDurationMs: number;
+    blockedEgressAttempts: number;
+  }[];
+  tasks?: { caseId: string; category: string; completed: boolean; stable: boolean }[];
+  perCategory?: Record<string, { completed: number; total: number; rate: number }>;
+  cost?: { usd: number; basis: string };
+  limits?: string[];
+}
+
 const GUARDS: [string, string][] = [
   ['تذبذب A→B→A', 'يُوقف بكود loop-oscillation بدل استنزاف سقف الخطوات'],
   ['كتابة على حالة قديمة', 'يُقارن أساس الكتابة المعلن بما قرأه النموذج، ويُميّز «تغيّر» من «لم يُعلن»'],
@@ -536,6 +568,106 @@ function ElzeroJourneyPanel() {
   );
 }
 
+function CompetitiveEvalPanel() {
+  // كل رقم هنا من docs/evidence/competitive-eval.json — ناتج تشغيل
+  // `node tools/competitiveEval.mjs` الفعلي (40 مهمة حتمية، صفر شبكة)،
+  // لا رقم مكتوب يدويًّا. الغياب يُعلن بحبة حمراء كأخواتها.
+  const report = readCompetitiveEval();
+  const data = report.data;
+  const ratePct =
+    typeof data?.meanSuccessRate === 'number'
+      ? `${Math.round(data.meanSuccessRate * 100)}%`
+      : null;
+  const firstRun = data?.runs?.[0];
+  const failedTasks = (data?.tasks ?? []).filter((task) => !task.completed);
+  const categoryLabels: Record<string, string> = {
+    calculation: 'حسابات',
+    'code-edit': 'تحرير كود',
+    other: 'أخرى',
+    question: 'أسئلة',
+    'workspace-search': 'بحث في مساحة العمل',
+  };
+  return (
+    <section id="competitive-eval" className={CARD}>
+      <div className="flex items-center gap-2 flex-wrap">
+        <Award className="w-4 h-4 text-amber-500" />
+        <h2 className="text-sm font-bold">التقييم التنافسي — أربعون مهمة بلا شبكة</h2>
+        {report.error || !data ? (
+          <span className={PILL_BAD}>ملف الدليل غائب</span>
+        ) : (
+          <span data-testid="competitive-rate" className={PILL_OK}>
+            {ratePct} نجاح · {firstRun ? `${firstRun.completed}/${firstRun.total}` : '—'}
+          </span>
+        )}
+      </div>
+      <p className={MUTED}>
+        المصدر: <code className="text-[10px]">docs/evidence/competitive-eval.json</code> — ناتج{' '}
+        <code className="text-[10px]">node tools/competitiveEval.mjs</code> (مجموعة من 40 مهمة
+        حتمية تعمل بلا أي socket؛ يُحظر الشبكة برمجيًّا ثم يُقاس الامتثال).
+      </p>
+      {data && (
+        <>
+          <p className="text-sm leading-7">
+            المستوى: <code className="text-[10px]">{data.tier ?? '—'}</code> · الانحراف
+            المعياري بين الدورات: <bdi dir="ltr">{data.stdevSuccessRate ?? '—'}</bdi> (حتمي
+            بالبناء) · التكلفة:{' '}
+            <bdi dir="ltr">${data.cost?.usd ?? '—'}</bdi> — {data.cost?.basis ?? ''}
+          </p>
+          <ul className="space-y-1">
+            {(data.runs ?? []).map((run) => (
+              <li key={run.run} className="text-xs leading-6">
+                الدورة {run.run}: <b>{run.completed}/{run.total}</b> (
+                <bdi dir="ltr">{Math.round(run.successRate * 100)}%</bdi>) — متوسط{' '}
+                <bdi dir="ltr">{run.meanDurationMs}ms</bdi> · محاولات شبكة محظورة:{' '}
+                <bdi dir="ltr">{run.blockedEgressAttempts}</bdi>
+              </li>
+            ))}
+          </ul>
+          {data.perCategory && (
+            <p className={`${MUTED} leading-relaxed`}>
+              بالفئة:{' '}
+              {Object.entries(data.perCategory)
+                .map(
+                  ([category, score]) =>
+                    `${categoryLabels[category] ?? category}: ${score.completed}/${score.total}`
+                )
+                .join(' · ')}
+            </p>
+          )}
+          {failedTasks.length > 0 && (
+            <p className="text-[11px] leading-relaxed text-amber-700 dark:text-amber-400">
+              المهام غير المنجزة مُعلنة لا مخفية:{' '}
+              {failedTasks.map((task) => task.caseId).join('، ')}.
+            </p>
+          )}
+          {data.limits && data.limits.length > 0 && (
+            <div className="rounded-lg bg-amber-500/10 px-3 py-2">
+              <p className="text-[11px] font-bold text-amber-700 dark:text-amber-400">
+                حدود الادعاء (من الملف نفسه):
+              </p>
+              <ul className="mt-1 space-y-0.5">
+                {data.limits.map((limit) => (
+                  <li
+                    key={limit}
+                    className="text-[11px] leading-relaxed text-amber-700 dark:text-amber-400"
+                  >
+                    · {limit}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          <p className={`${MUTED} leading-relaxed`}>
+            هذا قياس على مجموعة محلية حتمية بأحكام مستقلة لكل حالة، لا مواجهة مباشرة مع أي
+            منصة خارجية على مهام حقيقية — الرقم قابل لإعادة الإنتاج بالأمر أعلاه، وغيابه
+            سيُعلن هنا بدل رقم.
+          </p>
+        </>
+      )}
+    </section>
+  );
+}
+
 export default function SystemPage() {
   const cvab = readCvabReport();
   const verify = readVerificationReport();
@@ -584,6 +716,8 @@ export default function SystemPage() {
         <RightToolPanel />
 
         <ElzeroJourneyPanel />
+
+        <CompetitiveEvalPanel />
 
         <section id="charter" className={CARD}>
           <h2 className="font-bold text-lg">ميثاق النظام المستلهم من القرآن الكريم والسنة النبوية</h2>
