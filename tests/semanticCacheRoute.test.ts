@@ -151,7 +151,11 @@ describe('/api/agent — الذاكرة الدلالية', () => {
       })
     );
     expect(res.status).toBe(200);
-    expect(calls.some((c) => c.url.includes('/rest/v1/'))).toBe(false);
+    // الاستبعاد المقصود هنا هو الكاش الدلالي تحديدًا (لا قراءة ولا كتابة فيه).
+    // قيد دفتر الإنفاق (agent_spend_ledger) كتابةٌ مقصودة أخرى من ميزة
+    // الميزانية عند نجاح المزوّد — لا تختلط بهذا العقد.
+    expect(calls.some((c) => c.url.includes('/rest/v1/response_cache'))).toBe(false);
+    expect(calls.some((c) => c.url.includes('/rpc/match_response_cache'))).toBe(false);
   });
 
   it('بلا إعداد Supabase: المسار يعمل كالمعتاد والنموذج يُستدعى', async () => {
