@@ -2,6 +2,7 @@ import { sunnahAnswer } from '@/lib/sunnah';
 import { checkTurn } from '@/lib/quranCharter';
 import { buildHeaders } from '@/app/api/supabase/route';
 import { resolveServiceEnv, type SupabaseServiceEnv } from '@/lib/supabaseServiceEnv';
+import type { TaskBudgetInfo } from '@/lib/taskBudget';
 import type { AgentMode } from '@/types/arena';
 
 /**
@@ -45,6 +46,12 @@ export interface OfflineJobPayload {
   mode: AgentMode;
   modelId: string;
   files?: OfflineJobFile[];
+  /**
+   * تقدير الكلفة وسقف المهمة وقت الإدراج (وحدات داخلية — انظر taskBudget).
+   * اختياري للتوافق مع المهام المدرجة قبل الميزانية؛ التصريف يعيد تقدير
+   * غيابها عند التسوية ويوسم الأساس صراحة.
+   */
+  budget?: TaskBudgetInfo;
 }
 
 export interface OfflineJob {
@@ -274,6 +281,13 @@ export interface DrainSummary {
  * تصريف دفعة: سحب ← تنفيذ ← وسم النتيجة. المنفّذ يُمرَّر من المسار (يفصل
  * منطق النموذج عن التخزين، ويجعل الاختبار حتمياً).
  */
+export interface DrainJobOutcome {
+  status: 'completed' | 'failed';
+  reason?: string;
+  /** أُنجزت من سجل محلي ($0) لا من مزوّد — لا تُسوّى في دفتر الإنفاق. */
+  local?: boolean;
+}
+
 export async function drainOfflineQueue(
   env: SupabaseServiceEnv | null,
   options: {
@@ -281,6 +295,12 @@ export async function drainOfflineQueue(
     /** حصر التصريف في مهام مستخدم واحد (مسار الطلب المعتاد) — null = كل الطابور. */
     userId?: string | null;
     run: (job: OfflineJob) => Promise<string>;
+    /**
+     * إشعار بنتيجة نهائية مؤكدة (نجاح موثّق أو فشل مستنفد المحاولات).
+     * لا يُستدعى للمهام المعاد جدولتها — حجزها ما زال قائمًا. فشله لا
+     * يكسر التصريف أبدًا (يُبتلع هنا عمدًا: الدفتر تابع لا قائد).
+     */
+    onOutcome?: (job: OfflineJob, outcome: DrainJobOutcome) => void | Promise<void>;
   }
 ): Promise<DrainSummary> {
   const summary: DrainSummary = { claimed: 0, completed: 0, failed: 0, ids: [] };
@@ -288,6 +308,14 @@ export async function drainOfflineQueue(
 
   const jobs = await claimQueuedJobs(env, options.limit ?? QUEUE_DRAIN_BATCH, options.userId ?? null);
   summary.claimed = jobs.length;
+
+  const notify = async (job: OfflineJob, outcome: DrainJobOutcome): Promise<void> => {
+    try {
+      await options.onOutcome?.(job, outcome);
+    } catch {
+      // الدفتر تابع: أي فشل في الإشعار لا يُسقط تصريف بقية الدفعة.
+    }
+  };
 
   for (const job of jobs) {
     summary.ids.push(job.id);
@@ -297,17 +325,25 @@ export async function drainOfflineQueue(
       if (stop) {
         await markJobFailed(env, job.id, `charter-${stop.decision}:${stop.rule}`, job.attempts, 0);
         summary.failed += 1;
+        await notify(job, { status: 'failed', reason: `charter-${stop.decision}` });
         continue;
       }
-      const text = sunnahAnswer(job.payload.prompt, job.payload.lang) ?? await options.run(job);
+      const localText = sunnahAnswer(job.payload.prompt, job.payload.lang);
+      const text = localText ?? await options.run(job);
       if (!text.trim()) throw new Error('empty-result');
       const ok = await markJobCompleted(env, job.id, text);
-      if (ok) summary.completed += 1;
-      else summary.failed += 1;
+      if (ok) {
+        summary.completed += 1;
+        await notify(job, { status: 'completed', local: localText !== null });
+      } else summary.failed += 1;
     } catch (err) {
       const reason = err instanceof Error ? err.message : 'execution-failed';
       await markJobFailed(env, job.id, reason, job.attempts, job.max_attempts);
       summary.failed += 1;
+      // نتيجة نهائية فقط عند استنفاد المحاولات — غيرها إعادة جدولة وحجزها قائم.
+      if (job.attempts >= job.max_attempts) {
+        await notify(job, { status: 'failed', reason });
+      }
     }
   }
 

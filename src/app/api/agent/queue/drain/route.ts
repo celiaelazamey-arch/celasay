@@ -12,6 +12,8 @@ import {
   type OfflineJob,
 } from '@/lib/offlineQueue';
 import { probeQueueTable } from '@/lib/queueStats';
+import { recordSpendEntry } from '@/lib/spendLedger';
+import { estimateTaskCost } from '@/lib/taskBudget';
 import { clientKey, enforceRateLimit } from '@/lib/rateLimit';
 import { requireUser } from '@/lib/requireAuth';
 import { languageForPath } from '@/lib/workspace';
@@ -132,6 +134,43 @@ export async function POST(req: NextRequest) {
       limit: batchSize(req),
       userId: scopeUserId,
       run: executeJob,
+      // تسوية الدفتر عند كل نتيجة نهائية: نجاحٌ بتقدير المهمة المخزّن
+      // (أو مُعاد عند غيابه للمهام القديمة)، وفشلٌ بصفر. المحلي $0 يُتخطى.
+      onOutcome: async (job, outcome) => {
+        if (outcome.local) return;
+        const mode = job.payload.mode === 'direct' ? 'direct' : 'agent';
+        const stored = job.payload.budget;
+        if (outcome.status === 'completed') {
+          const units =
+            stored?.estimatedUnits ??
+            estimateTaskCost({
+              prompt: job.payload.prompt,
+              files: job.payload.files ?? [],
+              mode,
+            }).estimatedUnits;
+          await recordSpendEntry(env, {
+            userId: job.user_id,
+            jobId: job.id,
+            kind: 'settled',
+            units,
+            estimatedUnits: units,
+            capUnits: stored?.capUnits,
+            mode,
+            basis: stored ? 'queue-estimate' : 'recomputed-estimate',
+          });
+        } else {
+          await recordSpendEntry(env, {
+            userId: job.user_id,
+            jobId: job.id,
+            kind: 'failed',
+            units: 0,
+            estimatedUnits: stored?.estimatedUnits,
+            capUnits: stored?.capUnits,
+            mode,
+            basis: outcome.reason ? `failed:${outcome.reason}` : 'failed',
+          });
+        }
+      },
     });
     return applyCookies(
       NextResponse.json({

@@ -1,4 +1,10 @@
 import { admitAgent } from '@/lib/agentAllowance';
+import {
+  estimateTaskCost,
+  evaluateTaskBudget,
+  resolveBudgetCap,
+} from '@/lib/taskBudget';
+import { recordSpendEntry } from '@/lib/spendLedger';
 import { sunnahAnswer } from '@/lib/sunnah';
 import { checkTurn, charterNotice } from '@/lib/quranCharter';
 import { NextRequest, NextResponse } from 'next/server';
@@ -208,12 +214,14 @@ async function tryEnqueueOfflineJob(params: {
   wantsStream: boolean;
   optedOut: boolean;
   reason: string;
-}): Promise<{ id: string; deduplicated: boolean } | null> {
+  budget: { estimatedUnits: number; capUnits: number };
+}): Promise<{ id: string; deduplicated: boolean; reservedRecorded: boolean } | null> {
   const payload: OfflineJobPayload = {
     prompt: params.prompt.slice(0, MAX_PROMPT_LENGTH),
     lang: params.lang,
     mode: params.mode,
     modelId: params.modelId,
+    budget: { estimatedUnits: params.budget.estimatedUnits, capUnits: params.budget.capUnits },
     ...(params.files.length > 0
       ? {
           files: params.files.slice(0, 20).map((f) => ({
@@ -237,11 +245,26 @@ async function tryEnqueueOfflineJob(params: {
     return null;
   }
   const idempotencyKey = await deriveIdempotencyKey(params.userId, payload);
-  return enqueueOfflineJob(resolveQueueEnv(), {
+  const queued = await enqueueOfflineJob(resolveQueueEnv(), {
     userId: params.userId,
     idempotencyKey,
     payload,
   });
+  if (!queued) return null;
+  // حجز في الدفتر عند الإدراج الفعلي فقط — التكرار لا يحجز ثانية (حجزه الأول قائم).
+  const reservedRecorded = queued.deduplicated
+    ? false
+    : await recordSpendEntry(resolveQueueEnv(), {
+        userId: params.userId,
+        jobId: queued.id,
+        kind: 'reserved',
+        units: params.budget.estimatedUnits,
+        estimatedUnits: params.budget.estimatedUnits,
+        capUnits: params.budget.capUnits,
+        mode: params.mode,
+        basis: 'reserved-at-enqueue',
+      });
+  return { ...queued, reservedRecorded };
 }
 
 function sseResponse(
@@ -532,6 +555,45 @@ export async function POST(req: NextRequest) {
       content: redactPii(t.content, piiVault),
     }));
 
+    // ميزانية المهمة: تقدير كلفة قبل أي اتصال مزوّد وسقفٌ عليها. التجاوز
+    // يُرفض بـ422 والتقدير معروض — لا حرقٌ ثم اعتذار. (مسار السجل المحلي
+    // أعلاه $0 فلا يمرّ هنا؛ المحاكاة المدمجة كذلك ولا تُسوّى في الدفتر.)
+    const budgetCap = resolveBudgetCap(body?.budgetCapUnits);
+    if (!budgetCap.ok) {
+      return withCookies(NextResponse.json({ error: 'invalid-budget-cap' }, { status: 422 }));
+    }
+    const taskEstimate = estimateTaskCost({ prompt, files: currentFiles, mode });
+    const budgetVerdict = evaluateTaskBudget(taskEstimate, budgetCap.capUnits);
+    if (!budgetVerdict.within) {
+      return withCookies(
+        NextResponse.json(
+          {
+            error: 'budget-exceeded',
+            estimatedUnits: budgetVerdict.estimatedUnits,
+            capUnits: budgetVerdict.capUnits,
+            overBy: budgetVerdict.overBy,
+            basis: taskEstimate.basis,
+            message:
+              lang === 'ar'
+                ? `التكلفة المقدّرة (${budgetVerdict.estimatedUnits} وحدة) تتجاوز سقف ميزانية المهمة (${budgetVerdict.capUnits}). ارفع budgetCapUnits أو اختصر الطلب.`
+                : `Estimated cost (${budgetVerdict.estimatedUnits} units) exceeds this task's budget cap (${budgetVerdict.capUnits}). Raise budgetCapUnits or shorten the request.`,
+          },
+          { status: 422 }
+        )
+      );
+    }
+    const settleDirectSpend = async (): Promise<void> => {
+      await recordSpendEntry(resolveQueueEnv(), {
+        userId: auth.user.id,
+        kind: 'settled',
+        units: taskEstimate.estimatedUnits,
+        estimatedUnits: taskEstimate.estimatedUnits,
+        capUnits: budgetCap.capUnits,
+        mode,
+        basis: 'pre-run-estimate',
+      });
+    };
+
     if (mode === 'council') {
       // `modelId` هنا اختيار المستخدم لا ثابت: تثبيته على `auto` كان يُلغي
       // اختياره من القائمة. `assignSeatModels` يحترم الاختيار الصريح.
@@ -551,6 +613,8 @@ export async function POST(req: NextRequest) {
       });
       // النصّ النهائي من دالة العرض نفسها: لا نسخة ثانية تتقادم في الواجهة.
       const content = councilSummary(session, lang);
+      // تسوية في الدفتر فقط عند مقاعد حية فعلًا — المجلس القالبي الكلي $0.
+      if (session.liveSeats > 0) await settleDirectSpend();
       return withCookies(
         NextResponse.json(
           rehydratePayload(
@@ -600,6 +664,7 @@ export async function POST(req: NextRequest) {
         req.signal
       );
       if (battle && battle !== 'needs-second-model') {
+        await settleDirectSpend();
         return withCookies(NextResponse.json(rehydratePayload(battle, piiVault)));
       }
       const builtin = runBuiltinAgent(prompt, lang, mode, modelId, enabledConnectors, currentFiles);
@@ -812,6 +877,9 @@ export async function POST(req: NextRequest) {
               model: externalResult.modelLabel,
             });
           }
+          // تسوية بالتقدير قبل التشغيل (المحرك لا يعيد عدّاد الرموز للمسار)؛
+          // النتائج المحاكاة $0 فلا تُسوّى.
+          if (!externalResult.simulated) await settleDirectSpend();
           return withCookies(NextResponse.json(rehydratePayload(externalResult, piiVault)));
         }
         fallbackReason = 'no-api-key-configured';
@@ -834,6 +902,10 @@ export async function POST(req: NextRequest) {
             wantsStream: false,
             optedOut: body?.queueOnQuotaExhausted === false,
             reason: fallbackReason,
+            budget: {
+              estimatedUnits: taskEstimate.estimatedUnits,
+              capUnits: budgetCap.capUnits,
+            },
           });
           if (queued) {
             return withCookies(
@@ -844,6 +916,11 @@ export async function POST(req: NextRequest) {
                   deduplicated: queued.deduplicated,
                   status: 'queued',
                   fallbackReason,
+                  budget: {
+                    estimatedUnits: taskEstimate.estimatedUnits,
+                    capUnits: budgetCap.capUnits,
+                    reservedRecorded: queued.reservedRecorded,
+                  },
                   message:
                     lang === 'ar'
                       ? 'نفدت حصة المزوّد الآن — حُفظ طلبك في الطابور وسيُنفَّذ تلقائياً.'

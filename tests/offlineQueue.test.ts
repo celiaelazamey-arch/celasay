@@ -281,4 +281,73 @@ describe('drainOfflineQueue — تصريف دفعة واحدة', () => {
       await drainOfflineQueue(null, { run: async () => 'x' })
     ).toEqual({ claimed: 0, completed: 0, failed: 0, ids: [] });
   });
+
+  it('onOutcome: نجاح موثّق ⟵ إشعار completed مرة واحدة', async () => {
+    const outcomes: { id: string; status: string; local?: boolean }[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation((url: string) => {
+        if (url.includes('/rpc/claim_offline_jobs')) return Promise.resolve(Response.json([job()]));
+        return Promise.resolve(new Response(null, { status: 204 }));
+      })
+    );
+
+    const summary = await drainOfflineQueue(ENV, {
+      run: async () => 'نتيجة',
+      onOutcome: (j, o) => {
+        outcomes.push({ id: j.id, status: o.status, local: o.local });
+      },
+    });
+
+    expect(summary.completed).toBe(1);
+    expect(outcomes).toEqual([{ id: 'job-1', status: 'completed', local: false }]);
+  });
+
+  it('onOutcome: فشل مستنفد ⟵ failed، ومعاد الجدولة ⟵ لا إشعار', async () => {
+    const outcomes: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation((url: string) => {
+        if (url.includes('/rpc/claim_offline_jobs')) {
+          return Promise.resolve(
+            Response.json([
+              job({ id: 'final', attempts: 3, max_attempts: 3 }),
+              job({ id: 'retry', attempts: 1, max_attempts: 3 }),
+            ])
+          );
+        }
+        return Promise.resolve(new Response(null, { status: 204 }));
+      })
+    );
+
+    const summary = await drainOfflineQueue(ENV, {
+      run: async () => {
+        throw new Error('provider-down');
+      },
+      onOutcome: (j, o) => {
+        outcomes.push(`${j.id}:${o.status}:${o.reason ?? ''}`);
+      },
+    });
+
+    expect(summary).toMatchObject({ claimed: 2, failed: 2 });
+    expect(outcomes).toEqual(['final:failed:provider-down']);
+  });
+
+  it('onOutcome يرمي ⟵ لا يكسر التصريف أبدًا', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation((url: string) => {
+        if (url.includes('/rpc/claim_offline_jobs')) return Promise.resolve(Response.json([job()]));
+        return Promise.resolve(new Response(null, { status: 204 }));
+      })
+    );
+
+    const summary = await drainOfflineQueue(ENV, {
+      run: async () => 'نتيجة',
+      onOutcome: () => {
+        throw new Error('ledger-down');
+      },
+    });
+    expect(summary).toMatchObject({ claimed: 1, completed: 1, failed: 0 });
+  });
 });

@@ -145,3 +145,47 @@ describe('الحذف الكامل للبيانات', () => {
     await db.exec('rollback');
   });
 });
+
+describe('agent_spend_ledger — دفتر الإنفاق (ترحيل 20261216)', () => {
+  it('يقبل قيود الأنواع الثلاثة ويقرأها', async () => {
+    await db.exec('begin');
+    for (const kind of ['reserved', 'settled', 'failed']) {
+      await db.query(
+        'insert into public.agent_spend_ledger(user_id, kind, units, estimated_units, cap_units, mode, day, basis) values ($1, $2, $3, $4, $5, $6, $7, $8)',
+        [USER_A, kind, kind === 'failed' ? 0 : 12, 12, 200, 'agent', '2026-12-13', 'test'],
+      );
+    }
+    const rows = await db.query<{ kind: string; units: number }>(
+      'select kind, units from public.agent_spend_ledger where user_id = $1 order by kind',
+      [USER_A],
+    );
+    expect(rows.rows.map((r) => r.kind).sort()).toEqual(['failed', 'reserved', 'settled']);
+    await db.exec('rollback');
+  });
+
+  it('يرفض نوعًا مجهولًا ووحدات سالبة بقيد صريح', async () => {
+    await expect(
+      db.query(
+        'insert into public.agent_spend_ledger(user_id, kind, units) values ($1, $2, $3)',
+        [USER_A, 'burned', 1],
+      ),
+    ).rejects.toThrow();
+    await expect(
+      db.query(
+        'insert into public.agent_spend_ledger(user_id, kind, units) values ($1, $2, $3)',
+        [USER_A, 'settled', -5],
+      ),
+    ).rejects.toThrow();
+  });
+
+  it('مرفوض افتراضيًا: لا امتياز لعام ولا لـ authenticated', async () => {
+    const priv = await db.query<{ p: boolean }>(
+      "select has_table_privilege('authenticated', 'public.agent_spend_ledger', 'SELECT') p",
+    );
+    expect(priv.rows[0].p).toBe(false);
+    const rls = await db.query<{ enabled: boolean }>(
+      "select relrowsecurity enabled from pg_class where oid = 'public.agent_spend_ledger'::regclass",
+    );
+    expect(rls.rows[0].enabled).toBe(true);
+  });
+});
