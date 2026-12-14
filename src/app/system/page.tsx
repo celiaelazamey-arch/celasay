@@ -8,6 +8,7 @@ import { totals as aiHistoryTotals, erasByRank } from '@/lib/aiHistory';
 import { totals as neuralTotals, chaptersByRank } from '@/lib/neuralNetwork';
 import { totals as legendTotals, chaptersByRank as legendChaptersByRank } from '@/lib/legendLaws';
 import { totals as roadmapTotals, chaptersByRank as roadmapChaptersByRank } from '@/lib/aiRoadmap';
+import { totals as rightToolTotals, chaptersByRank as rightToolChaptersByRank } from '@/lib/rightTool';
 import React from 'react';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -438,6 +439,55 @@ function AiRoadmapPanel() {
   );
 }
 
+function RightToolPanel() {
+  // كل فصل ومختبر هنا من src/data/rightTool.json — الفصل بترتيب أجندة
+  // النقاط الخمس المعلنة ووسم مصدره، والمختبر كما يُختبَر بمرساته.
+  // الحلقة لم تنشر فصولًا زمنية فلا ختم زمنيًّا في أي سطر هنا.
+  const t = rightToolTotals();
+  return (
+    <section id="right-tool" className={CARD}>
+      <div className="flex items-center gap-2 flex-wrap">
+        <FlaskConical className="w-4 h-4 text-emerald-500" />
+        <h2 className="text-sm font-bold">الأداة الصح في المكان الصح · توجيه يُشغَّل</h2>
+        <span className={PILL_OK}>
+          {t.chapters} فصول · {t.labs} مختبرات
+        </span>
+      </div>
+      <p className={MUTED}>
+        المصدر: <code className="text-[10px]">src/data/rightTool.json</code> — مبني من لقطة{' '}
+        <code className="text-[10px]">
+          docs/evidence/ahmed-mamdoh-right-tool-capture-2026-12-13.md
+        </code>{' '}
+        ({t.capturedAt}) لحلقة أحمد ممدوح «وفّر 5 سنين» ({t.duration}).
+      </p>
+      <ul className="space-y-1">
+        {rightToolChaptersByRank().map((chapter) => (
+          <li key={chapter.id} className="text-xs leading-6">
+            <bdi dir="ltr" className="text-zinc-400">
+              {chapter.rank}.
+            </bdi>{' '}
+            <b>{chapter.titleAr}</b> —{' '}
+            <code className="text-[10px] break-all">{chapter.lab.path}</code>
+          </li>
+        ))}
+      </ul>
+      <p className="text-sm leading-7">
+        <Link href="/learn/right-tool" className="underline">
+          افتح مسار الأداة الصح كاملًا
+        </Link>{' '}
+        (كل فصل: ما تقوله الحلقة + السر البرمجي + أمر تشغيل مختبره). البوابة:{' '}
+        <code className="text-[10px]">python3 tools/right_tool_engine.py --check</code>
+      </p>
+      <p className={`${MUTED} leading-relaxed`}>
+        حدود: النص المفرّغ في اللقطة ينقطع في منتصف جملة Claude — {t.transcriptChapters}{' '}
+        فصول فقط موسومة «نص مفرّغ في اللقطة»، والباقي «وصف الفيديو» على أجندة النقاط الخمس
+        المعلنة؛ والحلقة بلا فصول زمنية منشورة (التفاصيل في
+        docs/RIGHT-TOOL-PYTHON-MAGIC-AR.md).
+      </p>
+    </section>
+  );
+}
+
 export default function SystemPage() {
   const cvab = readCvabReport();
   const verify = readVerificationReport();
@@ -482,6 +532,8 @@ export default function SystemPage() {
         <LegendLawsPanel />
 
         <AiRoadmapPanel />
+
+        <RightToolPanel />
 
         <section id="charter" className={CARD}>
           <h2 className="font-bold text-lg">ميثاق النظام المستلهم من القرآن الكريم والسنة النبوية</h2>

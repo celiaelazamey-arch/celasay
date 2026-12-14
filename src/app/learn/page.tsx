@@ -4,18 +4,20 @@ import { aiHistory, totals as aiHistoryTotals } from '@/lib/aiHistory';
 import { neuralNetwork, totals as neuralTotals } from '@/lib/neuralNetwork';
 import { legendLaws, totals as legendTotals } from '@/lib/legendLaws';
 import { aiRoadmap, totals as aiRoadmapTotals } from '@/lib/aiRoadmap';
+import { rightTool, totals as rightToolTotals } from '@/lib/rightTool';
 
 /**
- * صفحة تكامل نظام التعلم «سحر بايثون» — مدخل واحد يربط المسارات الثلاثة
+ * صفحة تكامل نظام التعلم «سحر بايثون» — مدخل واحد يربط المسارات الخمسة
  * بوصفها نظامًا واحدًا داخل المنصة:
  *
  *   ١ /learn/ai-history — تاريخ الذكاء الاصطناعي (الجزء الأول)
  *   ٢ /learn/neural-network — داخل الشبكة العصبية (الجزء الثاني)
  *   ٣ /learn/legend-laws — قوانين أساطير البرمجة (الجزء الثالث)
  *   ٤ /learn/ai-roadmap — خريطة الطريق إلى AI Engineer (الجزء الرابع)
+ *   ٥ /learn/right-tool — الأداة الصح في المكان الصح (الجزء الخامس)
  *
  * قاعدة الصفحة كأخواتها: لا رقم بلا ملف — كل عدد ومدة وقناة هنا من
- * سجلات المسارات الثلاثة الحية (totals/meta)، وبوابات --check الثلاث
+ * سجلات المسارات الخمسة الحية (totals/meta)، وبوابات --check الخمس
  * تثبت أن الأرقام مطابقة للقطاتها الملتزَمة.
  */
 
@@ -32,6 +34,7 @@ export default function LearnHubPage() {
   const t2 = neuralTotals();
   const t3 = legendTotals();
   const t4 = aiRoadmapTotals();
+  const t5 = rightToolTotals();
 
   const paths = [
     {
@@ -89,6 +92,20 @@ export default function LearnHubPage() {
       duration: t4.duration,
       capturedAt: t4.capturedAt,
     },
+    {
+      step: '٥',
+      href: '/learn/right-tool',
+      nameAr: 'الأداة الصح في المكان الصح',
+      relationAr: 'التتمة الرابعة — دليل أدوات: توجيه المهمة للأداة وبرومبت محدد وقائمة تحقق بعد التلخيص',
+      relationNoteAr: rightTool.meta.prerequisite,
+      register: rightTool,
+      units: t5.chapters,
+      unitsLabel: 'فصول',
+      labs: t5.labs,
+      transcriptUnits: t5.transcriptChapters,
+      duration: t5.duration,
+      capturedAt: t5.capturedAt,
+    },
   ];
 
   const totalLabs = paths.reduce((sum, p) => sum + p.labs, 0);
@@ -107,7 +124,7 @@ export default function LearnHubPage() {
             سحر بايثون · نظام التعلم الموحّد
           </h1>
           <p className="text-sm text-zinc-500 dark:text-zinc-400 leading-relaxed">
-            أربعة مسارات تعليمية من أربع حلقات يوتيوب، مدمجة هنا في نظامٍ واحد داخل المنصة:
+            خمسة مسارات تعليمية من خمس حلقات يوتيوب، مدمجة هنا في نظامٍ واحد داخل المنصة:
             لقطة موثّقة بحدودها ← محرك بايثون قياسي ← سجل JSON ملتزَم ← مختبرات تُشغَّل
             فتثبت كل فصل ← صفحة تعليمية موسومة المصدر. المجموع حتى الآن: {totalLabs} مختبرًا
             حيًّا. كل عدد في هذه الصفحة يُقرأ من سجلات المسارات نفسها لا يُكتب يدويًّا.
@@ -169,7 +186,7 @@ export default function LearnHubPage() {
             <li>٤. بوابة --check تعيد بناء كل سجل بايتًا ببايت وتفحص مرساة كل مختبر في الشجرة الحية.</li>
           </ol>
           <p className={`${MUTED} leading-relaxed pt-2`}>
-            بوابات المسارات الأربعة:{' '}
+            بوابات المسارات الخمسة:{' '}
             <code className="text-[10px] break-all" dir="ltr">
               {aiHistory.meta.checkCommand}
             </code>{' '}
@@ -184,6 +201,10 @@ export default function LearnHubPage() {
             ·{' '}
             <code className="text-[10px] break-all" dir="ltr">
               {aiRoadmap.meta.checkCommand}
+            </code>{' '}
+            ·{' '}
+            <code className="text-[10px] break-all" dir="ltr">
+              {rightTool.meta.checkCommand}
             </code>
           </p>
         </section>
@@ -192,7 +213,7 @@ export default function LearnHubPage() {
           className={`${MUTED} leading-relaxed border-t border-zinc-200 dark:border-zinc-800 pt-4 space-y-2`}
         >
           <p>
-            حدود معلنة على مستوى النظام: تغطية النص المفرّغ محدودة في المسارات الثلاثة
+            حدود معلنة على مستوى النظام: تغطية النص المفرّغ محدودة في المسارات الخمسة
             (مرقّمة لكل مسار في بطاقته أعلاه) وكل فصل موسوم بمستوى مصدره داخل صفحته — «نص
             مفرّغ في اللقطة» أو «وصف الفيديو» أو «خلفية قياسية» — والمختبرات مبادئ مصغّرة
             مشغّلة لا ادعاء فهم آلي ولا إعادة بناء لأي نظام إنتاج.

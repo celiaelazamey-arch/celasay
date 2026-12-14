@@ -10,6 +10,7 @@ import { totals as aiHistoryTotals, erasByRank as aiHistoryErasByRank } from '@/
 import { totals as neuralTotals, chaptersByRank } from '@/lib/neuralNetwork';
 import { totals as legendTotals, chaptersByRank as legendChaptersByRank } from '@/lib/legendLaws';
 import { totals as roadmapTotals, chaptersByRank as roadmapChaptersByRank } from '@/lib/aiRoadmap';
+import { totals as rightToolTotals, chaptersByRank as rightToolChaptersByRank } from '@/lib/rightTool';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import SystemPage from '../src/app/system/page';
@@ -209,4 +210,21 @@ it('قسم خريطة الطريق: فصول ملتزَمة ومراسي مخت�
   expect(html).toContain('python3 tools/ai_roadmap_engine.py --check');
   expect(html).toContain('href="/learn/ai-roadmap"');
   expect(html).toContain('ينقطع عند فصل المستخدم/المهندس');
+});
+
+it('قسم الأداة الصح: فصول ملتزَمة ومراسي مختبرات حقيقية، وحدود تغطية معلنة', () => {
+  const html = renderToStaticMarkup(createElement(SystemPage));
+  expect(html).toContain('id="right-tool"');
+  expect(html).toContain('src/data/rightTool.json');
+  expect(html).toContain('docs/evidence/ahmed-mamdoh-right-tool-capture-2026-12-13.md');
+  const t = rightToolTotals();
+  expect(html).toContain(`${t.chapters} فصول · ${t.labs} مختبرات`);
+  for (const chapter of rightToolChaptersByRank()) {
+    expect(html).toContain(chapter.titleAr);
+    expect(html).toContain(chapter.lab.path);
+    expect(chapter.timestampSeconds).toBeNull();
+  }
+  expect(html).toContain('python3 tools/right_tool_engine.py --check');
+  expect(html).toContain('href="/learn/right-tool"');
+  expect(html).toContain('ينقطع في منتصف جملة Claude');
 });

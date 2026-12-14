@@ -6,10 +6,10 @@
     "repo": "celiaelazamey-arch/celasay",
     "productionUrl": "https://celasay.pro",
     "healthPath": "/api/health",
-    "repoFiles": 755,
-    "driveFiles": 97,
+    "repoFiles": 771,
+    "driveFiles": 98,
     "drivePresent": 79,
-    "drivePending": 18,
+    "drivePending": 19,
     "driveManifestAt": "2026-12-12"
   },
   "rule": {
@@ -18,8 +18,8 @@
     "vercelScope": "الالتزام المنشور يُستنسخ في commitSha داخل /api/health"
   },
   "counts": {
-    "github": 755,
-    "drive": 97,
+    "github": 771,
+    "drive": 98,
     "vercel": 1
   },
   "entries": [
@@ -866,6 +866,16 @@
       "driveState": "present"
     },
     {
+      "path": "docs/RIGHT-TOOL-PYTHON-MAGIC-AR.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "94 · RIGHT-TOOL-PYTHON-MAGIC-AR.md",
+      "driveFolder": "celasay",
+      "driveState": "pending"
+    },
+    {
       "path": "docs/RSA-LOCK-LAB-AR.md",
       "surfaces": [
         "github",
@@ -951,7 +961,7 @@
         "github",
         "drive"
       ],
-      "driveName": "94 · SUPABASE-UNIFY-KIT-AR.md",
+      "driveName": "95 · SUPABASE-UNIFY-KIT-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -961,7 +971,7 @@
         "github",
         "drive"
       ],
-      "driveName": "95 · TENANT-ROLLOUT-AR.md",
+      "driveName": "96 · TENANT-ROLLOUT-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -1001,7 +1011,7 @@
         "github",
         "drive"
       ],
-      "driveName": "96 · VERIFICATION-REPORT-2026-12-12-AR.md",
+      "driveName": "97 · VERIFICATION-REPORT-2026-12-12-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -1011,7 +1021,7 @@
         "github",
         "drive"
       ],
-      "driveName": "97 · VERIFICATION-REPORT-2026-12-12-B-AR.md",
+      "driveName": "98 · VERIFICATION-REPORT-2026-12-12-B-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -1097,6 +1107,12 @@
     },
     {
       "path": "docs/evidence/agent-eval.json",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "docs/evidence/ahmed-mamdoh-right-tool-capture-2026-12-13.md",
       "surfaces": [
         "github"
       ]
@@ -1662,6 +1678,12 @@
       ]
     },
     {
+      "path": "src/app/learn/right-tool/page.tsx",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "src/app/legends/page.tsx",
       "surfaces": [
         "github"
@@ -1915,6 +1937,12 @@
     },
     {
       "path": "src/data/quranCharter.json",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/data/rightTool.json",
       "surfaces": [
         "github"
       ]
@@ -2443,6 +2471,12 @@
     },
     {
       "path": "src/lib/responseCache.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/rightTool.ts",
       "surfaces": [
         "github"
       ]
@@ -3798,6 +3832,18 @@
       ]
     },
     {
+      "path": "tests/rightTool.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/rightToolPage.test.tsx",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "tests/saltLabsRegression.test.ts",
       "surfaces": [
         "github"
@@ -4099,6 +4145,12 @@
     },
     {
       "path": "tests/test_quran_charter.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/test_right_tool_labs.py",
       "surfaces": [
         "github"
       ]
@@ -4747,6 +4799,54 @@
     },
     {
       "path": "tools/readinessScore.mjs",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/right_tool_engine.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/right_tool_labs/__init__.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/right_tool_labs/lab01_tool_choice.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/right_tool_labs/lab02_prompt_specificity.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/right_tool_labs/lab03_models_tradeoffs.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/right_tool_labs/lab04_presentations.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/right_tool_labs/lab05_media_pipeline.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/right_tool_labs/lab06_time_and_money.py",
       "surfaces": [
         "github"
       ]

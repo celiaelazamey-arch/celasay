@@ -132,8 +132,8 @@
       "percent": 30.0
     }
   ],
-  "modules": 194,
-  "reachable": 187,
+  "modules": 196,
+  "reachable": 189,
   "unlinked": [
     "src/lib/cells/arabicCell.ts",
     "src/lib/cells/contract.ts",

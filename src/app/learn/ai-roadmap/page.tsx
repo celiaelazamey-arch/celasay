@@ -174,6 +174,13 @@ export default function AiRoadmapPage() {
             <code className="text-[10px]">docs/AI-ROADMAP-PYTHON-MAGIC-AR.md</code>.
           </p>
           <p>
+            التتمة الرابعة:{' '}
+            <Link href="/learn/right-tool" className="underline">
+              الأداة الصح في المكان الصح
+            </Link>{' '}
+            — دليل أدوات عملي (توجيه وبرومبت وقائمة تحقق) من حلقة أحمد ممدوح.
+          </p>
+          <p>
             كل المسارات في نظامٍ واحد: <Link href="/learn" className="underline">فهرس نظام التعلم</Link>.
           </p>
         </footer>
