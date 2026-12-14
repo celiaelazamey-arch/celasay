@@ -68,6 +68,9 @@ export const GENERATORS = [
   { label: 'output-verification proof', cmd: ['node', 'tools/proofVerification.mjs'], watch: ['docs/evidence/output-verification.json'] },
   { label: 'cvab report', cmd: ['node', 'tools/cvab.mjs'], watch: ['docs/evidence/cvab-report.json'] },
   { label: 'golden public report', cmd: ['node', 'tools/golden/run-public.mjs', '--write'], watch: ['docs/evidence/golden-public-report.json'] },
+  // Constructive-review report: the approved Markdown is the single source;
+  // /system reads the generated JSON, never a hand-copied second version.
+  { label: 'constructive review report', cmd: ['node', 'tools/constructiveReviewReport.mjs', '--write'], watch: ['docs/evidence/constructive-review-report.json'] },
 ];
 
 // Not generators: invariants with no file to diff. Exit code is the verdict.

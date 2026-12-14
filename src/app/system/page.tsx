@@ -99,6 +99,46 @@ function readCompetitiveEval(): EvidenceRead<CompetitiveEvalReport> {
   }
 }
 
+/**
+ * تقرير المراجعة القرائية المؤرشف: نص مُولَّد من ملف دليل واحد، لا نسخة يدوية.
+ * الأنواع هنا تطابق `tools/constructiveReviewReport.mjs`؛ الغياب يُعلَن في الواجهة.
+ */
+type ReviewBlock =
+  | { type: 'paragraph' | 'subheading'; text: string }
+  | { type: 'bullets' | 'numbered'; items: string[] }
+  | { type: 'table'; header: string[]; rows: string[][] }
+  | { type: 'code'; language: string; text: string };
+
+interface ConstructiveReviewReport {
+  schemaVersion?: number;
+  source?: string;
+  generator?: string;
+  title?: string;
+  scope?: string;
+  reviewedAt?: string;
+  mode?: string;
+  sectionCount?: number;
+  sections?: {
+    id: string;
+    number: string;
+    heading: string;
+    blocks: ReviewBlock[];
+  }[];
+}
+
+function readConstructiveReview(): EvidenceRead<ConstructiveReviewReport> {
+  const label = 'docs/evidence/constructive-review-report.json';
+  try {
+    const raw = readFileSync(
+      path.join(process.cwd(), 'docs/evidence/constructive-review-report.json'),
+      'utf8'
+    );
+    return { data: JSON.parse(raw) as ConstructiveReviewReport, error: null };
+  } catch {
+    return { data: null, error: label };
+  }
+}
+
 interface CompetitiveEvalReport {
   tier?: string;
   suiteSize?: number;
@@ -668,6 +708,169 @@ function CompetitiveEvalPanel() {
   );
 }
 
+/**
+ * عرض جزء صغير من Markdown بأمان: `**غليظ**` و`` `كود` `` والروابط فقط.
+ * كل جزء يُصيَّر كعقدة React نصية، فأي محتوى في ملف الدليل يبقى نصاً
+ * لا حقن HTML خام؛ حارس النمط في tools/verify_real.py يثبت ذلك.
+ */
+function InlineText({ text }: { text: string }) {
+  const parts = text.split(/(\*\*[^*]+\*\*|`[^`]+`|https?:\/\/[^\s،؛)]+)/g).filter(Boolean);
+  return (
+    <>
+      {parts.map((part, i) => {
+        if (part.startsWith('**') && part.endsWith('**')) {
+          return <strong key={i}>{part.slice(2, -2)}</strong>;
+        }
+        if (part.startsWith('`') && part.endsWith('`')) {
+          return (
+            <code key={i} className="rounded bg-zinc-100 dark:bg-zinc-800 px-1 text-[11px]">
+              {part.slice(1, -1)}
+            </code>
+          );
+        }
+        if (part.startsWith('http')) {
+          return (
+            <a key={i} href={part} target="_blank" rel="noreferrer" className="underline break-all">
+              {part}
+            </a>
+          );
+        }
+        return <React.Fragment key={i}>{part}</React.Fragment>;
+      })}
+    </>
+  );
+}
+
+function ReviewBlockView({ block }: { block: ReviewBlock }) {
+  switch (block.type) {
+    case 'paragraph':
+      return (
+        <p className="text-[13px] leading-7 text-zinc-700 dark:text-zinc-300">
+          <InlineText text={block.text} />
+        </p>
+      );
+    case 'subheading':
+      return (
+        <h4 className="text-[13px] font-bold pt-1">
+          <InlineText text={block.text} />
+        </h4>
+      );
+    case 'bullets':
+    case 'numbered': {
+      const List = block.type === 'numbered' ? 'ol' : 'ul';
+      return (
+        <List className="list-inside list-disc space-y-1 text-[12px] leading-6 text-zinc-600 dark:text-zinc-400">
+          {block.items.map((item, i) => (
+            <li key={i}>
+              <InlineText text={item} />
+            </li>
+          ))}
+        </List>
+      );
+    }
+    case 'table':
+      return (
+        <div className="overflow-x-auto">
+          <table className="w-full text-right text-[11px] leading-6">
+            <thead>
+              <tr className="border-b border-zinc-200 dark:border-zinc-700">
+                {block.header.map((cell, i) => (
+                  <th key={i} className="px-2 py-1 font-bold">
+                    <InlineText text={cell} />
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {block.rows.map((row, i) => (
+                <tr key={i} className="border-b border-zinc-100 dark:border-zinc-800 align-top">
+                  {row.map((cell, j) => (
+                    <td key={j} className="px-2 py-1">
+                      <InlineText text={cell} />
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      );
+    case 'code':
+      return (
+        <pre
+          dir="ltr"
+          className="overflow-x-auto rounded-lg bg-zinc-900 p-3 text-left text-[11px] leading-5 text-zinc-100"
+        >
+          <code>{block.text}</code>
+        </pre>
+      );
+  }
+}
+
+function ConstructiveReviewPanel() {
+  const report = readConstructiveReview();
+  const data = report.data;
+  const sections = data?.sections ?? [];
+
+  return (
+    <section id="review" className={CARD}>
+      <div className="flex items-center gap-2 flex-wrap">
+        <BookOpen className="w-4 h-4 text-sky-500" />
+        <h2 className="text-sm font-bold">تقرير المراجعة القرائية المعتمد</h2>
+        {report.error || !data ? (
+          <span className={PILL_BAD}>ملف الدليل غائب</span>
+        ) : (
+          <span className={PILL_OK}>قراءة فقط · {data.reviewedAt}</span>
+        )}
+      </div>
+      <p className={MUTED}>
+        المصدر: <code className="text-[10px]">docs/evidence/constructive-review-report.json</code>{' '}
+        — مُولَّد من{' '}
+        <code className="text-[10px]">docs/evidence/constructive-review-2026-12-14.md</code> بواسطة{' '}
+        <code className="text-[10px]">tools/constructiveReviewReport.mjs</code>.
+      </p>
+      {!data ? (
+        <p className="text-[12px] leading-6 text-amber-700 dark:text-amber-400">
+          تعذّر قراءة ملف الدليل؛ لا تُعرض أرقام بديلة ولا يُعاد بناء التقرير هنا.
+        </p>
+      ) : (
+        <>
+          <p className="text-[12px] leading-6 text-zinc-600 dark:text-zinc-400">
+            <InlineText text={data.scope ?? ''} />
+          </p>
+          <div className="flex flex-wrap gap-1.5">
+            {sections.map((section) => (
+              <a
+                key={section.id}
+                href={`#review-${section.id}`}
+                className="rounded-full border border-zinc-200 dark:border-zinc-700 px-2 py-0.5 text-[10px] hover:bg-zinc-100 dark:hover:bg-zinc-800"
+              >
+                {section.number}) {section.heading}
+              </a>
+            ))}
+          </div>
+          <div className="space-y-5">
+            {sections.map((section) => (
+              <div key={section.id} id={`review-${section.id}`} className="space-y-2">
+                <h3 className="text-sm font-bold border-b border-zinc-200 dark:border-zinc-700 pb-1">
+                  {section.number}) {section.heading}
+                </h3>
+                {section.blocks.map((block, i) => (
+                  <ReviewBlockView key={i} block={block} />
+                ))}
+              </div>
+            ))}
+          </div>
+          <p className={`${MUTED} leading-relaxed border-t border-zinc-200 dark:border-zinc-800 pt-3`}>
+            هذا تقرير مؤرشف ومُجمَّد بتاريخ {data.reviewedAt}؛ الأرقام والختم أعلاه تصف لحظة
+            المراجعة لا حالة الشجرة الحالية، و`build` و`coverage` وe2e تظل غير مقيسة فيه.
+          </p>
+        </>
+      )}
+    </section>
+  );
+}
+
 export default function SystemPage() {
   const cvab = readCvabReport();
   const verify = readVerificationReport();
@@ -698,6 +901,8 @@ export default function SystemPage() {
             بيد. إن غاب الملف ظهر تحذير بدل رقم.
           </p>
         </header>
+
+        <ConstructiveReviewPanel />
 
         <HikmahPanel />
 
