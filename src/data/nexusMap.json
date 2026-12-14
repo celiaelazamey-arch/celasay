@@ -6,7 +6,7 @@
     "repo": "celiaelazamey-arch/celasay",
     "productionUrl": "https://celasay.pro",
     "healthPath": "/api/health",
-    "repoFiles": 789,
+    "repoFiles": 790,
     "driveFiles": 100,
     "drivePresent": 79,
     "drivePending": 21,
@@ -18,7 +18,7 @@
     "vercelScope": "الالتزام المنشور يُستنسخ في commitSha داخل /api/health"
   },
   "counts": {
-    "github": 789,
+    "github": 790,
     "drive": 100,
     "vercel": 1
   },
@@ -3505,6 +3505,12 @@
     },
     {
       "path": "tests/loopGuardBadges.test.tsx",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/loopToolsContracts.test.ts",
       "surfaces": [
         "github"
       ]
