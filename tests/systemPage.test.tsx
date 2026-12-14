@@ -32,6 +32,9 @@ describe('/system — أرقام من الملفات لا من النص', () => 
     const html = renderToStaticMarkup(createElement(SystemPage));
     expect(html).toContain('حالة الحراس');
     expect(html).toContain('docs/evidence/cvab-report.json');
+    expect(html).toContain('id="review"');
+    expect(html).toContain('docs/evidence/constructive-review-report.json');
+    expect(html).toContain('تقرير المراجعة القرائية المعتمد');
   });
 
   it('عدد CVAB المعروض يطابق ملف الدليل فعلًا', () => {
@@ -49,6 +52,7 @@ describe('/system — أرقام من الملفات لا من النص', () => 
     expect(existsSync(CVAB)).toBe(true);
     expect(existsSync(VERIFY)).toBe(true);
     expect(existsSync('docs/evidence/agent-eval.json')).toBe(true);
+    expect(existsSync('docs/evidence/constructive-review-report.json')).toBe(true);
   });
 
   it('يحصر تتبّع الملفات في تبعيات أدلة ثابتة، لا مسارًا ديناميكيًا من جذر المشروع', () => {

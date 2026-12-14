@@ -6,7 +6,7 @@
     "repo": "celiaelazamey-arch/celasay",
     "productionUrl": "https://celasay.pro",
     "healthPath": "/api/health",
-    "repoFiles": 798,
+    "repoFiles": 802,
     "driveFiles": 102,
     "drivePresent": 79,
     "drivePending": 23,
@@ -18,7 +18,7 @@
     "vercelScope": "الالتزام المنشور يُستنسخ في commitSha داخل /api/health"
   },
   "counts": {
-    "github": 798,
+    "github": 802,
     "drive": 102,
     "vercel": 1
   },
@@ -1165,6 +1165,18 @@
     },
     {
       "path": "docs/evidence/competitive-eval.json",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "docs/evidence/constructive-review-2026-12-14.md",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "docs/evidence/constructive-review-report.json",
       "surfaces": [
         "github"
       ]
@@ -3170,6 +3182,12 @@
       ]
     },
     {
+      "path": "tests/constructiveReview.test.mjs",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "tests/council.test.ts",
       "surfaces": [
         "github"
@@ -4617,6 +4635,12 @@
     },
     {
       "path": "tools/competitiveEval.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/constructiveReviewReport.mjs",
       "surfaces": [
         "github"
       ]
