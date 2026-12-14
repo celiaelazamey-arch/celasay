@@ -56,6 +56,9 @@ export function parseReport(markdown) {
   const sections = [];
   let index = -1;
   let blocks = [];
+  // سطر فارغ يُنهي الفقرة المفتوحة. بدونه تُضمّ فقرتان منفصلتان في المصدر
+  // إلى كتلة واحدة، فيختلف العرض عن النص المعتمد وإن بقيت كل كلماته.
+  let paragraphOpen = false;
 
   const flush = () => {
     if (index >= 0) sections[index].blocks = blocks;
@@ -87,9 +90,14 @@ export function parseReport(markdown) {
       });
       continue;
     }
-    if (index < 0 || line === '' || line === '---') continue;
+    if (index < 0) continue;
+    if (line === '' || line === '---') {
+      paragraphOpen = false;
+      continue;
+    }
 
     if (line.startsWith('```')) {
+      paragraphOpen = false;
       const language = line.slice(3).trim() || 'text';
       const body = [];
       i += 1;
@@ -109,6 +117,7 @@ export function parseReport(markdown) {
         i += 1;
       }
       i -= 1;
+      paragraphOpen = false;
       blocks.push({ type: 'table', header: rows[0] ?? [], rows: rows.slice(1) });
       continue;
     }
@@ -120,6 +129,7 @@ export function parseReport(markdown) {
         i += 1;
       }
       i -= 1;
+      paragraphOpen = false;
       blocks.push({ type: 'bullets', items });
       continue;
     }
@@ -131,19 +141,22 @@ export function parseReport(markdown) {
         i += 1;
       }
       i -= 1;
+      paragraphOpen = false;
       blocks.push({ type: 'numbered', items });
       continue;
     }
 
     if (line.startsWith('**')) {
+      paragraphOpen = false;
       blocks.push({ type: 'subheading', text: line });
       continue;
     }
 
-    // الفقرات المتجاورة تُضمّ في كتلة واحدة، كما تُقرأ في المصدر.
+    // الفقرات المتجاورة بلا فاصل تُضمّ؛ والسطر الفارغ يُنهيها (أعلاه).
     const previous = blocks[blocks.length - 1];
-    if (previous && previous.type === 'paragraph') previous.text += ` ${line}`;
+    if (paragraphOpen && previous && previous.type === 'paragraph') previous.text += ` ${line}`;
     else blocks.push({ type: 'paragraph', text: line });
+    paragraphOpen = true;
   }
   flush();
 

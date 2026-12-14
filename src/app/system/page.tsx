@@ -719,7 +719,13 @@ function InlineText({ text }: { text: string }) {
     <>
       {parts.map((part, i) => {
         if (part.startsWith('**') && part.endsWith('**')) {
-          return <strong key={i}>{part.slice(2, -2)}</strong>;
+          // الكود المضمَّن داخل الغليظ (`**... `اسم` ...**`) يُصيَّر ككود أيضاً؛
+          // الداخل بلا `**`، فالنداء الذاتي ينتهي عند مستوى واحد.
+          return (
+            <strong key={i}>
+              <InlineText text={part.slice(2, -2)} />
+            </strong>
+          );
         }
         if (part.startsWith('`') && part.endsWith('`')) {
           return (
