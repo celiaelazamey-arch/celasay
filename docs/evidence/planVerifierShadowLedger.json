@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "source": "docs/RABBANI-LAWS-CRITIQUE-AR.md §5 م٤ + docs/CELIA-ENGINEERING-LAWS-AR.md §3.4",
+  "inspiredBy": "hindsightai/hindsight (MIT, snapshot 46cdfe5 / 2026-12-13) — concepts only, no code copied",
+  "directives": [
+    "NO_MIGRATION",
+    "SHADOW_ONLY",
+    "NO_FLAG",
+    "NO_ENFORCEMENT",
+    "NO_PRODUCTION_CHANGE"
+  ],
+  "thresholds": {
+    "requiredMeasuredCases": 100,
+    "maxCriticalMisses": 0,
+    "maxFalseAlarmRate": 0.01
+  },
+  "entries": [],
+  "declaredVerdict": "NOT_MEASURED"
+}

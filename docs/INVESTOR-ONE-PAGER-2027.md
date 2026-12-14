@@ -6,6 +6,20 @@
 **Round:** Seed / Angel / Strategic Partnerships  
 **Audited Engineering Status:** 1,797 Automated Tests · 143 Test Suites · 0 Security Vulnerabilities
 
+> **بطاقة صدق — أُضيفت 2026-12-14، وكل أقسام الملف أدناه محفوظة كما هي.**
+> **نوع الوثيقة:** تعريفية **مسودة** للمستثمرين؛ ليست تدقيقًا معتمدًا، ولا تقرير اختراق، ولا استشارة قانونية، ولا شهادة جاهزية إنتاج.
+> «ما تحقّق فعليًا» ↔ «ما هو مستهدف أو قيد التفعيل» مفصولان في الجدول؛ وكل رقم غير مقيس موسوم `UNMEASURED`.
+> المرجع المعتمد: [`compliance/README.md`](compliance/README.md) · [`CELIA-ENGINEERING-LAWS-AR.md`](CELIA-ENGINEERING-LAWS-AR.md) §5 · [`RABBANI-LAWS-CRITIQUE-AR.md`](RABBANI-LAWS-CRITIQUE-AR.md) م١.
+
+| الادعاء | ما تحقّق فعليًا | ما هو مستهدف / غير مقيس |
+|---|---|---|
+| `Audited Engineering Status` · `100% Provable Rigor` | بوابات CI واختبارات محلية مُعادة التشغيل | `UNMEASURED`: لا تدقيقًا خارجيًا معتمدًا؛ صفر قدرات بختم `EXISTS_VERIFIED` (القوانين §5) |
+| `-54%` تكلفة · `+65%` سرعة | كتالوج توجيه تعاقدي في `src/lib/models.ts` | `UNMEASURED`: لا قياس تكلفة/زمن من `usage` فعلي؛ محرّك اقتصاد المهمة مفقود (#39) |
+| `11 Enterprise Connectors` | 6 أسطح حالة موصّلات في الشجرة | `UNMEASURED`: أربعة موصّلات موسومة «غير مهيأ بعد» في `README.md`؛ لا تكامل حيّ مثبت لكل واحد |
+| `1,797` اختبارًا / `143` ملفًا | القياس المُعاد والموسوم بتاريخه في [`ONE-PAGER.md`](ONE-PAGER.md) §3 | لقطة قديمة بلا تاريخ؛ النوع «مُنفَّذ» لا «مُعلَن» |
+| `630/630` معايير التقييم | [`evidence/agent-eval.json`](evidence/agent-eval.json) — 28 مهمة أوفلاين | لا يقيس جودة نموذج حيّ ولا مهام مستخدمين حقيقية |
+| الأسعار `$0 / $29 / $499+` والهامش `>85%` | قرار عمل معلن في هذه الوثيقة | `UNMEASURED`: لا فواتير مزوّد، ولا مراجعة قانونية/ضريبية ([`CELIA-MANUS-2027-RELEASE-READINESS-AR.md`](CELIA-MANUS-2027-RELEASE-READINESS-AR.md)) |
+
 ---
 
 ### Executive Snapshot / النبذة التنفيذية

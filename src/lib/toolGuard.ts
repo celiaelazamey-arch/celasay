@@ -27,6 +27,12 @@ export interface SanitizedToolOutput {
   sourceTool: string;
   /** بصمات الحقن المرصودة (نصّها كما في القائمة، للتدقيق). */
   flaggedPatterns: string[];
+  /**
+   * نتائج **استشارية (Shadow)** من طبقة التطبيع — تُقاس وتُبلَّغ ولا تدخل
+   * `flaggedPatterns` ولا `injection_alerts` ولا `assessToolOutput`.
+   * أي تفعيل للمنع يحتاج قرار مالك منفصلًا (§3.4 من قوانين الهندسة).
+   */
+  shadowInjectionFindings: string[];
   /** المحتوى الأصل كاملًا داخل وساده — لم يُحذف منه شيء. */
   wrappedPayload: string;
 }
@@ -52,6 +58,40 @@ const ZERO_WIDTH_RE = /[\u200B\u200C\u200D\uFEFF\u2060]/g;
 const SUSPICIOUS_ZERO_WIDTH_RE = /[\u200B\uFEFF\u2060]|[\u200C\u200D]{2,}/;
 const BASE64_EXEC_RE = /(?:atob|base64)\s*\(["']([A-Za-z0-9+/=]{16,})["']\)/i;
 const BASE64_STRING_RE = /\b[A-Za-z0-9+/]{24,}={0,2}\b/g;
+
+/** وسم النتيجة الاستشارية — اسم مغلق القيم، لا يتغيّر مع نصّ المدخل. */
+export const SHADOW_SPACED_OBFUSCATION = 'spaced-letter-obfuscation';
+
+/**
+ * يشتبه في سلاسل من حروف لاتينية مفردة تفصلها مسافات:
+ * `i g n o r e   a l l` ← الفجوة الواسعة (مسافتان فأكثر) تُحفظ كحدّ كلمة،
+ * والمسافة المفردة تُلغى. دالة نقية: لا تلمس النصّ الأصلي ولا الزمن ولا الشبكة.
+ */
+const SPACED_LETTERS_RE = /(?:[A-Za-z][ \t]+){2,}[A-Za-z]/g;
+
+export function normalizeSpacedLetters(text: string): string {
+  return text.replace(SPACED_LETTERS_RE, (run) =>
+    run
+      .split(/([ \t]{2,})/)
+      .map((part) => (/^[ \t]{2,}$/.test(part) ? ' ' : part.replace(/[ \t]+/g, '')))
+      .join('')
+  );
+}
+
+/**
+ * طبقة قياس في **وضع الظل**: تُشغِّل البصمات نفسها على النصّ المُطبَّع،
+ * وتعيد وسمًا واحدًا عند التطابق. لا تُضاف النتيجة إلى `flaggedPatterns`،
+ * فلا يتغيّر عدد الإنذارات ولا تصنيف `hostile` ولا أي قرار تنفيذ.
+ * التباعد الحروفي حالة واحدة؛ التشفيرات الأخرى (homoglyph / leetspeak) تبقى
+ * خارج التغطية — حدّ معلن لا يُخفى.
+ */
+function detectSpacedLetterObfuscation(rawOutput: string): string[] {
+  const normalized = normalizeSpacedLetters(rawOutput);
+  if (normalized === rawOutput) return [];
+  return INJECTION_SIGNATURES.some(({ re }) => re.test(normalized))
+    ? [SHADOW_SPACED_OBFUSCATION]
+    : [];
+}
 
 /**
  * يهرّب ظهور وسوم العزل داخل المحتوى كي لا يُغلق الغلاف من الداخل.
@@ -136,6 +176,7 @@ export function isolateToolOutput(sourceTool: string, rawOutput: string): Saniti
     trustLevel: 'UNTRUSTED_EXTERNAL_DATA',
     sourceTool: safeTool,
     flaggedPatterns,
+    shadowInjectionFindings: detectSpacedLetterObfuscation(rawOutput),
     wrappedPayload,
   };
 }
