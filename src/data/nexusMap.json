@@ -6,10 +6,10 @@
     "repo": "celiaelazamey-arch/celasay",
     "productionUrl": "https://celasay.pro",
     "healthPath": "/api/health",
-    "repoFiles": 771,
-    "driveFiles": 98,
+    "repoFiles": 787,
+    "driveFiles": 99,
     "drivePresent": 79,
-    "drivePending": 19,
+    "drivePending": 20,
     "driveManifestAt": "2026-12-12"
   },
   "rule": {
@@ -18,8 +18,8 @@
     "vercelScope": "الالتزام المنشور يُستنسخ في commitSha داخل /api/health"
   },
   "counts": {
-    "github": 771,
-    "drive": 98,
+    "github": 787,
+    "drive": 99,
     "vercel": 1
   },
   "entries": [
@@ -476,6 +476,16 @@
       "driveState": "pending"
     },
     {
+      "path": "docs/ELZERO-JOURNEY-PYTHON-MAGIC-AR.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "84 · ELZERO-JOURNEY-PYTHON-MAGIC-AR.md",
+      "driveFolder": "celasay",
+      "driveState": "pending"
+    },
+    {
       "path": "docs/ENV-MATRIX.md",
       "surfaces": [
         "github",
@@ -511,7 +521,7 @@
         "github",
         "drive"
       ],
-      "driveName": "84 · GAWDAT-MAP-AR.md",
+      "driveName": "85 · GAWDAT-MAP-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -541,7 +551,7 @@
         "github",
         "drive"
       ],
-      "driveName": "85 · HIKMAH-AR.md",
+      "driveName": "86 · HIKMAH-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -611,7 +621,7 @@
         "github",
         "drive"
       ],
-      "driveName": "86 · LEGEND-LAWS-PYTHON-MAGIC-AR.md",
+      "driveName": "87 · LEGEND-LAWS-PYTHON-MAGIC-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -621,7 +631,7 @@
         "github",
         "drive"
       ],
-      "driveName": "87 · LEGENDS-MIRROR-AR.md",
+      "driveName": "88 · LEGENDS-MIRROR-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -641,7 +651,7 @@
         "github",
         "drive"
       ],
-      "driveName": "88 · MERGE-PROTOCOL-AR.md",
+      "driveName": "89 · MERGE-PROTOCOL-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -651,7 +661,7 @@
         "github",
         "drive"
       ],
-      "driveName": "89 · MFA-OPERATIONS-AR.md",
+      "driveName": "90 · MFA-OPERATIONS-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -671,7 +681,7 @@
         "github",
         "drive"
       ],
-      "driveName": "90 · NEURAL-NETWORK-PYTHON-MAGIC-AR.md",
+      "driveName": "91 · NEURAL-NETWORK-PYTHON-MAGIC-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -821,7 +831,7 @@
         "github",
         "drive"
       ],
-      "driveName": "91 · QURAN-CHARTER-AR.md",
+      "driveName": "92 · QURAN-CHARTER-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -831,7 +841,7 @@
         "github",
         "drive"
       ],
-      "driveName": "92 · QURAN-SOURCES-AR.md",
+      "driveName": "93 · QURAN-SOURCES-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -841,7 +851,7 @@
         "github",
         "drive"
       ],
-      "driveName": "93 · QURAN-UNIT-EVALUATION-AR.md",
+      "driveName": "94 · QURAN-UNIT-EVALUATION-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -871,7 +881,7 @@
         "github",
         "drive"
       ],
-      "driveName": "94 · RIGHT-TOOL-PYTHON-MAGIC-AR.md",
+      "driveName": "95 · RIGHT-TOOL-PYTHON-MAGIC-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -961,7 +971,7 @@
         "github",
         "drive"
       ],
-      "driveName": "95 · SUPABASE-UNIFY-KIT-AR.md",
+      "driveName": "96 · SUPABASE-UNIFY-KIT-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -971,7 +981,7 @@
         "github",
         "drive"
       ],
-      "driveName": "96 · TENANT-ROLLOUT-AR.md",
+      "driveName": "97 · TENANT-ROLLOUT-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -1011,7 +1021,7 @@
         "github",
         "drive"
       ],
-      "driveName": "97 · VERIFICATION-REPORT-2026-12-12-AR.md",
+      "driveName": "98 · VERIFICATION-REPORT-2026-12-12-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -1021,7 +1031,7 @@
         "github",
         "drive"
       ],
-      "driveName": "98 · VERIFICATION-REPORT-2026-12-12-B-AR.md",
+      "driveName": "99 · VERIFICATION-REPORT-2026-12-12-B-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -1131,6 +1141,12 @@
     },
     {
       "path": "docs/evidence/cvab-report.json",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "docs/evidence/elzero-journey-capture-2026-12-13.md",
       "surfaces": [
         "github"
       ]
@@ -1660,6 +1676,12 @@
       ]
     },
     {
+      "path": "src/app/learn/elzero-journey/page.tsx",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "src/app/learn/legend-laws/page.tsx",
       "surfaces": [
         "github"
@@ -1895,6 +1917,12 @@
     },
     {
       "path": "src/data/driveManifest.json",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/data/elzeroJourney.json",
       "surfaces": [
         "github"
       ]
@@ -2219,6 +2247,12 @@
     },
     {
       "path": "src/lib/driveProjectSync.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/elzeroJourney.ts",
       "surfaces": [
         "github"
       ]
@@ -3166,6 +3200,18 @@
       ]
     },
     {
+      "path": "tests/elzeroJourney.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/elzeroJourneyPage.test.tsx",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "tests/envMatrix.test.ts",
       "surfaces": [
         "github"
@@ -4072,6 +4118,12 @@
       ]
     },
     {
+      "path": "tests/test_elzero_journey_labs.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "tests/test_hikmah.py",
       "surfaces": [
         "github"
@@ -4517,6 +4569,54 @@
     },
     {
       "path": "tools/distributedRateLimitProbe.mjs",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/elzero_journey_engine.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/elzero_journey_labs/__init__.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/elzero_journey_labs/lab01_beginnings.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/elzero_journey_labs/lab02_search_skill.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/elzero_journey_labs/lab03_automation.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/elzero_journey_labs/lab04_ai_future.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/elzero_journey_labs/lab05_hidden_costs.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/elzero_journey_labs/lab06_content.py",
       "surfaces": [
         "github"
       ]

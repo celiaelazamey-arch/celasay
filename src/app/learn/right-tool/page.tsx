@@ -177,6 +177,13 @@ export default function RightToolPage() {
             <code className="text-[10px]">docs/RIGHT-TOOL-PYTHON-MAGIC-AR.md</code>.
           </p>
           <p>
+            التتمة الخامسة:{' '}
+            <Link href="/learn/elzero-journey" className="underline">
+              رحلة الزيرو: نجاح بلا شهادة
+            </Link>{' '}
+            — بودكاست بترولي كاملًا (دخول ببلاش، بحث، أتمتة، وذكاء بلا وساطة سطحية).
+          </p>
+          <p>
             كل المسارات في نظامٍ واحد:{' '}
             <Link href="/learn" className="underline">
               فهرس نظام التعلم

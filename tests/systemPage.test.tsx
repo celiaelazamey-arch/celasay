@@ -11,6 +11,7 @@ import { totals as neuralTotals, chaptersByRank } from '@/lib/neuralNetwork';
 import { totals as legendTotals, chaptersByRank as legendChaptersByRank } from '@/lib/legendLaws';
 import { totals as roadmapTotals, chaptersByRank as roadmapChaptersByRank } from '@/lib/aiRoadmap';
 import { totals as rightToolTotals, chaptersByRank as rightToolChaptersByRank } from '@/lib/rightTool';
+import { totals as elzeroTotals, chaptersByRank as elzeroChaptersByRank } from '@/lib/elzeroJourney';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import SystemPage from '../src/app/system/page';
@@ -227,4 +228,20 @@ it('قسم الأداة الصح: فصول ملتزَمة ومراسي مختب�
   expect(html).toContain('python3 tools/right_tool_engine.py --check');
   expect(html).toContain('href="/learn/right-tool"');
   expect(html).toContain('ينقطع في منتصف جملة Claude');
+});
+
+it('قسم رحلة الزيرو: فصول ملتزَمة ومراسي مختبرات حقيقية، وحدود تغطية معلنة', () => {
+  const html = renderToStaticMarkup(createElement(SystemPage));
+  expect(html).toContain('id="elzero-journey"');
+  expect(html).toContain('src/data/elzeroJourney.json');
+  expect(html).toContain('docs/evidence/elzero-journey-capture-2026-12-13.md');
+  const t = elzeroTotals();
+  expect(html).toContain(`${t.chapters} فصول · ${t.labs} مختبرات`);
+  for (const chapter of elzeroChaptersByRank()) {
+    expect(html).toContain(chapter.titleAr);
+    expect(html).toContain(chapter.lab.path);
+  }
+  expect(html).toContain('python3 tools/elzero_journey_engine.py --check');
+  expect(html).toContain('href="/learn/elzero-journey"');
+  expect(html).toContain('ينقطع عند قصة المستثمر السعودي');
 });

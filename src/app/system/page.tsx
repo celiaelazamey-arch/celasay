@@ -9,6 +9,7 @@ import { totals as neuralTotals, chaptersByRank } from '@/lib/neuralNetwork';
 import { totals as legendTotals, chaptersByRank as legendChaptersByRank } from '@/lib/legendLaws';
 import { totals as roadmapTotals, chaptersByRank as roadmapChaptersByRank } from '@/lib/aiRoadmap';
 import { totals as rightToolTotals, chaptersByRank as rightToolChaptersByRank } from '@/lib/rightTool';
+import { totals as elzeroTotals, chaptersByRank as elzeroChaptersByRank } from '@/lib/elzeroJourney';
 import React from 'react';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -488,6 +489,53 @@ function RightToolPanel() {
   );
 }
 
+function ElzeroJourneyPanel() {
+  // كل فصل ومختبر هنا من src/data/elzeroJourney.json — الفصل كما تقدمه
+  // الحلقة بوسم مصدره وطابعه الزمني، والمختبر كما يُختبَر بمرساته.
+  const t = elzeroTotals();
+  return (
+    <section id="elzero-journey" className={CARD}>
+      <div className="flex items-center gap-2 flex-wrap">
+        <FlaskConical className="w-4 h-4 text-emerald-500" />
+        <h2 className="text-sm font-bold">رحلة الزيرو · عشر سنوات تُشغَّل</h2>
+        <span className={PILL_OK}>
+          {t.chapters} فصول · {t.labs} مختبرات
+        </span>
+      </div>
+      <p className={MUTED}>
+        المصدر: <code className="text-[10px]">src/data/elzeroJourney.json</code> — مبني من لقطة{' '}
+        <code className="text-[10px]">
+          docs/evidence/elzero-journey-capture-2026-12-13.md
+        </code>{' '}
+        ({t.capturedAt}) لحلقة بودكاست بترولي مع أسامة الزيرو ({t.duration}).
+      </p>
+      <ul className="space-y-1">
+        {elzeroChaptersByRank().map((chapter) => (
+          <li key={chapter.id} className="text-xs leading-6">
+            <bdi dir="ltr" className="text-zinc-400">
+              {chapter.rank}.
+            </bdi>{' '}
+            <b>{chapter.titleAr}</b> ({chapter.timestampLabel}) —{' '}
+            <code className="text-[10px] break-all">{chapter.lab.path}</code>
+          </li>
+        ))}
+      </ul>
+      <p className="text-sm leading-7">
+        <Link href="/learn/elzero-journey" className="underline">
+          افتح مسار رحلة الزيرو كاملًا
+        </Link>{' '}
+        (كل فصل: ما تقوله الحلقة + السر البرمجي + أمر تشغيل مختبره). البوابة:{' '}
+        <code className="text-[10px]">python3 tools/elzero_journey_engine.py --check</code>
+      </p>
+      <p className={`${MUTED} leading-relaxed`}>
+        حدود: النص المفرّغ في اللقطة ينقطع عند قصة المستثمر السعودي — {t.transcriptChapters}{' '}
+        فصول فقط موسومة «نص مفرّغ في اللقطة»، والباقي «وصف الفيديو» على فصوله الرسمية
+        العشرين (التفاصيل في docs/ELZERO-JOURNEY-PYTHON-MAGIC-AR.md).
+      </p>
+    </section>
+  );
+}
+
 export default function SystemPage() {
   const cvab = readCvabReport();
   const verify = readVerificationReport();
@@ -534,6 +582,8 @@ export default function SystemPage() {
         <AiRoadmapPanel />
 
         <RightToolPanel />
+
+        <ElzeroJourneyPanel />
 
         <section id="charter" className={CARD}>
           <h2 className="font-bold text-lg">ميثاق النظام المستلهم من القرآن الكريم والسنة النبوية</h2>
