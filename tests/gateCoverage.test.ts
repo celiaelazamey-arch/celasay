@@ -142,7 +142,15 @@ describe('the artefact gate is read-only', () => {
     const r = runCheck();
     // الرسالة تحمل مخرجات الحارس نفسه: عند فشل CI نرى أي مولّد انحرف أو
     // انكسر بدل رقم خروج صامت (annotations الـPR هي من كشفت الفشل أصلًا).
-    expect(r.code, `precommit --check:\n${r.output}`).toBe(0);
+    // وحالة الشجرة لحظة الفشل: ملفات عابرة من عمال متوازية تظهر هنا
+    // بالاسم بدل أن نبقى في التخمين (انحراف nexus/readiness الوهمي).
+    let tree = '';
+    try {
+      tree = execFileSync('git', ['status', '--porcelain'], { encoding: 'utf8' });
+    } catch {
+      tree = '(git status unavailable)';
+    }
+    expect(r.code, `precommit --check:\n${r.output}\n--- git status --porcelain ---\n${tree}`).toBe(0);
     expect(readFileSync('README.md', 'utf8')).toBe(before);
   }, 60_000);
 
