@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import entries from '@/data/sunnah.json';
 import { reference, sunnahAnswer } from '@/lib/sunnah';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -144,4 +145,14 @@ it('blocks indirect fabrication before network or fallback', async () => {
   expect(response.status).toBe(403);
   expect(await response.json()).toMatchObject({rule:'honesty'});
   expect(fetch).not.toHaveBeenCalled();
+});
+
+it('يوثّق مسار ما بعد 422 بلا تذكرة ولا نقطة نهاية', () => {
+  const doc = readFileSync('docs/QURAN-CHARTER-AR.md', 'utf8');
+  expect(doc).toContain('عند قرار المراجعة');
+  for (const phrase of [
+    'charter-review', 'استفسار ترخيص تجاري', 'compliance/README.md',
+    'لا أتمتة', 'لا تذكرة تلقائية', 'لا رفع محتوى', 'طلبًا جديدًا مناسبًا',
+  ]) expect(doc).toContain(phrase);
+  expect(doc).toContain('لا تُحفظ حالة «طلب معلّق»');
 });
