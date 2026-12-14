@@ -120,12 +120,17 @@ describe('the artefact gate is read-only', () => {
    * silently replaced by the right one and CI stayed green — the gate was
    * decorative. It must observe, never repair.
    */
-  const runCheck = (): number => {
+  const runCheck = (): { code: number; output: string } => {
+    // لا نورّث NODE_V8_COVERAGE: مزوّد تغطية الأب يضعه لعماله، والحارس
+    // الابن ومولّداته المتداخلة (Vitest داخل Vitest) ليسوا جزءًا من قياسه.
+    const env = { ...process.env };
+    delete env.NODE_V8_COVERAGE;
     try {
-      execFileSync('node', ['tools/precommit.mjs', '--check'], { stdio: 'pipe' });
-      return 0;
+      const out = execFileSync('node', ['tools/precommit.mjs', '--check'], { stdio: 'pipe', env });
+      return { code: 0, output: String(out) };
     } catch (error) {
-      return (error as { status?: number }).status ?? 1;
+      const e = error as { status?: number; stdout?: unknown; stderr?: unknown };
+      return { code: e.status ?? 1, output: `${e.stdout ?? ''}${e.stderr ?? ''}` };
     }
   };
 
@@ -134,7 +139,10 @@ describe('the artefact gate is read-only', () => {
   // مهلة الخمس ثوانٍ الافتراضية — قياسها الفعلي نحو 12 ثانية.
   it('exits 0 and leaves the tree untouched when the artefacts are current', () => {
     const before = readFileSync('README.md', 'utf8');
-    expect(runCheck()).toBe(0);
+    const r = runCheck();
+    // الرسالة تحمل مخرجات الحارس نفسه: عند فشل CI نرى أي مولّد انحرف أو
+    // انكسر بدل رقم خروج صامت (annotations الـPR هي من كشفت الفشل أصلًا).
+    expect(r.code, `precommit --check:\n${r.output}`).toBe(0);
     expect(readFileSync('README.md', 'utf8')).toBe(before);
   }, 60_000);
 
@@ -159,7 +167,7 @@ describe('the artefact gate is read-only', () => {
 
     try {
       writeFileSync('README.md', drifted);
-      expect(runCheck()).toBe(1);
+      expect(runCheck().code).toBe(1);
       // The gate must leave the tree exactly as it found it — which for README
       // means WITH the hand edit, not the pre-edit bytes. Asserting equality
       // with `before` here was a contradiction: it demanded that the probe both
