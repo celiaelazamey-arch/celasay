@@ -35,6 +35,15 @@ describe('/system — أرقام من الملفات لا من النص', () => 
     expect(html).toContain('id="review"');
     expect(html).toContain('docs/evidence/constructive-review-report.json');
     expect(html).toContain('تقرير المراجعة القرائية المعتمد');
+    // الغليظ والكود المضمَّن يُصيَّران كعقد، لا كعلامات Markdown حرفية.
+    // نجمة داخل `tools/*.py` كانت تكسر المطابقة فتبقى `**` ظاهرة للقارئ.
+    const review = html.slice(html.indexOf('id="review"'), html.indexOf('id="hikmah"'));
+    expect(review).toContain('<strong>');
+    expect(review).toContain('<code');
+    expect(review).not.toContain('85:**');
+    expect(review).not.toContain('**`npm run build`');
+    expect(review).not.toContain('<strong></strong>');
+    expect(review).toContain('<strong><code class="rounded bg-zinc-100 dark:bg-zinc-800 px-1 text-[11px]">tools/*.py</code> = 40 مقابل 85:</strong>');
   });
 
   it('عدد CVAB المعروض يطابق ملف الدليل فعلًا', () => {

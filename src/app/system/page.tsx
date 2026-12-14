@@ -714,18 +714,26 @@ function CompetitiveEvalPanel() {
  * لا حقن HTML خام؛ حارس النمط في tools/verify_real.py يثبت ذلك.
  */
 function InlineText({ text }: { text: string }) {
-  const parts = text.split(/(\*\*[^*]+\*\*|`[^`]+`|https?:\/\/[^\s،؛)]+)/g).filter(Boolean);
+  // `(?!\*\*)` يسمح بنجمة مفردة داخل الغليظ — مثل `tools/*.py` — دون أن
+  // يبتلع أزواج `**` التالية. القاعدة القديمة `[^*]+` كانت تفشل هنا فتترك
+  // `**` ظاهرة للقارئ مع وسم strong فارغ.
+  const parts = text
+    .split(/(\*\*(?:(?!\*\*)[\s\S])+\*\*|\*\([^)]*\)\*|`[^`]+`|https?:\/\/[^\s،؛)]+)/g)
+    .filter(Boolean);
   return (
     <>
       {parts.map((part, i) => {
         if (part.startsWith('**') && part.endsWith('**')) {
-          // الكود المضمَّن داخل الغليظ (`**... `اسم` ...**`) يُصيَّر ككود أيضاً؛
-          // الداخل بلا `**`، فالنداء الذاتي ينتهي عند مستوى واحد.
+          // الكود المضمَّن داخل الغليظ يُصيَّر ككود أيضاً؛ الداخل بلا `**`،
+          // فالنداء الذاتي ينتهي عند مستوى واحد.
           return (
             <strong key={i}>
               <InlineText text={part.slice(2, -2)} />
             </strong>
           );
+        }
+        if (part.startsWith('*(') && part.endsWith(')*')) {
+          return <em key={i}>{part.slice(1, -1)}</em>;
         }
         if (part.startsWith('`') && part.endsWith('`')) {
           return (
