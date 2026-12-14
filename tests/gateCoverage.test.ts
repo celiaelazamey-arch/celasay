@@ -129,11 +129,14 @@ describe('the artefact gate is read-only', () => {
     }
   };
 
+  // المهلة مرفوعة صراحة: الحارس الآن يشغّل أيضًا مولّدات تقارير الأدلة
+  // (CVAB/Golden يشغّلان مجموعات Vitest فرعية) فتتجاوز الجولة الواحدة
+  // مهلة الخمس ثوانٍ الافتراضية — قياسها الفعلي نحو 12 ثانية.
   it('exits 0 and leaves the tree untouched when the artefacts are current', () => {
     const before = readFileSync('README.md', 'utf8');
     expect(runCheck()).toBe(0);
     expect(readFileSync('README.md', 'utf8')).toBe(before);
-  });
+  }, 60_000);
 
   it('is wired to a package script so CI and the gate call the same thing', () => {
     expect(pkg.scripts['artefacts:check']).toBe('node tools/precommit.mjs --check');
@@ -168,5 +171,5 @@ describe('the artefact gate is read-only', () => {
     } finally {
       for (const [p, bytes] of before) writeFileSync(p, bytes);
     }
-  });
+  }, 60_000);
 });

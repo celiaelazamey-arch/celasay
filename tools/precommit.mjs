@@ -56,8 +56,18 @@ export const GENERATORS = [
   { label: 'nexus map', cmd: ['python3', 'tools/nexus_map.py', '--write'], watch: ['src/data/nexusMap.json'] },
   { label: 'readiness block', cmd: ['node', 'tools/readinessScore.mjs', '--write', 'README.md'], watch: ['README.md'] },
   { label: 'theories gate', cmd: ['python3', 'tools/theories_gate.py', '--write'], watch: ['docs/AI-THEORY-TO-SYSTEM-AR.md'] },
+  // Writes into src/data/, so it must precede the dossier that counts src/ lines.
+  { label: 'manus tour report', cmd: ['python3', 'tools/manus_pdf_inventory.py', '--pdf', 'public/docs/manus-interface-tour-2026-12-07.pdf', '--out', 'src/data/manusPdfReport.json'], watch: ['src/data/manusPdfReport.json'] },
   // Last: it counts the output of everything above.
   { label: 'state dossier', cmd: ['python3', 'tools/nation_builder.py', '--write'], watch: ['docs/STATE-DOSSIER-AR.md', 'docs/assets/nation-map.svg'] },
+  // Evidence artefacts CI regenerates and diff-checks (ci.yml: retry proof,
+  // output-verification, CVAB, Golden). They used to live only in CI, so a
+  // stale report passed the local ship gates and failed the PR run instead —
+  // the CVAB count drift (140→147) that blocked PR #231's first CI run.
+  { label: 'retry proof', cmd: ['node', 'tools/proofRetry.mjs'], watch: ['docs/evidence/retry-proof.json'] },
+  { label: 'output-verification proof', cmd: ['node', 'tools/proofVerification.mjs'], watch: ['docs/evidence/output-verification.json'] },
+  { label: 'cvab report', cmd: ['node', 'tools/cvab.mjs'], watch: ['docs/evidence/cvab-report.json'] },
+  { label: 'golden public report', cmd: ['node', 'tools/golden/run-public.mjs', '--write'], watch: ['docs/evidence/golden-public-report.json'] },
 ];
 
 // Not generators: invariants with no file to diff. Exit code is the verdict.
