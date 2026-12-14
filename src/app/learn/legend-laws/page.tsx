@@ -174,6 +174,14 @@ export default function LegendLawsPage() {
             <code className="text-[10px]">docs/LEGEND-LAWS-PYTHON-MAGIC-AR.md</code>.
           </p>
           <p>
+            التتمة الثالثة:{' '}
+            <Link href="/learn/ai-roadmap" className="underline">
+              خريطة الطريق إلى مهندس ذكاء اصطناعي
+            </Link>{' '}
+            — حلقة IT Dose: من التعريف والرياضيات إلى البورتفوليو وسؤال الاستبدال، بمختبراتها
+            الستة على هذا الأساس نفسه.
+          </p>
+          <p>
             كل المسارات في نظامٍ واحد: <Link href="/learn" className="underline">فهرس نظام التعلم</Link>.
           </p>
         </footer>

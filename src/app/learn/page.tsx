@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { aiHistory, totals as aiHistoryTotals } from '@/lib/aiHistory';
 import { neuralNetwork, totals as neuralTotals } from '@/lib/neuralNetwork';
 import { legendLaws, totals as legendTotals } from '@/lib/legendLaws';
+import { aiRoadmap, totals as aiRoadmapTotals } from '@/lib/aiRoadmap';
 
 /**
  * صفحة تكامل نظام التعلم «سحر بايثون» — مدخل واحد يربط المسارات الثلاثة
@@ -11,6 +12,7 @@ import { legendLaws, totals as legendTotals } from '@/lib/legendLaws';
  *   ١ /learn/ai-history — تاريخ الذكاء الاصطناعي (الجزء الأول)
  *   ٢ /learn/neural-network — داخل الشبكة العصبية (الجزء الثاني)
  *   ٣ /learn/legend-laws — قوانين أساطير البرمجة (الجزء الثالث)
+ *   ٤ /learn/ai-roadmap — خريطة الطريق إلى AI Engineer (الجزء الرابع)
  *
  * قاعدة الصفحة كأخواتها: لا رقم بلا ملف — كل عدد ومدة وقناة هنا من
  * سجلات المسارات الثلاثة الحية (totals/meta)، وبوابات --check الثلاث
@@ -29,6 +31,7 @@ export default function LearnHubPage() {
   const t1 = aiHistoryTotals();
   const t2 = neuralTotals();
   const t3 = legendTotals();
+  const t4 = aiRoadmapTotals();
 
   const paths = [
     {
@@ -72,6 +75,20 @@ export default function LearnHubPage() {
       duration: t3.duration,
       capturedAt: t3.capturedAt,
     },
+    {
+      step: '٤',
+      href: '/learn/ai-roadmap',
+      nameAr: 'خريطة الطريق إلى مهندس ذكاء اصطناعي',
+      relationAr: 'التتمة الثالثة — خطة عملية: من التعريف والرياضيات إلى البورتفوليو وسوق العمل',
+      relationNoteAr: aiRoadmap.meta.prerequisite,
+      register: aiRoadmap,
+      units: t4.chapters,
+      unitsLabel: 'فصول',
+      labs: t4.labs,
+      transcriptUnits: t4.transcriptChapters,
+      duration: t4.duration,
+      capturedAt: t4.capturedAt,
+    },
   ];
 
   const totalLabs = paths.reduce((sum, p) => sum + p.labs, 0);
@@ -90,7 +107,7 @@ export default function LearnHubPage() {
             سحر بايثون · نظام التعلم الموحّد
           </h1>
           <p className="text-sm text-zinc-500 dark:text-zinc-400 leading-relaxed">
-            ثلاثة مسارات تعليمية من ثلاث حلقات يوتيوب، مدمجة هنا في نظامٍ واحد داخل المنصة:
+            أربعة مسارات تعليمية من أربع حلقات يوتيوب، مدمجة هنا في نظامٍ واحد داخل المنصة:
             لقطة موثّقة بحدودها ← محرك بايثون قياسي ← سجل JSON ملتزَم ← مختبرات تُشغَّل
             فتثبت كل فصل ← صفحة تعليمية موسومة المصدر. المجموع حتى الآن: {totalLabs} مختبرًا
             حيًّا. كل عدد في هذه الصفحة يُقرأ من سجلات المسارات نفسها لا يُكتب يدويًّا.
@@ -152,7 +169,7 @@ export default function LearnHubPage() {
             <li>٤. بوابة --check تعيد بناء كل سجل بايتًا ببايت وتفحص مرساة كل مختبر في الشجرة الحية.</li>
           </ol>
           <p className={`${MUTED} leading-relaxed pt-2`}>
-            بوابات المسارات الثلاثة:{' '}
+            بوابات المسارات الأربعة:{' '}
             <code className="text-[10px] break-all" dir="ltr">
               {aiHistory.meta.checkCommand}
             </code>{' '}
@@ -163,6 +180,10 @@ export default function LearnHubPage() {
             ·{' '}
             <code className="text-[10px] break-all" dir="ltr">
               {legendLaws.meta.checkCommand}
+            </code>{' '}
+            ·{' '}
+            <code className="text-[10px] break-all" dir="ltr">
+              {aiRoadmap.meta.checkCommand}
             </code>
           </p>
         </section>

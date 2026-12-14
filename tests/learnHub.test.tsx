@@ -6,6 +6,7 @@ import LearnHubPage from '../src/app/learn/page';
 import { aiHistory, totals as aiHistoryTotals } from '@/lib/aiHistory';
 import { neuralNetwork, totals as neuralTotals } from '@/lib/neuralNetwork';
 import { legendLaws, totals as legendTotals } from '@/lib/legendLaws';
+import { aiRoadmap, totals as aiRoadmapTotals } from '@/lib/aiRoadmap';
 
 /**
  * حارس صفحة تكامل النظام /learn — الفهرس الموحّد للمسارات الثلاثة:
@@ -25,34 +26,39 @@ describe('/learn — نظام التعلم الموحّد', () => {
     (match, entity: string) => entities[entity] ?? match,
   );
 
-  it('يربط المسارات الثلاثة بترتيب رحلتها المقصود', () => {
+  it('يربط المسارات الأربعة بترتيب رحلتها المقصود', () => {
     const i1 = html.indexOf('href="/learn/ai-history"');
     const i2 = html.indexOf('href="/learn/neural-network"');
     const i3 = html.indexOf('href="/learn/legend-laws"');
+    const i4 = html.indexOf('href="/learn/ai-roadmap"');
     expect(i1).toBeGreaterThan(-1);
     expect(i2).toBeGreaterThan(i1);
     expect(i3).toBeGreaterThan(i2);
+    expect(i4).toBeGreaterThan(i3);
   });
 
   it('الأعداد كلها من سجلات المسارات الحية لا من نص مكتوب', () => {
     const t1 = aiHistoryTotals();
     const t2 = neuralTotals();
     const t3 = legendTotals();
+    const t4 = aiRoadmapTotals();
     expect(html).toContain(`${t1.eras} عصرًا`);
     expect(html).toContain(`${t2.chapters} فصول`);
     expect(html).toContain(`${t3.chapters} فصول`);
+    expect(html).toContain(`${t4.chapters} فصول`);
     expect(html).toContain(`المختبرات: ${t1.labs}`);
-    expect(html).toContain(`المجموع حتى الآن: ${t1.labs + t2.labs + t3.labs} مختبرًا`);
+    expect(html).toContain(`المجموع حتى الآن: ${t1.labs + t2.labs + t3.labs + t4.labs} مختبرًا`);
     expect(html).toContain(`موسومة «نص مفرّغ في اللقطة»: ${t1.transcriptEras}`);
     expect(html).toContain(`موسومة «نص مفرّغ في اللقطة»: ${t2.transcriptChapters}`);
     expect(html).toContain(`موسومة «نص مفرّغ في اللقطة»: ${t3.transcriptChapters}`);
-    for (const duration of [t1.duration, t2.duration, t3.duration]) {
+    expect(html).toContain(`موسومة «نص مفرّغ في اللقطة»: ${t4.transcriptChapters}`);
+    for (const duration of [t1.duration, t2.duration, t3.duration, t4.duration]) {
       expect(html).toContain(duration);
     }
   });
 
   it('يعرض عناوين الحلقات وبوابات الفحص الثلاث من السجلات', () => {
-    for (const register of [aiHistory, neuralNetwork, legendLaws]) {
+    for (const register of [aiHistory, neuralNetwork, legendLaws, aiRoadmap]) {
       expect(html).toContain(register.meta.sourceTitle);
       expect(html).toContain(register.meta.checkCommand);
       expect(html).toContain(register.meta.channel);
