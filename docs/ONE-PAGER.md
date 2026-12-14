@@ -24,8 +24,8 @@
 
 | الإشارة | القيمة | الأمر / الدليل |
 |---|---|---|
-| اختبارات ناجحة | **2854 / 2854** في 196 ملفًا (+39 `node:test` +502 `unittest` (واحد منها skip)) | `npm test` |
-| ترحيلات Postgres في الشجرة ومختبرة على PGlite | **18** — اللقطة التاريخية تخص مشروعًا مختلفًا عن مصادقة الإنتاج. ترحيل مساحة العمل الشخصية لم يُنشر | `tests/purgePreviewSql.test.ts` · `tools/evidence/real-verification-2026-12-06.json` |
+| اختبارات ناجحة | **2885 / 2885** في 198 ملفًا (+39 `node:test` +502 `unittest` (واحد منها skip)) | `npm test` |
+| ترحيلات Postgres في الشجرة ومختبرة على PGlite | **19** — اللقطة التاريخية تخص مشروعًا مختلفًا عن مصادقة الإنتاج. ترحيلا مساحة العمل الشخصية ودفتر إنفاق الوكلاء لم يُنشرا | `tests/purgePreviewSql.test.ts` · `tools/evidence/real-verification-2026-12-06.json` |
 | إعادة محاولة عبر الـ route الحقيقي بلا كتابة مكررة | مثبَتة (النقل محاكى) | `tests/claimRetryThroughRoute.test.ts` |
 | مسارات API محمية بالمصادقة | **34 / 34** (+7 مسارات مصادقة مستثناة صراحةً) | `tools/readinessScore.mjs` |
 | أسطح حالة الموصّلات الحية | **6**: العقد الموحّد لـGitHub/Drive/Notion/Linear/Dropbox + حالة Google Workspace ونطاقاته | `src/app/api/connectors/*/status/route.ts` · `src/app/api/connectors/google-workspace/route.ts` |

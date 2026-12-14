@@ -323,7 +323,8 @@
     },
     "pending_repo_migrations": [
       "20261214000000_purge_preview.sql",
-      "20261215000000_personal_workspace.sql"
+      "20261215000000_personal_workspace.sql",
+      "20261216000000_agent_spend_ledger.sql"
     ],
     "pending_repo_migrations_note": "قائمة الفروق عن اللقطة فقط، وليست قراءة حالية. أضيف personal_workspace محليًا فقط. سُجل purge_preview لاحقًا بالمشروع المتصل 20261213070932، وليس هذا إثباتًا لحالة الإنتاج. نص اللقطة الأصلي: مُحدَّث 2026-12-09 من الشجرة فقط، بلا كتابة إلى Supabase: الترحيل 20261214000000_purge_preview.sql يضيف preview_user_data وexecute_previewed_purge للمحو المحكوم، ومختبر على بيانات اصطناعية في PGlite. لم يُطبّق على المشروع الحي؛ التطبيق يتطلب Staging معزولًا ومخزن موافقة مشتركًا وقرار مالك منفصل، ويبقى PURGE_OPS_ENABLED=false.",
     "retention_live": {

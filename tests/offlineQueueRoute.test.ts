@@ -139,6 +139,71 @@ describe('/api/agent — الحفظ التلقائي عند نفاد الحصة'
     expect(((await second.json()) as { deduplicated: boolean }).deduplicated).toBe(true);
   });
 
+  it('الميزانية: تقدير فوق السقف ⟵ 422 بالتقدير المعروض، بلا مزوّد وبلا إدراج', async () => {
+    const calls = stubFetch((url) => {
+      if (hostOf(url) === 'queue.supabase.co') return Response.json([]);
+      return quotaResponse();
+    });
+
+    const res = await agentPost(
+      agentRequest({ prompt: `اكتب مطولاً ${'س'.repeat(6_000)}`, budgetCapUnits: 1 })
+    );
+    expect(res.status).toBe(422);
+    const data = (await res.json()) as {
+      error: string;
+      estimatedUnits: number;
+      capUnits: number;
+      basis: string;
+    };
+    expect(data.error).toBe('budget-exceeded');
+    expect(data.capUnits).toBe(1);
+    expect(data.estimatedUnits).toBeGreaterThan(1);
+    expect(data.basis).toContain('تقدير داخلي');
+    // الرفض قبل الحرق: لا اتصال بمزوّد ولا مهمة في الطابور.
+    expect(calls.some((c) => hostOf(c.url) === 'api.openai.com')).toBe(false);
+    expect(calls.some((c) => c.url.includes('/rest/v1/offline_agent_queue'))).toBe(false);
+  });
+
+  it('الميزانية: 202 يحمل التقدير والسقف ويحجز في الدفتر', async () => {
+    const calls = stubFetch((url) => {
+      if (hostOf(url) === 'queue.supabase.co') {
+        if (url.includes('/rpc/match_response_cache')) return Response.json([]);
+        if (url.includes('/rest/v1/response_cache?')) return Response.json([]);
+        if (url.includes('/rest/v1/offline_agent_queue?on_conflict='))
+          return Response.json([{ id: 'job-42' }]);
+        return Response.json([]);
+      }
+      return quotaResponse();
+    });
+
+    const res = await agentPost(agentRequest({}));
+    expect(res.status).toBe(202);
+    const data = (await res.json()) as {
+      budget: { estimatedUnits: number; capUnits: number; reservedRecorded: boolean };
+    };
+    expect(data.budget.estimatedUnits).toBeGreaterThanOrEqual(1);
+    expect(data.budget.capUnits).toBe(200);
+    expect(data.budget.reservedRecorded).toBe(true);
+
+    const ledger = calls.find((c) => c.url.includes('/rest/v1/agent_spend_ledger'));
+    expect(ledger).toBeTruthy();
+    const ledgerBody = JSON.parse(String(ledger!.init?.body)) as Record<string, unknown>;
+    expect(ledgerBody).toMatchObject({
+      user_id: USER,
+      job_id: 'job-42',
+      kind: 'reserved',
+      cap_units: 200,
+      basis: 'reserved-at-enqueue',
+    });
+
+    const insert = calls.find((c) => c.url.includes('/rest/v1/offline_agent_queue?on_conflict='));
+    const insertBody = JSON.parse(String(insert!.init!.body)) as {
+      payload: { budget?: { estimatedUnits: number; capUnits: number } };
+    };
+    expect(insertBody.payload.budget).toMatchObject({ capUnits: 200 });
+    expect(insertBody.payload.budget!.estimatedUnits).toBe(data.budget.estimatedUnits);
+  });
+
   it('طلب فيه بيانات شخصية لا يُخزَّن في الطابور (يعود للمحرك المدمج)', async () => {
     const calls = stubFetch((url) => {
       if (hostOf(url) === 'queue.supabase.co') return Response.json([]);
@@ -206,6 +271,58 @@ describe('POST /api/agent/queue/drain — معالج التصريف', () => {
     expect(JSON.parse(String(claimCall!.init!.body))).toEqual({ p_limit: 3, p_user_id: null });
     const patch = calls.find((c) => c.url.includes('/rest/v1/offline_agent_queue?id=eq.'));
     expect(JSON.parse(String(patch!.init!.body)).status).toBe('completed');
+  });
+
+  it('الميزانية: تصريف ناجح ⟵ تسوية settled بتقدير المهمة المخزّن', async () => {
+    vi.stubEnv('CRON_SECRET', 'cron-secret-fixture-123456');
+    vi.stubEnv('OPENAI_API_KEY', 'server-test-key-queue');
+    const calls = stubFetch((url) => {
+      if (url.includes('/rpc/claim_offline_jobs'))
+        return Response.json([
+          {
+            id: 'job-7',
+            user_id: USER,
+            idempotency_key: 'k'.repeat(16),
+            payload: {
+              prompt: 'اكتب ملخصاً',
+              lang: 'ar',
+              mode: 'direct',
+              modelId: 'auto',
+              budget: { estimatedUnits: 7, capUnits: 200 },
+            },
+            status: 'processing',
+            attempts: 1,
+            max_attempts: 3,
+            last_error: null,
+            result_text: null,
+            created_at: '2026-12-07T00:00:00Z',
+            updated_at: '2026-12-07T00:00:00Z',
+          },
+        ]);
+      if (url.includes('/rest/v1/agent_spend_ledger')) return new Response(null, { status: 201 });
+      if (url.includes('/rest/v1/offline_agent_queue?id=eq.')) return new Response(null, { status: 204 });
+      if (hostOf(url) === 'queue.supabase.co') return Response.json([]);
+      if (hostOf(url) === 'api.openai.com') return llmOk();
+      return null;
+    });
+
+    const res = await drainPost(drainRequest({ authorization: 'Bearer cron-secret-fixture-123456' }));
+    expect(res.status).toBe(200);
+    const data = (await res.json()) as { claimed: number; completed: number };
+    expect(data).toMatchObject({ claimed: 1, completed: 1 });
+
+    const ledger = calls.find((c) => c.url.includes('/rest/v1/agent_spend_ledger'));
+    expect(ledger).toBeTruthy();
+    const body = JSON.parse(String(ledger!.init?.body)) as Record<string, unknown>;
+    expect(body).toMatchObject({
+      user_id: USER,
+      job_id: 'job-7',
+      kind: 'settled',
+      units: 7,
+      estimated_units: 7,
+      cap_units: 200,
+      basis: 'queue-estimate',
+    });
   });
 
   it('بمستخدم موثَّق: التصريف محصور في مهامه', async () => {
