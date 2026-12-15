@@ -4,18 +4,19 @@
 - **لماذا هذا الملف موجود:** توكن الجلسة الآلي أعاد `403 Resource not accessible by integration` على كل محاولات التعديل. هذه إعدادات **لا يملكها وكيل**، فصيغت كأوامر جاهزة ينفّذها المالك.
 - **قاعدة الصدق:** كل أمر أدناه مُشتق من أسماء الفحوص الفعلية في هذا المستودع (`gh api .../commits/main/check-runs` ⇒ `analyze (javascript-typescript)`, `e2e`, `verify (24)`, `verify (26)`, `verify /api/health contract`). لا اسم فحص مختلق.
 
-> **قياس حيّ محدَّث (2026-12-14، `npm run verify:owner-settings` — قراءة فقط):**
+> **قياس حيّ محدَّث (2026-12-15T08:31:11Z، `npm run verify:owner-settings` — قراءة فقط):**
 >
 > ```
 > [PASS] Private vulnerability reporting — enabled=true
 > [PASS] Topics — 13 set
 > [PASS] Ruleset on default branch — main-protection
 > [UNVERIFIED] Supabase self-signup disabled — no SUPABASE_URL / publishable key in the environment
-> [FAIL] Production environment restricted to main — deployment_branch_policy = null
-> 1 owner setting(s) still missing — the repo is not ready for a public link. (1 could not be read)
+> [PASS] Production environment restricted to main — custom_branch_policies: [main]
+>
+> no failures among readable checks, but 1 could not be read — not a clean pass. (exit=2)
 > ```
 >
-> أي أن البنود **1–3 أُغلقت** منذ لقطة 2026-12-05 في أعلى الملف وفي §7، والفجوة المتبقية المقاسة هي **§3-ب**: بيئة `Production` ما زالت مفتوحة لكل الفروع. **تصحيح لازم لعبارة «403 على كل محاولات» أعلاه:** القراءة عبر `gh api` متاحة اليوم لهذه البنود، أما **التعديل** (`PUT` على البيئة/السياسات ونقل الأسرار) فبقي بيد المالك — لم يُجرَّب ولم يُنفَّذ. اللقطات التاريخية أدناه محفوظة كما كُتبت، ولا تُقرأ كحالة اليوم.
+> أي أن البنود **1–4 أُغلقت** — §3-ب أُغلق بقراءة: قاعدة `main` من نوع `branch` (id 71040737) على البيئة `Production` + `[PASS] … [main]` (سجل الإغلاق في §3-ب أدناه)، والفجوة المقاسة المتبقية هي **البند (d)** إثبات السلوك بالـprobe بعد الدمج إلى `main` — والملفان مُثبَّتان على الفرع بـSHA `2c3ab6e5…` وCI ناجح. **تصحيح لازم لعبارة «403 على كل محاولات» أعلاه:** القراءة عبر `gh api` متاحة اليوم لهذه البنود. **تحديث2026-12-14:** جُرِّب **التعديل** على البيئة فعلًا (`PUT` + `POST` على سياسة الفروع) من هذه الجلسة بهوية المالك `celiaelazamey-arch` — ورُفض كلاهما بـ`403 Resource not accessible by integration` (التفاصيل الكاملة ودليل «لم يتغيَّر شيء» في §3-ب أدناه). نقل الأسرار (الخطوة ب) **لم يُجرَّب** وبقي بشروط §0. اللقطات التاريخية أدناه محفوظة كما كُتبت، ولا تُقرأ كحالة اليوم.
 
 > الترتيب مقصود: **1** يغلق قناة إبلاغ موثّقة لكنها معطّلة، **2** يجعل المستودع قابلًا للاكتشاف، **3** يمنع دفعًا مباشرًا يكسر البوابات.
 
@@ -71,8 +72,28 @@
 
 > **القرار:** لا تُنفَّذ §3-ب من هذه الجلسة. ثلاثة شروط قبلها: تأكيد المالك احتياطي قيم الأسرار،
 > مراجعة مستهلكي `VERCEL_DEPLOY_HOOK_URL` والإشعارات، وتفعيل زر الإيقاف. الاختبار السلبي
-> `gh workflow run deploy-production.yml --ref arena/<branch>` المذكور في §3-ب **مؤجَّل**: هو محاولة
-> نشر فعلية، والفحص القراءة-only يكفي لإثبات السياسة.
+> `gh workflow run deploy-production.yml --ref arena/<branch>` **مرفوض كدليل**: هو محاولة نشر فعلية —
+> والإثبات السلوكي المُلتزم به الآن probe reusable ثابت مثبَّت على `main` (§3-ب أدناه).
+
+> **تحديث قرار المالك (2026-12-14) وتصحيحاته المقبولة:** قرر المالك **بدء P0-1 = الخطوة أ وحدها**
+> (قصر بيئة `Production` على `main`)، بخمسة شروط إغلاق: (1) `Selected branches and tags` بـ`main` فقط،
+> (2) التحقق من الحفظ من حساب المالك، (3) إثبات رفض فرع غير `main` **دون نشر فعلي**، (4) إعادة القراءة
+> وتسجيل الدليل هنا، (5) لا مساس بالأسرار أو إعدادات النشر الأخرى (= الخطوة ب خارج النطاق، وشروطها
+> الثلاثة أعلاه باقية). نقل الأسرار (الخطوة ب) يحتاج توكن `admin: true` (دور admin في صلاحيات
+> المستودع) يملك صلاحية **Administration** write — ومحاولة تنفيذها بـ`GH_TOKEN` رفضت `403` (§3-ب).
+> **تصحيحات المالك المقبولة (2026-12-14):** حارس `GITHUB_REF` في `deploy-production.yml:55` دفاع في
+> العمق **لا بديل** عن سياسة البيئة · سبب `403` = نقص صلاحية **Administration** write على التوكن لا دور
+> `admin` · دليل SHA لا يُعتمد إلا بعد التحقق من نشره على `main` · الإثبات السلوكي = **reusable workflow
+> ثابت المحتوى مثبَّت على `main` بـSHA** يستدعيه `workflow_dispatch` من `arena/*` فيرفضه GitHub قبل
+> خطواته — **مرفوض:** `POST /deployments` (استدعاء API لا وظيفة بيئة) و`gh workflow run
+> deploy-production.yml` (محاولة نشر فعلية). لا إعادة محاولة الكتابة بالتوكنين نفسيهما.
+> **ما نُفِّذ فعليًا:** محاولة الأمرين (`PUT` + `POST`) بهوية المالك مرفوضة بـ`403` — سجلها §3-ب أدناه،
+> **وأُغلقت قراءتا الوضع والقاعدة (2026-12-15T08:31:11Z):** القاعدة `main` من نوع `branch` (id 71040737)
+> أُضيفت من حساب المالك على البيئة الصحيحة `Production` (محاولة سابقة سقطت على `Production – celasay`
+> بنوع `tag` — لا تربطها أي وظيفة نشر)، و`npm run verify:owner-settings` يطبع `[PASS] Production
+> environment restricted to main — custom_branch_policies: [main]` (exit=2 بسبب بنود Supabase غير
+> المقروءة وحده). **المتبقي من الإغلاق:** اختبار الرفض بالـprobe من `arena/*` بعد الدمج إلى `main`
+> (قرار تسلسل الدمج = المالك) ← إعادة `GET` وتسجيل الطابع الزمني في §3-ب.
 
 ---
 
@@ -149,6 +170,19 @@ gh api repos/celiaelazamey-arch/celasay/rulesets --jq '.[].name'
 ## 3-ب. تقييد بيئة `Production` بفرع `main` ونقل أسرار النشر إليها
 
 - **الحالة المقاسة (2026-12-10):** `GET /repos/celiaelazamey-arch/celasay/environments/Production` أعاد `"deployment_branch_policy": null` و`"protection_rules": []`، بينما أعاد `PUT .../environments/Production` و`GET .../actions/secrets` الرمز `403 Resource not accessible by integration` رغم `admin: true` (نفس القيد الموثّق في §8).
+- **محاولة تنفيذ حقيقية (2026-12-14) — رُفضت، ولم يتغيَّر إعداد واحد:** نُفِّذت أمرا الخطوة أ أدناه حرفيًا من هذه الجلسة بهوية `celiaelazamey-arch` (`gh auth status`: مسجّل عبر `GH_TOKEN`، و`GITHUB_TOKEN` جرَّبت به وحده — كلاهما نفس الهوية ونفس الرفض):
+  - `PUT .../environments/Production` بجسم `{"deployment_branch_policy":{"protected_branches":false,"custom_branch_policies":true}}` → **`403 Resource not accessible by integration`**.
+  - `POST .../deployment-branch-policies -f name=main -f type=branch` → **`403` نفسه**.
+  - **دليل عدم التغيير (أُعيدت القراءة بعد المحاولة):** `GET .../environments/Production` ما زال يعيد `deployment_branch_policy: null` مع `updated_at: 2026-12-09T13:46:59Z` (نفس الطابع قبل المحاولة)، و`GET .../deployment-branch-policies` ما زال `404` (لا سياسات أصلًا).
+  - **صحة الصياغة موثَّقة لا مُفترضة:** جسم `PUT` يطابق مخطط `deployment-branch-policy-settings` وجسم `POST` يطابق `deployment-branch-policy-name-pattern-with-type` في مواصفة أكتوبيت الرسمية (`@octokit/openapi-types@30`، سُحبت أثناء المحاولة) — أي أن الرفض صلاحية توكن لا خطأ في الأمر. ترتيب التنفيذ ملزم: الـPOST يعيد `404` ما لم يكن `custom_branch_policies: true` أولًا.
+  - **الفحص الحيّ بعد المحاولة:** `npm run verify:owner-settings` يطبع `[FAIL] Production environment restricted to main — deployment_branch_policy = null` — أي أن فحص المالك لا يُخدَع بمحاولة ناجحة جزئيًا.
+- **قياس لاحق (2026-12-14):** وضع `custom_branch_policies: true` قُرئ **مُطبَّقًا** على البيئة (كان `null` يوم 2026-12-10 وعند المحاولة) لكن **صفر قواعد**: `GET .../deployment-branch-policies` → `total_count: 0`، و`npm run verify:owner-settings` → `[FAIL] Production environment restricted to main — custom_branch_policies = true, but 0 branch rules configured`، ومحاولة الكتابة السابقة رُفضت `403 Resource not accessible by integration`. **المتبقي:** إضافة قاعدة `main` واحدة (واجهة المالك أو `POST` بتوكن يملك `Administration`).
+- **سجل الإغلاق (2026-12-15T08:31:11Z) — شروط (1) و(2) و(3) مكتملة:** أُضيفت القاعدة من حساب المالك:
+  - `GET .../environments/Production/deployment-branch-policies` → `{"total_count":1,"policies":[{"id":71040737,"name":"main","type":"branch"}]}` — قاعدة واحدة بالضبط، الاسم `main` والنوع `branch`.
+  - `GET .../environments/Production` → `{"deployment_branch_policy":{"custom_branch_policies":true,"protected_branches":false},"protection_rules":["branch_policy"],"can_admins_bypass":true}` (وضع `Selected branches and tags` باقٍ كما هو).
+  - `npm run verify:owner-settings` → `[PASS] Production environment restricted to main — custom_branch_policies: [main]` — لا أي سطر `[FAIL]`، والمخرج الأخير `no failures among readable checks, but 1 could not be read — not a clean pass.` برمج خروج `2` (بنود Supabase غير المقروءة وحدها — §11.4).
+  - **تصحيح مسار التنفيذ:** أول محاولة في هذه الجلسة (~08:15Z) سقطت على البيئة الخاطئة `Production – celasay` (أُضيفت `main` بنوع `tag` هناك — بيئة لا تستخدمها أي وظيفة نشر؛ `grep environment:` يُظهر `Production` وحدها في `deploy-production.yml:39` وملفَّي الـprobe)؛ أُعيدت على `Production` (30140004829) بنوع `branch` ونجحت. البيئة الخاطئة بقيت `custom=true` بقواعدها — تغييرها خارج P0-1.
+  - **حالة صفوف الإغلاق الخمسة:** (a) الوضع ✓ · (b) القاعدة `main`/`branch` ✓ · (c) `[PASS] … [main]` ✓ · **(d) إثبات السلوك ⏳** — الملفان `env-gate-probe.yml` + `env-gate-probe-dispatch.yml` على الفرع مُثبَّتَان بـSHA `2c3ab6e53bad2a1dde0dc9fc01c50bdca39c2c0e` وCI ناجح (`49442303285`)، بانتظار الدمج إلى `main` (workflow_dispatch يتطلب وجود الوظيفة على الفرع الافتراضي) ثم `gh workflow run env-gate-probe-dispatch.yml --ref arena/b81845cb-celasay` — المتوقع: رفض الوظيفة قبل خطواتها · **(e) ⏳** لا نشر Vercel ولا نقل أسرار أثناء تنفيذ P0-1 — يتوقف على قرار تسلسل الدمج.
 - **لماذا هذا الإعداد حاسم:** ربط وظيفة `deploy` في `.github/workflows/deploy-production.yml` بـ `environment: Production` لا يكفي وحده إذا بقيت البيئة مفتوحة لكل الفروع أو بقي `VERCEL_TOKEN` في **Repository Secrets** (لأن فرعًا معدّلًا قد يحذف سطر `environment:` ويقرأ سر المستودع). اكتمال العزل يتطلب خطوتين بيد المالك:
 
 ### الخطوة أ — قصر بيئة `Production` على فرع `main` فقط
@@ -184,15 +218,59 @@ gh secret delete VERCEL_TOKEN --repo celiaelazamey-arch/celasay
 # gh secret delete VERCEL_DEPLOY_HOOK_URL --repo celiaelazamey-arch/celasay
 ```
 
-### التحقق السلوكي بعد التطبيق (الفرع مقابل `main`)
+### التحقق السلوكي بعد التطبيق (الفرع مقابل `main`) — **دون تنفيير نشر فعلي**
+
+> **التصميم المعتمد (تصحيح المالك 2026-12-14):** الإثبات السلوكي = **reusable workflow ثابت المحتوى**
+> (لا أوامر نشر، لا أسرار، لا checkout، وظيفة واحدة `environment: Production`) مثبَّت على `main` بـSHA،
+> يستدعيه ملف رقيق بـ`workflow_dispatch`. الاختبار يُشغَّل من فرع `arena/*` فيرفضه GitHub **قبل خطواته**
+> لأن `GITHUB_REF` لا يطابق قاعدة `main`. **مرفوضان تصريحًا:** `POST /deployments` (استدعاء API، لا وظيفة
+> بيئة — كان خطوتين هنا وأُزيل بقرار المالك) و`gh workflow run deploy-production.yml --ref arena/*`
+> (محاولة نشر فعلية). حارس `GITHUB_REF` في `deploy-production.yml:55` يبقى **دفاعًا في العمق لا بديلًا**
+> عن سياسة البيئة.
+
+**الملفان (يُنشئهما الوكيل على الفرع؛ يُدمجان `--merge` لا squash حتى يبقى SHA الـreusable داخل تاريخ `main`):**
+
+1. `.github/workflows/env-gate-probe.yml` — `on: workflow_call`، وظيفة واحدة `environment: Production`، خطوة `echo` واحدة.
+2. `.github/workflows/env-gate-probe-dispatch.yml` — `on: workflow_dispatch`، وظيفة واحدة تستدعي الأول بـ
+   `uses: celiaelazamey-arch/celasay/.github/workflows/env-gate-probe.yml@<40-hex-SHA>` — SHA commit منشور
+   على `main` (**شرط المالك: لا يُعتمد دليل SHA قبل التحقق من نشره على `main`**).
+
+**ملاحظة تسلسل (قرار المالك قبل الدمج):** أي دفع إلى `main` يشغّل `deploy-production` (لا path filter) —
+خيارات التوقيت: (أ) الدمج أثناء نافذة الصفر قواعد (`fail-closed` محتمل ← بلا نشر)، (ب) بعد قاعدة `main`
+(النشر سيعمل)، (ج) بتفعيل `VERCEL_DEPLOY_HALTED` حول الدمج (إعداد نشر — خارج P0-1).
+
+**الخطوات — يُنفَّذها الوكيل ويسجّل الناتج، والمُخاطَب `celiaelazamey-arch`:**
 
 ```bash
-# 1) فحص السياسة آليًا (يجب أن يطبع [PASS] Production environment restricted to main):
+# 0) فحص الإعداد آليًا (يجب أن يطبع [PASS] Production environment restricted to main):
 npm run verify:owner-settings
 
-# 2) اختبار سلبي — تشغيل النشر من فرع غير main يجب أن يرفضه GitHub قبل تسليم أي سر:
-gh workflow run deploy-production.yml --ref arena/<branch> --repo celiaelazamey-arch/celasay
+# 1) قراءة الإعداد والقواعد مباشرة (الدليل القابل لإعادة التحقق):
+gh api repos/celiaelazamey-arch/celasay/environments/Production -q '{deployment_branch_policy, protection_rules: [.protection_rules[].type]}'
+gh api repos/celiaelazamey-arch/celasay/environments/Production/deployment-branch-policies -q '{total_count, branch_policies: [.branch_policies[] | {name, type}]}'
+# المتوقع: custom_branch_policies: true + قاعدة واحدة main من نوع branch (total_count: 1).
+
+# 2) اختبار الرفض السلوكي — من فرع arena/* (يتطلب حضور الملف على main أولًا):
+gh workflow run env-gate-probe-dispatch.yml --ref arena/<branch>
+gh run list --workflow=env-gate-probe-dispatch.yml --limit 1
+gh run view <run-id> --log
+# المتوقع: وظيفة Production تُرفض قبل خطواتها (لا step يُنفَّذ، لا سر يُقرأ، لا نشر)؛
+# الرسالة تُسجَّل كما وردت دون إعادة صياغتها.
+
+# 3) إثبات أن مسار النشر الوحيد مقيّد بـmain (قراءة فقط):
+grep -n "branches:" .github/workflows/deploy-production.yml   # push: [main] وحده
+grep -rn "environment:" .github/workflows/
+# deploy-production.yml:39 (النشر) + env-gate-probe.yml (الاختبار الثابت)
 ```
+
+**شرط الإغلاق:** البنود 1 و2 و3 كلها في نفس الجلسة والنتيجة مسجَّلة هنا بتاريخ التنفيذ — لا يُغلق البند
+بتعديل الإعداد وحده. قبل تشغيل البند2 يُتحقق أن SHA الـreusable منشور على `main`
+(`gh api repos/celiaelazamey-arch/celasay/commits/<SHA>` → 200).
+
+> **لماذا تغيّر تصميم الاختبار؟** الوصف الأول «استدعاء API» كان خاطئًا (رد 401/403/404 حسب التوكن لا يثبت
+> سياسة البيئة)، ثم جاء `POST /deployments` كخطوة3–4 ورفضه المالك (استدعاء API لا وظيفة بيئة). **التصميم
+> الحالي وحده يقيس الهدف:** reusable ثابت المحتوى مثبَّت على `main` بـSHA، يُشغَّل من `arena/*`، فيرفضه
+> GitHub على بوابة البيئة قبل أي step.
 
 ## 4. ما **لا** يُنفَّذ (قرار سابق لا نُعيد فتحه)
 
@@ -330,9 +408,12 @@ $ npm run verify:owner-settings
 [PASS]       Topics — 13 set: agent-workspaces, ai-agents, llm, nextjs, oauth2, …
 [PASS]       Ruleset on default branch — main-protection
 [UNVERIFIED] Supabase self-signup disabled — no SUPABASE_URL / publishable key in the environment
-[FAIL]       Production environment restricted to main — deployment_branch_policy = null
-1 owner setting(s) still missing — the repo is not ready for a public link. (1 could not be read)
+[PASS]       Production environment restricted to main — custom_branch_policies: [main]
+
+no failures among readable checks, but 1 could not be read — not a clean pass. (exit=2)
 ```
+(حُدِّثت لقطة §11.0 في 2026-12-15T08:31:11Z بعد إضافة قاعدة `main`/`branch` id 71040737: قبلها كان سطر Production `[FAIL] … 0 branch rules configured`، وقبل2026-12-14 كان `deployment_branch_policy = null` — التسلسل مسجَّل في §3-ب.)
+
 
 قبل 2026-12-12 كان هذا المخرج نفسه يطبع **`[FAIL] … cannot read (403 …)`** لبند
 pvr و**`[FAIL] … none`** لبند Topics عند تعذّر القراءة. أي أن الأداة كانت تدّعي
@@ -343,6 +424,8 @@ pvr و**`[FAIL] … none`** لبند Topics عند تعذّر القراءة. أ
 الجملة الأخيرة قابلة للتصديق.
 
 ### 11.1 البند الوحيد الفاشل فعلًا: `Production` مفتوحة لكل الفروع
+
+> **حالة (2026-12-15T08:31:11Z): أُغلق** — القيمة الآن `custom_branch_policies: true` + قاعدة واحدة `main` من نوع `branch` (id 71040737)، و`npm run verify:owner-settings` → `[PASS] Production environment restricted to main — custom_branch_policies: [main]`. سجل الإغلاق الكامل وتصحيح مسار التنفيذ في §3-ب. الجدول أدناه يبقى كما قُرئ في 2026-12-12 (تاريخه محفوظ).
 
 | | |
 |---|---|
