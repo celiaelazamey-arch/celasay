@@ -162,6 +162,19 @@ jobs:
             fi
           fi
 
+      # بوابة [4] — مطابقة أسماء مراجع الـworkflows (`vars.*`/`secrets.*`) مع
+      # متغيّرات Vercel الحية: **أسماء فقط، لا قيَم** (القيم لا تُقرأ أصلاً).
+      # exit 0 = متطابق · exit 1 = انحراف (اسم مطلوب غائب أو مرجع غير مصنَّف في
+      # السياسة) · exit 2 = untested-live — والتوكن موجود هنا، فيُعامل أي خروج
+      # غير الصفر كفشل قبل النشر. السياسة: tools/syncSecretsToVercel.mjs
+      # (المصدر: docs/ENV-MATRIX.md — أي مرجع جديد يجب تصنيفه صراحةً).
+      - name: Env sync gate — workflow refs ⇄ Vercel (names only)
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_PROJECT_ID: prj_UDgGto9dV7Fmfv3qNt3V0sbTCwVR
+          VERCEL_TEAM_ID: team_ubevSn7SuqnPhhBKARvtDqtQ
+        run: node tools/syncSecretsToVercel.mjs
+
       # بوابة معاينة حتمية عبر وكيل بايثون القياسي (stdlib-only، صفر طلبات نشر):
       # تتحقق من ثوابت vercel.json وحراس بايثون وجاهزية الشجرة قبل محاولة النشر.
       - name: Run Python deployment agent preflight plan
