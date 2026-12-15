@@ -617,6 +617,15 @@ describe('documentation matches the real suite', () => {
     // (2026-12-13: raised 78/65/69/80 → 83/71/79/86 with the surahquran +
     // legends-mirror work — floor of the new measurement, still zero margin.)
     expect(cov.thresholds).toMatchObject({ statements: 83, branches: 71, functions: 79, lines: 86 });
+    // [7] floors for the four security-critical files — measured, zero margin,
+    // same anti-decay rule as the global numbers. Lowering any of these fails
+    // this guard before CI even reaches the coverage gate.
+    expect(cov.thresholds).toMatchObject({
+      '**/src/lib/ssrfGuard.ts': { statements: 100, branches: 95.45, functions: 100, lines: 100 },
+      '**/src/lib/rateLimit.ts': { statements: 85.71, branches: 80.18, functions: 100, lines: 93.38 },
+      '**/src/lib/previewBundle.ts': { statements: 98.57, branches: 93.1, functions: 95.45, lines: 98.36 },
+      '**/src/app/api/supabase/route.ts': { statements: 99.25, branches: 98.93, functions: 100, lines: 100 },
+    });
   });
 
   it('no personal contact or payment data is anywhere in the repository', () => {

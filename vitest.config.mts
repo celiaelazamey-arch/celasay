@@ -56,6 +56,14 @@ export default defineConfig({
         branches: 71,
         functions: 79,
         lines: 86,
+        // [7] — أرضيات لكل ملف من الملفات الأربعة الحساسة (SSRF · حدّ المعدل ·
+        // عزلة المعاينة · بوابة Supabase): القيمة المقيسة نفسها بلا هامش —
+        // نفس قاعدة الأرقام العالمية أعلاه. أي انحدار تحت المقياس يُسقط
+        // بوابة `npm run test:coverage` (CI + gate.mjs).
+        '**/src/lib/ssrfGuard.ts': { statements: 100, branches: 95.45, functions: 100, lines: 100 },
+        '**/src/lib/rateLimit.ts': { statements: 85.71, branches: 80.18, functions: 100, lines: 93.38 },
+        '**/src/lib/previewBundle.ts': { statements: 98.57, branches: 93.1, functions: 95.45, lines: 98.36 },
+        '**/src/app/api/supabase/route.ts': { statements: 99.25, branches: 98.93, functions: 100, lines: 100 },
       },
     },
   },
