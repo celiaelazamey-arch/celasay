@@ -39,6 +39,7 @@ const STEPS = [
   { name: 'Changelog is structurally valid and tracks merged PRs', cmd: 'npm run changelog:check' },
   { name: 'Competitive eval (40 tasks, 3 runs, no regression)', cmd: 'npm run eval:competitive' },
   { name: 'Generated artefacts are current (same check as the local hook)', cmd: 'npm run artefacts:check' },
+  { name: 'Env example ⇄ ENV-MATRIX parity', cmd: 'node tools/envParity.mjs' },
   { name: 'Readiness logic tests (node:test, no network)', cmd: 'node --test tests/readinessScore.test.mjs' },
   { name: 'node:test suites — all of them, discovered (no orphans)', cmd: 'node tools/nodeTestSuite.mjs' },
   { name: 'State dossier is reproducible from the tree (no drift)', cmd: 'python3 tools/nation_builder.py --check' },

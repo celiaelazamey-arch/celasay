@@ -1,0 +1,18 @@
+{
+  "_comment": "أسماء في docs/ENV-MATRIX.md يُقصد ألا تظهر في .env.example: مزوَّدة بالمنصّة، أو أداة داخلية، أو موثَّقة كغير مستخدمة. كل مدخل يحمل سببه؛ بلا سبب يُعدّ تقادماً ويُسقط بوابة التطابق (tools/envParity.mjs).",
+  "exemptFromEnvExample": {
+    "GITHUB_TOKEN": "مزوَّد بـGitHub Actions في كل تشغيل — لا يُضبط يدوياً ولا محلياً",
+    "NODE_ENV": "يحدده منصّة التشغيل (Vercel/Node) — تدخلته تكسر البناء",
+    "VERCEL_GIT_COMMIT_SHA": "يحقنه Vercel عند البناء (System) — بلا يد بشرية",
+    "VERCEL_GIT_COMMIT_REF": "يحقنه Vercel عند البناء (System) — بلا يد بشرية",
+    "VERCEL_TEAM_SLUG": "اشتقاق من هوية الفريق على Vercel — يُشتق لا يُضبط",
+    "NEXT_PUBLIC_COMMIT_SHA": "بديل يدوي لـVERCEL_GIT_COMMIT_SHA — وصفه في ENV-MATRIX §5 يكفي محلياً",
+    "NEXT_PUBLIC_VERCEL_TEAM_SLUG": "بديل يدوي لـVERCEL_TEAM_SLUG — وصفه في ENV-MATRIX §5 يكفي محلياً",
+    "AI_GATEWAY_API_KEY": "غير مستخدم في المستودع إطلاقاً — موثَّق ليكون قرار الحذف صريحاً (ENV-MATRIX §8)",
+    "HF_TOKEN": "غير مستخدم في المستودع إطلاقاً — موثَّق ليكون قرار الحذف صريحاً (ENV-MATRIX §8)",
+    "L3_WRITE_BASELINE": "أرضية انحدار يكتبها tools/l3Baseline.mjs — أداة تطوير لا تهيئة تشغيل",
+    "E2E_PORT": "منفذ خادم Playwright في playwright.config.ts — ليس تهيئة إنتاج",
+    "KV_REST_API_URL": "بديل Vercel Marketplace لـUpstash — يُقرأ عبر معامل env في التطوير المحلي غير مطلوب (ENV-MATRIX §7)",
+    "KV_REST_API_TOKEN": "بديل Vercel Marketplace لـUpstash — يُقرأ عبر معامل env في التطوير المحلي غير مطلوب (ENV-MATRIX §7)"
+  }
+}

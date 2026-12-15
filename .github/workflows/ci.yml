@@ -105,6 +105,11 @@ jobs:
       - name: Generated artefacts are current (same check as the local hook)
         run: node tools/precommit.mjs --check
 
+      # [6] تطابق .env.example ⇄ docs/ENV-MATRIX.md في الاتجاهين؛ الاستثناء
+      # واجب أن يكون في tools/env_parity_allowlist.json ومعه سبب مكتوب.
+      - name: Env example ⇄ ENV-MATRIX parity
+        run: node tools/envParity.mjs
+
       - name: Readiness logic tests (node:test, no network)
         run: node --test tests/readinessScore.test.mjs
 

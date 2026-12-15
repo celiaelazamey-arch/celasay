@@ -103,6 +103,7 @@
 | `VERCEL_DEPLOY_HOOK_URL` · `VERCEL_DEPLOY_HALTED` | اختياري | GitHub Actions secret | وكيل النشر الآلي بلا خطّاف/بلا مفتاح إيقاف — يبقىGate المحلي هو الحاكم | `tools/vercel_deploy_agent.py` |
 | `DEPLOY_CONSENT_SECRET` | لوكيل النشر الآلي | Vercel Production (وGitHub Actions عند الحاجة) | إذن النشر لا يُوقَّع ⇒ الوكيل يرفض بدل أن ينشر بلا إثبات (fail-closed) | `src/lib/deployConsent.ts` |
 | `DEPLOY_CONSENT_STORE` | لوكيل النشر الآلي | Vercel Production | قيمة `shared` تحتاج مخزنًا مشتركًا للحمولة؛ `off` = **منع صريح**؛ الغياب = رفض افتراضي | `src/lib/deployConsent.ts` |
+| `SLACK_WEBHOOK_URL` · `TELEGRAM_BOT_TOKEN` · `TELEGRAM_CHAT_ID` | اختياري (إشعارات) | GitHub Actions secret + Vercel (وكيل النشر) | إشعارات النشر/الطابور صامتة — الوكيل يعمل بلا إشعار، لا بلا نشر | `tools/vercel_deploy_agent.py` · `.github/workflows/*` |
 
 ## 6) العرض والبيانات الوصفية
 
@@ -128,6 +129,7 @@
 | `ENABLE_SEMANTIC_PROBE` | اختياري | Vercel (أو CI عند القياس) | القيمة `1` وحدها تُفعّل عيّنات قياس الكاش الدلالي؛ أي قيمة أخرى = **معطّل** لا «افتراضي مفعّل» | `src/lib/semanticProbe.ts` |
 | `PURGE_OPS_ENABLED` | اختياري | Vercel Production | القيمة `true` وحدها تفتح مسار المحو الفعلي؛ الترحيل `20261214000000_purge_preview.sql` يبقى غير مستخدم | `src/lib/purgeControl.ts` |
 | `PURGE_OPS_STORE` | اختياري | Vercel Production | مخزن استهلاك العمليات المشترك؛ غيابه ⇒ الرفض الافتراضي (لا محو بلا مخزن) | `src/lib/purgeControl.ts` |
+| `LEARNING_CORE_ENABLED` | اختياري | Vercel Production | القيمة `true` وحدها تُفعّل محرك التعلّم؛ الغياب/أي قيمة أخرى = **معطّل** (الافتراضي المعطّل مقصود) | `src/lib/learningCore.ts` (`LEARNING_FLAG_ENV`) |
 
 القاعدة في الثلاثة: **الميزة لا تُشغَّل بالغياب** — تُشغَّل بقيمة صريحة، وهذا قرار أمان لا إهمال.
 

@@ -189,7 +189,10 @@ def scan_files(paths: Sequence[Path]) -> list[str]:
     waivers = load_waivers()
     for rel in paths:
         name = rel.as_posix()
-        if rel.name.startswith(".env"):
+        # `.env.example` is the committed, valueless template (README, and the
+        # [6] parity gate reads it) — it ships, and it still falls through to
+        # the value scan below, so a credential pasted into it is caught.
+        if rel.name.startswith(".env") and rel.name != ".env.example":
             findings.append(f"{name}: environment file is not shippable")
             continue
         full = ROOT / rel

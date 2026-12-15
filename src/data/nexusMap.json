@@ -6,7 +6,7 @@
     "repo": "celiaelazamey-arch/celasay",
     "productionUrl": "https://celasay.pro",
     "healthPath": "/api/health",
-    "repoFiles": 814,
+    "repoFiles": 817,
     "driveFiles": 106,
     "drivePresent": 79,
     "drivePending": 27,
@@ -18,7 +18,7 @@
     "vercelScope": "الالتزام المنشور يُستنسخ في commitSha داخل /api/health"
   },
   "counts": {
-    "github": 814,
+    "github": 817,
     "drive": 106,
     "vercel": 1
   },
@@ -3348,6 +3348,12 @@
       ]
     },
     {
+      "path": "tests/envParity.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "tests/evidenceDecision.test.ts",
       "surfaces": [
         "github"
@@ -4794,6 +4800,12 @@
       ]
     },
     {
+      "path": "tools/envParity.mjs",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "tools/env_matrix_allowlist.json",
       "surfaces": [
         "github"
@@ -4801,6 +4813,12 @@
     },
     {
       "path": "tools/env_matrix_audit.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/env_parity_allowlist.json",
       "surfaces": [
         "github"
       ]

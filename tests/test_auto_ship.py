@@ -28,6 +28,23 @@ class AutoShipScannerTests(unittest.TestCase):
         findings = self.scan(".env.preview", b"not a credential")
         self.assertIn("environment file", findings[0])
 
+    def test_env_example_template_ships_but_is_still_scanned(self) -> None:
+        # `.env.example` is the committed valueless template (README and the
+        # parity gate depend on it): it ships — and it is NOT exempt from the
+        # value scan, so a credential pasted into it is still caught.
+        self.assertEqual(
+            self.scan(
+                ".env.example",
+                b"NEXT_PUBLIC_SITE_URL=\nSUPABASE_SERVICE_ROLE_KEY=\n",
+            ),
+            [],
+        )
+        findings = self.scan(
+            ".env.example",
+            b'API_KEY = "prod-secret-key-aB3dE5gH7jK9mN1pQ3sT5vX7zA9cE1gI"',
+        )
+        self.assertTrue(findings, "a real value in .env.example must still be flagged")
+
     # --- The design rule: no value is skipped because of how it looks. -------
     # Each case below once slipped through under an appearance rule. They are
     # kept as a permanent reminder that the rule was the bug.
