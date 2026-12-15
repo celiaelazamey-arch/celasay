@@ -136,3 +136,46 @@ describe('renderMarkdown block', () => {
     assert.equal(extra.pass, true);
   });
 });
+
+describe('[5] executed Vitest reading gates the tests signal', () => {
+  const staticReport = computeReadiness();
+  const declared = staticReport.testsItem.value;
+
+  it('static mode (no executed reading) keeps the declared pass rule untouched', () => {
+    assert.equal(staticReport.testsItem.executed, undefined);
+    assert.equal(staticReport.testsItem.pass, declared >= 250);
+  });
+
+  it('passes when execution covers the declared count within 5% with zero failures', () => {
+    const report = computeReadiness({
+      executed: { total: Math.ceil(declared * 0.97), passed: Math.ceil(declared * 0.97), failed: 0 },
+    });
+    assert.equal(report.testsItem.pass, true);
+    assert.equal(report.testsItem.executed, Math.ceil(declared * 0.97));
+    assert.ok(report.testsItem.evidence.startsWith(`${staticReport.testsItem.evidence.split(' ')[0]} ملفات`));
+  });
+
+  it('FAILS when more than 5% of the declared tests did not run', () => {
+    const report = computeReadiness({
+      executed: { total: Math.floor(declared * 0.9), passed: Math.floor(declared * 0.9), failed: 0 },
+    });
+    assert.equal(report.testsItem.pass, false);
+    assert.ok(report.testsItem.shortfallPct > 5, `shortfall ${report.testsItem.shortfallPct}% must exceed 5`);
+  });
+
+  it('FAILS on any failed test even when the counts match', () => {
+    const report = computeReadiness({
+      executed: { total: declared, passed: declared - 1, failed: 1 },
+    });
+    assert.equal(report.testsItem.pass, false);
+    assert.equal(report.testsItem.executedFailed, 1);
+  });
+
+  it('overshoot from .each/loop-generated tests is accepted and labelled, not failed', () => {
+    const report = computeReadiness({
+      executed: { total: Math.ceil(declared * 1.4), passed: Math.ceil(declared * 1.4), failed: 0 },
+    });
+    assert.equal(report.testsItem.pass, true);
+    assert.ok(report.testsItem.shortfallPct <= 0);
+  });
+});

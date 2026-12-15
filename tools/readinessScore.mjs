@@ -87,7 +87,12 @@ export function isShaPinned(ref) {
  * @returns {{ items: Array<{id:string,label:string,value:number,target:number,unit:string,evidence:string,pass:boolean}>, total:number, max:number }}
  */
 export function computeReadiness(options = {}) {
-  const { extraCiGates } = options;
+  const { extraCiGates, executed } = options;
+  // `executed` = قراءة حقيقية من Vitest (`--reporter=json`) عند توفرها:
+  // { total, passed, failed }. القاعدة: النقص عن المُعلَّن بأكثر من 5% يُسقط
+  // البند (اختبار مُعلَّن لا يُنفَّذ = ادعاء كاذب)، وأيّ فشل يُسقطه،
+  // والزيادة (.each/حلقات) مقبولة ومعلَنة في الدليل لأن العدّ الثابت لا يرى
+  // صفوف `.each` (41 موقعاً) ولا توليد الحلقات — هذا التباين موثّق لا مخفي.
   // `.tsx` as well as `.ts`: the readiness line said 557 tests / 53 files while
   // the suite ran 658 across 54, and the difference was exactly the component
   // tests this pattern did not match. A measure that cannot see a whole class
@@ -151,6 +156,22 @@ export function computeReadiness(options = {}) {
       unit: 'test',
       evidence: `${testFiles.length} ملفات في tests/`,
       pass: declaredTests >= 250,
+      ...(executed
+        ? (() => {
+            const shortfall =
+              declaredTests > 0 ? (declaredTests - executed.total) / declaredTests : 1;
+            const withinFivePct = shortfall <= 0.05;
+            return {
+              executed: executed.total,
+              executedPassed: executed.passed,
+              executedFailed: executed.failed,
+              shortfallPct: Math.round(shortfall * 1000) / 10,
+              evidence: `${testFiles.length} ملفات · منفَّذ ${executed.total} من مُعلَّن ${declaredTests} (نصاب ${Math.round(shortfall * 1000) / 10}% — النقص >5% يفشل؛ الزيادة .each/حلقات مقبولة)`,
+              pass:
+                declaredTests >= 250 && withinFivePct && executed.failed === 0,
+            };
+          })()
+        : {}),
     },
     {
       id: 'routeAuth',
@@ -244,12 +265,67 @@ export function renderMarkdown(report) {
   ].join('\n');
 }
 
+/**
+ * يشغّل Vitest بـ`--reporter=json` في ملف مؤقت معزول (لا يُتلاعب به من
+ * عمليات متداخلة) ويعيد القراءة الحقيقية: { total, passed, failed } أو null
+ * عند فشل القياس نفسه — والقياس الفاشل لا يُقدَّم كنجاح.
+ */
+export async function runVitestJson() {
+  const { spawnSync } = await import('node:child_process');
+  const { mkdtempSync, rmSync, existsSync, readFileSync: rf } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const dir = mkdtempSync(join(tmpdir(), 'readiness-vitest-'));
+  const out = join(dir, 'vitest.json');
+  try {
+    spawnSync('npx', ['vitest', 'run', '--reporter=json', `--outputFile=${out}`], {
+      cwd: ROOT,
+      encoding: 'utf8',
+      timeout: 300_000,
+      maxBuffer: 64 * 1024 * 1024,
+    });
+    if (!existsSync(out)) return null;
+    const data = JSON.parse(rf(out, 'utf8'));
+    return {
+      total: data.numTotalTests ?? 0,
+      passed: data.numPassedTests ?? 0,
+      failed: data.numFailedTests ?? 0,
+    };
+  } catch {
+    return null;
+  } finally {
+    try {
+      rmSync(dir, { recursive: true, force: true });
+    } catch {
+      /* best-effort cleanup */
+    }
+  }
+}
+
 async function main() {
   const args = process.argv.slice(2);
-  const report = computeReadiness();
+  let executed = null;
+  if (args.includes('--execute')) {
+    executed = await runVitestJson();
+    if (!executed) {
+      console.error(
+        '[readinessScore] --execute: could not measure Vitest — no claim is made (exit 1)'
+      );
+      process.exitCode = 1;
+    }
+  }
+  const report = computeReadiness({ executed });
 
   if (args.includes('--json')) {
     console.log(JSON.stringify(report, null, 2));
+    if (executed) {
+      const testsItem = report.items.find((i) => i.id === 'tests');
+      if (!testsItem.pass) {
+        console.error(
+          `[readinessScore] tests signal FAILED: executed=${executed.total} declared=${testsItem.value} failed=${executed.failed} shortfall=${testsItem.shortfallPct}%`
+        );
+        process.exitCode = 1;
+      }
+    }
     return;
   }
 

@@ -108,7 +108,9 @@ GATES: tuple[tuple[str, ...], ...] = (
     ("npm", "test"),
     ("npm", "run", "verify:python"),
     ("python3", "tools/theories_gate.py", "--check"),
-    ("node", "tools/readinessScore.mjs", "--json"),
+    # [5] — the readiness gate reads REAL Vitest output (--reporter=json):
+    # a >5% shortfall against the declared count, or any failed test, exits 1.
+    ("node", "tools/readinessScore.mjs", "--json", "--execute"),
     ("python3", "tools/nation_builder.py", "--write"),
     ("npm", "run", "build"),
     # A waiver that matches nothing is dead weight; a waiver that is missing is
