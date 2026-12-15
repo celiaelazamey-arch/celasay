@@ -1,6 +1,16 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
+import { safeProjectRef } from '@/lib/supabaseConfig';
+
+// Dashboard deep-link derived from the environment only (no embedded ref —
+// docs/ENV-MATRIX.md §12-ب). Falls back to the generic dashboard when unset.
+const SUPABASE_DASHBOARD_EDITOR_URL = (() => {
+  const ref = safeProjectRef();
+  return ref
+    ? `https://supabase.com/dashboard/project/${ref}/editor`
+    : 'https://supabase.com/dashboard';
+})();
 import {
   X,
   Blocks,
@@ -688,7 +698,7 @@ export default function ConnectorsModal({
                 </span>
               </div>
               <div className="text-xs text-zinc-600 dark:text-zinc-300 font-mono">
-                ref: {sbData?.projectRef || 'yqzhgogmtscoqejuxplv'} · tables:
+                ref: {sbData?.projectRef || safeProjectRef() || '—'} · tables:
                 agent_sessions, agent_messages, workspace_files ·{' '}
                 {sbData?.liveReachable
                   ? `${sbData?.sessions?.length ?? 0} cloud session(s)`
@@ -726,7 +736,7 @@ export default function ConnectorsModal({
               </button>
 
               <a
-                href="https://supabase.com/dashboard/project/yqzhgogmtscoqejuxplv/editor"
+                href={SUPABASE_DASHBOARD_EDITOR_URL}
                 target="_blank"
                 rel="noreferrer"
                 className="inline-flex items-center gap-1 px-3 py-2 rounded-md bg-zinc-900 dark:bg-zinc-800 hover:bg-zinc-700 text-white text-xs font-semibold transition"

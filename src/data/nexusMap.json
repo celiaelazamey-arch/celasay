@@ -6,10 +6,10 @@
     "repo": "celiaelazamey-arch/celasay",
     "productionUrl": "https://celasay.pro",
     "healthPath": "/api/health",
-    "repoFiles": 806,
-    "driveFiles": 104,
+    "repoFiles": 808,
+    "driveFiles": 105,
     "drivePresent": 79,
-    "drivePending": 25,
+    "drivePending": 26,
     "driveManifestAt": "2026-12-12"
   },
   "rule": {
@@ -18,8 +18,8 @@
     "vercelScope": "الالتزام المنشور يُستنسخ في commitSha داخل /api/health"
   },
   "counts": {
-    "github": 806,
-    "drive": 104,
+    "github": 808,
+    "drive": 105,
     "vercel": 1
   },
   "entries": [
@@ -838,6 +838,16 @@
       "driveState": "present"
     },
     {
+      "path": "docs/PRODUCTION-ITEMS-TRACKER-AR.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "095 · PRODUCTION-ITEMS-TRACKER-AR.md",
+      "driveFolder": "celasay",
+      "driveState": "pending"
+    },
+    {
       "path": "docs/PROOF-OF-READINESS.md",
       "surfaces": [
         "github",
@@ -873,7 +883,7 @@
         "github",
         "drive"
       ],
-      "driveName": "095 · QURAN-CHARTER-AR.md",
+      "driveName": "096 · QURAN-CHARTER-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -883,7 +893,7 @@
         "github",
         "drive"
       ],
-      "driveName": "096 · QURAN-SOURCES-AR.md",
+      "driveName": "097 · QURAN-SOURCES-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -893,7 +903,7 @@
         "github",
         "drive"
       ],
-      "driveName": "097 · QURAN-UNIT-EVALUATION-AR.md",
+      "driveName": "098 · QURAN-UNIT-EVALUATION-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -903,7 +913,7 @@
         "github",
         "drive"
       ],
-      "driveName": "098 · RABBANI-LAWS-CRITIQUE-AR.md",
+      "driveName": "099 · RABBANI-LAWS-CRITIQUE-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -933,7 +943,7 @@
         "github",
         "drive"
       ],
-      "driveName": "099 · RIGHT-TOOL-PYTHON-MAGIC-AR.md",
+      "driveName": "100 · RIGHT-TOOL-PYTHON-MAGIC-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -973,7 +983,7 @@
         "github",
         "drive"
       ],
-      "driveName": "100 · SECURITY-REVIEW-RE-AR.md",
+      "driveName": "101 · SECURITY-REVIEW-RE-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -1033,7 +1043,7 @@
         "github",
         "drive"
       ],
-      "driveName": "101 · SUPABASE-UNIFY-KIT-AR.md",
+      "driveName": "102 · SUPABASE-UNIFY-KIT-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -1043,7 +1053,7 @@
         "github",
         "drive"
       ],
-      "driveName": "102 · TENANT-ROLLOUT-AR.md",
+      "driveName": "103 · TENANT-ROLLOUT-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -1083,7 +1093,7 @@
         "github",
         "drive"
       ],
-      "driveName": "103 · VERIFICATION-REPORT-2026-12-12-AR.md",
+      "driveName": "104 · VERIFICATION-REPORT-2026-12-12-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -1093,7 +1103,7 @@
         "github",
         "drive"
       ],
-      "driveName": "104 · VERIFICATION-REPORT-2026-12-12-B-AR.md",
+      "driveName": "105 · VERIFICATION-REPORT-2026-12-12-B-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -4115,6 +4125,12 @@
     },
     {
       "path": "tests/supabaseIsolation.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/supabaseMandatory.test.ts",
       "surfaces": [
         "github"
       ]

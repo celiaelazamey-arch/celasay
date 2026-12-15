@@ -1,5 +1,6 @@
 import { allowanceReport } from '@/lib/agentAllowance';
 import { projectStatus, provisioningState } from '@/lib/tenantPolicy';
+import { safeProjectRef } from '@/lib/supabaseConfig';
 import { probeWorkspaceRead } from '@/lib/postgrestProbe';
 import { createHash } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
@@ -203,6 +204,9 @@ export async function GET(req: NextRequest) {
             process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
             '').trim()
         ),
+        // The active project ref (env-derived, no built-in default): lets any
+        // deployment be compared across environments without exposing keys.
+        supabaseProject: safeProjectRef(process.env.NEXT_PUBLIC_SUPABASE_URL),
         supabaseSyncConfigured: Boolean((process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim()),
         distributedRateLimit: isDistributedRateLimitConfigured(),
         vercelApiConfigured: Boolean((process.env.VERCEL_TOKEN || '').trim()),

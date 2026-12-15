@@ -19,7 +19,7 @@ import { Redis } from '@upstash/redis';
  *   so even direct Redis commands outside rate limiting cannot hang forever.
  *
  * Recommended database for Celasay: name `celasay-ratelimit`, single primary
- * region `us-east-1` (same region as Supabase `yqzhgogmtscoqejuxplv` / Vercel iad1).
+ * region `us-east-1` (same region as the Supabase project / Vercel iad1).
  */
 
 export interface UpstashCredentials {

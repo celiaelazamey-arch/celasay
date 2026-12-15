@@ -1,13 +1,17 @@
-import { DEFAULT_SUPABASE_URL } from '@/lib/supabaseConfig';
+import { safeProjectRef } from '@/lib/supabaseConfig';
 
-/** The fallback in getSupabaseProjectRef is for labels, NOT a trust decision. */
+/**
+ * Trust decision on project identity — compares project REFS extracted from
+ * the environment and never builds hostnames. A missing or malformed
+ * NEXT_PUBLIC_SUPABASE_URL yields `mismatch` (fail closed): there is no
+ * built-in default project to fall back to (docs/ENV-MATRIX.md §12-ب).
+ */
 export function projectStatus(): 'unapproved' | 'mismatch' | 'approved' {
   const pin = process.env.CELASAY_APPROVED_PROJECT_REF?.trim();
   if (!pin) return 'unapproved';
-  const expected = `https://${pin}.supabase.co`;
-  const auth = (process.env.NEXT_PUBLIC_SUPABASE_URL || DEFAULT_SUPABASE_URL).replace(/\/+$/, '');
-  const service = (process.env.SUPABASE_URL || auth).replace(/\/+$/, '');
-  return /^[a-z0-9]{20}$/.test(pin) && auth === expected && service === expected ? 'approved' : 'mismatch';
+  const authRef = safeProjectRef(process.env.NEXT_PUBLIC_SUPABASE_URL);
+  const serviceRef = safeProjectRef(process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL);
+  return /^[a-z0-9]{20}$/.test(pin) && authRef === pin && serviceRef === pin ? 'approved' : 'mismatch';
 }
 
 const UUID = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/;

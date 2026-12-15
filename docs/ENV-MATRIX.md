@@ -53,7 +53,7 @@
 |---|---|---|---|---|
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | **إلزامي للدخول** | Vercel Production + Preview · GitHub **Variable** | كل مسارات المصادقة ترد 503 `auth-not-configured`، ولا تسجيل دخول | `src/app/api/health/route.ts` |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | بديل قديم للمفتاح أعلاه | Vercel | الكود يقبل الاسمين معًا (أيّهما وُجد) | `src/app/api/health/route.ts` |
-| `NEXT_PUBLIC_SUPABASE_URL` | اختياري في الكود، **مصيري في الواقع** | Vercel Production + Preview · GitHub **Variable** | يسقط إلى الافتراضي `https://yqzhgogmtscoqejuxplv.supabase.co`؛ **والإنتاج يتجاوز هذا الافتراضي** إلى مشروع آخر (`fjvwinhmqrgpegcpkwwb`) — انظر §12-ب | `src/lib/supabaseConfig.ts` |
+| `NEXT_PUBLIC_SUPABASE_URL` | **إلزامي بعد [1]** (كان اختياريًا بقيمة افتراضية) | Vercel Production + Preview · GitHub **Variable** | بلا قيمة: `supabaseUrlConfigured=false`، مسارات Supabase ترد 503 `supabase-url-not-configured`، والبوابة `tests/supabaseMandatory.test.ts` تمنع أي افتراضي مدمج — والإنتاج فعليًا مشروع آخر (`fjvwinhmqrgpegcpkwwb`) — انظر §12-ب | `src/lib/supabaseConfig.ts` · `tests/supabaseMandatory.test.ts` |
 | `SUPABASE_SERVICE_ROLE_KEY` | **للمزامنة والحذف والمتصدّرين** | Vercel Production + Preview | المزامنة السحابية، `/api/supabase/purge`، `/api/leaderboard` تُعطَّل وتُعلن `supabaseSyncConfigured=false` | `src/app/api/health/route.ts` · `src/lib/cloudSync.ts` |
 | `SUPABASE_URL` | بديل للخادم | Vercel Production | يُستخدم كبديل عند غياب `NEXT_PUBLIC_SUPABASE_URL` في مسار الخدمة فقط | `src/lib/supabaseServiceEnv.ts` |
 | `CELASAY_APPROVED_PROJECT_REF` | اعتماد بعد التحقق | خادم | لا تجهيز تلقائيا دون تطابق هوية المشروع | `src/lib/tenantPolicy.ts` |
@@ -276,6 +276,14 @@ https://fjvwinhmqrgpegcpkwwb.supabase.co/auth/v1/callback
 - ملف الفحص الجاهز: `supabase/checks/PROD-READONLY-AUDIT.sql` — خمسة استعلامات `select` منفصلة (وجود الجدولين · RLS وصلاحيات anon · صلاحيات تنفيذ الدوال · السياسات · سجل الترحيلات). لا يُخرج مفتاحًا ولا JWT.
 - **ما يثبته `redirect_uri` وما لا يثبته:** يثبت مشروع **المصادقة** فقط. مشروع **البيانات** يُحسم بالاستعلام 1 على الإنتاج: `null` للجدولين ⇒ الاستنتاج مثبت؛ وجودهما ⇒ سبب `pending-migration` شيء آخر (schema cache أو منطق الفحص) ويُعاد التحقيق.
 - `NOTIFY pgrst, 'reload schema'` نُفِّذ على `yqzhgogmtscoqejuxplv` **لا على الإنتاج**، فلا أثر له على `/api/health` الإنتاجي.
+
+#### تحديث [1] — 2026-12-14: الافتراضي المدمج أُزيل والقاعدة صارت «بيئة أو صفر»
+
+- **الكود:** `DEFAULT_SUPABASE_URL` / `DEFAULT_SUPABASE_PROJECT_REF` حُذفا من `src/lib/supabaseConfig.ts` نهائيًا. المسار الآن: `safeProjectRef()` (يرجع `null` بلا رمي) · `getSupabaseProjectRef()` (يرمي رسالة صريحة عند الغياب أو الفرط) · `configured = url && key` في كل موصل. لا شيء في `src/` يحمل معرّف مشروع ولا مضيف `.supabase.co` (الاستثناءان الوظيفيان: وحش `connect-src/form-action` في `src/proxy.ts`، ورسائل الخطأ التي تصف الصيغة بلا مضيف).
+- **البوابة الجديدة:** `tests/supabaseMandatory.test.ts` يمسح كل ملفات `src/**/*.{ts,tsx}` ويرفض: `DEFAULT_SUPABASE*` · معرّف `yqzhgogmtscoqejuxplv` · أي مضيف `.supabase.(co|in|red)` خارج `proxy.ts` — ويثبت الفشل المغلق (url ناقص ⇒ `configured:false` و`projectStatus()='mismatch'`).
+- **`/api/health`** يعلن الآن `supabaseProject` (المعرّف المشتق من البيئة) فيمكن مقارنة أي نشرة بالمشروع نفسه عبر كل البيئات دون كشف مفاتيح.
+- **تعارض قبول مُعرَّف من جديد (سجَّله المالك في التقرير):** معيار «`grep -r supabase.co src/` = فارغ» **مستحيل تطبيقيًا**: وحش `*.supabase.co` في `proxy.ts` ضروري لعمل التطبيق (قائمة CSP)، وروابط `supabase.com/dashboard` في `arenaData`/`ConnectorsModal` تطابق نفس السطر. المعيار البديل المُطبَّق = `yqzh` فارغ · `DEFAULT_SUPABASE` فارغ · لا مضيف `.supabase.co` حرفي خارج `proxy.ts` (كلها تُفرض بالبوابة أعلاه).
+- **التوحيد نفسه (مشروع الإنتاج `fjvwinhmqrgpegcpkwwb`):** قرار المالك 2026-12-13 أعلى هذا القسم — التنفيذ يدوي بالحزمة، مُصنَّف هنا `planned` حتى يُنفَّذ ويُقاس بـ`/api/health.supabaseProject` على الإنتاج.
 
 > **اصطلاح تواريخ الترحيلات (مقصود لا خطأ):** أسماء الملفات تسير على خط زمني منطقي `2026-12-03 … 2026-12-14` وليست تواريخ تنفيذ حقيقية؛ و`20261214000000_purge_preview.sql` أُضيف في `eadbf3b` اليوم بتاريخ لاحق بثلاثة أيام ليبقى **آخر** الترحيلات. القيد العملي: أي ملف جديد برقم إصدار أصغر منه سيُطبَّق قبله على قاعدة جديدة — والمستعادان (`20261203145012`, `20261208000328`) أقدم منه فهما في موضعهما الصحيح.
 

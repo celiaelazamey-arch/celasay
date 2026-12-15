@@ -9,7 +9,6 @@ import {
 import { operationalAudit } from '@/lib/operationalAudit';
 import { enforceRateLimit } from '@/lib/rateLimit';
 import { requireUser } from '@/lib/requireAuth';
-import { DEFAULT_SUPABASE_URL } from '@/lib/supabaseConfig';
 
 const UPSTREAM_TIMEOUT_MS = 5000;
 const MAX_BALLOTS = 5000;
@@ -76,8 +75,16 @@ export async function GET(req: NextRequest) {
     );
   }
 
-  const url = (process.env.NEXT_PUBLIC_SUPABASE_URL || DEFAULT_SUPABASE_URL).replace(/\/+$/, '');
+  const url = (process.env.NEXT_PUBLIC_SUPABASE_URL || '').trim().replace(/\/+$/, '');
   const serviceKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+  if (!url) {
+    return finish(
+      NextResponse.json(
+        { ok: false, error: 'supabase-url-not-configured' },
+        { status: 503, headers: { 'Cache-Control': 'private, no-store' } }
+      )
+    );
+  }
   if (!serviceKey) {
     return finish(
       NextResponse.json(

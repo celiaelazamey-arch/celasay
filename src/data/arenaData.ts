@@ -1,6 +1,12 @@
 import { ConnectorApp, WorkspaceFile } from '@/types/arena';
+import { safeProjectRef } from '@/lib/supabaseConfig';
 
 export { SELECTABLE_MODELS } from '@/lib/models';
+
+// The Supabase project ref comes from the environment only — no embedded
+// default (docs/ENV-MATRIX.md §12-ب). Null when the variable is absent.
+const SUPABASE_REF = safeProjectRef();
+const SUPABASE_REF_LABEL = SUPABASE_REF ?? 'unconfigured';
 
 export const DEFAULT_REPO = 'celiaelazamey-arch/celasay';
 // Default branch shown for new sessions. The real active branch lives on each session.
@@ -48,14 +54,16 @@ export const INITIAL_CONNECTORS: ConnectorApp[] = [
     name: 'Supabase',
     nameAr: 'سوبابيس (Supabase)',
     category: 'dev',
-    description: 'Supabase PostgreSQL database (yqzhgogmtscoqejuxplv) for agent_sessions, agent_messages & workspace_files.',
-    descriptionAr: 'قاعدة بيانات Supabase PostgreSQL (yqzhgogmtscoqejuxplv) لجداول الجلسات والرسائل والملفات.',
+    description: `Supabase PostgreSQL database (${SUPABASE_REF_LABEL}) for agent_sessions, agent_messages & workspace_files.`,
+    descriptionAr: `قاعدة بيانات Supabase PostgreSQL (${SUPABASE_REF_LABEL}) لجداول الجلسات والرسائل والملفات.`,
     enabled: true,
     connected: false,
     badgeColor: '#3ecf8e',
     shortCode: 'SB',
-    liveResourceUrl: 'https://supabase.com/dashboard/project/yqzhgogmtscoqejuxplv',
-    liveResourceLabel: 'DB: yqzhgogmtscoqejuxplv',
+    liveResourceUrl: SUPABASE_REF
+      ? `https://supabase.com/dashboard/project/${SUPABASE_REF}`
+      : 'https://supabase.com/dashboard',
+    liveResourceLabel: SUPABASE_REF ? `DB: ${SUPABASE_REF}` : 'DB: unconfigured',
     tools: [
       { name: 'list_sessions', description: 'Read only the signed-in user’s cloud sessions' },
       { name: 'sync_session', description: 'Atomically sync the signed-in user’s bounded session snapshot' },

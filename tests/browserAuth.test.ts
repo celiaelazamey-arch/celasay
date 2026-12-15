@@ -22,7 +22,6 @@ import {
   signUpWithEmailCookie,
   type BrowserAuthSession,
 } from '../src/lib/supabaseBrowserAuth';
-import { DEFAULT_SUPABASE_URL } from '../src/lib/supabaseConfig';
 
 describe('parseAuthCallbackHash', () => {
   it('ignores fragments that are not an auth callback', () => {
@@ -308,21 +307,21 @@ describe('getPublicSupabaseConfig & legacy storage scrubbing', () => {
     delete process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
   });
 
-  it('falls back to DEFAULT_SUPABASE_URL and supports both anon and publishable keys', () => {
+  it('has no built-in URL default: configured requires BOTH url and key', () => {
     delete process.env.NEXT_PUBLIC_SUPABASE_URL;
     delete process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
     delete process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
     expect(getPublicSupabaseConfig()).toEqual({
-      url: DEFAULT_SUPABASE_URL,
+      url: '',
       anonKey: '',
       configured: false,
     });
 
     process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = 'sb_pub_1';
     expect(getPublicSupabaseConfig()).toEqual({
-      url: DEFAULT_SUPABASE_URL,
+      url: '',
       anonKey: 'sb_pub_1',
-      configured: true,
+      configured: false,
     });
 
     process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://custom.supabase.co';

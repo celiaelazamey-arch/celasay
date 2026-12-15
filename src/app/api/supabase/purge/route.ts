@@ -17,7 +17,7 @@ import {
 } from '@/lib/purgeControl';
 import { guardWriteRequest } from '@/lib/supabaseWriteGuard';
 import { enforceRateLimit } from '@/lib/rateLimit';
-import { DEFAULT_SUPABASE_URL, getSupabaseProjectRef } from '@/lib/supabaseConfig';
+import { getSupabaseProjectRef } from '@/lib/supabaseConfig';
 
 /**
  * `POST /api/supabase/purge` — محو محكوم لبيانات المستخدم الموثّق فقط.
@@ -58,9 +58,14 @@ interface PurgePreview {
 }
 
 function getConfig() {
-  const url = (process.env.NEXT_PUBLIC_SUPABASE_URL || DEFAULT_SUPABASE_URL).replace(/\/+$/, '');
+  const url = (process.env.NEXT_PUBLIC_SUPABASE_URL || '').trim().replace(/\/+$/, '');
   const serviceKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
-  return { url, serviceKey, configured: Boolean(serviceKey), projectRef: getSupabaseProjectRef(url) };
+  return {
+    url,
+    serviceKey,
+    configured: Boolean(serviceKey && url),
+    projectRef: url ? getSupabaseProjectRef(url) : '',
+  };
 }
 
 function buildHeaders(serviceKey: string): Record<string, string> {

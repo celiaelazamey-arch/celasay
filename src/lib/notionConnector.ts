@@ -1,6 +1,5 @@
 import { randomBytes } from 'node:crypto';
 import { observeConnectorOperation } from '@/lib/connectorMetrics';
-import { DEFAULT_SUPABASE_URL } from '@/lib/supabaseConfig';
 import {
   decryptSecretWithMetadata,
   isTokenEncryptionConfigured,
@@ -40,17 +39,16 @@ export interface NotionConnectorConfig {
 export function getNotionConfig(): NotionConnectorConfig {
   const clientId = (process.env.NOTION_CLIENT_ID || '').trim();
   const clientSecret = (process.env.NOTION_CLIENT_SECRET || '').trim();
-  const supabaseUrl = (process.env.NEXT_PUBLIC_SUPABASE_URL || DEFAULT_SUPABASE_URL).replace(
-    /\/+$/,
-    ''
-  );
+  const supabaseUrl = (process.env.NEXT_PUBLIC_SUPABASE_URL || '').trim().replace(/\/+$/, '');
   const serviceKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
   return {
     clientId,
     clientSecret,
     supabaseUrl,
     serviceKey,
-    configured: Boolean(clientId && clientSecret && serviceKey && isTokenEncryptionConfigured()),
+    configured: Boolean(
+      clientId && clientSecret && serviceKey && supabaseUrl && isTokenEncryptionConfigured()
+    ),
   };
 }
 

@@ -5,7 +5,6 @@ import {
   observeConnectorOperation,
   recordConnectorMetric,
 } from '@/lib/connectorMetrics';
-import { DEFAULT_SUPABASE_URL } from '@/lib/supabaseConfig';
 import {
   decryptSecret,
   decryptSecretWithMetadata,
@@ -89,7 +88,7 @@ export interface GoogleDriveConfig {
 export function getGoogleDriveConfig(): GoogleDriveConfig {
   const clientId = (process.env.GOOGLE_CLIENT_ID || '').trim();
   const clientSecret = (process.env.GOOGLE_CLIENT_SECRET || '').trim();
-  const supabaseUrl = (process.env.NEXT_PUBLIC_SUPABASE_URL || DEFAULT_SUPABASE_URL).replace(/\/+$/, '');
+  const supabaseUrl = (process.env.NEXT_PUBLIC_SUPABASE_URL || '').trim().replace(/\/+$/, '');
   const serviceKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
   // Only an unambiguous Drive folder id is accepted. Anything else is treated as
   // unset, so a malformed value can never redirect the connector silently.
@@ -102,7 +101,7 @@ export function getGoogleDriveConfig(): GoogleDriveConfig {
     supabaseUrl,
     serviceKey,
     configured: Boolean(
-      clientId && clientSecret && serviceKey && isTokenEncryptionConfigured()
+      clientId && clientSecret && serviceKey && supabaseUrl && isTokenEncryptionConfigured()
     ),
     pinnedFolderId,
   };

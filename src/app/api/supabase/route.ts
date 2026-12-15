@@ -6,9 +6,8 @@ import { enforceRateLimit } from '@/lib/rateLimit';
 import { guardWriteRequest } from '@/lib/supabaseWriteGuard';
 import { languageForPath, sanitizeWorkspacePath } from '@/lib/workspace';
 import {
-  DEFAULT_SUPABASE_URL,
   SUPABASE_TABLES,
-  getSupabaseProjectRef,
+  safeProjectRef,
 } from '@/lib/supabaseConfig';
 
 /**
@@ -35,13 +34,13 @@ const SYNC_RATE_LIMIT = 60; // requests / minute / verified user
 const IDEMPOTENCY_KEY_PATTERN = /^[A-Za-z0-9_-]{8,128}$/;
 
 function getConfig() {
-  const url = (process.env.NEXT_PUBLIC_SUPABASE_URL || DEFAULT_SUPABASE_URL).replace(/\/+$/, '');
+  const url = (process.env.NEXT_PUBLIC_SUPABASE_URL || '').trim().replace(/\/+$/, '');
   const serviceKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
   return {
     url,
     serviceKey,
-    projectRef: getSupabaseProjectRef(url),
-    configured: Boolean(serviceKey),
+    projectRef: safeProjectRef(url) ?? '',
+    configured: Boolean(serviceKey && url),
   };
 }
 

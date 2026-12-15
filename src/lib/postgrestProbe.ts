@@ -72,7 +72,7 @@ export interface ProbeDiagnostic {
   kind: ProbeFailureKind;
   /** وسيط PostgREST نفسه من جسم الاستجابة (`PGRST205` / `42P01`)، أو `null`. */
   code: string | null;
-  /** `xxxxxxxx` من مضيف `db.<ref>.supabase.co` أو `<ref>.supabase.co`؛ `null` لغيره. */
+  /** مفتاح يُستخرج من مضيف قاعدة Supabase (بادئة `db.` أو المضيف العام)؛ `null` لغيره. */
   hostRef: string | null;
   /** `true` إن كان مضيف الطلب على نطاق Supabase. */
   supabaseHost: boolean;
@@ -84,7 +84,7 @@ const SUPABASE_HOST_RE = /^([a-z0-9]{6,})\.supabase\.(co|in)$/i;
  * بصمة المشروع من `env.url` — **أول 6 أحرف فقط**.
  *
  * الرابط العام ليس سراً، لكن بصمة قصيرة تكفي لحسم «هل Vercel يتكلّم مع
- * `yqzhgogmtscoqejuxplv` أم مع مشروع آخر؟» بلا نشر رابط كامل ولا مفتاح في
+ * `مشروع الإنتاج المعتمد` أم مع مشروع آخر؟» بلا نشر رابط كامل ولا مفتاح في
  * استجابة عامة. وأي مضيف غير `*.supabase.*` يعود `null` بدل تخمينه.
  */
 export function projectRefFingerprint(rawUrl: string): { ref6: string | null; supabaseHost: boolean } {
@@ -96,7 +96,7 @@ export function projectRefFingerprint(rawUrl: string): { ref6: string | null; su
   }
   const m = SUPABASE_HOST_RE.exec(host);
   if (m) return { ref6: m[1].slice(0, 6), supabaseHost: true };
-  // `db.<ref>.supabase.co` نطاق Supabase أيضاً (مضيف القاعدة المباشر). تصنيفه
+  // `db.<ref>` هو مضيف Supabase أيضاً (قاعدة مباشرة). تصنيفه
   // «غريباً» يخفي حقيقة مفيدة: أن الرابط يشير إلى المشروع الصحيح لكن المسار
   // خاطئ — وهذا فشل قابل للتشخيص، لا رابط مجهول.
   const parts = host.split('.');

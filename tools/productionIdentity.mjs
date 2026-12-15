@@ -2,7 +2,6 @@
 // verifier cookies, provider responses or identifiers taken from the network.
 import { createHash } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
-import { DEFAULT_SUPABASE_URL } from '../src/lib/supabaseConfig.ts';
 
 const site = 'https://celasay.vercel.app';
 
@@ -15,12 +14,12 @@ export function originDigest(value) {
 }
 
 export function expectedProject(ref) {
-  if (!ref) return DEFAULT_SUPABASE_URL;
+  if (!ref) return '';
   if (!/^[a-z0-9]{20}$/.test(ref)) throw new Error('Invalid approved project');
   return `https://${ref}.supabase.co`;
 }
 
-export function inspectIdentity({ settingsUrl, settings, redirect, status, guest }, expected = DEFAULT_SUPABASE_URL) {
+export function inspectIdentity({ settingsUrl, settings, redirect, status, guest }, expected = '') {
   const result = {
     guestSession: guest === true,
     browserProject: settingsUrl === `${expected}/auth/v1/settings`,

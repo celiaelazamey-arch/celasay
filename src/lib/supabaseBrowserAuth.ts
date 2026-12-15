@@ -1,4 +1,3 @@
-import { DEFAULT_SUPABASE_URL } from '@/lib/supabaseConfig';
 import { isSafeAuthError } from '@/lib/authErrorCodes';
 
 export interface BrowserAuthUser {
@@ -23,9 +22,14 @@ const AUTH_STORAGE_KEY = 'celasay_auth_session_v1';
 const AUTH_REQUEST_TIMEOUT_MS = 8000;
 
 export function getPublicSupabaseConfig() {
-  const url =
+  // No built-in default URL: NEXT_PUBLIC_SUPABASE_URL is mandatory, and a key
+  // without a URL is NOT a usable configuration (fail closed — ENV-MATRIX §12-ب).
+  const url = (
     (typeof process !== 'undefined' && process.env.NEXT_PUBLIC_SUPABASE_URL) ||
-    DEFAULT_SUPABASE_URL;
+    ''
+  )
+    .trim()
+    .replace(/\/+$/, '');
   // Accept both names: the legacy "anon" key and the newer "publishable" key
   // (sb_publishable_...). Both are public, browser-safe client keys.
   const anonKey =
@@ -33,7 +37,7 @@ export function getPublicSupabaseConfig() {
       (process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
         process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY)) ||
     '';
-  return { url, anonKey, configured: Boolean(anonKey) };
+  return { url, anonKey, configured: Boolean(anonKey && url) };
 }
 
 export function loadBrowserAuthSession(): BrowserAuthSession | null {

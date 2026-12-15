@@ -2,20 +2,23 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 import { GET, POST } from '@/app/api/supabase/route';
 import { POST as agent } from '@/app/api/agent/route';
-import { DEFAULT_SUPABASE_PROJECT_REF, DEFAULT_SUPABASE_URL } from '@/lib/supabaseConfig';
 import { admitAgent, allowanceReport } from '@/lib/agentAllowance';
 import { canProvision, projectStatus } from '@/lib/tenantPolicy';
 import { TEST_USER, TEST_ACCESS_TOKEN } from './helpers/authStub';
+
+// Test doubles: the suite must not depend on the production project ref.
+const TEST_REF = 'z'.repeat(20);
+const TEST_URL = `https://${TEST_REF}.supabase.co`;
 
 const redis = vi.hoisted(() => ({ exec: vi.fn(), createScript: () => ({ exec: redis.exec }), mget: vi.fn() }));
 vi.mock('@/lib/redis', async importOriginal => ({ ...await importOriginal<typeof import('@/lib/redis')>(), getRedis: () => redis }));
 afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); vi.resetAllMocks(); });
 function prepare() {
-  vi.stubEnv('CELASAY_APPROVED_PROJECT_REF', DEFAULT_SUPABASE_PROJECT_REF);
+  vi.stubEnv('CELASAY_APPROVED_PROJECT_REF', TEST_REF);
   vi.stubEnv('CELASAY_PROVISIONING', 'true');
   vi.stubEnv('CELASAY_PROVISIONING_USER_IDS', TEST_USER.id);
-  vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', DEFAULT_SUPABASE_URL);
-  vi.stubEnv('SUPABASE_URL', DEFAULT_SUPABASE_URL);
+  vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', TEST_URL);
+  vi.stubEnv('SUPABASE_URL', TEST_URL);
   vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', crypto.randomUUID());
 }
 function request(path = 'supabase') {
@@ -34,7 +37,7 @@ describe('tenant rollout', () => {
   it('rejects a different project before contacting either upstream', async () => {
     prepare();
     const fetchMock = vi.fn(); vi.stubGlobal('fetch', fetchMock);
-    vi.stubEnv('SUPABASE_URL', DEFAULT_SUPABASE_URL + '.invalid');
+    vi.stubEnv('SUPABASE_URL', TEST_URL + '.invalid');
     expect(projectStatus()).toBe('mismatch');
     expect((await POST(request())).status).toBe(503);
     expect(fetchMock).not.toHaveBeenCalled();
@@ -77,7 +80,7 @@ describe('tenant rollout', () => {
     vi.stubGlobal('fetch', fetchMock);
     const result = await POST(request());
     expect(await result.json()).toEqual({ ok: true, id: 'session', created: true });
-    expect(fetchMock.mock.calls[1][0]).toBe(`${DEFAULT_SUPABASE_URL}/rest/v1/rpc/ensure_personal_workspace`);
+    expect(fetchMock.mock.calls[1][0]).toBe(`${TEST_URL}/rest/v1/rpc/ensure_personal_workspace`);
     expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({ p_user_id: TEST_USER.id, p_language: 'en' });
   });
   it('does not silently substitute a local success for an absent migration', async () => {
