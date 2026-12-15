@@ -199,7 +199,7 @@ gh api repos/celiaelazamey-arch/celasay/rulesets --jq '.[].name'
   - ✅ **متغيّر البيئة Plaintext محذوف** («This environment has no variables»).
   - ✅ **`VERCEL_TOKEN` في Repository secrets: حُذف بعرض المالك** («تم» شاملة البندين @13:3x؛ القراءة الآلية `403` بقرار — الدليل عرض المالك، والشرط مكتمل قبله: النسخة البيئية موجودة).
   - **جرد13 سرًّا في المستودع مقابل كل مرجع `secrets.` في `.github/`:**
-    - **نقل آمن تاليًا:** `VERCEL_DEPLOY_HOOK_URL` — يُستخدم في وظيفة `deploy` المرتبطة بالبيئة وحدها (وظيفة `readiness` بلا أسرار إطلاقًا).
+    - ✅ **نُقل `VERCEL_DEPLOY_HOOK_URL` (2026-12-15):** سرّ بيئة أُضيف إلى `Production` (عرض المالك: «now» ~20:5x) ثم حُذفت نسخة المستودع («تم» @21:0x) — يُستخدم في وظيفة `deploy` المرتبطة بالبيئة وحدها (وظيفة `readiness` بلا أسرار إطلاقًا)، وسياق `secrets.` يقرأ النسخة البيئية تلقائيًا فلا كسر في النشر.
     - **تبقى بقرار:** `SENTINEL_SECRET` (تستخدمها `queue-drain.yml` و`sentinel.yml` بلا ربط بيئة — النقل يكسرهما) · `VERCEL_DEPLOY_HALTED` (علم يُقرأ من `secrets`+`vars`).
     - **9 أسرار «ميتة» لا تستدعيها أي وظيفة** (grep شامل على `.github/`): `AI_GATEWAY_API_KEY`, `GEMINI_API_KEY`, `OPENAI_API_KEY`, `OPENROUTER_API_KEY`, `HF_TOKEN`, `TOKEN_ENCRYPTION_KEY`, `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`, `GOOGLE_DRIVE_PINNED_FOLDER_DIGEST` → **حذف كامل** بعد تأكيد وجود كل قيمة في بيئة Vercel/مدير خارجي (شرط §0-ج:1).
     - **مُشار إليها وغير موجودة** (تُحل بفارغ = بلا كسر): `SLACK_WEBHOOK_URL`, `TELEGRAM_*`, `SENTINEL_WEBHOOK_URL`, `CRON_SECRET` — وتحققت: مسار الطابور يرفض الحمولة الفارغة (`cronSecret && presented && safeEquals`).
