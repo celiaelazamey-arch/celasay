@@ -17,4 +17,4 @@ jobs:
     environment: Production
     steps:
       - name: Static marker — reaching this line means the gate did NOT refuse
-        run: echo "ENV_GATE_PROBE_REACHED: environment allowed this ref; expected refusal for non-main"
+        run: 'echo "ENV_GATE_PROBE_REACHED: environment allowed this ref; expected refusal for non-main"'
