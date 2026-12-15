@@ -54,7 +54,7 @@ Stack: **Next.js 16.5 (Turbopack) · React 19.3 · TypeScript 6.0 (strict) · Ta
 
 | | Signal | Measured | Evidence |
 |---|---|---|---|
-| ✅ | اختبارات معلنة (ثابتة بلا حلقات) | 2082 / 250 | `198 ملفات في tests/` |
+| ✅ | اختبارات معلنة (ثابتة بلا حلقات) | 2093 / 250 | `199 ملفات في tests/` |
 | ✅ | مسارات API محمية بـ requireUser | 100% | `34/34 مسار (+7 سطح مصادقة مستثنى صراحةً)` |
 | ✅ | بوابات CI مفعّلة | 12 / 12 | `.github/workflows/ci.yml` |
 | ✅ | actions مثبّتة بـ SHA | 100% | `22/22 مرجع في 9 ملف` |
@@ -63,7 +63,7 @@ Stack: **Next.js 16.5 (Turbopack) · React 19.3 · TypeScript 6.0 (strict) · Ta
 | ✅ | مستندات + SECURITY + CONTRIBUTING | 119 / 10 | `docs/*.md + SECURITY.md + CONTRIBUTING.md` |
 | ✅ | مكوّنات تحمل وسوم صدق صريحة | 2 / 1 | `src/components/*.tsx` |
 
-> 2082 اختباراً في 198 ملفاً — **معلنة** لا منفَّذة؛ العدد المنفَّذ يطبعه Vitest.
+> 2093 اختباراً في 199 ملفاً — **معلنة** لا منفَّذة؛ العدد المنفَّذ يطبعه Vitest.
 
 <!-- readiness:end -->
 
@@ -150,7 +150,7 @@ Stack: **Next.js 16.5 (Turbopack) · React 19.3 · TypeScript 6.0 (strict) · Ta
 
 ## نموذج الأمان (مسار أ — 2027)
 
-0. **تسجيل الدخول إجباري (Fail-Closed)**: كل مسارات `/api/agent`، `/api/vercel`، `/api/supabase`، `/api/github` تستدعي `requireUser` أولاً (401 بدون توكن صالح، 503 إن لم تُهيأ مفاتيح Supabase أو تعذّر التحقق). **ملاحظة:** التسجيل الذاتي مفتوح افتراضياً في Supabase؛ لجعل التطبيق خاصاً عطّل «Allow new users to sign up» في إعدادات Supabase Auth.
+0. **تسجيل الدخول إجباري (Fail-Closed)**: كل مسارات `/api/agent`، `/api/vercel`، `/api/supabase`، `/api/github` تستدعي `requireUser` أولاً (401 بدون توكن صالح، 503 إن لم تُهيأ مفاتيح Supabase أو تعذّر التحقق). **التسجيل الذاتي (خطوة المالك):** الحالة تُقاس لا تُفترض — `GET /auth/v1/settings` العام يُقرأ في `/api/health.checks.signupOpen` (`true`=مفتوح · `false`=مغلق ويظهر تنبيه في `warnings` · `null`=غير مقيس). لفتح التسجيل: Supabase Dashboard ← Authentication ← Sign Up ← فعّل «Allow new users to sign up» ومزوّد Email، ثم تحقّق بـ`node tools/checkAuthConfig.mjs` (الخروج: `0`=مفتوح · `1`=مغلق أو غير قابل للقياس · `2`=غير مقيس لغياب البيئة).
 1. **قاعدة البيانات الذرية**: RLS مرفوض افتراضياً (لا سياسات anon/authenticated). كل الكتابات تمر بمعاملة واحدة `public.sync_owned_session` (صلاحية `EXECUTE` محصورة في `service_role`)، مع قفل الصف عند `claim` ومنع إعادة ربط رسائل جلسة أخرى (rollback كامل عند تعارض UUID).
 2. **عزل المعاينة وفتح تبويب جديد**: أُلغي فتح `blob:` على نفس الأصل نهائياً. زر التبويب الجديد يفتح `/preview-tab` الذي يستلم الحمولة لمرة واحدة ويعرضها داخل iframe بأصل معتم (opaque origin) وCSP بلا شبكة — فلا يمكن لكود غير موثوق قراءة `localStorage` أو رموز الجلسة أو استدعاء `/api/*`.
 3. **حدود المعدل الموزّعة (Upstash Redis)**: نافذة منزلقة مشتركة عبر كل نسخ Serverless مربوطة بـ `user.id` الموثّق + حارس IP (`/api/agent` ‏15/دقيقة، `/api/vercel` ‏10/دقيقة والنشر 3/ساعة، `/api/supabase` ‏60 كتابة/دقيقة، التحقق من التوكن 120/دقيقة/IP). يقرأ `UPSTASH_REDIS_REST_*` أو `KV_REST_API_*` (حقن Vercel Marketplace تلقائياً)، ويرفض روابط `rediss://` غير المتوافقة مع REST، وبمهلة قصوى 2.5 ثانية يعود إلى الحارس المحلي المُلزِم (دون fail-open). عند عدم التهيئة يُبلغ `/api/health` بأن `distributedRateLimit: false`.

@@ -1,6 +1,7 @@
 import { allowanceReport } from '@/lib/agentAllowance';
 import { projectStatus, provisioningState } from '@/lib/tenantPolicy';
 import { safeProjectRef } from '@/lib/supabaseConfig';
+import { measureSignupOpen, signupClosedNotice } from '@/lib/signupState';
 import { probeWorkspaceRead } from '@/lib/postgrestProbe';
 import { createHash } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
@@ -188,6 +189,12 @@ export async function GET(req: NextRequest) {
   if ((process.env.GEMINI_API_KEY || '').trim()) providers.push('gemini');
   if ((process.env.OPENROUTER_API_KEY || '').trim()) providers.push('openrouter');
 
+  // Self-signup, measured through the public settings endpoint (TTL-cached,
+  // null = unknown). Closed signups are a product warning, not a guess.
+  const signupOpen = await measureSignupOpen();
+  const warnings =
+    signupOpen === false ? [signupClosedNotice()] : [];
+
   // حالات فقط (بلا أعداد): الفحص العام يبقى بلا تسريب، والذاكرة 60 ثانية في
   // getSubsystemStates تُبقيه رخيصاً أمام مراقبي الجاهزية.
   const subsystems = await getSubsystemStates();
@@ -226,7 +233,10 @@ export async function GET(req: NextRequest) {
         dropboxConnectorConfigured: isDropboxConfigured(),
         liveLlmProviders: providers,
         battleLeaderboardSigningConfigured: isBattleReceiptConfigured(),
+        // Self-signup: true=open, false=closed, null=not measured (never guess).
+        signupOpen,
       },
+      warnings,
       subsystems,
     },
     { headers: { 'Cache-Control': 'no-store' } }

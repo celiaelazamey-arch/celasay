@@ -6,7 +6,7 @@
     "repo": "celiaelazamey-arch/celasay",
     "productionUrl": "https://celasay.pro",
     "healthPath": "/api/health",
-    "repoFiles": 808,
+    "repoFiles": 811,
     "driveFiles": 105,
     "drivePresent": 79,
     "drivePending": 26,
@@ -18,7 +18,7 @@
     "vercelScope": "الالتزام المنشور يُستنسخ في commitSha داخل /api/health"
   },
   "counts": {
-    "github": 808,
+    "github": 811,
     "drive": 105,
     "vercel": 1
   },
@@ -2636,6 +2636,12 @@
       ]
     },
     {
+      "path": "src/lib/signupState.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "src/lib/ssrfGuard.ts",
       "surfaces": [
         "github"
@@ -4100,6 +4106,12 @@
       ]
     },
     {
+      "path": "tests/signupOpen.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "tests/ssrAuthAndCsp.test.ts",
       "surfaces": [
         "github"
@@ -4671,6 +4683,12 @@
     },
     {
       "path": "tools/changelogCheck.mjs",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/checkAuthConfig.mjs",
       "surfaces": [
         "github"
       ]
