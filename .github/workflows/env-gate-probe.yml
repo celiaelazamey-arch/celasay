@@ -1,0 +1,20 @@
+name: Environment gate probe (reusable)
+
+# P0-1 — إثبات سلوكي أن بوابة بيئة `Production` ترفض أي مرجع غير `main` قبل خطوات الوظيفة.
+# محتوى ثابت: لا checkout، لا أسرار، لا أوامر نشر — وظيفة واحدة وعلامة `echo` واحدة.
+# إن رفضت GitHub الوظيفة قبل خطواتها (الموقع المتوقع) فلن تظهر العلامة أبدًا.
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: Production
+    steps:
+      - name: Static marker — reaching this line means the gate did NOT refuse
+        run: echo "ENV_GATE_PROBE_REACHED: environment allowed this ref; expected refusal for non-main"
