@@ -16,7 +16,7 @@
 > no failures among readable checks, but 1 could not be read — not a clean pass. (exit=2)
 > ```
 >
-> أي أن البنود **1–4 أُغلقت** — §3-ب أُغلق بقراءة: قاعدة `main` من نوع `branch` (id 71040737) على البيئة `Production` + `[PASS] … [main]` (سجل الإغلاق في §3-ب أدناه)، والفجوة المقاسة المتبقية هي **البند (d)** إثبات السلوك بالـprobe بعد الدمج إلى `main` — والملفان مُثبَّتان على الفرع بـSHA `2c3ab6e5…` وCI ناجح. **تصحيح لازم لعبارة «403 على كل محاولات» أعلاه:** القراءة عبر `gh api` متاحة اليوم لهذه البنود. **تحديث2026-12-14:** جُرِّب **التعديل** على البيئة فعلًا (`PUT` + `POST` على سياسة الفروع) من هذه الجلسة بهوية المالك `celiaelazamey-arch` — ورُفض كلاهما بـ`403 Resource not accessible by integration` (التفاصيل الكاملة ودليل «لم يتغيَّر شيء» في §3-ب أدناه). نقل الأسرار (الخطوة ب) **لم يُجرَّب** وبقي بشروط §0. اللقطات التاريخية أدناه محفوظة كما كُتبت، ولا تُقرأ كحالة اليوم.
+> أي أن البنود **1–4 أُغلقت** — §3-ب أُغلق كاملًا: قاعدة `main` من نوع `branch` (id 71040737) + `[PASS] … [main]` (08:31:11Z)، ثم **البند (d)** أُغلق بالـprobe: run `49504070712` فشل **قبل أي خطوة** (`steps: []`) بتعليق `Branch "arena/b81845cb-celasay" is not allowed to deploy to Production due to environment protection rules.` — والصفوف الخمسة كلها مسجَّلة بتواريخها في §3-ب. **تصحيح لازم لعبارة «403 على كل محاولات» أعلاه:** القراءة عبر `gh api` متاحة اليوم لهذه البنود. **تحديث2026-12-14:** جُرِّب **التعديل** على البيئة فعلًا (`PUT` + `POST` على سياسة الفروع) من هذه الجلسة بهوية المالك `celiaelazamey-arch` — ورُفض كلاهما بـ`403 Resource not accessible by integration` (التفاصيل الكاملة ودليل «لم يتغيَّر شيء» في §3-ب أدناه). نقل الأسرار (الخطوة ب) **لم يُجرَّب** وبقي بشروط §0. اللقطات التاريخية أدناه محفوظة كما كُتبت، ولا تُقرأ كحالة اليوم.
 
 > الترتيب مقصود: **1** يغلق قناة إبلاغ موثّقة لكنها معطّلة، **2** يجعل المستودع قابلًا للاكتشاف، **3** يمنع دفعًا مباشرًا يكسر البوابات.
 
@@ -92,8 +92,10 @@
 > أُضيفت من حساب المالك على البيئة الصحيحة `Production` (محاولة سابقة سقطت على `Production – celasay`
 > بنوع `tag` — لا تربطها أي وظيفة نشر)، و`npm run verify:owner-settings` يطبع `[PASS] Production
 > environment restricted to main — custom_branch_policies: [main]` (exit=2 بسبب بنود Supabase غير
-> المقروءة وحده). **المتبقي من الإغلاق:** اختبار الرفض بالـprobe من `arena/*` بعد الدمج إلى `main`
-> (قرار تسلسل الدمج = المالك) ← إعادة `GET` وتسجيل الطابع الزمني في §3-ب.
+> المقروءة وحده). **أُغلق الإغلاق كاملًا في نفس اليوم:** الدمج `--merge` (PR #239 → `6994547` @09:05:36Z،
+> الخيار A الموافق عليه) ← run الـprobe `49504070712` **فشل قبل خطواته** (`steps: []`، تعليق: `Branch
+> "arena/b81845cb-celasay" is not allowed to deploy to Production due to environment protection rules.`)
+> ← إعادة القراءة @09:07:15Z: `[PASS] … [main]` + `total_count: 1` — والصفوف الخمسة مسجَّلة بتواريخها في §3-ب.
 
 ---
 
@@ -182,7 +184,12 @@ gh api repos/celiaelazamey-arch/celasay/rulesets --jq '.[].name'
   - `GET .../environments/Production` → `{"deployment_branch_policy":{"custom_branch_policies":true,"protected_branches":false},"protection_rules":["branch_policy"],"can_admins_bypass":true}` (وضع `Selected branches and tags` باقٍ كما هو).
   - `npm run verify:owner-settings` → `[PASS] Production environment restricted to main — custom_branch_policies: [main]` — لا أي سطر `[FAIL]`، والمخرج الأخير `no failures among readable checks, but 1 could not be read — not a clean pass.` برمج خروج `2` (بنود Supabase غير المقروءة وحدها — §11.4).
   - **تصحيح مسار التنفيذ:** أول محاولة في هذه الجلسة (~08:15Z) سقطت على البيئة الخاطئة `Production – celasay` (أُضيفت `main` بنوع `tag` هناك — بيئة لا تستخدمها أي وظيفة نشر؛ `grep environment:` يُظهر `Production` وحدها في `deploy-production.yml:39` وملفَّي الـprobe)؛ أُعيدت على `Production` (30140004829) بنوع `branch` ونجحت. البيئة الخاطئة بقيت `custom=true` بقواعدها — تغييرها خارج P0-1.
-  - **حالة صفوف الإغلاق الخمسة:** (a) الوضع ✓ · (b) القاعدة `main`/`branch` ✓ · (c) `[PASS] … [main]` ✓ · **(d) إثبات السلوك ⏳** — الملفان `env-gate-probe.yml` + `env-gate-probe-dispatch.yml` على الفرع مُثبَّتَان بـSHA `2c3ab6e53bad2a1dde0dc9fc01c50bdca39c2c0e` وCI ناجح (`49442303285`)، بانتظار الدمج إلى `main` (workflow_dispatch يتطلب وجود الوظيفة على الفرع الافتراضي) ثم `gh workflow run env-gate-probe-dispatch.yml --ref arena/b81845cb-celasay` — المتوقع: رفض الوظيفة قبل خطواتها · **(e) ⏳** لا نشر Vercel ولا نقل أسرار أثناء تنفيذ P0-1 — يتوقف على قرار تسلسل الدمج.
+  - **حالة صفوف الإغلاق الخمسة — اكتملت كلها (2026-12-15):**
+    - **(a) ✓** الوضع `Selected branches and tags` (`custom_branch_policies: true`) — قُرئ 08:31:11Z وأُعيدت قراءته 09:07:15Z.
+    - **(b) ✓** قاعدة واحدة بالضبط: `main` من نوع `branch` (id 71040737) — `total_count: 1` في قراءتَي 08:31:11Z و09:07:15Z.
+    - **(c) ✓** `npm run verify:owner-settings` → `[PASS] Production environment restricted to main — custom_branch_policies: [main]` (لا أي `[FAIL]`؛ `exit=2` بسبب Supabase غير المقروء وحده — §11.4).
+    - **(d) ✓ إثبات السلوك — رفض قبل خطوات:** الدمج `--merge` للـPR #239 (الخيار A المعتمد في الجلسة) → `6994547` @2026-12-15T09:05:36Z وضع الملفَّين على `main`، ثم `gh workflow run env-gate-probe-dispatch.yml --ref arena/b81845cb-celasay` → run **`49504070712`** @09:06:11Z **`completed failure`**؛ الوظيفة `probe / probe`: `conclusion: failure` و**`steps: []`** — صفر خطوات نُفِّذت (لم يُنفَّذ حتى `echo`)؛ تعليق الوظيفة حرفًا: `Branch "arena/b81845cb-celasay" is not allowed to deploy to Production due to environment protection rules.` و`The deployment was rejected or didn't satisfy other protection rules.`؛ وسجل النشر `8562293647` (`290a71e`, ref `arena/*`) حالته `failure` وtargetه run الـprobe — **محاولة مرفوضة لا نشر**.
+    - **(e) ✓ لا أسرار ولا إعدادات نشر جديدة:** لم يُنفَّذ أي `gh secret set/delete` ولم تُلمس `VERCEL_*` أو غيرها (الخطوة ب خارج النطاق وبقيت كما هي)؛ وأثر الدمج المُوافق عليه (الخيار A) = **نشر فعلي واحد**: deployment `8562280960` (`6994547`, ref `main`, @09:05:40Z، run `49503974718` `success` — وظيفتا `runtime readiness` + `deploy`، Vercel URL) — إعادة بناء لنفس الكود + بيانات مُولَّدة فقط، بموافقة صريحة مُسجَّلة في PR #239.
 - **لماذا هذا الإعداد حاسم:** ربط وظيفة `deploy` في `.github/workflows/deploy-production.yml` بـ `environment: Production` لا يكفي وحده إذا بقيت البيئة مفتوحة لكل الفروع أو بقي `VERCEL_TOKEN` في **Repository Secrets** (لأن فرعًا معدّلًا قد يحذف سطر `environment:` ويقرأ سر المستودع). اكتمال العزل يتطلب خطوتين بيد المالك:
 
 ### الخطوة أ — قصر بيئة `Production` على فرع `main` فقط
