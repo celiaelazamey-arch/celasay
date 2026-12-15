@@ -6,10 +6,10 @@
     "repo": "celiaelazamey-arch/celasay",
     "productionUrl": "https://celasay.pro",
     "healthPath": "/api/health",
-    "repoFiles": 805,
-    "driveFiles": 103,
+    "repoFiles": 806,
+    "driveFiles": 104,
     "drivePresent": 79,
-    "drivePending": 24,
+    "drivePending": 25,
     "driveManifestAt": "2026-12-12"
   },
   "rule": {
@@ -18,8 +18,8 @@
     "vercelScope": "الالتزام المنشور يُستنسخ في commitSha داخل /api/health"
   },
   "counts": {
-    "github": 805,
-    "drive": 103,
+    "github": 806,
+    "drive": 104,
     "vercel": 1
   },
   "entries": [
@@ -968,6 +968,16 @@
       "driveState": "present"
     },
     {
+      "path": "docs/SECURITY-REVIEW-RE-AR.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "100 · SECURITY-REVIEW-RE-AR.md",
+      "driveFolder": "celasay",
+      "driveState": "pending"
+    },
+    {
       "path": "docs/SEMANTIC-CACHE-THRESHOLD-AR.md",
       "surfaces": [
         "github",
@@ -1023,7 +1033,7 @@
         "github",
         "drive"
       ],
-      "driveName": "100 · SUPABASE-UNIFY-KIT-AR.md",
+      "driveName": "101 · SUPABASE-UNIFY-KIT-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -1033,7 +1043,7 @@
         "github",
         "drive"
       ],
-      "driveName": "101 · TENANT-ROLLOUT-AR.md",
+      "driveName": "102 · TENANT-ROLLOUT-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -1073,7 +1083,7 @@
         "github",
         "drive"
       ],
-      "driveName": "102 · VERIFICATION-REPORT-2026-12-12-AR.md",
+      "driveName": "103 · VERIFICATION-REPORT-2026-12-12-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -1083,7 +1093,7 @@
         "github",
         "drive"
       ],
-      "driveName": "103 · VERIFICATION-REPORT-2026-12-12-B-AR.md",
+      "driveName": "104 · VERIFICATION-REPORT-2026-12-12-B-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
