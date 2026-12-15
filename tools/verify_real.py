@@ -110,6 +110,13 @@ SECRET_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
 
 FIRST_PARTY_ACTION_RE = re.compile(r"^(actions|github)/[a-z-]+(?:/[a-z-]+)?$")
 SHA40_RE = re.compile(r"^[0-9a-f]{40}$")
+# استدعاء reusable من داخل هذا المستودع نفسه (owner/repo/.github/workflows/x.yml@SHA):
+# محتوى immutable عند بصمة SHA40 كاملة وينتمي لهذه الشجرة — ليس طرفًا ثالثًا.
+# بدون SHA يسقط الاستدعاء في فحص unpinned العادي، فيبقى الإغلاق fail-closed.
+REPO_SLUG = "celiaelazamey-arch/celasay"
+SAME_REPO_WORKFLOW_RE = re.compile(
+    rf"^{re.escape(REPO_SLUG)}/\.github/workflows/[A-Za-z0-9._-]+\.yml$"
+)
 METHODS_RE = re.compile(
     r"export\s+(?:async\s+)?function\s+(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)\b"
 )
@@ -379,6 +386,7 @@ def scan_workflows(root: Path = ROOT) -> dict:
         job_indent: int | None = None
         current_job: str | None = None
         job_has_timeout: dict[str, bool] = {}
+        job_is_reusable_call: dict[str, bool] = {}
 
         for i, line in enumerate(lines, 1):
             stripped = line.strip()
@@ -395,8 +403,18 @@ def scan_workflows(root: Path = ROOT) -> dict:
                 elif indent == job_indent + 2 and stripped.endswith(":"):
                     current_job = stripped[:-1]
                     job_has_timeout[current_job] = False
+                    job_is_reusable_call[current_job] = False
                 elif current_job and stripped.startswith("timeout-minutes:"):
                     job_has_timeout[current_job] = True
+                elif (
+                    current_job
+                    and indent == job_indent + 4
+                    and stripped.startswith("uses:")
+                ):
+                    # وظيفة استدعاء reusable (uses: مباشر تحت الوظيفة، لا تحت steps:):
+                    # المهلة تُفرض داخل الـreusable المثبَّت بـSHA40/أول-طرف أعلاه —
+                    # وظيفة حاملتها لا تُشغّل خطوات بنفسها فتُترك بلا timeout-minutes.
+                    job_is_reusable_call[current_job] = True
 
             # فحص uses:
             m_use = re.match(r"^\s*-?\s*uses:\s*([^\s#]+)", line)
@@ -407,7 +425,11 @@ def scan_workflows(root: Path = ROOT) -> dict:
                     unpinned.append(f"{rel}:{i}:{ref}")
                 else:
                     action, version = ref.split("@", 1)
-                    if not FIRST_PARTY_ACTION_RE.match(action):
+                    trusted = FIRST_PARTY_ACTION_RE.match(action) or (
+                        SAME_REPO_WORKFLOW_RE.match(action)
+                        and SHA40_RE.match(version)
+                    )
+                    if not trusted:
                         untrusted_publishers.append(f"{rel}:{i}:{action}")
                     if not SHA40_RE.match(version):
                         unpinned.append(f"{rel}:{i}:{ref}")
@@ -426,7 +448,7 @@ def scan_workflows(root: Path = ROOT) -> dict:
                     unsafe_run_exprs.append(f"{rel}:{i}")
 
         for jname, has_to in job_has_timeout.items():
-            if not has_to:
+            if not has_to and not job_is_reusable_call.get(jname, False):
                 missing_timeout.append(f"{rel}:{jname}")
 
     ok = (

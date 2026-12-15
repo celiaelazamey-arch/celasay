@@ -1,0 +1,15 @@
+name: Environment gate probe
+
+# P0-1 — يُشغَّل بـ`gh workflow run env-gate-probe-dispatch.yml --ref arena/<branch>`
+# (`workflow_dispatch` يتطلب حضور الملف على الفرع الافتراضي `main`). يستدعي الـreusable
+# مثبَّتًا بـSHA commit منشور على `main` — الفرع المختبَر لا يستطيع تغيير تعريف الاختبار.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    uses: celiaelazamey-arch/celasay/.github/workflows/env-gate-probe.yml@6dfaba750702dfe52c00c32157d9fca150020376
