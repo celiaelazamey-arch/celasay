@@ -52,6 +52,10 @@ export async function GET(req: NextRequest) {
           configured: true,
           connected: Boolean(record),
           scope: record?.scope || GITHUB_CONNECTOR_SCOPE,
+          capabilities: {
+            repositories: Boolean(record?.scope && /(^|[\\s,])repo([\\s,]|$)/.test(record.scope)),
+            workflows: Boolean(record?.scope && /(^|[\\s,])workflow([\\s,]|$)/.test(record.scope)),
+          },
           accountEmail: record?.account_email ?? null,
           updatedAt: record?.updated_at ?? null,
         },

@@ -16,6 +16,8 @@ export interface SealedOAuthState {
   exp: number;
   /** PKCE verifier — required for providers that support PKCE (e.g. Google). */
   codeVerifier?: string;
+  /** Optional, user-initiated incremental GitHub permission upgrade. */
+  accessMode?: 'identity' | 'repository';
 }
 
 /** Constant-time string comparison that is safe on differing lengths. */

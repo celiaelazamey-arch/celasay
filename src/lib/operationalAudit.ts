@@ -13,6 +13,7 @@ export type AuditAction =
   | 'connect-completed'
   | 'disconnected'
   | 'draft-created'
+  | 'resource-write'
   | 'aggregate-read'
   | 'checks-read'
   | 'project-synced';

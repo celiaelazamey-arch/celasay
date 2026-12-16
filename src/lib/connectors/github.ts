@@ -12,6 +12,8 @@ import {
 export const GITHUB_CONNECTOR_PROVIDER = 'github';
 /** Identity-only scopes (least privilege) — repo scopes are requested later, per feature. */
 export const GITHUB_CONNECTOR_SCOPE = 'read:user user:email';
+/** GitHub OAuth's `repo` is broad across repositories; request only on explicit upgrade. */
+export const GITHUB_REPOSITORY_SCOPE = 'repo workflow';
 
 const GITHUB_AUTH_URL = 'https://github.com/login/oauth/authorize';
 const GITHUB_TOKEN_URL = 'https://github.com/login/oauth/access_token';
@@ -62,11 +64,17 @@ export function buildGitHubAuthUrl(params: {
   clientId: string;
   redirectUri: string;
   state: string;
+  accessMode?: 'identity' | 'repository';
 }): string {
   const url = new URL(GITHUB_AUTH_URL);
   url.searchParams.set('client_id', params.clientId);
   url.searchParams.set('redirect_uri', params.redirectUri);
-  url.searchParams.set('scope', GITHUB_CONNECTOR_SCOPE);
+  url.searchParams.set(
+    'scope',
+    params.accessMode === 'repository'
+      ? `${GITHUB_CONNECTOR_SCOPE} ${GITHUB_REPOSITORY_SCOPE}`
+      : GITHUB_CONNECTOR_SCOPE
+  );
   url.searchParams.set('state', params.state);
   return url.toString();
 }

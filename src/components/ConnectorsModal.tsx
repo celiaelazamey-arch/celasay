@@ -138,6 +138,8 @@ export default function ConnectorsModal({
     ok?: boolean;
     configured?: boolean;
     connected?: boolean;
+    scope?: string;
+    capabilities?: { repositories?: boolean; workflows?: boolean };
     accountEmail?: string | null;
     updatedAt?: string | null;
   } | null>(null);
@@ -1005,18 +1007,39 @@ export default function ConnectorsModal({
                 </div>
                 <div className="text-[11px] text-zinc-500 dark:text-zinc-400">
                   {ghOauthData?.connected
-                    ? ghOauthData.accountEmail || 'GitHub account'
+                    ? `${ghOauthData.accountEmail || 'GitHub account'} · ${ghOauthData.capabilities?.repositories
+                        ? (lang === 'ar' ? 'المستودعات وطلبات السحب والمشكلات' : 'Repositories, pull requests & issues')
+                        : (lang === 'ar' ? 'الهوية فقط' : 'Identity only')}`
                     : ghOauthData?.configured === false
                     ? lang === 'ar'
                       ? 'غير مهيأ: أضف GITHUB_CLIENT_ID وGITHUB_CLIENT_SECRET إلى متغيرات Production'
                       : 'Not configured: add GITHUB_CLIENT_ID and GITHUB_CLIENT_SECRET to the Production environment'
                     : lang === 'ar'
-                    ? 'اربط حسابك (هوية فقط: read:user + user:email) مع تخزين مشفّر وإبطال عند الفصل'
-                    : 'Connect your account (identity only: read:user + user:email) with encrypted storage and revoke-on-disconnect'}
+                    ? 'هوية فقط افتراضياً؛ يمكنك منح صلاحيات المستودعات وسير العمل بموافقة منفصلة.'
+                    : 'Identity-only by default; repository and workflow access requires separate consent.'}
                 </div>
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
+                {ghOauthData?.connected && ghOauthData.capabilities?.repositories && (
+                  <a
+                    href="/github"
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-md border border-emerald-500/40 text-emerald-400 hover:bg-emerald-500/10 text-xs font-semibold transition"
+                  >
+                    <GitBranch className="w-3.5 h-3.5" />
+                    <span>{lang === 'ar' ? 'مركز العمليات' : 'Operations center'}</span>
+                  </a>
+                )}
+                {ghOauthData?.connected && !ghOauthData.capabilities?.workflows && (
+                  <a
+                    href="/api/connectors/github/connect?access=repository"
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-md border border-zinc-500/40 hover:bg-zinc-500/10 text-xs font-semibold transition"
+                    title={lang === 'ar' ? 'يطلب صلاحيات واسعة على المستودعات' : 'Requests broad repository permissions'}
+                  >
+                    <GitBranch className="w-3.5 h-3.5" />
+                    <span>{lang === 'ar' ? 'تفعيل عمليات GitHub' : 'Enable GitHub operations'}</span>
+                  </a>
+                )}
                 {ghOauthData?.connected ? (
                   <button
                     type="button"

@@ -6,6 +6,7 @@ import {
   exchangeGitHubCode,
   fetchGitHubAccount,
   getGitHubConfig,
+  getGitHubConnectorRecord,
   upsertGitHubConnectorRecord,
 } from '@/lib/connectors/github';
 import { openSealedOAuthState } from '@/lib/connectorAuth';
@@ -67,11 +68,22 @@ export async function GET(req: NextRequest) {
     const redirectUri = `${req.nextUrl.origin}/api/connectors/github/callback`;
     const tokens = await exchangeGitHubCode({ code, redirectUri });
     const account = await fetchGitHubAccount(tokens.access_token);
+    const grantedScopes = tokens.scope
+      ? tokens.scope.split(/[\\s,]+/).filter(Boolean)
+      : GITHUB_CONNECTOR_SCOPE.split(' ');
+    // Some GitHub OAuth clients return only newly granted scopes on an upgrade.
+    // Preserve the existing scope record only when it belongs to this same user.
+    if (cookiePayload.accessMode === 'repository') {
+      const existing = await getGitHubConnectorRecord(auth.user.id);
+      for (const existingScope of (existing?.scope || '').split(/[\\s,]+/).filter(Boolean)) {
+        if (!grantedScopes.includes(existingScope)) grantedScopes.push(existingScope);
+      }
+    }
     await upsertGitHubConnectorRecord({
       userId: auth.user.id,
       // Verified email when visible; the login otherwise (identity binding).
       accountIdentity: account.email || account.login,
-      scope: tokens.scope || GITHUB_CONNECTOR_SCOPE,
+      scope: grantedScopes.join(' '),
       accessToken: tokens.access_token,
     });
 

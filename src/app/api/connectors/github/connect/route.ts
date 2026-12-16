@@ -29,18 +29,22 @@ export async function GET(req: NextRequest) {
     return NextResponse.redirect(new URL('/?connector_error=github_not_configured', req.url));
   }
 
+  const requestedAccess = req.nextUrl.searchParams.get('access');
+  const accessMode = requestedAccess === 'repository' ? 'repository' : 'identity';
   const state = createGitHubState();
   const redirectUri = `${req.nextUrl.origin}/api/connectors/github/callback`;
   const authUrl = buildGitHubAuthUrl({
     clientId: cfg.clientId,
     redirectUri,
     state,
+    accessMode,
   });
 
   const sealedState = sealOAuthState({
     state,
     userId: auth.user.id,
     exp: Date.now() + 10 * 60_000,
+    accessMode,
   });
 
   const res = NextResponse.redirect(authUrl);
