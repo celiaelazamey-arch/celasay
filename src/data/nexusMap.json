@@ -6,7 +6,7 @@
     "repo": "celiaelazamey-arch/celasay",
     "productionUrl": "https://celasay.pro",
     "healthPath": "/api/health",
-    "repoFiles": 829,
+    "repoFiles": 831,
     "driveFiles": 108,
     "drivePresent": 79,
     "drivePending": 29,
@@ -18,7 +18,7 @@
     "vercelScope": "الالتزام المنشور يُستنسخ في commitSha داخل /api/health"
   },
   "counts": {
-    "github": 829,
+    "github": 831,
     "drive": 108,
     "vercel": 1
   },
@@ -1844,6 +1844,12 @@
       ]
     },
     {
+      "path": "src/app/license/page.tsx",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "src/app/manus-tour/page.tsx",
       "surfaces": [
         "github"
@@ -3633,6 +3639,12 @@
     },
     {
       "path": "tests/legendsPage.test.tsx",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/licensePage.test.tsx",
       "surfaces": [
         "github"
       ]

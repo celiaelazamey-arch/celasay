@@ -23,6 +23,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Plus,
+  Scale,
   Search,
   SearchCheck,
   Server,
@@ -486,6 +487,7 @@ export default function Sidebar({
             </button>
             <a href="/tools/diff" data-testid="diff-tool-link" aria-label={lang === 'ar' ? 'أداة مقارنة الفروق' : 'Diff checker'} className="grid h-8 w-8 place-items-center rounded-md bg-zinc-100 text-zinc-500 transition hover:text-zinc-950 dark:bg-white/[.05] dark:text-zinc-400 dark:hover:text-white"><FileDiff className="h-3.5 w-3.5" /></a>
             <a href="/system" data-testid="system-link" aria-label={lang === 'ar' ? 'حالة الحراس والأدلة' : 'Guard status and evidence'} className="grid h-8 w-8 place-items-center rounded-md bg-zinc-100 text-emerald-600 transition hover:text-emerald-500 dark:bg-white/[.05] dark:text-emerald-400"><ShieldCheck className="h-3.5 w-3.5" /></a>
+            <a href="/license" data-testid="license-link" aria-label={lang === 'ar' ? 'الترخيص' : 'License'} className="grid h-8 w-8 place-items-center rounded-md bg-zinc-100 text-zinc-500 transition hover:text-zinc-950 dark:bg-white/[.05] dark:text-zinc-400 dark:hover:text-white"><Scale className="h-3.5 w-3.5" /></a>
             <button type="button" onClick={onOpenSettings} aria-label={t.settings} className="grid h-8 w-8 place-items-center rounded-md bg-zinc-100 text-zinc-500 transition hover:text-zinc-950 dark:bg-white/[.05] dark:text-zinc-400 dark:hover:text-white"><Settings className="h-3.5 w-3.5" /></button>
           </div>
         </div>

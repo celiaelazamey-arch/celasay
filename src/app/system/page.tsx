@@ -1119,7 +1119,10 @@ export default function SystemPage() {
           className={`${MUTED} leading-relaxed border-t border-zinc-200 dark:border-zinc-800 pt-4`}
         >
           الصفحة تقرأ ملفات الأدلة عند كل طلب (force-dynamic)، فلا تُخزِّن رقمًا يمكن أن
-          يتقادم. صفر خطأ غير مُعلَن؛ الصياغة الدقيقة: «صفر انحدار مكتشَف» ضمن هذه الأدلة.
+          يتقادم. صفر خطأ غير مُعلَن؛ الصياغة الدقيقة: «صفر انحدار مكتشَف» ضمن هذه الأدلة.{' '}
+          <Link href="/license" data-testid="system-license-link" className="underline">
+            الترخيص
+          </Link>
         </footer>
       </div>
     </main>
