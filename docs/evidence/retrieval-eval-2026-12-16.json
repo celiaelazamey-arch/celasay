@@ -10,7 +10,7 @@
   "corpus": {
     "source": "Git-tracked UTF-8 text files read from the local working tree",
     "files": 772,
-    "sha256": "d862c45b7a4a3cf0b9b2d6102ec9dbe66fded5658b645ba1265a9540b297c36d",
+    "sha256": "985ed2f56d87bcd2ce67d3bd45d55a24b54547d5090d50423095b9b960f7192c",
     "ranker": "src/lib/repoRetrieval.ts::rankFiles",
     "scannedCharactersPerFile": 8000,
     "beyondPrefixSymbolLookup": "exact whole code identifiers from query/alias variants across the remaining file content",
@@ -203,11 +203,11 @@
         },
         {
           "path": "docs/QURAN-CHARTER-AR.md",
-          "score": 0.5833333333333334
+          "score": 0.5833
         },
         {
           "path": "tests/responseCache.test.ts",
-          "score": 0.5833333333333334
+          "score": 0.5833
         },
         {
           "path": "docs/AI-COMPREHENSION-LAYERS-AR.md",
@@ -251,7 +251,7 @@
         },
         {
           "path": "docs/GAWDAT-MAP-AR.md",
-          "score": 4.083333333333333
+          "score": 4.0833
         },
         {
           "path": "docs/assets/nation-map.svg",
@@ -499,27 +499,27 @@
         },
         {
           "path": "docs/SUPABASE-UNIFY-KIT-AR.md",
-          "score": 2.2222222222222223
+          "score": 2.2222
         },
         {
           "path": "src/app/api/supabase/route.ts",
-          "score": 2.2222222222222223
+          "score": 2.2222
         },
         {
           "path": "supabase/checks/PROD-UNIFY-KIT-2026-12-13.sql",
-          "score": 2.2222222222222223
+          "score": 2.2222
         },
         {
           "path": "supabase/migrations/20261203000000_init_schema.sql",
-          "score": 2.2222222222222223
+          "score": 2.2222
         },
         {
           "path": "supabase/migrations/20261203145012_harden_rls_and_owner_token.sql",
-          "score": 2.2222222222222223
+          "score": 2.2222
         },
         {
           "path": "supabase/migrations/20261205000000_message_ordering.sql",
-          "score": 2.2222222222222223
+          "score": 2.2222
         }
       ]
     },
@@ -727,11 +727,11 @@
         },
         {
           "path": "docs/EXTERNAL-REVIEW-PLAN-AR.md",
-          "score": 4.7272727272727275
+          "score": 4.7273
         },
         {
           "path": "tests/test_external_source_guard.py",
-          "score": 4.090909090909091
+          "score": 4.0909
         },
         {
           "path": "Celasay-Audit-AR.html",
@@ -783,7 +783,7 @@
         },
         {
           "path": "docs/STALE-FINGERPRINT-PLAN-AR.md",
-          "score": 4.545454545454545
+          "score": 4.5455
         },
         {
           "path": "README.md",
@@ -923,19 +923,19 @@
         },
         {
           "path": "docs/SEMANTIC-CACHE-THRESHOLD-AR.md",
-          "score": 0.6666666666666666
+          "score": 0.6667
         },
         {
           "path": "docs/AI-THEORY-TO-SYSTEM-AR.md",
-          "score": 0.5833333333333334
+          "score": 0.5833
         },
         {
           "path": "docs/real-verification-2026-12-06.md",
-          "score": 0.5833333333333334
+          "score": 0.5833
         },
         {
           "path": "docs/VERIFICATION-REPORT-2026-12-12-B-AR.md",
-          "score": 0.5833333333333334
+          "score": 0.5833
         },
         {
           "path": ".github/workflows/deploy-production.yml",
@@ -971,11 +971,11 @@
         },
         {
           "path": "docs/GAWDAT-MAP-AR.md",
-          "score": 4.181818181818182
+          "score": 4.1818
         },
         {
           "path": "docs/assets/nation-map.svg",
-          "score": 4.090909090909091
+          "score": 4.0909
         },
         {
           "path": "src/data/nexusMap.json",
@@ -1283,11 +1283,11 @@
         },
         {
           "path": "e2e/security-and-gate.spec.ts",
-          "score": 0.6666666666666666
+          "score": 0.6667
         },
         {
           "path": "docs/security-01-reproducible-report.md",
-          "score": 0.5833333333333334
+          "score": 0.5833
         },
         {
           "path": "CHANGELOG.md",
@@ -1355,11 +1355,11 @@
         },
         {
           "path": "tests/test_arabic_normalizer.py",
-          "score": 2.3333333333333335
+          "score": 2.3333
         },
         {
           "path": "tools/arabic_normalizer.py",
-          "score": 2.3333333333333335
+          "score": 2.3333
         }
       ]
     },
@@ -1707,19 +1707,19 @@
         },
         {
           "path": "src/data/aiRoadmap.json",
-          "score": 0.4444444444444444
+          "score": 0.4444
         },
         {
           "path": "src/lib/retrievalAliases.ts",
-          "score": 0.4444444444444444
+          "score": 0.4444
         },
         {
           "path": ".github/ISSUE_TEMPLATE/licensing.yml",
-          "score": 0.3333333333333333
+          "score": 0.3333
         },
         {
           "path": "docs/AGENT-SYSTEM-REVIEW-2027.md",
-          "score": 0.3333333333333333
+          "score": 0.3333
         }
       ]
     },
@@ -1867,7 +1867,7 @@
         },
         {
           "path": "tests/test_external_source_guard.py",
-          "score": 4.111111111111111
+          "score": 4.1111
         },
         {
           "path": "docs/EXTERNAL-REVIEW-PLAN-AR.md",

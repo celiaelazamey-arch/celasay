@@ -117,6 +117,10 @@ function sha256(value: string | Buffer): string {
   return createHash('sha256').update(value).digest('hex');
 }
 
+function roundScore(score: number): number {
+  return Number(score.toFixed(4));
+}
+
 function fingerprintCorpus(files: RetrievableFile[]): string {
   const hash = createHash('sha256');
   for (const file of files) {
@@ -158,7 +162,7 @@ function evaluate(tasks: RetrievalTaskSet, corpus: RetrievableFile[]) {
     const expectedRankIndex = order.indexOf(expectedIndex);
     const top12 = order.slice(0, TOP_K).map((index) => ({
       path: corpus[index].path,
-      score: scores[index],
+      score: roundScore(scores[index]),
     }));
     const expectedRank = expectedRankIndex < 0 ? null : expectedRankIndex + 1;
     const foundInTop12 = expectedRank !== null && expectedRank <= TOP_K;
@@ -169,7 +173,7 @@ function evaluate(tasks: RetrievalTaskSet, corpus: RetrievableFile[]) {
       challenge: task.challenge,
       query: task.query,
       expectedPath: task.expectedPath,
-      expectedScore: scores[expectedIndex],
+      expectedScore: roundScore(scores[expectedIndex]),
       expectedRank,
       foundInTop12,
       top12,
