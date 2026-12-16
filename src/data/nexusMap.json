@@ -6,7 +6,7 @@
     "repo": "celiaelazamey-arch/celasay",
     "productionUrl": "https://celasay.pro",
     "healthPath": "/api/health",
-    "repoFiles": 816,
+    "repoFiles": 817,
     "driveFiles": 105,
     "drivePresent": 79,
     "drivePending": 26,
@@ -18,7 +18,7 @@
     "vercelScope": "الالتزام المنشور يُستنسخ في commitSha داخل /api/health"
   },
   "counts": {
-    "github": 816,
+    "github": 817,
     "drive": 105,
     "vercel": 1
   },
@@ -1285,6 +1285,12 @@
     },
     {
       "path": "docs/evidence/output-verification.json",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "docs/evidence/pgvector-feasibility-2026-12-16-AR.md",
       "surfaces": [
         "github"
       ]
