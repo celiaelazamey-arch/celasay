@@ -21,6 +21,7 @@
     "benchmark": "node tools/benchmark.mjs",
     "triage:branches": "node tools/branchTriage.mjs",
     "capabilities:check": "node tools/capabilityTable.mjs --check",
+    "plan-baseline:check": "node tools/planBaseline.mjs --check",
     "changelog:check": "node tools/changelogCheck.mjs",
     "eval:competitive": "node tools/competitiveEval.mjs",
     "eval:competitive:write": "node tools/competitiveEval.mjs --write",

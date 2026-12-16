@@ -6,7 +6,7 @@
     "repo": "celiaelazamey-arch/celasay",
     "productionUrl": "https://celasay.pro",
     "healthPath": "/api/health",
-    "repoFiles": 810,
+    "repoFiles": 813,
     "driveFiles": 105,
     "drivePresent": 79,
     "drivePending": 26,
@@ -18,7 +18,7 @@
     "vercelScope": "الالتزام المنشور يُستنسخ في commitSha داخل /api/health"
   },
   "counts": {
-    "github": 810,
+    "github": 813,
     "drive": 105,
     "vercel": 1
   },
@@ -1291,6 +1291,12 @@
     },
     {
       "path": "docs/evidence/phase8-local-completion-report.json",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "docs/evidence/plan-baseline-2026-12-16.json",
       "surfaces": [
         "github"
       ]
@@ -3794,6 +3800,12 @@
       ]
     },
     {
+      "path": "tests/planBaseline.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "tests/planVerifier.test.ts",
       "surfaces": [
         "github"
@@ -4995,6 +5007,12 @@
     },
     {
       "path": "tools/ownerSettingsCheck.mjs",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/planBaseline.mjs",
       "surfaces": [
         "github"
       ]
