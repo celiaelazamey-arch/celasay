@@ -6,7 +6,7 @@
     "repo": "celiaelazamey-arch/celasay",
     "productionUrl": "https://celasay.pro",
     "healthPath": "/api/health",
-    "repoFiles": 820,
+    "repoFiles": 822,
     "driveFiles": 107,
     "drivePresent": 79,
     "drivePending": 28,
@@ -18,7 +18,7 @@
     "vercelScope": "الالتزام المنشور يُستنسخ في commitSha داخل /api/health"
   },
   "counts": {
-    "github": 820,
+    "github": 822,
     "drive": 107,
     "vercel": 1
   },
@@ -2968,6 +2968,12 @@
       ]
     },
     {
+      "path": "supabase/migrations/README.md",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "tests/adaptiveRouter.test.ts",
       "surfaces": [
         "github"
@@ -3707,6 +3713,12 @@
     },
     {
       "path": "tests/migrationOwnership.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/migrationsReadme.test.ts",
       "surfaces": [
         "github"
       ]
