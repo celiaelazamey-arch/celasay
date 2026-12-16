@@ -1,10 +1,17 @@
 # Durability report — `src/lib/storage.ts` on serverless
 
-**Status: report only. No code was changed by this file.** The question was whether
+**Status: report + local proof. No production behaviour was changed by this file.** The question was whether
 `src/lib/storage.ts` is durable on serverless. Measured answer: **it is not a server store at all —
 it is browser `localStorage`, and on Vercel it never reaches the server.** The real durability
 question is therefore about the server-side slices, and those split into two honest cases: Redis-backed
 (with TTL) and Supabase-backed. Both are measured below.
+
+**Update [11] — 2026-12-15:** the two-replica question now has a local proof:
+`tests/twoReplicaDurability.test.ts` runs two stateless "replicas" against one shared store
+(PGlite for the session path, a shared Upstash stand-in for the limiter) and shows write-on-A /
+read-on-B, cross-replica ownership isolation, a globally-enforced rate-limit budget, and the
+honest `memory` label when Redis is absent. Reproduce: `npx vitest run tests/twoReplicaDurability.test.ts`.
+What it does **not** prove is unchanged: no live Vercel kill test, no live Supabase project (§4).
 
 Reproduce every line: `grep -nE "localStorage|getRedis|memoryConsumed|buckets" src/lib/*.ts`.
 
@@ -61,8 +68,10 @@ returned `distributedRateLimit: true` and `metrics: "redis"` at audit time, so t
 
 ## 4. What is not proven here
 
-- No experiment killed a live function mid-request and observed the result. The reasoning above is a
-  code-path audit plus the published health bit, not a chaos test.
+- Two-replica behaviour **is** proven locally since [11] (`tests/twoReplicaDurability.test.ts`,
+  §6) — but still not on live Vercel functions: no experiment killed a live function mid-request
+  and observed the result. The reasoning above is a code-path audit plus the published health bit,
+  not a chaos test.
 - Upstash TTL behaviour under eviction pressure was not measured.
 - Supabase durability is proven on PGlite locally, not on the live project; the compliance package
   already lists this as a limit (`docs/compliance/README.md` §3).
@@ -79,3 +88,14 @@ The smallest real change, in order — each needs an owner decision, not an auto
    cannot silently degrade to per-instance limits.
 3. Add a live kill/cold-start experiment to the post-deploy gate — that is the missing measurement,
    not a code change.
+
+## 6. Two-replica proof ([11], local)
+
+`tests/twoReplicaDurability.test.ts` — four assertions, zero production code changed:
+
+| # | What is shown | Store |
+|---|---|---|
+| 1 | Session + ordered messages written by replica A are served to replica B through the real RPC path (`sync_owned_session` claim/restore) — B shares no memory with A | Supabase (PGlite + the shipped migrations) |
+| 2 | A foreign owner token is rejected **from either replica**, and the surviving token is A's — isolation follows the store, not the instance | Supabase |
+| 3 | Replica A consumes the rate-limit budget and replica B is throttled with `retryAfterSec`, both hitting the same Upstash URL with `backend: 'upstash'` | Redis (shared stand-in) |
+| 4 | Without Redis the backend is labelled `memory` and `isDistributedRateLimitConfigured()` is false — per-instance limits are stated, never dressed up as distributed | (boundary) |
