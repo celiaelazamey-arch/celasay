@@ -166,7 +166,7 @@ const GUARDS: [string, string][] = [
 ];
 
 const CARD =
-  'rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#12151e] p-5 space-y-3';
+  'rounded-2xl border border-zinc-200 dark:border-arena-border bg-white dark:bg-arena-surface p-5 space-y-3';
 const PILL_OK =
   'text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 font-semibold';
 const PILL_BAD =
@@ -900,7 +900,7 @@ export default function SystemPage() {
   return (
     <main
       dir="rtl"
-      className="min-h-screen bg-zinc-50 dark:bg-[#0b0d12] text-zinc-900 dark:text-zinc-100 p-6 md:p-12"
+      className="min-h-screen bg-zinc-50 dark:bg-arena-bg text-zinc-900 dark:text-zinc-100 p-6 md:p-12"
     >
       <div className="max-w-4xl mx-auto space-y-8">
         <header className="space-y-3">
