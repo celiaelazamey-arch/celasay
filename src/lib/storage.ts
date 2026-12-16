@@ -124,6 +124,7 @@ export function sanitizeMessage(raw: unknown): ChatMessage | null {
     timestamp,
   };
   if (typeof raw.simulated === 'boolean') msg.simulated = raw.simulated;
+  if (typeof raw.liveFallback === 'boolean') msg.liveFallback = raw.liveFallback;
   const thinking = str(raw.thinking, 20_000);
   if (thinking) msg.thinking = thinking;
   if (typeof raw.thinkingDurationMs === 'number') {

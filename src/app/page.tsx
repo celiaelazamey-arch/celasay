@@ -1,5 +1,7 @@
 'use client';
 
+import { historyForRetry, selectConversationHistory } from '@/lib/conversationHistory';
+
 import { checkTransfer, checkTurn, charterNotice } from '@/lib/quranCharter';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Sidebar from '@/components/Sidebar';
@@ -798,22 +800,9 @@ function AccountWorkspace({ status, applyAuthUser }: {
     setRunningSessionIds((prev) => [...prev, sessionId]);
     const controller = new AbortController();
     abortControllersRef.current.set(sessionId, controller);
-    let historyMessages = activeSession.messages;
-    if (
-      preferAlternativeProvider &&
-      historyMessages.at(-1)?.role === 'assistant' &&
-      historyMessages.at(-1)?.liveFallback &&
-      historyMessages.at(-2)?.role === 'user' &&
-      historyMessages.at(-2)?.content === prompt
-    ) {
-      // Do not feed the built-in preview (or a duplicate copy of this prompt)
-      // into the live provider selected by the explicit retry action.
-      historyMessages = historyMessages.slice(0, -2);
-    }
-    const priorHistory = historyMessages.slice(-16).map((m) => ({
-      role: m.role,
-      content: m.content,
-    }));
+    // Avoid feeding a failed, simulated turn back to a retried provider.
+    const historyMessages = historyForRetry(activeSession.messages, prompt, preferAlternativeProvider);
+    const priorHistory = selectConversationHistory(historyMessages);
 
     try {
       const shouldStream = activeSession.mode !== 'battle';

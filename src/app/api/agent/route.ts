@@ -1,3 +1,4 @@
+import { selectConversationHistory } from '@/lib/conversationHistory';
 import { admitAgent } from '@/lib/agentAllowance';
 import { sunnahAnswer } from '@/lib/sunnah';
 import { checkTurn, charterNotice } from '@/lib/quranCharter';
@@ -55,8 +56,6 @@ import { checkRequestBodySize, WORKSPACE_MAX_BODY_BYTES } from '@/lib/bodyGuard'
 const MAX_PROMPT_LENGTH = 20_000;
 const MAX_FILES = 50;
 const MAX_FILE_CONTENT_LENGTH = 300_000;
-const MAX_HISTORY = 16;
-const MAX_HISTORY_CONTENT = 4_000;
 const AGENT_RATE_LIMIT = 15; // requests / minute / verified user
 const AGENT_RATE_WINDOW_MS = 60_000;
 const STREAM_FALLBACK_BUDGET_MS = 45_000;
@@ -129,19 +128,6 @@ function sanitizeFiles(raw: unknown): WorkspaceFile[] {
   return out;
 }
 
-function sanitizeHistory(raw: unknown): HistoryTurn[] {
-  if (!Array.isArray(raw)) return [];
-  return raw
-    .filter(
-      (t): t is Record<string, unknown> => typeof t === 'object' && t !== null
-    )
-    .filter((t) => (t.role === 'user' || t.role === 'assistant') && typeof t.content === 'string')
-    .slice(-MAX_HISTORY)
-    .map((t) => ({
-      role: t.role as 'user' | 'assistant',
-      content: String(t.content).slice(0, MAX_HISTORY_CONTENT),
-    }));
-}
 
 /**
  * Restores the user's own redacted values into the provider's answer before
@@ -527,7 +513,7 @@ export async function POST(req: NextRequest) {
       content: redactPii(f.content, piiVault),
       originalContent: redactPii(f.originalContent, piiVault),
     }));
-    const history = sanitizeHistory(body?.history).map((t) => ({
+    const history = selectConversationHistory(body?.history).map((t) => ({
       ...t,
       content: redactPii(t.content, piiVault),
     }));
