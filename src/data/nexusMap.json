@@ -6,7 +6,7 @@
     "repo": "celiaelazamey-arch/celasay",
     "productionUrl": "https://celasay.pro",
     "healthPath": "/api/health",
-    "repoFiles": 823,
+    "repoFiles": 824,
     "driveFiles": 107,
     "drivePresent": 79,
     "drivePending": 28,
@@ -18,7 +18,7 @@
     "vercelScope": "الالتزام المنشور يُستنسخ في commitSha داخل /api/health"
   },
   "counts": {
-    "github": 823,
+    "github": 824,
     "drive": 107,
     "vercel": 1
   },
@@ -3761,6 +3761,12 @@
     },
     {
       "path": "tests/nexusMap.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/noSensitiveDefaults.test.ts",
       "surfaces": [
         "github"
       ]
