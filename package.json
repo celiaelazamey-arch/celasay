@@ -17,6 +17,8 @@
     "ship": "python3 tools/auto_ship.py",
     "proof:retry": "node tools/proofRetry.mjs",
     "eval:agent": "AGENT_EVAL_WRITE=1 vitest run tests/agentEval.test.ts",
+    "eval:retrieval": "RETRIEVAL_EVAL_WRITE=1 vitest run tests/retrievalEval.test.ts",
+    "eval:retrieval:check": "vitest run tests/retrievalEval.test.ts",
     "eval:golden": "node tools/golden/run-public.mjs",
     "benchmark": "node tools/benchmark.mjs",
     "triage:branches": "node tools/branchTriage.mjs",

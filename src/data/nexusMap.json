@@ -6,7 +6,7 @@
     "repo": "celiaelazamey-arch/celasay",
     "productionUrl": "https://celasay.pro",
     "healthPath": "/api/health",
-    "repoFiles": 813,
+    "repoFiles": 816,
     "driveFiles": 105,
     "drivePresent": 79,
     "drivePending": 26,
@@ -18,7 +18,7 @@
     "vercelScope": "الالتزام المنشور يُستنسخ في commitSha داخل /api/health"
   },
   "counts": {
-    "github": 813,
+    "github": 816,
     "drive": 105,
     "vercel": 1
   },
@@ -1308,6 +1308,12 @@
       ]
     },
     {
+      "path": "docs/evidence/retrieval-eval-2026-12-16.json",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "docs/evidence/retry-proof.json",
       "surfaces": [
         "github"
@@ -1467,6 +1473,12 @@
     },
     {
       "path": "evals/agentTasks.json",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "evals/retrievalTasks.json",
       "surfaces": [
         "github"
       ]
@@ -4017,6 +4029,12 @@
     },
     {
       "path": "tests/retention.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/retrievalEval.test.ts",
       "surfaces": [
         "github"
       ]

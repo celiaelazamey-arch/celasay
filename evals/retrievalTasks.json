@@ -1,0 +1,223 @@
+{
+  "version": 1,
+  "purpose": "مجموعة معيارية مؤلفة من جديد لمهام Celasay؛ لا تحتوي محادثات أو سجلات مستخدمين. تقيس ظهور ملف الهدف ضمن أعلى 12 وفق rankFiles على لقطة ملفات المستودع المحلية.",
+  "doesNotMeasure": "ليست عينة من الاستخدام الفعلي، ولا تقيس جودة إجابة نموذج، ولا تستخدم LLM أو شبكة أو قاعدة بيانات أو موصلًا.",
+  "groups": {
+    "ar-fusha": 12,
+    "ar-egyptian": 6,
+    "en": 6,
+    "mixed": 6
+  },
+  "tasks": [
+    {
+      "id": "ar-fusha-01",
+      "languageGroup": "ar-fusha",
+      "challenge": "identifier-and-context",
+      "query": "كيف يرتب rankFiles ملفات مساحة العمل ويراعي سقف الأحرف عند بناء السياق؟",
+      "expectedPath": "src/lib/repoRetrieval.ts"
+    },
+    {
+      "id": "ar-fusha-02",
+      "languageGroup": "ar-fusha",
+      "challenge": "semantic-paraphrase",
+      "query": "أين تُوحَّد الهمزات والألف المقصورة وتُزال الحركات قبل مقارنة النصوص في البحث؟",
+      "expectedPath": "src/lib/cells/arabicNormalizer.ts"
+    },
+    {
+      "id": "ar-fusha-03",
+      "languageGroup": "ar-fusha",
+      "challenge": "semantic-paraphrase",
+      "query": "كيف يتعامل المحلل الصرفي مع السوابق واللواحق لتحسين العثور على صيغ الكلمات؟",
+      "expectedPath": "src/lib/cells/stem.ts"
+    },
+    {
+      "id": "ar-fusha-04",
+      "languageGroup": "ar-fusha",
+      "challenge": "multi-concept-paraphrase",
+      "query": "ما الفرق بين المطابقة النصية الدقيقة ومطابقة الجذور الجزئية في البحث؟",
+      "expectedPath": "src/lib/cells/search.ts"
+    },
+    {
+      "id": "ar-fusha-05",
+      "languageGroup": "ar-fusha",
+      "challenge": "semantic-paraphrase",
+      "query": "كيف يُرفض المستخدم غير المسجل قبل تنفيذ طلب وكيل المحادثة؟",
+      "expectedPath": "src/app/api/agent/route.ts"
+    },
+    {
+      "id": "ar-fusha-06",
+      "languageGroup": "ar-fusha",
+      "challenge": "technical-term-and-paraphrase",
+      "query": "أين تتحقق جلسة Supabase على الخادم باستخدام ملفات الارتباط؟",
+      "expectedPath": "src/lib/supabaseServerAuth.ts"
+    },
+    {
+      "id": "ar-fusha-07",
+      "languageGroup": "ar-fusha",
+      "challenge": "semantic-paraphrase",
+      "query": "كيف تمنع تنقية مسار مساحة العمل قبول المقاطع التي تصعد إلى المجلد الأب؟",
+      "expectedPath": "src/lib/workspace.ts"
+    },
+    {
+      "id": "ar-fusha-08",
+      "languageGroup": "ar-fusha",
+      "challenge": "semantic-paraphrase",
+      "query": "كيف يمنع اقتراح الرقعة تغيير الملفات قبل موافقة المستخدم الصريحة؟",
+      "expectedPath": "src/lib/patchProposal.ts"
+    },
+    {
+      "id": "ar-fusha-09",
+      "languageGroup": "ar-fusha",
+      "challenge": "multi-concept-paraphrase",
+      "query": "أين تُفحص خطة الأدوات في الوضع الاستشاري من دون فرض حظر على التنفيذ؟",
+      "expectedPath": "src/lib/planVerifier.ts"
+    },
+    {
+      "id": "ar-fusha-10",
+      "languageGroup": "ar-fusha",
+      "challenge": "semantic-paraphrase",
+      "query": "كيف يضمّن مُجمّع المعاينة ملفات التطبيق المحلية ويعزلها داخل إطار آمن؟",
+      "expectedPath": "src/lib/previewBundle.ts"
+    },
+    {
+      "id": "ar-fusha-11",
+      "languageGroup": "ar-fusha",
+      "challenge": "multi-concept-paraphrase",
+      "query": "كيف يربط قرار الدليل شروط القبول ببصمة المصدر والتحقق من منشئه؟",
+      "expectedPath": "src/lib/evidenceDecision.ts"
+    },
+    {
+      "id": "ar-fusha-12",
+      "languageGroup": "ar-fusha",
+      "challenge": "technical-term-and-paraphrase",
+      "query": "كيف يجدّد موصل Dropbox رموز OAuth ويحمي تدوير رمز الوصول؟",
+      "expectedPath": "src/lib/connectors/dropbox.ts"
+    },
+    {
+      "id": "ar-egyptian-01",
+      "languageGroup": "ar-egyptian",
+      "challenge": "egyptian-paraphrase-and-identifier",
+      "query": "لو سألت عن ملف معين، إزاي rankFiles بيختار أعلى 12 ملف للسياق؟",
+      "expectedPath": "src/lib/repoRetrieval.ts"
+    },
+    {
+      "id": "ar-egyptian-02",
+      "languageGroup": "ar-egyptian",
+      "challenge": "egyptian-paraphrase",
+      "query": "فين الكود اللي بيحوّل الأرقام العربي لغربي وبيشيل التشكيل من النص؟",
+      "expectedPath": "src/lib/cells/arabicNormalizer.ts"
+    },
+    {
+      "id": "ar-egyptian-03",
+      "languageGroup": "ar-egyptian",
+      "challenge": "egyptian-multi-concept-paraphrase",
+      "query": "لو Redis وقع، محدد الطلبات بيرجع يشتغل من الذاكرة ولا بيوقف الطلبات؟",
+      "expectedPath": "src/lib/rateLimit.ts"
+    },
+    {
+      "id": "ar-egyptian-04",
+      "languageGroup": "ar-egyptian",
+      "challenge": "egyptian-paraphrase",
+      "query": "إزاي أضمن إن تعديل ملفات المشروع مايتطبقش غير لما المستخدم يوافق؟",
+      "expectedPath": "src/lib/patchProposal.ts"
+    },
+    {
+      "id": "ar-egyptian-05",
+      "languageGroup": "ar-egyptian",
+      "challenge": "egyptian-and-code-path",
+      "query": "مين بيرفض الطلب لو المستخدم مش عامل تسجيل دخول على /api/agent؟",
+      "expectedPath": "src/app/api/agent/route.ts"
+    },
+    {
+      "id": "ar-egyptian-06",
+      "languageGroup": "ar-egyptian",
+      "challenge": "egyptian-and-technical-terms",
+      "query": "لو Dropbox access token انتهى، الكود بيعمل refresh للـ token إزاي؟",
+      "expectedPath": "src/lib/connectors/dropbox.ts"
+    },
+    {
+      "id": "en-01",
+      "languageGroup": "en",
+      "challenge": "identifier-and-ranking",
+      "query": "How does rankFiles combine path and body scores before selecting workspace context?",
+      "expectedPath": "src/lib/repoRetrieval.ts"
+    },
+    {
+      "id": "en-02",
+      "languageGroup": "en",
+      "challenge": "normalization-and-digits",
+      "query": "Which code normalizes Arabic letters, strips diacritics, and converts Arabic-Indic digits?",
+      "expectedPath": "src/lib/cells/arabicNormalizer.ts"
+    },
+    {
+      "id": "en-03",
+      "languageGroup": "en",
+      "challenge": "identifier-and-security",
+      "query": "Where is sanitizeWorkspacePath implemented to reject dot-dot traversal?",
+      "expectedPath": "src/lib/workspace.ts"
+    },
+    {
+      "id": "en-04",
+      "languageGroup": "en",
+      "challenge": "multi-concept-and-fallback",
+      "query": "How does the rate limiter use Redis first and fall back to process memory on outage?",
+      "expectedPath": "src/lib/rateLimit.ts"
+    },
+    {
+      "id": "en-05",
+      "languageGroup": "en",
+      "challenge": "identifier-and-authentication",
+      "query": "Which API route calls requireUser before processing an agent request?",
+      "expectedPath": "src/app/api/agent/route.ts"
+    },
+    {
+      "id": "en-06",
+      "languageGroup": "en",
+      "challenge": "multi-concept-and-token-refresh",
+      "query": "How does the Dropbox connector refresh and rotate an expired access token?",
+      "expectedPath": "src/lib/connectors/dropbox.ts"
+    },
+    {
+      "id": "mixed-01",
+      "languageGroup": "mixed",
+      "challenge": "code-symbol-and-language-mix",
+      "query": "إزاي rankFiles بيدي PATH_WEIGHT للـfilename match مقارنةً بـbody score؟",
+      "expectedPath": "src/lib/repoRetrieval.ts"
+    },
+    {
+      "id": "mixed-02",
+      "languageGroup": "mixed",
+      "challenge": "identifier-and-language-mix",
+      "query": "هل searchKey بيعمل normalize للـArabic letters وdigits قبل rank؟",
+      "expectedPath": "src/lib/cells/arabicNormalizer.ts"
+    },
+    {
+      "id": "mixed-03",
+      "languageGroup": "mixed",
+      "challenge": "scan-boundary-and-identifiers",
+      "query": "فين MAX_CONTEXT_FILES وMAX_TOTAL_FILE_CONTEXT_CHARS متعرّفين لتحديد سقف السياق؟",
+      "expectedPath": "src/lib/agentEngine.ts"
+    },
+    {
+      "id": "mixed-04",
+      "languageGroup": "mixed",
+      "challenge": "identifier-and-authentication",
+      "query": "فين requireUser بيحمي /api/agent قبل ما يبدأ تنفيذ الطلب؟",
+      "expectedPath": "src/app/api/agent/route.ts"
+    },
+    {
+      "id": "mixed-05",
+      "languageGroup": "mixed",
+      "challenge": "multi-concept-and-language-mix",
+      "query": "هل previewBundle بيمنع external scripts وnetwork requests جوه iframe؟",
+      "expectedPath": "src/lib/previewBundle.ts"
+    },
+    {
+      "id": "mixed-06",
+      "languageGroup": "mixed",
+      "challenge": "identifier-and-approval-semantics",
+      "query": "هل planVerifier في shadow mode بيرفض critical mutations من غير approval؟",
+      "expectedPath": "src/lib/planVerifier.ts"
+    }
+  ]
+}

@@ -1,0 +1,1965 @@
+{
+  "formatVersion": 1,
+  "evaluation": "G2 lexical repository retrieval hit@12",
+  "dataset": {
+    "path": "evals/retrievalTasks.json",
+    "sha256": "f1c659d0af83e2555150034e00be3c02e4fe6bb161c69196fc400be6838dea64",
+    "authoredSyntheticQueries": true,
+    "userLogsUsed": false
+  },
+  "corpus": {
+    "source": "Git-tracked UTF-8 text files read from the local working tree",
+    "files": 771,
+    "sha256": "8960d164334598df1fb156842381db0b32a41e942a6cd52b431831cdf8068d35",
+    "ranker": "src/lib/repoRetrieval.ts::rankFiles",
+    "scannedCharactersPerFile": 8000,
+    "excludes": [
+      ".env* and credential/secret directories",
+      ".agent/, benchmark-results/, coverage/, docs/evidence/, evals/",
+      "the G2 planning/limits documents, package manifests, and this evaluator",
+      "binary and non-UTF-8 files"
+    ]
+  },
+  "criteria": {
+    "topK": 12,
+    "failure": "expectedPath is not present among the first 12 ranked files",
+    "missThreshold": 3,
+    "atOrAboveThreshold": "study pgvector with cost and latency measurements; do not activate it from this result alone",
+    "belowThreshold": "do not add a new service",
+    "notMeasured": "the 12,000-character per-file and 60,000-character aggregate context budgets, or LLM response quality"
+  },
+  "summary": {
+    "queries": 30,
+    "hits": 12,
+    "misses": 18,
+    "hitRate": 0.4,
+    "missRate": 0.6,
+    "decision": "study-pgvector-cost-and-latency",
+    "byLanguageGroup": {
+      "ar-egyptian": {
+        "total": 6,
+        "hits": 2,
+        "misses": 4
+      },
+      "ar-fusha": {
+        "total": 12,
+        "hits": 2,
+        "misses": 10
+      },
+      "en": {
+        "total": 6,
+        "hits": 4,
+        "misses": 2
+      },
+      "mixed": {
+        "total": 6,
+        "hits": 4,
+        "misses": 2
+      }
+    },
+    "byChallenge": {
+      "code-symbol-and-language-mix": {
+        "total": 1,
+        "hits": 1,
+        "misses": 0
+      },
+      "egyptian-and-code-path": {
+        "total": 1,
+        "hits": 0,
+        "misses": 1
+      },
+      "egyptian-and-technical-terms": {
+        "total": 1,
+        "hits": 1,
+        "misses": 0
+      },
+      "egyptian-multi-concept-paraphrase": {
+        "total": 1,
+        "hits": 0,
+        "misses": 1
+      },
+      "egyptian-paraphrase": {
+        "total": 2,
+        "hits": 0,
+        "misses": 2
+      },
+      "egyptian-paraphrase-and-identifier": {
+        "total": 1,
+        "hits": 1,
+        "misses": 0
+      },
+      "identifier-and-approval-semantics": {
+        "total": 1,
+        "hits": 1,
+        "misses": 0
+      },
+      "identifier-and-authentication": {
+        "total": 2,
+        "hits": 2,
+        "misses": 0
+      },
+      "identifier-and-context": {
+        "total": 1,
+        "hits": 1,
+        "misses": 0
+      },
+      "identifier-and-language-mix": {
+        "total": 1,
+        "hits": 0,
+        "misses": 1
+      },
+      "identifier-and-ranking": {
+        "total": 1,
+        "hits": 0,
+        "misses": 1
+      },
+      "identifier-and-security": {
+        "total": 1,
+        "hits": 1,
+        "misses": 0
+      },
+      "multi-concept-and-fallback": {
+        "total": 1,
+        "hits": 1,
+        "misses": 0
+      },
+      "multi-concept-and-language-mix": {
+        "total": 1,
+        "hits": 1,
+        "misses": 0
+      },
+      "multi-concept-and-token-refresh": {
+        "total": 1,
+        "hits": 1,
+        "misses": 0
+      },
+      "multi-concept-paraphrase": {
+        "total": 3,
+        "hits": 0,
+        "misses": 3
+      },
+      "normalization-and-digits": {
+        "total": 1,
+        "hits": 0,
+        "misses": 1
+      },
+      "scan-boundary-and-identifiers": {
+        "total": 1,
+        "hits": 0,
+        "misses": 1
+      },
+      "semantic-paraphrase": {
+        "total": 6,
+        "hits": 1,
+        "misses": 5
+      },
+      "technical-term-and-paraphrase": {
+        "total": 2,
+        "hits": 0,
+        "misses": 2
+      }
+    }
+  },
+  "results": [
+    {
+      "id": "ar-fusha-01",
+      "languageGroup": "ar-fusha",
+      "challenge": "identifier-and-context",
+      "query": "كيف يرتب rankFiles ملفات مساحة العمل ويراعي سقف الأحرف عند بناء السياق؟",
+      "expectedPath": "src/lib/repoRetrieval.ts",
+      "expectedScore": 0.6666666666666666,
+      "expectedRank": 1,
+      "foundInTop12": true,
+      "top12": [
+        {
+          "path": "src/lib/repoRetrieval.ts",
+          "score": 0.6666666666666666
+        },
+        {
+          "path": "docs/QURAN-CHARTER-AR.md",
+          "score": 0.5833333333333334
+        },
+        {
+          "path": "tests/responseCache.test.ts",
+          "score": 0.5833333333333334
+        },
+        {
+          "path": "docs/AI-COMPREHENSION-LAYERS-AR.md",
+          "score": 0.5
+        },
+        {
+          "path": "docs/AI-SECRETS-2026-PLAN-AR.md",
+          "score": 0.5
+        },
+        {
+          "path": "docs/CELIA-MANUS-2027-RELEASE-READINESS-AR.md",
+          "score": 0.5
+        },
+        {
+          "path": "docs/CELIA-MVP-SCOPE-BOUNDARIES-AR.md",
+          "score": 0.5
+        },
+        {
+          "path": "docs/CELIA-TRUST-ACTIVATION-PHASE2-AR.md",
+          "score": 0.5
+        },
+        {
+          "path": "docs/CONFLICT-PLAN-AR.md",
+          "score": 0.5
+        },
+        {
+          "path": "docs/CONSTRUCTIVE-CRITIQUE-PROTOCOL.md",
+          "score": 0.5
+        },
+        {
+          "path": "docs/DATA-RETENTION.md",
+          "score": 0.5
+        },
+        {
+          "path": "docs/LEGEND-LAWS-PYTHON-MAGIC-AR.md",
+          "score": 0.5
+        }
+      ]
+    },
+    {
+      "id": "ar-fusha-02",
+      "languageGroup": "ar-fusha",
+      "challenge": "semantic-paraphrase",
+      "query": "أين تُوحَّد الهمزات والألف المقصورة وتُزال الحركات قبل مقارنة النصوص في البحث؟",
+      "expectedPath": "src/lib/cells/arabicNormalizer.ts",
+      "expectedScore": 0,
+      "expectedRank": 539,
+      "foundInTop12": false,
+      "top12": [
+        {
+          "path": "docs/AI-COMPREHENSION-LAYERS-AR.md",
+          "score": 0.5
+        },
+        {
+          "path": "docs/QURAN-CHARTER-AR.md",
+          "score": 0.5
+        },
+        {
+          "path": "tools/arabicBatch.py",
+          "score": 0.5
+        },
+        {
+          "path": "Celasay-Audit-AR.html",
+          "score": 0.4166666666666667
+        },
+        {
+          "path": "docs/CELIA-OS-2027-GAP-AUDIT-AR.md",
+          "score": 0.4166666666666667
+        },
+        {
+          "path": "docs/MANUS-2027-COMPETITIVE-PLAN-AR.md",
+          "score": 0.4166666666666667
+        },
+        {
+          "path": "docs/RSA-LOCK-LAB-AR.md",
+          "score": 0.4166666666666667
+        },
+        {
+          "path": "docs/SEMANTIC-CACHE-THRESHOLD-AR.md",
+          "score": 0.4166666666666667
+        },
+        {
+          "path": "docs/SEMANTIC-SAMPLE-COLLECTION-AR.md",
+          "score": 0.4166666666666667
+        },
+        {
+          "path": "src/data/legendLaws.json",
+          "score": 0.4166666666666667
+        },
+        {
+          "path": "src/lib/semanticProbe.ts",
+          "score": 0.4166666666666667
+        },
+        {
+          "path": "tests/conflictGuard.test.ts",
+          "score": 0.4166666666666667
+        }
+      ]
+    },
+    {
+      "id": "ar-fusha-03",
+      "languageGroup": "ar-fusha",
+      "challenge": "semantic-paraphrase",
+      "query": "كيف يتعامل المحلل الصرفي مع السوابق واللواحق لتحسين العثور على صيغ الكلمات؟",
+      "expectedPath": "src/lib/cells/stem.ts",
+      "expectedScore": 0,
+      "expectedRank": 514,
+      "foundInTop12": false,
+      "top12": [
+        {
+          "path": "docs/CELIA-TRUST-ACTIVATION-PHASE2-AR.md",
+          "score": 0.5
+        },
+        {
+          "path": "docs/QURAN-CHARTER-AR.md",
+          "score": 0.5
+        },
+        {
+          "path": "docs/SEMANTIC-CACHE-THRESHOLD-AR.md",
+          "score": 0.5
+        },
+        {
+          "path": "src/lib/semanticMemory.ts",
+          "score": 0.5
+        },
+        {
+          "path": "docs/AI-COMPREHENSION-LAYERS-AR.md",
+          "score": 0.4166666666666667
+        },
+        {
+          "path": "docs/ELZERO-JOURNEY-PYTHON-MAGIC-AR.md",
+          "score": 0.4166666666666667
+        },
+        {
+          "path": "docs/L3-EXPANDED-BASELINE-AR.md",
+          "score": 0.4166666666666667
+        },
+        {
+          "path": "docs/STALE-FINGERPRINT-PLAN-AR.md",
+          "score": 0.4166666666666667
+        },
+        {
+          "path": "src/lib/cells/intent.ts",
+          "score": 0.4166666666666667
+        },
+        {
+          "path": "tests/semanticMemory.test.ts",
+          "score": 0.4166666666666667
+        },
+        {
+          "path": "Celasay-Audit-AR.html",
+          "score": 0.3333333333333333
+        },
+        {
+          "path": "docs/AI-HISTORY-PYTHON-MAGIC-AR.md",
+          "score": 0.3333333333333333
+        }
+      ]
+    },
+    {
+      "id": "ar-fusha-04",
+      "languageGroup": "ar-fusha",
+      "challenge": "multi-concept-paraphrase",
+      "query": "ما الفرق بين المطابقة النصية الدقيقة ومطابقة الجذور الجزئية في البحث؟",
+      "expectedPath": "src/lib/cells/search.ts",
+      "expectedScore": 0,
+      "expectedRank": 559,
+      "foundInTop12": false,
+      "top12": [
+        {
+          "path": "docs/AI-HISTORY-PYTHON-MAGIC-AR.md",
+          "score": 0.8181818181818182
+        },
+        {
+          "path": "docs/EXECUTION-PLAN.md",
+          "score": 0.7272727272727273
+        },
+        {
+          "path": "docs/SEMANTIC-SAMPLE-COLLECTION-AR.md",
+          "score": 0.7272727272727273
+        },
+        {
+          "path": "src/data/aiHistory.json",
+          "score": 0.7272727272727273
+        },
+        {
+          "path": "CONTRIBUTING.md",
+          "score": 0.6363636363636364
+        },
+        {
+          "path": "docs/AGENT-SYSTEM-REVIEW-2027.md",
+          "score": 0.6363636363636364
+        },
+        {
+          "path": "docs/CELIA-MVP-SCOPE-BOUNDARIES-AR.md",
+          "score": 0.6363636363636364
+        },
+        {
+          "path": "docs/HINDSIGHT-SHADOW-LEDGER-AR.md",
+          "score": 0.6363636363636364
+        },
+        {
+          "path": "docs/LEGEND-LAWS-PYTHON-MAGIC-AR.md",
+          "score": 0.6363636363636364
+        },
+        {
+          "path": "docs/QURAN-UNIT-EVALUATION-AR.md",
+          "score": 0.6363636363636364
+        },
+        {
+          "path": "docs/real-verification-2026-12-06.md",
+          "score": 0.6363636363636364
+        },
+        {
+          "path": "docs/RSA-LOCK-LAB-AR.md",
+          "score": 0.6363636363636364
+        }
+      ]
+    },
+    {
+      "id": "ar-fusha-05",
+      "languageGroup": "ar-fusha",
+      "challenge": "semantic-paraphrase",
+      "query": "كيف يُرفض المستخدم غير المسجل قبل تنفيذ طلب وكيل المحادثة؟",
+      "expectedPath": "src/app/api/agent/route.ts",
+      "expectedScore": 0.1,
+      "expectedRank": 322,
+      "foundInTop12": false,
+      "top12": [
+        {
+          "path": "docs/ONE-PAGER.md",
+          "score": 0.9
+        },
+        {
+          "path": "docs/QURAN-CHARTER-AR.md",
+          "score": 0.9
+        },
+        {
+          "path": "docs/AI-SECRETS-2026-PLAN-AR.md",
+          "score": 0.8
+        },
+        {
+          "path": "docs/EXTERNAL-REVIEW-PLAN-AR.md",
+          "score": 0.8
+        },
+        {
+          "path": "docs/SAFE-COMPLETION-PLAN-AR.md",
+          "score": 0.8
+        },
+        {
+          "path": "docs/AGENT-SYSTEM-REVIEW-2027.md",
+          "score": 0.7
+        },
+        {
+          "path": "docs/CELASAY-EXECUTION-CONTRACT-V1-AR.md",
+          "score": 0.7
+        },
+        {
+          "path": "docs/CELIA-CORE-CONTRACT-MIGRATION-AR.md",
+          "score": 0.7
+        },
+        {
+          "path": "docs/CELIA-ENGINEERING-LAWS-AR.md",
+          "score": 0.7
+        },
+        {
+          "path": "docs/CELIA-MVP-SCOPE-BOUNDARIES-AR.md",
+          "score": 0.7
+        },
+        {
+          "path": "docs/DATA-RETENTION.md",
+          "score": 0.7
+        },
+        {
+          "path": "docs/DEPLOYMENT-AGENT-AR.md",
+          "score": 0.7
+        }
+      ]
+    },
+    {
+      "id": "ar-fusha-06",
+      "languageGroup": "ar-fusha",
+      "challenge": "technical-term-and-paraphrase",
+      "query": "أين تتحقق جلسة Supabase على الخادم باستخدام ملفات الارتباط؟",
+      "expectedPath": "src/lib/supabaseServerAuth.ts",
+      "expectedScore": 0.1111111111111111,
+      "expectedRank": 388,
+      "foundInTop12": false,
+      "top12": [
+        {
+          "path": "docs/compliance/README.md",
+          "score": 0.7777777777777778
+        },
+        {
+          "path": "docs/MFA-OPERATIONS-AR.md",
+          "score": 0.7777777777777778
+        },
+        {
+          "path": "docs/SUPABASE-UNIFY-KIT-AR.md",
+          "score": 0.7777777777777778
+        },
+        {
+          "path": "src/app/api/supabase/purge/route.ts",
+          "score": 0.7777777777777778
+        },
+        {
+          "path": "tools/theories_gate.py",
+          "score": 0.7777777777777778
+        },
+        {
+          "path": "docs/AI-SECRETS-2026-PLAN-AR.md",
+          "score": 0.6666666666666666
+        },
+        {
+          "path": "docs/CRYPTO-INVENTORY.md",
+          "score": 0.6666666666666666
+        },
+        {
+          "path": "docs/GITHUB-FREE-PLAN-ASSESSMENT.md",
+          "score": 0.6666666666666666
+        },
+        {
+          "path": "docs/SECURITY-FLASHCARDS-AR.md",
+          "score": 0.6666666666666666
+        },
+        {
+          "path": "docs/TENANT-ROLLOUT-AR.md",
+          "score": 0.6666666666666666
+        },
+        {
+          "path": "docs/VERIFICATION-REPORT-2026-12-12-AR.md",
+          "score": 0.6666666666666666
+        },
+        {
+          "path": "supabase/checks/PROD-UNIFY-KIT-2026-12-13.sql",
+          "score": 0.6666666666666666
+        }
+      ]
+    },
+    {
+      "id": "ar-fusha-07",
+      "languageGroup": "ar-fusha",
+      "challenge": "semantic-paraphrase",
+      "query": "كيف تمنع تنقية مسار مساحة العمل قبول المقاطع التي تصعد إلى المجلد الأب؟",
+      "expectedPath": "src/lib/workspace.ts",
+      "expectedScore": 0,
+      "expectedRank": 553,
+      "foundInTop12": false,
+      "top12": [
+        {
+          "path": "docs/ISOLATION-QUALIFICATION-V1-AR.md",
+          "score": 0.6153846153846154
+        },
+        {
+          "path": "docs/CELIA-MVP-SCOPE-BOUNDARIES-AR.md",
+          "score": 0.5384615384615384
+        },
+        {
+          "path": "docs/QURAN-CHARTER-AR.md",
+          "score": 0.5384615384615384
+        },
+        {
+          "path": "docs/adr/0001-local-execution-isolation-ar.md",
+          "score": 0.46153846153846156
+        },
+        {
+          "path": "docs/CONSTRUCTIVE-CRITIQUE-PROTOCOL.md",
+          "score": 0.46153846153846156
+        },
+        {
+          "path": "docs/DATA-RETENTION.md",
+          "score": 0.46153846153846156
+        },
+        {
+          "path": "docs/LEGEND-LAWS-PYTHON-MAGIC-AR.md",
+          "score": 0.46153846153846156
+        },
+        {
+          "path": "Celasay-Audit-AR.html",
+          "score": 0.38461538461538464
+        },
+        {
+          "path": "docs/AGENT-SYSTEM-REVIEW-2027.md",
+          "score": 0.38461538461538464
+        },
+        {
+          "path": "docs/AI-COMPREHENSION-LAYERS-AR.md",
+          "score": 0.38461538461538464
+        },
+        {
+          "path": "docs/AI-THEORY-TO-SYSTEM-AR.md",
+          "score": 0.38461538461538464
+        },
+        {
+          "path": "docs/CELIA-ENGINEERING-LAWS-AR.md",
+          "score": 0.38461538461538464
+        }
+      ]
+    },
+    {
+      "id": "ar-fusha-08",
+      "languageGroup": "ar-fusha",
+      "challenge": "semantic-paraphrase",
+      "query": "كيف يمنع اقتراح الرقعة تغيير الملفات قبل موافقة المستخدم الصريحة؟",
+      "expectedPath": "src/lib/patchProposal.ts",
+      "expectedScore": 0.7,
+      "expectedRank": 8,
+      "foundInTop12": true,
+      "top12": [
+        {
+          "path": "docs/QURAN-CHARTER-AR.md",
+          "score": 0.8
+        },
+        {
+          "path": "docs/CELIA-CORE-CONTRACT-MIGRATION-AR.md",
+          "score": 0.7
+        },
+        {
+          "path": "docs/CELIA-ENGINEERING-LAWS-AR.md",
+          "score": 0.7
+        },
+        {
+          "path": "docs/CELIA-MVP-SCOPE-BOUNDARIES-AR.md",
+          "score": 0.7
+        },
+        {
+          "path": "docs/CELIA-TRUST-ACTIVATION-PHASE2-AR.md",
+          "score": 0.7
+        },
+        {
+          "path": "docs/SAFE-COMPLETION-PLAN-AR.md",
+          "score": 0.7
+        },
+        {
+          "path": "src/lib/council.ts",
+          "score": 0.7
+        },
+        {
+          "path": "src/lib/patchProposal.ts",
+          "score": 0.7
+        },
+        {
+          "path": "docs/CELIA-MANUS-2027-RELEASE-READINESS-AR.md",
+          "score": 0.6
+        },
+        {
+          "path": "docs/CELIA-MVP-GOLDEN-DATASET-AR.md",
+          "score": 0.6
+        },
+        {
+          "path": "docs/CONSTRUCTIVE-CRITIQUE-PROTOCOL.md",
+          "score": 0.6
+        },
+        {
+          "path": "docs/CRYPTO-INVENTORY.md",
+          "score": 0.6
+        }
+      ]
+    },
+    {
+      "id": "ar-fusha-09",
+      "languageGroup": "ar-fusha",
+      "challenge": "multi-concept-paraphrase",
+      "query": "أين تُفحص خطة الأدوات في الوضع الاستشاري من دون فرض حظر على التنفيذ؟",
+      "expectedPath": "src/lib/planVerifier.ts",
+      "expectedScore": 0.5384615384615384,
+      "expectedRank": 38,
+      "foundInTop12": false,
+      "top12": [
+        {
+          "path": "docs/CELIA-ENGINEERING-LAWS-AR.md",
+          "score": 0.6923076923076923
+        },
+        {
+          "path": "docs/CELIA-OS-2027-GAP-AUDIT-AR.md",
+          "score": 0.6923076923076923
+        },
+        {
+          "path": "docs/RESEARCH-LEDGER-AR.md",
+          "score": 0.6923076923076923
+        },
+        {
+          "path": "docs/RESEARCH-PLAN-AR.md",
+          "score": 0.6923076923076923
+        },
+        {
+          "path": "Celasay-Audit-AR.html",
+          "score": 0.6153846153846154
+        },
+        {
+          "path": "docs/CELIA-CORE-CONTRACT-MIGRATION-AR.md",
+          "score": 0.6153846153846154
+        },
+        {
+          "path": "docs/CELIA-LEARNING-ENGINE-AR.md",
+          "score": 0.6153846153846154
+        },
+        {
+          "path": "docs/CELIA-TRUST-ACTIVATION-PHASE2-AR.md",
+          "score": 0.6153846153846154
+        },
+        {
+          "path": "docs/CONFLICT-PLAN-AR.md",
+          "score": 0.6153846153846154
+        },
+        {
+          "path": "docs/EXECUTION-PLAN.md",
+          "score": 0.6153846153846154
+        },
+        {
+          "path": "docs/SECURITY-FLASHCARDS-AR.md",
+          "score": 0.6153846153846154
+        },
+        {
+          "path": "docs/VERIFICATION-REPORT-2026-12-12-B-AR.md",
+          "score": 0.6153846153846154
+        }
+      ]
+    },
+    {
+      "id": "ar-fusha-10",
+      "languageGroup": "ar-fusha",
+      "challenge": "semantic-paraphrase",
+      "query": "كيف يضمّن مُجمّع المعاينة ملفات التطبيق المحلية ويعزلها داخل إطار آمن؟",
+      "expectedPath": "src/lib/previewBundle.ts",
+      "expectedScore": 0,
+      "expectedRank": 521,
+      "foundInTop12": false,
+      "top12": [
+        {
+          "path": "docs/EXTERNAL-REVIEW-PLAN-AR.md",
+          "score": 0.7272727272727273
+        },
+        {
+          "path": "docs/GITHUB-FREE-PLAN-ASSESSMENT.md",
+          "score": 0.6363636363636364
+        },
+        {
+          "path": "docs/MOTION-STUDIO-AR.md",
+          "score": 0.6363636363636364
+        },
+        {
+          "path": "docs/PURGE-CONTROLLED-OPS-AR.md",
+          "score": 0.6363636363636364
+        },
+        {
+          "path": "docs/adr/0001-local-execution-isolation-ar.md",
+          "score": 0.5454545454545454
+        },
+        {
+          "path": "docs/AGENT-SYSTEM-REVIEW-2027.md",
+          "score": 0.5454545454545454
+        },
+        {
+          "path": "docs/AUDIT_2027.md",
+          "score": 0.5454545454545454
+        },
+        {
+          "path": "docs/CELIA-MANUS-2027-RELEASE-READINESS-AR.md",
+          "score": 0.5454545454545454
+        },
+        {
+          "path": "docs/CELIA-MVP-SCOPE-BOUNDARIES-AR.md",
+          "score": 0.5454545454545454
+        },
+        {
+          "path": "docs/QURAN-CHARTER-AR.md",
+          "score": 0.5454545454545454
+        },
+        {
+          "path": "docs/SECURITY-FLASHCARDS-AR.md",
+          "score": 0.5454545454545454
+        },
+        {
+          "path": "docs/TENANT-ROLLOUT-AR.md",
+          "score": 0.5454545454545454
+        }
+      ]
+    },
+    {
+      "id": "ar-fusha-11",
+      "languageGroup": "ar-fusha",
+      "challenge": "multi-concept-paraphrase",
+      "query": "كيف يربط قرار الدليل شروط القبول ببصمة المصدر والتحقق من منشئه؟",
+      "expectedPath": "src/lib/evidenceDecision.ts",
+      "expectedScore": 0,
+      "expectedRank": 555,
+      "foundInTop12": false,
+      "top12": [
+        {
+          "path": "docs/CELIA-CORE-CONTRACT-MIGRATION-AR.md",
+          "score": 0.7272727272727273
+        },
+        {
+          "path": "docs/CELIA-MVP-GOLDEN-DATASET-AR.md",
+          "score": 0.7272727272727273
+        },
+        {
+          "path": "docs/CELIA-TRUST-ACTIVATION-PHASE2-AR.md",
+          "score": 0.7272727272727273
+        },
+        {
+          "path": "docs/CONFLICT-PLAN-AR.md",
+          "score": 0.7272727272727273
+        },
+        {
+          "path": "docs/ISOLATION-QUALIFICATION-V1-AR.md",
+          "score": 0.7272727272727273
+        },
+        {
+          "path": "docs/RABBANI-LAWS-CRITIQUE-AR.md",
+          "score": 0.7272727272727273
+        },
+        {
+          "path": "src/data/legendLaws.json",
+          "score": 0.7272727272727273
+        },
+        {
+          "path": "src/lib/agentEngine.ts",
+          "score": 0.7272727272727273
+        },
+        {
+          "path": "docs/CELIA-ENGINEERING-LAWS-AR.md",
+          "score": 0.6363636363636364
+        },
+        {
+          "path": "docs/CELIA-MANUS-2027-RELEASE-READINESS-AR.md",
+          "score": 0.6363636363636364
+        },
+        {
+          "path": "docs/CELIA-OS-2027-GAP-AUDIT-AR.md",
+          "score": 0.6363636363636364
+        },
+        {
+          "path": "docs/compliance/README.md",
+          "score": 0.6363636363636364
+        }
+      ]
+    },
+    {
+      "id": "ar-fusha-12",
+      "languageGroup": "ar-fusha",
+      "challenge": "technical-term-and-paraphrase",
+      "query": "كيف يجدّد موصل Dropbox رموز OAuth ويحمي تدوير رمز الوصول؟",
+      "expectedPath": "src/lib/connectors/dropbox.ts",
+      "expectedScore": 0.4,
+      "expectedRank": 18,
+      "foundInTop12": false,
+      "top12": [
+        {
+          "path": "docs/dropbox-connector-setup.md",
+          "score": 0.6000000000000001
+        },
+        {
+          "path": "docs/ENV-MATRIX.md",
+          "score": 0.6
+        },
+        {
+          "path": "docs/ONE-PAGER.md",
+          "score": 0.6
+        },
+        {
+          "path": "docs/CRYPTO-INVENTORY.md",
+          "score": 0.5
+        },
+        {
+          "path": "docs/FULL-AUDIT-2026-12-05.md",
+          "score": 0.5
+        },
+        {
+          "path": "docs/google-drive-oauth-setup.md",
+          "score": 0.5
+        },
+        {
+          "path": "src/data/arenaData.ts",
+          "score": 0.5
+        },
+        {
+          "path": "docs/DATA-RETENTION.md",
+          "score": 0.4
+        },
+        {
+          "path": "docs/DEPLOYMENT-AGENT-AR.md",
+          "score": 0.4
+        },
+        {
+          "path": "docs/EXECUTION-PLAN.md",
+          "score": 0.4
+        },
+        {
+          "path": "docs/SAFE-COMPLETION-PLAN-AR.md",
+          "score": 0.4
+        },
+        {
+          "path": "docs/SUPABASE-UNIFY-KIT-AR.md",
+          "score": 0.4
+        }
+      ]
+    },
+    {
+      "id": "ar-egyptian-01",
+      "languageGroup": "ar-egyptian",
+      "challenge": "egyptian-paraphrase-and-identifier",
+      "query": "لو سألت عن ملف معين، إزاي rankFiles بيختار أعلى 12 ملف للسياق؟",
+      "expectedPath": "src/lib/repoRetrieval.ts",
+      "expectedScore": 0.5,
+      "expectedRank": 12,
+      "foundInTop12": true,
+      "top12": [
+        {
+          "path": "docs/SEMANTIC-CACHE-THRESHOLD-AR.md",
+          "score": 0.6666666666666666
+        },
+        {
+          "path": "docs/AI-THEORY-TO-SYSTEM-AR.md",
+          "score": 0.5833333333333334
+        },
+        {
+          "path": "docs/real-verification-2026-12-06.md",
+          "score": 0.5833333333333334
+        },
+        {
+          "path": "docs/VERIFICATION-REPORT-2026-12-12-B-AR.md",
+          "score": 0.5833333333333334
+        },
+        {
+          "path": ".github/workflows/deploy-production.yml",
+          "score": 0.5
+        },
+        {
+          "path": "docs/CELASAY-EXECUTION-CONTRACT-V1-AR.md",
+          "score": 0.5
+        },
+        {
+          "path": "docs/LEGEND-LAWS-PYTHON-MAGIC-AR.md",
+          "score": 0.5
+        },
+        {
+          "path": "docs/RIGHT-TOOL-PYTHON-MAGIC-AR.md",
+          "score": 0.5
+        },
+        {
+          "path": "docs/STATUS-REPORT-AR.md",
+          "score": 0.5
+        },
+        {
+          "path": "docs/VERIFICATION-REPORT-2026-12-10-AR.md",
+          "score": 0.5
+        },
+        {
+          "path": "docs/VERIFICATION-REPORT-2026-12-12-AR.md",
+          "score": 0.5
+        },
+        {
+          "path": "src/lib/repoRetrieval.ts",
+          "score": 0.5
+        }
+      ]
+    },
+    {
+      "id": "ar-egyptian-02",
+      "languageGroup": "ar-egyptian",
+      "challenge": "egyptian-paraphrase",
+      "query": "فين الكود اللي بيحوّل الأرقام العربي لغربي وبيشيل التشكيل من النص؟",
+      "expectedPath": "src/lib/cells/arabicNormalizer.ts",
+      "expectedScore": 0,
+      "expectedRank": 537,
+      "foundInTop12": false,
+      "top12": [
+        {
+          "path": "docs/QURAN-UNIT-EVALUATION-AR.md",
+          "score": 0.7272727272727273
+        },
+        {
+          "path": "tools/layers.py",
+          "score": 0.5454545454545454
+        },
+        {
+          "path": "docs/AI-HISTORY-PYTHON-MAGIC-AR.md",
+          "score": 0.45454545454545453
+        },
+        {
+          "path": "docs/ELZERO-JOURNEY-PYTHON-MAGIC-AR.md",
+          "score": 0.45454545454545453
+        },
+        {
+          "path": "docs/L3-EXPANDED-BASELINE-AR.md",
+          "score": 0.45454545454545453
+        },
+        {
+          "path": "docs/LEGEND-LAWS-PYTHON-MAGIC-AR.md",
+          "score": 0.45454545454545453
+        },
+        {
+          "path": "docs/QURAN-CHARTER-AR.md",
+          "score": 0.45454545454545453
+        },
+        {
+          "path": "docs/RSA-LOCK-LAB-AR.md",
+          "score": 0.45454545454545453
+        },
+        {
+          "path": "src/data/legendLaws.json",
+          "score": 0.45454545454545453
+        },
+        {
+          "path": "src/data/manusTourData.ts",
+          "score": 0.45454545454545453
+        },
+        {
+          "path": "src/lib/cells/evals/golden.ts",
+          "score": 0.45454545454545453
+        },
+        {
+          "path": "src/lib/semanticMemory.ts",
+          "score": 0.45454545454545453
+        }
+      ]
+    },
+    {
+      "id": "ar-egyptian-03",
+      "languageGroup": "ar-egyptian",
+      "challenge": "egyptian-multi-concept-paraphrase",
+      "query": "لو Redis وقع، محدد الطلبات بيرجع يشتغل من الذاكرة ولا بيوقف الطلبات؟",
+      "expectedPath": "src/lib/rateLimit.ts",
+      "expectedScore": 0.16666666666666666,
+      "expectedRank": 258,
+      "foundInTop12": false,
+      "top12": [
+        {
+          "path": "docs/TENANT-ROLLOUT-AR.md",
+          "score": 0.75
+        },
+        {
+          "path": "docs/AI-THEORY-TO-SYSTEM-AR.md",
+          "score": 0.6666666666666666
+        },
+        {
+          "path": "src/lib/agentMetrics.ts",
+          "score": 0.6666666666666666
+        },
+        {
+          "path": "docs/CELASAY-EXECUTION-CONTRACT-V1-AR.md",
+          "score": 0.5833333333333334
+        },
+        {
+          "path": "docs/CELIA-MVP-SCOPE-BOUNDARIES-AR.md",
+          "score": 0.5833333333333334
+        },
+        {
+          "path": "docs/MFA-OPERATIONS-AR.md",
+          "score": 0.5833333333333334
+        },
+        {
+          "path": "docs/QURAN-CHARTER-AR.md",
+          "score": 0.5833333333333334
+        },
+        {
+          "path": "src/lib/deployConsent.ts",
+          "score": 0.5833333333333334
+        },
+        {
+          "path": "src/lib/postgrestProbe.ts",
+          "score": 0.5833333333333334
+        },
+        {
+          "path": "src/lib/subsystemStatus.ts",
+          "score": 0.5833333333333334
+        },
+        {
+          "path": ".github/workflows/deploy-production.yml",
+          "score": 0.5
+        },
+        {
+          "path": "Celasay-Audit-AR.html",
+          "score": 0.5
+        }
+      ]
+    },
+    {
+      "id": "ar-egyptian-04",
+      "languageGroup": "ar-egyptian",
+      "challenge": "egyptian-paraphrase",
+      "query": "إزاي أضمن إن تعديل ملفات المشروع مايتطبقش غير لما المستخدم يوافق؟",
+      "expectedPath": "src/lib/patchProposal.ts",
+      "expectedScore": 0.36363636363636365,
+      "expectedRank": 104,
+      "foundInTop12": false,
+      "top12": [
+        {
+          "path": "docs/AI-THEORY-TO-SYSTEM-AR.md",
+          "score": 0.5454545454545454
+        },
+        {
+          "path": "docs/AUDIT_2027.md",
+          "score": 0.5454545454545454
+        },
+        {
+          "path": "docs/CELIA-MANUS-2027-RELEASE-READINESS-AR.md",
+          "score": 0.5454545454545454
+        },
+        {
+          "path": "docs/CELIA-MVP-GOLDEN-DATASET-AR.md",
+          "score": 0.5454545454545454
+        },
+        {
+          "path": "docs/CELIA-MVP-SCOPE-BOUNDARIES-AR.md",
+          "score": 0.5454545454545454
+        },
+        {
+          "path": "docs/ONE-PAGER.md",
+          "score": 0.5454545454545454
+        },
+        {
+          "path": "docs/OWNERSHIP-AND-COMMERCIAL-USE-AR.md",
+          "score": 0.5454545454545454
+        },
+        {
+          "path": "docs/PHASE-8-LOCAL-TASK-COMPLETION-AR.md",
+          "score": 0.5454545454545454
+        },
+        {
+          "path": "docs/SEMANTIC-SAMPLE-COLLECTION-AR.md",
+          "score": 0.5454545454545454
+        },
+        {
+          "path": "docs/STATUS-REPORT-AR.md",
+          "score": 0.5454545454545454
+        },
+        {
+          "path": "docs/TENANT-ROLLOUT-AR.md",
+          "score": 0.5454545454545454
+        },
+        {
+          "path": "supabase/migrations/20261208000000_retention.sql",
+          "score": 0.5454545454545454
+        }
+      ]
+    },
+    {
+      "id": "ar-egyptian-05",
+      "languageGroup": "ar-egyptian",
+      "challenge": "egyptian-and-code-path",
+      "query": "مين بيرفض الطلب لو المستخدم مش عامل تسجيل دخول على /api/agent؟",
+      "expectedPath": "src/app/api/agent/route.ts",
+      "expectedScore": 0.5833333333333333,
+      "expectedRank": 13,
+      "foundInTop12": false,
+      "top12": [
+        {
+          "path": "docs/MFA-OPERATIONS-AR.md",
+          "score": 0.75
+        },
+        {
+          "path": "docs/DATA-RETENTION.md",
+          "score": 0.6666666666666666
+        },
+        {
+          "path": "docs/DEPLOYMENT-AGENT-AR.md",
+          "score": 0.6666666666666666
+        },
+        {
+          "path": "docs/SECURITY-FLASHCARDS-AR.md",
+          "score": 0.6666666666666666
+        },
+        {
+          "path": "docs/TENANT-ROLLOUT-AR.md",
+          "score": 0.6666666666666666
+        },
+        {
+          "path": "Celasay-Audit-AR.html",
+          "score": 0.5833333333333334
+        },
+        {
+          "path": "docs/AGENT-SYSTEM-REVIEW-2027.md",
+          "score": 0.5833333333333334
+        },
+        {
+          "path": "docs/AUDIT_2027.md",
+          "score": 0.5833333333333334
+        },
+        {
+          "path": "docs/ENV-MATRIX.md",
+          "score": 0.5833333333333334
+        },
+        {
+          "path": "docs/NEXUS-MAP-AR.md",
+          "score": 0.5833333333333334
+        },
+        {
+          "path": "docs/SUPABASE-UNIFY-KIT-AR.md",
+          "score": 0.5833333333333334
+        },
+        {
+          "path": "tests/semanticProbeRoute.test.ts",
+          "score": 0.5833333333333334
+        }
+      ]
+    },
+    {
+      "id": "ar-egyptian-06",
+      "languageGroup": "ar-egyptian",
+      "challenge": "egyptian-and-technical-terms",
+      "query": "لو Dropbox access token انتهى، الكود بيعمل refresh للـ token إزاي؟",
+      "expectedPath": "src/lib/connectors/dropbox.ts",
+      "expectedScore": 0.6363636363636364,
+      "expectedRank": 3,
+      "foundInTop12": true,
+      "top12": [
+        {
+          "path": "docs/dropbox-connector-setup.md",
+          "score": 0.7272727272727273
+        },
+        {
+          "path": "docs/AUDIT_2027.md",
+          "score": 0.6363636363636364
+        },
+        {
+          "path": "src/lib/connectors/dropbox.ts",
+          "score": 0.6363636363636364
+        },
+        {
+          "path": "supabase/migrations/20261203145012_harden_rls_and_owner_token.sql",
+          "score": 0.6363636363636364
+        },
+        {
+          "path": "docs/SAFE-COMPLETION-PLAN-AR.md",
+          "score": 0.5454545454545454
+        },
+        {
+          "path": "src/app/api/connectors/dropbox/disconnect/route.ts",
+          "score": 0.5454545454545454
+        },
+        {
+          "path": "tools/ai_history_labs/lab08_next_token.py",
+          "score": 0.5454545454545454
+        },
+        {
+          "path": "docs/connector-expansion-plan.md",
+          "score": 0.45454545454545453
+        },
+        {
+          "path": "docs/ENV-MATRIX.md",
+          "score": 0.45454545454545453
+        },
+        {
+          "path": "docs/EXECUTION-PLAN.md",
+          "score": 0.45454545454545453
+        },
+        {
+          "path": "docs/google-drive-oauth-setup.md",
+          "score": 0.45454545454545453
+        },
+        {
+          "path": "src/lib/connectorMessages.ts",
+          "score": 0.45454545454545453
+        }
+      ]
+    },
+    {
+      "id": "en-01",
+      "languageGroup": "en",
+      "challenge": "identifier-and-ranking",
+      "query": "How does rankFiles combine path and body scores before selecting workspace context?",
+      "expectedPath": "src/lib/repoRetrieval.ts",
+      "expectedScore": 0.25,
+      "expectedRank": 122,
+      "foundInTop12": false,
+      "top12": [
+        {
+          "path": "e2e/security-and-gate.spec.ts",
+          "score": 0.6666666666666666
+        },
+        {
+          "path": "docs/security-01-reproducible-report.md",
+          "score": 0.5833333333333334
+        },
+        {
+          "path": "CHANGELOG.md",
+          "score": 0.5
+        },
+        {
+          "path": "docs/google-workspace-oauth-setup.md",
+          "score": 0.5
+        },
+        {
+          "path": "src/app/api/agent/route.ts",
+          "score": 0.5
+        },
+        {
+          "path": "src/app/api/connectors/google-drive/route.ts",
+          "score": 0.5
+        },
+        {
+          "path": "tests/driveProjectRoute.test.ts",
+          "score": 0.5
+        },
+        {
+          "path": "tests/repoRetrieval.test.ts",
+          "score": 0.5
+        },
+        {
+          "path": "tests/tenantCore.test.ts",
+          "score": 0.5
+        },
+        {
+          "path": "tests/workspace.test.ts",
+          "score": 0.5
+        },
+        {
+          "path": "tools/backup_workspace.py",
+          "score": 0.5
+        },
+        {
+          "path": "src/components/MfaSecuritySection.tsx",
+          "score": 0.4166666666666667
+        }
+      ]
+    },
+    {
+      "id": "en-02",
+      "languageGroup": "en",
+      "challenge": "normalization-and-digits",
+      "query": "Which code normalizes Arabic letters, strips diacritics, and converts Arabic-Indic digits?",
+      "expectedPath": "src/lib/cells/arabicNormalizer.ts",
+      "expectedScore": 0.16666666666666666,
+      "expectedRank": 115,
+      "foundInTop12": false,
+      "top12": [
+        {
+          "path": "tests/test_arabic_normalizer.py",
+          "score": 0.8333333333333333
+        },
+        {
+          "path": "tools/arabic_cell.py",
+          "score": 0.75
+        },
+        {
+          "path": "tools/arabic_normalizer.py",
+          "score": 0.75
+        },
+        {
+          "path": "tests/test_arabic_batch.py",
+          "score": 0.6666666666666666
+        },
+        {
+          "path": "tools/arabic_suite.py",
+          "score": 0.6666666666666666
+        },
+        {
+          "path": "tests/test_arabic_cell.py",
+          "score": 0.5833333333333333
+        },
+        {
+          "path": "tests/test_arabic_golden.py",
+          "score": 0.5833333333333333
+        },
+        {
+          "path": "tests/test_arabic_suite.py",
+          "score": 0.5833333333333333
+        },
+        {
+          "path": "tests/test_arabic_examples.py",
+          "score": 0.5
+        },
+        {
+          "path": "tools/arabic_examples.py",
+          "score": 0.5
+        },
+        {
+          "path": "tools/arabic_golden.py",
+          "score": 0.5
+        },
+        {
+          "path": "tools/arabic_lexicon.py",
+          "score": 0.5
+        }
+      ]
+    },
+    {
+      "id": "en-03",
+      "languageGroup": "en",
+      "challenge": "identifier-and-security",
+      "query": "Where is sanitizeWorkspacePath implemented to reject dot-dot traversal?",
+      "expectedPath": "src/lib/workspace.ts",
+      "expectedScore": 0.6666666666666666,
+      "expectedRank": 1,
+      "foundInTop12": true,
+      "top12": [
+        {
+          "path": "src/lib/workspace.ts",
+          "score": 0.6666666666666666
+        },
+        {
+          "path": "tests/security2027.test.ts",
+          "score": 0.5555555555555556
+        },
+        {
+          "path": "src/lib/agentEngine.ts",
+          "score": 0.4444444444444444
+        },
+        {
+          "path": "src/lib/semanticMemory.ts",
+          "score": 0.4444444444444444
+        },
+        {
+          "path": "tests/driveProjectSync.test.ts",
+          "score": 0.4444444444444444
+        },
+        {
+          "path": "tests/postgres-isolation.mjs",
+          "score": 0.4444444444444444
+        },
+        {
+          "path": "CHANGELOG.md",
+          "score": 0.3333333333333333
+        },
+        {
+          "path": "docs/connector-expansion-plan.md",
+          "score": 0.3333333333333333
+        },
+        {
+          "path": "docs/developer-rules-and-architecture.md",
+          "score": 0.3333333333333333
+        },
+        {
+          "path": "docs/DURABILITY-STORAGE-AR.md",
+          "score": 0.3333333333333333
+        },
+        {
+          "path": "docs/google-workspace-oauth-setup.md",
+          "score": 0.3333333333333333
+        },
+        {
+          "path": "docs/security-01-reproducible-report.md",
+          "score": 0.3333333333333333
+        }
+      ]
+    },
+    {
+      "id": "en-04",
+      "languageGroup": "en",
+      "challenge": "multi-concept-and-fallback",
+      "query": "How does the rate limiter use Redis first and fall back to process memory on outage?",
+      "expectedPath": "src/lib/rateLimit.ts",
+      "expectedScore": 0.75,
+      "expectedRank": 2,
+      "foundInTop12": true,
+      "top12": [
+        {
+          "path": "docs/DURABILITY-STORAGE-AR.md",
+          "score": 0.75
+        },
+        {
+          "path": "src/lib/rateLimit.ts",
+          "score": 0.75
+        },
+        {
+          "path": "docs/security-01-reproducible-report.md",
+          "score": 0.625
+        },
+        {
+          "path": "docs/security-01.md",
+          "score": 0.5625
+        },
+        {
+          "path": "src/lib/redis.ts",
+          "score": 0.5625
+        },
+        {
+          "path": "src/lib/requireAuth.ts",
+          "score": 0.5625
+        },
+        {
+          "path": "tests/gateCoverage.test.ts",
+          "score": 0.5625
+        },
+        {
+          "path": "src/app/api/supabase/route.ts",
+          "score": 0.5
+        },
+        {
+          "path": "src/components/MfaSecuritySection.tsx",
+          "score": 0.5
+        },
+        {
+          "path": "src/lib/semanticProbe.ts",
+          "score": 0.5
+        },
+        {
+          "path": "tests/browserAuth.test.ts",
+          "score": 0.5
+        },
+        {
+          "path": "tests/rateLimitProbe.test.ts",
+          "score": 0.5
+        }
+      ]
+    },
+    {
+      "id": "en-05",
+      "languageGroup": "en",
+      "challenge": "identifier-and-authentication",
+      "query": "Which API route calls requireUser before processing an agent request?",
+      "expectedPath": "src/app/api/agent/route.ts",
+      "expectedScore": 1.1,
+      "expectedRank": 1,
+      "foundInTop12": true,
+      "top12": [
+        {
+          "path": "src/app/api/agent/route.ts",
+          "score": 1.1
+        },
+        {
+          "path": "src/app/api/connectors/google-drive/route.ts",
+          "score": 1
+        },
+        {
+          "path": "src/app/api/supabase/route.ts",
+          "score": 1
+        },
+        {
+          "path": "src/app/api/nexus/route.ts",
+          "score": 0.9
+        },
+        {
+          "path": "src/app/api/agent/queue/drain/route.ts",
+          "score": 0.8
+        },
+        {
+          "path": "src/app/api/connectors/google-drive/status/route.ts",
+          "score": 0.8
+        },
+        {
+          "path": "src/app/api/leaderboard/route.ts",
+          "score": 0.8
+        },
+        {
+          "path": "tests/supabaseIsolation.test.ts",
+          "score": 0.8
+        },
+        {
+          "path": "docs/security-01-reproducible-report.md",
+          "score": 0.7
+        },
+        {
+          "path": "src/app/api/auth/mfa/route.ts",
+          "score": 0.7
+        },
+        {
+          "path": "src/app/api/connectors/dropbox/callback/route.ts",
+          "score": 0.7
+        },
+        {
+          "path": "src/app/api/connectors/github/callback/route.ts",
+          "score": 0.7
+        }
+      ]
+    },
+    {
+      "id": "en-06",
+      "languageGroup": "en",
+      "challenge": "multi-concept-and-token-refresh",
+      "query": "How does the Dropbox connector refresh and rotate an expired access token?",
+      "expectedPath": "src/lib/connectors/dropbox.ts",
+      "expectedScore": 0.75,
+      "expectedRank": 2,
+      "foundInTop12": true,
+      "top12": [
+        {
+          "path": "docs/connector-expansion-plan.md",
+          "score": 0.9166666666666666
+        },
+        {
+          "path": "src/lib/connectors/dropbox.ts",
+          "score": 0.75
+        },
+        {
+          "path": "docs/dropbox-connector-setup.md",
+          "score": 0.6666666666666666
+        },
+        {
+          "path": "src/lib/connectorMessages.ts",
+          "score": 0.6666666666666666
+        },
+        {
+          "path": "src/lib/notionConnector.ts",
+          "score": 0.6666666666666666
+        },
+        {
+          "path": "supabase/migrations/20261203145012_harden_rls_and_owner_token.sql",
+          "score": 0.6666666666666666
+        },
+        {
+          "path": "tests/browserAuth.test.ts",
+          "score": 0.6666666666666666
+        },
+        {
+          "path": "tests/connectorMetrics.test.ts",
+          "score": 0.6666666666666666
+        },
+        {
+          "path": "tests/dropboxConnector.test.ts",
+          "score": 0.6666666666666666
+        },
+        {
+          "path": "tests/dropboxResolver.test.ts",
+          "score": 0.6666666666666666
+        },
+        {
+          "path": "docs/google-workspace-oauth-setup.md",
+          "score": 0.5833333333333334
+        },
+        {
+          "path": "docs/security-01-reproducible-report.md",
+          "score": 0.5833333333333334
+        }
+      ]
+    },
+    {
+      "id": "mixed-01",
+      "languageGroup": "mixed",
+      "challenge": "code-symbol-and-language-mix",
+      "query": "إزاي rankFiles بيدي PATH_WEIGHT للـfilename match مقارنةً بـbody score؟",
+      "expectedPath": "src/lib/repoRetrieval.ts",
+      "expectedScore": 0.4,
+      "expectedRank": 1,
+      "foundInTop12": true,
+      "top12": [
+        {
+          "path": "src/lib/repoRetrieval.ts",
+          "score": 0.4
+        },
+        {
+          "path": "tests/test_status_report_guard.py",
+          "score": 0.4
+        },
+        {
+          "path": ".github/workflows/ci.yml",
+          "score": 0.3
+        },
+        {
+          "path": "CONTRIBUTING.md",
+          "score": 0.3
+        },
+        {
+          "path": "src/components/WideResearchView.tsx",
+          "score": 0.3
+        },
+        {
+          "path": "tests/constructiveReview.test.mjs",
+          "score": 0.3
+        },
+        {
+          "path": "tests/legendsPage.test.tsx",
+          "score": 0.3
+        },
+        {
+          "path": "tests/repoRetrieval.test.ts",
+          "score": 0.3
+        },
+        {
+          "path": "tests/test_ai_history_labs.py",
+          "score": 0.3
+        },
+        {
+          "path": "tests/test_system_completion_audit.py",
+          "score": 0.3
+        },
+        {
+          "path": "tools/ai_roadmap_engine.py",
+          "score": 0.3
+        },
+        {
+          "path": "tools/arabic_suite.py",
+          "score": 0.3
+        }
+      ]
+    },
+    {
+      "id": "mixed-02",
+      "languageGroup": "mixed",
+      "challenge": "identifier-and-language-mix",
+      "query": "هل searchKey بيعمل normalize للـArabic letters وdigits قبل rank؟",
+      "expectedPath": "src/lib/cells/arabicNormalizer.ts",
+      "expectedScore": 0.2222222222222222,
+      "expectedRank": 76,
+      "foundInTop12": false,
+      "top12": [
+        {
+          "path": "src/data/aiRoadmap.json",
+          "score": 0.4444444444444444
+        },
+        {
+          "path": ".github/ISSUE_TEMPLATE/licensing.yml",
+          "score": 0.3333333333333333
+        },
+        {
+          "path": "docs/AGENT-SYSTEM-REVIEW-2027.md",
+          "score": 0.3333333333333333
+        },
+        {
+          "path": "docs/AI-HISTORY-PYTHON-MAGIC-AR.md",
+          "score": 0.3333333333333333
+        },
+        {
+          "path": "docs/AI-ROADMAP-PYTHON-MAGIC-AR.md",
+          "score": 0.3333333333333333
+        },
+        {
+          "path": "docs/AI-SECRETS-2026-PLAN-AR.md",
+          "score": 0.3333333333333333
+        },
+        {
+          "path": "docs/AUDIT_2027.md",
+          "score": 0.3333333333333333
+        },
+        {
+          "path": "docs/CONSTRUCTIVE-CRITIQUE-PROTOCOL.md",
+          "score": 0.3333333333333333
+        },
+        {
+          "path": "docs/ENV-MATRIX.md",
+          "score": 0.3333333333333333
+        },
+        {
+          "path": "docs/EXECUTION-PLAN.md",
+          "score": 0.3333333333333333
+        },
+        {
+          "path": "docs/ISOLATION-QUALIFICATION-V1-AR.md",
+          "score": 0.3333333333333333
+        },
+        {
+          "path": "docs/MOTION-STUDIO-AR.md",
+          "score": 0.3333333333333333
+        }
+      ]
+    },
+    {
+      "id": "mixed-03",
+      "languageGroup": "mixed",
+      "challenge": "scan-boundary-and-identifiers",
+      "query": "فين MAX_CONTEXT_FILES وMAX_TOTAL_FILE_CONTEXT_CHARS متعرّفين لتحديد سقف السياق؟",
+      "expectedPath": "src/lib/agentEngine.ts",
+      "expectedScore": 0.3076923076923077,
+      "expectedRank": 22,
+      "foundInTop12": false,
+      "top12": [
+        {
+          "path": "tools/layers.py",
+          "score": 0.6923076923076923
+        },
+        {
+          "path": "tools/theories_gate.py",
+          "score": 0.5384615384615384
+        },
+        {
+          "path": "docs/PHASE-6-ADAPTIVE-ROUTING-AR.md",
+          "score": 0.46153846153846156
+        },
+        {
+          "path": "src/app/api/agent/route.ts",
+          "score": 0.46153846153846156
+        },
+        {
+          "path": "tests/agentSampling.test.ts",
+          "score": 0.46153846153846156
+        },
+        {
+          "path": "tests/phase5Architecture.test.ts",
+          "score": 0.46153846153846156
+        },
+        {
+          "path": "tests/test_layers.py",
+          "score": 0.46153846153846156
+        },
+        {
+          "path": "tools/nexus_check.py",
+          "score": 0.46153846153846156
+        },
+        {
+          "path": "docs/CELIA-TRUST-ACTIVATION-PHASE2-AR.md",
+          "score": 0.38461538461538464
+        },
+        {
+          "path": "docs/VERIFICATION-REPORT-2026-12-10-AR.md",
+          "score": 0.38461538461538464
+        },
+        {
+          "path": "src/app/page.tsx",
+          "score": 0.38461538461538464
+        },
+        {
+          "path": "src/components/WideResearchView.tsx",
+          "score": 0.38461538461538464
+        }
+      ]
+    },
+    {
+      "id": "mixed-04",
+      "languageGroup": "mixed",
+      "challenge": "identifier-and-authentication",
+      "query": "فين requireUser بيحمي /api/agent قبل ما يبدأ تنفيذ الطلب؟",
+      "expectedPath": "src/app/api/agent/route.ts",
+      "expectedScore": 0.8,
+      "expectedRank": 4,
+      "foundInTop12": true,
+      "top12": [
+        {
+          "path": "docs/SECURITY-FLASHCARDS-AR.md",
+          "score": 0.9
+        },
+        {
+          "path": "docs/AGENT-SYSTEM-REVIEW-2027.md",
+          "score": 0.8999999999999999
+        },
+        {
+          "path": "docs/AI-SECRETS-2026-PLAN-AR.md",
+          "score": 0.8
+        },
+        {
+          "path": "src/app/api/agent/route.ts",
+          "score": 0.8
+        },
+        {
+          "path": "src/app/api/vercel/route.ts",
+          "score": 0.8
+        },
+        {
+          "path": "tools/agent_system_review.py",
+          "score": 0.8
+        },
+        {
+          "path": ".github/workflows/deploy-production.yml",
+          "score": 0.7
+        },
+        {
+          "path": "docs/AI-THEORY-TO-SYSTEM-AR.md",
+          "score": 0.7
+        },
+        {
+          "path": "docs/CELIA-LEARNING-ENGINE-AR.md",
+          "score": 0.7
+        },
+        {
+          "path": "docs/CELIA-MANUS-2027-RELEASE-READINESS-AR.md",
+          "score": 0.7
+        },
+        {
+          "path": "docs/DATA-RETENTION.md",
+          "score": 0.7
+        },
+        {
+          "path": "docs/DEPLOYMENT-AGENT-AR.md",
+          "score": 0.7
+        }
+      ]
+    },
+    {
+      "id": "mixed-05",
+      "languageGroup": "mixed",
+      "challenge": "multi-concept-and-language-mix",
+      "query": "هل previewBundle بيمنع external scripts وnetwork requests جوه iframe؟",
+      "expectedPath": "src/lib/previewBundle.ts",
+      "expectedScore": 0.5555555555555556,
+      "expectedRank": 2,
+      "foundInTop12": true,
+      "top12": [
+        {
+          "path": "docs/EXTERNAL-SOURCE-REGISTER-AR.md",
+          "score": 0.5555555555555556
+        },
+        {
+          "path": "src/lib/previewBundle.ts",
+          "score": 0.5555555555555556
+        },
+        {
+          "path": "docs/AGENT-SYSTEM-REVIEW-2027.md",
+          "score": 0.3333333333333333
+        },
+        {
+          "path": "docs/AI-SECRETS-2026-PLAN-AR.md",
+          "score": 0.3333333333333333
+        },
+        {
+          "path": "docs/AUDIT_2027.md",
+          "score": 0.3333333333333333
+        },
+        {
+          "path": "docs/CELIA-MANUS-2027-RELEASE-READINESS-AR.md",
+          "score": 0.3333333333333333
+        },
+        {
+          "path": "docs/SECURITY-FLASHCARDS-AR.md",
+          "score": 0.3333333333333333
+        },
+        {
+          "path": "src/app/preview-tab/page.tsx",
+          "score": 0.3333333333333333
+        },
+        {
+          "path": "tests/previewBundle.test.ts",
+          "score": 0.3333333333333333
+        },
+        {
+          "path": "tests/test_external_source_guard.py",
+          "score": 0.3333333333333333
+        },
+        {
+          "path": "tests/test_stdlib_posture.py",
+          "score": 0.3333333333333333
+        },
+        {
+          "path": "tools/agent_system_review.py",
+          "score": 0.3333333333333333
+        }
+      ]
+    },
+    {
+      "id": "mixed-06",
+      "languageGroup": "mixed",
+      "challenge": "identifier-and-approval-semantics",
+      "query": "هل planVerifier في shadow mode بيرفض critical mutations من غير approval؟",
+      "expectedPath": "src/lib/planVerifier.ts",
+      "expectedScore": 0.6363636363636364,
+      "expectedRank": 5,
+      "foundInTop12": true,
+      "top12": [
+        {
+          "path": "tests/test_plan_verifier_shadow.py",
+          "score": 0.7272727272727273
+        },
+        {
+          "path": "docs/COUNCIL-MODE-AR.md",
+          "score": 0.6363636363636364
+        },
+        {
+          "path": "docs/HINDSIGHT-SHADOW-LEDGER-AR.md",
+          "score": 0.6363636363636364
+        },
+        {
+          "path": "docs/ISOLATION-QUALIFICATION-V1-AR.md",
+          "score": 0.6363636363636364
+        },
+        {
+          "path": "src/lib/planVerifier.ts",
+          "score": 0.6363636363636364
+        },
+        {
+          "path": "src/lib/purgeControl.ts",
+          "score": 0.6363636363636364
+        },
+        {
+          "path": "tests/planVerifier.test.ts",
+          "score": 0.6363636363636364
+        },
+        {
+          "path": "tools/planVerifierShadow.py",
+          "score": 0.6363636363636364
+        },
+        {
+          "path": "docs/CELIA-CORE-CONTRACT-MIGRATION-AR.md",
+          "score": 0.5454545454545454
+        },
+        {
+          "path": "docs/CELIA-TRUST-ACTIVATION-PHASE2-AR.md",
+          "score": 0.5454545454545454
+        },
+        {
+          "path": "docs/INVESTOR-ONE-PAGER-2027.md",
+          "score": 0.5454545454545454
+        },
+        {
+          "path": "docs/RABBANI-LAWS-CRITIQUE-AR.md",
+          "score": 0.5454545454545454
+        }
+      ]
+    }
+  ]
+}
