@@ -181,19 +181,148 @@ function boundPerPage(value: unknown, fallback = 20): number {
   return Math.max(1, Math.min(Math.floor(n), 50));
 }
 
-function encodeRefPath(ref: string): string {
-  return ref
-    .split('/')
-    .map((segment) => encodeURIComponent(segment))
-    .join('/');
-}
+const SAFE_PATH_SEGMENT_RE = /^[A-Za-z0-9._-]+$/;
 
-function encodeRepoPath(repo: string): string {
+function parseRepoParts(repo: string): { owner: string; name: string } {
   if (!isValidRepoFullName(repo)) {
     throw new GitHubApiError('invalid-repo-param', 400);
   }
   const [owner, name] = repo.split('/');
-  return `${encodeURIComponent(owner)}/${encodeURIComponent(name)}`;
+  if (!SAFE_PATH_SEGMENT_RE.test(owner) || !SAFE_PATH_SEGMENT_RE.test(name)) {
+    throw new GitHubApiError('invalid-repo-param', 400);
+  }
+  return { owner, name };
+}
+
+function encodeSafeRefSegments(ref: string): string {
+  const segments = ref.split('/');
+  if (segments.length === 0) throw new GitHubApiError('invalid-ref', 400);
+  return segments
+    .map((segment) => {
+      if (!segment || segment === '.' || segment === '..') {
+        throw new GitHubApiError('invalid-ref', 400);
+      }
+      return encodeURIComponent(segment);
+    })
+    .join('/');
+}
+
+type GitHubEndpoint =
+  | { kind: 'user_repos' }
+  | { kind: 'repo'; owner: string; name: string }
+  | { kind: 'branches'; owner: string; name: string }
+  | { kind: 'git_ref_head'; owner: string; name: string; ref: string }
+  | { kind: 'git_refs'; owner: string; name: string }
+  | { kind: 'commits'; owner: string; name: string }
+  | { kind: 'pulls'; owner: string; name: string }
+  | { kind: 'pull'; owner: string; name: string; number: number }
+  | { kind: 'pull_merge'; owner: string; name: string; number: number }
+  | { kind: 'issues'; owner: string; name: string }
+  | { kind: 'issue'; owner: string; name: string; number: number }
+  | { kind: 'issue_comments'; owner: string; name: string; number: number }
+  | { kind: 'workflows'; owner: string; name: string }
+  | { kind: 'workflow_runs'; owner: string; name: string; workflowId?: string }
+  | { kind: 'workflow_run'; owner: string; name: string; runId: number }
+  | { kind: 'workflow_dispatch'; owner: string; name: string; workflowId: string }
+  | { kind: 'workflow_rerun'; owner: string; name: string; runId: number; failedOnly: boolean }
+  | { kind: 'workflow_cancel'; owner: string; name: string; runId: number };
+
+const SAFE_GITHUB_PATH_RE =
+  /^\/(?:user\/repos|repos\/[A-Za-z0-9._-]{1,100}\/[A-Za-z0-9._-]{1,100}(?:\/(?:branches|commits|pulls(?:\/\d+(?:\/merge)?)?|issues(?:\/\d+(?:\/comments)?)?|git\/refs|git\/ref\/heads\/[A-Za-z0-9._%/-]{1,400}|actions\/(?:workflows(?:\/(?:\d+|[A-Za-z0-9._-]{1,120}\.ya?ml)(?:\/(?:runs|dispatches))?)?|runs(?:\/\d+(?:\/(?:rerun|rerun-failed-jobs|cancel))?)?)))?)$/;
+
+function buildGitHubApiUrl(
+  endpoint: GitHubEndpoint,
+  query?: Record<string, string | number | undefined>
+): URL {
+  const url = new URL(GITHUB_API_BASE);
+  if (endpoint.kind === 'user_repos') {
+    url.pathname = '/user/repos';
+  } else {
+    const owner = encodeURIComponent(endpoint.owner);
+    const name = encodeURIComponent(endpoint.name);
+    switch (endpoint.kind) {
+      case 'repo':
+        url.pathname = `/repos/${owner}/${name}`;
+        break;
+      case 'branches':
+        url.pathname = `/repos/${owner}/${name}/branches`;
+        break;
+      case 'git_ref_head':
+        url.pathname = `/repos/${owner}/${name}/git/ref/heads/${encodeSafeRefSegments(endpoint.ref)}`;
+        break;
+      case 'git_refs':
+        url.pathname = `/repos/${owner}/${name}/git/refs`;
+        break;
+      case 'commits':
+        url.pathname = `/repos/${owner}/${name}/commits`;
+        break;
+      case 'pulls':
+        url.pathname = `/repos/${owner}/${name}/pulls`;
+        break;
+      case 'pull':
+        url.pathname = `/repos/${owner}/${name}/pulls/${Math.trunc(endpoint.number)}`;
+        break;
+      case 'pull_merge':
+        url.pathname = `/repos/${owner}/${name}/pulls/${Math.trunc(endpoint.number)}/merge`;
+        break;
+      case 'issues':
+        url.pathname = `/repos/${owner}/${name}/issues`;
+        break;
+      case 'issue':
+        url.pathname = `/repos/${owner}/${name}/issues/${Math.trunc(endpoint.number)}`;
+        break;
+      case 'issue_comments':
+        url.pathname = `/repos/${owner}/${name}/issues/${Math.trunc(endpoint.number)}/comments`;
+        break;
+      case 'workflows':
+        url.pathname = `/repos/${owner}/${name}/actions/workflows`;
+        break;
+      case 'workflow_runs':
+        url.pathname = endpoint.workflowId
+          ? `/repos/${owner}/${name}/actions/workflows/${encodeURIComponent(endpoint.workflowId)}/runs`
+          : `/repos/${owner}/${name}/actions/runs`;
+        break;
+      case 'workflow_run':
+        url.pathname = `/repos/${owner}/${name}/actions/runs/${Math.trunc(endpoint.runId)}`;
+        break;
+      case 'workflow_dispatch':
+        url.pathname = `/repos/${owner}/${name}/actions/workflows/${encodeURIComponent(endpoint.workflowId)}/dispatches`;
+        break;
+      case 'workflow_rerun':
+        url.pathname = endpoint.failedOnly
+          ? `/repos/${owner}/${name}/actions/runs/${Math.trunc(endpoint.runId)}/rerun-failed-jobs`
+          : `/repos/${owner}/${name}/actions/runs/${Math.trunc(endpoint.runId)}/rerun`;
+        break;
+      case 'workflow_cancel':
+        url.pathname = `/repos/${owner}/${name}/actions/runs/${Math.trunc(endpoint.runId)}/cancel`;
+        break;
+    }
+  }
+
+  if (
+    url.origin !== GITHUB_API_BASE ||
+    url.protocol !== 'https:' ||
+    url.hostname !== 'api.github.com' ||
+    url.username ||
+    url.password ||
+    url.hash ||
+    url.pathname.includes('..') ||
+    url.pathname.includes('//') ||
+    /%(?:2e|2f|5c)/i.test(url.pathname) ||
+    !SAFE_GITHUB_PATH_RE.test(url.pathname)
+  ) {
+    throw new GitHubApiError('invalid-input', 400);
+  }
+
+  if (query) {
+    for (const [key, value] of Object.entries(query)) {
+      if (value !== undefined) {
+        url.searchParams.set(key, String(value));
+      }
+    }
+  }
+
+  return url;
 }
 
 function requireValidRef(ref: string): string {
@@ -215,7 +344,7 @@ function requireWorkflowId(workflowId: string | number): string {
   if (!isValidWorkflowId(workflowId)) {
     throw new GitHubApiError('invalid-workflow-id', 400);
   }
-  return encodeURIComponent(String(workflowId).trim());
+  return String(workflowId).trim();
 }
 
 function requireBoundedString(value: string, maxLen: number, allowEmpty = false): string {
@@ -274,17 +403,19 @@ function mapUpstreamStatus(status: number): GitHubApiError {
 }
 
 async function githubRequest<T>(params: {
-  path: string;
+  endpoint: GitHubEndpoint;
+  query?: Record<string, string | number | undefined>;
   accessToken: string;
   operation: 'read' | 'write';
   method?: 'GET' | 'POST' | 'PATCH' | 'PUT';
   body?: unknown;
   allowNoContent?: boolean;
 }): Promise<T> {
+  const url = buildGitHubApiUrl(params.endpoint, params.query);
   return observeConnectorOperation('github', params.operation, async () => {
     let res: Response;
     try {
-      res = await fetch(`${GITHUB_API_BASE}${params.path}`, {
+      res = await fetch(url.toString(), {
         method: params.method || 'GET',
         headers: {
           Authorization: `Bearer ${params.accessToken}`,
@@ -435,9 +566,9 @@ export async function listGitHubRepositories(
   const visibility = params?.visibility && ['all', 'public', 'private'].includes(params.visibility)
     ? params.visibility
     : 'all';
-  const qs = new URLSearchParams({ per_page: String(perPage), sort, visibility });
   const data = await githubRequest<unknown[]>({
-    path: `/user/repos?${qs.toString()}`,
+    endpoint: { kind: 'user_repos' },
+    query: { per_page: perPage, sort, visibility },
     accessToken,
     operation: 'read',
   });
@@ -450,9 +581,9 @@ export async function getGitHubRepository(
   accessToken: string,
   repo: string
 ): Promise<GitHubRepoSummary> {
-  const repoPath = encodeRepoPath(repo);
+  const { owner, name } = parseRepoParts(repo);
   const data = await githubRequest<Record<string, unknown>>({
-    path: `/repos/${repoPath}`,
+    endpoint: { kind: 'repo', owner, name },
     accessToken,
     operation: 'read',
   });
@@ -469,7 +600,7 @@ export async function createGitHubRepository(
     ? requireBoundedString(input.description, 350, true)
     : undefined;
   const data = await githubRequest<Record<string, unknown>>({
-    path: '/user/repos',
+    endpoint: { kind: 'user_repos' },
     accessToken,
     operation: 'write',
     method: 'POST',
@@ -494,7 +625,7 @@ export async function updateGitHubRepository(
     archived?: boolean;
   }
 ): Promise<GitHubRepoSummary> {
-  const repoPath = encodeRepoPath(repo);
+  const { owner, name } = parseRepoParts(repo);
   const body: Record<string, unknown> = {};
   if (input.description !== undefined) body.description = requireBoundedString(input.description, 350, true);
   if (typeof input.isPrivate === 'boolean') body.private = input.isPrivate;
@@ -503,7 +634,7 @@ export async function updateGitHubRepository(
   if (typeof input.archived === 'boolean') body.archived = input.archived;
   if (Object.keys(body).length === 0) throw new GitHubApiError('invalid-input', 400);
   const data = await githubRequest<Record<string, unknown>>({
-    path: `/repos/${repoPath}`,
+    endpoint: { kind: 'repo', owner, name },
     accessToken,
     operation: 'write',
     method: 'PATCH',
@@ -517,9 +648,10 @@ export async function listGitHubBranches(
   repo: string,
   perPage?: number
 ): Promise<GitHubBranchSummary[]> {
-  const repoPath = encodeRepoPath(repo);
+  const { owner, name } = parseRepoParts(repo);
   const data = await githubRequest<unknown[]>({
-    path: `/repos/${repoPath}/branches?per_page=${boundPerPage(perPage, 30)}`,
+    endpoint: { kind: 'branches', owner, name },
+    query: { per_page: boundPerPage(perPage, 30) },
     accessToken,
     operation: 'read',
   });
@@ -542,11 +674,11 @@ export async function createGitHubBranch(
   repo: string,
   input: { branch: string; fromBranch: string }
 ): Promise<{ ref: string; sha: string }> {
-  const repoPath = encodeRepoPath(repo);
+  const { owner, name } = parseRepoParts(repo);
   const branch = requireValidRef(input.branch);
   const fromBranch = requireValidRef(input.fromBranch);
   const baseRef = await githubRequest<{ object?: { sha?: string } }>({
-    path: `/repos/${repoPath}/git/ref/heads/${encodeRefPath(fromBranch)}`,
+    endpoint: { kind: 'git_ref_head', owner, name, ref: fromBranch },
     accessToken,
     operation: 'read',
   });
@@ -555,7 +687,7 @@ export async function createGitHubBranch(
     throw new GitHubApiError('github-api-404', 404);
   }
   const created = await githubRequest<{ ref?: string; object?: { sha?: string } }>({
-    path: `/repos/${repoPath}/git/refs`,
+    endpoint: { kind: 'git_refs', owner, name },
     accessToken,
     operation: 'write',
     method: 'POST',
@@ -572,11 +704,13 @@ export async function listGitHubCommits(
   repo: string,
   params?: { branch?: string; perPage?: number }
 ): Promise<GitHubCommitSummary[]> {
-  const repoPath = encodeRepoPath(repo);
-  const qs = new URLSearchParams({ per_page: String(boundPerPage(params?.perPage, 20)) });
-  if (params?.branch) qs.set('sha', requireValidRef(params.branch));
+  const { owner, name } = parseRepoParts(repo);
   const data = await githubRequest<unknown[]>({
-    path: `/repos/${repoPath}/commits?${qs.toString()}`,
+    endpoint: { kind: 'commits', owner, name },
+    query: {
+      per_page: boundPerPage(params?.perPage, 20),
+      sha: params?.branch ? requireValidRef(params.branch) : undefined,
+    },
     accessToken,
     operation: 'read',
   });
@@ -604,13 +738,13 @@ export async function listGitHubPullRequests(
   repo: string,
   params?: { state?: 'open' | 'closed' | 'all'; perPage?: number }
 ): Promise<GitHubPullRequestSummary[]> {
-  const repoPath = encodeRepoPath(repo);
+  const { owner, name } = parseRepoParts(repo);
   const state = params?.state && ['open', 'closed', 'all'].includes(params.state)
     ? params.state
     : 'open';
-  const qs = new URLSearchParams({ state, per_page: String(boundPerPage(params?.perPage, 20)) });
   const data = await githubRequest<unknown[]>({
-    path: `/repos/${repoPath}/pulls?${qs.toString()}`,
+    endpoint: { kind: 'pulls', owner, name },
+    query: { state, per_page: boundPerPage(params?.perPage, 20) },
     accessToken,
     operation: 'read',
   });
@@ -624,10 +758,10 @@ export async function getGitHubPullRequest(
   repo: string,
   pullNumber: number
 ): Promise<GitHubPullRequestSummary> {
-  const repoPath = encodeRepoPath(repo);
+  const { owner, name } = parseRepoParts(repo);
   const num = requirePositiveInt(pullNumber);
   const data = await githubRequest<Record<string, unknown>>({
-    path: `/repos/${repoPath}/pulls/${num}`,
+    endpoint: { kind: 'pull', owner, name, number: num },
     accessToken,
     operation: 'read',
   });
@@ -639,13 +773,13 @@ export async function createGitHubPullRequest(
   repo: string,
   input: { title: string; head: string; base: string; body?: string; draft?: boolean }
 ): Promise<GitHubPullRequestSummary> {
-  const repoPath = encodeRepoPath(repo);
+  const { owner, name } = parseRepoParts(repo);
   const title = requireBoundedString(input.title, 256);
   const head = requireValidRef(input.head);
   const base = requireValidRef(input.base);
   const body = input.body !== undefined ? requireBoundedString(input.body, 16_000, true) : '';
   const data = await githubRequest<Record<string, unknown>>({
-    path: `/repos/${repoPath}/pulls`,
+    endpoint: { kind: 'pulls', owner, name },
     accessToken,
     operation: 'write',
     method: 'POST',
@@ -660,7 +794,7 @@ export async function updateGitHubPullRequest(
   pullNumber: number,
   input: { title?: string; body?: string; state?: 'open' | 'closed'; base?: string }
 ): Promise<GitHubPullRequestSummary> {
-  const repoPath = encodeRepoPath(repo);
+  const { owner, name } = parseRepoParts(repo);
   const num = requirePositiveInt(pullNumber);
   const body: Record<string, unknown> = {};
   if (input.title !== undefined) body.title = requireBoundedString(input.title, 256);
@@ -674,7 +808,7 @@ export async function updateGitHubPullRequest(
   if (input.base !== undefined) body.base = requireValidRef(input.base);
   if (Object.keys(body).length === 0) throw new GitHubApiError('invalid-input', 400);
   const data = await githubRequest<Record<string, unknown>>({
-    path: `/repos/${repoPath}/pulls/${num}`,
+    endpoint: { kind: 'pull', owner, name, number: num },
     accessToken,
     operation: 'write',
     method: 'PATCH',
@@ -689,7 +823,7 @@ export async function mergeGitHubPullRequest(
   pullNumber: number,
   input?: { commitTitle?: string; commitMessage?: string; mergeMethod?: 'merge' | 'squash' | 'rebase' }
 ): Promise<GitHubMergeResult> {
-  const repoPath = encodeRepoPath(repo);
+  const { owner, name } = parseRepoParts(repo);
   const num = requirePositiveInt(pullNumber);
   const mergeMethod = input?.mergeMethod ?? 'squash';
   if (!['merge', 'squash', 'rebase'].includes(mergeMethod)) {
@@ -703,7 +837,7 @@ export async function mergeGitHubPullRequest(
     body.commit_message = requireBoundedString(input.commitMessage, 4000, true);
   }
   const data = await githubRequest<{ merged?: boolean; sha?: string; message?: string }>({
-    path: `/repos/${repoPath}/pulls/${num}/merge`,
+    endpoint: { kind: 'pull_merge', owner, name, number: num },
     accessToken,
     operation: 'write',
     method: 'PUT',
@@ -723,15 +857,18 @@ export async function listGitHubIssues(
   repo: string,
   params?: { state?: 'open' | 'closed' | 'all'; labels?: string[]; perPage?: number }
 ): Promise<GitHubIssueSummary[]> {
-  const repoPath = encodeRepoPath(repo);
+  const { owner, name } = parseRepoParts(repo);
   const state = params?.state && ['open', 'closed', 'all'].includes(params.state)
     ? params.state
     : 'open';
-  const qs = new URLSearchParams({ state, per_page: String(boundPerPage(params?.perPage, 20)) });
   const labels = sanitizeLabels(params?.labels);
-  if (labels && labels.length > 0) qs.set('labels', labels.join(','));
   const data = await githubRequest<unknown[]>({
-    path: `/repos/${repoPath}/issues?${qs.toString()}`,
+    endpoint: { kind: 'issues', owner, name },
+    query: {
+      state,
+      per_page: boundPerPage(params?.perPage, 20),
+      labels: labels && labels.length > 0 ? labels.join(',') : undefined,
+    },
     accessToken,
     operation: 'read',
   });
@@ -751,10 +888,10 @@ export async function getGitHubIssue(
   repo: string,
   issueNumber: number
 ): Promise<GitHubIssueSummary> {
-  const repoPath = encodeRepoPath(repo);
+  const { owner, name } = parseRepoParts(repo);
   const num = requirePositiveInt(issueNumber);
   const data = await githubRequest<Record<string, unknown>>({
-    path: `/repos/${repoPath}/issues/${num}`,
+    endpoint: { kind: 'issue', owner, name, number: num },
     accessToken,
     operation: 'read',
   });
@@ -766,13 +903,13 @@ export async function createGitHubIssue(
   repo: string,
   input: { title: string; body?: string; labels?: string[]; assignees?: string[] }
 ): Promise<GitHubIssueSummary> {
-  const repoPath = encodeRepoPath(repo);
+  const { owner, name } = parseRepoParts(repo);
   const title = requireBoundedString(input.title, 256);
   const body = input.body !== undefined ? requireBoundedString(input.body, 16_000, true) : '';
   const labels = sanitizeLabels(input.labels);
   const assignees = sanitizeAssignees(input.assignees);
   const data = await githubRequest<Record<string, unknown>>({
-    path: `/repos/${repoPath}/issues`,
+    endpoint: { kind: 'issues', owner, name },
     accessToken,
     operation: 'write',
     method: 'POST',
@@ -798,7 +935,7 @@ export async function updateGitHubIssue(
     labels?: string[];
   }
 ): Promise<GitHubIssueSummary> {
-  const repoPath = encodeRepoPath(repo);
+  const { owner, name } = parseRepoParts(repo);
   const num = requirePositiveInt(issueNumber);
   const body: Record<string, unknown> = {};
   if (input.title !== undefined) body.title = requireBoundedString(input.title, 256);
@@ -819,7 +956,7 @@ export async function updateGitHubIssue(
   if (labels !== undefined) body.labels = labels;
   if (Object.keys(body).length === 0) throw new GitHubApiError('invalid-input', 400);
   const data = await githubRequest<Record<string, unknown>>({
-    path: `/repos/${repoPath}/issues/${num}`,
+    endpoint: { kind: 'issue', owner, name, number: num },
     accessToken,
     operation: 'write',
     method: 'PATCH',
@@ -834,11 +971,11 @@ export async function commentGitHubIssue(
   issueNumber: number,
   commentBody: string
 ): Promise<GitHubCommentSummary> {
-  const repoPath = encodeRepoPath(repo);
+  const { owner, name } = parseRepoParts(repo);
   const num = requirePositiveInt(issueNumber);
   const body = requireBoundedString(commentBody, 16_000);
   const data = await githubRequest<Record<string, unknown>>({
-    path: `/repos/${repoPath}/issues/${num}/comments`,
+    endpoint: { kind: 'issue_comments', owner, name, number: num },
     accessToken,
     operation: 'write',
     method: 'POST',
@@ -861,9 +998,10 @@ export async function listGitHubWorkflows(
   repo: string,
   perPage?: number
 ): Promise<GitHubWorkflowSummary[]> {
-  const repoPath = encodeRepoPath(repo);
+  const { owner, name } = parseRepoParts(repo);
   const data = await githubRequest<{ workflows?: unknown[] }>({
-    path: `/repos/${repoPath}/actions/workflows?per_page=${boundPerPage(perPage, 30)}`,
+    endpoint: { kind: 'workflows', owner, name },
+    query: { per_page: boundPerPage(perPage, 30) },
     accessToken,
     operation: 'read',
   });
@@ -884,9 +1022,11 @@ export async function listGitHubWorkflowRuns(
   repo: string,
   params?: { workflowId?: string | number; branch?: string; status?: string; perPage?: number }
 ): Promise<GitHubWorkflowRunSummary[]> {
-  const repoPath = encodeRepoPath(repo);
-  const qs = new URLSearchParams({ per_page: String(boundPerPage(params?.perPage, 20)) });
-  if (params?.branch) qs.set('branch', requireValidRef(params.branch));
+  const { owner, name } = parseRepoParts(repo);
+  const query: Record<string, string | number | undefined> = {
+    per_page: boundPerPage(params?.perPage, 20),
+  };
+  if (params?.branch) query.branch = requireValidRef(params.branch);
   if (params?.status) {
     const allowedStatuses = new Set([
       'completed',
@@ -905,13 +1045,12 @@ export async function listGitHubWorkflowRuns(
       'pending',
     ]);
     if (!allowedStatuses.has(params.status)) throw new GitHubApiError('invalid-input', 400);
-    qs.set('status', params.status);
+    query.status = params.status;
   }
-  const basePath = params?.workflowId
-    ? `/repos/${repoPath}/actions/workflows/${requireWorkflowId(params.workflowId)}/runs`
-    : `/repos/${repoPath}/actions/runs`;
+  const workflowId = params?.workflowId ? requireWorkflowId(params.workflowId) : undefined;
   const data = await githubRequest<{ workflow_runs?: unknown[] }>({
-    path: `${basePath}?${qs.toString()}`,
+    endpoint: { kind: 'workflow_runs', owner, name, workflowId },
+    query,
     accessToken,
     operation: 'read',
   });
@@ -926,10 +1065,10 @@ export async function getGitHubWorkflowRun(
   repo: string,
   runId: number
 ): Promise<GitHubWorkflowRunSummary> {
-  const repoPath = encodeRepoPath(repo);
+  const { owner, name } = parseRepoParts(repo);
   const id = requirePositiveInt(runId);
   const data = await githubRequest<Record<string, unknown>>({
-    path: `/repos/${repoPath}/actions/runs/${id}`,
+    endpoint: { kind: 'workflow_run', owner, name, runId: id },
     accessToken,
     operation: 'read',
   });
@@ -942,12 +1081,12 @@ export async function dispatchGitHubWorkflow(
   workflowId: string | number,
   input: { ref: string; inputs?: Record<string, string> }
 ): Promise<{ dispatched: true; workflowId: string; ref: string }> {
-  const repoPath = encodeRepoPath(repo);
+  const { owner, name } = parseRepoParts(repo);
   const wf = requireWorkflowId(workflowId);
   const ref = requireValidRef(input.ref);
   const inputs = sanitizeWorkflowInputs(input.inputs);
   await githubRequest<void>({
-    path: `/repos/${repoPath}/actions/workflows/${wf}/dispatches`,
+    endpoint: { kind: 'workflow_dispatch', owner, name, workflowId: wf },
     accessToken,
     operation: 'write',
     method: 'POST',
@@ -963,11 +1102,10 @@ export async function rerunGitHubWorkflow(
   runId: number,
   failedOnly = false
 ): Promise<{ requested: true; runId: number; failedOnly: boolean }> {
-  const repoPath = encodeRepoPath(repo);
+  const { owner, name } = parseRepoParts(repo);
   const id = requirePositiveInt(runId);
-  const suffix = failedOnly ? 'rerun-failed-jobs' : 'rerun';
   await githubRequest<void>({
-    path: `/repos/${repoPath}/actions/runs/${id}/${suffix}`,
+    endpoint: { kind: 'workflow_rerun', owner, name, runId: id, failedOnly: Boolean(failedOnly) },
     accessToken,
     operation: 'write',
     method: 'POST',
@@ -981,10 +1119,10 @@ export async function cancelGitHubWorkflowRun(
   repo: string,
   runId: number
 ): Promise<{ cancelRequested: true; runId: number }> {
-  const repoPath = encodeRepoPath(repo);
+  const { owner, name } = parseRepoParts(repo);
   const id = requirePositiveInt(runId);
   await githubRequest<void>({
-    path: `/repos/${repoPath}/actions/runs/${id}/cancel`,
+    endpoint: { kind: 'workflow_cancel', owner, name, runId: id },
     accessToken,
     operation: 'write',
     method: 'POST',

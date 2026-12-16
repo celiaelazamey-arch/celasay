@@ -149,7 +149,7 @@ test.describe('Isolated /preview-tab XSS & network containment (P0 regression)',
 });
 
 /**
- * سطح الموصلات: 23 مسارًا تحت /api/connectors، ومنها واجهة Workspace الموحّدة.
+ * سطح الموصلات: 24 مسارًا تحت /api/connectors، ومنها واجهة Workspace الموحّدة وعمليات GitHub.
  *
  * القائمة تُشتق من الشجرة نفسها لا من نسخة مكتوبة بيد، فأي مسار جديد يظهر هنا
  * تلقائيًا ويُفحص. الغرض إثبات أن «العقد الموحّد» ليس وعدًا في التوثيق: كل مسار
@@ -176,7 +176,8 @@ test.describe('Connector OAuth surface fails closed', () => {
     .sort((a, b) => a.path.localeCompare(b.path));
 
   test('discovers the full connector surface (guards against a silently dropped route)', () => {
-    expect(routes.length).toBe(23);
+    expect(routes.length).toBe(24);
+    expect(routes.map((r) => r.path)).toContain('/api/connectors/github/operations');
     expect(routes.map((r) => r.path)).toContain('/api/connectors/google-drive/status');
     expect(routes.map((r) => r.path)).toContain('/api/connectors/google-workspace');
   });
