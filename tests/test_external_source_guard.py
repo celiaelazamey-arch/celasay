@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 import externalSourceGuard as guard  # noqa: E402
 
-TODAY = date(2026, 12, 14)
+TODAY = date(2026, 12, 16)
 
 
 def source(**over):
@@ -65,7 +65,10 @@ class ExternalSourceGuardTests(unittest.TestCase):
     def test_real_register_is_valid(self):
         reg = guard.load_register(guard.DEFAULT_REGISTER)
         guard.validate_register(reg, today=TODAY)
-        self.assertEqual(len(reg["sources"]), 2)
+        # مصدران سابقان + 8 من الطلب الحالي + public-apis من الطلب السابق.
+        self.assertEqual(len(reg["sources"]), 11)
+        source_ids = {s["id"] for s in reg["sources"]}
+        self.assertEqual(set(reg["watch"]), source_ids)
 
     def test_real_repo_passes_the_check_gate(self):
         out = io.StringIO()
@@ -154,6 +157,104 @@ class ExternalSourceGuardTests(unittest.TestCase):
         with contextlib.redirect_stdout(b):
             guard.check(guard.DEFAULT_REGISTER, today=TODAY)
         self.assertEqual(a.getvalue(), b.getvalue())
+
+
+class RestrictedLicenceTests(unittest.TestCase):
+    """الدفعة (ح) 2026-12-16: ELv2 و«بلا ترخيص» لا يدخلان منتجًا مُستضافًا."""
+
+    def test_elv2_source_with_copied_code_is_rejected(self):
+        reg = register([source(license="ELv2 (Elastic License 2.0)", codeCopied=True)])
+        with self.assertRaises(guard.RegisterError):
+            guard.validate_register(reg, today=TODAY)
+
+    def test_unlicensed_source_with_copied_assets_is_rejected(self):
+        reg = register([source(license="NO_LICENSE (no LICENSE file)", assetsCopied=True)])
+        with self.assertRaises(guard.RegisterError):
+            guard.validate_register(reg, today=TODAY)
+
+    def test_restricted_sources_are_allowed_when_nothing_is_copied(self):
+        reg = register([
+            source(license="ELv2 (Elastic License 2.0)"),
+            source(id="example/nolicense", license="NO_LICENSE", url="https://github.com/example/nolicense"),
+        ], watch=["example/source", "example/nolicense"])
+        guard.validate_register(reg, today=TODAY)
+
+    def test_elastic_marker_inside_src_is_contamination(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / "src").mkdir()
+            (root / "src" / "infected.ts").write_text("// Elastic License 2.0\n", encoding="utf-8")
+            with patch.object(guard, "ROOT", root):
+                findings = guard.contamination_findings()
+            self.assertTrue(any("restricted license marker" in f for f in findings))
+
+    def test_case_insensitive_elastic_marker_inside_public_is_contamination(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / "public").mkdir()
+            (root / "public" / "infected.svg").write_text("<!-- elastic license 2.0 -->\n", encoding="utf-8")
+            with patch.object(guard, "ROOT", root):
+                findings = guard.contamination_findings()
+            self.assertTrue(any("public/infected.svg" in f for f in findings))
+
+    def test_context_mode_dependency_is_denylisted(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / "package.json").write_text(
+                json.dumps({"dependencies": {"context-mode": "^1.0.0"}}), encoding="utf-8")
+            with patch.object(guard, "ROOT", root):
+                findings = guard.contamination_findings()
+            self.assertTrue(any("denylisted dependency" in f for f in findings))
+
+    def test_real_register_keeps_every_source_uncopied(self):
+        reg = guard.load_register(guard.DEFAULT_REGISTER)
+        self.assertTrue(all(not s["codeCopied"] and not s["assetsCopied"] for s in reg["sources"]))
+        ids = {s["id"] for s in reg["sources"]}
+        self.assertIn("mksglu/context-mode", ids)
+        self.assertIn("datawhalechina/easy-vibe", ids)
+        self.assertIn("public-apis/public-apis", ids)
+
+    def test_check_report_names_restricted_sources_and_zero_copied_code(self):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(guard.check(guard.DEFAULT_REGISTER, today=TODAY), 0)
+        report = json.loads(out.getvalue())
+        self.assertIn("mksglu/context-mode", report["restrictedSources"])
+        self.assertIn("datawhalechina/easy-vibe", report["restrictedSources"])
+        self.assertEqual(report["codeCopiedSources"], [])
+        self.assertEqual(report["assetCopiedSources"], [])
+
+    def test_third_party_notices_declare_zero_copied_code(self):
+        doc = (ROOT / "THIRD_PARTY_NOTICES.md").read_text(encoding="utf-8")
+        self.assertIn("لا يُوزَّع مع هذا المستودع أي سطر كود", doc)
+        self.assertIn("ELv2", doc)
+        self.assertIn("Apache-2.0", doc)
+        self.assertIn("بلا ترخيص", doc)
+        self.assertIn("ليس استشارة قانونية", doc)
+
+    def test_audit_evidence_covers_every_registered_source_and_snapshot(self):
+        reg = guard.load_register(guard.DEFAULT_REGISTER)
+        audit = json.loads((ROOT / "docs" / "evidence" / "thirdPartyLicenseAudit.json").read_text(encoding="utf-8"))
+        by_slug = {s["slug"]: s for s in audit["sources"]}
+        for source_record in reg["sources"]:
+            slug = source_record["id"]
+            self.assertIn(slug, by_slug, f"{slug} missing from the licence audit")
+            register_sha = source_record["snapshot"].split(" / ", 1)[0]
+            self.assertEqual(by_slug[slug]["snapshot"], register_sha, f"snapshot drift for {slug}")
+        self.assertEqual(audit["registeredSourceCount"], len(reg["sources"]))
+        self.assertFalse(audit["codeCopiedFromAnySource"])
+        self.assertFalse(audit["assetsCopiedFromAnySource"])
+        counts = {}
+        for source_audit in audit["sources"]:
+            counts[source_audit["verdict"]] = counts.get(source_audit["verdict"], 0) + 1
+        self.assertEqual(audit["verdictCounts"], counts)
+        by_slug = {s["slug"]: s for s in audit["sources"]}
+        self.assertEqual(by_slug["Misakago/langcore-live2d-studio"]["repoSpdx"], "AGPL-3.0")
+        self.assertEqual(by_slug["Misakago/langcore-live2d-studio"]["packageLicenseAtSnapshot"], "AGPL-3.0-only")
+        self.assertEqual(by_slug["mksglu/context-mode"]["repoSpdx"], "NOASSERTION")
+        self.assertEqual(by_slug["mksglu/context-mode"]["packageLicenseAtSnapshot"], "Elastic-2.0")
+        verdicts = {s["verdict"] for s in audit["sources"]}
+        self.assertIn("excluded-from-product", verdicts)
 
 
 if __name__ == "__main__":
