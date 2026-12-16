@@ -6,10 +6,10 @@
     "repo": "celiaelazamey-arch/celasay",
     "productionUrl": "https://celasay.pro",
     "healthPath": "/api/health",
-    "repoFiles": 805,
-    "driveFiles": 103,
+    "repoFiles": 818,
+    "driveFiles": 105,
     "drivePresent": 79,
-    "drivePending": 24,
+    "drivePending": 26,
     "driveManifestAt": "2026-12-12"
   },
   "rule": {
@@ -18,8 +18,8 @@
     "vercelScope": "الالتزام المنشور يُستنسخ في commitSha داخل /api/health"
   },
   "counts": {
-    "github": 805,
-    "drive": 103,
+    "github": 818,
+    "drive": 105,
     "vercel": 1
   },
   "entries": [
@@ -207,6 +207,12 @@
     },
     {
       "path": "SECURITY.md",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "THIRD_PARTY_NOTICES.md",
       "surfaces": [
         "github"
       ]
@@ -508,6 +514,16 @@
       "driveState": "present"
     },
     {
+      "path": "docs/EXECUTION-PLAN-FROM-HERE-AR.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "085 · EXECUTION-PLAN-FROM-HERE-AR.md",
+      "driveFolder": "celasay",
+      "driveState": "pending"
+    },
+    {
       "path": "docs/EXECUTION-PLAN.md",
       "surfaces": [
         "github",
@@ -523,7 +539,7 @@
         "github",
         "drive"
       ],
-      "driveName": "085 · EXTERNAL-REVIEW-PLAN-AR.md",
+      "driveName": "086 · EXTERNAL-REVIEW-PLAN-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -533,7 +549,7 @@
         "github",
         "drive"
       ],
-      "driveName": "086 · EXTERNAL-SOURCE-REGISTER-AR.md",
+      "driveName": "087 · EXTERNAL-SOURCE-REGISTER-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -553,7 +569,7 @@
         "github",
         "drive"
       ],
-      "driveName": "087 · GAWDAT-MAP-AR.md",
+      "driveName": "088 · GAWDAT-MAP-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -583,7 +599,7 @@
         "github",
         "drive"
       ],
-      "driveName": "088 · HIKMAH-AR.md",
+      "driveName": "089 · HIKMAH-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -593,7 +609,7 @@
         "github",
         "drive"
       ],
-      "driveName": "089 · HINDSIGHT-SHADOW-LEDGER-AR.md",
+      "driveName": "090 · HINDSIGHT-SHADOW-LEDGER-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -663,7 +679,7 @@
         "github",
         "drive"
       ],
-      "driveName": "090 · LEGEND-LAWS-PYTHON-MAGIC-AR.md",
+      "driveName": "091 · LEGEND-LAWS-PYTHON-MAGIC-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -673,7 +689,7 @@
         "github",
         "drive"
       ],
-      "driveName": "091 · LEGENDS-MIRROR-AR.md",
+      "driveName": "092 · LEGENDS-MIRROR-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -693,7 +709,7 @@
         "github",
         "drive"
       ],
-      "driveName": "092 · MERGE-PROTOCOL-AR.md",
+      "driveName": "093 · MERGE-PROTOCOL-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -703,7 +719,7 @@
         "github",
         "drive"
       ],
-      "driveName": "093 · MFA-OPERATIONS-AR.md",
+      "driveName": "094 · MFA-OPERATIONS-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -723,7 +739,7 @@
         "github",
         "drive"
       ],
-      "driveName": "094 · NEURAL-NETWORK-PYTHON-MAGIC-AR.md",
+      "driveName": "095 · NEURAL-NETWORK-PYTHON-MAGIC-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -873,7 +889,7 @@
         "github",
         "drive"
       ],
-      "driveName": "095 · QURAN-CHARTER-AR.md",
+      "driveName": "096 · QURAN-CHARTER-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -883,7 +899,7 @@
         "github",
         "drive"
       ],
-      "driveName": "096 · QURAN-SOURCES-AR.md",
+      "driveName": "097 · QURAN-SOURCES-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -893,7 +909,7 @@
         "github",
         "drive"
       ],
-      "driveName": "097 · QURAN-UNIT-EVALUATION-AR.md",
+      "driveName": "098 · QURAN-UNIT-EVALUATION-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -903,7 +919,7 @@
         "github",
         "drive"
       ],
-      "driveName": "098 · RABBANI-LAWS-CRITIQUE-AR.md",
+      "driveName": "099 · RABBANI-LAWS-CRITIQUE-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -933,7 +949,7 @@
         "github",
         "drive"
       ],
-      "driveName": "099 · RIGHT-TOOL-PYTHON-MAGIC-AR.md",
+      "driveName": "100 · RIGHT-TOOL-PYTHON-MAGIC-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -1008,6 +1024,16 @@
       "driveState": "present"
     },
     {
+      "path": "docs/STATUS-INDEX.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "101 · STATUS-INDEX.md",
+      "driveFolder": "celasay",
+      "driveState": "pending"
+    },
+    {
       "path": "docs/STATUS-REPORT-AR.md",
       "surfaces": [
         "github",
@@ -1023,7 +1049,7 @@
         "github",
         "drive"
       ],
-      "driveName": "100 · SUPABASE-UNIFY-KIT-AR.md",
+      "driveName": "102 · SUPABASE-UNIFY-KIT-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -1033,7 +1059,7 @@
         "github",
         "drive"
       ],
-      "driveName": "101 · TENANT-ROLLOUT-AR.md",
+      "driveName": "103 · TENANT-ROLLOUT-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -1073,7 +1099,7 @@
         "github",
         "drive"
       ],
-      "driveName": "102 · VERIFICATION-REPORT-2026-12-12-AR.md",
+      "driveName": "104 · VERIFICATION-REPORT-2026-12-12-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -1083,7 +1109,7 @@
         "github",
         "drive"
       ],
-      "driveName": "103 · VERIFICATION-REPORT-2026-12-12-B-AR.md",
+      "driveName": "105 · VERIFICATION-REPORT-2026-12-12-B-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -1264,13 +1290,31 @@
       ]
     },
     {
+      "path": "docs/evidence/pgvector-feasibility-2026-12-16-AR.md",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "docs/evidence/phase8-local-completion-report.json",
       "surfaces": [
         "github"
       ]
     },
     {
+      "path": "docs/evidence/plan-baseline-2026-12-16.json",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "docs/evidence/planVerifierShadowLedger.json",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "docs/evidence/retrieval-eval-2026-12-16.json",
       "surfaces": [
         "github"
       ]
@@ -1289,6 +1333,12 @@
     },
     {
       "path": "docs/evidence/system-completion-report.json",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "docs/evidence/thirdPartyLicenseAudit.json",
       "surfaces": [
         "github"
       ]
@@ -1429,6 +1479,12 @@
     },
     {
       "path": "evals/agentTasks.json",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "evals/retrievalTasks.json",
       "surfaces": [
         "github"
       ]
@@ -2592,6 +2648,12 @@
       ]
     },
     {
+      "path": "src/lib/retrievalAliases.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "src/lib/rightTool.ts",
       "surfaces": [
         "github"
@@ -3564,6 +3626,12 @@
       ]
     },
     {
+      "path": "tests/liveDocNumbers.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "tests/liveLeaderboard.test.ts",
       "surfaces": [
         "github"
@@ -3751,6 +3819,12 @@
     },
     {
       "path": "tests/plainJsScope.test.mjs",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/planBaseline.test.ts",
       "surfaces": [
         "github"
       ]
@@ -3967,6 +4041,12 @@
     },
     {
       "path": "tests/retention.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/retrievalEval.test.ts",
       "surfaces": [
         "github"
       ]
@@ -4957,6 +5037,12 @@
     },
     {
       "path": "tools/ownerSettingsCheck.mjs",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/planBaseline.mjs",
       "surfaces": [
         "github"
       ]

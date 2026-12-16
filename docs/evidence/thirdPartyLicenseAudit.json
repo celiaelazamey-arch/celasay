@@ -1,0 +1,125 @@
+{
+  "schema": 1,
+  "purpose": "لقطة تدقيق تراخيص للمشاريع مفتوحة المصدر الواردة في طلب المالك — قراءة فقط من GitHub REST API",
+  "auditedAt": "2026-12-16",
+  "method": "gh api repos/<slug> --jq .license.spdx_id + gh api repos/<slug>/commits/<default_branch> --jq .sha; for NOASSERTION or a broader repo-level SPDX, inspect LICENSE and package.json at the exact pinned commit (read-only)",
+  "scope": "SPDX + بصمة لقطة + حكم الاستخدام؛ لا يُثبت هذا الملف تراخيص التبعيات ولا صحة ادعاءات الأداء",
+  "selfLicense": "Proprietary — All Rights Reserved (LICENSE.md)",
+  "codeCopiedFromAnySource": false,
+  "assetsCopiedFromAnySource": false,
+  "reproduction": [
+    "gh api repos/<slug> --jq '.license.spdx_id // \"NO_LICENSE\"'",
+    "gh api repos/<slug>/commits/<default_branch> --jq .sha",
+    "python3 tools/externalSourceGuard.py --check",
+    "python3 -m unittest discover -s tests -p 'test_external_source_guard.py'"
+  ],
+  "sources": [
+    {
+      "slug": "HKUDS/CLI-Anything",
+      "spdx": "Apache-2.0",
+      "licenseName": "Apache License 2.0",
+      "snapshot": "34f519533bc175d2fe287ab8316b0dd99bb9cc43",
+      "verdict": "dev-time-pattern",
+      "reason": "Apache-2.0 لا MIT؛ لا shell حر ولا child_process (ADR-0001 NO-GO سارٍ)"
+    },
+    {
+      "slug": "Misakago/langcore-live2d-studio",
+      "spdx": "AGPL-3.0-only",
+      "licenseName": "GNU Affero General Public License v3.0 only",
+      "snapshot": "733ddba6ab78e9f9f8fd91e279cb068f9ec5c73f",
+      "verdict": "excluded-from-product",
+      "reason": "لقطة سابقة مسجلة؛ GitHub repo-level SPDX يعيد AGPL-3.0، لكن package.json عند SHA المثبّت يصرّح AGPL-3.0-only؛ لا كود/أصول منقولة، وتُحترم تراخيص الرسوم المنفصلة.",
+      "repoSpdx": "AGPL-3.0",
+      "packageLicenseAtSnapshot": "AGPL-3.0-only"
+    },
+    {
+      "slug": "VoltAgent/awesome-design-md",
+      "spdx": "MIT",
+      "licenseName": "MIT License",
+      "snapshot": "f263c872e7ca1d41581cfee762df0017ce9018cc",
+      "verdict": "design-tokens-only",
+      "reason": "MIT يغطي ملفات المستودع لا العلامات التجارية التي يحللها؛ لا أصول بصرية منقولة"
+    },
+    {
+      "slug": "backnotprop/plannotator",
+      "spdx": "Apache-2.0",
+      "licenseName": "Apache License 2.0",
+      "snapshot": "f27259b19c3c5062b1d24b90b1b3c631e34d4eed",
+      "verdict": "dev-time-pattern",
+      "reason": "Apache-2.0؛ نقل كود لاحقًا يلزم LICENSE + NOTICE + بيان التعديلات (§4)"
+    },
+    {
+      "slug": "datawhalechina/easy-vibe",
+      "spdx": "NO_LICENSE",
+      "licenseName": "no LICENSE file",
+      "snapshot": "3488e2538a78fff49ebcab46bbd2dae117976077",
+      "verdict": "excluded-from-product",
+      "reason": "غياب الترخيص يعني عدم منح إذن النقل افتراضيًا؛ superpowers الذي أشار إليه مسجَّل منفصلًا بـMIT"
+    },
+    {
+      "slug": "hindsightai/hindsight",
+      "spdx": "MIT",
+      "licenseName": "MIT License",
+      "snapshot": "46cdfe528a594c9635403a9346e24b2a05d8496a",
+      "verdict": "dev-time-pattern",
+      "reason": "لقطة سابقة مسجلة؛ استُلهمت مفاهيم دفتر الظل فقط، وصفر كود منقول."
+    },
+    {
+      "slug": "kajisho5/ffmpeg-skill",
+      "spdx": "MIT",
+      "licenseName": "MIT License",
+      "snapshot": "041d3f3a8ef97c76a248ea68db72eff2271f3cf9",
+      "verdict": "unresolved-identity",
+      "reason": "عدة مستودعات تحمل الاسم نفسه؛ هذا مرشح واحد مثبَّت للتدقيق فقط، ولم يُتبنَّ"
+    },
+    {
+      "slug": "mksglu/context-mode",
+      "spdx": "NOASSERTION",
+      "licenseName": "Elastic License 2.0 (ELv2)",
+      "snapshot": "b149b2aded091deddcdff8f1a926ebaa58d45beb",
+      "verdict": "excluded-from-product",
+      "reason": "نصّ LICENSE يمنع تقديم البرنامج لأطراف ثالثة كخدمة مستضافة أو مُدارة؛ celasay.vercel.app خدمة مستضافة",
+      "repoSpdx": "NOASSERTION",
+      "packageLicenseAtSnapshot": "Elastic-2.0"
+    },
+    {
+      "slug": "mvanhorn/last30days-skill",
+      "spdx": "MIT",
+      "licenseName": "MIT License",
+      "snapshot": "736e2ea715d52645f14542f448980166d49d5a05",
+      "verdict": "dev-time-reference",
+      "reason": "MIT؛ لا جدولة ولا بحث حيّ بلا موافقة مالك"
+    },
+    {
+      "slug": "obra/superpowers",
+      "spdx": "MIT",
+      "licenseName": "MIT License",
+      "snapshot": "522986dabe61efd8bee711a6ffe30df679cf6195",
+      "verdict": "dev-time-pattern",
+      "reason": "MIT؛ نمط «خطة ثم اختبارات ثم كود» مطبَّق أصلًا في AGENTS.md وCONTRIBUTING.md"
+    },
+    {
+      "slug": "public-apis/public-apis",
+      "spdx": "MIT",
+      "licenseName": "MIT License",
+      "snapshot": "b1ac4b9bf2c238d90c75fd59a1967a019d92ea65",
+      "verdict": "reference-only",
+      "reason": "مستودع سابق منسوخ --depth 1 خارج الشجرة؛ قُرئ README وLICENSE فقط، ولا بيانات أو كود منقول."
+    }
+  ],
+  "verdictCounts": {
+    "dev-time-pattern": 4,
+    "excluded-from-product": 3,
+    "design-tokens-only": 1,
+    "unresolved-identity": 1,
+    "dev-time-reference": 1,
+    "reference-only": 1
+  },
+  "limits": [
+    "ليس استشارة قانونية؛ القرار النهائي للمالك",
+    "فحص تراخيص المشاريع فقط، لا تراخيص تبعيات npm",
+    "ادعاء «تقليل 99% من التوكنات» ادعاء بائع لم يُقَس في هذا المستودع",
+    "البصمات لقطات عند 2026-12-16؛ أي نقل لاحق يحتاج إعادة تدقيق"
+  ],
+  "registeredSourceCount": 11
+}

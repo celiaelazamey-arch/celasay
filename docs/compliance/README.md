@@ -5,6 +5,8 @@
 - **ما ليست:** ليست تدقيقًا معتمدًا، ولا تقرير اختراق، ولا استشارة قانونية.
 
 > **القاعدة الحاكمة:** لا ادعاء هنا بلا ملف. وأي ادعاء لا يوجد له صف ليس ادعاءً مني.
+>
+> إشعارات الجهات الخارجية وبصمات مراجعة التراخيص: [`THIRD_PARTY_NOTICES.md`](../../THIRD_PARTY_NOTICES.md) · [`thirdPartyLicenseAudit.json`](../evidence/thirdPartyLicenseAudit.json).
 
 ---
 
@@ -13,10 +15,15 @@
 ```bash
 git clone https://github.com/celiaelazamey-arch/celasay && cd celasay
 npm ci
-npm test            # المتوقع: 1594/1594 اختباراً في 121 ملفاً (1463 اختباراً معلناً — العدّ الثابت)
+npm test            # المتوقع: صفر فشل — العدد يطبعه Vitest، لا رقم ثابت في الأمر
 npm run proof:retry # المتوقع: PASS — 2 passed, 0 failed
 git diff --exit-code docs/evidence/retry-proof.json && echo "الدليل حتمي"
 ```
+
+> آخر قياس: 2026-12-16 · النوع: **مُنفَّذ** · المصدر: `npm test` — اقرأ العدد
+> المطبوع، ولا تُثبّته هنا؛ آخر لقطة مُؤرَّخة في [`ONE-PAGER.md`](../ONE-PAGER.md).
+> العدد **المُعلَن** الثابت من نوع آخر يُقرأ من `node tools/readinessScore.mjs`،
+> ولا يُقارن بعدد التنفيذ. الحارس: [`tests/liveDocNumbers.test.ts`](../../tests/liveDocNumbers.test.ts).
 
 لا تحتاج `OPENAI_API_KEY` ولا `SUPABASE_SERVICE_ROLE_KEY` لذلك. الاختبارات تعمل على PGlite محلي وعلى `fetch` مُستبدل.
 
@@ -28,10 +35,10 @@ git diff --exit-code docs/evidence/retry-proof.json && echo "الدليل حتم
 | 2 | **إعادة المحاولة بعد ضياع الـ HTTP لا تكتب مرتين** (`claim`) | `tests/claimRetryThroughRoute.test.ts` · `docs/evidence/retry-proof.json` | `npm run proof:retry` | **النقل الشبكي محاكى**؛ لا TLS ولا وسيط |
 | 3 | المفتاح **مقيّد بالفاعل**، وبصمة مختلفة ⇒ خطأ صريح لا نتيجة قديمة | `supabase/migrations/20261207000000_claim_idempotency.sql` · `tests/claimIdempotency.test.ts` | `npx vitest run tests/claimIdempotency.test.ts` | PGlite؛ لا سياسة احتياج/انتهاء للمفاتيح |
 | 4 | عزل المستخدمين: **RLS مفعّل وصفر policies** على الجداول الحساسة | `tests/claimIdempotency.test.ts` (§ hardening) · `supabase/migrations/*` | `npx vitest run tests/claimIdempotency.test.ts` | يفحص المخطط المُنشأ محليًا؛ قد تختلف grants في نشر قائم |
-| 5 | **كل مسار API محمي** بـ `requireUser` عدا سطح المصادقة | `src/app/api/**/route.ts` | `node tools/readinessScore.mjs` | 33/33 مسارًا + 6 مستثناة صراحةً |
+| 5 | **كل مسار API محمي** بـ `requireUser` عدا سطح المصادقة | `src/app/api/**/route.ts` | `node tools/readinessScore.mjs` | 34/34 مسارًا + 7 مستثناة صراحةً (قياس 2026-12-16؛ الرقم مُولَّد لا منسوخ) |
 | 6 | **فشل مغلق**: لا مسار بديل صامت عند تعطّل الخدمة الخارجية | `src/app/api/supabase/route.ts` · `tests/supabaseIsolation.test.ts` | `npx vitest run tests/supabaseIsolation.test.ts` | HTTP وauth مُستبدلان؛ لا يثبت عدم commit |
-| 7 | **عقد موصّلات موحّد** عبر 5 موصّلات | `src/app/api/connectors/*/status/route.ts` | `find src/app/api/connectors -name route.ts` | 3 موصّلات «غير مهيأة» حتى تُضاف مفاتيحها |
-| 8 | **مفاتيح المزودين من بيئة الخادم** (تُقرأ من env، لا من العميل) | `src/lib/models.ts:141-144` · `AUDIT_2027` P0-3 | مراجعة الكود | `disable_signup=true` مُتحقَّق منه حيًا (2026-12-06) + تنظيف `uri_allow_list`؛ تحقق دوريًا عبر `npm run verify:owner-settings` |
+| 7 | **عقد موصّلات موحّد** عبر 5 موصّلات | `src/app/api/connectors/*/status/route.ts` | `find src/app/api/connectors -name route.ts` | حالة «غير مهيأ» تُعلن في `README.md` و`docs/ONE-PAGER.md` وقت القياس؛ لا عدد ثابت هنا لأن الإعداد بيد المالك |
+| 8 | **مفاتيح المزودين من بيئة الخادم** (تُقرأ من env، لا من العميل) | `src/lib/models.ts` — دالة `serverKeyForProvider` · `AUDIT_2027` P0-3 | مراجعة الكود | `disable_signup=true` مُتحقَّق منه حيًا (2026-12-06) + تنظيف `uri_allow_list`؛ تحقق دوريًا عبر `npm run verify:owner-settings` |
 | 9 | **عتبة الكاش الدلالي مقيسة** ومعروفة الثقب: فخّان متضادان يمرّان عند 0.92، وبوابة CI تمنع أي انحدار صامت | `tools/semanticLayerProbe.mjs` · `tests/fixtures/semanticLayerBaseline.json` · `docs/SEMANTIC-CACHE-THRESHOLD-AR.md` | `npm run gate:semantic` | 42 زوجاً مكتوبة يدوياً؛ لا رسائل مستخدمين حقيقية، ولا معدل خطأ إنتاجي |
 
 ## 3. ما لا تثبته هذه الحزمة — بصراحة

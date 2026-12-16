@@ -1,0 +1,1967 @@
+{
+  "formatVersion": 1,
+  "evaluation": "G2 lexical repository retrieval hit@12",
+  "dataset": {
+    "path": "evals/retrievalTasks.json",
+    "sha256": "f1c659d0af83e2555150034e00be3c02e4fe6bb161c69196fc400be6838dea64",
+    "authoredSyntheticQueries": true,
+    "userLogsUsed": false
+  },
+  "corpus": {
+    "source": "Git-tracked UTF-8 text files read from the local working tree",
+    "files": 772,
+    "sha256": "ce1510964887f4fb90b1da7f5cd9ef2e82a933a3737230450eaf19858bcbb0d6",
+    "ranker": "src/lib/repoRetrieval.ts::rankFiles",
+    "scannedCharactersPerFile": 8000,
+    "beyondPrefixSymbolLookup": "exact whole code identifiers from query/alias variants across the remaining file content",
+    "proseBeyondPrefixScanned": false,
+    "excludes": [
+      ".env* and credential/secret directories",
+      ".agent/, benchmark-results/, coverage/, docs/evidence/, evals/",
+      "the G2 planning/limits documents, package manifests, and this evaluator",
+      "binary and non-UTF-8 files"
+    ]
+  },
+  "criteria": {
+    "topK": 12,
+    "failure": "expectedPath is not present among the first 12 ranked files",
+    "missThreshold": 3,
+    "atOrAboveThreshold": "study pgvector with cost and latency measurements; do not activate it from this result alone",
+    "belowThreshold": "do not add a new service",
+    "notMeasured": "the 12,000-character per-file and 60,000-character aggregate context budgets, or LLM response quality"
+  },
+  "summary": {
+    "queries": 30,
+    "hits": 29,
+    "misses": 1,
+    "hitRate": 0.9667,
+    "missRate": 0.0333,
+    "decision": "no-new-service",
+    "byLanguageGroup": {
+      "ar-egyptian": {
+        "total": 6,
+        "hits": 6,
+        "misses": 0
+      },
+      "ar-fusha": {
+        "total": 12,
+        "hits": 11,
+        "misses": 1
+      },
+      "en": {
+        "total": 6,
+        "hits": 6,
+        "misses": 0
+      },
+      "mixed": {
+        "total": 6,
+        "hits": 6,
+        "misses": 0
+      }
+    },
+    "byChallenge": {
+      "code-symbol-and-language-mix": {
+        "total": 1,
+        "hits": 1,
+        "misses": 0
+      },
+      "egyptian-and-code-path": {
+        "total": 1,
+        "hits": 1,
+        "misses": 0
+      },
+      "egyptian-and-technical-terms": {
+        "total": 1,
+        "hits": 1,
+        "misses": 0
+      },
+      "egyptian-multi-concept-paraphrase": {
+        "total": 1,
+        "hits": 1,
+        "misses": 0
+      },
+      "egyptian-paraphrase": {
+        "total": 2,
+        "hits": 2,
+        "misses": 0
+      },
+      "egyptian-paraphrase-and-identifier": {
+        "total": 1,
+        "hits": 1,
+        "misses": 0
+      },
+      "identifier-and-approval-semantics": {
+        "total": 1,
+        "hits": 1,
+        "misses": 0
+      },
+      "identifier-and-authentication": {
+        "total": 2,
+        "hits": 2,
+        "misses": 0
+      },
+      "identifier-and-context": {
+        "total": 1,
+        "hits": 1,
+        "misses": 0
+      },
+      "identifier-and-language-mix": {
+        "total": 1,
+        "hits": 1,
+        "misses": 0
+      },
+      "identifier-and-ranking": {
+        "total": 1,
+        "hits": 1,
+        "misses": 0
+      },
+      "identifier-and-security": {
+        "total": 1,
+        "hits": 1,
+        "misses": 0
+      },
+      "multi-concept-and-fallback": {
+        "total": 1,
+        "hits": 1,
+        "misses": 0
+      },
+      "multi-concept-and-language-mix": {
+        "total": 1,
+        "hits": 1,
+        "misses": 0
+      },
+      "multi-concept-and-token-refresh": {
+        "total": 1,
+        "hits": 1,
+        "misses": 0
+      },
+      "multi-concept-paraphrase": {
+        "total": 3,
+        "hits": 2,
+        "misses": 1
+      },
+      "normalization-and-digits": {
+        "total": 1,
+        "hits": 1,
+        "misses": 0
+      },
+      "scan-boundary-and-identifiers": {
+        "total": 1,
+        "hits": 1,
+        "misses": 0
+      },
+      "semantic-paraphrase": {
+        "total": 6,
+        "hits": 6,
+        "misses": 0
+      },
+      "technical-term-and-paraphrase": {
+        "total": 2,
+        "hits": 2,
+        "misses": 0
+      }
+    }
+  },
+  "results": [
+    {
+      "id": "ar-fusha-01",
+      "languageGroup": "ar-fusha",
+      "challenge": "identifier-and-context",
+      "query": "كيف يرتب rankFiles ملفات مساحة العمل ويراعي سقف الأحرف عند بناء السياق؟",
+      "expectedPath": "src/lib/repoRetrieval.ts",
+      "expectedScore": 2,
+      "expectedRank": 4,
+      "foundInTop12": true,
+      "top12": [
+        {
+          "path": "src/lib/localLearningLoop.ts",
+          "score": 3
+        },
+        {
+          "path": "src/lib/localSmallGenerative.ts",
+          "score": 3
+        },
+        {
+          "path": "docs/EXTERNAL-REVIEW-PLAN-AR.md",
+          "score": 2
+        },
+        {
+          "path": "src/lib/repoRetrieval.ts",
+          "score": 2
+        },
+        {
+          "path": "src/lib/retrievalAliases.ts",
+          "score": 2
+        },
+        {
+          "path": "tests/layersL2.test.ts",
+          "score": 2
+        },
+        {
+          "path": "tests/repoRetrieval.test.ts",
+          "score": 2
+        },
+        {
+          "path": "docs/QURAN-CHARTER-AR.md",
+          "score": 0.5833
+        },
+        {
+          "path": "tests/responseCache.test.ts",
+          "score": 0.5833
+        },
+        {
+          "path": "docs/AI-COMPREHENSION-LAYERS-AR.md",
+          "score": 0.5
+        },
+        {
+          "path": "docs/AI-SECRETS-2026-PLAN-AR.md",
+          "score": 0.5
+        },
+        {
+          "path": "docs/CELIA-MANUS-2027-RELEASE-READINESS-AR.md",
+          "score": 0.5
+        }
+      ]
+    },
+    {
+      "id": "ar-fusha-02",
+      "languageGroup": "ar-fusha",
+      "challenge": "semantic-paraphrase",
+      "query": "أين تُوحَّد الهمزات والألف المقصورة وتُزال الحركات قبل مقارنة النصوص في البحث؟",
+      "expectedPath": "src/lib/cells/arabicNormalizer.ts",
+      "expectedScore": 6,
+      "expectedRank": 2,
+      "foundInTop12": true,
+      "top12": [
+        {
+          "path": "docs/NEXUS-MAP-AR.md",
+          "score": 6
+        },
+        {
+          "path": "src/lib/cells/arabicNormalizer.ts",
+          "score": 6
+        },
+        {
+          "path": "tests/arabicNormalizer.test.ts",
+          "score": 6
+        },
+        {
+          "path": "tools/nexus_map.py",
+          "score": 6
+        },
+        {
+          "path": "docs/GAWDAT-MAP-AR.md",
+          "score": 4.0833
+        },
+        {
+          "path": "docs/assets/nation-map.svg",
+          "score": 4
+        },
+        {
+          "path": "src/data/nexusMap.json",
+          "score": 3
+        },
+        {
+          "path": "src/lib/localLearningLoop.ts",
+          "score": 3
+        },
+        {
+          "path": "src/lib/localSmallGenerative.ts",
+          "score": 3
+        },
+        {
+          "path": "tools/nexus_check.py",
+          "score": 3
+        },
+        {
+          "path": ".github/workflows/sentinel.yml",
+          "score": 2
+        },
+        {
+          "path": "CONTRIBUTING.md",
+          "score": 2
+        }
+      ]
+    },
+    {
+      "id": "ar-fusha-03",
+      "languageGroup": "ar-fusha",
+      "challenge": "semantic-paraphrase",
+      "query": "كيف يتعامل المحلل الصرفي مع السوابق واللواحق لتحسين العثور على صيغ الكلمات؟",
+      "expectedPath": "src/lib/cells/stem.ts",
+      "expectedScore": 6,
+      "expectedRank": 1,
+      "foundInTop12": true,
+      "top12": [
+        {
+          "path": "src/lib/cells/stem.ts",
+          "score": 6
+        },
+        {
+          "path": "docs/AI-COMPREHENSION-LAYERS-AR.md",
+          "score": 2
+        },
+        {
+          "path": "docs/PHASE-7-LOCAL-LEARNING-LOOP-AR.md",
+          "score": 2
+        },
+        {
+          "path": "docs/security-01-reproducible-report.md",
+          "score": 2
+        },
+        {
+          "path": "src/app/api/leaderboard/route.ts",
+          "score": 2
+        },
+        {
+          "path": "src/lib/agentEngine.ts",
+          "score": 2
+        },
+        {
+          "path": "src/lib/cells/index.ts",
+          "score": 2
+        },
+        {
+          "path": "src/lib/cells/search.ts",
+          "score": 2
+        },
+        {
+          "path": "src/lib/connectorMetrics.ts",
+          "score": 2
+        },
+        {
+          "path": "src/lib/diffEngine.ts",
+          "score": 2
+        },
+        {
+          "path": "src/lib/driveProjectSync.ts",
+          "score": 2
+        },
+        {
+          "path": "src/lib/localSmallGenerative.ts",
+          "score": 2
+        }
+      ]
+    },
+    {
+      "id": "ar-fusha-04",
+      "languageGroup": "ar-fusha",
+      "challenge": "multi-concept-paraphrase",
+      "query": "ما الفرق بين المطابقة النصية الدقيقة ومطابقة الجذور الجزئية في البحث؟",
+      "expectedPath": "src/lib/cells/search.ts",
+      "expectedScore": 2,
+      "expectedRank": 31,
+      "foundInTop12": false,
+      "top12": [
+        {
+          "path": "src/lib/localLearningLoop.ts",
+          "score": 3
+        },
+        {
+          "path": "src/lib/localSmallGenerative.ts",
+          "score": 3
+        },
+        {
+          "path": ".github/workflows/ci.yml",
+          "score": 2
+        },
+        {
+          "path": "docs/AGENT-SYSTEM-REVIEW-2027.md",
+          "score": 2
+        },
+        {
+          "path": "docs/EXTERNAL-REVIEW-PLAN-AR.md",
+          "score": 2
+        },
+        {
+          "path": "docs/MANUS-2027-COMPETITIVE-PLAN-AR.md",
+          "score": 2
+        },
+        {
+          "path": "README.md",
+          "score": 2
+        },
+        {
+          "path": "src/app/learn/ai-history/page.tsx",
+          "score": 2
+        },
+        {
+          "path": "src/app/learn/ai-roadmap/page.tsx",
+          "score": 2
+        },
+        {
+          "path": "src/app/learn/elzero-journey/page.tsx",
+          "score": 2
+        },
+        {
+          "path": "src/app/learn/legend-laws/page.tsx",
+          "score": 2
+        },
+        {
+          "path": "src/app/learn/neural-network/page.tsx",
+          "score": 2
+        }
+      ]
+    },
+    {
+      "id": "ar-fusha-05",
+      "languageGroup": "ar-fusha",
+      "challenge": "semantic-paraphrase",
+      "query": "كيف يُرفض المستخدم غير المسجل قبل تنفيذ طلب وكيل المحادثة؟",
+      "expectedPath": "src/app/api/agent/route.ts",
+      "expectedScore": 7,
+      "expectedRank": 1,
+      "foundInTop12": true,
+      "top12": [
+        {
+          "path": "src/app/api/agent/route.ts",
+          "score": 7
+        },
+        {
+          "path": "tools/agent_system_review.py",
+          "score": 7
+        },
+        {
+          "path": "docs/AGENT-SYSTEM-REVIEW-2027.md",
+          "score": 6
+        },
+        {
+          "path": "docs/DEPLOYMENT-AGENT-AR.md",
+          "score": 6
+        },
+        {
+          "path": "src/app/api/agent/queue/drain/route.ts",
+          "score": 6
+        },
+        {
+          "path": "src/app/api/auth/callback/route.ts",
+          "score": 6
+        },
+        {
+          "path": "src/app/api/auth/mfa/route.ts",
+          "score": 6
+        },
+        {
+          "path": "src/app/api/auth/oauth/route.ts",
+          "score": 6
+        },
+        {
+          "path": "src/app/api/auth/session/route.ts",
+          "score": 6
+        },
+        {
+          "path": "src/app/api/auth/signin/route.ts",
+          "score": 6
+        },
+        {
+          "path": "src/app/api/auth/signout/route.ts",
+          "score": 6
+        },
+        {
+          "path": "src/app/api/auth/signup/route.ts",
+          "score": 6
+        }
+      ]
+    },
+    {
+      "id": "ar-fusha-06",
+      "languageGroup": "ar-fusha",
+      "challenge": "technical-term-and-paraphrase",
+      "query": "أين تتحقق جلسة Supabase على الخادم باستخدام ملفات الارتباط؟",
+      "expectedPath": "src/lib/supabaseServerAuth.ts",
+      "expectedScore": 6,
+      "expectedRank": 2,
+      "foundInTop12": true,
+      "top12": [
+        {
+          "path": "src/app/api/auth/session/route.ts",
+          "score": 6
+        },
+        {
+          "path": "src/lib/supabaseServerAuth.ts",
+          "score": 6
+        },
+        {
+          "path": "supabase/migrations/20261204000000_atomic_session_sync.sql",
+          "score": 6
+        },
+        {
+          "path": "src/data/nexusMap.json",
+          "score": 3
+        },
+        {
+          "path": "tests/authRoutesCoverage.test.ts",
+          "score": 3
+        },
+        {
+          "path": "tests/mfaHardening.test.ts",
+          "score": 3
+        },
+        {
+          "path": "docs/SUPABASE-UNIFY-KIT-AR.md",
+          "score": 2.2222
+        },
+        {
+          "path": "src/app/api/supabase/route.ts",
+          "score": 2.2222
+        },
+        {
+          "path": "supabase/checks/PROD-UNIFY-KIT-2026-12-13.sql",
+          "score": 2.2222
+        },
+        {
+          "path": "supabase/migrations/20261203000000_init_schema.sql",
+          "score": 2.2222
+        },
+        {
+          "path": "supabase/migrations/20261203145012_harden_rls_and_owner_token.sql",
+          "score": 2.2222
+        },
+        {
+          "path": "supabase/migrations/20261205000000_message_ordering.sql",
+          "score": 2.2222
+        }
+      ]
+    },
+    {
+      "id": "ar-fusha-07",
+      "languageGroup": "ar-fusha",
+      "challenge": "semantic-paraphrase",
+      "query": "كيف تمنع تنقية مسار مساحة العمل قبول المقاطع التي تصعد إلى المجلد الأب؟",
+      "expectedPath": "src/lib/workspace.ts",
+      "expectedScore": 6,
+      "expectedRank": 3,
+      "foundInTop12": true,
+      "top12": [
+        {
+          "path": "docs/google-workspace-oauth-setup.md",
+          "score": 6
+        },
+        {
+          "path": "src/app/api/connectors/google-workspace/route.ts",
+          "score": 6
+        },
+        {
+          "path": "src/lib/workspace.ts",
+          "score": 6
+        },
+        {
+          "path": "supabase/migrations/20261206000002_revoke_workspace_files_seq_privs.sql",
+          "score": 6
+        },
+        {
+          "path": "supabase/migrations/20261215000000_personal_workspace.sql",
+          "score": 6
+        },
+        {
+          "path": "tests/test_backup_workspace.py",
+          "score": 6
+        },
+        {
+          "path": "tests/workspace.test.ts",
+          "score": 6
+        },
+        {
+          "path": "tools/backup_workspace.py",
+          "score": 6
+        },
+        {
+          "path": "docs/SECURITY-FLASHCARDS-AR.md",
+          "score": 3
+        },
+        {
+          "path": "README.md",
+          "score": 3
+        },
+        {
+          "path": "src/app/api/connectors/google-drive/route.ts",
+          "score": 3
+        },
+        {
+          "path": "src/app/api/supabase/route.ts",
+          "score": 3
+        }
+      ]
+    },
+    {
+      "id": "ar-fusha-08",
+      "languageGroup": "ar-fusha",
+      "challenge": "semantic-paraphrase",
+      "query": "كيف يمنع اقتراح الرقعة تغيير الملفات قبل موافقة المستخدم الصريحة؟",
+      "expectedPath": "src/lib/patchProposal.ts",
+      "expectedScore": 7,
+      "expectedRank": 1,
+      "foundInTop12": true,
+      "top12": [
+        {
+          "path": "src/lib/patchProposal.ts",
+          "score": 7
+        },
+        {
+          "path": "tests/patchProposal.test.ts",
+          "score": 6
+        },
+        {
+          "path": "src/app/page.tsx",
+          "score": 3
+        },
+        {
+          "path": "src/data/nexusMap.json",
+          "score": 3
+        },
+        {
+          "path": "src/lib/localLearningLoop.ts",
+          "score": 3
+        },
+        {
+          "path": "tests/localLearningLoop.test.ts",
+          "score": 3
+        },
+        {
+          "path": "docs/CELASAY-EXECUTION-CONTRACT-V1-AR.md",
+          "score": 2
+        },
+        {
+          "path": "docs/CELIA-CORE-CONTRACT-MIGRATION-AR.md",
+          "score": 2
+        },
+        {
+          "path": "docs/CELIA-GOLDEN-RUNNER-DESIGN-AR.md",
+          "score": 2
+        },
+        {
+          "path": "docs/PHASE-5-AL-JABR-BLUEPRINT-AR.md",
+          "score": 2
+        },
+        {
+          "path": "docs/PHASE-7-LOCAL-LEARNING-LOOP-AR.md",
+          "score": 2
+        },
+        {
+          "path": "docs/PURGE-CONTROLLED-OPS-AR.md",
+          "score": 2
+        }
+      ]
+    },
+    {
+      "id": "ar-fusha-09",
+      "languageGroup": "ar-fusha",
+      "challenge": "multi-concept-paraphrase",
+      "query": "أين تُفحص خطة الأدوات في الوضع الاستشاري من دون فرض حظر على التنفيذ؟",
+      "expectedPath": "src/lib/planVerifier.ts",
+      "expectedScore": 6,
+      "expectedRank": 2,
+      "foundInTop12": true,
+      "top12": [
+        {
+          "path": "docs/HINDSIGHT-SHADOW-LEDGER-AR.md",
+          "score": 6
+        },
+        {
+          "path": "src/lib/planVerifier.ts",
+          "score": 6
+        },
+        {
+          "path": "tests/planVerifier.test.ts",
+          "score": 6
+        },
+        {
+          "path": "tests/test_plan_verifier_shadow.py",
+          "score": 6
+        },
+        {
+          "path": "docs/CELIA-MANUS-2027-RELEASE-READINESS-AR.md",
+          "score": 3
+        },
+        {
+          "path": "docs/CELIA-OS-2027-GAP-AUDIT-AR.md",
+          "score": 3
+        },
+        {
+          "path": "docs/RABBANI-LAWS-CRITIQUE-AR.md",
+          "score": 3
+        },
+        {
+          "path": "src/data/nexusMap.json",
+          "score": 3
+        },
+        {
+          "path": "src/lib/agentEngine.ts",
+          "score": 3
+        },
+        {
+          "path": "CHANGELOG.md",
+          "score": 2
+        },
+        {
+          "path": "docs/CELIA-ENGINEERING-LAWS-AR.md",
+          "score": 2
+        },
+        {
+          "path": "docs/CELIA-GOLDEN-RUNNER-DESIGN-AR.md",
+          "score": 2
+        }
+      ]
+    },
+    {
+      "id": "ar-fusha-10",
+      "languageGroup": "ar-fusha",
+      "challenge": "semantic-paraphrase",
+      "query": "كيف يضمّن مُجمّع المعاينة ملفات التطبيق المحلية ويعزلها داخل إطار آمن؟",
+      "expectedPath": "src/lib/previewBundle.ts",
+      "expectedScore": 6,
+      "expectedRank": 2,
+      "foundInTop12": true,
+      "top12": [
+        {
+          "path": "docs/EXTERNAL-SOURCE-REGISTER-AR.md",
+          "score": 6
+        },
+        {
+          "path": "src/lib/previewBundle.ts",
+          "score": 6
+        },
+        {
+          "path": "tests/previewBundle.test.ts",
+          "score": 6
+        },
+        {
+          "path": "docs/EXTERNAL-REVIEW-PLAN-AR.md",
+          "score": 4.7273
+        },
+        {
+          "path": "tests/test_external_source_guard.py",
+          "score": 4.0909
+        },
+        {
+          "path": "Celasay-Audit-AR.html",
+          "score": 3
+        },
+        {
+          "path": "docs/AUDIT_2027.md",
+          "score": 3
+        },
+        {
+          "path": "docs/GITHUB-FREE-PLAN-ASSESSMENT.md",
+          "score": 3
+        },
+        {
+          "path": "docs/RABBANI-LAWS-CRITIQUE-AR.md",
+          "score": 3
+        },
+        {
+          "path": "README.md",
+          "score": 3
+        },
+        {
+          "path": "src/data/nexusMap.json",
+          "score": 3
+        },
+        {
+          "path": "tools/verify_real.py",
+          "score": 3
+        }
+      ]
+    },
+    {
+      "id": "ar-fusha-11",
+      "languageGroup": "ar-fusha",
+      "challenge": "multi-concept-paraphrase",
+      "query": "كيف يربط قرار الدليل شروط القبول ببصمة المصدر والتحقق من منشئه؟",
+      "expectedPath": "src/lib/evidenceDecision.ts",
+      "expectedScore": 7,
+      "expectedRank": 1,
+      "foundInTop12": true,
+      "top12": [
+        {
+          "path": "src/lib/evidenceDecision.ts",
+          "score": 7
+        },
+        {
+          "path": "tests/evidenceDecision.test.ts",
+          "score": 7
+        },
+        {
+          "path": "docs/STALE-FINGERPRINT-PLAN-AR.md",
+          "score": 4.5455
+        },
+        {
+          "path": "README.md",
+          "score": 3
+        },
+        {
+          "path": "src/app/page.tsx",
+          "score": 3
+        },
+        {
+          "path": "src/data/nexusMap.json",
+          "score": 3
+        },
+        {
+          "path": "src/lib/agentEngine.ts",
+          "score": 3
+        },
+        {
+          "path": "src/lib/taskLifecycle.ts",
+          "score": 3
+        },
+        {
+          "path": "tests/taskLifecycle.test.ts",
+          "score": 3
+        },
+        {
+          "path": "docs/CELIA-OS-2027-GAP-AUDIT-AR.md",
+          "score": 2
+        },
+        {
+          "path": "docs/CONFLICT-PLAN-AR.md",
+          "score": 2
+        },
+        {
+          "path": "docs/connector-expansion-plan.md",
+          "score": 2
+        }
+      ]
+    },
+    {
+      "id": "ar-fusha-12",
+      "languageGroup": "ar-fusha",
+      "challenge": "technical-term-and-paraphrase",
+      "query": "كيف يجدّد موصل Dropbox رموز OAuth ويحمي تدوير رمز الوصول؟",
+      "expectedPath": "src/lib/connectors/dropbox.ts",
+      "expectedScore": 7,
+      "expectedRank": 1,
+      "foundInTop12": true,
+      "top12": [
+        {
+          "path": "src/lib/connectors/dropbox.ts",
+          "score": 7
+        },
+        {
+          "path": "docs/dropbox-connector-setup.md",
+          "score": 6
+        },
+        {
+          "path": "src/app/api/connectors/dropbox/account/route.ts",
+          "score": 6
+        },
+        {
+          "path": "src/app/api/connectors/dropbox/callback/route.ts",
+          "score": 6
+        },
+        {
+          "path": "src/app/api/connectors/dropbox/connect/route.ts",
+          "score": 6
+        },
+        {
+          "path": "src/app/api/connectors/dropbox/disconnect/route.ts",
+          "score": 6
+        },
+        {
+          "path": "src/app/api/connectors/dropbox/status/route.ts",
+          "score": 6
+        },
+        {
+          "path": "src/app/api/connectors/google-drive/route.ts",
+          "score": 3
+        },
+        {
+          "path": "src/app/api/connectors/google-workspace/route.ts",
+          "score": 3
+        },
+        {
+          "path": "src/lib/connectors/linear.ts",
+          "score": 3
+        },
+        {
+          "path": "src/lib/driveProjectSync.ts",
+          "score": 3
+        },
+        {
+          "path": "src/lib/googleDriveConnector.ts",
+          "score": 3
+        }
+      ]
+    },
+    {
+      "id": "ar-egyptian-01",
+      "languageGroup": "ar-egyptian",
+      "challenge": "egyptian-paraphrase-and-identifier",
+      "query": "لو سألت عن ملف معين، إزاي rankFiles بيختار أعلى 12 ملف للسياق؟",
+      "expectedPath": "src/lib/repoRetrieval.ts",
+      "expectedScore": 2,
+      "expectedRank": 4,
+      "foundInTop12": true,
+      "top12": [
+        {
+          "path": "src/lib/localLearningLoop.ts",
+          "score": 3
+        },
+        {
+          "path": "src/lib/localSmallGenerative.ts",
+          "score": 3
+        },
+        {
+          "path": "docs/EXTERNAL-REVIEW-PLAN-AR.md",
+          "score": 2
+        },
+        {
+          "path": "src/lib/repoRetrieval.ts",
+          "score": 2
+        },
+        {
+          "path": "src/lib/retrievalAliases.ts",
+          "score": 2
+        },
+        {
+          "path": "tests/layersL2.test.ts",
+          "score": 2
+        },
+        {
+          "path": "tests/repoRetrieval.test.ts",
+          "score": 2
+        },
+        {
+          "path": "docs/SEMANTIC-CACHE-THRESHOLD-AR.md",
+          "score": 0.6667
+        },
+        {
+          "path": "docs/AI-THEORY-TO-SYSTEM-AR.md",
+          "score": 0.5833
+        },
+        {
+          "path": "docs/real-verification-2026-12-06.md",
+          "score": 0.5833
+        },
+        {
+          "path": "docs/VERIFICATION-REPORT-2026-12-12-B-AR.md",
+          "score": 0.5833
+        },
+        {
+          "path": ".github/workflows/deploy-production.yml",
+          "score": 0.5
+        }
+      ]
+    },
+    {
+      "id": "ar-egyptian-02",
+      "languageGroup": "ar-egyptian",
+      "challenge": "egyptian-paraphrase",
+      "query": "فين الكود اللي بيحوّل الأرقام العربي لغربي وبيشيل التشكيل من النص؟",
+      "expectedPath": "src/lib/cells/arabicNormalizer.ts",
+      "expectedScore": 6,
+      "expectedRank": 2,
+      "foundInTop12": true,
+      "top12": [
+        {
+          "path": "docs/NEXUS-MAP-AR.md",
+          "score": 6
+        },
+        {
+          "path": "src/lib/cells/arabicNormalizer.ts",
+          "score": 6
+        },
+        {
+          "path": "tests/arabicNormalizer.test.ts",
+          "score": 6
+        },
+        {
+          "path": "tools/nexus_map.py",
+          "score": 6
+        },
+        {
+          "path": "docs/GAWDAT-MAP-AR.md",
+          "score": 4.1818
+        },
+        {
+          "path": "docs/assets/nation-map.svg",
+          "score": 4.0909
+        },
+        {
+          "path": "src/data/nexusMap.json",
+          "score": 3
+        },
+        {
+          "path": "src/lib/localLearningLoop.ts",
+          "score": 3
+        },
+        {
+          "path": "src/lib/localSmallGenerative.ts",
+          "score": 3
+        },
+        {
+          "path": "tools/nexus_check.py",
+          "score": 3
+        },
+        {
+          "path": ".github/workflows/sentinel.yml",
+          "score": 2
+        },
+        {
+          "path": "CONTRIBUTING.md",
+          "score": 2
+        }
+      ]
+    },
+    {
+      "id": "ar-egyptian-03",
+      "languageGroup": "ar-egyptian",
+      "challenge": "egyptian-multi-concept-paraphrase",
+      "query": "لو Redis وقع، محدد الطلبات بيرجع يشتغل من الذاكرة ولا بيوقف الطلبات؟",
+      "expectedPath": "src/lib/rateLimit.ts",
+      "expectedScore": 6,
+      "expectedRank": 1,
+      "foundInTop12": true,
+      "top12": [
+        {
+          "path": "src/lib/rateLimit.ts",
+          "score": 6
+        },
+        {
+          "path": "src/lib/redis.ts",
+          "score": 6
+        },
+        {
+          "path": "tests/rateLimit.test.ts",
+          "score": 6
+        },
+        {
+          "path": "tests/redis.test.ts",
+          "score": 6
+        },
+        {
+          "path": "Celasay-Audit-AR.html",
+          "score": 3
+        },
+        {
+          "path": "docs/AGENT-SYSTEM-REVIEW-2027.md",
+          "score": 3
+        },
+        {
+          "path": "docs/AUDIT_2027.md",
+          "score": 3
+        },
+        {
+          "path": "docs/ENV-MATRIX.md",
+          "score": 3
+        },
+        {
+          "path": "docs/STATE-DOSSIER-AR.md",
+          "score": 3
+        },
+        {
+          "path": "docs/VERIFICATION-REPORT-2026-12-10-AR.md",
+          "score": 3
+        },
+        {
+          "path": "README.md",
+          "score": 3
+        },
+        {
+          "path": "src/app/api/supabase/route.ts",
+          "score": 3
+        }
+      ]
+    },
+    {
+      "id": "ar-egyptian-04",
+      "languageGroup": "ar-egyptian",
+      "challenge": "egyptian-paraphrase",
+      "query": "إزاي أضمن إن تعديل ملفات المشروع مايتطبقش غير لما المستخدم يوافق؟",
+      "expectedPath": "src/lib/patchProposal.ts",
+      "expectedScore": 7,
+      "expectedRank": 1,
+      "foundInTop12": true,
+      "top12": [
+        {
+          "path": "src/lib/patchProposal.ts",
+          "score": 7
+        },
+        {
+          "path": "tests/patchProposal.test.ts",
+          "score": 6
+        },
+        {
+          "path": "src/app/page.tsx",
+          "score": 3
+        },
+        {
+          "path": "src/data/nexusMap.json",
+          "score": 3
+        },
+        {
+          "path": "src/lib/localLearningLoop.ts",
+          "score": 3
+        },
+        {
+          "path": "tests/localLearningLoop.test.ts",
+          "score": 3
+        },
+        {
+          "path": "docs/CELASAY-EXECUTION-CONTRACT-V1-AR.md",
+          "score": 2
+        },
+        {
+          "path": "docs/CELIA-CORE-CONTRACT-MIGRATION-AR.md",
+          "score": 2
+        },
+        {
+          "path": "docs/CELIA-GOLDEN-RUNNER-DESIGN-AR.md",
+          "score": 2
+        },
+        {
+          "path": "docs/PHASE-5-AL-JABR-BLUEPRINT-AR.md",
+          "score": 2
+        },
+        {
+          "path": "docs/PHASE-7-LOCAL-LEARNING-LOOP-AR.md",
+          "score": 2
+        },
+        {
+          "path": "docs/PURGE-CONTROLLED-OPS-AR.md",
+          "score": 2
+        }
+      ]
+    },
+    {
+      "id": "ar-egyptian-05",
+      "languageGroup": "ar-egyptian",
+      "challenge": "egyptian-and-code-path",
+      "query": "مين بيرفض الطلب لو المستخدم مش عامل تسجيل دخول على /api/agent؟",
+      "expectedPath": "src/app/api/agent/route.ts",
+      "expectedScore": 7,
+      "expectedRank": 1,
+      "foundInTop12": true,
+      "top12": [
+        {
+          "path": "src/app/api/agent/route.ts",
+          "score": 7
+        },
+        {
+          "path": "tools/agent_system_review.py",
+          "score": 7
+        },
+        {
+          "path": "docs/AGENT-SYSTEM-REVIEW-2027.md",
+          "score": 6
+        },
+        {
+          "path": "docs/DEPLOYMENT-AGENT-AR.md",
+          "score": 6
+        },
+        {
+          "path": "src/app/api/agent/queue/drain/route.ts",
+          "score": 6
+        },
+        {
+          "path": "src/app/api/auth/callback/route.ts",
+          "score": 6
+        },
+        {
+          "path": "src/app/api/auth/mfa/route.ts",
+          "score": 6
+        },
+        {
+          "path": "src/app/api/auth/oauth/route.ts",
+          "score": 6
+        },
+        {
+          "path": "src/app/api/auth/session/route.ts",
+          "score": 6
+        },
+        {
+          "path": "src/app/api/auth/signin/route.ts",
+          "score": 6
+        },
+        {
+          "path": "src/app/api/auth/signout/route.ts",
+          "score": 6
+        },
+        {
+          "path": "src/app/api/auth/signup/route.ts",
+          "score": 6
+        }
+      ]
+    },
+    {
+      "id": "ar-egyptian-06",
+      "languageGroup": "ar-egyptian",
+      "challenge": "egyptian-and-technical-terms",
+      "query": "لو Dropbox access token انتهى، الكود بيعمل refresh للـ token إزاي؟",
+      "expectedPath": "src/lib/connectors/dropbox.ts",
+      "expectedScore": 7,
+      "expectedRank": 1,
+      "foundInTop12": true,
+      "top12": [
+        {
+          "path": "src/lib/connectors/dropbox.ts",
+          "score": 7
+        },
+        {
+          "path": "docs/dropbox-connector-setup.md",
+          "score": 6
+        },
+        {
+          "path": "src/app/api/connectors/dropbox/account/route.ts",
+          "score": 6
+        },
+        {
+          "path": "src/app/api/connectors/dropbox/callback/route.ts",
+          "score": 6
+        },
+        {
+          "path": "src/app/api/connectors/dropbox/connect/route.ts",
+          "score": 6
+        },
+        {
+          "path": "src/app/api/connectors/dropbox/disconnect/route.ts",
+          "score": 6
+        },
+        {
+          "path": "src/app/api/connectors/dropbox/status/route.ts",
+          "score": 6
+        },
+        {
+          "path": "src/app/api/connectors/google-drive/route.ts",
+          "score": 3
+        },
+        {
+          "path": "src/app/api/connectors/google-workspace/route.ts",
+          "score": 3
+        },
+        {
+          "path": "src/lib/connectors/linear.ts",
+          "score": 3
+        },
+        {
+          "path": "src/lib/driveProjectSync.ts",
+          "score": 3
+        },
+        {
+          "path": "src/lib/googleDriveConnector.ts",
+          "score": 3
+        }
+      ]
+    },
+    {
+      "id": "en-01",
+      "languageGroup": "en",
+      "challenge": "identifier-and-ranking",
+      "query": "How does rankFiles combine path and body scores before selecting workspace context?",
+      "expectedPath": "src/lib/repoRetrieval.ts",
+      "expectedScore": 2,
+      "expectedRank": 4,
+      "foundInTop12": true,
+      "top12": [
+        {
+          "path": "src/lib/localLearningLoop.ts",
+          "score": 3
+        },
+        {
+          "path": "src/lib/localSmallGenerative.ts",
+          "score": 3
+        },
+        {
+          "path": "docs/EXTERNAL-REVIEW-PLAN-AR.md",
+          "score": 2
+        },
+        {
+          "path": "src/lib/repoRetrieval.ts",
+          "score": 2
+        },
+        {
+          "path": "src/lib/retrievalAliases.ts",
+          "score": 2
+        },
+        {
+          "path": "tests/layersL2.test.ts",
+          "score": 2
+        },
+        {
+          "path": "tests/repoRetrieval.test.ts",
+          "score": 2
+        },
+        {
+          "path": "e2e/security-and-gate.spec.ts",
+          "score": 0.6667
+        },
+        {
+          "path": "docs/security-01-reproducible-report.md",
+          "score": 0.5833
+        },
+        {
+          "path": "CHANGELOG.md",
+          "score": 0.5
+        },
+        {
+          "path": "docs/google-workspace-oauth-setup.md",
+          "score": 0.5
+        },
+        {
+          "path": "src/app/api/agent/route.ts",
+          "score": 0.5
+        }
+      ]
+    },
+    {
+      "id": "en-02",
+      "languageGroup": "en",
+      "challenge": "normalization-and-digits",
+      "query": "Which code normalizes Arabic letters, strips diacritics, and converts Arabic-Indic digits?",
+      "expectedPath": "src/lib/cells/arabicNormalizer.ts",
+      "expectedScore": 6,
+      "expectedRank": 2,
+      "foundInTop12": true,
+      "top12": [
+        {
+          "path": "docs/NEXUS-MAP-AR.md",
+          "score": 6
+        },
+        {
+          "path": "src/lib/cells/arabicNormalizer.ts",
+          "score": 6
+        },
+        {
+          "path": "tests/arabicNormalizer.test.ts",
+          "score": 6
+        },
+        {
+          "path": "tools/nexus_map.py",
+          "score": 6
+        },
+        {
+          "path": "docs/assets/nation-map.svg",
+          "score": 4
+        },
+        {
+          "path": "docs/GAWDAT-MAP-AR.md",
+          "score": 4
+        },
+        {
+          "path": "src/data/nexusMap.json",
+          "score": 3
+        },
+        {
+          "path": "src/lib/localLearningLoop.ts",
+          "score": 3
+        },
+        {
+          "path": "src/lib/localSmallGenerative.ts",
+          "score": 3
+        },
+        {
+          "path": "tools/nexus_check.py",
+          "score": 3
+        },
+        {
+          "path": "tests/test_arabic_normalizer.py",
+          "score": 2.3333
+        },
+        {
+          "path": "tools/arabic_normalizer.py",
+          "score": 2.3333
+        }
+      ]
+    },
+    {
+      "id": "en-03",
+      "languageGroup": "en",
+      "challenge": "identifier-and-security",
+      "query": "Where is sanitizeWorkspacePath implemented to reject dot-dot traversal?",
+      "expectedPath": "src/lib/workspace.ts",
+      "expectedScore": 6,
+      "expectedRank": 3,
+      "foundInTop12": true,
+      "top12": [
+        {
+          "path": "docs/google-workspace-oauth-setup.md",
+          "score": 6
+        },
+        {
+          "path": "src/app/api/connectors/google-workspace/route.ts",
+          "score": 6
+        },
+        {
+          "path": "src/lib/workspace.ts",
+          "score": 6
+        },
+        {
+          "path": "supabase/migrations/20261206000002_revoke_workspace_files_seq_privs.sql",
+          "score": 6
+        },
+        {
+          "path": "supabase/migrations/20261215000000_personal_workspace.sql",
+          "score": 6
+        },
+        {
+          "path": "tests/test_backup_workspace.py",
+          "score": 6
+        },
+        {
+          "path": "tests/workspace.test.ts",
+          "score": 6
+        },
+        {
+          "path": "tools/backup_workspace.py",
+          "score": 6
+        },
+        {
+          "path": "docs/SECURITY-FLASHCARDS-AR.md",
+          "score": 3
+        },
+        {
+          "path": "README.md",
+          "score": 3
+        },
+        {
+          "path": "src/app/api/connectors/google-drive/route.ts",
+          "score": 3
+        },
+        {
+          "path": "src/app/api/supabase/route.ts",
+          "score": 3
+        }
+      ]
+    },
+    {
+      "id": "en-04",
+      "languageGroup": "en",
+      "challenge": "multi-concept-and-fallback",
+      "query": "How does the rate limiter use Redis first and fall back to process memory on outage?",
+      "expectedPath": "src/lib/rateLimit.ts",
+      "expectedScore": 6,
+      "expectedRank": 1,
+      "foundInTop12": true,
+      "top12": [
+        {
+          "path": "src/lib/rateLimit.ts",
+          "score": 6
+        },
+        {
+          "path": "src/lib/redis.ts",
+          "score": 6
+        },
+        {
+          "path": "tests/rateLimit.test.ts",
+          "score": 6
+        },
+        {
+          "path": "tests/redis.test.ts",
+          "score": 6
+        },
+        {
+          "path": "Celasay-Audit-AR.html",
+          "score": 3
+        },
+        {
+          "path": "docs/AGENT-SYSTEM-REVIEW-2027.md",
+          "score": 3
+        },
+        {
+          "path": "docs/AUDIT_2027.md",
+          "score": 3
+        },
+        {
+          "path": "docs/ENV-MATRIX.md",
+          "score": 3
+        },
+        {
+          "path": "docs/STATE-DOSSIER-AR.md",
+          "score": 3
+        },
+        {
+          "path": "docs/VERIFICATION-REPORT-2026-12-10-AR.md",
+          "score": 3
+        },
+        {
+          "path": "README.md",
+          "score": 3
+        },
+        {
+          "path": "src/app/api/supabase/route.ts",
+          "score": 3
+        }
+      ]
+    },
+    {
+      "id": "en-05",
+      "languageGroup": "en",
+      "challenge": "identifier-and-authentication",
+      "query": "Which API route calls requireUser before processing an agent request?",
+      "expectedPath": "src/app/api/agent/route.ts",
+      "expectedScore": 7,
+      "expectedRank": 1,
+      "foundInTop12": true,
+      "top12": [
+        {
+          "path": "src/app/api/agent/route.ts",
+          "score": 7
+        },
+        {
+          "path": "src/app/api/auth/mfa/route.ts",
+          "score": 7
+        },
+        {
+          "path": "src/app/api/supabase/route.ts",
+          "score": 7
+        },
+        {
+          "path": "src/app/api/vercel/route.ts",
+          "score": 7
+        },
+        {
+          "path": "src/app/api/agent/queue/drain/route.ts",
+          "score": 6
+        },
+        {
+          "path": "src/app/api/auth/oauth/route.ts",
+          "score": 6
+        },
+        {
+          "path": "src/app/api/auth/signup/route.ts",
+          "score": 6
+        },
+        {
+          "path": "src/app/api/connectors/dropbox/account/route.ts",
+          "score": 6
+        },
+        {
+          "path": "src/app/api/connectors/dropbox/callback/route.ts",
+          "score": 6
+        },
+        {
+          "path": "src/app/api/connectors/dropbox/connect/route.ts",
+          "score": 6
+        },
+        {
+          "path": "src/app/api/connectors/dropbox/disconnect/route.ts",
+          "score": 6
+        },
+        {
+          "path": "src/app/api/connectors/dropbox/status/route.ts",
+          "score": 6
+        }
+      ]
+    },
+    {
+      "id": "en-06",
+      "languageGroup": "en",
+      "challenge": "multi-concept-and-token-refresh",
+      "query": "How does the Dropbox connector refresh and rotate an expired access token?",
+      "expectedPath": "src/lib/connectors/dropbox.ts",
+      "expectedScore": 7,
+      "expectedRank": 1,
+      "foundInTop12": true,
+      "top12": [
+        {
+          "path": "src/lib/connectors/dropbox.ts",
+          "score": 7
+        },
+        {
+          "path": "docs/dropbox-connector-setup.md",
+          "score": 6
+        },
+        {
+          "path": "src/app/api/connectors/dropbox/account/route.ts",
+          "score": 6
+        },
+        {
+          "path": "src/app/api/connectors/dropbox/callback/route.ts",
+          "score": 6
+        },
+        {
+          "path": "src/app/api/connectors/dropbox/connect/route.ts",
+          "score": 6
+        },
+        {
+          "path": "src/app/api/connectors/dropbox/disconnect/route.ts",
+          "score": 6
+        },
+        {
+          "path": "src/app/api/connectors/dropbox/status/route.ts",
+          "score": 6
+        },
+        {
+          "path": "src/app/api/connectors/google-drive/route.ts",
+          "score": 3
+        },
+        {
+          "path": "src/app/api/connectors/google-workspace/route.ts",
+          "score": 3
+        },
+        {
+          "path": "src/lib/connectors/linear.ts",
+          "score": 3
+        },
+        {
+          "path": "src/lib/driveProjectSync.ts",
+          "score": 3
+        },
+        {
+          "path": "src/lib/googleDriveConnector.ts",
+          "score": 3
+        }
+      ]
+    },
+    {
+      "id": "mixed-01",
+      "languageGroup": "mixed",
+      "challenge": "code-symbol-and-language-mix",
+      "query": "إزاي rankFiles بيدي PATH_WEIGHT للـfilename match مقارنةً بـbody score؟",
+      "expectedPath": "src/lib/repoRetrieval.ts",
+      "expectedScore": 6,
+      "expectedRank": 1,
+      "foundInTop12": true,
+      "top12": [
+        {
+          "path": "src/lib/repoRetrieval.ts",
+          "score": 6
+        },
+        {
+          "path": "tests/repoRetrieval.test.ts",
+          "score": 6
+        },
+        {
+          "path": "Celasay-Audit-AR.html",
+          "score": 3
+        },
+        {
+          "path": "docs/CELIA-OS-2027-GAP-AUDIT-AR.md",
+          "score": 3
+        },
+        {
+          "path": "docs/EXTERNAL-REVIEW-PLAN-AR.md",
+          "score": 3
+        },
+        {
+          "path": "docs/EXTERNAL-SOURCE-REGISTER-AR.md",
+          "score": 3
+        },
+        {
+          "path": "src/data/nexusMap.json",
+          "score": 3
+        },
+        {
+          "path": "src/lib/agentEngine.ts",
+          "score": 3
+        },
+        {
+          "path": "src/lib/localLearningLoop.ts",
+          "score": 3
+        },
+        {
+          "path": "src/lib/localSmallGenerative.ts",
+          "score": 3
+        },
+        {
+          "path": "src/lib/semanticMemory.ts",
+          "score": 3
+        },
+        {
+          "path": "tools/agent_system_review.py",
+          "score": 3
+        }
+      ]
+    },
+    {
+      "id": "mixed-02",
+      "languageGroup": "mixed",
+      "challenge": "identifier-and-language-mix",
+      "query": "هل searchKey بيعمل normalize للـArabic letters وdigits قبل rank؟",
+      "expectedPath": "src/lib/cells/arabicNormalizer.ts",
+      "expectedScore": 2,
+      "expectedRank": 2,
+      "foundInTop12": true,
+      "top12": [
+        {
+          "path": "docs/QURAN-UNIT-EVALUATION-AR.md",
+          "score": 2
+        },
+        {
+          "path": "src/lib/cells/arabicNormalizer.ts",
+          "score": 2
+        },
+        {
+          "path": "src/lib/cells/cell.ts",
+          "score": 2
+        },
+        {
+          "path": "src/lib/cells/index.ts",
+          "score": 2
+        },
+        {
+          "path": "src/lib/cells/search.ts",
+          "score": 2
+        },
+        {
+          "path": "tests/arabicOpsCell.test.ts",
+          "score": 2
+        },
+        {
+          "path": "tests/test_arabic_cell.py",
+          "score": 2
+        },
+        {
+          "path": "tools/arabic_cell.py",
+          "score": 2
+        },
+        {
+          "path": "src/data/aiRoadmap.json",
+          "score": 0.4444
+        },
+        {
+          "path": "src/lib/retrievalAliases.ts",
+          "score": 0.4444
+        },
+        {
+          "path": ".github/ISSUE_TEMPLATE/licensing.yml",
+          "score": 0.3333
+        },
+        {
+          "path": "docs/AGENT-SYSTEM-REVIEW-2027.md",
+          "score": 0.3333
+        }
+      ]
+    },
+    {
+      "id": "mixed-03",
+      "languageGroup": "mixed",
+      "challenge": "scan-boundary-and-identifiers",
+      "query": "فين MAX_CONTEXT_FILES وMAX_TOTAL_FILE_CONTEXT_CHARS متعرّفين لتحديد سقف السياق؟",
+      "expectedPath": "src/lib/agentEngine.ts",
+      "expectedScore": 3,
+      "expectedRank": 1,
+      "foundInTop12": true,
+      "top12": [
+        {
+          "path": "src/lib/agentEngine.ts",
+          "score": 3
+        },
+        {
+          "path": "tools/agent_system_review.py",
+          "score": 3
+        },
+        {
+          "path": "tools/layers.py",
+          "score": 3
+        },
+        {
+          "path": "docs/VERIFICATION-REPORT-2026-12-10-AR.md",
+          "score": 2
+        },
+        {
+          "path": "src/app/api/agent/route.ts",
+          "score": 2
+        },
+        {
+          "path": "src/app/page.tsx",
+          "score": 2
+        },
+        {
+          "path": "src/lib/retrievalAliases.ts",
+          "score": 2
+        },
+        {
+          "path": "tests/agentSampling.test.ts",
+          "score": 2
+        },
+        {
+          "path": "supabase/migrations/20261206000002_revoke_workspace_files_seq_privs.sql",
+          "score": 1
+        },
+        {
+          "path": "src/lib/driveProjectSync.ts",
+          "score": 0.8
+        },
+        {
+          "path": "src/lib/intentPlanAlignment.ts",
+          "score": 0.8
+        },
+        {
+          "path": "tests/test_layers.py",
+          "score": 0.8
+        }
+      ]
+    },
+    {
+      "id": "mixed-04",
+      "languageGroup": "mixed",
+      "challenge": "identifier-and-authentication",
+      "query": "فين requireUser بيحمي /api/agent قبل ما يبدأ تنفيذ الطلب؟",
+      "expectedPath": "src/app/api/agent/route.ts",
+      "expectedScore": 3.4,
+      "expectedRank": 1,
+      "foundInTop12": true,
+      "top12": [
+        {
+          "path": "src/app/api/agent/route.ts",
+          "score": 3.4
+        },
+        {
+          "path": "src/app/api/supabase/route.ts",
+          "score": 3.2
+        },
+        {
+          "path": "src/app/api/vercel/route.ts",
+          "score": 3.2
+        },
+        {
+          "path": "tools/agent_system_review.py",
+          "score": 3.2
+        },
+        {
+          "path": "docs/RABBANI-LAWS-CRITIQUE-AR.md",
+          "score": 3
+        },
+        {
+          "path": "docs/STATE-DOSSIER-AR.md",
+          "score": 3
+        },
+        {
+          "path": "README.md",
+          "score": 3
+        },
+        {
+          "path": "tests/agentGuardrails.test.ts",
+          "score": 3
+        },
+        {
+          "path": "tests/agentLoop.test.ts",
+          "score": 3
+        },
+        {
+          "path": "tests/authRoutesCoverage.test.ts",
+          "score": 3
+        },
+        {
+          "path": "tests/mfaHardening.test.ts",
+          "score": 3
+        },
+        {
+          "path": "tests/offlineQueueRoute.test.ts",
+          "score": 3
+        }
+      ]
+    },
+    {
+      "id": "mixed-05",
+      "languageGroup": "mixed",
+      "challenge": "multi-concept-and-language-mix",
+      "query": "هل previewBundle بيمنع external scripts وnetwork requests جوه iframe؟",
+      "expectedPath": "src/lib/previewBundle.ts",
+      "expectedScore": 6,
+      "expectedRank": 2,
+      "foundInTop12": true,
+      "top12": [
+        {
+          "path": "docs/EXTERNAL-SOURCE-REGISTER-AR.md",
+          "score": 6
+        },
+        {
+          "path": "src/lib/previewBundle.ts",
+          "score": 6
+        },
+        {
+          "path": "tests/previewBundle.test.ts",
+          "score": 6
+        },
+        {
+          "path": "tests/test_external_source_guard.py",
+          "score": 4.1111
+        },
+        {
+          "path": "docs/EXTERNAL-REVIEW-PLAN-AR.md",
+          "score": 4
+        },
+        {
+          "path": "Celasay-Audit-AR.html",
+          "score": 3
+        },
+        {
+          "path": "docs/AUDIT_2027.md",
+          "score": 3
+        },
+        {
+          "path": "docs/GITHUB-FREE-PLAN-ASSESSMENT.md",
+          "score": 3
+        },
+        {
+          "path": "docs/RABBANI-LAWS-CRITIQUE-AR.md",
+          "score": 3
+        },
+        {
+          "path": "README.md",
+          "score": 3
+        },
+        {
+          "path": "src/data/nexusMap.json",
+          "score": 3
+        },
+        {
+          "path": "tools/verify_real.py",
+          "score": 3
+        }
+      ]
+    },
+    {
+      "id": "mixed-06",
+      "languageGroup": "mixed",
+      "challenge": "identifier-and-approval-semantics",
+      "query": "هل planVerifier في shadow mode بيرفض critical mutations من غير approval؟",
+      "expectedPath": "src/lib/planVerifier.ts",
+      "expectedScore": 6,
+      "expectedRank": 2,
+      "foundInTop12": true,
+      "top12": [
+        {
+          "path": "docs/HINDSIGHT-SHADOW-LEDGER-AR.md",
+          "score": 6
+        },
+        {
+          "path": "src/lib/planVerifier.ts",
+          "score": 6
+        },
+        {
+          "path": "tests/planVerifier.test.ts",
+          "score": 6
+        },
+        {
+          "path": "tests/test_plan_verifier_shadow.py",
+          "score": 6
+        },
+        {
+          "path": "docs/CELIA-MANUS-2027-RELEASE-READINESS-AR.md",
+          "score": 3
+        },
+        {
+          "path": "docs/CELIA-OS-2027-GAP-AUDIT-AR.md",
+          "score": 3
+        },
+        {
+          "path": "docs/RABBANI-LAWS-CRITIQUE-AR.md",
+          "score": 3
+        },
+        {
+          "path": "src/data/nexusMap.json",
+          "score": 3
+        },
+        {
+          "path": "src/lib/agentEngine.ts",
+          "score": 3
+        },
+        {
+          "path": "CHANGELOG.md",
+          "score": 2
+        },
+        {
+          "path": "docs/CELIA-ENGINEERING-LAWS-AR.md",
+          "score": 2
+        },
+        {
+          "path": "docs/CELIA-GOLDEN-RUNNER-DESIGN-AR.md",
+          "score": 2
+        }
+      ]
+    }
+  ]
+}

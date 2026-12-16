@@ -60,4 +60,20 @@ describe('investor documents carry an honesty card', () => {
     expect(readme).toContain('لا يساوي ختم');
     expect(readme).toContain('CELIA-ENGINEERING-LAWS-AR.md');
   });
+
+  // م٨ (2026-12-16): the lesson «a gate that cannot fail» was narrative only.
+  // It is now a checklist applied to every new guard — including the ones in
+  // tests/liveDocNumbers.test.ts added in the same round.
+  it('phase 7 of the critique protocol keeps the five fail-able-gate questions', () => {
+    const doc = read('docs/CONSTRUCTIVE-CRITIQUE-PROTOCOL.md');
+    for (const question of [
+      'هل تستطيع البوابة أن تفشل؟',
+      'فشل / لم يُقرأ / نجح',
+      'اختبار يفشل قبل الإصلاح',
+      'في CI',
+      'أمر إعادة التشغيل موثّق',
+    ]) {
+      expect(doc, `the protocol lost: ${question}`).toContain(question);
+    }
+  });
 });

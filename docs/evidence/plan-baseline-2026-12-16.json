@@ -1,0 +1,310 @@
+{
+  "schemaVersion": 1,
+  "capturedAt": "2026-12-16",
+  "source": {
+    "branch": "arena/0e567545-celasay",
+    "commit": "ddeb4ae85f5f3b1338cbb54797cf764d913264f6",
+    "worktreeBeforeCapture": "clean",
+    "note": "Captured before adding this baseline generator, report, and test."
+  },
+  "environment": {
+    "node": "v22.22.3",
+    "npm": "10.9.8",
+    "python": "3.11.2",
+    "packageEngine": "^24.0.0 || >=26.0.0",
+    "ciNodeTargets": [
+      "24",
+      "26"
+    ]
+  },
+  "verification": {
+    "unitTests": {
+      "command": "npm test",
+      "status": "PASS",
+      "testFiles": 198,
+      "testsPassed": 2862,
+      "testsFailed": 0
+    },
+    "fullGate": {
+      "command": "npm run gate",
+      "status": "PASS",
+      "stepsPassed": 29,
+      "stepsTotal": 29,
+      "elapsedSeconds": 431.7,
+      "omittedCiJobs": [
+        "dependency installation",
+        "Playwright browser job",
+        "PR-base benchmark"
+      ],
+      "steps": [
+        {
+          "number": 1,
+          "name": "Dependency audit (High/Critical gate)",
+          "status": "PASS"
+        },
+        {
+          "number": 2,
+          "name": "Lint (ESLint 10 flat config)",
+          "status": "PASS"
+        },
+        {
+          "number": 3,
+          "name": "Typecheck",
+          "status": "PASS"
+        },
+        {
+          "number": 4,
+          "name": "Unit + PGlite atomic RPC tests",
+          "status": "PASS"
+        },
+        {
+          "number": 5,
+          "name": "Coverage thresholds (no silent regression)",
+          "status": "PASS"
+        },
+        {
+          "number": 6,
+          "name": "Hikmah evidence and integration graph",
+          "status": "PASS"
+        },
+        {
+          "number": 7,
+          "name": "Readiness block is reproducible (no drift)",
+          "status": "PASS"
+        },
+        {
+          "number": 8,
+          "name": "README capability table matches the tree (no stale claims)",
+          "status": "PASS"
+        },
+        {
+          "number": 9,
+          "name": "Changelog is structurally valid and tracks merged PRs",
+          "status": "PASS"
+        },
+        {
+          "number": 10,
+          "name": "Competitive eval (40 tasks, 3 runs, no regression)",
+          "status": "PASS"
+        },
+        {
+          "number": 11,
+          "name": "Generated artefacts are current (same check as the local hook)",
+          "status": "PASS"
+        },
+        {
+          "number": 12,
+          "name": "Readiness logic tests (node:test, no network)",
+          "status": "PASS"
+        },
+        {
+          "number": 13,
+          "name": "node:test suites — all of them, discovered (no orphans)",
+          "status": "PASS"
+        },
+        {
+          "number": 14,
+          "name": "State dossier is reproducible from the tree (no drift)",
+          "status": "PASS"
+        },
+        {
+          "number": 15,
+          "name": "Engineering principles are anchored to real files (theories gate)",
+          "status": "PASS"
+        },
+        {
+          "number": 16,
+          "name": "Python static security audit & harness tests (stdlib only)",
+          "status": "PASS"
+        },
+        {
+          "number": 17,
+          "name": "Environment matrix matches the code (no drifted docs)",
+          "status": "PASS"
+        },
+        {
+          "number": 18,
+          "name": "Manus tour report is reproducible from the PDF (no drift)",
+          "status": "PASS"
+        },
+        {
+          "number": 19,
+          "name": "Semantic cache threshold — no silent regression",
+          "status": "PASS"
+        },
+        {
+          "number": 20,
+          "name": "Retry proof artefact is real (fails on regression)",
+          "status": "PASS"
+        },
+        {
+          "number": 21,
+          "name": "Retry proof artefact is current (no stale pass)",
+          "status": "PASS"
+        },
+        {
+          "number": 22,
+          "name": "Output-verification proof artefact is real",
+          "status": "PASS"
+        },
+        {
+          "number": 23,
+          "name": "Output-verification proof artefact is current (no stale pass)",
+          "status": "PASS"
+        },
+        {
+          "number": 24,
+          "name": "CVAB core benchmark (fails on regression)",
+          "status": "PASS"
+        },
+        {
+          "number": 25,
+          "name": "CVAB report is current (no stale pass)",
+          "status": "PASS"
+        },
+        {
+          "number": 26,
+          "name": "Golden public suite (fails on regression)",
+          "status": "PASS"
+        },
+        {
+          "number": 27,
+          "name": "Golden public report is current (no stale pass)",
+          "status": "PASS"
+        },
+        {
+          "number": 28,
+          "name": "Production build (Next 16 Turbopack)",
+          "status": "PASS"
+        },
+        {
+          "number": 29,
+          "name": "README guard (the numbers must agree with the tree)",
+          "status": "PASS"
+        }
+      ]
+    },
+    "productionBuild": {
+      "command": "npm run build",
+      "status": "PASS",
+      "framework": "Next.js 16.5.1 (Turbopack)",
+      "staticGenerationCount": 47
+    },
+    "capabilities": {
+      "command": "npm run capabilities:check",
+      "status": "PASS",
+      "rows": 14
+    },
+    "artefacts": {
+      "command": "npm run artefacts:check",
+      "status": "PASS"
+    },
+    "nationBuilder": {
+      "command": "python3 tools/nation_builder.py --check",
+      "status": "PASS",
+      "pathsVerified": 137
+    },
+    "python": {
+      "command": "npm run python:check",
+      "status": "PASS",
+      "note": "The full CI-mirror gate completed this step successfully."
+    }
+  },
+  "readinessScore": {
+    "command": "node tools/readinessScore.mjs --json",
+    "total": 8,
+    "max": 8,
+    "items": [
+      {
+        "id": "tests",
+        "value": 2080,
+        "target": 250,
+        "unit": "test",
+        "evidence": "198 files in tests/",
+        "pass": true
+      },
+      {
+        "id": "routeAuth",
+        "value": 100,
+        "target": 100,
+        "unit": "%",
+        "evidence": "34/34 API routes (+7 auth surfaces explicitly excluded)",
+        "pass": true
+      },
+      {
+        "id": "ciGates",
+        "value": 12,
+        "target": 12,
+        "unit": "gate",
+        "evidence": ".github/workflows/ci.yml",
+        "pass": true
+      },
+      {
+        "id": "supplyChain",
+        "value": 100,
+        "target": 100,
+        "unit": "%",
+        "evidence": "22/22 action references pinned in 9 files",
+        "pass": true
+      },
+      {
+        "id": "statusContract",
+        "value": 5,
+        "target": 5,
+        "unit": "connector",
+        "evidence": "src/app/api/connectors/*/status/route.ts",
+        "pass": true
+      },
+      {
+        "id": "bounds",
+        "value": 3,
+        "target": 1,
+        "unit": "bound",
+        "evidence": "docs/real-verification-2026-12-05.md §9",
+        "pass": true
+      },
+      {
+        "id": "docs",
+        "value": 119,
+        "target": 10,
+        "unit": "doc",
+        "evidence": "docs/*.md + SECURITY.md + CONTRIBUTING.md",
+        "pass": true
+      },
+      {
+        "id": "honesty",
+        "value": 2,
+        "target": 1,
+        "unit": "component",
+        "evidence": "src/components/*.tsx",
+        "pass": true
+      }
+    ]
+  },
+  "repositoryStats": {
+    "command": "python3 tools/nation_builder.py --stats",
+    "filesTotal": 806,
+    "directories": 101,
+    "linesTotal": 179057,
+    "sourceFiles": 216,
+    "apiRoutes": 41,
+    "protectedRoutes": 34,
+    "protectedPercent": 100,
+    "appPages": 14,
+    "testsFiles": 256,
+    "vitestSpecs": 204,
+    "pythonTests": 39,
+    "docsFiles": 116,
+    "toolsFiles": 133,
+    "ciSteps": 39,
+    "ciGates": 39,
+    "actionsPinned": 22,
+    "statusWeightedPercent": 57
+  },
+  "interpretation": [
+    "The readinessScore tests value (2080) is a static declared-count metric; npm test measured 2862 passing runtime tests. These figures are different measures and must not be conflated.",
+    "The local Node version (22.22.3) is below the repository engine and CI targets (24/26). Passing locally does not replace verification on the CI Node versions.",
+    "npm run gate mirrors the CI list except dependency installation, Playwright, and the PR-base benchmark.",
+    "This is a historical snapshot of the recorded source SHA, not a claim about the current working tree after this report was added."
+  ]
+}

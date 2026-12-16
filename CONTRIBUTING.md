@@ -29,13 +29,25 @@ Node المطلوب: `^24 || >=26` (`engines.node`). البيئات المحلي
 ```bash
 npm run lint          # ESLint 10 flat — صفر أخطاء
 npm run typecheck     # tsc --noEmit — صفر أخطاء
-npm test              # Vitest — 1888/1888 حاليًا، بلا انحدار
+npm test              # Vitest — صفر فشل؛ العدد يطبعه Vitest، بلا انحدار
 npm run build         # Next 16 Turbopack
 npm audit --audit-level=high
 ```
 
+> آخر قياس: 2026-12-16 · النوع: **مُنفَّذ** · المصدر: `npm test` (العدد المُعلَن
+> الثابت من نوع آخر: `node tools/readinessScore.mjs`). لا تُثبَّت أرقام الاختبارات
+> داخل أمر يُنسخ؛ الحارس: `tests/liveDocNumbers.test.ts`.
+
 أي انحدار في العدد = رفض آلي. أضف اختبارًا لكل مسار أو سلوك جديد (نجاح، فشل،
 رفض افتراضي، حالات حدية).
+
+### إضافة مستند جديد إلى `docs/`
+
+ملف واحد جديد يُغيّر أربعة مصنوعات مولَّدة: كتلة الجاهزية في `README.md`،
+`src/data/nexusMap.json`، `docs/STATE-DOSSIER-AR.md`، و`docs/assets/nation-map.svg`.
+شغّل أمرًا واحدًا بعد كل إضافة: `node tools/precommit.mjs` (أو `npm run precommit`) —
+الترتيب محفوظ داخل الأداة وحدها، و`--check` في CI يرفض أي انحراف. لا تعدّل
+المصنوعات بيدك. الفهرس: [`docs/STATUS-INDEX.md`](docs/STATUS-INDEX.md).
 
 ### مفتاح جديد في اختبار؟ الدفع سيفشل — وهذا مقصود
 

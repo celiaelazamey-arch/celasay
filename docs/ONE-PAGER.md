@@ -24,7 +24,7 @@
 
 | الإشارة | القيمة | الأمر / الدليل |
 |---|---|---|
-| اختبارات ناجحة | **2858 / 2858** في 197 ملفًا (+48 `node:test` مُشغَّلة: 47 نجاح · 1 تخطٍّ؛ +531 `unittest` مُشغَّلة: OK · واحد منها skip) | `npm test` (Vitest) · `node tools/nodeTestSuite.mjs` · `python3 -m unittest discover -s tests -p 'test_*.py'` · ثلاثتها قياس 2026-12-14 · النوع: **مُنفَّذ**؛ رقم `README.md` من نوع **مُعلَن** لا مُنفَّذ |
+| اختبارات ناجحة | **2862 / 2862** في 198 ملفًا (+48 `node:test` مُشغَّلة: 47 نجاح · 1 تخطٍّ؛ +531 `unittest` مُشغَّلة: OK · واحد منها skip) | آخر قياس: 2026-12-16 · النوع: **مُنفَّذ** · المصدر: `npm test` (Vitest) · `node tools/nodeTestSuite.mjs` · `python3 -m unittest discover -s tests -p 'test_*.py'` · رقم `README.md` من نوع **مُعلَن** لا مُنفَّذ |
 | ترحيلات Postgres في الشجرة ومختبرة على PGlite | **18** — اللقطة التاريخية تخص مشروعًا مختلفًا عن مصادقة الإنتاج. ترحيل مساحة العمل الشخصية لم يُنشر | `tests/purgePreviewSql.test.ts` · `tools/evidence/real-verification-2026-12-06.json` |
 | إعادة محاولة عبر الـ route الحقيقي بلا كتابة مكررة | مثبَتة (النقل محاكى) | `tests/claimRetryThroughRoute.test.ts` |
 | مسارات API محمية بالمصادقة | **34 / 34** (+7 مسارات مصادقة مستثناة صراحةً) | `tools/readinessScore.mjs` |
