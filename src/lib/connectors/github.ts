@@ -1,17 +1,43 @@
 import { randomBytes } from 'node:crypto';
 import { observeConnectorOperation } from '@/lib/connectorMetrics';
 import { DEFAULT_SUPABASE_URL } from '@/lib/supabaseConfig';
-import { decryptSecret, isTokenEncryptionConfigured } from '@/lib/tokenEncryption';
+import {
+  decryptSecret,
+  decryptSecretWithMetadata,
+  isTokenEncryptionConfigured,
+} from '@/lib/tokenEncryption';
 import {
   deleteConnectorRecord,
   getConnectorRecord,
+  rotateConnectorRecordSnapshot,
   upsertConnectorRecord,
   type StoredConnectorRecord,
 } from '@/lib/userConnectorsStore';
 
 export const GITHUB_CONNECTOR_PROVIDER = 'github';
-/** Identity-only scopes (least privilege) — repo scopes are requested later, per feature. */
+/** Identity-only scopes (least privilege) — repo/workflow scopes require explicit suite upgrade. */
 export const GITHUB_CONNECTOR_SCOPE = 'read:user user:email';
+
+/**
+ * Incremental OAuth upgrade scopes for the comprehensive GitHub integration:
+ * - `read:user user:email`: verified account identity binding
+ * - `repo`: repositories, branches, commits, pull requests, issues, and Actions run controls
+ * - `workflow`: GitHub Actions workflow file management (`.github/workflows/*`)
+ *
+ * Intentionally excluded by least privilege: `delete_repo`, `admin:org`,
+ * `write:org`, `admin:repo_hook`.
+ */
+export const GITHUB_SUITE_SCOPES = ['read:user', 'user:email', 'repo', 'workflow'] as const;
+export const GITHUB_SUITE_SCOPE = GITHUB_SUITE_SCOPES.join(' ');
+
+export type GitHubSuiteService = 'repositories' | 'pull_requests' | 'issues' | 'actions';
+
+export const GITHUB_SERVICE_SCOPES: Record<GitHubSuiteService, readonly string[]> = {
+  repositories: ['repo'],
+  pull_requests: ['repo'],
+  issues: ['repo'],
+  actions: ['repo', 'workflow'],
+};
 
 const GITHUB_AUTH_URL = 'https://github.com/login/oauth/authorize';
 const GITHUB_TOKEN_URL = 'https://github.com/login/oauth/access_token';
@@ -25,6 +51,33 @@ export interface GitHubConnectorConfig {
   supabaseUrl: string;
   serviceKey: string;
   configured: boolean;
+}
+
+/** GitHub token responses use commas; authorize URLs use spaces. Handle both cleanly. */
+export function splitGitHubScopes(scope: string): Set<string> {
+  return new Set(
+    scope
+      .split(/[\s,]+/)
+      .map((item) => item.trim())
+      .filter(Boolean)
+  );
+}
+
+export function missingGitHubScopes(
+  grantedScope: string,
+  required: readonly string[] = GITHUB_SUITE_SCOPES
+): string[] {
+  const granted = splitGitHubScopes(grantedScope);
+  return required.filter((scope) => !granted.has(scope));
+}
+
+export function githubServiceGrants(scope: string): Record<GitHubSuiteService, boolean> {
+  return {
+    repositories: missingGitHubScopes(scope, GITHUB_SERVICE_SCOPES.repositories).length === 0,
+    pull_requests: missingGitHubScopes(scope, GITHUB_SERVICE_SCOPES.pull_requests).length === 0,
+    issues: missingGitHubScopes(scope, GITHUB_SERVICE_SCOPES.issues).length === 0,
+    actions: missingGitHubScopes(scope, GITHUB_SERVICE_SCOPES.actions).length === 0,
+  };
 }
 
 /** Silent gate: `configured` is true only when every requirement is present. */
@@ -62,11 +115,12 @@ export function buildGitHubAuthUrl(params: {
   clientId: string;
   redirectUri: string;
   state: string;
+  scope?: string;
 }): string {
   const url = new URL(GITHUB_AUTH_URL);
   url.searchParams.set('client_id', params.clientId);
   url.searchParams.set('redirect_uri', params.redirectUri);
-  url.searchParams.set('scope', GITHUB_CONNECTOR_SCOPE);
+  url.searchParams.set('scope', params.scope || GITHUB_CONNECTOR_SCOPE);
   url.searchParams.set('state', params.state);
   return url.toString();
 }
@@ -174,6 +228,36 @@ export async function getGitHubConnectorRecord(
     userId,
     GITHUB_CONNECTOR_PROVIDER
   );
+}
+
+/**
+ * Resolves the stored GitHub OAuth access token for API operations.
+ * GitHub OAuth-App tokens do not expire and carry no refresh token, so this
+ * decrypts the sealed token and opportunistically re-encrypts it under the
+ * active `TOKEN_ENCRYPTION_KEY` via CAS if a key rotation is in progress.
+ */
+export async function resolveGitHubAccessToken(
+  userId: string
+): Promise<{ accessToken: string; record: GitHubStoredRecord } | null> {
+  const record = await getGitHubConnectorRecord(userId);
+  if (!record?.encrypted_access_token || !isTokenEncryptionConfigured()) return null;
+
+  try {
+    const opened = decryptSecretWithMetadata(record.encrypted_access_token);
+    if (!opened.plaintext) return null;
+    if (opened.needsReencryption) {
+      const cfg = getGitHubConfig();
+      if (cfg.serviceKey) {
+        await rotateConnectorRecordSnapshot(
+          { supabaseUrl: cfg.supabaseUrl, serviceKey: cfg.serviceKey },
+          record
+        ).catch(() => {});
+      }
+    }
+    return { accessToken: opened.plaintext, record };
+  } catch {
+    return null;
+  }
 }
 
 /**

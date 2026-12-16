@@ -5,11 +5,13 @@ import {
   GITHUB_CONNECTOR_SCOPE,
   getGitHubConfig,
   getGitHubConnectorRecord,
+  githubServiceGrants,
+  missingGitHubScopes,
 } from '@/lib/connectors/github';
 
 /**
  * Normalized connector state for the current user (single source of truth for
- * UI badges). Identity + booleans ONLY — never tokens.
+ * UI badges). Identity + capability booleans ONLY — never tokens.
  */
 export async function GET(req: NextRequest) {
   const auth = await requireUser(req);
@@ -35,6 +37,9 @@ export async function GET(req: NextRequest) {
           configured: false,
           connected: false,
           scope: GITHUB_CONNECTOR_SCOPE,
+          suiteGranted: false,
+          services: githubServiceGrants(''),
+          missingScopes: missingGitHubScopes(''),
           accountEmail: null,
           updatedAt: null,
         },
@@ -45,13 +50,18 @@ export async function GET(req: NextRequest) {
 
   try {
     const record = await getGitHubConnectorRecord(auth.user.id);
+    const scope = record?.scope || GITHUB_CONNECTOR_SCOPE;
+    const missingScopes = record ? missingGitHubScopes(scope) : missingGitHubScopes('');
     return finish(
       NextResponse.json(
         {
           ok: true,
           configured: true,
           connected: Boolean(record),
-          scope: record?.scope || GITHUB_CONNECTOR_SCOPE,
+          scope,
+          suiteGranted: Boolean(record) && missingScopes.length === 0,
+          services: githubServiceGrants(record ? scope : ''),
+          missingScopes,
           accountEmail: record?.account_email ?? null,
           updatedAt: record?.updated_at ?? null,
         },

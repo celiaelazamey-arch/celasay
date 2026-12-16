@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireUser } from '@/lib/requireAuth';
 import { enforceRateLimit } from '@/lib/rateLimit';
 import {
+  GITHUB_CONNECTOR_SCOPE,
+  GITHUB_SUITE_SCOPE,
   buildGitHubAuthUrl,
   createGitHubState,
   getGitHubConfig,
@@ -31,10 +33,12 @@ export async function GET(req: NextRequest) {
 
   const state = createGitHubState();
   const redirectUri = `${req.nextUrl.origin}/api/connectors/github/callback`;
+  const suiteUpgrade = req.nextUrl.searchParams.get('suite') === '1';
   const authUrl = buildGitHubAuthUrl({
     clientId: cfg.clientId,
     redirectUri,
     state,
+    scope: suiteUpgrade ? GITHUB_SUITE_SCOPE : GITHUB_CONNECTOR_SCOPE,
   });
 
   const sealedState = sealOAuthState({

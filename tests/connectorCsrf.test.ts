@@ -3,6 +3,7 @@ import { NextRequest } from 'next/server';
 import { POST as drivePost } from '@/app/api/connectors/google-drive/route';
 import { POST as notionDisconnect } from '@/app/api/connectors/notion/disconnect/route';
 import { POST as githubDisconnect } from '@/app/api/connectors/github/disconnect/route';
+import { POST as githubOperations } from '@/app/api/connectors/github/operations/route';
 import { POST as linearDisconnect } from '@/app/api/connectors/linear/disconnect/route';
 import { POST as dropboxDisconnect } from '@/app/api/connectors/dropbox/disconnect/route';
 import { resetRateLimits } from '@/lib/rateLimit';
@@ -12,6 +13,7 @@ const routes = [
   ['google-drive', drivePost, { action: 'disconnect' }],
   ['notion', notionDisconnect, {}],
   ['github', githubDisconnect, {}],
+  ['github/operations', githubOperations, { action: 'create_issue' }],
   ['linear', linearDisconnect, {}],
   ['dropbox', dropboxDisconnect, {}],
 ] as const;

@@ -32,6 +32,9 @@ import { syncSessionToCloud } from '@/lib/cloudSync';
 import GoogleWorkspaceCard, {
   type GoogleWorkspaceStatus,
 } from '@/components/GoogleWorkspaceCard';
+import GitHubSuiteCard, {
+  type GitHubConnectorStatus,
+} from '@/components/GitHubSuiteCard';
 
 interface ConnectorsModalProps {
   open: boolean;
@@ -134,13 +137,7 @@ export default function ConnectorsModal({
     updatedAt?: string | null;
   } | null>(null);
   const [notionBusy, setNotionBusy] = useState(false);
-  const [ghOauthData, setGhOauthData] = useState<{
-    ok?: boolean;
-    configured?: boolean;
-    connected?: boolean;
-    accountEmail?: string | null;
-    updatedAt?: string | null;
-  } | null>(null);
+  const [ghOauthData, setGhOauthData] = useState<GitHubConnectorStatus | null>(null);
   const [ghOauthBusy, setGhOauthBusy] = useState(false);
   const [linearData, setLinearData] = useState<{
     ok?: boolean;
@@ -1011,8 +1008,8 @@ export default function ConnectorsModal({
                       ? 'غير مهيأ: أضف GITHUB_CLIENT_ID وGITHUB_CLIENT_SECRET إلى متغيرات Production'
                       : 'Not configured: add GITHUB_CLIENT_ID and GITHUB_CLIENT_SECRET to the Production environment'
                     : lang === 'ar'
-                    ? 'اربط حسابك (هوية فقط: read:user + user:email) مع تخزين مشفّر وإبطال عند الفصل'
-                    : 'Connect your account (identity only: read:user + user:email) with encrypted storage and revoke-on-disconnect'}
+                    ? 'اربط حسابك (هوية أولاً: read:user + user:email) ثم رقِّ الصلاحيات (repo + workflow) للمستودعات وطلبات السحب والمشكلات وسير العمل'
+                    : 'Connect your account (identity first: read:user + user:email), then upgrade (repo + workflow) for repos, PRs, issues, and Actions'}
                 </div>
               </div>
 
@@ -1047,6 +1044,8 @@ export default function ConnectorsModal({
                 )}
               </div>
             </div>
+
+            <GitHubSuiteCard lang={lang} status={ghOauthData} />
           </div>
 
           {/* 2e. Linear Card (unified contract + PKCE + rotating refresh pair) */}

@@ -15,7 +15,9 @@ export type AuditAction =
   | 'draft-created'
   | 'aggregate-read'
   | 'checks-read'
-  | 'project-synced';
+  | 'project-synced'
+  | 'operation-read'
+  | 'operation-write';
 
 export type AuditOutcome = 'succeeded' | 'failed' | 'denied';
 
