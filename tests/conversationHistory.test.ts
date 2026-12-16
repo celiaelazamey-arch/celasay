@@ -34,6 +34,57 @@ describe('bounded conversation context', () => {
     expect(result[0].content).toMatch(/end$/);
     expect(result[0].content).toContain('truncated');
   });
+  // Characterization tests: these describe today's boundaries, not a promise
+  // that omitting a user-provided URL is desirable.
+  it('retains the first user URL from a 25-message conversation', () => {
+    const input = Array.from({ length: 25 }, (_, i) => ({
+      role: i % 2 === 0 ? 'user' : 'assistant',
+      content: i === 0 ? 'https://example.org/first' : `turn ${i + 1}`,
+    }));
+    expect(selectConversationHistory(input).some((turn) => turn.content.includes('https://example.org/first'))).toBe(true);
+  });
+
+  it('keeps message five of eighteen because it falls in the recent window', () => {
+    const input = Array.from({ length: 18 }, (_, i) => ({
+      role: i % 2 === 0 ? 'user' : 'assistant',
+      content: i === 4 ? 'https://example.org/fifth' : i === 2 ? 'https://example.org/older' : `turn ${i + 1}`,
+    }));
+    expect(selectConversationHistory(input).some((turn) => turn.content.includes('https://example.org/fifth'))).toBe(true);
+  });
+
+  it('can discard an older URL when the first message and a newer URL occupy the anchors', () => {
+    const input = Array.from({ length: 25 }, (_, i) => ({
+      role: i % 2 === 0 ? 'user' : 'assistant',
+      content: i === 4 ? 'https://example.org/fifth' : i === 6 ? 'https://example.org/newer' : `turn ${i + 1}`,
+    }));
+    const selected = selectConversationHistory(input);
+    expect(selected.some((turn) => turn.content.includes('https://example.org/newer'))).toBe(true);
+    expect(selected.some((turn) => turn.content.includes('https://example.org/fifth'))).toBe(false);
+  });
+
+  it('drops a URL in the middle of a message exceeding 4000 characters', () => {
+    const url = 'https://example.org/middle';
+    const content = 'a'.repeat(2500) + url + 'b'.repeat(2500);
+    const [turn] = selectConversationHistory([{ role: 'user', content }]);
+    expect(turn.content).toHaveLength(4000);
+    expect(turn.content).toContain('truncated');
+    expect(turn.content).not.toContain(url);
+  });
+
+  it('can leave a partial URL at the truncation boundary', () => {
+    const url = 'https://example.org/' + 'p'.repeat(120);
+    const content = 'a'.repeat(1950) + url + 'b'.repeat(4000);
+    const [turn] = selectConversationHistory([{ role: 'user', content }]);
+    expect(turn.content).toContain('https://example.org/');
+    expect(turn.content).not.toContain(url);
+  });
+
+  it('cannot recover a URL that is older than the 200-message scan window', () => {
+    const input = [{ role: 'user', content: 'https://example.org/lost' },
+      ...Array.from({ length: 200 }, (_, i) => ({ role: 'user', content: `turn ${i}` }))];
+    expect(selectConversationHistory(input).some((turn) => turn.content.includes('https://example.org/lost'))).toBe(false);
+  });
+
   it('retains the retry flag through session restoration', () => {
     const session = sanitizeSession({ id: 's', title: 'test', messages: [
       { id: '1', role: 'assistant', content: 'fallback', timestamp: 'now', liveFallback: true },
