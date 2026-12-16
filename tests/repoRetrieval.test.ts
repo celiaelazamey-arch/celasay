@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { rankFiles, selectRelevantFiles } from '@/lib/repoRetrieval';
+import { retrievalQueryVariants } from '@/lib/retrievalAliases';
 
 /**
  * الاسترجاع قرار سياق: أي ملف يدخل رسالة النموذج وأي ملف يُستبعد. لذلك
@@ -12,6 +13,22 @@ type File = { path: string; content: string };
 const file = (path: string, content = ''): File => ({ path, content });
 
 const BUDGET = { maxFiles: 3, maxChars: 100, perFileChars: 40, scanChars: 500 };
+
+describe('retrievalQueryVariants', () => {
+  it('keeps the original query first and expands a recognized phrase deterministically', () => {
+    const query = 'التشكيل في النص';
+    const variants = retrievalQueryVariants(query);
+    expect(variants[0]).toBe(query);
+    expect(variants.length).toBeGreaterThan(1);
+    expect(retrievalQueryVariants(query)).toEqual(variants);
+  });
+
+  it('extracts code symbols from mixed-language questions', () => {
+    const variants = retrievalQueryVariants('Which modules declare REPO_LIMIT_MARKER and TOKEN_CAP_MARKER?');
+    expect(variants).toContain('REPO_LIMIT_MARKER');
+    expect(variants).toContain('TOKEN_CAP_MARKER');
+  });
+});
 
 describe('rankFiles', () => {
   it('returns the original order when the query is empty or too short to be meaningful', () => {
@@ -55,6 +72,25 @@ describe('rankFiles', () => {
     const files = [file('x.md', 'لوحة التحكم بالتحليلات'), file('y.md', 'نص لا علاقة له')];
     const { order } = rankFiles(files, 'التحليلات');
     expect(order[0]).toBe(0);
+  });
+
+  it('does not stem an Arabic run joined to a Latin word', () => {
+    const files = [file('a.md', 'prefixكاتبون'), file('b.md', 'نص مختلف')];
+    const { scores } = rankFiles(files, 'الكاتبون');
+    expect(scores[0]).toBe(0);
+  });
+
+  it('finds a code symbol that starts at the 8,000-character scan boundary', () => {
+    const symbol = 'LATE_STAGE_CANARY';
+    const longContent = `${'x'.repeat(7_998)}\n${symbol} = 17;`;
+    expect(longContent.length).toBeGreaterThan(8_000);
+    const files = [
+      file('a-unrelated.ts', 'ordinary unrelated content'),
+      file('module.ts', longContent),
+    ];
+    const { order, scores } = rankFiles(files, `where is ${symbol} declared?`);
+    expect(order[0]).toBe(1);
+    expect(scores[1]).toBeGreaterThan(scores[0]);
   });
 });
 

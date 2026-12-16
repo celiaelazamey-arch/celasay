@@ -19,6 +19,7 @@
     "eval:agent": "AGENT_EVAL_WRITE=1 vitest run tests/agentEval.test.ts",
     "eval:retrieval": "RETRIEVAL_EVAL_WRITE=1 vitest run tests/retrievalEval.test.ts",
     "eval:retrieval:check": "vitest run tests/retrievalEval.test.ts",
+    "eval:retrieval:latency": "RETRIEVAL_EVAL_TIMING=1 vitest run tests/retrievalEval.test.ts --reporter=verbose",
     "eval:golden": "node tools/golden/run-public.mjs",
     "benchmark": "node tools/benchmark.mjs",
     "triage:branches": "node tools/branchTriage.mjs",

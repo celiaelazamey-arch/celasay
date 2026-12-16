@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { existsSync, lstatSync, readFileSync, writeFileSync } from 'node:fs';
+import { performance } from 'node:perf_hooks';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -30,6 +31,7 @@ const REPORT_PATH = path.join(ROOT, 'docs/evidence/retrieval-eval-2026-12-16.jso
 const TOP_K = 12;
 const SCAN_CHARS = 8_000;
 const MISS_THRESHOLD = 3;
+const rankTimings: Array<{ id: string; ms: number }> = [];
 
 const TEXT_EXTENSIONS = new Set([
   '.css',
@@ -143,13 +145,16 @@ function summarizeBy(
 
 function evaluate(tasks: RetrievalTaskSet, corpus: RetrievableFile[]) {
   const corpusIndex = new Map(corpus.map((file, index) => [file.path, index]));
+  rankTimings.length = 0;
   const results = tasks.tasks.map((task) => {
     const expectedIndex = corpusIndex.get(task.expectedPath);
     if (expectedIndex === undefined) {
       throw new Error(`Expected file is absent from the retrieval corpus: ${task.expectedPath}`);
     }
 
+    const rankStartedAt = performance.now();
     const { order, scores } = rankFiles(corpus, task.query, SCAN_CHARS);
+    rankTimings.push({ id: task.id, ms: performance.now() - rankStartedAt });
     const expectedRankIndex = order.indexOf(expectedIndex);
     const top12 = order.slice(0, TOP_K).map((index) => ({
       path: corpus[index].path,
@@ -191,6 +196,8 @@ function evaluate(tasks: RetrievalTaskSet, corpus: RetrievableFile[]) {
       sha256: fingerprintCorpus(corpus),
       ranker: 'src/lib/repoRetrieval.ts::rankFiles',
       scannedCharactersPerFile: SCAN_CHARS,
+      beyondPrefixSymbolLookup: 'exact whole code identifiers from query/alias variants across the remaining file content',
+      proseBeyondPrefixScanned: false,
       excludes: [
         '.env* and credential/secret directories',
         '.agent/, benchmark-results/, coverage/, docs/evidence/, evals/',
@@ -226,6 +233,23 @@ function evaluate(tasks: RetrievalTaskSet, corpus: RetrievableFile[]) {
 const taskSet = JSON.parse(readFileSync(TASKS_PATH, 'utf8')) as RetrievalTaskSet;
 const corpus = loadTrackedCorpus();
 const report = evaluate(taskSet, corpus);
+
+if (process.env.RETRIEVAL_EVAL_TIMING === '1') {
+  const sortedMs = rankTimings.map((sample) => sample.ms).sort((a, b) => a - b);
+  const percentile = (p: number): number => {
+    const index = (sortedMs.length - 1) * p;
+    const low = Math.floor(index);
+    const high = Math.ceil(index);
+    return sortedMs[low] + (sortedMs[high] - sortedMs[low]) * (index - low);
+  };
+  console.log('RETRIEVAL_RANK_LATENCY', JSON.stringify({
+    files: corpus.length,
+    samples: sortedMs.length,
+    medianMs: percentile(0.5),
+    p95Ms: percentile(0.95),
+    maxMs: sortedMs.at(-1),
+  }));
+}
 
 describe('G2 deterministic retrieval evaluation', () => {
   it('uses the approved 30-query language distribution and existing expected files', () => {
