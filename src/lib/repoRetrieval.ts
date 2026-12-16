@@ -49,7 +49,75 @@ const PATH_WEIGHT = 2;
 /** حد أدنى لطول الاستعلام كي نعتبر الترتيب ذا معنى. */
 const MIN_QUERY_LENGTH = 2;
 const IDENTIFIER_CHARACTER = /[A-Za-z0-9_$]/;
-const CODE_SYMBOL = /^(?:[A-Z][A-Z0-9_$]*|[a-z_$][A-Za-z0-9_$]*[A-Z][A-Za-z0-9_$]*|[A-Z][a-z0-9]+(?:[A-Z][A-Za-z0-9_$]*)+|[a-z_$][a-z0-9]*(?:_[a-z0-9]+)+)$/;
+
+function isUppercaseAscii(character: string): boolean {
+  return character >= 'A' && character <= 'Z';
+}
+
+function isLowercaseAscii(character: string): boolean {
+  return character >= 'a' && character <= 'z';
+}
+
+function isDigit(character: string): boolean {
+  return character >= '0' && character <= '9';
+}
+
+/** Recognize code-like names in linear time; avoid ambiguous nested regex repeats. */
+function isCodeSymbol(value: string): boolean {
+  if (!value) return false;
+  const first = value[0];
+  const startsLikeIdentifier =
+    isUppercaseAscii(first) || isLowercaseAscii(first) || first === '_' || first === '$';
+  if (!startsLikeIdentifier) return false;
+
+  for (let index = 1; index < value.length; index += 1) {
+    const character = value[index];
+    if (
+      !isUppercaseAscii(character) &&
+      !isLowercaseAscii(character) &&
+      !isDigit(character) &&
+      character !== '_' &&
+      character !== '$'
+    ) {
+      return false;
+    }
+  }
+
+  if (isUppercaseAscii(first)) {
+    let index = 1;
+    while (index < value.length && (isLowercaseAscii(value[index]) || isDigit(value[index]))) {
+      index += 1;
+    }
+    if (index === 1) {
+      for (let cursor = 1; cursor < value.length; cursor += 1) {
+        if (isLowercaseAscii(value[cursor])) return false;
+      }
+      return true;
+    }
+    return index < value.length && isUppercaseAscii(value[index]);
+  }
+
+  for (let index = 1; index < value.length; index += 1) {
+    if (isUppercaseAscii(value[index])) return true;
+  }
+
+  let index = 1;
+  while (index < value.length && (isLowercaseAscii(value[index]) || isDigit(value[index]))) {
+    index += 1;
+  }
+  let segments = 0;
+  while (index < value.length) {
+    if (value[index] !== '_') return false;
+    index += 1;
+    const segmentStart = index;
+    while (index < value.length && (isLowercaseAscii(value[index]) || isDigit(value[index]))) {
+      index += 1;
+    }
+    if (index === segmentStart) return false;
+    segments += 1;
+  }
+  return segments > 0;
+}
 
 function maximumScores(scoreRows: number[][], itemCount: number): number[] {
   const scores = new Array<number>(itemCount).fill(0);
@@ -107,7 +175,7 @@ export function rankFiles<T extends RetrievableFile>(
 
   // Search beyond the fixed content prefix only for recognizable code symbols.
   // This keeps the bounded prose scan while covering late constants/identifiers.
-  const symbolQueries = [...new Set(queryVariants.filter((variant) => CODE_SYMBOL.test(variant)))];
+  const symbolQueries = [...new Set(queryVariants.filter(isCodeSymbol))];
   for (const [index, file] of files.entries()) {
     if (bodyScores[index] >= 3) continue;
     if (symbolQueries.some((symbol) => hasTailSymbol(file.content, symbol, scanChars))) {

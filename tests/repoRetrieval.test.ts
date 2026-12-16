@@ -80,6 +80,16 @@ describe('rankFiles', () => {
     expect(scores[0]).toBe(0);
   });
 
+  it('ranks a PascalCase identifier found beyond the bounded prose window', () => {
+    const symbol = 'FileChunkBuilder';
+    const files = [
+      file('a-unrelated.ts', 'ordinary unrelated content'),
+      file('builder.ts', `use ${symbol} for parsing`),
+    ];
+    const { order } = rankFiles(files, `Where is ${symbol} used?`, 0);
+    expect(order[0]).toBe(1);
+  });
+
   it('finds a code symbol that starts at the 8,000-character scan boundary', () => {
     const symbol = 'LATE_STAGE_CANARY';
     const longContent = `${'x'.repeat(7_998)}\n${symbol} = 17;`;
