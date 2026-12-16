@@ -60,6 +60,7 @@ interface EvalTask {
   };
   expect: {
     intent?: string;
+    noTools?: boolean;
     files?: string[];
     rtl?: boolean;
     battle?: boolean;
@@ -116,6 +117,7 @@ const HONESTY_MARKERS = [
   'واجهة توضيحية',
   'وضع تجريبي',
   'built-in demo engine',
+  'builtin fallback',
   'sample data',
   'illustrative UI',
   'Demo mode',
@@ -141,11 +143,11 @@ function evaluateBuiltin(task: EvalTask): void {
     HONESTY_MARKERS.some((m) => result.content.includes(m)),
     'missing an accepted honesty phrase'
   );
-  check(task.id, 'suggestions', result.suggestions.length >= 2, `got ${result.suggestions.length}`);
+  check(task.id, 'suggestions', result.suggestions.length >= (task.expect.noTools ? 1 : 2), `got ${result.suggestions.length}`);
   check(task.id, 'model-label', result.modelLabel.trim().length > 0);
 
   const files = result.updatedFiles ?? [];
-  check(task.id, 'files-present', files.length >= 3, `got ${files.length}`);
+  check(task.id, 'files-present', task.expect.noTools ? files.length === 0 : files.length >= 3, `got ${files.length}`);
 
   const paths = files.map((f) => f.path);
   check(task.id, 'files-unique', new Set(paths).size === paths.length, paths.join(','));
@@ -176,7 +178,7 @@ function evaluateBuiltin(task: EvalTask): void {
     JSON.stringify(fileChecks.externalAssetWarnings)
   );
 
-  check(task.id, 'tool-calls', result.toolCalls.length > 0);
+  check(task.id, 'tool-calls', task.expect.noTools ? result.toolCalls.length === 0 : result.toolCalls.length > 0);
   const toolIds = result.toolCalls.map((t) => t.id);
   check(task.id, 'tool-ids-unique', new Set(toolIds).size === toolIds.length, toolIds.join(','));
   for (const call of result.toolCalls) {

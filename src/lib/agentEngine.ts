@@ -7,7 +7,7 @@ import {
   ToolCallStep,
   WorkspaceFile,
 } from '@/types/arena';
-import { DEFAULT_BRANCH, DEFAULT_REPO, SELECTABLE_MODELS } from '@/data/arenaData';
+import { DEFAULT_REPO, SELECTABLE_MODELS } from '@/data/arenaData';
 import { languageForPath, sanitizeWorkspacePath } from '@/lib/workspace';
 import { callTool } from '@/lib/cells/mcp';
 import { selectRelevantFiles } from '@/lib/repoRetrieval';
@@ -87,7 +87,6 @@ import {
   postJsonCompletion,
   type ChatMessagePayload,
 } from '@/lib/llmTransport';
-import { buildRepoHealthTemplates } from '@/lib/templates/repoHealth';
 import { buildCloudOrganizerTemplates } from '@/lib/templates/cloudOrganizer';
 import { buildKanbanTemplates } from '@/lib/templates/kanbanBoard';
 import { buildLandingTemplates } from '@/lib/templates/landingPage';
@@ -2469,82 +2468,28 @@ export function runBuiltinAgent(
     }
   }
 
-  if (intent === 'repo') {
-    const { html, css, js } = buildRepoHealthTemplates();
-
+  // The fallback has no repository/network tools. Never present a fabricated
+  // audit or overwrite the workspace with a dashboard for an audit request.
+  if (intent === 'repo' || mode === 'direct') {
+    const repoRequest = intent === 'repo';
     return {
-      thinking:
-        lang === 'ar'
-          ? 'فحص هيكل مستودع celasay والتحقق من التكامل مع GitHub و Vercel و Supabase ثم بناء لوحة صحة المستودع.'
-          : 'Inspecting celasay structure, checking GitHub/Vercel/Supabase readiness, and generating an interactive Repo Health dashboard.',
-      thinkingDurationMs: 1140,
-      modelLabel: modelObj.name,
+      thinking: '',
+      thinkingDurationMs: 0,
+      modelLabel: 'Builtin fallback',
       simulated: true,
-      toolCalls: [
-        {
-          id: uid('tc'),
-          tool: 'call_connector_tool',
-          connectorSlug: 'github',
-          title: 'github.get_repository · celiaelazamey-arch/celasay',
-          status: 'completed',
-          durationMs: 280,
-          input: `{"repo":"${DEFAULT_REPO}"}`,
-          output: `{"default_branch":"main","active_branch":"${DEFAULT_BRANCH}","visibility":"public"}`,
-        },
-        {
-          id: uid('tc'),
-          tool: 'write_file',
-          title: 'write_file · index.html, styles.css, app.js',
-          status: 'completed',
-          durationMs: 340,
-          input: '{"files":["index.html","styles.css","app.js"]}',
-          output: 'Generated interactive Repository Health Dashboard in workspace',
-          fileTarget: 'index.html',
-        },
-        {
-          id: uid('tc'),
-          tool: 'bash',
-          title: 'bash · git status --short && npm run lint',
-          status: 'completed',
-          durationMs: 410,
-          input: 'git status --short',
-          output: '✓ Working tree synced · TypeScript strict mode enabled',
-        },
-      ],
-      updatedFiles: [
-        { path: 'index.html', language: 'html', content: html },
-        { path: 'styles.css', language: 'css', content: css },
-        { path: 'app.js', language: 'javascript', content: js },
-      ],
-      terminalOutput: [
-        `$ gh repo view ${DEFAULT_REPO}`,
-        `✓ Connected to ${DEFAULT_REPO} (branch: ${DEFAULT_BRANCH})`,
-        '✓ Live Repo Health Dashboard rendered on preview',
-      ],
-      content:
-        lang === 'ar'
-          ? `### نتائج فحص وتطوير المستودع \`${DEFAULT_REPO}\`
-
-قمت بفحص المستودع وتحديث **المعاينة الحية** بلوحة متابعة هندسية متكاملة. إليك أهم التحسينات المعمارية المطبقة والمقترحة:
-
-1. **هيكلة Next.js + TypeScript الصارمة**: فصل كامل بين واجهة المحادثة، استوديو الكود والمعاينة، ومحرك الوكيل الذكي (\`/api/agent\`).
-2. **التكامل الجاهز مع Supabase**: تم تضمين مخطط قاعدة بيانات متكامل لحفظ المحادثات والملفات وسجل المقارنات.
-3. **التوافق الفوري مع Vercel**: ضبط الإعدادات الأمنية وترويسات CORS ليعمل النشر التلقائي بمجرد دمج طلب السحب (PR).
-
-> هذه **معاينة من المحرك التجريبي المدمج**.`
-          : `### Repository Audit & Architecture Upgrade (\`${DEFAULT_REPO}\`)
-
-I inspected the repository and built a live **Repo Health Monitor** in the preview pane:
-
-1. **Strict Next.js + TypeScript Architecture**: Clean separation between Agent timeline, Workspace Studio IDE, and API routes (\`/api/agent\`, \`/api/github\`).
-2. **Supabase Persistence Ready**: Schema prepared for sessions, workspace files, and model comparison votes.
-3. **Zero-Config Vercel Deployment**: Configured headers and build scripts for instant preview and production deployments.
-
-> Preview from the **built-in demo engine**.`,
-      suggestions:
-        lang === 'ar'
-          ? ['ابنِ لوحة تحكم تحليلات SaaS متكاملة', 'أنشئ لوحة مهام Kanban للفريق']
-          : ['Build a full SaaS Analytics Dashboard', 'Create a team Kanban board'],
+      toolCalls: [],
+      updatedFiles: [],
+      terminalOutput: [],
+      content: repoRequest
+        ? (lang === 'ar'
+          ? 'المحرك التجريبي لا يستطيع فحص المستودع أو الموقع الحي في هذه المحادثة. لم أتحقق من GitHub أو Vercel أو Supabase، ولم أعدّل أي ملفات. أعد المحاولة بمزوّد فعّال وأدوات تتيح الوصول الفعلي، أو أرفق الملفات ونتائج الفحوص للمراجعة.'
+          : 'The builtin fallback cannot inspect the repository or live site in this conversation. It has not checked GitHub, Vercel, or Supabase, and has not modified any files. Retry with a configured provider and tools that can actually access them, or provide files and test results for review.')
+        : (lang === 'ar'
+          ? 'المحرك التجريبي لا يستطيع الإجابة عن هذا الطلب. لم تُعدَّل أي ملفات. أعد المحاولة بمزوّد نماذج فعّال.'
+          : 'The builtin fallback cannot answer this request. No files were changed. Retry with a configured model provider.'),
+      suggestions: lang === 'ar'
+        ? ['تحقق من إعدادات المزوّد وأعد المحاولة']
+        : ['Check the provider settings and retry'],
     };
   }
 

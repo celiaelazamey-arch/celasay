@@ -709,6 +709,23 @@ describe('POST /api/agent route coverage & guardrails', () => {
     expect(abortRes.headers.get('x-test-cookies')).toBe('applied');
   });
 
+  it.each(['agent', 'direct'] as const)('reports an unavailable provider safely in %s streaming mode', async (mode) => {
+    vi.stubEnv('OPENAI_API_KEY', '');
+    vi.stubEnv('GEMINI_API_KEY', '');
+    vi.stubEnv('OPENROUTER_API_KEY', '');
+    mockAuthedUser();
+    const res = await agentPost(new NextRequest('https://celasay.vercel.app/api/agent', {
+      method: 'POST',
+      headers: { 'x-forwarded-for': nextIp() },
+      body: JSON.stringify({ prompt: 'inspect github repo', mode, stream: true, lang: 'en' }),
+    }));
+    const events = parseSseEvents(await res.text());
+    expect(events.at(-1)).toMatchObject({
+      event: 'done',
+      data: { simulated: true, fallbackReason: 'no-api-key-configured', toolCalls: [], updatedFiles: [] },
+    });
+  });
+
   it('streams SSE with private, no-store header across direct, fallback, timeout skip, agent, and builtin modes', async () => {
     vi.stubEnv('OPENAI_API_KEY', 'srv-openai');
     // Keep this transport-path test deterministic even when CI injects all live provider secrets.

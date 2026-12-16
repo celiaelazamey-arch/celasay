@@ -54,7 +54,7 @@ Stack: **Next.js 16.5 (Turbopack) · React 19.3 · TypeScript 6.0 (strict) · Ta
 
 | | Signal | Measured | Evidence |
 |---|---|---|---|
-| ✅ | اختبارات معلنة (ثابتة بلا حلقات) | 2090 / 250 | `200 ملفات في tests/` |
+| ✅ | اختبارات معلنة (ثابتة بلا حلقات) | 2091 / 250 | `200 ملفات في tests/` |
 | ✅ | مسارات API محمية بـ requireUser | 100% | `34/34 مسار (+7 سطح مصادقة مستثنى صراحةً)` |
 | ✅ | بوابات CI مفعّلة | 12 / 12 | `.github/workflows/ci.yml` |
 | ✅ | actions مثبّتة بـ SHA | 100% | `22/22 مرجع في 9 ملف` |
@@ -63,7 +63,7 @@ Stack: **Next.js 16.5 (Turbopack) · React 19.3 · TypeScript 6.0 (strict) · Ta
 | ✅ | مستندات + SECURITY + CONTRIBUTING | 120 / 10 | `docs/*.md + SECURITY.md + CONTRIBUTING.md` |
 | ✅ | مكوّنات تحمل وسوم صدق صريحة | 2 / 1 | `src/components/*.tsx` |
 
-> 2090 اختباراً في 200 ملفاً — **معلنة** لا منفَّذة؛ العدد المنفَّذ يطبعه Vitest.
+> 2091 اختباراً في 200 ملفاً — **معلنة** لا منفَّذة؛ العدد المنفَّذ يطبعه Vitest.
 
 <!-- readiness:end -->
 
@@ -270,7 +270,7 @@ npm run test:e2e     # Playwright (Chromium سطح مكتب + جوال، 22 اخ
 npm run test:postgres # اختياري: عزل Postgres حقيقي محلي (POSTGRES_BIN — يخرج 2 إن غاب، لا 1)
 npm run proof:retry   # دليل واحد قابل للمشاركة: إعادة محاولة بعد ضياع الرد ⇒ لا كتابة ثانية (docs/evidence/retry-proof.json)
 npm run benchmark     # قياس CELIA المحلي ومقارنة الإنجاز وتعديل الكود بخط الأساس: benchmark-results/report.json
-npm run eval:agent    # تقييم حتمي لمخرجات الوكيل: 28 مهمة · 636 تحقّقًا · بلا شبكة (docs/evidence/agent-eval.json)
+npm run eval:agent    # تقييم حتمي لمخرجات الوكيل: 28 مهمة · 598 تحقّقًا · بلا شبكة (docs/evidence/agent-eval.json)
 npm run eval:golden   # حزمة Golden Runner العامة (36 حالة حتمية · مصفوفة أحكام · micro-USD): docs/evidence/golden-public-report.json
 npm run verify:python # مسح بايثون الثابت والأمني السريع (بلا اعتماديات، قراءة فقط)
 npm run deploy:plan   # وكيل نشر Vercel الحتمي ببايثون القياسية (plan/status/deploy): docs/DEPLOYMENT-AGENT-AR.md

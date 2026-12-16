@@ -618,7 +618,7 @@ export async function POST(req: NextRequest) {
           // Stream-safe PII rehydration: a placeholder may split across chunk
           // boundaries, so deltas pass through a hold-back rehydrator and the
           // authoritative 'done' payload is always fully rehydrated.
-          const streamRh = createStreamRehydrator(piiVault);
+          let streamRh = createStreamRehydrator(piiVault);
           const emitDelta = (delta: string) => {
             const safe = streamRh.push(delta);
             if (safe) emit('chunk', { delta: safe });
@@ -652,7 +652,11 @@ export async function POST(req: NextRequest) {
                 }
               } catch (err) {
                 if (signal.aborted) return;
-                if (emittedDelta) emit('status', { phase: 'reset' });
+                if (emittedDelta) {
+                  emit('status', { phase: 'reset' });
+                  // Discard any held-back fragment from the failed response.
+                  streamRh = createStreamRehydrator(piiVault);
+                }
                 const streamErrCode = sanitizeFallbackReason(err);
                 console.warn('External SSE unavailable:', streamErrCode);
                 // Prevent 60s + 60s double-timeout or retrying after hard safety violations.
@@ -674,27 +678,20 @@ export async function POST(req: NextRequest) {
             // verify) produces the envelope, then reveal it progressively.
             try {
               emit('status', { phase: 'generating', simulated: false, modelId });
-              const external = await runAgentLoop(
-                prompt,
-                lang,
-                apiSettings,
-                currentFiles,
-                {
-                  modelId,
-                  history,
-                  signal,
-                  preferAlternativeProvider,
-                  onStep: (s) =>
-                    emit('status', {
-                      phase: 'tool',
-                      simulated: false,
-                      modelId,
-                      step: s.step,
-                      tool: s.tool,
-                      ok: s.ok,
+              const external = mode === 'direct'
+                ? await runExternalLLM(prompt, lang, 'direct', apiSettings, currentFiles, {
+                    modelId, history, signal, preferAlternativeProvider,
+                  })
+                : await runAgentLoop(prompt, lang, apiSettings, currentFiles, {
+                    modelId,
+                    history,
+                    signal,
+                    preferAlternativeProvider,
+                    onStep: (s) => emit('status', {
+                      phase: 'tool', simulated: false, modelId,
+                      step: s.step, tool: s.tool, ok: s.ok,
                     }),
-                }
-              );
+                  });
               if (external) {
                 const words = external.content.split(/(\s+)/);
                 let buf = '';
@@ -730,7 +727,9 @@ export async function POST(req: NextRequest) {
             }
             await new Promise((r) => setTimeout(r, 8));
           }
-          finishWith(builtin);
+          finishWith(apiSettings.provider === 'builtin'
+            ? builtin
+            : { ...builtin, fallbackReason: 'no-api-key-configured' });
         }, req.signal)
       );
     }

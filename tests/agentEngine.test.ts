@@ -62,5 +62,24 @@ describe('runBuiltinAgent (demo engine)', () => {
   it('includes a demo disclosure inside repo-intent answers', () => {
     const result = runBuiltinAgent('تحسينات المستودع', 'ar', 'agent', 'auto', []);
     expect(result.content).toContain('المحرك التجريبي');
+    expect(result.content).toContain('لم أتحقق');
+    expect(result.toolCalls).toEqual([]);
+    expect(result.updatedFiles).toEqual([]);
+    expect(result.terminalOutput).toEqual([]);
   });
+  it.each(['ar', 'en'] as const)('does not fabricate repository work in %s', (lang) => {
+    const result = runBuiltinAgent('inspect github repo', lang, 'agent', 'auto', ['github']);
+    expect(result.simulated).toBe(true);
+    expect(result.toolCalls).toEqual([]);
+    expect(result.updatedFiles).toEqual([]);
+    expect(result.terminalOutput).toEqual([]);
+    expect(result.content).not.toMatch(/I inspected|قمت بفحص/);
+  });
+
+  it('does not generate an unrelated dashboard for direct fallback', () => {
+    const result = runBuiltinAgent('hello', 'en', 'direct', 'auto', []);
+    expect(result.updatedFiles).toEqual([]);
+    expect(result.toolCalls).toEqual([]);
+  });
+
 });

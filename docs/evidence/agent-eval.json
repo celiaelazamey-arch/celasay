@@ -41,13 +41,13 @@
     {
       "id": "ar-repo",
       "kind": "builtin",
-      "checks": 32,
+      "checks": 13,
       "passed": true
     },
     {
       "id": "en-repo",
       "kind": "builtin",
-      "checks": 32,
+      "checks": 13,
       "passed": true
     },
     {
@@ -173,7 +173,7 @@
   ],
   "totals": {
     "tasks": 28,
-    "checks": 636,
+    "checks": 598,
     "failures": 0
   },
   "proves": [
