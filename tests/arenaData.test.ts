@@ -134,7 +134,31 @@ describe('arenaData · INITIAL_CONNECTORS (honest seed state)', () => {
     const toolsBySlug = Object.fromEntries(
       INITIAL_CONNECTORS.map((connector) => [connector.slug, connector.tools.map((tool) => tool.name)])
     );
-    expect(toolsBySlug.github).toEqual(['get_repository', 'list_commits']);
+    expect(toolsBySlug.github).toEqual([
+      'list_repositories',
+      'get_repository',
+      'create_repository',
+      'update_repository',
+      'list_branches',
+      'create_branch',
+      'list_commits',
+      'list_pull_requests',
+      'get_pull_request',
+      'create_pull_request',
+      'update_pull_request',
+      'merge_pull_request',
+      'list_issues',
+      'get_issue',
+      'create_issue',
+      'update_issue',
+      'comment_issue',
+      'list_workflows',
+      'list_workflow_runs',
+      'get_workflow_run',
+      'dispatch_workflow',
+      'rerun_workflow',
+      'cancel_workflow_run',
+    ]);
     expect(toolsBySlug.vercel).toEqual([
       'get_deployment_status',
       'request_deploy_consent',
@@ -145,7 +169,10 @@ describe('arenaData · INITIAL_CONNECTORS (honest seed state)', () => {
     expect(toolsBySlug.notion).toEqual(['get_connection_status']);
     expect(toolsBySlug.dropbox).toEqual(['get_account']);
     expect(toolsBySlug.gmail).toEqual(['list_messages', 'create_draft']);
-    expect(JSON.stringify(toolsBySlug)).not.toMatch(/send|create_event|create_issue|create_page|execute_query|create_migration/);
+    const nonGitHubTools = Object.fromEntries(
+      Object.entries(toolsBySlug).filter(([slug]) => slug !== 'github')
+    );
+    expect(JSON.stringify(nonGitHubTools)).not.toMatch(/send|create_event|create_issue|create_page|execute_query|create_migration/);
   });
 
   it('pre-connects only GitHub public read — no other app pretends to be connected', () => {

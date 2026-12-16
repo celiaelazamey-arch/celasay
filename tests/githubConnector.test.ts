@@ -1,12 +1,17 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 import {
+  GITHUB_SUITE_SCOPE,
   buildGitHubAuthUrl,
   createGitHubState,
   getGitHubConfig,
+  githubServiceGrants,
   isGitHubConfigured,
+  missingGitHubScopes,
+  resolveGitHubAccessToken,
+  splitGitHubScopes,
 } from '../src/lib/connectors/github';
-import { encryptSecret } from '../src/lib/tokenEncryption';
+import { encryptSecret, decryptSecret } from '../src/lib/tokenEncryption';
 import { GET as statusGet } from '../src/app/api/connectors/github/status/route';
 import { GET as healthGet } from '../src/app/api/health/route';
 import { GET as connectGet, GITHUB_OAUTH_COOKIE } from '../src/app/api/connectors/github/connect/route';
@@ -327,5 +332,129 @@ describe('GitHub connector — routes', () => {
       (c) => c.url.includes('/rest/v1/user_connectors') && c.init?.method === 'DELETE'
     );
     expect(del).toBeDefined();
+  });
+
+  it('connect?suite=1 requests incremental repo and workflow scopes without delete_repo', async () => {
+    stubGitHubFetch();
+    const res = await connectGet(
+      req('http://localhost/api/connectors/github/connect?suite=1', '10.0.1.11')
+    );
+    expect([302, 307]).toContain(res.status);
+    const location = new URL(res.headers.get('location') || '');
+    expect(location.searchParams.get('scope')).toBe(GITHUB_SUITE_SCOPE);
+    expect(location.searchParams.get('scope')).toContain('repo');
+    expect(location.searchParams.get('scope')).toContain('workflow');
+    expect(location.searchParams.get('scope')).not.toContain('delete_repo');
+    expect(location.searchParams.get('scope')).not.toContain('admin:org');
+  });
+
+  it('status reports honest suiteGranted, services, and missingScopes for partial vs full grants', async () => {
+    stubGitHubFetch({
+      userRows: [
+        {
+          user_id: TEST_USER.id,
+          provider: 'github',
+          account_email: 'owner@example.com',
+          scope: 'read:user,user:email,repo',
+          encrypted_refresh_token: 'v1:sealed-empty-slot',
+          encrypted_access_token: 'v1:GH-ACCESS-CIPHER',
+          access_token_expires_at: null,
+          updated_at: '2026-12-05T00:00:00Z',
+        },
+      ],
+    });
+    const partialRes = await statusGet(
+      req('http://localhost/api/connectors/github/status', '10.0.1.12')
+    );
+    const partial = await partialRes.json();
+    expect(partial.suiteGranted).toBe(false);
+    expect(partial.missingScopes).toEqual(['workflow']);
+    expect(partial.services).toEqual({
+      repositories: true,
+      pull_requests: true,
+      issues: true,
+      actions: false,
+    });
+
+    stubGitHubFetch({
+      userRows: [
+        {
+          user_id: TEST_USER.id,
+          provider: 'github',
+          account_email: 'owner@example.com',
+          scope: 'read:user,user:email,repo,workflow',
+          encrypted_refresh_token: 'v1:sealed-empty-slot',
+          encrypted_access_token: 'v1:GH-ACCESS-CIPHER',
+          access_token_expires_at: null,
+          updated_at: '2026-12-05T00:00:00Z',
+        },
+      ],
+    });
+    const fullRes = await statusGet(
+      req('http://localhost/api/connectors/github/status', '10.0.1.13')
+    );
+    const full = await fullRes.json();
+    expect(full.suiteGranted).toBe(true);
+    expect(full.missingScopes).toEqual([]);
+    expect(full.services).toEqual({
+      repositories: true,
+      pull_requests: true,
+      issues: true,
+      actions: true,
+    });
+  });
+
+  it('parses comma- and space-separated GitHub scopes accurately', () => {
+    expect([...splitGitHubScopes('read:user,user:email repo,workflow')]).toEqual([
+      'read:user',
+      'user:email',
+      'repo',
+      'workflow',
+    ]);
+    expect(missingGitHubScopes('read:user,user:email')).toEqual(['repo', 'workflow']);
+    expect(githubServiceGrants('read:user user:email')).toEqual({
+      repositories: false,
+      pull_requests: false,
+      issues: false,
+      actions: false,
+    });
+  });
+
+  it('resolveGitHubAccessToken decrypts stored tokens and CAS-rotates previous-key rows', async () => {
+    const oldKey = '1'.repeat(64);
+    vi.stubEnv('TOKEN_ENCRYPTION_KEY', oldKey);
+    const oldCipher = encryptSecret('GH-ROT');
+    const oldRefreshCipher = encryptSecret('');
+    vi.stubEnv('TOKEN_ENCRYPTION_KEY', TEST_TOKEN_KEY);
+    vi.stubEnv('TOKEN_ENCRYPTION_KEY_PREVIOUS', oldKey);
+
+    const capture: FetchCall[] = [];
+    stubGitHubFetch({
+      capture,
+      userRows: [
+        {
+          user_id: TEST_USER.id,
+          provider: 'github',
+          account_email: 'owner@example.com',
+          scope: 'read:user,user:email,repo,workflow',
+          encrypted_refresh_token: oldRefreshCipher,
+          encrypted_access_token: oldCipher,
+          access_token_expires_at: null,
+          updated_at: '2026-12-05T00:00:00Z',
+        },
+      ],
+    });
+    const resolved = await resolveGitHubAccessToken(TEST_USER.id);
+    expect(resolved?.accessToken).toBe('GH-ROT');
+    const patch = capture.find(
+      (c) => c.url.includes('/rest/v1/user_connectors') && c.init?.method === 'PATCH'
+    );
+    expect(patch).toBeDefined();
+    const patchedBody = JSON.parse(String(patch?.init?.body)) as Record<string, string>;
+    vi.stubEnv('TOKEN_ENCRYPTION_KEY_PREVIOUS', '');
+    expect(decryptSecret(patchedBody.encrypted_access_token)).toBe('GH-ROT');
+
+    stubGitHubFetch({ userRows: [] });
+    expect(await resolveGitHubAccessToken(TEST_USER.id)).toBeNull();
   });
 });
