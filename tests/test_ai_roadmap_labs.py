@@ -174,6 +174,34 @@ class RoadmapPortfolioTests(unittest.TestCase):
         self.assertFalse(partial["ready"])
         self.assertIn("Python", partial["missing_steps"])
 
+    def test_project_count_must_be_a_non_negative_integer(self):
+        for invalid in (-1, 1.5, True):
+            with self.subTest(projects=invalid):
+                with self.assertRaises(ValueError):
+                    lab06.portfolio_ready([], invalid)
+
+    def test_personal_cli_report_and_json_output(self):
+        result = subprocess.run(
+            [sys.executable, "tools/ai_roadmap_labs/lab06_roadmap_portfolio.py",
+             "--completed", "الرياضيات", "--completed", "Python", "--projects", "1", "--json"],
+            cwd=ROOT, capture_output=True, text=True, timeout=30,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        report = json.loads(result.stdout)
+        self.assertEqual(report["progress"]["done_count"], 2)
+        self.assertEqual(report["progress"]["next_step"], "تحليل البيانات وSQL")
+        self.assertEqual(report["portfolio"]["projects_needed"], 1)
+        self.assertFalse(report["portfolio"]["ready"])
+        self.assertIn("ليست معيار توظيف", report["readiness_rule"])
+
+    def test_personal_cli_rejects_negative_project_counts(self):
+        result = subprocess.run(
+            [sys.executable, "tools/ai_roadmap_labs/lab06_roadmap_portfolio.py", "--projects", "-1"],
+            cwd=ROOT, capture_output=True, text=True, timeout=30,
+        )
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("غير سالب", result.stderr)
+
     def test_replacement_frame_declares_its_basis(self):
         frame = lab06.replacement_frame()
         self.assertIn("غير مُستَرجَع", frame["basis_ar"])

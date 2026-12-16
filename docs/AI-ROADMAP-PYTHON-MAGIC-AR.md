@@ -220,7 +220,17 @@ ML إنتاجي.
 
 ```sh
 python3 tools/ai_roadmap_labs/lab06_roadmap_portfolio.py
+# مرّر تقدمك الفعلي؛ كرّر --completed لكل خطوة مكتملة
+python3 tools/ai_roadmap_labs/lab06_roadmap_portfolio.py \
+  --completed 'الرياضيات' --completed 'Python' --projects 1
+# للاستخدام البرمجي أو التخزين الخارجي، اطلب JSON (لا يكتب المختبر ملفات)
+python3 tools/ai_roadmap_labs/lab06_roadmap_portfolio.py \
+  --completed 'الرياضيات' --completed 'Python' --projects 1 --json
 ```
+
+الخطوات المقبولة حرفيًا: `الرياضيات`، `Python`، `تحليل البيانات وSQL`,
+`Machine Learning`، `Deep Learning`. عدد المشاريع يجب أن يكون عددًا
+صحيحًا غير سالب. قاعدة الجاهزية تعليمية معلنة وليست معيار توظيف.
 
 **السر البرمجي:** قِس تقدمك على خريطة معلنة الخطوات، وتعرّف على
 موضعك فيها قبل أن تسأل سؤال الفناء الوجودي.

@@ -21,6 +21,9 @@
 
 from __future__ import annotations
 
+import argparse
+import json
+
 # خطوات الحلقة الخمس بترتيب عناوين فصولها الحرفي.
 ROADMAP_STEPS: list[str] = [
     "الرياضيات",
@@ -48,6 +51,8 @@ def progress(completed: list[str]) -> dict[str, object]:
 
 
 def portfolio_ready(completed: list[str], projects: int) -> dict[str, object]:
+    if isinstance(projects, bool) or not isinstance(projects, int) or projects < 0:
+        raise ValueError("projects must be a non-negative integer")
     state = progress(completed)
     missing = list(state["remaining"])  # type: ignore[arg-type]
     needed = max(0, MIN_PORTFOLIO_PROJECTS - projects)
@@ -57,6 +62,16 @@ def portfolio_ready(completed: list[str], projects: int) -> dict[str, object]:
         "projects": projects,
         "projects_needed": needed,
     }
+
+
+def _non_negative_int(value: str) -> int:
+    try:
+        parsed = int(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("أدخل عددًا صحيحًا غير سالب") from exc
+    if parsed < 0:
+        raise argparse.ArgumentTypeError("أدخل عددًا صحيحًا غير سالب")
+    return parsed
 
 
 def replacement_frame() -> dict[str, str]:
@@ -71,7 +86,61 @@ def replacement_frame() -> dict[str, str]:
     }
 
 
-def main() -> None:
+def _parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        description="تتبّع تقدمك على خريطة AI Engineer وقِس جاهزية البورتفوليو.",
+    )
+    parser.add_argument(
+        "--completed",
+        action="append",
+        choices=ROADMAP_STEPS,
+        default=[],
+        metavar="STEP",
+        help="خطوة مكتملة (كرّر الخيار لكل خطوة؛ الخيارات: الرياضيات، Python، تحليل البيانات وSQL، Machine Learning، Deep Learning)",
+    )
+    parser.add_argument(
+        "--projects",
+        type=_non_negative_int,
+        default=0,
+        metavar="COUNT",
+        help="عدد مشاريع البورتفوليو (عدد صحيح غير سالب)",
+    )
+    parser.add_argument("--json", action="store_true", help="اطبع النتيجة بصيغة JSON")
+    return parser
+
+
+def _personal_report(completed: list[str], projects: int) -> dict[str, object]:
+    return {
+        "progress": progress(completed),
+        "portfolio": portfolio_ready(completed, projects),
+        "readiness_rule": (
+            f"قاعدة تعليمية معلنة: إكمال الخطوات الخمس ومشروعان على الأقل؛ "
+            "ليست معيار توظيف أو معيارًا من الحلقة."
+        ),
+    }
+
+
+def main(argv: list[str] | None = None) -> None:
+    import sys
+
+    raw_args = list(sys.argv[1:] if argv is None else argv)
+    args = _parser().parse_args(raw_args)
+    if raw_args:
+        report = _personal_report(args.completed, args.projects)
+        if args.json:
+            print(json.dumps(report, ensure_ascii=False, indent=2, sort_keys=True))
+            return
+        state = report["progress"]
+        ready = report["portfolio"]
+        print("المختبر 06 — تقرير تقدمك")
+        print(f"  الخطوات المكتملة: {state['done_count']}/{len(ROADMAP_STEPS)}")  # type: ignore[index]
+        print(f"  الخطوة التالية: {state['next_step'] or 'اكتملت الخريطة'}")  # type: ignore[index]
+        print(f"  المتبقي: {', '.join(state['remaining']) or 'لا شيء'}")  # type: ignore[index]
+        print(f"  المشاريع: {ready['projects']} — يحتاج {ready['projects_needed']} إضافي")  # type: ignore[index]
+        print(f"  جاهزية العرض: {'نعم' if ready['ready'] else 'ليس بعد'}")  # type: ignore[index]
+        print(f"  {report['readiness_rule']}")
+        return
+
     print("المختبر 06 — الخريطة والبورتفوليو وسؤال الاستبدال (09:56 · 10:37 · 11:37)")
     partial = progress(["الرياضيات", "Python"])
     print(f"  أكمل خطوتين ← التالي: {partial['next_step']} (المتبقي: {len(partial['remaining'])})")  # type: ignore[arg-type]
