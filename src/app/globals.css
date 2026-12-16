@@ -616,6 +616,14 @@ html:not(.dark) .celasay-app .launcher-hero-field {
 /* Launcher (hero) surface                                            */
 /* ------------------------------------------------------------------ */
 
+/* The launcher fills only the scroll viewport between the fixed toolbar and
+   composer. Safe centering keeps the hero scrollable from the top on compact
+   or zoomed viewports where its content is taller than the available height. */
+.launcher-home {
+  justify-content: center;
+  justify-content: safe center;
+}
+
 .launcher-surface {
   background-color: #09090a;
 }

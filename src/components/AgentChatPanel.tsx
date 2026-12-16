@@ -561,7 +561,7 @@ export default function AgentChatPanel({
   return (
     <section
       data-testid="agent-chat-panel"
-      className={`relative flex-1 flex flex-col min-w-0 overflow-hidden text-zinc-900 dark:text-zinc-100 ${
+      className={`relative flex-1 flex flex-col min-h-0 min-w-0 overflow-hidden text-zinc-900 dark:text-zinc-100 ${
         launcher ? 'launcher-surface launcher-hero-field' : 'bg-zinc-50 dark:bg-[#0c0e13]'
       }`}
     >
@@ -764,12 +764,12 @@ export default function AgentChatPanel({
           if (!el) return;
           stickToBottomRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 120;
         }}
-        className={`flex-1 overflow-y-auto overscroll-contain ${launcher ? 'px-4 md:px-8' : 'px-4 md:px-8 py-6'}`}
+        className={`min-h-0 flex-1 overflow-y-auto overscroll-contain ${launcher ? 'px-4 md:px-8' : 'px-4 md:px-8 py-6'}`}
       >
         {launcher ? (
           <div
             data-testid="launcher-home"
-            className="relative z-10 mx-auto flex min-h-full w-full max-w-5xl flex-col items-center justify-start pb-2 pt-1 sm:justify-center sm:py-4"
+            className="launcher-home relative z-10 mx-auto flex min-h-full w-full max-w-[88rem] flex-col items-center"
           >
             {/* Hero lockup. The mark is the anchor; the rule below it is the
                 orbit fragment taken from the mark itself, not a divider. */}
