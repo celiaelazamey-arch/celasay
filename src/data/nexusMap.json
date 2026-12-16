@@ -6,7 +6,7 @@
     "repo": "celiaelazamey-arch/celasay",
     "productionUrl": "https://celasay.pro",
     "healthPath": "/api/health",
-    "repoFiles": 827,
+    "repoFiles": 829,
     "driveFiles": 108,
     "drivePresent": 79,
     "drivePending": 29,
@@ -18,7 +18,7 @@
     "vercelScope": "الالتزام المنشور يُستنسخ في commitSha داخل /api/health"
   },
   "counts": {
-    "github": 827,
+    "github": 829,
     "drive": 108,
     "vercel": 1
   },
@@ -4172,6 +4172,12 @@
       ]
     },
     {
+      "path": "tests/setupEnv.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "tests/shadowPerformance.test.ts",
       "surfaces": [
         "github"
@@ -5319,6 +5325,12 @@
     },
     {
       "path": "tools/sentinelSubsystems.mjs",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/setupEnv.mjs",
       "surfaces": [
         "github"
       ]
