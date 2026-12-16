@@ -47,6 +47,15 @@ export default function CouncilPanel({ council, lang }: CouncilPanelProps) {
 
   return (
     <div className="space-y-3 pt-2" data-testid="council-panel">
+      {/* وسم صدق [8]: المجلس استشاري — توصية لا تنفيذ (CELIA-ENGINEERING-LAWS §4). */}
+      <div
+        data-testid="council-scope"
+        className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-100 dark:bg-zinc-900 px-3 py-2 text-[11px] leading-relaxed text-zinc-600 dark:text-zinc-400"
+      >
+        {ar
+          ? 'المجلس استشاري: توصية معلّلة للمستخدم فقط — لا يُنفَّذ شيء تلقائياً ولا تُمنح سلطة تنفيذ (docs/CELIA-ENGINEERING-LAWS-AR.md §4).'
+          : 'The council is advisory: a reasoned recommendation to the user only — nothing executes automatically and it holds no execution authority (docs/CELIA-ENGINEERING-LAWS-AR.md §4).'}
+      </div>
       <div className={`rounded-xl border px-3.5 py-3 ${VERDICT_STYLE[council.decision]}`}>
         <div className="flex items-center gap-2 font-bold text-sm">
           <ShieldCheck className="w-4 h-4" />

@@ -62,10 +62,13 @@ afterEach(() => {
 });
 
 describe('PurgeDataSection', () => {
-  it('يخفي منطقة المحو بالكامل عندما يكون العلم معطّلًا', async () => {
+  it('يعلن المعطّل بدل إخفائه: تنبيه صريح وصفر أوامر حذف عندما يكون العلم معطّلًا', async () => {
     const calls = stubFetch(() => ({ status: 500, json: {} }), false);
     render(<PurgeDataSection lang="ar" onVerifiedPurge={onVerifiedPurge} />);
     await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
+    // [8] المعطّل يُعلَن لا يُخفى: لا نموذج خطر، لكن القارئ يعرف أن المسار موجود ومعطّل.
+    expect(await screen.findByTestId('purge-disabled-notice')).toBeTruthy();
+    expect(screen.getByText(/PURGE_OPS_ENABLED=false/)).toBeTruthy();
     expect(screen.queryByText(/منطقة الخطر/)).toBeNull();
     expect(calls).toHaveLength(0);
   });

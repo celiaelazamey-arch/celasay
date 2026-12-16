@@ -172,7 +172,21 @@ export default function PurgeDataSection({ lang, onVerifiedPurge }: PurgeDataSec
     }
   };
 
-  if (!checked || !enabled) return null;
+  if (!checked) return null;
+  // وسم صدق [8]: المعطّل يُعلَن لا يُخفى — الغياب الصامت يجعل القارئ يظن
+  // أن المسار غير موجود، والحقيقة أنه موجود ومعطّل بقرار مالك موثّق.
+  if (!enabled) {
+    return (
+      <div
+        data-testid="purge-disabled-notice"
+        className="rounded-xl border border-zinc-300 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 p-4 text-[12px] leading-relaxed text-zinc-600 dark:text-zinc-400"
+      >
+        {lang === 'ar'
+          ? '«احذف بياناتي» غير مفعّل: مسار المحو المحكوم معطّل في هذه النشرة (PURGE_OPS_ENABLED=false). لا نموذج حذف هنا — الفتح قرار مالك موثّق في docs/PURGE-CONTROLLED-OPS-AR.md.'
+          : '“Delete my data” is off: the controlled purge path is disabled in this deployment (PURGE_OPS_ENABLED=false). No deletion form is shown here — enabling it is an owner decision documented in docs/PURGE-CONTROLLED-OPS-AR.md.'}
+      </div>
+    );
+  }
 
   return (
     <section className="mt-6 pt-5 border-t border-red-500/25 text-xs" aria-labelledby="purge-heading">

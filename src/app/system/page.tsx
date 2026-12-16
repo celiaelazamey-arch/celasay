@@ -885,6 +885,42 @@ function ConstructiveReviewPanel() {
   );
 }
 
+/**
+ * وسم صدق [8]: ميزات «وضع الظل» تُعلَن على الصفحة بدل أن تُحسب ميزات كاملة.
+ * الموصل: CELIA-ENGINEERING-LAWS §4 (shadow/advisory — بلا سلطة تنفيذ) و§7
+ * (Strategy Freeze: الوحدات الثلاث «implemented but dormant»).
+ */
+function ShadowFeaturesPanel() {
+  const rows: { name: string; state: string }[] = [
+    { name: 'Task Lifecycle', state: 'موصولة في وضع الظل — تُسجّل ولا تأمر بالتنفيذ' },
+    { name: 'Evidence Decision · Evidence Provenance', state: 'استشارية — تُعلّل ولا تحسم' },
+    { name: 'executionProof · Intent Contract', state: 'استشارية — لا سلطة تنفيذ لها' },
+    { name: 'مجلس الخبراء (Expert council)', state: 'استشاري — توصية للمستخدم فقط' },
+    { name: 'مسار «احذف بياناتي» المحكوم', state: 'معطّل افتراضياً (PURGE_OPS_ENABLED=false) ويُعلن ذلك في الإعدادات' },
+  ];
+  return (
+    <section id="shadow-features" className={CARD}>
+      <h2 className="font-bold text-lg">ميزات وضع الظل — موصولة بلا سلطة تنفيذ</h2>
+      <p className="text-sm text-zinc-600 dark:text-zinc-400 leading-relaxed mt-2">
+        وسم صدق: هذه الوحدات موجودة في الشجرة وتعمل، لكنها في وضع الاستشارة فقط — لا
+        تنفّذ ولا تحسم ولا تُغيّر حالة. المصدر: docs/CELIA-ENGINEERING-LAWS-AR.md §4
+        و§7 (Strategy Freeze).
+      </p>
+      <ul className="mt-3 space-y-1.5 text-[13px]">
+        {rows.map((row) => (
+          <li key={row.name} className="flex flex-wrap items-baseline gap-2">
+            <span className="font-bold">{row.name}</span>
+            <span className="text-zinc-500 dark:text-zinc-400">— {row.state}</span>
+            <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-400">
+              وضع الظل
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 export default function SystemPage() {
   const cvab = readCvabReport();
   const verify = readVerificationReport();
@@ -917,6 +953,8 @@ export default function SystemPage() {
         </header>
 
         <ConstructiveReviewPanel />
+
+        <ShadowFeaturesPanel />
 
         <HikmahPanel />
 

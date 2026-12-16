@@ -46,6 +46,19 @@ describe('/system — أرقام من الملفات لا من النص', () => 
     expect(review).toContain('<strong><code class="rounded bg-zinc-100 dark:bg-zinc-800 px-1 text-[11px]">tools/*.py</code> = 40 مقابل 85:</strong>');
   });
 
+  it('[8] ميزات وضع الظل موسومة على الصفحة نفسها بحالة صريحة', () => {
+    const html = renderToStaticMarkup(createElement(SystemPage));
+    expect(html).toContain('id="shadow-features"');
+    expect(html).toContain('ميزات وضع الظل');
+    expect(html).toContain('Task Lifecycle');
+    expect(html).toContain('Evidence Decision · Evidence Provenance');
+    expect(html).toContain('بلا سلطة تنفيذ');
+    expect(html).toContain('وضع الظل');
+    expect(html).toContain('CELIA-ENGINEERING-LAWS-AR.md');
+    // والمعطّل يُعلن لا يُخفى:
+    expect(html).toContain('PURGE_OPS_ENABLED=false');
+  });
+
   it('عدد CVAB المعروض يطابق ملف الدليل فعلًا', () => {
     const raw = JSON.parse(readFileSync(CVAB, 'utf8')) as {
       cases: { pass: boolean }[];

@@ -1230,7 +1230,11 @@ export default function AgentChatPanel({
                 <option value="agent">{lang === 'ar' ? 'وكيل منفّذ' : 'Executing agent'}</option>
                 <option value="direct">{lang === 'ar' ? 'إجابة سريعة' : 'Quick answer'}</option>
                 <option value="battle">{lang === 'ar' ? 'مقارنة نموذجين' : 'Compare two models'}</option>
-                <option value="council">{lang === 'ar' ? 'مجلس الخبراء' : 'Expert council'}</option>
+                <option value="council">
+                  {lang === 'ar'
+                    ? 'مجلس الخبراء (استشاري — بلا سلطة تنفيذ)'
+                    : 'Expert council (advisory — no execution authority)'}
+                </option>
               </select>
 
               {mode === 'agent' || mode === 'direct' ? (
