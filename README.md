@@ -54,7 +54,7 @@ Stack: **Next.js 16.5 (Turbopack) · React 19.3 · TypeScript 6.0 (strict) · Ta
 
 | | Signal | Measured | Evidence |
 |---|---|---|---|
-| ✅ | اختبارات معلنة (ثابتة بلا حلقات) | 2148 / 250 | `206 ملفات في tests/` |
+| ✅ | اختبارات معلنة (ثابتة بلا حلقات) | 2150 / 250 | `207 ملفات في tests/` |
 | ✅ | مسارات API محمية بـ requireUser | 100% | `34/34 مسار (+7 سطح مصادقة مستثنى صراحةً)` |
 | ✅ | بوابات CI مفعّلة | 12 / 12 | `.github/workflows/ci.yml` |
 | ✅ | actions مثبّتة بـ SHA | 100% | `22/22 مرجع في 9 ملف` |
@@ -63,7 +63,7 @@ Stack: **Next.js 16.5 (Turbopack) · React 19.3 · TypeScript 6.0 (strict) · Ta
 | ✅ | مستندات + SECURITY + CONTRIBUTING | 121 / 10 | `docs/*.md + SECURITY.md + CONTRIBUTING.md` |
 | ✅ | مكوّنات تحمل وسوم صدق صريحة | 2 / 1 | `src/components/*.tsx` |
 
-> 2148 اختباراً في 206 ملفاً — **معلنة** لا منفَّذة؛ العدد المنفَّذ يطبعه Vitest.
+> 2150 اختباراً في 207 ملفاً — **معلنة** لا منفَّذة؛ العدد المنفَّذ يطبعه Vitest.
 
 <!-- readiness:end -->
 

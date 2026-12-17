@@ -45,9 +45,12 @@ import VerificationBadge from '@/components/VerificationBadge';
 import LoopGuardBadges from '@/components/LoopGuardBadges';
 import { SELECTABLE_MODELS, UI_STRINGS } from '@/data/arenaData';
 import { sanitizeWorkspacePath } from '@/lib/workspace';
+import { useSessionDraft, type SessionDraft } from '@/lib/sessionDraft';
 import { hasClearlyBinaryHeader, hasClearlyBinaryMetadata, readAttachmentHeader } from '@/lib/attachmentType';
 
 interface AgentChatPanelProps {
+  sessionId?: string;
+  sessionDraft?: SessionDraft;
   lang: Language;
   mode: AgentMode;
   onChangeMode: (mode: AgentMode) => void;
@@ -271,6 +274,8 @@ function LiveExecutionStepper({ lang, onStop, progress }: {
 }
 
 export default function AgentChatPanel({
+  sessionId = '',
+  sessionDraft,
   lang,
   mode,
   onChangeMode,
@@ -295,17 +300,14 @@ export default function AgentChatPanel({
   branchName,
 }: AgentChatPanelProps) {
   const t = UI_STRINGS[lang];
-  const [input, setInput] = useState('');
+  // The workspace supplies a store that survives navigation; the fallback also
+  // keeps this component usable in isolation.
+  const fallbackDraft = useSessionDraft(sessionId);
+  const { input, setInput, pendingFiles, setPendingFiles, encodingWarnings, setEncodingWarnings,
+    attachErrors, setAttachErrors, noNewAttachments, setNoNewAttachments, voiceError, setVoiceError,
+    readingFiles, setReadingFiles, isListening, setIsListening, readingSessions } = sessionDraft ?? fallbackDraft;
   const [showMoreExamples, setShowMoreExamples] = useState(false);
-  const [pendingFiles, setPendingFiles] = useState<{ name: string; content: string }[]>([]);
-  const [encodingWarnings, setEncodingWarnings] = useState<Set<string>>(() => new Set());
   const [openThinkingIds, setOpenThinkingIds] = useState<Record<string, boolean>>({});
-  const [attachErrors, setAttachErrors] = useState<{ name: string; reason: 'limit' | 'size' | 'read' | 'name' | 'duplicate' | 'type' }[]>([]);
-  const [noNewAttachments, setNoNewAttachments] = useState(false);
-  const [voiceError, setVoiceError] = useState<string | null>(null);
-  const [readingFiles, setReadingFiles] = useState(false);
-  const readingFilesRef = useRef(false);
-  const [isListening, setIsListening] = useState(false);
   const [showRoutingModal, setShowRoutingModal] = useState(false);
   const [showOpsMenu, setShowOpsMenu] = useState(false);
   const [opsAnchor, setOpsAnchor] = useState<{ top: number; left: number } | null>(null);
@@ -356,7 +358,7 @@ export default function AgentChatPanel({
 
   const handleSubmit = (e?: React.FormEvent) => {
     e?.preventDefault();
-    if (!input.trim() || isRunning || readingFilesRef.current) return;
+    if (!input.trim() || isRunning || readingSessions.current.has(sessionId)) return;
     stickToBottomRef.current = true;
     onSendPrompt(input.trim(), pendingFiles.length > 0 ? pendingFiles : undefined);
     setInput('');
@@ -373,8 +375,8 @@ export default function AgentChatPanel({
   const handleFileAttach = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const inputElement = e.target;
     const files = inputElement.files;
-    if (!files || files.length === 0 || readingFilesRef.current) return;
-    readingFilesRef.current = true;
+    if (!files || files.length === 0 || readingSessions.current.has(sessionId)) return;
+    readingSessions.current.add(sessionId);
     setReadingFiles(true);
     setAttachErrors([]);
     setNoNewAttachments(false);
@@ -423,7 +425,7 @@ export default function AgentChatPanel({
       setNoNewAttachments(rejected.length > 0 && loaded.length === 0);
     } finally {
       inputElement.value = '';
-      readingFilesRef.current = false;
+      readingSessions.current.delete(sessionId);
       setReadingFiles(false);
     }
   };
@@ -1273,7 +1275,7 @@ export default function AgentChatPanel({
                     data-testid="quick-action-card"
                     disabled={readingFiles || isRunning || (idx === 0 && !!onSelectNav && (!!input.trim() || pendingFiles.length > 0))}
                     onClick={() => {
-                      if (readingFilesRef.current || isRunning) return;
+                      if (readingSessions.current.has(sessionId) || isRunning) return;
                       if (idx === 0 && onSelectNav) {
                         if (input.trim() || pendingFiles.length > 0) return;
                         onSelectNav('research');

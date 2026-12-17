@@ -6,6 +6,7 @@ import { checkTransfer, checkTurn, charterNotice } from '@/lib/quranCharter';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Sidebar from '@/components/Sidebar';
 import AgentChatPanel from '@/components/AgentChatPanel';
+import { useSessionDraft } from '@/lib/sessionDraft';
 import { guardLinesFrom } from '@/components/LoopGuardBadges';
 import WorkspaceStudio from '@/components/WorkspaceStudio';
 import LeaderboardView from '@/components/LeaderboardView';
@@ -428,6 +429,7 @@ function AccountWorkspace({ status, applyAuthUser }: {
   }, []);
 
   const activeSession = sessions.find((s) => s.id === activeSessionId) || sessions[0];
+  const sessionDraft = useSessionDraft(activeSession?.id || '');
   const privateFiles = React.useMemo(() => checkTransfer(activeSession?.files ?? []), [activeSession?.files]);
   const activeSessionRunning = !!activeSession && runningSessionIds.includes(activeSession.id);
 
@@ -1492,6 +1494,8 @@ function AccountWorkspace({ status, applyAuthUser }: {
 
           <div className={`${workspaceOpen && mobileView === 'studio' ? 'hidden lg:flex' : 'flex'} flex-1 min-w-0 min-h-0 flex-col`}>
           <AgentChatPanel
+            sessionId={activeSession?.id || ''}
+            sessionDraft={sessionDraft}
             lang={lang}
             mode={activeSession?.mode || 'agent'}
             onChangeMode={(mode: AgentMode) => {

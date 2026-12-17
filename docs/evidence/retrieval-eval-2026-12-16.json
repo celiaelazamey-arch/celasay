@@ -9,8 +9,8 @@
   },
   "corpus": {
     "source": "Git-tracked UTF-8 text files read from the local working tree",
-    "files": 780,
-    "sha256": "83476794ccd6a72b02222aaae46960229c53c64c13e84f533f569e6c6c9ec398",
+    "files": 783,
+    "sha256": "45891455887141c66d31a99aaeca1f0299c02d033ad7d69925dc14581f277f30",
     "ranker": "src/lib/repoRetrieval.ts::rankFiles",
     "scannedCharactersPerFile": 8000,
     "beyondPrefixSymbolLookup": "exact whole code identifiers from query/alias variants across the remaining file content",
