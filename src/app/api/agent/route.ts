@@ -1,4 +1,4 @@
-import { selectConversationHistory } from '@/lib/conversationHistory';
+import { sanitizeUrlAnchors, selectConversationHistory } from '@/lib/conversationHistory';
 import { admitAgent } from '@/lib/agentAllowance';
 import { sunnahAnswer } from '@/lib/sunnah';
 import { checkTurn, charterNotice } from '@/lib/quranCharter';
@@ -284,6 +284,7 @@ async function runRealBattle(
   apiSettings: ApiSettings,
   currentFiles: WorkspaceFile[],
   history: HistoryTurn[],
+  contextAnchors: string[],
   requestedPair: string[] | undefined,
   signal: AbortSignal
 ): Promise<AgentPayload | 'needs-second-model' | null> {
@@ -324,6 +325,7 @@ async function runRealBattle(
     runExternalLLM(prompt, lang, 'direct', apiSettings, currentFiles, {
       modelId: sideModelId,
       history,
+      contextAnchors,
       signal: battleController.signal,
     }).then(
       (res) => {
@@ -518,6 +520,11 @@ export async function POST(req: NextRequest) {
       content: redactPii(t.content, piiVault),
     }));
 
+    const rawContext = body?.context;
+    const rawAnchors = rawContext && typeof rawContext === 'object' && !Array.isArray(rawContext)
+      ? (rawContext as Record<string, unknown>).anchors : undefined;
+    const contextAnchors = sanitizeUrlAnchors(rawAnchors).map((anchor) => redactPii(anchor, piiVault));
+
     if (mode === 'council') {
       // `modelId` هنا اختيار المستخدم لا ثابت: تثبيته على `auto` كان يُلغي
       // اختياره من القائمة. `assignSeatModels` يحترم الاختيار الصريح.
@@ -530,6 +537,7 @@ export async function POST(req: NextRequest) {
       }));
       const { session, routing } = await runCouncil(prompt, lang, apiSettings, currentFiles, {
         history,
+        contextAnchors,
         signal: req.signal,
         modelId,
         preferAlternativeProvider,
@@ -582,6 +590,7 @@ export async function POST(req: NextRequest) {
         apiSettings,
         currentFiles,
         history,
+        contextAnchors,
         requestedPair,
         req.signal
       );
@@ -630,7 +639,7 @@ export async function POST(req: NextRequest) {
                     emittedDelta = true;
                     emitDelta(delta);
                   },
-                  { modelId, history, signal, preferAlternativeProvider }
+                  { modelId, history, contextAnchors, signal, preferAlternativeProvider }
                 );
                 if (streamed) {
                   finishWith(streamed);
@@ -666,11 +675,12 @@ export async function POST(req: NextRequest) {
               emit('status', { phase: 'generating', simulated: false, modelId });
               const external = mode === 'direct'
                 ? await runExternalLLM(prompt, lang, 'direct', apiSettings, currentFiles, {
-                    modelId, history, signal, preferAlternativeProvider,
+                    modelId, history, contextAnchors, signal, preferAlternativeProvider,
                   })
                 : await runAgentLoop(prompt, lang, apiSettings, currentFiles, {
                     modelId,
                     history,
+                    contextAnchors,
                     signal,
                     preferAlternativeProvider,
                     onStep: (s) => emit('status', {
@@ -725,7 +735,7 @@ export async function POST(req: NextRequest) {
     const cacheEligible = isCacheEligible({
       mode,
       piiRedactions: piiVault.total,
-      historyTurns: history.length,
+      historyTurns: history.length + (contextAnchors.length ? 1 : 0),
       fileCount: currentFiles.length,
       connectorCount: enabledConnectors.length,
       prompt,
@@ -776,12 +786,14 @@ export async function POST(req: NextRequest) {
             ? await runAgentLoop(prompt, lang, apiSettings, currentFiles, {
                 modelId,
                 history,
+                contextAnchors,
                 signal: req.signal,
                 preferAlternativeProvider,
               })
             : await runExternalLLM(prompt, lang, mode, apiSettings, currentFiles, {
                 modelId,
                 history,
+                contextAnchors,
                 signal: req.signal,
                 preferAlternativeProvider,
               });
@@ -817,7 +829,7 @@ export async function POST(req: NextRequest) {
             files: currentFiles,
             piiRedactions: piiVault.total,
             wantsStream: false,
-            optedOut: body?.queueOnQuotaExhausted === false,
+            optedOut: body?.queueOnQuotaExhausted === false || contextAnchors.length > 0,
             reason: fallbackReason,
           });
           if (queued) {

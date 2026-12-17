@@ -125,6 +125,7 @@ export function sanitizeMessage(raw: unknown): ChatMessage | null {
   };
   if (typeof raw.simulated === 'boolean') msg.simulated = raw.simulated;
   if (typeof raw.liveFallback === 'boolean') msg.liveFallback = raw.liveFallback;
+  if (typeof raw.errorDetail === 'string' && /^(?:HTTP [1-5]\d\d|stream-error|network-error|request-failed|ECONNREFUSED|ECONNRESET|ETIMEDOUT|ENOTFOUND|charter-review|charter-block|agent-allowance-exhausted|agent-paused|agent-allowance-unavailable)$/.test(raw.errorDetail)) msg.errorDetail = raw.errorDetail;
   const thinking = str(raw.thinking, 20_000);
   if (thinking) msg.thinking = thinking;
   if (typeof raw.thinkingDurationMs === 'number') {

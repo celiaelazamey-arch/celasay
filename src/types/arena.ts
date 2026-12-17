@@ -123,6 +123,8 @@ export interface OutputVerificationSummary {
   passed: boolean;
 }
 
+export type AgentProgress = 'generating' | 'streaming' | 'tool-ok' | 'tool-error' | 'receiving' | 'reset';
+
 export interface ChatMessage {
   id: string;
   role: 'user' | 'assistant';
@@ -137,6 +139,8 @@ export interface ChatMessage {
   simulated?: boolean;
   /** A live provider failed before the built-in preview was used. Never stores raw error codes. */
   liveFallback?: boolean;
+  /** Sanitized technical code only; no provider response bodies or secrets. */
+  errorDetail?: string;
   suggestions?: string[];
   battleCandidates?: [BattleCandidate, BattleCandidate];
   battleVote?: 'A' | 'B' | 'tie' | null;

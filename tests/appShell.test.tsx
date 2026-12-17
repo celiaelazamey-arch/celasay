@@ -597,8 +597,69 @@ describe('page.tsx — one agent turn over SSE', () => {
     await waitFor(() => {
       const messages = (childProps.chat!.messages as { role: string }[]) || [];
       expect(messages.some((m) => m.role === 'assistant')).toBe(true);
+      const error = (childProps.chat!.messages as { content: string; errorDetail?: string }[]).find((m) => m.errorDetail === 'stream-error');
+      expect(error?.content).toMatch(/المحاولة/);
+      expect(error?.content).not.toContain('stream-error');
       // The shell stays mounted after a failed turn.
       expect(screen.getByTestId('chat')).toBeTruthy();
+    });
+  });
+
+  it('waits neutrally for a slow provider and only reports received stream events', async () => {
+    signedIn();
+    let controller!: ReadableStreamDefaultController<Uint8Array>;
+    const encoder = new TextEncoder();
+    stubFetch({
+      '/api/supabase': () => Response.json({ sessions: [] }),
+      '/api/agent': () => new Response(new ReadableStream({ start(c) { controller = c; } }),
+        { headers: { 'content-type': 'text/event-stream' } }),
+    });
+    await renderApp();
+    fireEvent.click(screen.getByLabelText('send'));
+    await waitFor(() => expect(childProps.chat!.isRunning).toBe(true));
+    expect(childProps.chat!.progress).toBeUndefined();
+    await act(async () => { controller.enqueue(encoder.encode('event: status\ndata: {"phase":"tool","ok":true}\n\n')); });
+    await waitFor(() => expect(childProps.chat!.progress).toBe('tool-ok'));
+    await act(async () => {
+      controller.enqueue(encoder.encode('event: done\ndata: {"content":"ok","updatedFiles":[],"terminalOutput":[]}\n\n'));
+      controller.close();
+    });
+    await waitFor(() => expect(childProps.chat!.isRunning).toBe(false));
+    expect(childProps.chat!.progress).toBeUndefined();
+  });
+
+  it('keeps neutral progress through a full non-streaming turn until the answer arrives', async () => {
+    signedIn();
+    let finish!: (response: Response) => void;
+    let sent: RequestInit | undefined;
+    stubFetch({
+      '/api/supabase': () => Response.json({ sessions: [] }),
+      '/api/agent': (init) => { sent = init; return new Promise<Response>((resolve) => { finish = resolve; }); },
+    });
+    await renderApp();
+    await waitFor(() => expect(childProps.chat).toBeTruthy());
+    act(() => { (childProps.chat.onChangeMode as (mode: string) => void)('battle'); });
+    await waitFor(() => expect(childProps.chat.mode).toBe('battle'));
+    fireEvent.click(screen.getByLabelText('send'));
+    await waitFor(() => expect(childProps.chat.isRunning).toBe(true));
+    expect(JSON.parse(String(sent?.body)).stream).toBe(false);
+    expect(childProps.chat.progress).toBeUndefined();
+    await act(async () => { finish(Response.json({ content: 'complete answer', updatedFiles: [], terminalOutput: [] })); });
+    await waitFor(() => expect(childProps.chat.isRunning).toBe(false));
+    expect((childProps.chat.messages as { content: string }[]).some((m) => m.content === 'complete answer')).toBe(true);
+    expect(childProps.chat.progress).toBeUndefined();
+  });
+
+  it('turns HTTP 500 into a friendly message with a diagnostic code', async () => {
+    signedIn();
+    stubFetch({ '/api/supabase': () => Response.json({ sessions: [] }), '/api/agent': () => Response.json({}, { status: 500 }) });
+    await renderApp();
+    fireEvent.click(screen.getByLabelText('send'));
+    await waitFor(() => {
+      const msgs = childProps.chat!.messages as { role: string; content: string; errorDetail?: string }[];
+      const error = msgs.find((m) => m.errorDetail === 'HTTP 500');
+      expect(error?.content).toMatch(/المحاولة/);
+      expect(error?.content).not.toContain('500');
     });
   });
 

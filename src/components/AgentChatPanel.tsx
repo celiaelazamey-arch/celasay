@@ -10,7 +10,6 @@ import {
   Sparkles,
   Globe2,
   SearchCheck,
-  FolderKanban,
   Mic,
   MicOff,
   Command,
@@ -34,6 +33,7 @@ import {
 } from 'lucide-react';
 import {
   AgentMode,
+  AgentProgress,
   ChatMessage,
   ConnectorApp,
   Language,
@@ -45,6 +45,7 @@ import VerificationBadge from '@/components/VerificationBadge';
 import LoopGuardBadges from '@/components/LoopGuardBadges';
 import { SELECTABLE_MODELS, UI_STRINGS } from '@/data/arenaData';
 import { sanitizeWorkspacePath } from '@/lib/workspace';
+import { hasClearlyBinaryHeader, hasClearlyBinaryMetadata, readAttachmentHeader } from '@/lib/attachmentType';
 
 interface AgentChatPanelProps {
   lang: Language;
@@ -54,6 +55,7 @@ interface AgentChatPanelProps {
   onChangeModel: (id: string) => void;
   messages: ChatMessage[];
   isRunning: boolean;
+  progress?: AgentProgress;
   onStop: () => void;
   onOpenMobileMenu?: () => void;
   onOpenCommandPalette?: () => void;
@@ -243,121 +245,27 @@ function ToolCallGroup({
   );
 }
 
-function LiveExecutionStepper({
-  lang,
-  onStop,
-}: {
-  lang: Language;
-  onStop: () => void;
+function LiveExecutionStepper({ lang, onStop, progress }: {
+  lang: Language; onStop: () => void; progress?: AgentProgress;
 }) {
-  const [elapsed, setElapsed] = useState(0.8);
-  const [activeStep, setActiveStep] = useState(1);
-
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setElapsed((prev) => {
-        const next = Number((prev + 0.3).toFixed(1));
-        if (next >= 1.5 && next < 3.2) setActiveStep(2);
-        else if (next >= 3.2 && next < 5.0) setActiveStep(3);
-        else if (next >= 5.0) setActiveStep(4);
-        return next;
-      });
-    }, 300);
-    return () => clearInterval(timer);
-  }, []);
-
-  const steps = [
-    {
-      num: 1,
-      title: lang === 'ar' ? 'فهم النوايا والحراس' : 'Intent Analysis',
-      sub: lang === 'ar' ? 'فحص الطلب وحراس الأمان' : 'Guardrails check',
-    },
-    {
-      num: 2,
-      title: lang === 'ar' ? 'التوجيه التكيفي المقيس' : 'Verified Adaptive Routing',
-      sub: lang === 'ar' ? 'مطابقة النموذج الفعلي المستدعى' : 'Matches actual invoked model',
-    },
-    {
-      num: 3,
-      title: lang === 'ar' ? 'التنفيذ المعزول' : 'Sandbox Execution',
-      sub: lang === 'ar' ? 'تشغيل الأدوات في الحاوية' : 'Deterministic isolation',
-    },
-    {
-      num: 4,
-      title: lang === 'ar' ? 'المعاينة الحية' : 'Live Preview',
-      sub: lang === 'ar' ? 'توليد المخرجات الآمنة' : 'Formatting responses',
-    },
-  ];
-
+  const labels: Record<AgentProgress, { ar: string; en: string }> = {
+    generating: { ar: 'جارٍ إعداد الرد…', en: 'Preparing the response…' },
+    streaming: { ar: 'جارٍ إعداد بث الرد…', en: 'Preparing the response stream…' },
+    receiving: { ar: 'جارٍ استلام الرد…', en: 'Receiving the response…' },
+    'tool-ok': { ar: 'أبلغ الخادم عن اكتمال خطوة أداة.', en: 'The server reported a completed tool step.' },
+    'tool-error': { ar: 'أبلغ الخادم عن تعذّر خطوة أداة.', en: 'The server reported a failed tool step.' },
+    reset: { ar: 'تعذّر استكمال الرد السابق؛ جارٍ إعادة المحاولة…', en: 'The previous response was interrupted; retrying…' },
+  };
   return (
-    <div
-      data-testid="live-execution-stepper"
-      className="rounded-2xl border border-brand-red-500/25 bg-white/80 dark:bg-[#11131a]/90 backdrop-blur-md p-4 text-xs shadow-xl space-y-3.5 transition-all animate-in fade-in duration-300"
-    >
-      <div className="flex items-center justify-between gap-2 border-b border-zinc-200/60 dark:border-white/[.07] pb-2.5">
-        <div className="flex items-center gap-2 font-semibold text-zinc-900 dark:text-zinc-100">
-          <span className="live-pulse-dot shrink-0" />
-          <span className="text-sm">
-            {lang === 'ar'
-              ? 'الوكيل ينفّذ المهمة بتوجيه تكيفي...'
-              : 'Agent actively executing task...'}
-          </span>
-        </div>
-        <div className="flex items-center gap-2">
-          <span className="px-2 py-0.5 rounded-full bg-brand-red-500/10 text-brand-red-600 dark:text-brand-red-400 font-mono text-[11px] font-bold">
-            {elapsed.toFixed(1)}s
-          </span>
-          <button
-            type="button"
-            onClick={onStop}
-            aria-label={lang === 'ar' ? 'إيقاف التنفيذ' : 'Stop execution'}
-            className="px-2 py-0.5 rounded-lg border border-brand-red-500/30 text-brand-red-600 dark:text-brand-red-400 text-[10px] hover:bg-brand-red-500/10 transition"
-          >
-            {lang === 'ar' ? 'إيقاف' : 'Stop'}
-          </button>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
-        {steps.map((st) => {
-          const isDone = activeStep > st.num;
-          const isCurrent = activeStep === st.num;
-          return (
-            <div
-              key={st.num}
-              className={`rounded-xl p-2.5 transition border ${
-                isCurrent
-                  ? 'bg-brand-red-500/10 border-brand-red-500/40 text-brand-red-600 dark:text-brand-red-300 shadow-sm'
-                  : isDone
-                  ? 'bg-emerald-500/[.07] border-emerald-500/25 text-emerald-700 dark:text-emerald-300'
-                  : 'bg-zinc-50 dark:bg-white/[.02] border-zinc-200/50 dark:border-white/[.05] text-zinc-400 dark:text-zinc-500'
-              }`}
-            >
-              <div className="flex items-center gap-1.5 mb-1 font-semibold text-[11px]">
-                {isDone ? (
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-                ) : isCurrent ? (
-                  <Loader2 className="w-3.5 h-3.5 text-brand-red-500 animate-spin shrink-0" />
-                ) : (
-                  <span className="w-3.5 h-3.5 rounded-full border border-current grid place-items-center text-[9px] shrink-0">
-                    {st.num}
-                  </span>
-                )}
-                <span className="truncate">{st.title}</span>
-              </div>
-              <p className="text-[10px] text-zinc-500 dark:text-zinc-400 truncate">{st.sub}</p>
-            </div>
-          );
-        })}
-      </div>
-      <div className="flex items-center gap-2 pt-1 text-[11px] text-zinc-500 dark:text-zinc-400">
-        <Loader2 className="w-3 h-3 text-brand-red-500 animate-spin shrink-0" />
-        <span className="truncate">
-          {lang === 'ar'
-            ? 'جاري فحص السياق وتطبيق درع الأمان وتشغيل الأدوات المعزولة...'
-            : 'Evaluating context, applying security shield, and streaming live preview...'}
-        </span>
-      </div>
+    <div data-testid="live-execution-stepper" role="status" aria-live="polite"
+      className="flex items-center justify-between gap-3 rounded-2xl border border-brand-red-500/25 bg-white p-4 text-sm dark:bg-[#11131a]">
+      <span className="flex items-center gap-2"><Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+        {progress ? labels[progress][lang] : lang === 'ar' ? 'جارٍ العمل…' : 'Working…'}
+      </span>
+      <button type="button" onClick={onStop} aria-label={lang === 'ar' ? 'إيقاف التنفيذ' : 'Stop execution'}
+        className="rounded-lg border border-brand-red-500/30 px-2 py-1 text-xs">
+        {lang === 'ar' ? 'إيقاف' : 'Stop'}
+      </button>
     </div>
   );
 }
@@ -370,6 +278,7 @@ export default function AgentChatPanel({
   onChangeModel,
   messages,
   isRunning,
+  progress,
   onStop,
   onOpenMobileMenu,
   onOpenCommandPalette,
@@ -387,9 +296,15 @@ export default function AgentChatPanel({
 }: AgentChatPanelProps) {
   const t = UI_STRINGS[lang];
   const [input, setInput] = useState('');
+  const [showMoreExamples, setShowMoreExamples] = useState(false);
   const [pendingFiles, setPendingFiles] = useState<{ name: string; content: string }[]>([]);
+  const [encodingWarnings, setEncodingWarnings] = useState<Set<string>>(() => new Set());
   const [openThinkingIds, setOpenThinkingIds] = useState<Record<string, boolean>>({});
-  const [attachError, setAttachError] = useState<string | null>(null);
+  const [attachErrors, setAttachErrors] = useState<{ name: string; reason: 'limit' | 'size' | 'read' | 'name' | 'duplicate' | 'type' }[]>([]);
+  const [noNewAttachments, setNoNewAttachments] = useState(false);
+  const [voiceError, setVoiceError] = useState<string | null>(null);
+  const [readingFiles, setReadingFiles] = useState(false);
+  const readingFilesRef = useRef(false);
   const [isListening, setIsListening] = useState(false);
   const [showRoutingModal, setShowRoutingModal] = useState(false);
   const [showOpsMenu, setShowOpsMenu] = useState(false);
@@ -441,43 +356,76 @@ export default function AgentChatPanel({
 
   const handleSubmit = (e?: React.FormEvent) => {
     e?.preventDefault();
-    if (!input.trim() || isRunning) return;
+    if (!input.trim() || isRunning || readingFilesRef.current) return;
     stickToBottomRef.current = true;
     onSendPrompt(input.trim(), pendingFiles.length > 0 ? pendingFiles : undefined);
     setInput('');
     setPendingFiles([]);
-    setAttachError(null);
+    setEncodingWarnings(new Set());
+    setAttachErrors([]);
+    setNoNewAttachments(false);
+    setVoiceError(null);
   };
 
   const MAX_ATTACH_BYTES = 100_000;
   const MAX_ATTACH_COUNT = 5;
 
   const handleFileAttach = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = e.target.files;
-    if (!files || files.length === 0) return;
-    setAttachError(null);
+    const inputElement = e.target;
+    const files = inputElement.files;
+    if (!files || files.length === 0 || readingFilesRef.current) return;
+    readingFilesRef.current = true;
+    setReadingFiles(true);
+    setAttachErrors([]);
+    setNoNewAttachments(false);
     const loaded: { name: string; content: string }[] = [];
-    let rejected = 0;
+    const warningNames: string[] = [];
+    const rejected: { name: string; reason: 'limit' | 'size' | 'read' | 'name' | 'duplicate' | 'type' }[] = [];
     const existingNames = new Set(pendingFiles.map((f) => f.name));
-    for (const file of Array.from(files).slice(0, MAX_ATTACH_COUNT)) {
-      const clean = sanitizeWorkspacePath(file.name);
-      if (!clean || existingNames.has(clean) || file.size > MAX_ATTACH_BYTES) {
-        rejected++;
-        continue;
+    try {
+      for (const [index, file] of Array.from(files).entries()) {
+        const name = file.name || (lang === 'ar' ? 'ملف بلا اسم' : 'Unnamed file');
+        // Preserve selection order: only the first five selected are considered,
+        // and the total includes files already waiting in the composer.
+        if (index >= MAX_ATTACH_COUNT || pendingFiles.length + loaded.length >= MAX_ATTACH_COUNT) {
+          rejected.push({ name, reason: 'limit' });
+          continue;
+        }
+        const clean = sanitizeWorkspacePath(file.name);
+        if (!clean) {
+          rejected.push({ name, reason: 'name' });
+        } else if (existingNames.has(clean)) {
+          rejected.push({ name, reason: 'duplicate' });
+        } else if (file.size > MAX_ATTACH_BYTES) {
+          rejected.push({ name, reason: 'size' });
+        } else if (hasClearlyBinaryMetadata(file.name, file.type)) {
+          rejected.push({ name, reason: 'type' });
+        } else {
+          try {
+            const header = await readAttachmentHeader(file);
+            if (hasClearlyBinaryHeader(header)) {
+              rejected.push({ name, reason: 'type' });
+              continue;
+            }
+            const content = await file.text();
+            // Presence is a heuristic, not proof of corruption or encoding.
+            if (content.includes('\uFFFD') || content.includes('\u0000')) warningNames.push(clean);
+            loaded.push({ name: clean, content: content.slice(0, MAX_ATTACH_BYTES) });
+            existingNames.add(clean);
+          } catch {
+            rejected.push({ name, reason: 'read' });
+          }
+        }
       }
-      const content = await file.text().catch(() => '');
-      loaded.push({ name: clean, content: content.slice(0, MAX_ATTACH_BYTES) });
-      existingNames.add(clean);
+      setPendingFiles((prev) => [...prev, ...loaded]);
+      if (warningNames.length) setEncodingWarnings((prev) => new Set([...prev, ...warningNames]));
+      setAttachErrors(rejected);
+      setNoNewAttachments(rejected.length > 0 && loaded.length === 0);
+    } finally {
+      inputElement.value = '';
+      readingFilesRef.current = false;
+      setReadingFiles(false);
     }
-    if (rejected > 0) {
-      setAttachError(
-        lang === 'ar'
-          ? `تم تجاهل ${rejected} ملف: الحد الأقصى 5 ملفات نصية، 100KB لكل ملف، وبدون مسارات / أو ..`
-          : `Skipped ${rejected} file(s): max 5 text files, 100KB each, relative names only.`
-      );
-    }
-    setPendingFiles((prev) => [...prev, ...loaded].slice(0, MAX_ATTACH_COUNT));
-    e.target.value = '';
   };
 
   const startVoiceInput = () => {
@@ -498,7 +446,7 @@ export default function AgentChatPanel({
     };
     const Recognition = speechWindow.SpeechRecognition ?? speechWindow.webkitSpeechRecognition;
     if (!Recognition) {
-      setAttachError(
+      setVoiceError(
         lang === 'ar'
           ? 'الإدخال الصوتي غير مدعوم في هذا المتصفح. يمكنك الكتابة أو استخدام متصفح حديث.'
           : 'Voice input is not supported by this browser. You can type or use a modern browser.'
@@ -515,14 +463,14 @@ export default function AgentChatPanel({
       if (transcript) setInput((current) => `${current}${current ? ' ' : ''}${transcript}`);
     };
     recognition.onerror = () => {
-      setAttachError(
+      setVoiceError(
         lang === 'ar'
           ? 'تعذّر التقاط الصوت. تحقق من إذن الميكروفون وحاول مرة أخرى.'
           : 'Could not capture voice input. Check microphone permission and try again.'
       );
     };
     recognition.onend = () => setIsListening(false);
-    setAttachError(null);
+    setVoiceError(null);
     setIsListening(true);
     recognition.start();
   };
@@ -566,8 +514,8 @@ export default function AgentChatPanel({
       }`}
     >
       {/* Calm global toolbar: task context stays available without dominating the launcher. */}
-      <header className={`h-14 px-3 md:px-5 flex items-center justify-between gap-3 shrink-0 ${launcher ? 'border-b border-transparent' : 'border-b border-zinc-200 dark:border-brand-silver-800 bg-white dark:bg-[#0f0f12]'}`}>
-        <div className="flex items-center gap-2 overflow-hidden min-w-0">
+      <header className={`relative z-30 h-14 px-3 md:px-5 flex items-center justify-between gap-3 shrink-0 ${launcher ? 'border-b border-transparent' : 'border-b border-zinc-200 dark:border-brand-silver-800 bg-white dark:bg-[#0f0f12]'}`}>
+        <div className="flex items-center gap-2 min-w-0">
           {onOpenMobileMenu && (
             <button
               type="button"
@@ -578,6 +526,21 @@ export default function AgentChatPanel({
               <Menu className="w-4 h-4" />
             </button>
           )}
+          <button
+            type="button"
+            data-testid="header-new-task"
+            onClick={onNewSession}
+            title={lang === 'ar' ? 'العودة إلى شاشة الترحيب وبدء مهمة جديدة' : 'Return home and start a new task'}
+            className="shrink-0 rounded-md border border-zinc-200 px-2.5 py-1.5 text-[11px] font-medium text-zinc-600 transition hover:border-brand-red-500/50 hover:text-zinc-950 dark:border-brand-silver-800 dark:text-zinc-300 dark:hover:border-brand-red-500/60 dark:hover:text-white"
+          >
+            {lang === 'ar' ? 'الرئيسية / مهمة جديدة' : 'Home / New task'}
+          </button>
+
+          <details className="relative shrink-0">
+            <summary className="cursor-pointer list-none rounded-md border border-zinc-200 px-2.5 py-1.5 text-[11px] font-medium text-zinc-600 dark:border-brand-silver-800 dark:text-zinc-300">
+              {lang === 'ar' ? 'تفاصيل' : 'Details'}
+            </summary>
+            <div className="absolute start-0 top-full z-50 mt-2 flex w-64 flex-col items-start gap-2 rounded-lg border border-zinc-200 bg-white p-3 shadow-xl dark:border-brand-silver-800 dark:bg-[#12151c]">
           <span className="inline-flex min-w-0 max-w-full shrink items-center gap-1.5 px-2.5 py-1 rounded-lg bg-zinc-100 dark:bg-zinc-800/90 text-xs font-medium">
             <GitBranch className="w-3.5 h-3.5 shrink-0 text-emerald-500" />
             <span className="min-w-0 truncate font-mono">{repoName}</span>
@@ -590,19 +553,9 @@ export default function AgentChatPanel({
               </>
             )}
           </span>
-          <button
-            type="button"
-            data-testid="header-new-task"
-            onClick={onNewSession}
-            title={lang === 'ar' ? 'العودة إلى شاشة الترحيب وبدء مهمة جديدة' : 'Return home and start a new task'}
-            className="shrink-0 rounded-md border border-zinc-200 px-2.5 py-1.5 text-[11px] font-medium text-zinc-600 transition hover:border-brand-red-500/50 hover:text-zinc-950 dark:border-brand-silver-800 dark:text-zinc-300 dark:hover:border-brand-red-500/60 dark:hover:text-white"
-          >
-            {lang === 'ar' ? 'الرئيسية / مهمة جديدة' : 'Home / New task'}
-          </button>
-
           {/* Operational status: one small button, the same facts one click away.
               The header keeps task controls; telemetry lives here. */}
-          <div className="relative hidden shrink-0 items-stretch sm:inline-flex">
+          <div className="relative inline-flex shrink-0 items-stretch">
             <button
               type="button"
               aria-haspopup="dialog"
@@ -613,14 +566,14 @@ export default function AgentChatPanel({
               className="inline-flex items-center gap-1.5 rounded-s-md border border-zinc-200 px-2 py-1.5 text-[11px] font-medium text-zinc-600 transition hover:border-brand-red-500/50 hover:text-zinc-950 dark:border-brand-silver-800 dark:text-zinc-300 dark:hover:border-brand-red-500/60 dark:hover:text-white"
             >
               <Zap className="h-3.5 w-3.5 text-brand-red-500" />
-              <span className="hidden sm:inline">
+              <span>
                 {selectedModelId === 'claude-sonnet-5-5'
                   ? lang === 'ar' ? 'استدلال فائق' : 'Frontier'
                   : selectedModelId === 'gpt-6-luna'
                   ? lang === 'ar' ? 'متوازن · Luna' : 'Balanced · Luna'
                   : selectedModelId === 'gemini-3.6-flash'
                   ? lang === 'ar' ? 'سريع · Flash' : 'Fast · Flash'
-                  : lang === 'ar' ? 'التوجيه التكيفي · 3 طبقات' : 'Adaptive 3-Tier Router'}
+                  : lang === 'ar' ? 'اختيار النموذج تلقائيًا' : 'Automatic model selection'}
               </span>
             </button>
             <button
@@ -671,6 +624,8 @@ export default function AgentChatPanel({
               document.body
             )}
           </div>
+            </div>
+          </details>
         </div>
 
         {/* Technical Details Popover */}
@@ -805,23 +760,6 @@ export default function AgentChatPanel({
             </div>
 
             <div className="brand-rise brand-rise-3 mt-5 w-full text-center">
-              <p className="flex flex-wrap items-center justify-center gap-y-1 text-[11px] font-medium text-brand-silver-500">
-                <span className="font-mono uppercase tracking-[0.2em]">Celasay</span>
-                {[
-                  lang === 'ar' ? 'وكيل منفّذ' : 'Executing agent',
-                  lang === 'ar' ? 'معاينة حيّة' : 'Live preview',
-                  lang === 'ar' ? 'سحابة خاصة' : 'Private cloud',
-                ].map((item) => (
-                  <span key={item} className="inline-flex items-center">
-                    <span className="brand-spark mx-2.5 text-[6px] text-brand-red-500" aria-hidden="true" />
-                    <span>{item}</span>
-                  </span>
-                ))}
-                <span className="hidden items-center sm:inline-flex">
-                  <span className="brand-spark mx-2.5 text-[6px] text-brand-red-500" aria-hidden="true" />
-                  <span>{lang === 'ar' ? 'خمسة تطبيقات' : 'Five apps'}</span>
-                </span>
-              </p>
               <h1 className="mx-auto mt-3 max-w-3xl text-balance font-display text-[1.5rem] font-semibold leading-[1.4] tracking-[-0.015em] text-zinc-950 dark:text-white sm:text-[1.85rem] md:text-[2.15rem] md:leading-[1.3]">
                 {t.heroTitle}
               </h1>
@@ -830,25 +768,7 @@ export default function AgentChatPanel({
               </p>
             </div>
 
-            {/* Closing line: what this workspace actually runs — the loop, the
-                isolation, the apps — separated by the star from the mark. */}
-            <div
-              data-testid="hero-facts"
-              className="brand-rise brand-rise-4 mt-5 hidden w-full flex-col items-center sm:flex"
-            >
-              <ul className="flex flex-wrap items-center justify-center gap-y-1.5 text-[11px] text-zinc-500 dark:text-brand-silver-500">
-                {[
-                  lang === 'ar' ? 'خطة ← تنفيذ ← تحقّق' : 'Plan → execute → verify',
-                  lang === 'ar' ? 'تنفيذ معزول' : 'Isolated runtime',
-                  lang === 'ar' ? 'أدوات قراءة فقط' : 'Read-only tools',
-                ].map((item) => (
-                  <li key={item} className="inline-flex items-center">
-                    <span className="brand-spark mx-3 text-[5px] text-brand-silver-700" aria-hidden="true" />
-                    <span>{item}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
+
           </div>
         ) : (
           <div className="max-w-3xl mx-auto space-y-6">
@@ -972,6 +892,12 @@ export default function AgentChatPanel({
 
                   {/* Main Markdown Answer */}
                   <FormattedMarkdown text={msg.content} />
+                  {msg.errorDetail && (
+                    <details className="text-xs text-zinc-500 dark:text-zinc-400">
+                      <summary className="cursor-pointer">{lang === 'ar' ? 'تفاصيل تقنية' : 'Technical details'}</summary>
+                      <code>{msg.errorDetail}</code>
+                    </details>
+                  )}
 
                   {msg.liveFallback && (
                     <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-500/25 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-700 dark:text-amber-300">
@@ -1085,7 +1011,7 @@ export default function AgentChatPanel({
             })}
 
             {isRunning && (
-              <LiveExecutionStepper lang={lang} onStop={onStop} />
+              <LiveExecutionStepper lang={lang} onStop={onStop} progress={progress} />
             )}
 
             <div ref={bottomRef} />
@@ -1114,38 +1040,61 @@ export default function AgentChatPanel({
               </span>
             </div>
           )}
-          {!launcher && (
-            <div className="flex items-center justify-between gap-3 border-b border-zinc-200 px-3.5 py-2 dark:border-brand-silver-800">
-              <span className="inline-flex min-w-0 items-center gap-1.5 text-[11px] text-zinc-500 dark:text-zinc-400">
-                <FolderKanban className="h-3.5 w-3.5 shrink-0 text-brand-red-500" aria-hidden="true" />
-                <span className="max-w-[12rem] truncate font-medium text-zinc-700 dark:text-zinc-200">{repoName}</span>
-              </span>
-              <span className="inline-flex shrink-0 items-center gap-1.5 text-[10px] font-medium text-emerald-700 dark:text-emerald-400">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-600 dark:bg-emerald-500" />
-                {lang === 'ar' ? 'سحابة خاصة' : 'Private cloud'}
-              </span>
-            </div>
-          )}
 
-          {attachError && (
-            <p role="alert" className="px-4 pt-2.5 text-[11px] text-amber-600 dark:text-amber-400">
-              {attachError}
-            </p>
+
+          {voiceError && (
+            <p role="alert" className="px-4 pt-2.5 text-xs text-amber-700 dark:text-amber-400">{voiceError}</p>
+          )}
+          {attachErrors.length > 0 && (
+            <div role="alert" className="px-4 pt-2.5 text-xs text-amber-700 dark:text-amber-400">
+              <p>{lang === 'ar' ? `تعذّر إرفاق ${attachErrors.length} ملف:` : `Could not attach ${attachErrors.length} file(s):`}</p>
+              {noNewAttachments && <p>{lang === 'ar' ? 'لم يُرفق أي ملف جديد.' : 'No new files were attached.'}</p>}
+              {attachErrors.some((error) => error.reason === 'limit') && (
+                <p>{lang === 'ar' ? 'يُنظر في أول 5 ملفات فقط من كل اختيار، حسب الترتيب، مع احتساب المرفقات السابقة.' : 'Only the first 5 files in each selection are considered in order; existing attachments count toward the limit.'}</p>
+              )}
+              <ul className="list-disc ps-5">
+                {attachErrors.map((error, index) => (
+                  <li key={`${index}-${error.name}`}>
+                    {error.name} — {error.reason === 'limit'
+                      ? (lang === 'ar' ? 'الحد الأقصى 5 ملفات' : 'maximum 5 files')
+                      : error.reason === 'size'
+                      ? (lang === 'ar' ? 'يتجاوز 100KB' : 'exceeds 100KB')
+                      : error.reason === 'read'
+                      ? (lang === 'ar' ? 'تعذّرت قراءة الملف' : 'could not read the file')
+                      : error.reason === 'type'
+                      ? (lang === 'ar' ? 'ليس ملفًا نصيًا' : 'not a text file')
+                      : error.reason === 'duplicate'
+                      ? (lang === 'ar' ? 'الاسم مكرر' : 'duplicate name')
+                      : (lang === 'ar' ? 'اسم الملف غير صالح' : 'invalid file name')}
+                  </li>
+                ))}
+              </ul>
+            </div>
           )}
           {pendingFiles.length > 0 && (
             <div className="flex flex-wrap gap-1.5 px-4 pt-2.5">
               {pendingFiles.map((file, idx) => (
-                <span key={file.name} className="inline-flex items-center gap-1.5 rounded bg-brand-red-500/10 px-2.5 py-1 font-mono text-xs text-brand-red-700 dark:text-brand-red-300">
-                  {file.name}
-                  <button
-                    type="button"
-                    onClick={() => setPendingFiles((current) => current.filter((_, index) => index !== idx))}
-                    className="rounded px-0.5 hover:text-red-500"
-                    aria-label={lang === 'ar' ? `إزالة ${file.name}` : `Remove ${file.name}`}
-                  >
-                    ×
-                  </button>
-                </span>
+                <div key={file.name} className="flex flex-col gap-1">
+                  <span className="inline-flex items-center gap-1.5 rounded bg-brand-red-500/10 px-2.5 py-1 font-mono text-xs text-brand-red-700 dark:text-brand-red-300">
+                    {file.name}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPendingFiles((current) => current.filter((_, index) => index !== idx));
+                        setEncodingWarnings((current) => { const next = new Set(current); next.delete(file.name); return next; });
+                      }}
+                      className="rounded px-0.5 hover:text-red-500"
+                      aria-label={lang === 'ar' ? `إزالة ${file.name}` : `Remove ${file.name}`}
+                    >
+                      ×
+                    </button>
+                  </span>
+                  {encodingWarnings.has(file.name) && (
+                    <p className="max-w-sm text-xs text-amber-700 dark:text-amber-400" role="status">
+                      {lang === 'ar' ? 'قد يكون الملف بترميز غير مدعوم؛ قد يظهر النص مشوّهًا.' : 'This file may use an unsupported encoding; its text may appear corrupted.'}
+                    </p>
+                  )}
+                </div>
               ))}
             </div>
           )}
@@ -1166,6 +1115,10 @@ export default function AgentChatPanel({
             className={`w-full resize-none bg-transparent px-4 pb-1.5 pt-2.5 text-zinc-900 placeholder:text-zinc-400 focus:outline-none dark:text-zinc-100 dark:placeholder:text-zinc-600 ${launcher ? 'text-[15px] leading-6 md:px-4 md:pt-3' : 'text-sm'}`}
           />
 
+          <p id="attachment-limits" className="px-4 pb-2 text-xs text-zinc-600 dark:text-zinc-400">
+            {lang === 'ar' ? 'المرفقات: حتى 5 ملفات نصية، 100KB (100,000 بايت) لكل ملف.' : 'Attachments: up to 5 text files, 100KB (100,000 bytes) each.'}
+          </p>
+
           <div className="flex flex-wrap items-center justify-between gap-2 px-3 pb-3">
             <div className="flex min-w-0 flex-wrap items-center gap-1.5">
               <input
@@ -1173,11 +1126,14 @@ export default function AgentChatPanel({
                 type="file"
                 multiple
                 onChange={handleFileAttach}
+                disabled={readingFiles}
                 className="hidden"
               />
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
+                disabled={readingFiles}
+                aria-describedby="attachment-limits"
                 aria-label={lang === 'ar' ? 'إرفاق ملفات' : 'Attach files'}
                 title={lang === 'ar' ? 'إرفاق ملفات نصية للمهمة' : 'Attach text files to this task'}
                 className="grid h-8 w-8 place-items-center rounded-md border border-zinc-200 text-zinc-500 transition hover:border-zinc-300 hover:text-brand-red-500 dark:border-brand-silver-800 dark:text-zinc-400 dark:hover:border-brand-silver-700"
@@ -1185,6 +1141,11 @@ export default function AgentChatPanel({
                 <Plus className="h-4 w-4" />
               </button>
 
+              <details className="relative">
+                <summary className="cursor-pointer list-none rounded-md border border-zinc-200 px-2.5 py-1.5 text-[11px] text-zinc-600 dark:border-brand-silver-800 dark:text-zinc-300">
+                  {lang === 'ar' ? 'التطبيقات' : 'Apps'}
+                </summary>
+                <div className="mt-2 rounded-lg border border-zinc-200 bg-white p-2 dark:border-brand-silver-800 dark:bg-[#12151c]">
               <div data-testid="connector-shortcuts" className="flex items-center gap-1" aria-label={lang === 'ar' ? 'اختصارات التطبيقات المتصلة' : 'Connected app shortcuts'}>
                 {shortcutConnectors.map((connector) => (
                   <button
@@ -1205,6 +1166,8 @@ export default function AgentChatPanel({
                   </button>
                 ))}
               </div>
+                </div>
+              </details>
 
               <button
                 type="button"
@@ -1266,7 +1229,7 @@ export default function AgentChatPanel({
               ) : (
                 <button
                   type="submit"
-                  disabled={!input.trim()}
+                  disabled={!input.trim() || readingFiles}
                   aria-label={lang === 'ar' ? 'إرسال المهمة' : 'Send task'}
                   className={`celasay-send-button inline-flex items-center justify-center gap-1.5 text-white disabled:cursor-not-allowed ${
                     launcher
@@ -1295,7 +1258,7 @@ export default function AgentChatPanel({
               </span>
             </div>
             <div className="grid w-full grid-cols-2 gap-2 lg:grid-cols-4">
-              {t.starterChips.map((chip, idx) => {
+              {t.starterChips.slice(0, showMoreExamples ? undefined : 2).map((chip, idx) => {
                 const Icon = quickActionIcons[idx] ?? Sparkles;
                 return (
                   <button
@@ -1327,6 +1290,9 @@ export default function AgentChatPanel({
                 );
               })}
             </div>
+            <button type="button" onClick={() => setShowMoreExamples((open) => !open)} aria-expanded={showMoreExamples} className="mt-2 rounded text-xs text-zinc-600 underline decoration-zinc-400 underline-offset-4 dark:text-zinc-400">
+              {showMoreExamples ? (lang === 'ar' ? 'أمثلة أقل' : 'Fewer examples') : (lang === 'ar' ? 'المزيد من الأمثلة' : 'More examples')}
+            </button>
             <p className="mt-2 flex items-center justify-center gap-1.5 text-center text-[10px] text-zinc-500 dark:text-brand-silver-600">
               <ShieldCheck className="h-3 w-3 shrink-0 text-zinc-400 dark:text-brand-silver-600" aria-hidden="true" />
               {lang === 'ar' ? 'لن تنفّذ Celasay إجراءً خارجياً حساساً دون موافقتك.' : 'Celasay will not perform a sensitive external action without your approval.'}

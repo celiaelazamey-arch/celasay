@@ -10,11 +10,22 @@ export interface ConversationTurn {
   content: string;
 }
 
-function truncate(content: string): string {
+export function truncateHistoryContent(content: string): string {
   if (content.length <= HISTORY_MAX_CHARS) return content;
   const marker = '\n[… truncated …]\n';
   const head = Math.ceil((HISTORY_MAX_CHARS - marker.length) / 2);
-  return content.slice(0, head) + marker + content.slice(-(HISTORY_MAX_CHARS - marker.length - head));
+  const tailStart = content.length - (HISTORY_MAX_CHARS - marker.length - head);
+  let safeHead = head;
+  let safeTail = tailStart;
+  // Omit both fragments whenever a cut falls inside a URL. Never construct a
+  // plausible but incomplete URL from either side of the truncation marker.
+  for (const match of content.matchAll(/https?:\/\/[^\s<>"']+/gi)) {
+    const start = match.index;
+    const end = start + match[0].length;
+    if (start < head && end > head) safeHead = start;
+    if (start < tailStart && end > tailStart) safeTail = end;
+  }
+  return content.slice(0, safeHead) + marker + content.slice(safeTail);
 }
 
 /** Keep recent turns plus up to two earlier user-provided anchors. One anchor
@@ -28,7 +39,7 @@ export function selectConversationHistory(raw: unknown): ConversationTurn[] {
     if ((role !== 'user' && role !== 'assistant') || typeof content !== 'string' || !content.trim()) return [];
     return [{ role, content }];
   });
-  if (turns.length <= HISTORY_MAX_TURNS) return turns.map((turn) => ({ ...turn, content: truncate(turn.content) }));
+  if (turns.length <= HISTORY_MAX_TURNS) return turns.map((turn) => ({ ...turn, content: truncateHistoryContent(turn.content) }));
   const recentStart = turns.length - (HISTORY_MAX_TURNS - ANCHORS);
   const older = turns.slice(0, recentStart);
   const first = older.findIndex((turn) => turn.role === 'user');
@@ -46,7 +57,7 @@ export function selectConversationHistory(raw: unknown): ConversationTurn[] {
   for (let i = recentStart - 1; chosen.size < ANCHORS && i >= 0; i--) chosen.add(i);
   return [...chosen].sort((a, b) => a - b).map((i) => turns[i])
     .concat(turns.slice(recentStart))
-    .map((turn) => ({ ...turn, content: truncate(turn.content) }));
+    .map((turn) => ({ ...turn, content: truncateHistoryContent(turn.content) }));
 }
 
 /** Retry the same failed turn without feeding its simulated answer back. */
@@ -59,4 +70,55 @@ export function historyForRetry<T extends ConversationTurn & { liveFallback?: bo
     return messages.slice(0, -2);
   }
   return messages;
+}
+
+// A bounded, best-effort index of original user-provided URLs; newest message
+// first. It is not an assertion that the URL exists, is safe to fetch, or that
+// the assistant can access it. Never harvest URLs from assistant messages.
+const MAX_URL_ANCHORS = 20;
+const MAX_URL_LENGTH = 2048;
+const MAX_URL_CONTEXT_CHARS = 12_000;
+const URL_PATTERN = /https?:\/\/[^\s<>"'`]+/gi;
+const SECRET_PARAMETER = /^(?:access[_-]?token|token|api[_-]?key|key|secret|password|passwd|signature|sig|authorization|auth|credential|code|x-amz-.+|x-goog-.+)$/i;
+
+export function sanitizeUrlAnchors(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  const out: string[] = [];
+  const seen = new Set<string>();
+  let total = 0;
+  for (const value of raw.slice(0, MAX_URL_ANCHORS * 4)) {
+    if (typeof value !== 'string' || value.length > MAX_URL_LENGTH || !/^https?:\/\/[^\s<>"'`]+$/i.test(value)) continue;
+    try {
+      const parsed = new URL(value);
+      if (!parsed.hostname || parsed.username || parsed.password || [...parsed.searchParams.keys()].some((key) => SECRET_PARAMETER.test(key))) continue;
+    } catch { continue; }
+    if (seen.has(value)) continue;
+    if (total + value.length > MAX_URL_CONTEXT_CHARS) continue;
+    seen.add(value);
+    out.push(value);
+    total += value.length;
+    if (out.length === MAX_URL_ANCHORS) break;
+  }
+  return out;
+}
+
+export function extractUrlAnchors(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  const candidates: string[] = [];
+  for (const item of raw.slice(-HISTORY_SCAN_LIMIT).reverse()) {
+    if (!item || typeof item !== 'object') continue;
+    const { role, content } = item as Record<string, unknown>;
+    if (role !== 'user' || typeof content !== 'string') continue;
+    // Persisted messages are capped at 200k: a URL touching that storage edge
+    // may already be incomplete and must not be advertised as an anchor.
+    for (const match of content.matchAll(URL_PATTERN)) {
+      if (content.length >= 200_000 && match.index + match[0].length === content.length) continue;
+      // Punctuation can be part of a URL or prose. Do not silently turn an
+      // ambiguous candidate into a different, potentially truncated URL.
+      if (/[.,;:!?،؛)\]}]$/u.test(match[0])) continue;
+      candidates.push(match[0]);
+      if (candidates.length >= MAX_URL_ANCHORS * 4) return sanitizeUrlAnchors(candidates);
+    }
+  }
+  return sanitizeUrlAnchors(candidates);
 }

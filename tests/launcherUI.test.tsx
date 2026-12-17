@@ -106,12 +106,34 @@ function renderSidebar(
 }
 
 describe('beginner launcher', () => {
+  it('keeps secondary details closed and lets the user reveal and hide the extra examples', () => {
+    renderLauncher('ar');
+    const details = screen.getByText('تفاصيل').closest('details')!;
+    const apps = screen.getByText('التطبيقات').closest('details')!;
+    expect(details.open).toBe(false);
+    expect(apps.open).toBe(false);
+    expect(screen.getAllByTestId('quick-action-card')).toHaveLength(2);
+    const more = screen.getByRole('button', { name: 'المزيد من الأمثلة' });
+    expect(more.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(more);
+    expect(screen.getAllByTestId('quick-action-card')).toHaveLength(4);
+    const fewer = screen.getByRole('button', { name: 'أمثلة أقل' });
+    expect(fewer.getAttribute('aria-expanded')).toBe('true');
+    fireEvent.click(fewer);
+    expect(screen.getAllByTestId('quick-action-card')).toHaveLength(2);
+    fireEvent.click(screen.getByText('تفاصيل'));
+    expect(details.open).toBe(true);
+    expect(screen.getByTestId('model-routing-badge')).toBeDefined();
+  });
+
   it('shows four outcome-first starts and submits the selected task', () => {
     const { onSendPrompt } = renderLauncher();
 
     expect(screen.getByTestId('launcher-home')).toBeTruthy();
     const actions = screen.getAllByTestId('quick-action-card');
-    expect(actions).toHaveLength(4);
+    expect(actions).toHaveLength(2);
+    fireEvent.click(screen.getByRole('button', { name: 'More examples' }));
+    expect(screen.getAllByTestId('quick-action-card')).toHaveLength(4);
     fireEvent.click(actions[1]);
     expect(onSendPrompt).toHaveBeenCalledOnce();
     expect(onSendPrompt.mock.calls[0][0]).toContain('research');
@@ -119,6 +141,7 @@ describe('beginner launcher', () => {
 
   it('opens the real connection center from every app shortcut without implying all apps are connected', () => {
     const { onOpenConnectors } = renderLauncher();
+    fireEvent.click(screen.getByText('Apps'));
     const github = screen.getByRole('button', { name: /GitHub.*connection center/i });
     const drive = screen.getByRole('button', { name: /Google Drive.*connection center/i });
 
@@ -131,6 +154,7 @@ describe('beginner launcher', () => {
   it('shows clear connector names and a green connected indicator only when connected', () => {
     renderLauncher();
 
+    fireEvent.click(screen.getByText('Apps'));
     for (const label of ['Drive', 'Gmail', 'GitHub', 'Notion']) {
       expect(screen.getByText(label)).toBeTruthy();
     }

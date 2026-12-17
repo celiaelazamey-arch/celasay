@@ -66,16 +66,16 @@ describe('bounded conversation context', () => {
     const url = 'https://example.org/middle';
     const content = 'a'.repeat(2500) + url + 'b'.repeat(2500);
     const [turn] = selectConversationHistory([{ role: 'user', content }]);
-    expect(turn.content).toHaveLength(4000);
+    expect(turn.content.length).toBeLessThanOrEqual(4000);
     expect(turn.content).toContain('truncated');
     expect(turn.content).not.toContain(url);
   });
 
-  it('can leave a partial URL at the truncation boundary', () => {
+  it('removes a URL crossing the truncation boundary', () => {
     const url = 'https://example.org/' + 'p'.repeat(120);
     const content = 'a'.repeat(1950) + url + 'b'.repeat(4000);
     const [turn] = selectConversationHistory([{ role: 'user', content }]);
-    expect(turn.content).toContain('https://example.org/');
+    expect(turn.content).not.toContain('https://example.org/');
     expect(turn.content).not.toContain(url);
   });
 

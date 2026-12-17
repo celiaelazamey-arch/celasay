@@ -48,6 +48,7 @@ function SettingsDialog({
   }, [onClose]);
 
   const needsKeyInput = draft.provider !== 'builtin' && draft.provider !== 'auto';
+  const hasCustomConnection = Boolean(draft.apiKey.trim() || draft.baseUrl.trim());
 
   return (
     <div
@@ -68,7 +69,7 @@ function SettingsDialog({
           <div className="flex items-center gap-2.5">
             <KeyRound className="w-5 h-5 text-brand-red-500" />
             <h2 className="text-base font-bold">
-              {lang === 'ar' ? 'إعدادات محرك الذكاء الاصطناعي ومفاتيح API' : 'AI Provider & API Key Settings'}
+              {lang === 'ar' ? 'إعدادات محرك الذكاء الاصطناعي' : 'AI Provider Settings'}
             </h2>
           </div>
           <button
@@ -108,8 +109,8 @@ function SettingsDialog({
             >
               <option value="auto">
                 {lang === 'ar'
-                  ? 'تلقائي 2027 (موصى به — يستخدم مفاتيح الخادم المهيأة، أو المفتاح أدناه)'
-                  : 'Auto 2027 (Recommended — uses configured server keys, or your key below)'}
+                  ? 'تلقائي 2027 (موصى به — يستخدم مفاتيح الخادم المهيأة أو مفتاحك الشخصي)'
+                  : 'Auto 2027 (Recommended — uses configured server keys or your personal key)'}
               </option>
               <option value="gemini">Google Gemini API (gemini-3.6-flash · GEMINI_API_KEY)</option>
               <option value="openai">OpenAI API (gpt-6-luna · OPENAI_API_KEY)</option>
@@ -122,17 +123,28 @@ function SettingsDialog({
             </select>
           </div>
 
+          {draft.provider === 'builtin' && hasCustomConnection && (
+            <p>{lang === 'ar' ? 'توجد إعدادات اتصال مخصصة؛ اختر مزودًا آخر لعرضها.' : 'Custom connection settings are present; select another provider to view them.'}</p>
+          )}
           {draft.provider !== 'builtin' && (
             <>
               <div className="flex items-start gap-2 px-3 py-2.5 rounded-md bg-amber-500/10 border border-amber-500/25 text-amber-600 dark:text-amber-400 leading-relaxed">
                 <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" />
-                <span>
-                  {lang === 'ar'
-                    ? 'اترك حقول المفتاح فارغة لاستخدام مفاتيح الخادم (Vercel env). المفتاح الشخصي يبقى في الذاكرة فقط حتى إعادة التحميل أو الخروج، ويُرسل للخادم وقت التنفيذ. عنوان baseUrl مخصص يتطلب مفتاحك الخاص وHTTPS عاماً.'
-                    : 'Leave the key blank to use server env keys (Vercel). A personal key stays in memory until reload or sign-out and is sent to the server at execution time. A custom baseUrl requires your own key and public HTTPS.'}
-                </span>
+                <span>{lang === 'ar'
+                  ? 'يمكن استخدام مفاتيح الخادم المهيأة دون إدخال مفتاح شخصي.'
+                  : 'Configured server keys can be used without entering a personal key.'}</span>
               </div>
-
+              <details className="rounded-md border border-zinc-200 p-3 dark:border-zinc-800">
+                <summary className="cursor-pointer font-semibold">
+                  {lang === 'ar' ? 'تفاصيل متقدمة' : 'Advanced details'}
+                  {hasCustomConnection && <span className="ms-2 font-normal">{lang === 'ar' ? '· توجد إعدادات اتصال مخصصة' : '· Custom connection settings present'}</span>}
+                </summary>
+                <div className="mt-3 space-y-4">
+                  <p className="leading-relaxed text-zinc-600 dark:text-zinc-400">
+                    {lang === 'ar'
+                      ? 'اترك المفتاح فارغًا لاستخدام مفاتيح الخادم المهيأة. المفتاح الشخصي يبقى في الذاكرة فقط حتى إعادة التحميل أو الخروج، ويُرسل للخادم وقت التنفيذ. عنوان baseUrl مخصص يتطلب مفتاحك الخاص وHTTPS عاماً.'
+                      : 'Leave the key blank to use configured server keys. A personal key stays in memory until reload or sign-out and is sent to the server at execution time. A custom baseUrl requires your own key and public HTTPS.'}
+                  </p>
               <div>
                 <label htmlFor="settings-apikey" className="block font-semibold mb-1.5">
                   {lang === 'ar'
@@ -155,6 +167,11 @@ function SettingsDialog({
                 />
               </div>
 
+              {draft.provider === 'auto' && draft.baseUrl.trim() && (
+                <p className="text-zinc-600 dark:text-zinc-400">
+                  {lang === 'ar' ? 'يوجد عنوان مخصص؛ اختر مزودًا معينًا لعرضه أو تعديله.' : 'A custom address is present; select a specific provider to view or edit it.'}
+                </p>
+              )}
               {needsKeyInput && (
                 <div>
                   <label htmlFor="settings-baseurl" className="block font-semibold mb-1.5">
@@ -171,6 +188,9 @@ function SettingsDialog({
                   />
                 </div>
               )}
+
+                </div>
+              </details>
 
               <div>
                 <label htmlFor="settings-model" className="block font-semibold mb-1.5">

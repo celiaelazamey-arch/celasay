@@ -9,8 +9,8 @@
   },
   "corpus": {
     "source": "Git-tracked UTF-8 text files read from the local working tree",
-    "files": 774,
-    "sha256": "0efa7b7b884b70114455bcd8c1403010578c96bb0dab724fc6f8603bc75b73f7",
+    "files": 780,
+    "sha256": "b79f7b196b4943ebb25df98e9b83c5b1635148c0b53c60053d05889f1abc2b09",
     "ranker": "src/lib/repoRetrieval.ts::rankFiles",
     "scannedCharactersPerFile": 8000,
     "beyondPrefixSymbolLookup": "exact whole code identifiers from query/alias variants across the remaining file content",
@@ -1290,15 +1290,15 @@
           "score": 0.5833
         },
         {
+          "path": "tests/urlAnchors.test.ts",
+          "score": 0.5833
+        },
+        {
           "path": "CHANGELOG.md",
           "score": 0.5
         },
         {
           "path": "docs/google-workspace-oauth-setup.md",
-          "score": 0.5
-        },
-        {
-          "path": "src/app/api/agent/route.ts",
           "score": 0.5
         }
       ]
@@ -1770,15 +1770,15 @@
           "score": 1
         },
         {
+          "path": "src/lib/conversationHistory.ts",
+          "score": 0.8
+        },
+        {
           "path": "src/lib/driveProjectSync.ts",
           "score": 0.8
         },
         {
           "path": "src/lib/intentPlanAlignment.ts",
-          "score": 0.8
-        },
-        {
-          "path": "tests/test_layers.py",
           "score": 0.8
         }
       ]

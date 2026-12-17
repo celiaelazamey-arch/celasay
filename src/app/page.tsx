@@ -1,6 +1,6 @@
 'use client';
 
-import { historyForRetry, selectConversationHistory } from '@/lib/conversationHistory';
+import { extractUrlAnchors, historyForRetry, selectConversationHistory } from '@/lib/conversationHistory';
 
 import { checkTransfer, checkTurn, charterNotice } from '@/lib/quranCharter';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -18,6 +18,7 @@ import ConnectorsModal from '@/components/ConnectorsModal';
 import SettingsModal from '@/components/SettingsModal';
 import AuthModal from '@/components/AuthModal';
 import { parseUrlAuthError } from '@/lib/authMessages';
+import { AgentDisplayError, presentAgentError } from '@/lib/agentUiError';
 import { connectorErrorMessage } from '@/lib/connectorMessages';
 import { Loader2, MessageSquare, Eye, Search, X, Plus, Globe2, Blocks, Settings2, Trophy } from 'lucide-react';
 import {
@@ -34,6 +35,7 @@ import {
 } from '@/lib/purgeGeneration';
 import {
   AgentMode,
+  AgentProgress,
   ApiSettings,
   ChatMessage,
   ChatSession,
@@ -210,6 +212,7 @@ function AccountWorkspace({ status, applyAuthUser }: {
   >({});
   // Per-session running state: one busy session no longer blocks the others.
   const [runningSessionIds, setRunningSessionIds] = useState<string[]>([]);
+  const [agentProgress, setAgentProgress] = useState<Record<string, AgentProgress>>({});
   const [cloudSyncedIds, setCloudSyncedIds] = useState<Set<string>>(new Set());
   const [setup, setSetup] = useState<'idle' | 'preparing' | 'drive' | 'failed'>('idle');
   const [cloudRestoreNotice, setCloudRestoreNotice] = useState<string | null>(null);
@@ -819,6 +822,7 @@ function AccountWorkspace({ status, applyAuthUser }: {
           mode: activeSession.mode,
           modelId: activeSession.modelId,
           history: priorHistory,
+          context: { anchors: extractUrlAnchors(historyMessages) },
           enabledConnectors: connectors
             .filter((c) => c.enabled)
             .map((c) => c.slug),
@@ -838,32 +842,28 @@ function AccountWorkspace({ status, applyAuthUser }: {
       if (res.status === 401) {
         // The server rejected the HttpOnly session cookie: back to sign-in.
         applyAuthUser(null);
-        throw new Error(
-          lang === 'ar'
-            ? 'انتهت جلسة الدخول. سجّل الدخول من جديد.'
-            : 'Your session has expired. Please sign in again.'
-        );
+        throw new AgentDisplayError(lang === 'ar' ? 'انتهت جلسة الدخول. سجّل الدخول من جديد.' : 'Your session has expired. Please sign in again.', 'HTTP 401');
       }
 
       if (!res.ok) {
         const errData = await res.json().catch(() => null);
         if (errData?.error === 'charter-review' || errData?.error === 'charter-block') {
-          throw new Error(errData.message);
+          throw new AgentDisplayError(errData.message, errData.error);
         }
         if (errData?.error === 'agent-allowance-exhausted') {
-          throw new Error(lang === 'ar' ? 'انتهت حصة الاستخدام لهذه الفترة.' : 'Usage limit reached for this period.');
+          throw new AgentDisplayError(lang === 'ar' ? 'انتهت حصة الاستخدام لهذه الفترة. يرجى المحاولة لاحقًا.' : 'Usage limit reached for this period. Please try again later.', errData.error);
         }
         if (errData?.error === 'agent-paused' || errData?.error === 'agent-allowance-unavailable') {
-          throw new Error(lang === 'ar' ? 'تنفيذ الوكيل متوقف مؤقتًا.' : 'Agent execution is temporarily paused.');
+          throw new AgentDisplayError(lang === 'ar' ? 'تنفيذ الوكيل متوقف مؤقتًا. يرجى المحاولة لاحقًا.' : 'Agent execution is temporarily paused. Please try again later.', errData.error);
         }
-        const retryAfter = errData?.retryAfterSec;
-        throw new Error(
-          res.status === 429
-            ? lang === 'ar'
-              ? `عدد كبير من الطلبات — حاول مجدداً بعد ${retryAfter || 30} ثانية.`
-              : `Too many requests — retry in ${retryAfter || 30}s.`
-            : `HTTP ${res.status}`
-        );
+        if (res.status === 429) {
+          const seconds = typeof errData?.retryAfterSec === 'number' && Number.isFinite(errData.retryAfterSec)
+            ? Math.max(1, Math.min(3600, Math.ceil(errData.retryAfterSec))) : 30;
+          throw new AgentDisplayError(lang === 'ar'
+            ? `عدد كبير من الطلبات — حاول مجدداً بعد ${seconds} ثانية.`
+            : `Too many requests — retry in ${seconds} seconds.`, 'HTTP 429');
+        }
+        throw new Error(`HTTP ${res.status}`);
       }
 
       let data: Record<string, unknown> = {};
@@ -905,6 +905,11 @@ function AccountWorkspace({ status, applyAuthUser }: {
             if (!dataLine) continue;
             const payload = JSON.parse(dataLine.slice(6));
             if (eventLine === 'event: status') {
+              const phase = payload.phase;
+              const progress: AgentProgress | undefined = phase === 'tool'
+                ? (payload.ok === true ? 'tool-ok' : payload.ok === false ? 'tool-error' : undefined)
+                : phase === 'streaming' || phase === 'generating' || phase === 'reset' ? phase : undefined;
+              if (progress) setAgentProgress((prev) => ({ ...prev, [sessionId]: progress }));
               if (typeof payload.simulated === 'boolean') {
                 streamSimulated = payload.simulated;
               }
@@ -918,6 +923,7 @@ function AccountWorkspace({ status, applyAuthUser }: {
                 }));
               }
             } else if (eventLine === 'event: chunk' && typeof payload.delta === 'string') {
+              setAgentProgress((prev) => ({ ...prev, [sessionId]: 'receiving' }));
               streamedText += payload.delta;
               updateSessionById(sessionId, (s) => ({
                 ...s,
@@ -1102,18 +1108,13 @@ function AccountWorkspace({ status, applyAuthUser }: {
         }));
         return;
       }
-      const message = err instanceof Error ? err.message : '';
-      const isRateLimit = /429|Too many|عدد كبير/.test(message);
+      const presented = presentAgentError(err, lang);
       const errMsg: ChatMessage = {
         id: newId('msg'),
         role: 'assistant',
-        content: isRateLimit
-          ? message
-          : lang === 'ar'
-          ? `حدث خطأ أثناء تنفيذ الطلب${message ? `: ${message}` : '. يرجى المحاولة مرة أخرى.'}`
-          : message || 'An error occurred while executing the agent turn.',
+        content: presented.message,
+        errorDetail: presented.detail,
         timestamp: new Date().toISOString(),
-        simulated: true,
       };
       updateSessionById(sessionId, (s) => ({
         ...s,
@@ -1125,6 +1126,7 @@ function AccountWorkspace({ status, applyAuthUser }: {
         abortControllersRef.current.delete(sessionId);
       }
       setRunningSessionIds((prev) => prev.filter((id) => id !== sessionId));
+      setAgentProgress((prev) => { const next = { ...prev }; delete next[sessionId]; return next; });
     }
   };
 
@@ -1505,6 +1507,7 @@ function AccountWorkspace({ status, applyAuthUser }: {
             }}
             messages={activeSession?.messages || []}
             isRunning={activeSessionRunning}
+            progress={activeSession ? agentProgress[activeSession.id] : undefined}
             onStop={() => activeSession && handleStopSession(activeSession.id)}
             onOpenMobileMenu={() => setMobileSidebarOpen(true)}
             onOpenCommandPalette={() => {

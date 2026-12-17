@@ -138,9 +138,10 @@ describe('Celasay Workspace UI (Manus-grade Dark Mode + RTL First)', () => {
         />
       );
 
+      fireEvent.click(screen.getByText('تفاصيل'));
       const badge = screen.getByTestId('model-routing-badge');
       expect(badge).toBeDefined();
-      expect(badge.textContent).toContain('التوجيه التكيفي · 3 طبقات');
+      expect(badge.textContent).toContain('اختيار النموذج تلقائيًا');
 
       // Click to open technical details popover
       fireEvent.click(badge);
@@ -149,7 +150,7 @@ describe('Celasay Workspace UI (Manus-grade Dark Mode + RTL First)', () => {
       expect(screen.getByText('يطابق النموذج المستدعى فعلاً')).toBeDefined();
     });
 
-    it('renders the interactive 4-step live execution stepper when isRunning is true', () => {
+    it('renders a neutral working indicator without inventing execution steps', () => {
       render(
         <AgentChatPanel
           lang="ar"
@@ -182,10 +183,10 @@ describe('Celasay Workspace UI (Manus-grade Dark Mode + RTL First)', () => {
 
       const stepper = screen.getByTestId('live-execution-stepper');
       expect(stepper).toBeDefined();
-      expect(screen.getByText('فهم النوايا والحراس')).toBeDefined();
-      expect(screen.getByText('التوجيه التكيفي المقيس')).toBeDefined();
-      expect(screen.getByText('التنفيذ المعزول')).toBeDefined();
-      expect(screen.getByText('المعاينة الحية')).toBeDefined();
+      expect(screen.getByText('جارٍ العمل…')).toBeDefined();
+      expect(screen.queryByText('فهم النوايا والحراس')).toBeNull();
+      expect(screen.queryByText('التنفيذ المعزول')).toBeNull();
+      expect(screen.queryByText('المعاينة الحية')).toBeNull();
     });
 
     it('navigates directly to wide research view when the first quick card is clicked', () => {
@@ -216,7 +217,9 @@ describe('Celasay Workspace UI (Manus-grade Dark Mode + RTL First)', () => {
       );
 
       const cards = screen.getAllByTestId('quick-action-card');
-      expect(cards.length).toBe(4);
+      expect(cards.length).toBe(2);
+      fireEvent.click(screen.getByRole('button', { name: 'المزيد من الأمثلة' }));
+      expect(screen.getAllByTestId('quick-action-card')).toHaveLength(4);
       fireEvent.click(cards[0]);
       expect(onSelectNav).toHaveBeenCalledWith('research');
     });
