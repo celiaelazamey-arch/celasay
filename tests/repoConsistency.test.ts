@@ -554,6 +554,38 @@ describe('documentation matches the real suite', () => {
     }
   });
 
+  it('the URL-supplied connector_connected code is allowlisted for every OAuth callback', () => {
+    const page = read('src/app/page.tsx');
+    const lib = read('src/lib/connectorMessages.ts');
+    expect(page).toContain('connectorConnectedMessage(');
+    expect(lib).toContain('export function parseConnectorConnected');
+
+    // Scan every callback route dynamically so adding a 6th connector without
+    // registering its code fails this gate instead of dropping the notice.
+    const connectorsDir = join(ROOT, 'src/app/api/connectors');
+    const emitted: string[] = [];
+    for (const entry of readdirSync(connectorsDir, { withFileTypes: true })) {
+      if (!entry.isDirectory()) continue;
+      const cbPath = join(connectorsDir, entry.name, 'callback/route.ts');
+      if (!existsSync(cbPath)) continue;
+      const src = readFileSync(cbPath, 'utf8');
+      for (const match of src.matchAll(/connector_connected=([a-z0-9_]+)/g)) {
+        emitted.push(match[1]);
+      }
+    }
+    expect(emitted.length).toBeGreaterThanOrEqual(5);
+    for (const code of emitted) {
+      expect(lib, `callback emits connector_connected=${code} missing from allowlist`).toContain(
+        `'${code}'`
+      );
+    }
+
+    // Error must be checked before success so a crafted URL with both fails safe.
+    expect(page.indexOf('if (connectorError)')).toBeLessThan(
+      page.indexOf('else if (connectedMessage)')
+    );
+  });
+
   it('the sign-up tab is driven by the server flag, not by a guess', () => {
     const modal = read('src/components/AuthModal.tsx');
     const lib = read('src/lib/supabaseBrowserAuth.ts');

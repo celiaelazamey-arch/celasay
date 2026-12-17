@@ -9,8 +9,8 @@
   },
   "corpus": {
     "source": "Git-tracked UTF-8 text files read from the local working tree",
-    "files": 774,
-    "sha256": "b8bb3b0f99afdccee11da7d366c8db3f96696835a2b91498606981fa3d22688d",
+    "files": 775,
+    "sha256": "20a59255891d2803043f9e6d1424c7f8f8fc276842018648214f3a1a03af137e",
     "ranker": "src/lib/repoRetrieval.ts::rankFiles",
     "scannedCharactersPerFile": 8000,
     "beyondPrefixSymbolLookup": "exact whole code identifiers from query/alias variants across the remaining file content",
@@ -1810,6 +1810,10 @@
           "score": 3.2
         },
         {
+          "path": "docs/CELA-CONNECTORS-ROADMAP-AR.md",
+          "score": 3
+        },
+        {
           "path": "docs/RABBANI-LAWS-CRITIQUE-AR.md",
           "score": 3
         },
@@ -1835,10 +1839,6 @@
         },
         {
           "path": "tests/mfaHardening.test.ts",
-          "score": 3
-        },
-        {
-          "path": "tests/offlineQueueRoute.test.ts",
           "score": 3
         }
       ]

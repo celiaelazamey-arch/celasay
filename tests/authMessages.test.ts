@@ -136,6 +136,47 @@ describe('connectorMessages (same URL boundary)', () => {
       expect(['unknown']).toContain(parseConnectorError(raw));
     }
   });
+
+  it('maps every allowlisted ?connector_connected= callback code in both languages', async () => {
+    const { connectorConnectedMessage, parseConnectorConnected } = await import(
+      '@/lib/connectorMessages'
+    );
+    const expected: Array<[string, string]> = [
+      ['dropbox', 'Dropbox'],
+      ['github', 'GitHub'],
+      ['google_drive', 'Google'],
+      ['linear', 'Linear'],
+      ['notion', 'Notion'],
+    ];
+    for (const [code, label] of expected) {
+      expect(parseConnectorConnected(`  ${code}  `)).toBe(code);
+      const ar = connectorConnectedMessage(code, 'ar');
+      const en = connectorConnectedMessage(code, 'en');
+      expect(ar).toContain(label);
+      expect(ar).toContain('الحالة الحية');
+      expect(en).toContain(label);
+      expect(en?.toLowerCase()).toContain('live status');
+    }
+  });
+
+  it('rejects unknown or forged ?connector_connected= values without echoing them', async () => {
+    const { connectorConnectedMessage, parseConnectorConnected } = await import(
+      '@/lib/connectorMessages'
+    );
+    for (const raw of [
+      null,
+      undefined,
+      '',
+      '   ',
+      'github_EXTRA',
+      '<script>alert(1)</script>',
+      'اتصل بالدعم على 01000000000',
+    ]) {
+      expect(parseConnectorConnected(raw)).toBeNull();
+      expect(connectorConnectedMessage(raw, 'ar')).toBeNull();
+      expect(connectorConnectedMessage(raw, 'en')).toBeNull();
+    }
+  });
 });
 
 describe('resolveVisibleError (dialog precedence, testable without a DOM)', () => {

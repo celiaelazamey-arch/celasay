@@ -84,3 +84,58 @@ const MESSAGES: Record<Language, Record<ConnectorErrorCode, string>> = {
 export function connectorErrorMessage(raw: string | null | undefined, lang: Language): string {
   return MESSAGES[lang][parseConnectorError(raw)];
 }
+
+/**
+ * Connector callback success markers (`?connector_connected=`), allowlisted on
+ * the same URL boundary as `?connector_error=`.
+ *
+ * Only codes emitted by `src/app/api/connectors/<provider>/callback/route.ts`
+ * are accepted. Unknown or forged values return `null` so a crafted link cannot
+ * echo arbitrary text or force the connectors dialog open. Copy intentionally
+ * directs the user to confirm the live status probe below rather than claiming
+ * server-side verification solely from a query parameter.
+ */
+const CONNECTED_CODES = [
+  'dropbox',
+  'github',
+  'google_drive',
+  'linear',
+  'notion',
+] as const;
+
+export type ConnectorConnectedCode = (typeof CONNECTED_CODES)[number];
+
+const KNOWN_CONNECTED: ReadonlySet<string> = new Set(CONNECTED_CODES);
+
+export function parseConnectorConnected(
+  raw: string | null | undefined
+): ConnectorConnectedCode | null {
+  if (!raw) return null;
+  const value = raw.trim();
+  return KNOWN_CONNECTED.has(value) ? (value as ConnectorConnectedCode) : null;
+}
+
+const CONNECTED_MESSAGES: Record<Language, Record<ConnectorConnectedCode, string>> = {
+  ar: {
+    dropbox: 'اكتمل طلب ربط Dropbox — راجع الحالة الحية أدناه للتأكيد.',
+    github: 'اكتمل طلب ربط GitHub — راجع الحالة الحية أدناه للتأكيد.',
+    google_drive: 'اكتمل طلب ربط Google — راجع الحالة الحية والنطاقات الممنوحة أدناه.',
+    linear: 'اكتمل طلب ربط Linear — راجع الحالة الحية أدناه للتأكيد.',
+    notion: 'اكتمل طلب ربط Notion — راجع الحالة الحية أدناه للتأكيد.',
+  },
+  en: {
+    dropbox: 'Dropbox connection flow completed — check the live status below.',
+    github: 'GitHub connection flow completed — check the live status below.',
+    google_drive: 'Google connection flow completed — check the live status and granted scopes below.',
+    linear: 'Linear connection flow completed — check the live status below.',
+    notion: 'Notion connection flow completed — check the live status below.',
+  },
+};
+
+export function connectorConnectedMessage(
+  raw: string | null | undefined,
+  lang: Language
+): string | null {
+  const code = parseConnectorConnected(raw);
+  return code ? CONNECTED_MESSAGES[lang][code] : null;
+}
