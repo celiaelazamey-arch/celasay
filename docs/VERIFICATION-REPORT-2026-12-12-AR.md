@@ -344,9 +344,9 @@ $ gh api repos/…/branches/main/protection
 
 | المقياس | على هذا الالتزام | بعد الدمج في الشجرة الحيّة |
 |---|---:|---:|
-| تصريحات `it()/test()` (عدّاد readiness) | 1760 | **2090** (= **2080** قبل إضافة 3 حالات `tests/planBaseline.test.ts` و7 اختبارات استرجاع في هذا الفرع؛ تفاصيل الزيادة السابقة في [`RABBANI-LAWS-CRITIQUE-AR.md`](RABBANI-LAWS-CRITIQUE-AR.md) §6 و[`EXECUTION-PLAN-FROM-HERE-AR.md`](EXECUTION-PLAN-FROM-HERE-AR.md) §0-أ) |
+| تصريحات `it()/test()` (عدّاد readiness) | 1760 | **2106** (= **2090** قبل إضافة 11 حالة `tests/githubAccount.test.ts` و5 حالات لمسار العودة وشارة GitHub الحية في هذا الفرع؛ تفاصيل الزيادة السابقة في [`RABBANI-LAWS-CRITIQUE-AR.md`](RABBANI-LAWS-CRITIQUE-AR.md) §6 و[`EXECUTION-PLAN-FROM-HERE-AR.md`](EXECUTION-PLAN-FROM-HERE-AR.md) §0-أ) |
 | وحدات `tools/*.py` | 27 | **40** وحدة (= **38** سابقة + 1 أداة `planVerifierShadow.py` في جولة Hindsight + 1 أداة `externalSourceGuard.py` في جولة LangCore، كلتاهما 2026-12-14؛ و+1 محرك `elzero_journey_engine.py` فوق محركات الأجزاء الخمسة السابقة؛ مختبرات `elzero_journey_labs/` حزمة فرعية لا وحدات `tools/*.py` مفردة) |
-| مسارات API | 40 | **41** — أضاف #211 route MFA؛ **41 مسارًا** في الشجرة الحيّة |
+| مسارات API | 40 | **42** — أضاف هذا الفرع `GET /api/connectors/github/account` (بعد MFA في #211)؛ **42 مسارًا** في الشجرة الحيّة |
 | سجل تنازلات الأسرار | 117 | **123 تنازلًا** · 123 مطابقة · «ledger is current» (7 قيم اختبارات MFA +1 قديم حُذف) |
 | الترحيلات (مطبَّق حيًّا / في المستودع) | 16/17 | **16/18** — `purge_preview` و`personal_workspace` معلّقان معلنان |
 

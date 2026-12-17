@@ -18,6 +18,7 @@ const read = (path: string) => readFileSync(path, 'utf8');
 
 const LIVE_DOCS = [
   'CONTRIBUTING.md',
+  'docs/CELA-CONNECTORS-ROADMAP-AR.md',
   'docs/ONE-PAGER.md',
   'docs/PR-CHECKLIST.md',
   'docs/compliance/README.md',

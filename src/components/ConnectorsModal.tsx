@@ -1269,7 +1269,7 @@ export default function ConnectorsModal({
                   : app.slug === 'notion'
                   ? Boolean(notionData?.connected)
                   : app.slug === 'github'
-                  ? app.connected
+                  ? Boolean(ghOauthData?.connected)
                   : app.slug === 'linear'
                   ? Boolean(linearData?.connected)
                   : app.slug === 'dropbox'

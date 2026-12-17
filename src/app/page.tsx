@@ -16,7 +16,10 @@ import ConnectorsModal from '@/components/ConnectorsModal';
 import SettingsModal from '@/components/SettingsModal';
 import AuthModal from '@/components/AuthModal';
 import { parseUrlAuthError } from '@/lib/authMessages';
-import { connectorErrorMessage } from '@/lib/connectorMessages';
+import {
+  connectorConnectedMessage,
+  connectorErrorMessage,
+} from '@/lib/connectorMessages';
 import { Loader2, MessageSquare, Eye, Search, X, Plus, Globe2, Blocks, Settings2, Trophy } from 'lucide-react';
 import {
   fetchCookieAuthSession,
@@ -279,18 +282,25 @@ function AccountWorkspace({ status, applyAuthUser }: {
           '',
           window.location.pathname + (nextQs ? `?${nextQs}` : '') + window.location.hash
         );
-        if (connectorConnected === 'google_drive') {
-          setConnectorNotice({
-            kind: 'success',
-            message: 'Google Drive connected (drive.file scope).',
-          });
-          setConnectorsModalOpen(true);
-        } else if (connectorError) {
+        const connectedMessage = connectorConnectedMessage(
+          connectorConnected,
+          langRef.current
+        );
+        if (connectorError) {
           // Allowlisted: a crafted ?connector_error= link must not be able to
-          // write its own sentence inside the dialog.
+          // write its own sentence inside the dialog. Checked first so a URL
+          // carrying both parameters fails safe instead of showing success.
           setConnectorNotice({
             kind: 'error',
             message: connectorErrorMessage(connectorError, langRef.current),
+          });
+          setConnectorsModalOpen(true);
+        } else if (connectedMessage) {
+          // Allowlisted on the same URL boundary: unknown ?connector_connected=
+          // values are stripped without opening the dialog or echoing URL text.
+          setConnectorNotice({
+            kind: 'success',
+            message: connectedMessage,
           });
           setConnectorsModalOpen(true);
         }

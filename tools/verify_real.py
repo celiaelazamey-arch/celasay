@@ -139,6 +139,7 @@ GATED_LOCAL_PROBES: list[tuple[str, str]] = [
     ("GET", "/api/connectors/github/connect"),
     ("GET", "/api/connectors/github/callback"),
     ("POST", "/api/connectors/github/disconnect"),
+    ("GET", "/api/connectors/github/account"),
     ("GET", "/api/connectors/notion/status"),
     ("GET", "/api/connectors/notion/connect"),
     ("GET", "/api/connectors/notion/callback"),

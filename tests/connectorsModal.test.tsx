@@ -205,6 +205,39 @@ describe('ConnectorsModal — rendered states', () => {
       expect(screen.getByRole('dialog').textContent).toContain('dev@example.com')
     );
   });
+
+  it('ignores stale seed connected=true on the GitHub grid card when github/status is false', async () => {
+    const calls = installFetch({
+      '/api/connectors/github/status': { ok: true, configured: true, connected: false },
+    });
+    renderModal({
+      connectors: [connector('github', 'GitHub', { connected: true })],
+    });
+    await waitFor(() =>
+      expect(calls.some((c) => c.url.includes('/api/connectors/github/status'))).toBe(true)
+    );
+    expect(screen.queryByText('Live · Connected')).toBeNull();
+    expect(screen.getByRole('dialog').textContent).toContain('Available · awaiting setup or consent');
+  });
+
+  it('drives the GitHub grid card Live badge from github/status and clears it on disconnect', async () => {
+    installFetch({
+      '/api/connectors/github/status': {
+        ok: true,
+        configured: true,
+        connected: true,
+        accountEmail: 'dev@example.com',
+      },
+      '/api/connectors/github/disconnect': { ok: true, connected: false },
+    });
+    renderModal({
+      connectors: [connector('github', 'GitHub', { connected: false })],
+    });
+    await waitFor(() => expect(screen.getAllByText('Live · Connected')).toHaveLength(1));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Disconnect' }));
+    await waitFor(() => expect(screen.queryByText('Live · Connected')).toBeNull());
+  });
 });
 
 /**
