@@ -9,8 +9,8 @@
   },
   "corpus": {
     "source": "Git-tracked UTF-8 text files read from the local working tree",
-    "files": 772,
-    "sha256": "79b843ecf0baca9b847d315be3473b292a74b4ed73e5ac7ba8e3c701b9174d4b",
+    "files": 773,
+    "sha256": "3afa277ae249b9ee8b581686f26b84b9b0527e70efb36beeeb4bec789ef901aa",
     "ranker": "src/lib/repoRetrieval.ts::rankFiles",
     "scannedCharactersPerFile": 8000,
     "beyondPrefixSymbolLookup": "exact whole code identifiers from query/alias variants across the remaining file content",
@@ -430,6 +430,10 @@
           "score": 6
         },
         {
+          "path": "e2e/auth-gate-flicker.spec.ts",
+          "score": 6
+        },
+        {
           "path": "src/app/api/agent/queue/drain/route.ts",
           "score": 6
         },
@@ -455,10 +459,6 @@
         },
         {
           "path": "src/app/api/auth/signout/route.ts",
-          "score": 6
-        },
-        {
-          "path": "src/app/api/auth/signup/route.ts",
           "score": 6
         }
       ]
@@ -1150,6 +1150,10 @@
           "score": 6
         },
         {
+          "path": "e2e/auth-gate-flicker.spec.ts",
+          "score": 6
+        },
+        {
           "path": "src/app/api/agent/queue/drain/route.ts",
           "score": 6
         },
@@ -1175,10 +1179,6 @@
         },
         {
           "path": "src/app/api/auth/signout/route.ts",
-          "score": 6
-        },
-        {
-          "path": "src/app/api/auth/signup/route.ts",
           "score": 6
         }
       ]

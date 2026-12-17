@@ -128,7 +128,9 @@ export default function ArenaAgentApp() {
       if (event.key === SESSION_NOTICE || event.key === null) invalidate();
     };
     const onShow = (event: PageTransitionEvent) => { if (event.persisted) invalidate(); };
-    const onFocus = () => { void verify(); };
+    // The cookie may have changed while this tab was out of focus. Do not
+    // leave the previous account's workspace mounted during revalidation.
+    const onFocus = invalidate;
     scrubLegacyAuthStorage();
     void verify();
     window.addEventListener('storage', onStorage);
@@ -144,7 +146,14 @@ export default function ArenaAgentApp() {
 
   // React discards the entire workspace, including drafts, pending patches and
   // model context, rather than copying state across identity transitions.
-  if (!status) return <div role="status" aria-busy="true" className="grid h-dvh place-items-center"><Loader2 className="animate-spin" /></div>;
+  if (!status) {
+    return (
+      <div role="status" aria-busy="true" aria-label="جارٍ التحقق من الجلسة"
+        className="grid h-dvh place-items-center bg-zinc-50 dark:bg-[#0c0e13]">
+        <Loader2 aria-hidden="true" className="animate-spin text-zinc-500" />
+      </div>
+    );
+  }
   return <AccountWorkspace key={status.user ? `user:${status.user.id}` : 'guest'} status={status} applyAuthUser={applyAuthUser} />;
 }
 
