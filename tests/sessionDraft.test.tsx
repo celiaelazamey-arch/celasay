@@ -72,4 +72,51 @@ describe('session-scoped ephemeral drafts', () => {
     expect(screen.getByLabelText('Remove slow.txt')).toBeDefined();
     expect(screen.queryByText(/Reading attachments/)).toBeNull();
   });
+  it('allows separate concurrent reads without mixing files or blocking the other session', async () => {
+    const onSend = vi.fn();
+    const { container } = render(<Workspace onSend={onSend} />);
+    let finishA!: (value: string) => void;
+    let finishB!: (value: string) => void;
+    const readA = vi.fn(() => new Promise<string>((resolve) => { finishA = resolve; }));
+    const readB = vi.fn(() => new Promise<string>((resolve) => { finishB = resolve; }));
+    const a = new File(['A'], 'a.txt', { type: 'text/plain' });
+    const b = new File(['B'], 'b.txt', { type: 'text/plain' });
+    Object.defineProperty(a, 'text', { value: readA });
+    Object.defineProperty(b, 'text', { value: readB });
+    fireEvent.change(composer(), { target: { value: 'request A' } });
+    fireEvent.change(picker(container), { target: { files: [a] } });
+    await waitFor(() => expect(readA).toHaveBeenCalled());
+    fireEvent.click(screen.getByText('Session B'));
+    fireEvent.change(composer(), { target: { value: 'request B' } });
+    fireEvent.change(picker(container), { target: { files: [b] } });
+    await waitFor(() => expect(readB).toHaveBeenCalled());
+    expect((screen.getByLabelText('Send task') as HTMLButtonElement).disabled).toBe(true);
+    await act(async () => finishB('B content'));
+    expect(screen.getByLabelText('Remove b.txt')).toBeDefined();
+    fireEvent.click(screen.getByLabelText('Send task'));
+    expect(onSend).toHaveBeenCalledWith('b', 'request B', [{ name: 'b.txt', content: 'B content' }]);
+    fireEvent.click(screen.getByText('Session A'));
+    expect((screen.getByLabelText('Send task') as HTMLButtonElement).disabled).toBe(true);
+    await act(async () => finishA('A content'));
+    fireEvent.click(screen.getByLabelText('Send task'));
+    expect(onSend).toHaveBeenCalledWith('a', 'request A', [{ name: 'a.txt', content: 'A content' }]);
+    expect(onSend).toHaveBeenCalledTimes(2);
+  });
+
+  it('shows a delayed attachment read failure only in its originating session', async () => {
+    const { container } = render(<Workspace onSend={vi.fn()} />);
+    let fail!: (error: Error) => void;
+    const read = vi.fn(() => new Promise<string>((_resolve, reject) => { fail = reject; }));
+    const file = new File(['bad'], 'broken.txt', { type: 'text/plain' });
+    Object.defineProperty(file, 'text', { value: read });
+    fireEvent.change(picker(container), { target: { files: [file] } });
+    await waitFor(() => expect(read).toHaveBeenCalled());
+    fireEvent.click(screen.getByText('Session B'));
+    await act(async () => fail(new Error('failure')));
+    expect(screen.queryByRole('alert')).toBeNull();
+    fireEvent.click(screen.getByText('Session A'));
+    expect(screen.getByRole('alert').textContent).toContain('broken.txt — could not read the file');
+    expect(screen.queryByLabelText('Remove broken.txt')).toBeNull();
+  });
+
 });
