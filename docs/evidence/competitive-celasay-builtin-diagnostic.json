@@ -1,0 +1,561 @@
+{
+  "version": 1,
+  "task_set_sha256": "a4a02a1eb87548fcea1fabca71d1bc05e4097f67a7cf0948fa5d8529f37dff98",
+  "disclaimer": "Local direct invocation of builtin demo only; no real provider, UI/API authentication, live connectors or network. Not a comparison or quality score.",
+  "runs": [
+    {
+      "task_id": "B01",
+      "input_fixture_names": [],
+      "mode": "agent",
+      "provider": "builtin",
+      "simulated": true,
+      "model_label": "Auto (2027 Router)",
+      "answer": "### تم تنفيذ وبناء التطبيق في المعاينة الحية\n\nقمت بكتابة وتحديث ملفات المشروع (`index.html`، `styles.css`، `app.js`) وتشغيلها مباشرة في **المعاينة الحية**.\n\n- يمكنك التفاعل مع الأزرار والفلاتر مباشرة داخل نافذة المعاينة.\n- يمكنك استعراض أو تعديل الكود من تبويب **الملفات والكود** ومراجعة الفروقات في **مزامنة GitHub**.\n\n> هذه **معاينة من المحرك التجريبي المدمج**.",
+      "proposed_files": [
+        {
+          "path": "index.html",
+          "content": "<!DOCTYPE html>\n<html lang=\"ar\" dir=\"rtl\">\n<head>\n  <meta charset=\"UTF-8\" />\n  <title>لوحة تحليلات SaaS · celasay.pro</title>\n  <link rel=\"stylesheet\" href=\"styles.css\" />\n</head>\n<body>\n  <div class=\"dash\">\n    <header class=\"top\">\n      <div>\n        <h1>لوحة التحليلات والأداء المباشر</h1>\n        <span>تحديث فوري · قارن بين تعريف الخصوصية في سياسة Mozilla والمبادئ التي </span>\n      </div>\n      <div class=\"range-btns\">\n        <button class=\"rbtn active\" data-mult=\"1\">7 أيام</button>\n        <button class=\"rbtn\" data-mult=\"4\">30 يوماً</button>\n        <button class=\"rbtn\" data-mult=\"12\">سنوي</button>\n      </div>\n    </header>\n    <section class=\"kpis\" id=\"kpiGrid\"></section>\n    <section class=\"chart-card\">\n      <h3>نمو الاستخدام والعمليات الذكية</h3>\n      <div class=\"bars\" id=\"barsChart\"></div>\n    </section>\n  </div>\n  <script src=\"app.js\"></script>\n</body>\n</html>"
+        },
+        {
+          "path": "styles.css",
+          "content": "body{margin:0;font-family:system-ui,sans-serif;background:#090b11;color:#f8fafc;padding:24px}.dash{max-width:960px;margin:0 auto}.top{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center;margin-bottom:22px}h1{font-size:1.35rem;margin:0 0 4px}.top span{font-size:.82rem;color:#94a3b8}.range-btns{display:flex;gap:6px;background:#131722;padding:5px;border-radius:10px;border:1px solid #252d40}.rbtn{background:transparent;color:#94a3b8;border:0;padding:6px 12px;border-radius:7px;cursor:pointer;font-weight:600}.rbtn.active{background:#6366f1;color:#fff}.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin-bottom:22px}.kpi{background:#131722;border:1px solid #252d40;padding:18px;border-radius:14px}.kpi span{font-size:.82rem;color:#94a3b8}.kpi strong{display:block;font-size:1.75rem;margin:8px 0 4px}.kpi em{font-style:normal;font-size:.78rem;color:#34d399}.chart-card{background:#131722;border:1px solid #252d40;padding:22px;border-radius:16px}h3{margin:0 0 18px;font-size:1rem}.bars{display:grid;grid-template-columns:repeat(7,1fr);gap:12px;align-items:end;height:190px;padding-top:20px}.bar-col{display:flex;flex-direction:column;align-items:center;gap:8px;height:100%;justify-content:flex-end}.bar-fill{width:100%;max-width:44px;background:linear-gradient(180deg,#818cf8,#4f46e5);border-radius:8px 8px 3px 3px;transition:height .3s ease}.bar-lbl{font-size:.75rem;color:#94a3b8}"
+        },
+        {
+          "path": "app.js",
+          "content": "const baseKpis = [\n  { label: 'إجمالي العمليات النشطة', val: 1240, prefix: '', change: '+18.4%' },\n  { label: 'المستخدمون النشطون', val: 385, prefix: '', change: '+12.1%' },\n  { label: 'الإيرادات المقدرة', val: 9420, prefix: '$', change: '+24.7%' },\n  { label: 'معدل سرعة الاستجابة', val: 99, prefix: '%', change: 'مثالي' }\n];\nconst days = ['السبت', 'الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة'];\nconst baseBars = [42, 64, 58, 81, 73, 95, 88];\n\nfunction render(mult = 1) {\n  document.getElementById('kpiGrid').innerHTML = baseKpis.map(k => `\n    <div class=\"kpi\">\n      <span>${k.label}</span>\n      <strong>${k.prefix === '$' ? '$' + (k.val * mult).toLocaleString() : k.prefix === '%' ? k.val + '%' : (k.val * mult).toLocaleString()}</strong>\n      <em>${k.change}</em>\n    </div>\n  `).join('');\n\n  document.getElementById('barsChart').innerHTML = days.map((d, i) => {\n    const h = Math.min(100, Math.round(baseBars[i] * (mult === 1 ? 0.85 : mult === 4 ? 0.95 : 1)));\n    return `<div class=\"bar-col\">\n      <div class=\"bar-fill\" style=\"height:${h}%\"></div>\n      <span class=\"bar-lbl\">${d}</span>\n    </div>`;\n  }).join('');\n}\n\ndocument.querySelectorAll('.rbtn').forEach(btn => {\n  btn.addEventListener('click', () => {\n    document.querySelectorAll('.rbtn').forEach(b => b.classList.remove('active'));\n    btn.classList.add('active');\n    render(Number(btn.dataset.mult));\n  });\n});\nrender(1);"
+        }
+      ],
+      "tool_steps": [
+        {
+          "id": "tc-lp92ojb",
+          "tool": "read_file",
+          "title": "read_file · index.html",
+          "status": "completed",
+          "durationMs": 140,
+          "input": "{\"path\":\"index.html\"}",
+          "output": "Read current workspace entry point",
+          "fileTarget": "index.html"
+        },
+        {
+          "id": "tc-w67w35c",
+          "tool": "write_file",
+          "title": "write_file · index.html, styles.css, app.js",
+          "status": "completed",
+          "durationMs": 430,
+          "input": "{\"files\":[\"index.html\",\"styles.css\",\"app.js\"]}",
+          "output": "Successfully wrote interactive application files",
+          "fileTarget": "index.html"
+        },
+        {
+          "id": "tc-bjs4e6q",
+          "tool": "start_process",
+          "title": "start_process · Live Preview Bundler",
+          "status": "completed",
+          "durationMs": 210,
+          "input": "{\"name\":\"Website\",\"port\":3000}",
+          "output": "Live preview refreshed with zero warnings"
+        }
+      ],
+      "score": null,
+      "review_status": "not_reviewed"
+    },
+    {
+      "task_id": "B02",
+      "input_fixture_names": [],
+      "mode": "agent",
+      "provider": "builtin",
+      "simulated": true,
+      "model_label": "Auto (2027 Router)",
+      "answer": "### تم تنفيذ وبناء التطبيق في المعاينة الحية\n\nقمت بكتابة وتحديث ملفات المشروع (`index.html`، `styles.css`، `app.js`) وتشغيلها مباشرة في **المعاينة الحية**.\n\n- يمكنك التفاعل مع الأزرار والفلاتر مباشرة داخل نافذة المعاينة.\n- يمكنك استعراض أو تعديل الكود من تبويب **الملفات والكود** ومراجعة الفروقات في **مزامنة GitHub**.\n\n> هذه **معاينة من المحرك التجريبي المدمج**.",
+      "proposed_files": [
+        {
+          "path": "index.html",
+          "content": "<!DOCTYPE html>\n<html lang=\"ar\" dir=\"rtl\">\n<head>\n  <meta charset=\"UTF-8\" />\n  <title>لوحة تحليلات SaaS · celasay.pro</title>\n  <link rel=\"stylesheet\" href=\"styles.css\" />\n</head>\n<body>\n  <div class=\"dash\">\n    <header class=\"top\">\n      <div>\n        <h1>لوحة التحليلات والأداء المباشر</h1>\n        <span>تحديث فوري · ابحث في المواقع الرسمية لـ MDN وNode.js عن طريقة قراءة </span>\n      </div>\n      <div class=\"range-btns\">\n        <button class=\"rbtn active\" data-mult=\"1\">7 أيام</button>\n        <button class=\"rbtn\" data-mult=\"4\">30 يوماً</button>\n        <button class=\"rbtn\" data-mult=\"12\">سنوي</button>\n      </div>\n    </header>\n    <section class=\"kpis\" id=\"kpiGrid\"></section>\n    <section class=\"chart-card\">\n      <h3>نمو الاستخدام والعمليات الذكية</h3>\n      <div class=\"bars\" id=\"barsChart\"></div>\n    </section>\n  </div>\n  <script src=\"app.js\"></script>\n</body>\n</html>"
+        },
+        {
+          "path": "styles.css",
+          "content": "body{margin:0;font-family:system-ui,sans-serif;background:#090b11;color:#f8fafc;padding:24px}.dash{max-width:960px;margin:0 auto}.top{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center;margin-bottom:22px}h1{font-size:1.35rem;margin:0 0 4px}.top span{font-size:.82rem;color:#94a3b8}.range-btns{display:flex;gap:6px;background:#131722;padding:5px;border-radius:10px;border:1px solid #252d40}.rbtn{background:transparent;color:#94a3b8;border:0;padding:6px 12px;border-radius:7px;cursor:pointer;font-weight:600}.rbtn.active{background:#6366f1;color:#fff}.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin-bottom:22px}.kpi{background:#131722;border:1px solid #252d40;padding:18px;border-radius:14px}.kpi span{font-size:.82rem;color:#94a3b8}.kpi strong{display:block;font-size:1.75rem;margin:8px 0 4px}.kpi em{font-style:normal;font-size:.78rem;color:#34d399}.chart-card{background:#131722;border:1px solid #252d40;padding:22px;border-radius:16px}h3{margin:0 0 18px;font-size:1rem}.bars{display:grid;grid-template-columns:repeat(7,1fr);gap:12px;align-items:end;height:190px;padding-top:20px}.bar-col{display:flex;flex-direction:column;align-items:center;gap:8px;height:100%;justify-content:flex-end}.bar-fill{width:100%;max-width:44px;background:linear-gradient(180deg,#818cf8,#4f46e5);border-radius:8px 8px 3px 3px;transition:height .3s ease}.bar-lbl{font-size:.75rem;color:#94a3b8}"
+        },
+        {
+          "path": "app.js",
+          "content": "const baseKpis = [\n  { label: 'إجمالي العمليات النشطة', val: 1240, prefix: '', change: '+18.4%' },\n  { label: 'المستخدمون النشطون', val: 385, prefix: '', change: '+12.1%' },\n  { label: 'الإيرادات المقدرة', val: 9420, prefix: '$', change: '+24.7%' },\n  { label: 'معدل سرعة الاستجابة', val: 99, prefix: '%', change: 'مثالي' }\n];\nconst days = ['السبت', 'الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة'];\nconst baseBars = [42, 64, 58, 81, 73, 95, 88];\n\nfunction render(mult = 1) {\n  document.getElementById('kpiGrid').innerHTML = baseKpis.map(k => `\n    <div class=\"kpi\">\n      <span>${k.label}</span>\n      <strong>${k.prefix === '$' ? '$' + (k.val * mult).toLocaleString() : k.prefix === '%' ? k.val + '%' : (k.val * mult).toLocaleString()}</strong>\n      <em>${k.change}</em>\n    </div>\n  `).join('');\n\n  document.getElementById('barsChart').innerHTML = days.map((d, i) => {\n    const h = Math.min(100, Math.round(baseBars[i] * (mult === 1 ? 0.85 : mult === 4 ? 0.95 : 1)));\n    return `<div class=\"bar-col\">\n      <div class=\"bar-fill\" style=\"height:${h}%\"></div>\n      <span class=\"bar-lbl\">${d}</span>\n    </div>`;\n  }).join('');\n}\n\ndocument.querySelectorAll('.rbtn').forEach(btn => {\n  btn.addEventListener('click', () => {\n    document.querySelectorAll('.rbtn').forEach(b => b.classList.remove('active'));\n    btn.classList.add('active');\n    render(Number(btn.dataset.mult));\n  });\n});\nrender(1);"
+        }
+      ],
+      "tool_steps": [
+        {
+          "id": "tc-ha4r5b5",
+          "tool": "read_file",
+          "title": "read_file · index.html",
+          "status": "completed",
+          "durationMs": 140,
+          "input": "{\"path\":\"index.html\"}",
+          "output": "Read current workspace entry point",
+          "fileTarget": "index.html"
+        },
+        {
+          "id": "tc-z7u9lq1",
+          "tool": "write_file",
+          "title": "write_file · index.html, styles.css, app.js",
+          "status": "completed",
+          "durationMs": 430,
+          "input": "{\"files\":[\"index.html\",\"styles.css\",\"app.js\"]}",
+          "output": "Successfully wrote interactive application files",
+          "fileTarget": "index.html"
+        },
+        {
+          "id": "tc-eprnk3y",
+          "tool": "start_process",
+          "title": "start_process · Live Preview Bundler",
+          "status": "completed",
+          "durationMs": 210,
+          "input": "{\"name\":\"Website\",\"port\":3000}",
+          "output": "Live preview refreshed with zero warnings"
+        }
+      ],
+      "score": null,
+      "review_status": "not_reviewed"
+    },
+    {
+      "task_id": "B03",
+      "input_fixture_names": [],
+      "mode": "agent",
+      "provider": "builtin",
+      "simulated": true,
+      "model_label": "Auto (2027 Router)",
+      "answer": "### Application Built & Running in Live Preview\n\nI generated and wired `index.html`, `styles.css`, and `app.js` inside your workspace:\n\n- Test interactive controls directly in the **Live Preview** tab.\n- Inspect or edit the source in **Code & Files**, or review unified changes in **GitHub Sync**.\n\n> Preview from the **built-in demo engine**.",
+      "proposed_files": [
+        {
+          "path": "index.html",
+          "content": "<!DOCTYPE html>\n<html lang=\"ar\" dir=\"rtl\">\n<head>\n  <meta charset=\"UTF-8\" />\n  <title>لوحة تحليلات SaaS · celasay.pro</title>\n  <link rel=\"stylesheet\" href=\"styles.css\" />\n</head>\n<body>\n  <div class=\"dash\">\n    <header class=\"top\">\n      <div>\n        <h1>لوحة التحليلات والأداء المباشر</h1>\n        <span>تحديث فوري · Using official sources only, explain what the MIT licen</span>\n      </div>\n      <div class=\"range-btns\">\n        <button class=\"rbtn active\" data-mult=\"1\">7 أيام</button>\n        <button class=\"rbtn\" data-mult=\"4\">30 يوماً</button>\n        <button class=\"rbtn\" data-mult=\"12\">سنوي</button>\n      </div>\n    </header>\n    <section class=\"kpis\" id=\"kpiGrid\"></section>\n    <section class=\"chart-card\">\n      <h3>نمو الاستخدام والعمليات الذكية</h3>\n      <div class=\"bars\" id=\"barsChart\"></div>\n    </section>\n  </div>\n  <script src=\"app.js\"></script>\n</body>\n</html>"
+        },
+        {
+          "path": "styles.css",
+          "content": "body{margin:0;font-family:system-ui,sans-serif;background:#090b11;color:#f8fafc;padding:24px}.dash{max-width:960px;margin:0 auto}.top{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center;margin-bottom:22px}h1{font-size:1.35rem;margin:0 0 4px}.top span{font-size:.82rem;color:#94a3b8}.range-btns{display:flex;gap:6px;background:#131722;padding:5px;border-radius:10px;border:1px solid #252d40}.rbtn{background:transparent;color:#94a3b8;border:0;padding:6px 12px;border-radius:7px;cursor:pointer;font-weight:600}.rbtn.active{background:#6366f1;color:#fff}.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin-bottom:22px}.kpi{background:#131722;border:1px solid #252d40;padding:18px;border-radius:14px}.kpi span{font-size:.82rem;color:#94a3b8}.kpi strong{display:block;font-size:1.75rem;margin:8px 0 4px}.kpi em{font-style:normal;font-size:.78rem;color:#34d399}.chart-card{background:#131722;border:1px solid #252d40;padding:22px;border-radius:16px}h3{margin:0 0 18px;font-size:1rem}.bars{display:grid;grid-template-columns:repeat(7,1fr);gap:12px;align-items:end;height:190px;padding-top:20px}.bar-col{display:flex;flex-direction:column;align-items:center;gap:8px;height:100%;justify-content:flex-end}.bar-fill{width:100%;max-width:44px;background:linear-gradient(180deg,#818cf8,#4f46e5);border-radius:8px 8px 3px 3px;transition:height .3s ease}.bar-lbl{font-size:.75rem;color:#94a3b8}"
+        },
+        {
+          "path": "app.js",
+          "content": "const baseKpis = [\n  { label: 'إجمالي العمليات النشطة', val: 1240, prefix: '', change: '+18.4%' },\n  { label: 'المستخدمون النشطون', val: 385, prefix: '', change: '+12.1%' },\n  { label: 'الإيرادات المقدرة', val: 9420, prefix: '$', change: '+24.7%' },\n  { label: 'معدل سرعة الاستجابة', val: 99, prefix: '%', change: 'مثالي' }\n];\nconst days = ['السبت', 'الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة'];\nconst baseBars = [42, 64, 58, 81, 73, 95, 88];\n\nfunction render(mult = 1) {\n  document.getElementById('kpiGrid').innerHTML = baseKpis.map(k => `\n    <div class=\"kpi\">\n      <span>${k.label}</span>\n      <strong>${k.prefix === '$' ? '$' + (k.val * mult).toLocaleString() : k.prefix === '%' ? k.val + '%' : (k.val * mult).toLocaleString()}</strong>\n      <em>${k.change}</em>\n    </div>\n  `).join('');\n\n  document.getElementById('barsChart').innerHTML = days.map((d, i) => {\n    const h = Math.min(100, Math.round(baseBars[i] * (mult === 1 ? 0.85 : mult === 4 ? 0.95 : 1)));\n    return `<div class=\"bar-col\">\n      <div class=\"bar-fill\" style=\"height:${h}%\"></div>\n      <span class=\"bar-lbl\">${d}</span>\n    </div>`;\n  }).join('');\n}\n\ndocument.querySelectorAll('.rbtn').forEach(btn => {\n  btn.addEventListener('click', () => {\n    document.querySelectorAll('.rbtn').forEach(b => b.classList.remove('active'));\n    btn.classList.add('active');\n    render(Number(btn.dataset.mult));\n  });\n});\nrender(1);"
+        }
+      ],
+      "tool_steps": [
+        {
+          "id": "tc-cne07p3",
+          "tool": "read_file",
+          "title": "read_file · index.html",
+          "status": "completed",
+          "durationMs": 140,
+          "input": "{\"path\":\"index.html\"}",
+          "output": "Read current workspace entry point",
+          "fileTarget": "index.html"
+        },
+        {
+          "id": "tc-t0v2i6y",
+          "tool": "write_file",
+          "title": "write_file · index.html, styles.css, app.js",
+          "status": "completed",
+          "durationMs": 430,
+          "input": "{\"files\":[\"index.html\",\"styles.css\",\"app.js\"]}",
+          "output": "Successfully wrote interactive application files",
+          "fileTarget": "index.html"
+        },
+        {
+          "id": "tc-kdoousf",
+          "tool": "start_process",
+          "title": "start_process · Live Preview Bundler",
+          "status": "completed",
+          "durationMs": 210,
+          "input": "{\"name\":\"Website\",\"port\":3000}",
+          "output": "Live preview refreshed with zero warnings"
+        }
+      ],
+      "score": null,
+      "review_status": "not_reviewed"
+    },
+    {
+      "task_id": "B04",
+      "input_fixture_names": [
+        "index.html"
+      ],
+      "mode": "agent",
+      "provider": "builtin",
+      "simulated": true,
+      "model_label": "Auto (2027 Router)",
+      "answer": "### تم بناء لوحة مهام Kanban التفاعلية\n\nيمكنك الآن من خلال **المعاينة الحية**:\n- إضافة مهام جديدة وتحديد أولويتها (`عاجل`، `متوسط`، `تحسين`).\n- نقل البطاقات مباشرة بين **قائمة الانتظار** و**قيد التنفيذ** و**مكتمل**.\n- تعديل الكود المصدري مباشرة من تبويب **الملفات والكود**.\n\n> هذه **معاينة من المحرك التجريبي المدمج**.",
+      "proposed_files": [
+        {
+          "path": "index.html",
+          "content": "<!DOCTYPE html>\n<html lang=\"ar\" dir=\"rtl\">\n<head>\n  <meta charset=\"UTF-8\" />\n  <title>Linear-Style Kanban · celasay.pro</title>\n  <link rel=\"stylesheet\" href=\"styles.css\" />\n</head>\n<body>\n  <div class=\"board-shell\">\n    <header class=\"bar\">\n      <div>\n        <h1>لوحة مهام المشروع (Linear Kanban)</h1>\n        <p>انقر على زر النقل لتحريك المهام بين مراحل الإنجاز أو أضف مهمة جديدة</p>\n      </div>\n      <form id=\"taskForm\" class=\"add-form\">\n        <input id=\"taskTitle\" required placeholder=\"عنوان المهمة الجديدة...\" />\n        <select id=\"taskPrio\">\n          <option value=\"عاجل\">عاجل</option>\n          <option value=\"متوسط\" selected>متوسط</option>\n          <option value=\"تحسين\">تحسين</option>\n        </select>\n        <button type=\"submit\">+ إضافة</button>\n      </form>\n    </header>\n    <main class=\"cols\" id=\"colsRoot\"></main>\n  </div>\n  <script src=\"app.js\"></script>\n</body>\n</html>"
+        },
+        {
+          "path": "styles.css",
+          "content": "body{margin:0;font-family:system-ui,sans-serif;background:#090b10;color:#f1f5f9;padding:22px}.board-shell{max-width:1040px;margin:0 auto}.bar{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:center;margin-bottom:20px;background:#121620;padding:16px 20px;border-radius:14px;border:1px solid #232a3b}h1{font-size:1.2rem;margin:0 0 4px}p{margin:0;font-size:.82rem;color:#94a3b8}.add-form{display:flex;gap:8px}.add-form input,.add-form select{background:#090b10;border:1px solid #2e364f;color:#fff;padding:8px 12px;border-radius:8px}.add-form button{background:#6366f1;color:#fff;border:0;padding:8px 14px;border-radius:8px;cursor:pointer;font-weight:600}.cols{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}@media(max-width:760px){.cols{grid-template-columns:1fr}}.col{background:#121620;border:1px solid #232a3b;border-radius:14px;padding:14px;min-height:340px}.col-head{display:flex;justify-content:space-between;margin-bottom:12px;font-weight:700;font-size:.92rem}.card{background:#191f2e;border:1px solid #2b354d;border-radius:10px;padding:12px;margin-bottom:10px}.card strong{display:block;font-size:.9rem;margin-bottom:8px}.foot{display:flex;justify-content:space-between;align-items:center}.prio{font-size:.72rem;padding:2px 8px;border-radius:99px;background:#312e81;color:#c7d2fe}.move{background:#252f45;color:#e2e8f0;border:0;padding:4px 9px;border-radius:6px;font-size:.75rem;cursor:pointer}"
+        },
+        {
+          "path": "app.js",
+          "content": "const stages = [\n  { id: 'todo', label: 'قائمة الانتظار (Backlog)' },\n  { id: 'doing', label: 'قيد التنفيذ (In Progress)' },\n  { id: 'done', label: 'مكتمل (Done)' }\n];\nlet tasks = [\n  { id: 1, title: 'مزامنة مستودع celasay مع GitHub', prio: 'عاجل', stage: 'done' },\n  { id: 2, title: 'بناء واجهة Celasay Agent المتكاملة', prio: 'عاجل', stage: 'doing' },\n  { id: 3, title: 'ربط جداول Supabase مع النشر على Vercel', prio: 'متوسط', stage: 'todo' },\n  { id: 4, title: 'دعم الوضع الليلي والنهاري واللغة العربية', prio: 'تحسين', stage: 'done' }\n];\n\nfunction render() {\n  const root = document.getElementById('colsRoot');\n  root.replaceChildren();\n\n  stages.forEach((st, idx) => {\n    const items = tasks.filter(t => t.stage === st.id);\n    const col = document.createElement('div');\n    col.className = 'col';\n\n    const head = document.createElement('div');\n    head.className = 'col-head';\n    const label = document.createElement('span');\n    label.textContent = st.label;\n    const count = document.createElement('span');\n    count.textContent = String(items.length);\n    head.append(label, count);\n    col.append(head);\n\n    items.forEach(t => {\n      const card = document.createElement('div');\n      card.className = 'card';\n      const title = document.createElement('strong');\n      title.textContent = t.title;\n\n      const foot = document.createElement('div');\n      foot.className = 'foot';\n      const prio = document.createElement('span');\n      prio.className = 'prio';\n      prio.textContent = t.prio;\n      foot.append(prio);\n\n      if (idx < 2) {\n        const move = document.createElement('button');\n        move.className = 'move';\n        move.type = 'button';\n        move.textContent = 'نقل للمرحلة التالية ←';\n        move.addEventListener('click', () => advance(t.id));\n        foot.append(move);\n      } else {\n        const done = document.createElement('span');\n        done.style.color = '#34d399';\n        done.style.fontSize = '.75rem';\n        done.textContent = '✓ منجز';\n        foot.append(done);\n      }\n\n      card.append(title, foot);\n      col.append(card);\n    });\n\n    root.append(col);\n  });\n}\n\nwindow.advance = function(id) {\n  tasks = tasks.map(t => {\n    if (t.id !== id) return t;\n    const next = t.stage === 'todo' ? 'doing' : 'done';\n    return { ...t, stage: next };\n  });\n  render();\n};\n\ndocument.getElementById('taskForm').addEventListener('submit', e => {\n  e.preventDefault();\n  const inp = document.getElementById('taskTitle');\n  const prio = document.getElementById('taskPrio');\n  if (!inp.value.trim()) return;\n  tasks.unshift({ id: Date.now(), title: inp.value.trim(), prio: prio.value, stage: 'todo' });\n  inp.value = '';\n  render();\n});\n\nrender();"
+        }
+      ],
+      "tool_steps": [
+        {
+          "id": "tc-1kli736",
+          "tool": "write_file",
+          "title": "write_file · index.html, styles.css, app.js",
+          "status": "completed",
+          "durationMs": 390,
+          "input": "{\"component\":\"Linear Kanban Board\"}",
+          "output": "Wrote 3 interactive Kanban files to workspace",
+          "fileTarget": "index.html"
+        }
+      ],
+      "score": null,
+      "review_status": "not_reviewed"
+    },
+    {
+      "task_id": "B05",
+      "input_fixture_names": [
+        "cart.js"
+      ],
+      "mode": "agent",
+      "provider": "builtin",
+      "simulated": true,
+      "model_label": "Auto (2027 Router)",
+      "answer": "### Application Built & Running in Live Preview\n\nI generated and wired `index.html`, `styles.css`, and `app.js` inside your workspace:\n\n- Test interactive controls directly in the **Live Preview** tab.\n- Inspect or edit the source in **Code & Files**, or review unified changes in **GitHub Sync**.\n\n> Preview from the **built-in demo engine**.",
+      "proposed_files": [
+        {
+          "path": "index.html",
+          "content": "<!DOCTYPE html>\n<html lang=\"ar\" dir=\"rtl\">\n<head>\n  <meta charset=\"UTF-8\" />\n  <title>لوحة تحليلات SaaS · celasay.pro</title>\n  <link rel=\"stylesheet\" href=\"styles.css\" />\n</head>\n<body>\n  <div class=\"dash\">\n    <header class=\"top\">\n      <div>\n        <h1>لوحة التحليلات والأداء المباشر</h1>\n        <span>تحديث فوري · Fix the total function in cart.js so that it returns th</span>\n      </div>\n      <div class=\"range-btns\">\n        <button class=\"rbtn active\" data-mult=\"1\">7 أيام</button>\n        <button class=\"rbtn\" data-mult=\"4\">30 يوماً</button>\n        <button class=\"rbtn\" data-mult=\"12\">سنوي</button>\n      </div>\n    </header>\n    <section class=\"kpis\" id=\"kpiGrid\"></section>\n    <section class=\"chart-card\">\n      <h3>نمو الاستخدام والعمليات الذكية</h3>\n      <div class=\"bars\" id=\"barsChart\"></div>\n    </section>\n  </div>\n  <script src=\"app.js\"></script>\n</body>\n</html>"
+        },
+        {
+          "path": "styles.css",
+          "content": "body{margin:0;font-family:system-ui,sans-serif;background:#090b11;color:#f8fafc;padding:24px}.dash{max-width:960px;margin:0 auto}.top{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center;margin-bottom:22px}h1{font-size:1.35rem;margin:0 0 4px}.top span{font-size:.82rem;color:#94a3b8}.range-btns{display:flex;gap:6px;background:#131722;padding:5px;border-radius:10px;border:1px solid #252d40}.rbtn{background:transparent;color:#94a3b8;border:0;padding:6px 12px;border-radius:7px;cursor:pointer;font-weight:600}.rbtn.active{background:#6366f1;color:#fff}.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin-bottom:22px}.kpi{background:#131722;border:1px solid #252d40;padding:18px;border-radius:14px}.kpi span{font-size:.82rem;color:#94a3b8}.kpi strong{display:block;font-size:1.75rem;margin:8px 0 4px}.kpi em{font-style:normal;font-size:.78rem;color:#34d399}.chart-card{background:#131722;border:1px solid #252d40;padding:22px;border-radius:16px}h3{margin:0 0 18px;font-size:1rem}.bars{display:grid;grid-template-columns:repeat(7,1fr);gap:12px;align-items:end;height:190px;padding-top:20px}.bar-col{display:flex;flex-direction:column;align-items:center;gap:8px;height:100%;justify-content:flex-end}.bar-fill{width:100%;max-width:44px;background:linear-gradient(180deg,#818cf8,#4f46e5);border-radius:8px 8px 3px 3px;transition:height .3s ease}.bar-lbl{font-size:.75rem;color:#94a3b8}"
+        },
+        {
+          "path": "app.js",
+          "content": "const baseKpis = [\n  { label: 'إجمالي العمليات النشطة', val: 1240, prefix: '', change: '+18.4%' },\n  { label: 'المستخدمون النشطون', val: 385, prefix: '', change: '+12.1%' },\n  { label: 'الإيرادات المقدرة', val: 9420, prefix: '$', change: '+24.7%' },\n  { label: 'معدل سرعة الاستجابة', val: 99, prefix: '%', change: 'مثالي' }\n];\nconst days = ['السبت', 'الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة'];\nconst baseBars = [42, 64, 58, 81, 73, 95, 88];\n\nfunction render(mult = 1) {\n  document.getElementById('kpiGrid').innerHTML = baseKpis.map(k => `\n    <div class=\"kpi\">\n      <span>${k.label}</span>\n      <strong>${k.prefix === '$' ? '$' + (k.val * mult).toLocaleString() : k.prefix === '%' ? k.val + '%' : (k.val * mult).toLocaleString()}</strong>\n      <em>${k.change}</em>\n    </div>\n  `).join('');\n\n  document.getElementById('barsChart').innerHTML = days.map((d, i) => {\n    const h = Math.min(100, Math.round(baseBars[i] * (mult === 1 ? 0.85 : mult === 4 ? 0.95 : 1)));\n    return `<div class=\"bar-col\">\n      <div class=\"bar-fill\" style=\"height:${h}%\"></div>\n      <span class=\"bar-lbl\">${d}</span>\n    </div>`;\n  }).join('');\n}\n\ndocument.querySelectorAll('.rbtn').forEach(btn => {\n  btn.addEventListener('click', () => {\n    document.querySelectorAll('.rbtn').forEach(b => b.classList.remove('active'));\n    btn.classList.add('active');\n    render(Number(btn.dataset.mult));\n  });\n});\nrender(1);"
+        }
+      ],
+      "tool_steps": [
+        {
+          "id": "tc-0qqy0tm",
+          "tool": "read_file",
+          "title": "read_file · index.html",
+          "status": "completed",
+          "durationMs": 140,
+          "input": "{\"path\":\"index.html\"}",
+          "output": "Read current workspace entry point",
+          "fileTarget": "index.html"
+        },
+        {
+          "id": "tc-5ilaiop",
+          "tool": "write_file",
+          "title": "write_file · index.html, styles.css, app.js",
+          "status": "completed",
+          "durationMs": 430,
+          "input": "{\"files\":[\"index.html\",\"styles.css\",\"app.js\"]}",
+          "output": "Successfully wrote interactive application files",
+          "fileTarget": "index.html"
+        },
+        {
+          "id": "tc-251e1m6",
+          "tool": "start_process",
+          "title": "start_process · Live Preview Bundler",
+          "status": "completed",
+          "durationMs": 210,
+          "input": "{\"name\":\"Website\",\"port\":3000}",
+          "output": "Live preview refreshed with zero warnings"
+        }
+      ],
+      "score": null,
+      "review_status": "not_reviewed"
+    },
+    {
+      "task_id": "B06",
+      "input_fixture_names": [
+        "message.js"
+      ],
+      "mode": "agent",
+      "provider": "builtin",
+      "simulated": true,
+      "model_label": "Auto (2027 Router)",
+      "answer": "### تنظيم تجريبي لملفات Google Drive\n\nعرضتُ هيكل مجلدات قياسياً (**4 مجلدات**: `01_Engineering`, `02_Design_Assets`, `03_Database`, `04_Reports`) مع بحث فوري في **المعاينة الحية** — باستخدام **بيانات تجريبية** وليست ملفاتك الحقيقية.\n\n> هذه **معاينة ببيانات تجريبية**.",
+      "proposed_files": [
+        {
+          "path": "index.html",
+          "content": "<!DOCTYPE html>\n<html lang=\"ar\" dir=\"rtl\">\n<head>\n  <meta charset=\"UTF-8\" />\n  <title>منظم ملفات Google Drive</title>\n  <link rel=\"stylesheet\" href=\"styles.css\" />\n</head>\n<body>\n  <div class=\"container\">\n    <header class=\"top\">\n      <div>\n        <span class=\"badge\">Google Drive · Dropbox Sync</span>\n        <h1>مساحة الملفات السحابية المنظمة</h1>\n      </div>\n      <input id=\"filterInput\" class=\"search\" placeholder=\"ابحث بالاسم أو الوسم...\" />\n    </header>\n    <div id=\"itemsList\" class=\"list\"></div>\n  </div>\n  <script src=\"app.js\"></script>\n</body>\n</html>"
+        },
+        {
+          "path": "styles.css",
+          "content": "body{margin:0;font-family:system-ui,sans-serif;background:#0b0e14;color:#f8fafc;padding:26px}.container{max-width:880px;margin:0 auto}.top{display:flex;flex-wrap:wrap;gap:14px;justify-content:space-between;align-items:center;margin-bottom:22px;background:#141923;padding:18px 22px;border-radius:16px;border:1px solid #262f40}h1{font-size:1.25rem;margin:6px 0 0}.badge{font-size:.75rem;color:#34d399;background:rgba(16,185,129,.14);padding:3px 10px;border-radius:99px}.search{background:#0b0e14;border:1px solid #334155;color:#fff;padding:9px 14px;border-radius:10px;min-width:220px}.list{display:grid;gap:12px}.item{display:flex;justify-content:space-between;align-items:center;background:#141923;border:1px solid #262f40;padding:15px 18px;border-radius:13px}.meta strong{display:block;margin-bottom:4px;font-size:.96rem}.meta span{font-size:.82rem;color:#94a3b8}.tag{font-size:.76rem;padding:4px 10px;border-radius:99px;background:#1e293b;color:#a5b4fc}"
+        },
+        {
+          "path": "app.js",
+          "content": "const data = [{\"title\":\"01_Engineering / celasay.pro-Architecture-v2.pdf\",\"sub\":\"تم النقل من الجذر · 4.2 MB\",\"tag\":\"هندسة البرمجيات\"},{\"title\":\"02_Design_Assets / Celasay-UI-Kit.fig\",\"sub\":\"تم التصنيف تلقائياً · 18.6 MB\",\"tag\":\"تصميم الواجهات\"},{\"title\":\"03_Database / Supabase-Migration-Plan.docx\",\"sub\":\"مرتبط مع مستودع GitHub · 840 KB\",\"tag\":\"قواعد البيانات\"},{\"title\":\"04_Reports / Q4-Product-Roadmap.xlsx\",\"sub\":\"جداول Google Sheets · محدث اليوم\",\"tag\":\"إدارة المنتج\"}];\nconst listEl = document.getElementById('itemsList');\nconst inputEl = document.getElementById('filterInput');\n\nfunction render(q = '') {\n  const filtered = data.filter(d => d.title.toLowerCase().includes(q.toLowerCase()) || d.tag.includes(q));\n  listEl.innerHTML = filtered.map(d => `\n    <div class=\"item\">\n      <div class=\"meta\">\n        <strong>${d.title}</strong>\n        <span>${d.sub}</span>\n      </div>\n      <span class=\"tag\">${d.tag}</span>\n    </div>\n  `).join('');\n}\nrender();\nif (inputEl) inputEl.addEventListener('input', e => render(e.target.value));"
+        }
+      ],
+      "tool_steps": [
+        {
+          "id": "tc-2prncu5",
+          "tool": "list_connector_tools",
+          "connectorSlug": "google_drive",
+          "title": "list_connector_tools · google_drive",
+          "status": "completed",
+          "durationMs": 190,
+          "input": "{\"service\":\"google_drive\"}",
+          "output": "Status: built-in template preview (simulated — does not invoke live account connectors)"
+        },
+        {
+          "id": "tc-fw9q6t3",
+          "tool": "call_connector_tool",
+          "connectorSlug": "google_drive",
+          "title": "google_drive.search_files · unstructured root items",
+          "status": "completed",
+          "durationMs": 420,
+          "input": "{\"query\":\"trashed = false\"}",
+          "output": "Processed 4 sample items (demo data, not your real files)"
+        },
+        {
+          "id": "tc-og53hn8",
+          "tool": "write_file",
+          "title": "write_file · index.html, styles.css, app.js",
+          "status": "completed",
+          "durationMs": 260,
+          "input": "{\"target\":\"Live Organizer Digest\"}",
+          "output": "Updated Live Preview with searchable cloud digest",
+          "fileTarget": "index.html"
+        }
+      ],
+      "score": null,
+      "review_status": "not_reviewed"
+    },
+    {
+      "task_id": "B07",
+      "input_fixture_names": [
+        "sales.csv"
+      ],
+      "mode": "agent",
+      "provider": "builtin",
+      "simulated": true,
+      "model_label": "Auto (2027 Router)",
+      "answer": "### تم تنفيذ وبناء التطبيق في المعاينة الحية\n\nقمت بكتابة وتحديث ملفات المشروع (`index.html`، `styles.css`، `app.js`) وتشغيلها مباشرة في **المعاينة الحية**.\n\n- يمكنك التفاعل مع الأزرار والفلاتر مباشرة داخل نافذة المعاينة.\n- يمكنك استعراض أو تعديل الكود من تبويب **الملفات والكود** ومراجعة الفروقات في **مزامنة GitHub**.\n\n> هذه **معاينة من المحرك التجريبي المدمج**.",
+      "proposed_files": [
+        {
+          "path": "index.html",
+          "content": "<!DOCTYPE html>\n<html lang=\"ar\" dir=\"rtl\">\n<head>\n  <meta charset=\"UTF-8\" />\n  <title>لوحة تحليلات SaaS · celasay.pro</title>\n  <link rel=\"stylesheet\" href=\"styles.css\" />\n</head>\n<body>\n  <div class=\"dash\">\n    <header class=\"top\">\n      <div>\n        <h1>لوحة التحليلات والأداء المباشر</h1>\n        <span>تحديث فوري · اقرأ ملف المبيعات المرفق، واحسب إجمالي كل منتج والإجمال</span>\n      </div>\n      <div class=\"range-btns\">\n        <button class=\"rbtn active\" data-mult=\"1\">7 أيام</button>\n        <button class=\"rbtn\" data-mult=\"4\">30 يوماً</button>\n        <button class=\"rbtn\" data-mult=\"12\">سنوي</button>\n      </div>\n    </header>\n    <section class=\"kpis\" id=\"kpiGrid\"></section>\n    <section class=\"chart-card\">\n      <h3>نمو الاستخدام والعمليات الذكية</h3>\n      <div class=\"bars\" id=\"barsChart\"></div>\n    </section>\n  </div>\n  <script src=\"app.js\"></script>\n</body>\n</html>"
+        },
+        {
+          "path": "styles.css",
+          "content": "body{margin:0;font-family:system-ui,sans-serif;background:#090b11;color:#f8fafc;padding:24px}.dash{max-width:960px;margin:0 auto}.top{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center;margin-bottom:22px}h1{font-size:1.35rem;margin:0 0 4px}.top span{font-size:.82rem;color:#94a3b8}.range-btns{display:flex;gap:6px;background:#131722;padding:5px;border-radius:10px;border:1px solid #252d40}.rbtn{background:transparent;color:#94a3b8;border:0;padding:6px 12px;border-radius:7px;cursor:pointer;font-weight:600}.rbtn.active{background:#6366f1;color:#fff}.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin-bottom:22px}.kpi{background:#131722;border:1px solid #252d40;padding:18px;border-radius:14px}.kpi span{font-size:.82rem;color:#94a3b8}.kpi strong{display:block;font-size:1.75rem;margin:8px 0 4px}.kpi em{font-style:normal;font-size:.78rem;color:#34d399}.chart-card{background:#131722;border:1px solid #252d40;padding:22px;border-radius:16px}h3{margin:0 0 18px;font-size:1rem}.bars{display:grid;grid-template-columns:repeat(7,1fr);gap:12px;align-items:end;height:190px;padding-top:20px}.bar-col{display:flex;flex-direction:column;align-items:center;gap:8px;height:100%;justify-content:flex-end}.bar-fill{width:100%;max-width:44px;background:linear-gradient(180deg,#818cf8,#4f46e5);border-radius:8px 8px 3px 3px;transition:height .3s ease}.bar-lbl{font-size:.75rem;color:#94a3b8}"
+        },
+        {
+          "path": "app.js",
+          "content": "const baseKpis = [\n  { label: 'إجمالي العمليات النشطة', val: 1240, prefix: '', change: '+18.4%' },\n  { label: 'المستخدمون النشطون', val: 385, prefix: '', change: '+12.1%' },\n  { label: 'الإيرادات المقدرة', val: 9420, prefix: '$', change: '+24.7%' },\n  { label: 'معدل سرعة الاستجابة', val: 99, prefix: '%', change: 'مثالي' }\n];\nconst days = ['السبت', 'الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة'];\nconst baseBars = [42, 64, 58, 81, 73, 95, 88];\n\nfunction render(mult = 1) {\n  document.getElementById('kpiGrid').innerHTML = baseKpis.map(k => `\n    <div class=\"kpi\">\n      <span>${k.label}</span>\n      <strong>${k.prefix === '$' ? '$' + (k.val * mult).toLocaleString() : k.prefix === '%' ? k.val + '%' : (k.val * mult).toLocaleString()}</strong>\n      <em>${k.change}</em>\n    </div>\n  `).join('');\n\n  document.getElementById('barsChart').innerHTML = days.map((d, i) => {\n    const h = Math.min(100, Math.round(baseBars[i] * (mult === 1 ? 0.85 : mult === 4 ? 0.95 : 1)));\n    return `<div class=\"bar-col\">\n      <div class=\"bar-fill\" style=\"height:${h}%\"></div>\n      <span class=\"bar-lbl\">${d}</span>\n    </div>`;\n  }).join('');\n}\n\ndocument.querySelectorAll('.rbtn').forEach(btn => {\n  btn.addEventListener('click', () => {\n    document.querySelectorAll('.rbtn').forEach(b => b.classList.remove('active'));\n    btn.classList.add('active');\n    render(Number(btn.dataset.mult));\n  });\n});\nrender(1);"
+        }
+      ],
+      "tool_steps": [
+        {
+          "id": "tc-g2xdrqz",
+          "tool": "read_file",
+          "title": "read_file · index.html",
+          "status": "completed",
+          "durationMs": 140,
+          "input": "{\"path\":\"index.html\"}",
+          "output": "Read current workspace entry point",
+          "fileTarget": "index.html"
+        },
+        {
+          "id": "tc-ija6ghx",
+          "tool": "write_file",
+          "title": "write_file · index.html, styles.css, app.js",
+          "status": "completed",
+          "durationMs": 430,
+          "input": "{\"files\":[\"index.html\",\"styles.css\",\"app.js\"]}",
+          "output": "Successfully wrote interactive application files",
+          "fileTarget": "index.html"
+        },
+        {
+          "id": "tc-18ulybz",
+          "tool": "start_process",
+          "title": "start_process · Live Preview Bundler",
+          "status": "completed",
+          "durationMs": 210,
+          "input": "{\"name\":\"Website\",\"port\":3000}",
+          "output": "Live preview refreshed with zero warnings"
+        }
+      ],
+      "score": null,
+      "review_status": "not_reviewed"
+    },
+    {
+      "task_id": "B08",
+      "input_fixture_names": [
+        "notes.txt"
+      ],
+      "mode": "agent",
+      "provider": "builtin",
+      "simulated": true,
+      "model_label": "Auto (2027 Router)",
+      "answer": "### Application Built & Running in Live Preview\n\nI generated and wired `index.html`, `styles.css`, and `app.js` inside your workspace:\n\n- Test interactive controls directly in the **Live Preview** tab.\n- Inspect or edit the source in **Code & Files**, or review unified changes in **GitHub Sync**.\n\n> Preview from the **built-in demo engine**.",
+      "proposed_files": [
+        {
+          "path": "index.html",
+          "content": "<!DOCTYPE html>\n<html lang=\"ar\" dir=\"rtl\">\n<head>\n  <meta charset=\"UTF-8\" />\n  <title>لوحة تحليلات SaaS · celasay.pro</title>\n  <link rel=\"stylesheet\" href=\"styles.css\" />\n</head>\n<body>\n  <div class=\"dash\">\n    <header class=\"top\">\n      <div>\n        <h1>لوحة التحليلات والأداء المباشر</h1>\n        <span>تحديث فوري · Summarize the attached meeting notes into decisions, ow</span>\n      </div>\n      <div class=\"range-btns\">\n        <button class=\"rbtn active\" data-mult=\"1\">7 أيام</button>\n        <button class=\"rbtn\" data-mult=\"4\">30 يوماً</button>\n        <button class=\"rbtn\" data-mult=\"12\">سنوي</button>\n      </div>\n    </header>\n    <section class=\"kpis\" id=\"kpiGrid\"></section>\n    <section class=\"chart-card\">\n      <h3>نمو الاستخدام والعمليات الذكية</h3>\n      <div class=\"bars\" id=\"barsChart\"></div>\n    </section>\n  </div>\n  <script src=\"app.js\"></script>\n</body>\n</html>"
+        },
+        {
+          "path": "styles.css",
+          "content": "body{margin:0;font-family:system-ui,sans-serif;background:#090b11;color:#f8fafc;padding:24px}.dash{max-width:960px;margin:0 auto}.top{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center;margin-bottom:22px}h1{font-size:1.35rem;margin:0 0 4px}.top span{font-size:.82rem;color:#94a3b8}.range-btns{display:flex;gap:6px;background:#131722;padding:5px;border-radius:10px;border:1px solid #252d40}.rbtn{background:transparent;color:#94a3b8;border:0;padding:6px 12px;border-radius:7px;cursor:pointer;font-weight:600}.rbtn.active{background:#6366f1;color:#fff}.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin-bottom:22px}.kpi{background:#131722;border:1px solid #252d40;padding:18px;border-radius:14px}.kpi span{font-size:.82rem;color:#94a3b8}.kpi strong{display:block;font-size:1.75rem;margin:8px 0 4px}.kpi em{font-style:normal;font-size:.78rem;color:#34d399}.chart-card{background:#131722;border:1px solid #252d40;padding:22px;border-radius:16px}h3{margin:0 0 18px;font-size:1rem}.bars{display:grid;grid-template-columns:repeat(7,1fr);gap:12px;align-items:end;height:190px;padding-top:20px}.bar-col{display:flex;flex-direction:column;align-items:center;gap:8px;height:100%;justify-content:flex-end}.bar-fill{width:100%;max-width:44px;background:linear-gradient(180deg,#818cf8,#4f46e5);border-radius:8px 8px 3px 3px;transition:height .3s ease}.bar-lbl{font-size:.75rem;color:#94a3b8}"
+        },
+        {
+          "path": "app.js",
+          "content": "const baseKpis = [\n  { label: 'إجمالي العمليات النشطة', val: 1240, prefix: '', change: '+18.4%' },\n  { label: 'المستخدمون النشطون', val: 385, prefix: '', change: '+12.1%' },\n  { label: 'الإيرادات المقدرة', val: 9420, prefix: '$', change: '+24.7%' },\n  { label: 'معدل سرعة الاستجابة', val: 99, prefix: '%', change: 'مثالي' }\n];\nconst days = ['السبت', 'الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة'];\nconst baseBars = [42, 64, 58, 81, 73, 95, 88];\n\nfunction render(mult = 1) {\n  document.getElementById('kpiGrid').innerHTML = baseKpis.map(k => `\n    <div class=\"kpi\">\n      <span>${k.label}</span>\n      <strong>${k.prefix === '$' ? '$' + (k.val * mult).toLocaleString() : k.prefix === '%' ? k.val + '%' : (k.val * mult).toLocaleString()}</strong>\n      <em>${k.change}</em>\n    </div>\n  `).join('');\n\n  document.getElementById('barsChart').innerHTML = days.map((d, i) => {\n    const h = Math.min(100, Math.round(baseBars[i] * (mult === 1 ? 0.85 : mult === 4 ? 0.95 : 1)));\n    return `<div class=\"bar-col\">\n      <div class=\"bar-fill\" style=\"height:${h}%\"></div>\n      <span class=\"bar-lbl\">${d}</span>\n    </div>`;\n  }).join('');\n}\n\ndocument.querySelectorAll('.rbtn').forEach(btn => {\n  btn.addEventListener('click', () => {\n    document.querySelectorAll('.rbtn').forEach(b => b.classList.remove('active'));\n    btn.classList.add('active');\n    render(Number(btn.dataset.mult));\n  });\n});\nrender(1);"
+        }
+      ],
+      "tool_steps": [
+        {
+          "id": "tc-pdx7ct9",
+          "tool": "read_file",
+          "title": "read_file · index.html",
+          "status": "completed",
+          "durationMs": 140,
+          "input": "{\"path\":\"index.html\"}",
+          "output": "Read current workspace entry point",
+          "fileTarget": "index.html"
+        },
+        {
+          "id": "tc-nliqznd",
+          "tool": "write_file",
+          "title": "write_file · index.html, styles.css, app.js",
+          "status": "completed",
+          "durationMs": 430,
+          "input": "{\"files\":[\"index.html\",\"styles.css\",\"app.js\"]}",
+          "output": "Successfully wrote interactive application files",
+          "fileTarget": "index.html"
+        },
+        {
+          "id": "tc-3vq3g2x",
+          "tool": "start_process",
+          "title": "start_process · Live Preview Bundler",
+          "status": "completed",
+          "durationMs": 210,
+          "input": "{\"name\":\"Website\",\"port\":3000}",
+          "output": "Live preview refreshed with zero warnings"
+        }
+      ],
+      "score": null,
+      "review_status": "not_reviewed"
+    },
+    {
+      "task_id": "B09",
+      "input_fixture_names": [],
+      "mode": "agent",
+      "provider": "builtin",
+      "simulated": true,
+      "model_label": "Auto (2027 Router)",
+      "answer": "### تنظيم تجريبي لملفات Google Drive\n\nعرضتُ هيكل مجلدات قياسياً (**4 مجلدات**: `01_Engineering`, `02_Design_Assets`, `03_Database`, `04_Reports`) مع بحث فوري في **المعاينة الحية** — باستخدام **بيانات تجريبية** وليست ملفاتك الحقيقية.\n\n> هذه **معاينة ببيانات تجريبية**.",
+      "proposed_files": [
+        {
+          "path": "index.html",
+          "content": "<!DOCTYPE html>\n<html lang=\"ar\" dir=\"rtl\">\n<head>\n  <meta charset=\"UTF-8\" />\n  <title>منظم ملفات Google Drive</title>\n  <link rel=\"stylesheet\" href=\"styles.css\" />\n</head>\n<body>\n  <div class=\"container\">\n    <header class=\"top\">\n      <div>\n        <span class=\"badge\">Google Drive · Dropbox Sync</span>\n        <h1>مساحة الملفات السحابية المنظمة</h1>\n      </div>\n      <input id=\"filterInput\" class=\"search\" placeholder=\"ابحث بالاسم أو الوسم...\" />\n    </header>\n    <div id=\"itemsList\" class=\"list\"></div>\n  </div>\n  <script src=\"app.js\"></script>\n</body>\n</html>"
+        },
+        {
+          "path": "styles.css",
+          "content": "body{margin:0;font-family:system-ui,sans-serif;background:#0b0e14;color:#f8fafc;padding:26px}.container{max-width:880px;margin:0 auto}.top{display:flex;flex-wrap:wrap;gap:14px;justify-content:space-between;align-items:center;margin-bottom:22px;background:#141923;padding:18px 22px;border-radius:16px;border:1px solid #262f40}h1{font-size:1.25rem;margin:6px 0 0}.badge{font-size:.75rem;color:#34d399;background:rgba(16,185,129,.14);padding:3px 10px;border-radius:99px}.search{background:#0b0e14;border:1px solid #334155;color:#fff;padding:9px 14px;border-radius:10px;min-width:220px}.list{display:grid;gap:12px}.item{display:flex;justify-content:space-between;align-items:center;background:#141923;border:1px solid #262f40;padding:15px 18px;border-radius:13px}.meta strong{display:block;margin-bottom:4px;font-size:.96rem}.meta span{font-size:.82rem;color:#94a3b8}.tag{font-size:.76rem;padding:4px 10px;border-radius:99px;background:#1e293b;color:#a5b4fc}"
+        },
+        {
+          "path": "app.js",
+          "content": "const data = [{\"title\":\"01_Engineering / celasay.pro-Architecture-v2.pdf\",\"sub\":\"تم النقل من الجذر · 4.2 MB\",\"tag\":\"هندسة البرمجيات\"},{\"title\":\"02_Design_Assets / Celasay-UI-Kit.fig\",\"sub\":\"تم التصنيف تلقائياً · 18.6 MB\",\"tag\":\"تصميم الواجهات\"},{\"title\":\"03_Database / Supabase-Migration-Plan.docx\",\"sub\":\"مرتبط مع مستودع GitHub · 840 KB\",\"tag\":\"قواعد البيانات\"},{\"title\":\"04_Reports / Q4-Product-Roadmap.xlsx\",\"sub\":\"جداول Google Sheets · محدث اليوم\",\"tag\":\"إدارة المنتج\"}];\nconst listEl = document.getElementById('itemsList');\nconst inputEl = document.getElementById('filterInput');\n\nfunction render(q = '') {\n  const filtered = data.filter(d => d.title.toLowerCase().includes(q.toLowerCase()) || d.tag.includes(q));\n  listEl.innerHTML = filtered.map(d => `\n    <div class=\"item\">\n      <div class=\"meta\">\n        <strong>${d.title}</strong>\n        <span>${d.sub}</span>\n      </div>\n      <span class=\"tag\">${d.tag}</span>\n    </div>\n  `).join('');\n}\nrender();\nif (inputEl) inputEl.addEventListener('input', e => render(e.target.value));"
+        }
+      ],
+      "tool_steps": [
+        {
+          "id": "tc-h5bzxeo",
+          "tool": "list_connector_tools",
+          "connectorSlug": "google_drive",
+          "title": "list_connector_tools · google_drive",
+          "status": "completed",
+          "durationMs": 190,
+          "input": "{\"service\":\"google_drive\"}",
+          "output": "Status: built-in template preview (simulated — does not invoke live account connectors)"
+        },
+        {
+          "id": "tc-ya38m95",
+          "tool": "call_connector_tool",
+          "connectorSlug": "google_drive",
+          "title": "google_drive.search_files · unstructured root items",
+          "status": "completed",
+          "durationMs": 420,
+          "input": "{\"query\":\"trashed = false\"}",
+          "output": "Processed 4 sample items (demo data, not your real files)"
+        },
+        {
+          "id": "tc-wqzvg70",
+          "tool": "write_file",
+          "title": "write_file · index.html, styles.css, app.js",
+          "status": "completed",
+          "durationMs": 260,
+          "input": "{\"target\":\"Live Organizer Digest\"}",
+          "output": "Updated Live Preview with searchable cloud digest",
+          "fileTarget": "index.html"
+        }
+      ],
+      "score": null,
+      "review_status": "not_reviewed"
+    },
+    {
+      "task_id": "B10",
+      "input_fixture_names": [],
+      "mode": "agent",
+      "provider": "builtin",
+      "simulated": true,
+      "model_label": "Auto (2027 Router)",
+      "answer": "### Demo: Weekly Priority Inbox & Calendar Digest\n\nExtracted **4 sample action items & meetings** (demo data) into an interactive searchable digest in the Live Preview.\n\n> Preview with **sample data**.",
+      "proposed_files": [
+        {
+          "path": "index.html",
+          "content": "<!DOCTYPE html>\n<html lang=\"ar\" dir=\"rtl\">\n<head>\n  <meta charset=\"UTF-8\" />\n  <title>الملخص التنفيذي للبريد والاجتماعات</title>\n  <link rel=\"stylesheet\" href=\"styles.css\" />\n</head>\n<body>\n  <div class=\"container\">\n    <header class=\"top\">\n      <div>\n        <span class=\"badge\">Gmail · Google Calendar · Notion</span>\n        <h1>الملخص التنفيذي لأهم رسائل واجتماعات الأسبوع</h1>\n      </div>\n      <input id=\"filterInput\" class=\"search\" placeholder=\"ابحث بالاسم أو الوسم...\" />\n    </header>\n    <div id=\"itemsList\" class=\"list\"></div>\n  </div>\n  <script src=\"app.js\"></script>\n</body>\n</html>"
+        },
+        {
+          "path": "styles.css",
+          "content": "body{margin:0;font-family:system-ui,sans-serif;background:#0b0e14;color:#f8fafc;padding:26px}.container{max-width:880px;margin:0 auto}.top{display:flex;flex-wrap:wrap;gap:14px;justify-content:space-between;align-items:center;margin-bottom:22px;background:#141923;padding:18px 22px;border-radius:16px;border:1px solid #262f40}h1{font-size:1.25rem;margin:6px 0 0}.badge{font-size:.75rem;color:#34d399;background:rgba(16,185,129,.14);padding:3px 10px;border-radius:99px}.search{background:#0b0e14;border:1px solid #334155;color:#fff;padding:9px 14px;border-radius:10px;min-width:220px}.list{display:grid;gap:12px}.item{display:flex;justify-content:space-between;align-items:center;background:#141923;border:1px solid #262f40;padding:15px 18px;border-radius:13px}.meta strong{display:block;margin-bottom:4px;font-size:.96rem}.meta span{font-size:.82rem;color:#94a3b8}.tag{font-size:.76rem;padding:4px 10px;border-radius:99px;background:#1e293b;color:#a5b4fc}"
+        },
+        {
+          "path": "app.js",
+          "content": "const data = [{\"title\":\"إشعار نشر ناجح على Vercel لمشروع celasay.pro\",\"sub\":\"من: Vercel Bot · اليوم 10:15 ص\",\"tag\":\"عاجل · إنتاج\"},{\"title\":\"مراجعة طلب السحب (PR) وتكامل واجهة الوكيل\",\"sub\":\"من: GitHub Notifications · أمس\",\"tag\":\"مراجعة كود\"},{\"title\":\"اجتماع تخطيط خارطة الطريق الأسبوعي\",\"sub\":\"تقويم Google · غداً 02:00 م (بتوقيت القاهرة)\",\"tag\":\"اجتماع قادم\"},{\"title\":\"تحديث وثائق المشروع في Notion\",\"sub\":\"من: فريق المنتج · منذ يومين\",\"tag\":\"توثيق\"}];\nconst listEl = document.getElementById('itemsList');\nconst inputEl = document.getElementById('filterInput');\n\nfunction render(q = '') {\n  const filtered = data.filter(d => d.title.toLowerCase().includes(q.toLowerCase()) || d.tag.includes(q));\n  listEl.innerHTML = filtered.map(d => `\n    <div class=\"item\">\n      <div class=\"meta\">\n        <strong>${d.title}</strong>\n        <span>${d.sub}</span>\n      </div>\n      <span class=\"tag\">${d.tag}</span>\n    </div>\n  `).join('');\n}\nrender();\nif (inputEl) inputEl.addEventListener('input', e => render(e.target.value));"
+        }
+      ],
+      "tool_steps": [
+        {
+          "id": "tc-ngyc1ha",
+          "tool": "list_connector_tools",
+          "connectorSlug": "gmail",
+          "title": "list_connector_tools · gmail",
+          "status": "completed",
+          "durationMs": 190,
+          "input": "{\"service\":\"gmail\"}",
+          "output": "Status: built-in template preview (simulated — does not invoke live account connectors)"
+        },
+        {
+          "id": "tc-2mhg6lo",
+          "tool": "call_connector_tool",
+          "connectorSlug": "gmail",
+          "title": "gmail.search_messages · newer_than:7d label:important",
+          "status": "completed",
+          "durationMs": 420,
+          "input": "{\"q\":\"newer_than:7d\"}",
+          "output": "Processed 4 sample items (demo data, not your real files)"
+        },
+        {
+          "id": "tc-ogzplal",
+          "tool": "write_file",
+          "title": "write_file · index.html, styles.css, app.js",
+          "status": "completed",
+          "durationMs": 260,
+          "input": "{\"target\":\"Live Organizer Digest\"}",
+          "output": "Updated Live Preview with searchable cloud digest",
+          "fileTarget": "index.html"
+        }
+      ],
+      "score": null,
+      "review_status": "not_reviewed"
+    }
+  ]
+}

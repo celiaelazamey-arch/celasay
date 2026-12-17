@@ -1,16 +1,16 @@
 // @vitest-environment jsdom
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import AgentChatPanel from '@/components/AgentChatPanel';
 
 afterEach(() => cleanup());
-function setup() {
+function setup(onSelectNav?: (nav: import('@/types/arena').NavSection) => void) {
   const onSend = vi.fn();
   const view = render(<AgentChatPanel lang="ar" mode="agent" onChangeMode={vi.fn()} selectedModelId="auto"
     onChangeModel={vi.fn()} messages={[]} isRunning={false} onStop={vi.fn()} onNewSession={vi.fn()} connectors={[]}
     onOpenConnectors={vi.fn()} onSendPrompt={onSend} onVoteBattle={vi.fn()} workspaceOpen={false}
-    onToggleWorkspace={vi.fn()} onFocusFileInStudio={vi.fn()} repoName="test" branchName="main" />);
+    onToggleWorkspace={vi.fn()} onFocusFileInStudio={vi.fn()} onSelectNav={onSelectNav} repoName="test" branchName="main" />);
   return { onSend, input: view.container.querySelector('input[type="file"]') as HTMLInputElement };
 }
 function textFile(name: string, size = 5, fail = false): File {
@@ -181,6 +181,55 @@ describe('attachment limits and transparent rejection', () => {
     expect(await screen.findByText('قد يكون الملف بترميز غير مدعوم؛ قد يظهر النص مشوّهًا.')).toBeDefined();
     expect(screen.getByRole('alert').textContent).toContain('report.pdf — ليس ملفًا نصيًا');
     expect(screen.getByLabelText('إزالة warning.txt')).toBeDefined();
+  });
+
+  it('explains attachment reading and keeps draft and accepted files when using an example', async () => {
+    const { input, onSend } = setup();
+    let finish!: (value: string) => void;
+    const file = textFile('later.txt');
+    const readText = vi.fn(() => new Promise<string>((resolve) => { finish = resolve; }));
+    Object.defineProperty(file, 'text', { value: readText });
+    fireEvent.change(input, { target: { files: [file] } });
+    await waitFor(() => expect(readText).toHaveBeenCalled());
+    expect(screen.getByRole('status').textContent).toContain('جارٍ قراءة المرفقات');
+    expect((screen.getAllByTestId('quick-action-card')[1] as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByLabelText('إرسال المهمة') as HTMLButtonElement).disabled).toBe(true);
+    await act(async () => { finish('file contents'); });
+    await waitFor(() => expect(screen.getByLabelText('إزالة later.txt')).toBeDefined());
+    expect(screen.queryByText(/جارٍ قراءة المرفقات/)).toBeNull();
+    const composer = screen.getByLabelText('صف المهمة التي تريد إنجازها') as HTMLTextAreaElement;
+    fireEvent.change(composer, { target: { value: 'تفاصيل مشروعي' } });
+    fireEvent.click(screen.getAllByTestId('quick-action-card')[1]);
+    expect(composer.value).toContain('تفاصيل مشروعي');
+    expect(composer.value).toContain('بحثاً معمقاً');
+    expect(onSend).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByLabelText('إرسال المهمة'));
+    expect(onSend).toHaveBeenCalledWith(expect.stringContaining('تفاصيل مشروعي'), [{ name: 'later.txt', content: 'file contents' }]);
+  });
+  it('does not submit Enter while an input method is composing', () => {
+    const { onSend } = setup();
+    const composer = screen.getByLabelText('صف المهمة التي تريد إنجازها');
+    fireEvent.change(composer, { target: { value: 'مهمة' } });
+    fireEvent.keyDown(composer, { key: 'Enter', keyCode: 229, isComposing: true });
+    fireEvent.keyDown(composer, { key: 'Enter', shiftKey: true });
+    expect(onSend).not.toHaveBeenCalled();
+    fireEvent.keyDown(composer, { key: 'Enter', keyCode: 13 });
+    expect(onSend).toHaveBeenCalledWith('مهمة', undefined);
+  });
+
+  it('prevents wide-research navigation while an attachment is pending', async () => {
+    const navigate = vi.fn();
+    const { input } = setup(navigate);
+    fireEvent.change(input, { target: { files: [textFile('pending.txt')] } });
+    await waitFor(() => expect(screen.getByLabelText('إزالة pending.txt')).toBeDefined());
+    const research = screen.getAllByTestId('quick-action-card')[0] as HTMLButtonElement;
+    expect(research.disabled).toBe(true);
+    fireEvent.click(research);
+    expect(navigate).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByLabelText('إزالة pending.txt'));
+    expect(research.disabled).toBe(false);
+    fireEvent.click(research);
+    expect(navigate).toHaveBeenCalledWith('research');
   });
 
 });

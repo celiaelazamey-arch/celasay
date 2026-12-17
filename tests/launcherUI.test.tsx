@@ -126,7 +126,7 @@ describe('beginner launcher', () => {
     expect(screen.getByTestId('model-routing-badge')).toBeDefined();
   });
 
-  it('shows four outcome-first starts and submits the selected task', () => {
+  it('shows suggestions that fill the composer without sending immediately', () => {
     const { onSendPrompt } = renderLauncher();
 
     expect(screen.getByTestId('launcher-home')).toBeTruthy();
@@ -135,10 +135,29 @@ describe('beginner launcher', () => {
     fireEvent.click(screen.getByRole('button', { name: 'More examples' }));
     expect(screen.getAllByTestId('quick-action-card')).toHaveLength(4);
     fireEvent.click(actions[1]);
+    expect(onSendPrompt).not.toHaveBeenCalled();
+    const composer = screen.getByRole('textbox', { name: 'Describe the task you want completed' }) as HTMLTextAreaElement;
+    expect(composer.value).toContain('research');
+    fireEvent.click(screen.getByRole('button', { name: 'Send task' }));
     expect(onSendPrompt).toHaveBeenCalledOnce();
     expect(onSendPrompt.mock.calls[0][0]).toContain('research');
   });
 
+  it('protects an existing draft before opening wide research', () => {
+    const onSelectNav = vi.fn();
+    renderLauncher('ar', { onSelectNav });
+    const composer = screen.getByLabelText('صف المهمة التي تريد إنجازها');
+    fireEvent.change(composer, { target: { value: 'مسودة مهمة' } });
+    const research = screen.getAllByTestId('quick-action-card')[0] as HTMLButtonElement;
+    expect(research.disabled).toBe(true);
+    expect(screen.getByText('للحفاظ على المسودة، أرسلها أو أزل النص والمرفقات قبل فتح البحث الواسع.')).toBeDefined();
+    fireEvent.click(research);
+    expect(onSelectNav).not.toHaveBeenCalled();
+    fireEvent.change(composer, { target: { value: '' } });
+    expect(research.disabled).toBe(false);
+    fireEvent.click(research);
+    expect(onSelectNav).toHaveBeenCalledWith('research');
+  });
   it('opens the real connection center from every app shortcut without implying all apps are connected', () => {
     const { onOpenConnectors } = renderLauncher();
     fireEvent.click(screen.getByText('Apps'));

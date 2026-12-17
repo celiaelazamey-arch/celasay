@@ -475,7 +475,7 @@ export default function AgentChatPanel({
     recognition.start();
   };
 
-  const launcher = messages.length === 0;
+  const launcher = messages.length === 0 && !isRunning;
   const quickActionIcons = [Layers, SearchCheck, Globe2, Workflow];
   const shortcutSlugs = ['google_drive', 'gmail', 'github', 'notion'];
   const connectorLabels: Record<string, string> = {
@@ -1105,7 +1105,7 @@ export default function AgentChatPanel({
             value={input}
             onChange={(event) => setInput(event.target.value)}
             onKeyDown={(event) => {
-              if (event.key === 'Enter' && !event.shiftKey) {
+              if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing && event.keyCode !== 229) {
                 event.preventDefault();
                 handleSubmit();
               }
@@ -1114,6 +1114,12 @@ export default function AgentChatPanel({
             placeholder={t.composerPlaceholder}
             className={`w-full resize-none bg-transparent px-4 pb-1.5 pt-2.5 text-zinc-900 placeholder:text-zinc-400 focus:outline-none dark:text-zinc-100 dark:placeholder:text-zinc-600 ${launcher ? 'text-[15px] leading-6 md:px-4 md:pt-3' : 'text-sm'}`}
           />
+
+          {readingFiles && (
+            <p role="status" aria-live="polite" className="px-4 pb-2 text-xs text-zinc-600 dark:text-zinc-400">
+              {lang === 'ar' ? 'جارٍ قراءة المرفقات؛ يمكنك الإرسال بعد اكتمال القراءة.' : 'Reading attachments; you can send once reading is complete.'}
+            </p>
+          )}
 
           <p id="attachment-limits" className="px-4 pb-2 text-xs text-zinc-600 dark:text-zinc-400">
             {lang === 'ar' ? 'المرفقات: حتى 5 ملفات نصية، 100KB (100,000 بايت) لكل ملف.' : 'Attachments: up to 5 text files, 100KB (100,000 bytes) each.'}
@@ -1251,7 +1257,7 @@ export default function AgentChatPanel({
             <div className="mb-1.5 flex items-center justify-between gap-3">
               <h2 className="flex items-center gap-1.5 text-[11px] font-semibold text-zinc-600 dark:text-zinc-400">
                 <span className="brand-spark text-[6px] text-brand-red-500" aria-hidden="true" />
-                {lang === 'ar' ? 'أو ابدأ من نتيجة جاهزة' : 'Or start from a finished outcome'}
+                {lang === 'ar' ? 'أفكار للبدء' : 'Ideas to get started'}
               </h2>
               <span className="hidden font-mono text-[10px] tracking-[0.14em] text-brand-silver-600 sm:inline" aria-hidden="true">
                 04 / PATHS
@@ -1265,14 +1271,18 @@ export default function AgentChatPanel({
                     key={chip.label}
                     type="button"
                     data-testid="quick-action-card"
+                    disabled={readingFiles || isRunning || (idx === 0 && !!onSelectNav && (!!input.trim() || pendingFiles.length > 0))}
                     onClick={() => {
+                      if (readingFilesRef.current || isRunning) return;
                       if (idx === 0 && onSelectNav) {
+                        if (input.trim() || pendingFiles.length > 0) return;
                         onSelectNav('research');
                       } else {
-                        onSendPrompt(chip.prompt);
+                        setInput((current) => current ? `${current}\n\n${chip.prompt}` : chip.prompt);
+                        composerRef.current?.focus();
                       }
                     }}
-                    className="launcher-action-card group flex flex-col gap-1 p-2.5 text-start"
+                    className="launcher-action-card group flex flex-col gap-1 p-2.5 text-start disabled:cursor-not-allowed disabled:opacity-50"
                     title={chip.prompt}
                   >
                     <span className="flex items-center justify-between">
@@ -1290,6 +1300,11 @@ export default function AgentChatPanel({
                 );
               })}
             </div>
+            {onSelectNav && (!!input.trim() || pendingFiles.length > 0) && (
+              <p className="mt-2 text-xs text-zinc-600 dark:text-zinc-400">
+                {lang === 'ar' ? 'للحفاظ على المسودة، أرسلها أو أزل النص والمرفقات قبل فتح البحث الواسع.' : 'To keep your draft safe, send it or clear the text and attachments before opening Wide Research.'}
+              </p>
+            )}
             <button type="button" onClick={() => setShowMoreExamples((open) => !open)} aria-expanded={showMoreExamples} className="mt-2 rounded text-xs text-zinc-600 underline decoration-zinc-400 underline-offset-4 dark:text-zinc-400">
               {showMoreExamples ? (lang === 'ar' ? 'أمثلة أقل' : 'Fewer examples') : (lang === 'ar' ? 'المزيد من الأمثلة' : 'More examples')}
             </button>

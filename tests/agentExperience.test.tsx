@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import AgentChatPanel from '@/components/AgentChatPanel';
 import { presentAgentError } from '@/lib/agentUiError';
 import { sanitizeMessage } from '@/lib/storage';
@@ -27,6 +27,14 @@ describe('honest progress and readable failures', () => {
     view.rerender(panel('tool-ok'));
     expect(screen.getByRole('status').textContent).toContain('أبلغ الخادم عن اكتمال خطوة أداة');
     expect(screen.queryByText('المعاينة الحية')).toBeNull();
+  });
+  it('shows neutral progress and an active stop control even before a message appears', () => {
+    const onStop = vi.fn();
+    render(React.cloneElement(panel(), { messages: [], isRunning: true, onStop }));
+    expect(screen.getByRole('status').textContent).toContain('جارٍ العمل');
+    expect(screen.queryByTestId('launcher-home')).toBeNull();
+    fireEvent.click(screen.getByLabelText('إيقاف التنفيذ'));
+    expect(onStop).toHaveBeenCalledOnce();
   });
   it.each([
     ['HTTP 500', 'HTTP 500'], ['stream-error', 'stream-error'], ['ECONNREFUSED at private host', 'ECONNREFUSED'],

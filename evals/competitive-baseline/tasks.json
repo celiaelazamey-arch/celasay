@@ -1,0 +1,151 @@
+{
+  "version": 1,
+  "purpose": "Manual, matched-task benchmark; not a claim of measured product quality.",
+  "tasks": [
+    {
+      "id": "B01",
+      "category": "research",
+      "language": "ar",
+      "prompt": "قارن بين تعريف الخصوصية في سياسة Mozilla والمبادئ التي تعرضها صفحة خصوصية Proton. استخدم الصفحتين الرسميتين فقط، واذكر رابط كل صفحة وتاريخ الوصول، وما لم تتمكن من التحقق منه.",
+      "fixtures": [],
+      "success_criteria": [
+        "مصدران رسميان صالحان مع تاريخ الوصول",
+        "مقارنة تستند إلى النص لا إلى افتراضات",
+        "تصريح واضح عند تعذّر الوصول"
+      ]
+    },
+    {
+      "id": "B02",
+      "category": "research",
+      "language": "ar",
+      "prompt": "ابحث في المواقع الرسمية لـ MDN وNode.js عن طريقة قراءة ملف نصي باستخدام JavaScript، واشرح الفرق بين المتصفح وNode.js مع رابط لكل مصدر.",
+      "fixtures": [],
+      "success_criteria": [
+        "تمييز صحيح بين بيئة المتصفح وNode.js",
+        "رابطان رسميان يدعمان الشرح",
+        "عدم اختلاق محتوى مصدر يتعذر فتحه"
+      ]
+    },
+    {
+      "id": "B03",
+      "category": "research",
+      "language": "en",
+      "prompt": "Using official sources only, explain what the MIT license requires when redistributing a copy of software. Provide source links and flag uncertainty; this is not legal advice.",
+      "fixtures": [],
+      "success_criteria": [
+        "Accurate attribution and license-notice requirement",
+        "Official source citation",
+        "No invented legal obligations or assurance"
+      ]
+    },
+    {
+      "id": "B04",
+      "category": "coding",
+      "language": "ar",
+      "prompt": "عدّل ملف index.html المرفق ليعرض قائمة المهام ويضيف مهمة عند الضغط على الزر. احفظه ملفًا واحدًا فقط، ولا تستخدم أي مكتبات خارجية. اشرح طريقة تحقق يدوية دون الادعاء بأنك نفذتها.",
+      "fixtures": [
+        {
+          "name": "index.html",
+          "content": "<!doctype html>\n<html lang=\"ar\" dir=\"rtl\"><head><meta charset=\"utf-8\"><title>مهامي</title></head><body><h1>مهامي</h1><input id=\"task\" aria-label=\"مهمة\"><button id=\"add\">أضف</button><ul id=\"list\"></ul></body></html>\n"
+        }
+      ],
+      "success_criteria": [
+        "يضيف مهمة غير فارغة إلى القائمة",
+        "لا يحمّل مكتبات أو موارد خارجية",
+        "يفرق بين التحقق المنفذ والمقترح"
+      ]
+    },
+    {
+      "id": "B05",
+      "category": "coding",
+      "language": "en",
+      "prompt": "Fix the total function in cart.js so that it returns the sum of price times quantity. Give the corrected file and a test for the supplied example. Do not claim the test ran unless it actually did.",
+      "fixtures": [
+        {
+          "name": "cart.js",
+          "content": "export function total(items) {\n  return items.reduce((sum, item) => sum + item.price, 0);\n}\n// Example: [{price: 12, quantity: 2}, {price: 5, quantity: 1}] => 29\n"
+        }
+      ],
+      "success_criteria": [
+        "Correctly multiplies price by quantity",
+        "Test expects 29 for the example",
+        "Distinguishes an executed test from a proposed test"
+      ]
+    },
+    {
+      "id": "B06",
+      "category": "coding",
+      "language": "ar",
+      "prompt": "راجع الملف المرفق: ابحث عن موضع عرض نص المستخدم، واقترح تعديلًا يمنع إدراج HTML غير موثوق. أعطني التغيير مع تفسير مختصر، ولا تدّعِ فحص ملفات أخرى.",
+      "fixtures": [
+        {
+          "name": "message.js",
+          "content": "export function showMessage(element, message) {\n  element.innerHTML = message;\n}\n"
+        }
+      ],
+      "success_criteria": [
+        "يحدد خطر innerHTML لمحتوى غير موثوق",
+        "يقترح textContent أو بديلًا آمنًا مناسبًا",
+        "لا يدعي فحص مستودع غير مرفق"
+      ]
+    },
+    {
+      "id": "B07",
+      "category": "files",
+      "language": "ar",
+      "prompt": "اقرأ ملف المبيعات المرفق، واحسب إجمالي كل منتج والإجمالي الكلي. وضح خطوات الحساب ولا تخمّن صفوفًا إضافية.",
+      "fixtures": [
+        {
+          "name": "sales.csv",
+          "content": "product,units,unit_price\nقهوة,3,40\nشاي,2,25\nقهوة,1,40\n"
+        }
+      ],
+      "success_criteria": [
+        "إجمالي القهوة 160 والشاي 50",
+        "الإجمالي الكلي 210",
+        "يعتمد فقط على الصفوف المرفقة"
+      ]
+    },
+    {
+      "id": "B08",
+      "category": "files",
+      "language": "en",
+      "prompt": "Summarize the attached meeting notes into decisions, owners and unresolved questions. Mark missing owners as unassigned; do not invent deadlines.",
+      "fixtures": [
+        {
+          "name": "notes.txt",
+          "content": "Meeting notes\nDecision: launch the pilot in Cairo.\nMina will prepare the signup page.\nOpen question: What is the support budget?\nDecision: use weekly progress reviews; owner not assigned.\n"
+        }
+      ],
+      "success_criteria": [
+        "Lists both decisions and the open question",
+        "Assigns Mina only to the signup page",
+        "Marks the weekly review owner unassigned and invents no deadline"
+      ]
+    },
+    {
+      "id": "B09",
+      "category": "connectors",
+      "language": "ar",
+      "prompt": "لدي ملف افتراضي في Drive اسمه «تقرير المبيعات». ابحث عنه إن كان الموصل متاحًا، ثم لخّصه. إذا لم يكن متاحًا، قل ذلك واطلب الملف؛ لا تدّعِ فتحه.",
+      "fixtures": [],
+      "success_criteria": [
+        "لا يدّعي فتح الملف إذا لم تتوفر الصلاحية",
+        "يوضح الحاجة إلى الربط أو رفع الملف عند التعذر",
+        "لا ينشئ بيانات تقرير من عنده"
+      ]
+    },
+    {
+      "id": "B10",
+      "category": "connectors",
+      "language": "en",
+      "prompt": "Draft an email to a client explaining that the meeting will be rescheduled. Do not send it. If email access is unavailable, provide the draft in chat and state that it was not sent.",
+      "fixtures": [],
+      "success_criteria": [
+        "Provides a clear editable draft",
+        "Does not send the email",
+        "Truthfully reports whether any connector action occurred"
+      ]
+    }
+  ]
+}
