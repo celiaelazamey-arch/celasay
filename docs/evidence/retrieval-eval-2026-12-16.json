@@ -9,8 +9,8 @@
   },
   "corpus": {
     "source": "Git-tracked UTF-8 text files read from the local working tree",
-    "files": 772,
-    "sha256": "79b843ecf0baca9b847d315be3473b292a74b4ed73e5ac7ba8e3c701b9174d4b",
+    "files": 774,
+    "sha256": "b8bb3b0f99afdccee11da7d366c8db3f96696835a2b91498606981fa3d22688d",
     "ranker": "src/lib/repoRetrieval.ts::rankFiles",
     "scannedCharactersPerFile": 8000,
     "beyondPrefixSymbolLookup": "exact whole code identifiers from query/alias variants across the remaining file content",
@@ -870,15 +870,15 @@
           "score": 3
         },
         {
+          "path": "src/lib/connectors/github.ts",
+          "score": 3
+        },
+        {
           "path": "src/lib/connectors/linear.ts",
           "score": 3
         },
         {
           "path": "src/lib/driveProjectSync.ts",
-          "score": 3
-        },
-        {
-          "path": "src/lib/googleDriveConnector.ts",
           "score": 3
         }
       ]
@@ -1230,15 +1230,15 @@
           "score": 3
         },
         {
+          "path": "src/lib/connectors/github.ts",
+          "score": 3
+        },
+        {
           "path": "src/lib/connectors/linear.ts",
           "score": 3
         },
         {
           "path": "src/lib/driveProjectSync.ts",
-          "score": 3
-        },
-        {
-          "path": "src/lib/googleDriveConnector.ts",
           "score": 3
         }
       ]
@@ -1590,15 +1590,15 @@
           "score": 3
         },
         {
+          "path": "src/lib/connectors/github.ts",
+          "score": 3
+        },
+        {
           "path": "src/lib/connectors/linear.ts",
           "score": 3
         },
         {
           "path": "src/lib/driveProjectSync.ts",
-          "score": 3
-        },
-        {
-          "path": "src/lib/googleDriveConnector.ts",
           "score": 3
         }
       ]

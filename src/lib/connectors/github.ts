@@ -1,10 +1,15 @@
 import { randomBytes } from 'node:crypto';
 import { observeConnectorOperation } from '@/lib/connectorMetrics';
 import { DEFAULT_SUPABASE_URL } from '@/lib/supabaseConfig';
-import { decryptSecret, isTokenEncryptionConfigured } from '@/lib/tokenEncryption';
+import {
+  decryptSecret,
+  decryptSecretWithMetadata,
+  isTokenEncryptionConfigured,
+} from '@/lib/tokenEncryption';
 import {
   deleteConnectorRecord,
   getConnectorRecord,
+  rotateConnectorRecordSnapshot,
   upsertConnectorRecord,
   type StoredConnectorRecord,
 } from '@/lib/userConnectorsStore';
@@ -121,6 +126,7 @@ async function fetchGitHubAccountUnobserved(
   };
   const res = await fetch(`${GITHUB_API_BASE}/user`, {
     headers,
+    cache: 'no-store',
     redirect: 'error',
     signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
   });
@@ -134,6 +140,7 @@ async function fetchGitHubAccountUnobserved(
     try {
       const emailsRes = await fetch(`${GITHUB_API_BASE}/user/emails`, {
         headers,
+        cache: 'no-store',
         redirect: 'error',
         signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
       });
@@ -174,6 +181,46 @@ export async function getGitHubConnectorRecord(
     userId,
     GITHUB_CONNECTOR_PROVIDER
   );
+}
+
+/**
+ * Resolves the stored GitHub OAuth access token for server-side API reads.
+ * Enforces explicit user ownership (`record.user_id === userId`) and provider
+ * match. GitHub OAuth-App tokens do not expire and carry no refresh token, so
+ * this decrypts the sealed token and opportunistically re-encrypts it under
+ * the active `TOKEN_ENCRYPTION_KEY` via CAS during key rotation. Returns `null`
+ * when no usable connection exists (honest "reconnect required").
+ */
+export async function resolveGitHubAccessToken(
+  userId: string
+): Promise<{ accessToken: string; record: GitHubStoredRecord } | null> {
+  const record = await getGitHubConnectorRecord(userId);
+  if (
+    !record ||
+    record.user_id !== userId ||
+    record.provider !== GITHUB_CONNECTOR_PROVIDER ||
+    !record.encrypted_access_token ||
+    !isTokenEncryptionConfigured()
+  ) {
+    return null;
+  }
+
+  try {
+    const opened = decryptSecretWithMetadata(record.encrypted_access_token);
+    if (!opened.plaintext) return null;
+    if (opened.needsReencryption) {
+      const cfg = getGitHubConfig();
+      if (cfg.serviceKey) {
+        await rotateConnectorRecordSnapshot(
+          { supabaseUrl: cfg.supabaseUrl, serviceKey: cfg.serviceKey },
+          record
+        ).catch(() => {});
+      }
+    }
+    return { accessToken: opened.plaintext, record };
+  } catch {
+    return null;
+  }
 }
 
 /**
