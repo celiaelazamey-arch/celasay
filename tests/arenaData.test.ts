@@ -94,7 +94,7 @@ describe('arenaData · UI_STRINGS (bilingual interface copy)', () => {
   it('never ships an empty label, subtitle, or placeholder in either language', () => {
     for (const locale of [ar, en]) {
       for (const [key, value] of Object.entries(locale)) {
-        if (key === 'starterChips') continue;
+        if (key === 'starterChips' || key === 'firstSteps') continue;
         expect(typeof value).toBe('string');
         expect(String(value).trim().length).toBeGreaterThan(0);
       }
@@ -107,6 +107,16 @@ describe('arenaData · UI_STRINGS (bilingual interface copy)', () => {
     for (const chip of [...ar.starterChips, ...en.starterChips]) {
       expect(chip.label.trim().length).toBeGreaterThan(0);
       expect(chip.prompt.trim().length).toBeGreaterThan(0);
+    }
+  });
+
+  it('gives first-time users three short, bilingual steps without technical prerequisites', () => {
+    expect(ar.firstSteps).toHaveLength(3);
+    expect(en.firstSteps).toHaveLength(3);
+    expect(ar.heroSubtitle).toContain('لا تحتاج إلى خبرة تقنية أو كتابة كود');
+    expect(en.heroSubtitle).toContain('do not need technical knowledge or coding skills');
+    for (const step of [...ar.firstSteps, ...en.firstSteps]) {
+      expect(step.trim().length).toBeGreaterThan(0);
     }
   });
 });

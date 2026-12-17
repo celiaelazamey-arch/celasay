@@ -112,9 +112,11 @@ describe('beginner launcher', () => {
     expect(screen.getByTestId('launcher-home')).toBeTruthy();
     const actions = screen.getAllByTestId('quick-action-card');
     expect(actions).toHaveLength(4);
+    expect(screen.getByText(/do not need technical knowledge or coding skills/i)).toBeTruthy();
+    expect(screen.getByRole('list', { name: 'Getting started' })).toBeTruthy();
     fireEvent.click(actions[1]);
     expect(onSendPrompt).toHaveBeenCalledOnce();
-    expect(onSendPrompt.mock.calls[0][0]).toContain('research');
+    expect(onSendPrompt.mock.calls[0][0]).toContain('write a clear message');
   });
 
   it('opens the real connection center from every app shortcut without implying all apps are connected', () => {
@@ -161,6 +163,9 @@ describe('beginner launcher', () => {
 
     expect(container.firstElementChild?.getAttribute('dir')).toBe('rtl');
     expect(screen.getByRole('heading', { name: 'ماذا تريد أن ننجز معاً اليوم؟' })).toBeTruthy();
+    expect(screen.getByText(/لا تحتاج إلى خبرة تقنية أو كتابة كود/)).toBeTruthy();
+    expect(screen.getByRole('list', { name: 'خطوات البدء' })).toBeTruthy();
+    expect(screen.getByText('راجع النتيجة قبل اعتمادها')).toBeTruthy();
     expect(screen.getByRole('textbox', { name: 'صف المهمة التي تريد إنجازها' })).toBeTruthy();
     expect((screen.getByRole('button', { name: 'إرسال المهمة' }) as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByRole('button', { name: 'إظهار الملفات والمعاينة والأدوات المتقدمة' })).toBeTruthy();

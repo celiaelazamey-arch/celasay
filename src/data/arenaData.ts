@@ -507,9 +507,14 @@ export const UI_STRINGS = {
     account: 'الحساب',
     heroTitle: 'ماذا تريد أن ننجز معاً اليوم؟',
     heroSubtitle:
-      'صف النتيجة التي تريدها بكلماتك. Celasay تخطط وتنفّذ وتتحقّق، وتفتح لك الملفات والمعاينة عند أول نتيجة — ولا شيء من تفاصيلها التقنية قبل أن تحتاجه.',
+      'اكتب ما تحتاجه بلغتك العادية — لا تحتاج إلى خبرة تقنية أو كتابة كود. سأساعدك خطوة بخطوة، وتبقى تفاصيل التنفيذ مخفية حتى تحتاجها.',
+    firstSteps: [
+      'اكتب هدفك بكلماتك',
+      'أجب عن سؤال المتابعة',
+      'راجع النتيجة قبل اعتمادها',
+    ],
     composerPlaceholder:
-      'اكتب ما تريد إنجازه… مثال: جهّز لي عرضاً، ابحث في موضوع، أو ابنِ موقعاً',
+      'اكتب طلبك كما تشرحه لشخص… مثال: ساعدني أختار هدية، أو اكتب رسالة، أو صمّم صفحة بسيطة',
     send: 'إرسال',
     modeAgent: 'وكيل مستقل (Agent)',
     modeBattle: 'مقارنة نموذجين (Battle)',
@@ -521,24 +526,24 @@ export const UI_STRINGS = {
     tabTerminal: 'الطرفية',
     starterChips: [
       {
-        label: 'البحث الواسع المتوازي',
+        label: 'ابحث وقارن بين الخيارات',
         prompt:
-          'أريد إجراء بحث واسع متوازي لمقارنة عدة كيانات أو منتجات في وقت واحد وتوليد مصفوفة مقارنة شاملة ومفصلة.',
+          'ساعدني في البحث عن الخيارات المناسبة لـ[اكتب الموضوع] ومقارنتها بلغة بسيطة. اسألني أولاً عمّا أبحث عنه وما الأهم بالنسبة لي.',
       },
       {
-        label: 'تحليل وبحث مشروع',
+        label: 'اكتب رسالة أو مستندًا',
         prompt:
-          'أجرِ بحثاً معمقاً ومنظماً (research and analyze) عن المشروع الذي سأحدده، ثم قدّم خلاصة تحليلية مع أهم النتائج والأسئلة المفتوحة والمصادر.',
+          'ساعدني في كتابة رسالة أو مستند واضح. اسألني لمن أكتبه، وما الذي أريد قوله، والنبرة التي أفضلها.',
       },
       {
-        label: 'بناء موقع متكامل',
+        label: 'أنشئ صفحة لمشروعي',
         prompt:
-          'ابنِ لي موقعاً احترافياً متكاملاً باللغة العربية، سريعاً ومتجاوباً مع الهاتف، وابدأ بسؤالي عن اسم المشروع والجمهور والهدف قبل التنفيذ.',
+          'ساعدني في إنشاء صفحة بسيطة لمشروعي. ابدأ بسؤالي عن فكرته، ومن سيستخدمها، وما المعلومات التي أريد عرضها.',
       },
       {
-        label: 'أتمتة وصياغة عمل',
+        label: 'خطّط لمهمة أو مناسبة',
         prompt:
-          'ساعدني في إعداد مسودة عمل احترافية وأتمتة المهام المطلوبة، مع تحديد خطوات التنفيذ الواضحة والأدوات المناسبة.',
+          'ساعدني في إعداد خطة عملية لـ[اكتب المهمة أو المناسبة]. اسألني عن الهدف والموعد والقيود المهمة، ثم اقترح خطوات واضحة.',
       },
     ],
   },
@@ -553,9 +558,14 @@ export const UI_STRINGS = {
     account: 'Account',
     heroTitle: 'What shall we accomplish together today?',
     heroSubtitle:
-      'Describe the outcome in your own words. Celasay plans, executes and verifies, then opens the files and live preview at your first result — technical detail stays out of the way until you need it.',
+      'Use everyday language — you do not need technical knowledge or coding skills. I will guide you step by step, and keep implementation details out of the way until you need them.',
+    firstSteps: [
+      'Describe your goal',
+      'Answer a follow-up question',
+      'Review the result before approval',
+    ],
     composerPlaceholder:
-      'Describe what you want done… for example, prepare a deck, research a topic, or build a website',
+      'Describe it as you would to a person… for example, help me choose a gift, write a note, or design a simple page',
     send: 'Send',
     modeAgent: 'Agent',
     modeBattle: 'Battle (Side-by-Side)',
@@ -567,24 +577,24 @@ export const UI_STRINGS = {
     tabTerminal: 'Terminal',
     starterChips: [
       {
-        label: 'Wide Parallel Research',
+        label: 'Find and compare options',
         prompt:
-          'Run wide parallel research to analyze and compare multiple entities simultaneously into a unified comparison matrix.',
+          'Help me find options for [your topic] and compare them in plain language. First ask what I am looking for and what matters most to me.',
       },
       {
-        label: 'Research and summarize',
+        label: 'Write a message or document',
         prompt:
-          'Run structured, in-depth research on a topic I provide, then return an accessible brief with key findings, open questions, and sources.',
+          'Help me write a clear message or document. Ask who it is for, what I want to say, and what tone I prefer.',
       },
       {
-        label: 'Build a complete website',
+        label: 'Create a page for my idea',
         prompt:
-          'Build me a polished, responsive website. Start by asking for the project name, audience, and desired outcome before you implement it.',
+          'Help me create a simple page for my idea. Start by asking what it is, who will use it, and what information it should show.',
       },
       {
-        label: 'Automate tasks & workflows',
+        label: 'Plan a task or event',
         prompt:
-          'Help me automate scheduled workflows and draft professional action plans with clear execution steps.',
+          'Help me make a practical plan for [your task or event]. Ask about the goal, deadline, and important constraints, then suggest clear steps.',
       },
     ],
   },

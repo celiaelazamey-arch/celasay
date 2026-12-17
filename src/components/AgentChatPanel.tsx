@@ -828,6 +828,25 @@ export default function AgentChatPanel({
               <p className="mx-auto mt-4 max-w-2xl text-pretty text-[13.5px] leading-7 text-zinc-600 dark:text-zinc-400 md:text-[14.5px]">
                 {t.heroSubtitle}
               </p>
+              <ol
+                aria-label={lang === 'ar' ? 'خطوات البدء' : 'Getting started'}
+                className="mx-auto mt-4 grid w-full max-w-3xl grid-cols-1 gap-2 text-start sm:grid-cols-3"
+              >
+                {t.firstSteps.map((step, index) => (
+                  <li
+                    key={step}
+                    className="flex min-w-0 items-center gap-2 rounded-xl border border-zinc-200/80 bg-white/70 px-3 py-2 text-[11px] leading-5 text-zinc-600 dark:border-zinc-800 dark:bg-white/[.03] dark:text-zinc-300"
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-brand-red-500/10 text-[10px] font-semibold text-brand-red-600 dark:text-brand-red-300"
+                    >
+                      {index + 1}
+                    </span>
+                    <span>{step}</span>
+                  </li>
+                ))}
+              </ol>
             </div>
 
             {/* Closing line: what this workspace actually runs — the loop, the
