@@ -104,6 +104,16 @@ function makeReq(ip: string, withAuth = true): NextRequest {
   });
 }
 
+function hasCapturedHostname(rawUrl: string, expectedHostname: string): boolean {
+  try {
+    return new URL(rawUrl).hostname === expectedHostname;
+  } catch (err) {
+    throw new Error(
+      `Expected a valid absolute fetch URL in test capture, received ${JSON.stringify(rawUrl)}: ${err instanceof Error ? err.message : String(err)}`
+    );
+  }
+}
+
 describe('resolveGitHubAccessToken', () => {
   beforeEach(() => {
     stubEnv();
@@ -202,7 +212,7 @@ describe('GET /api/connectors/github/account', () => {
       account: null,
     });
     expect(capture.some((c) => c.url.includes('user_connectors'))).toBe(false);
-    expect(capture.some((c) => c.url.includes('api.github.com'))).toBe(false);
+    expect(capture.some((c) => hasCapturedHostname(c.url, 'api.github.com'))).toBe(false);
   });
 
   it('reports honest not-connected state when no row exists or ownership mismatches', async () => {
@@ -215,7 +225,7 @@ describe('GET /api/connectors/github/account', () => {
       connected: false,
       account: null,
     });
-    expect(capture.some((c) => c.url.includes('api.github.com'))).toBe(false);
+    expect(capture.some((c) => hasCapturedHostname(c.url, 'api.github.com'))).toBe(false);
 
     stubFetch({ userRows: [makeRow({ user_id: 'someone-else' })] });
     const isolated = await accountGet(makeReq('10.5.0.4'));
