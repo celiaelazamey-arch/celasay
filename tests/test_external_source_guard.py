@@ -65,8 +65,8 @@ class ExternalSourceGuardTests(unittest.TestCase):
     def test_real_register_is_valid(self):
         reg = guard.load_register(guard.DEFAULT_REGISTER)
         guard.validate_register(reg, today=TODAY)
-        # مصدران سابقان + 8 من الطلب الحالي + public-apis من الطلب السابق.
-        self.assertEqual(len(reg["sources"]), 11)
+        # مصدران سابقان + 8 من الطلب الحالي + public-apis + desloppify (أداة dev/CI).
+        self.assertEqual(len(reg["sources"]), 12)
         source_ids = {s["id"] for s in reg["sources"]}
         self.assertEqual(set(reg["watch"]), source_ids)
 

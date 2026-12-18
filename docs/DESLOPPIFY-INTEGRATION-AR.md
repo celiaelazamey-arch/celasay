@@ -1,7 +1,7 @@
 # خطة اعتماد `desloppify` — فحص صحة الشيفرة ودورة إصلاح مستمرة
 
-> **نوع المستند:** خطة اعتماد أداة خارجية (تفسير + how-to). **الحالة:** المرحلة 0 منفَّذة،
-> والباقي مُرتَّب للمالك. **التاريخ:** 2026-12-18.
+> **نوع المستند:** خطة اعتماد أداة خارجية (تفسير + how-to). **الحالة:** المراحل 0 و1
+> منفَّذتان (2026-12-18)؛ المراحل 2–4 مُرتَّبة، والقرار 1.4 ينتظر المالك. **التاريخ:** 2026-12-18.
 > **خط الأساس:** [`docs/evidence/desloppify-baseline-2026-12-18.json`](evidence/desloppify-baseline-2026-12-18.json)
 > — كل رقم أدناه لقطة منه، لا وصف للشجرة اليوم.
 
@@ -29,15 +29,16 @@
 الترخيص: **Open Source Native License 0.2** — مجاني للاستخدام الداخلي على أي حال (أفراد وشركات،
 §2(a))؛ الشحن ضمن منتج لطرف ثالث تجاري لغير شركات المصدر المفتوح (§2(c)).
 
-**قرار مقترح: استخدام كأداة تطوير وCI فقط** —
+**القرار المعتمد: استخدام كأداة تطوير وCI فقط** —
 
 - ✅ تشغيلها على شجرتنا، محليًا وفي CI، مثبَّتة بإصدار.
 - ❌ لا تُشحن مع منتج `celasay` ولا كخدمة لطرف ثالث (يُبقِ §2(c) خارج التطبيق).
-- ❌ لا نسخ كودها إلى الشجرة، لا تعديلها داخل الشجرة، لا تحوّلها إلى runtime dependency
-  لتطبيق Next.js — لا تُخلط أبدًا مع `src/` أو `package.json`.
-- 📌 **التزام متابعة:** تسجيلها في [`EXTERNAL-SOURCE-REGISTER-AR.md`](EXTERNAL-SOURCE-REGISTER-AR.md)
-  و`docs/evidence/externalSourceRegister.json` بحقل `codeCopied: false` (البوابة تكتفي بالمعلومات
-  للإشارات غير المسجَّلة، لكن التبنّي الفعلي يستوجب تسجيلًا حسب ميثاق «لا ادعاء بلا ملف»).
+- ❌ لا نسخ كودها إلى الشجرة، لا تعديلها داخل الشجرة، لا تحوّلها إلى تبعية npm أو runtime
+  dependency لتطبيق Next.js — سكربتات `health:*` تُشغّلها عبر تغليف فقط.
+- ✅ **التسجيل مُنفَّذ (2026-12-18):** المصدر الثاني عشر في
+  [`EXTERNAL-SOURCE-REGISTER-AR.md`](EXTERNAL-SOURCE-REGISTER-AR.md) §9 و
+  `docs/evidence/externalSourceRegister.json` بحقل `codeCopied: false`، مع صفّ في
+  [`THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md) — و`externalSourceGuard --check` = PASS.
 - 📌 **تثبيت إصدار في CI:** `desloppify==1.0` صراحة — لا `--upgrade` غير مقيَّد.
 
 ## 3) خط الأساس المُقسَّم — 2026-12-18
@@ -46,9 +47,9 @@
 
 | الادّعاء المقيَّس | الملف | أمر إعادة الإنتاج | الحدّ |
 |---|---|---|---|
-| objective 94.4 · strict 23.6 · verified 94.4 | [`evidence/desloppify-baseline-2026-12-18.json`](evidence/desloppify-baseline-2026-12-18.json) | `desloppify status --json` | TypeScript فقط · آخر فحص بـ `--profile ci` · الأبعاد الذاتية كلها 0.0 |
+| objective 94.4 · strict 23.6 · verified 94.4 | [`evidence/desloppify-baseline-2026-12-18.json`](evidence/desloppify-baseline-2026-12-18.json) | `desloppify status --json` | TypeScript فقط · آخر فحص بـ `--profile ci` · الأبعاد الذاتية كلها 0.0 · العشرية في اللقطة مقرَّبة إلى 6 منازل (حارس PII في `tests/repoConsistency.test.ts` يرفض أي تتابع 16 خانة) |
 | 393 issue مفتوحة · 408 ملف · 97K LOC · 72 دليلًا | نفس الملف | `desloppify status` | ضوضاء مكبوتة بحدّ 10/كاشف (`show <detector>` للأرقام الكاملة) |
-| خط أساس CI على حالة نظيفة = 94.2 | أول فحص ci في هذا اليوم (سجل الجلسة) | إعادة: حذف `.desloppify/state-*.json` ثم `scan --profile ci` | يُعاد تثبيته من أول تشغيل CI ناجح (§4 مرحلة 4) |
+| خط أساس CI على حالة نظيفة = 94.2 | **غير مُثبَت** — ملاحظة جلسة 2026-12-18 | إعادة: حذف `.desloppify/state-*.json` ثم `scan --profile ci` | يُثبَّت ملفًا من أول تشغيل CI ناجح (§4 مرحلة 4)؛ الرقم هنا مذكور لا مُستند |
 
 **جدول الأبعاد الميكانيكية (من ملف الخط الأساس):**
 
@@ -76,7 +77,8 @@
 - **دوال وحشية (>150 LOC)** في `src/app/api/supabase/route.ts` (253 سطرًا) و`src/app/manus-tour/page.tsx`
   و`src/app/api/agent/route.ts` ومسارات أخرى.
 - **ثقل هيكلي:** `src/lib` = 88 بندًا · `src/app` = 61 · `src/components` = 28.
-- **أدوات Python (خط أساس منفصل لم يُتَّخذ بعد):** `desloppify --lang python scan --path tools --profile ci`
+- **أدوات Python (خط أساس منفصل لم يُتَّخذ بعد):** `npm run health:python`
+  (= `desloppify --lang python scan --path tools --profile ci`)
   → 156 أمان · 141 رائحة · 68 اقتران على 85 ملفاً — تُقيَّم كمرحلة مستقلة.
 
 ## 4) خطة التنفيذ على مراحل
@@ -88,15 +90,17 @@
 - خط الأساس + ملف evidence + هذه الوثيقة + قواعد `.gitignore` (مرفقة بهذه التغييرات).
 - **مخرجات:** أربعة ملفات مُثبَتة، والحالة المحلية `.desloppify/` خارج Git.
 
-### المرحلة 1 — تهيئة مؤسسة (يوم عمل واحد)
+### المرحلة 1 — تهيئة مؤسسة (يوم واحد) — **منفَّذة 2026-12-18** (بند 4 بانتظار المالك)
 
-1. مراجعة نتائج الأمان السبع: إصلاح حقيقي، أو `false_positive` بتعليل مكتوب — لا إغلاق صامت.
-2. تسجيل المصدر في سجلّ المصادر + مراجعة [`THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md)
-   إن لزم (أداة CI، لا تبعية npm).
-3. سكربتات `package.json` مقترحة (تُنفَّذ عند الاعتماد):
-   `health:scan` · `health:status` · `health:gate` — تُشغّل الأداة من `.venv-desloppify/bin/`
-   أو تثبيت pipx، بلا افتراض أن المستخدم ضبط PATH.
-4. قرار المالك: هدف الدرجة (`desloppify config set target_strict_score <n>` — الافتراضي 85).
+1. ✅ مراجعة نتائج الأمان السبع قبل أي تعديل — السجل الكامل بحكم لكل نتيجة:
+   [`evidence/desloppify-security-triage-2026-12-18.md`](evidence/desloppify-security-triage-2026-12-18.md)
+   (1 إيجاب كاذب + 5 `wontfix` مبرَّر + 1 حقيقي مفتوح ينتظر حلقة المرحلة 3).
+2. ✅ تسجيل المصدر في سجلّ المصادر وتحديث [`THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md)
+   (المصدر 12 · OSNL-0.2 · `codeCopied: false` · `reviewBy` 2027-01-18).
+3. ✅ سكربتات `package.json`: `health:scan` (TypeScript للشجرة) · `health:python`
+   (Python لـ`tools/`) · `health:status` — كلها عبر تغليف [`tools/desloppify.mjs`](../tools/desloppify.mjs)
+   الذي يتحقق من البيئة المعزولة ويطبع خطوات التثبيت عند غيابها، بلا افتراض ضبط PATH.
+4. قرار المالك (بانتظار): هدف الدرجة (`desloppify config set target_strict_score <n>` — الافتراضي 85).
 
 ### المرحلة 2 — القياس الذاتي (شرط لأي هدف `strict`)
 
@@ -146,7 +150,8 @@ Job منفصل في `.github/workflows/ci.yml` (لا يُلمس jobs الاثن�
 3. **`.desloppify/` و`.venv-desloppify/` في `.gitignore`** — حالة محلية (بلغت 38MB) تبنيها CI من
    الصفر؛ خلافًا لثقافة الأ artefacts المُثبَّتة، upstream ينص على عدم رفعها، ولا ادّعاء يحتاجها
    داخل الشجرة.
-4. **لا runtime dependency** — الأداة خارج `package.json` وخارج حزمة Next.js.
+4. **لا تبعية npm ولا runtime** — الأداة خارج `dependencies` وخارج حزمة Next.js؛ سكربتات
+   `health:*` تُشغّلها عبر `tools/desloppify.mjs` ولا تُضمَّن في البناء.
 5. **لا `wontfix` جماعي** لرفع الرقم: الفرق بين strict وlenient مصمَّم لكشفه، ووثيق الصدق
    (`README.md` §Honesty) يُلزم بتعليل كل إغلاق.
 6. **أي رقم يُذكر في README أو وثيقة** = ملف evidence + أمر إعادة إنتاج (قاعدة البوابة نفسها).
@@ -165,7 +170,7 @@ Job منفصل في `.github/workflows/ci.yml` (لا يُلمس jobs الاثن�
 ## 7) معايير القبول
 
 - [ ] نتائج الأمان السبع مُراجَعة: إصلاح أو `false_positive` معلَّل — الملفات في PR واحد.
-- [ ] المصدر مسجَّل في `externalSourceRegister.json`، و`python3 tools/externalSourceGuard.py --check` يمرّ.
+- [x] المصدر مسجَّل في `externalSourceRegister.json` (المصدر 12)، و`python3 tools/externalSourceGuard.py --check` يمرّ (2026-12-18).
 - [ ] خط أساس بعد `review --prepare` محفوظ في `docs/evidence/` بأمر إعادة إنتاج.
 - [ ] فرع `desloppify/code-health` أُصدر منه PR واحد على الأقل بسجلّ `plan commit-log`.
 - [ ] بوابة CI قائمة على عتبة موثَّقة، ولا تمسّ الوظائف stdlib-only.

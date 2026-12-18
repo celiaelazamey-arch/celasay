@@ -9,8 +9,8 @@
   },
   "corpus": {
     "source": "Git-tracked UTF-8 text files read from the local working tree",
-    "files": 775,
-    "sha256": "4d594bfb444d438807624f120e5d5aa887c8c7241259208a0265abd04e987051",
+    "files": 776,
+    "sha256": "13b4c8db92420b3a9f31196208876f43625129ea2b604e06b0f03db8e8332881",
     "ranker": "src/lib/repoRetrieval.ts::rankFiles",
     "scannedCharactersPerFile": 8000,
     "beyondPrefixSymbolLookup": "exact whole code identifiers from query/alias variants across the remaining file content",
@@ -350,7 +350,7 @@
       "query": "ما الفرق بين المطابقة النصية الدقيقة ومطابقة الجذور الجزئية في البحث؟",
       "expectedPath": "src/lib/cells/search.ts",
       "expectedScore": 2,
-      "expectedRank": 31,
+      "expectedRank": 32,
       "foundInTop12": false,
       "top12": [
         {
@@ -367,6 +367,10 @@
         },
         {
           "path": "docs/AGENT-SYSTEM-REVIEW-2027.md",
+          "score": 2
+        },
+        {
+          "path": "docs/DESLOPPIFY-INTEGRATION-AR.md",
           "score": 2
         },
         {
@@ -395,10 +399,6 @@
         },
         {
           "path": "src/app/learn/legend-laws/page.tsx",
-          "score": 2
-        },
-        {
-          "path": "src/app/learn/neural-network/page.tsx",
           "score": 2
         }
       ]

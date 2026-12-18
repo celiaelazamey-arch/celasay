@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "purpose": "لقطة تدقيق تراخيص للمشاريع مفتوحة المصدر الواردة في طلب المالك — قراءة فقط من GitHub REST API",
-  "auditedAt": "2026-12-16",
-  "method": "gh api repos/<slug> --jq .license.spdx_id + gh api repos/<slug>/commits/<default_branch> --jq .sha; for NOASSERTION or a broader repo-level SPDX, inspect LICENSE and package.json at the exact pinned commit (read-only)",
+  "auditedAt": "2026-12-18",
+  "method": "gh api repos/<slug> --jq .license.spdx_id + gh api repos/<slug>/commits/<default_branch> --jq .sha; for NOASSERTION or a broader repo-level SPDX, inspect LICENSE and package.json at the exact pinned commit (read-only); desloppify added 2026-12-18 via gh api + LICENSE read at pinned clone",
   "scope": "SPDX + بصمة لقطة + حكم الاستخدام؛ لا يُثبت هذا الملف تراخيص التبعيات ولا صحة ادعاءات الأداء",
   "selfLicense": "Proprietary — All Rights Reserved (LICENSE.md)",
   "codeCopiedFromAnySource": false,
@@ -105,6 +105,14 @@
       "snapshot": "b1ac4b9bf2c238d90c75fd59a1967a019d92ea65",
       "verdict": "reference-only",
       "reason": "مستودع سابق منسوخ --depth 1 خارج الشجرة؛ قُرئ README وLICENSE فقط، ولا بيانات أو كود منقول."
+    },
+    {
+      "slug": "peteromallet/desloppify",
+      "spdx": "NOASSERTION",
+      "licenseName": "Open Source Native License 0.2 (OSNL-0.2)",
+      "snapshot": "3a7735d531a96b6a226bfbdc9fd662b14195f857",
+      "verdict": "dev-time-tool",
+      "reason": "أداة فحص صحة شيفرة تُشغَّل في venv معزول dev/CI فقط؛ قُرئ LICENSE (OSNL-0.2) عند اللقطة المثبَّتة لـNOASSERTION؛ لا كود منقول ولا شحن مع المنتج (§2(a) فقط)"
     }
   ],
   "verdictCounts": {
@@ -113,7 +121,8 @@
     "design-tokens-only": 1,
     "unresolved-identity": 1,
     "dev-time-reference": 1,
-    "reference-only": 1
+    "reference-only": 1,
+    "dev-time-tool": 1
   },
   "limits": [
     "ليس استشارة قانونية؛ القرار النهائي للمالك",
@@ -121,5 +130,5 @@
     "ادعاء «تقليل 99% من التوكنات» ادعاء بائع لم يُقَس في هذا المستودع",
     "البصمات لقطات عند 2026-12-16؛ أي نقل لاحق يحتاج إعادة تدقيق"
   ],
-  "registeredSourceCount": 11
+  "registeredSourceCount": 12
 }

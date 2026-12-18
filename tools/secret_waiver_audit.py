@@ -39,7 +39,11 @@ from tools.auto_ship import (  # noqa: E402
 )
 
 SCAN_SUFFIXES = {".ts", ".tsx", ".js", ".mjs", ".py", ".json", ".md", ".yml", ".yaml", ".sql", ".css"}
-SKIP_PARTS = {".git", "node_modules", ".next", "dist", "build", "coverage", "__pycache__"}
+# .venv-desloppify: local pip environment (gitignored, never ships) — the
+# Python counterpart of node_modules, which is skipped for the same reason:
+# installed third-party code is not our tree, and the shipper only ever sees
+# changed git paths, so both halves agree on what "scanned" means.
+SKIP_PARTS = {".git", "node_modules", ".next", "dist", "build", "coverage", "__pycache__", ".venv-desloppify"}
 
 
 def live_values() -> dict[tuple[str, str], bytes]:

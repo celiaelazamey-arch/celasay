@@ -15,7 +15,8 @@
     "mksglu/context-mode",
     "mvanhorn/last30days-skill",
     "obra/superpowers",
-    "public-apis/public-apis"
+    "public-apis/public-apis",
+    "peteromallet/desloppify"
   ],
   "sources": [
     {
@@ -182,6 +183,21 @@
       "commercialUse": "MIT permits commercial use of repository material with license/copyright notice retained if copied; linked API services remain governed by their own terms",
       "risk": "low-if-reference-only",
       "notes": "Shallow clone outside the repository at /tmp/celasay-probe/public-apis; read LICENSE and README head only; no code executed and no product integration."
+    },
+    {
+      "id": "peteromallet/desloppify",
+      "url": "https://github.com/peteromallet/desloppify",
+      "license": "OSNL-0.2 (GitHub SPDX NOASSERTION; LICENSE text read at the pinned snapshot)",
+      "licenseScope": "source code — Open Source Native License 0.2",
+      "snapshot": "3a7735d531a96b6a226bfbdc9fd662b14195f857 / 2026-12-18 (clone --depth 1; GitHub API commits/main)",
+      "reviewedAt": "2026-12-18",
+      "reviewBy": "2027-01-18",
+      "codeCopied": false,
+      "assetsCopied": false,
+      "taken": "tooling only — codebase health scanner run as an isolated CLI (.venv-desloppify) for dev/CI scans of this repository; concepts adopted into docs/DESLOPPIFY-INTEGRATION-AR.md; no code or assets copied into the tree",
+      "commercialUse": "OSNL-0.2 §2(a): internal use is always free, including commercial entities; the program is not redistributed or shipped inside the Celasay product/service, so the §2(c) commercialization tiers do not apply; CI installs a pinned desloppify==1.0 from PyPI",
+      "risk": "low",
+      "notes": "Registered at adoption (2026-12-18). State and venv are gitignored (.desloppify/, .venv-desloppify/); no package.json dependency; no runtime use; scans run with explicit --lang, never --by-language."
     }
   ]
 }

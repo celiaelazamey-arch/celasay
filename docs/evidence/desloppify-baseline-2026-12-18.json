@@ -26,21 +26,21 @@
         },
         "smells": {
           "potential": 204,
-          "pass_rate": 0.664705882352941,
+          "pass_rate": 0.664706,
           "failing": 135,
-          "weighted_failures": 68.40000000000002
+          "weighted_failures": 68.4
         },
         "orphaned": {
           "potential": 233,
-          "pass_rate": 0.9939914163090129,
+          "pass_rate": 0.993991,
           "failing": 2,
           "weighted_failures": 1.4
         },
         "flat_dirs": {
           "potential": 81,
-          "pass_rate": 0.9740740740740741,
+          "pass_rate": 0.974074,
           "failing": 3,
-          "weighted_failures": 2.0999999999999996
+          "weighted_failures": 2.1
         },
         "naming": {
           "potential": 72,
@@ -50,21 +50,21 @@
         },
         "facade": {
           "potential": 233,
-          "pass_rate": 0.9969957081545064,
+          "pass_rate": 0.996996,
           "failing": 1,
           "weighted_failures": 0.7
         },
         "props": {
           "potential": 20,
-          "pass_rate": 0.9550000000000001,
+          "pass_rate": 0.955,
           "failing": 3,
-          "weighted_failures": 0.8999999999999999
+          "weighted_failures": 0.9
         },
         "react": {
           "potential": 29,
-          "pass_rate": 0.9689655172413794,
+          "pass_rate": 0.968966,
           "failing": 3,
-          "weighted_failures": 0.8999999999999999
+          "weighted_failures": 0.9
         },
         "nextjs": {
           "potential": 455,
@@ -96,7 +96,7 @@
         },
         "security": {
           "potential": 202,
-          "pass_rate": 0.9782178217821782,
+          "pass_rate": 0.978218,
           "failing": 7,
           "weighted_failures": 4.4
         }
@@ -112,9 +112,9 @@
       "detectors": {
         "structural": {
           "potential": 202,
-          "pass_rate": 0.908910891089109,
+          "pass_rate": 0.908911,
           "failing": 25,
-          "weighted_failures": 18.39999999999999
+          "weighted_failures": 18.4
         }
       }
     },
@@ -128,9 +128,9 @@
       "detectors": {
         "test_coverage": {
           "potential": 2839,
-          "pass_rate": 0.9452778998141523,
+          "pass_rate": 0.945278,
           "failing": 19,
-          "weighted_failures": 155.35604242762162
+          "weighted_failures": 155.356042
         }
       }
     },
@@ -564,15 +564,15 @@
       "detectors": {
         "dupes": {
           "potential": 889,
-          "pass_rate": 0.9982002249718784,
+          "pass_rate": 0.9982,
           "failing": 3,
           "weighted_failures": 1.6
         },
         "boilerplate_duplication": {
           "potential": 76,
-          "pass_rate": 0.40131578947368374,
+          "pass_rate": 0.401316,
           "failing": 65,
-          "weighted_failures": 45.500000000000036
+          "weighted_failures": 45.5
         }
       },
       "carried_forward": true
@@ -582,7 +582,7 @@
     "overall_score": 23.6,
     "mechanical_fraction": 0.25,
     "subjective_fraction": 0.75,
-    "mechanical_avg": 94.35000000000001,
+    "mechanical_avg": 94.35,
     "subjective_avg": 0.0,
     "entries": [
       {
@@ -593,10 +593,10 @@
         "sample_factor": 1.0,
         "configured_weight": 1.0,
         "effective_weight": 1.0,
-        "pool_share": 0.16666666666666666,
-        "overall_per_point": 0.041666666666666664,
+        "pool_share": 0.166667,
+        "overall_per_point": 0.041667,
         "overall_contribution": 3.9875,
-        "overall_drag": 0.17916666666666653
+        "overall_drag": 0.179167
       },
       {
         "name": "Security",
@@ -606,10 +606,10 @@
         "sample_factor": 1.0,
         "configured_weight": 1.0,
         "effective_weight": 1.0,
-        "pool_share": 0.16666666666666666,
-        "overall_per_point": 0.041666666666666664,
+        "pool_share": 0.166667,
+        "overall_per_point": 0.041667,
         "overall_contribution": 4.125,
-        "overall_drag": 0.041666666666666664
+        "overall_drag": 0.041667
       },
       {
         "name": "File health",
@@ -619,10 +619,10 @@
         "sample_factor": 1.0,
         "configured_weight": 2.0,
         "effective_weight": 2.0,
-        "pool_share": 0.3333333333333333,
-        "overall_per_point": 0.08333333333333333,
+        "pool_share": 0.333333,
+        "overall_per_point": 0.083333,
         "overall_contribution": 7.575,
-        "overall_drag": 0.7583333333333329
+        "overall_drag": 0.758333
       },
       {
         "name": "Test health",
@@ -632,10 +632,10 @@
         "sample_factor": 1.0,
         "configured_weight": 1.0,
         "effective_weight": 1.0,
-        "pool_share": 0.16666666666666666,
-        "overall_per_point": 0.041666666666666664,
+        "pool_share": 0.166667,
+        "overall_per_point": 0.041667,
         "overall_contribution": 3.9375,
-        "overall_drag": 0.22916666666666666
+        "overall_drag": 0.229167
       },
       {
         "name": "Duplication",
@@ -645,10 +645,10 @@
         "sample_factor": 1.0,
         "configured_weight": 1.0,
         "effective_weight": 1.0,
-        "pool_share": 0.16666666666666666,
-        "overall_per_point": 0.041666666666666664,
-        "overall_contribution": 3.9624999999999995,
-        "overall_drag": 0.20416666666666689
+        "pool_share": 0.166667,
+        "overall_per_point": 0.041667,
+        "overall_contribution": 3.9625,
+        "overall_drag": 0.204167
       },
       {
         "name": "Abstraction fit",
@@ -658,10 +658,10 @@
         "sample_factor": 1.0,
         "configured_weight": 8.0,
         "effective_weight": 8.0,
-        "pool_share": 0.06504065040650407,
-        "overall_per_point": 0.04878048780487805,
+        "pool_share": 0.065041,
+        "overall_per_point": 0.04878,
         "overall_contribution": 0.0,
-        "overall_drag": 4.878048780487805
+        "overall_drag": 4.878049
       },
       {
         "name": "AI generated debt",
@@ -671,10 +671,10 @@
         "sample_factor": 1.0,
         "configured_weight": 1.0,
         "effective_weight": 1.0,
-        "pool_share": 0.008130081300813009,
-        "overall_per_point": 0.006097560975609756,
+        "pool_share": 0.00813,
+        "overall_per_point": 0.006098,
         "overall_contribution": 0.0,
-        "overall_drag": 0.6097560975609756
+        "overall_drag": 0.609756
       },
       {
         "name": "API coherence",
@@ -684,10 +684,10 @@
         "sample_factor": 1.0,
         "configured_weight": 1.0,
         "effective_weight": 1.0,
-        "pool_share": 0.008130081300813009,
-        "overall_per_point": 0.006097560975609756,
+        "pool_share": 0.00813,
+        "overall_per_point": 0.006098,
         "overall_contribution": 0.0,
-        "overall_drag": 0.6097560975609756
+        "overall_drag": 0.609756
       },
       {
         "name": "Auth consistency",
@@ -697,10 +697,10 @@
         "sample_factor": 1.0,
         "configured_weight": 1.0,
         "effective_weight": 1.0,
-        "pool_share": 0.008130081300813009,
-        "overall_per_point": 0.006097560975609756,
+        "pool_share": 0.00813,
+        "overall_per_point": 0.006098,
         "overall_contribution": 0.0,
-        "overall_drag": 0.6097560975609756
+        "overall_drag": 0.609756
       },
       {
         "name": "Contracts",
@@ -710,10 +710,10 @@
         "sample_factor": 1.0,
         "configured_weight": 12.0,
         "effective_weight": 12.0,
-        "pool_share": 0.0975609756097561,
-        "overall_per_point": 0.07317073170731708,
+        "pool_share": 0.097561,
+        "overall_per_point": 0.073171,
         "overall_contribution": 0.0,
-        "overall_drag": 7.3170731707317085
+        "overall_drag": 7.317073
       },
       {
         "name": "Convention drift",
@@ -723,10 +723,10 @@
         "sample_factor": 1.0,
         "configured_weight": 1.0,
         "effective_weight": 1.0,
-        "pool_share": 0.008130081300813009,
-        "overall_per_point": 0.006097560975609756,
+        "pool_share": 0.00813,
+        "overall_per_point": 0.006098,
         "overall_contribution": 0.0,
-        "overall_drag": 0.6097560975609756
+        "overall_drag": 0.609756
       },
       {
         "name": "Cross-module arch",
@@ -736,10 +736,10 @@
         "sample_factor": 1.0,
         "configured_weight": 1.0,
         "effective_weight": 1.0,
-        "pool_share": 0.008130081300813009,
-        "overall_per_point": 0.006097560975609756,
+        "pool_share": 0.00813,
+        "overall_per_point": 0.006098,
         "overall_contribution": 0.0,
-        "overall_drag": 0.6097560975609756
+        "overall_drag": 0.609756
       },
       {
         "name": "Dep health",
@@ -749,10 +749,10 @@
         "sample_factor": 1.0,
         "configured_weight": 1.0,
         "effective_weight": 1.0,
-        "pool_share": 0.008130081300813009,
-        "overall_per_point": 0.006097560975609756,
+        "pool_share": 0.00813,
+        "overall_per_point": 0.006098,
         "overall_contribution": 0.0,
-        "overall_drag": 0.6097560975609756
+        "overall_drag": 0.609756
       },
       {
         "name": "Design coherence",
@@ -762,10 +762,10 @@
         "sample_factor": 1.0,
         "configured_weight": 10.0,
         "effective_weight": 10.0,
-        "pool_share": 0.08130081300813008,
-        "overall_per_point": 0.06097560975609756,
+        "pool_share": 0.081301,
+        "overall_per_point": 0.060976,
         "overall_contribution": 0.0,
-        "overall_drag": 6.097560975609756
+        "overall_drag": 6.097561
       },
       {
         "name": "Error consistency",
@@ -775,10 +775,10 @@
         "sample_factor": 1.0,
         "configured_weight": 3.0,
         "effective_weight": 3.0,
-        "pool_share": 0.024390243902439025,
-        "overall_per_point": 0.01829268292682927,
+        "pool_share": 0.02439,
+        "overall_per_point": 0.018293,
         "overall_contribution": 0.0,
-        "overall_drag": 1.8292682926829271
+        "overall_drag": 1.829268
       },
       {
         "name": "High elegance",
@@ -788,10 +788,10 @@
         "sample_factor": 1.0,
         "configured_weight": 22.0,
         "effective_weight": 22.0,
-        "pool_share": 0.17886178861788618,
-        "overall_per_point": 0.13414634146341464,
+        "pool_share": 0.178862,
+        "overall_per_point": 0.134146,
         "overall_contribution": 0.0,
-        "overall_drag": 13.414634146341465
+        "overall_drag": 13.414634
       },
       {
         "name": "Stale migration",
@@ -801,10 +801,10 @@
         "sample_factor": 1.0,
         "configured_weight": 1.0,
         "effective_weight": 1.0,
-        "pool_share": 0.008130081300813009,
-        "overall_per_point": 0.006097560975609756,
+        "pool_share": 0.00813,
+        "overall_per_point": 0.006098,
         "overall_contribution": 0.0,
-        "overall_drag": 0.6097560975609756
+        "overall_drag": 0.609756
       },
       {
         "name": "Init coupling",
@@ -814,10 +814,10 @@
         "sample_factor": 1.0,
         "configured_weight": 1.0,
         "effective_weight": 1.0,
-        "pool_share": 0.008130081300813009,
-        "overall_per_point": 0.006097560975609756,
+        "pool_share": 0.00813,
+        "overall_per_point": 0.006098,
         "overall_contribution": 0.0,
-        "overall_drag": 0.6097560975609756
+        "overall_drag": 0.609756
       },
       {
         "name": "Logic clarity",
@@ -827,10 +827,10 @@
         "sample_factor": 1.0,
         "configured_weight": 6.0,
         "effective_weight": 6.0,
-        "pool_share": 0.04878048780487805,
-        "overall_per_point": 0.03658536585365854,
+        "pool_share": 0.04878,
+        "overall_per_point": 0.036585,
         "overall_contribution": 0.0,
-        "overall_drag": 3.6585365853658542
+        "overall_drag": 3.658537
       },
       {
         "name": "Low elegance",
@@ -840,10 +840,10 @@
         "sample_factor": 1.0,
         "configured_weight": 12.0,
         "effective_weight": 12.0,
-        "pool_share": 0.0975609756097561,
-        "overall_per_point": 0.07317073170731708,
+        "pool_share": 0.097561,
+        "overall_per_point": 0.073171,
         "overall_contribution": 0.0,
-        "overall_drag": 7.3170731707317085
+        "overall_drag": 7.317073
       },
       {
         "name": "Mid elegance",
@@ -853,10 +853,10 @@
         "sample_factor": 1.0,
         "configured_weight": 22.0,
         "effective_weight": 22.0,
-        "pool_share": 0.17886178861788618,
-        "overall_per_point": 0.13414634146341464,
+        "pool_share": 0.178862,
+        "overall_per_point": 0.134146,
         "overall_contribution": 0.0,
-        "overall_drag": 13.414634146341465
+        "overall_drag": 13.414634
       },
       {
         "name": "Naming quality",
@@ -866,10 +866,10 @@
         "sample_factor": 1.0,
         "configured_weight": 2.0,
         "effective_weight": 2.0,
-        "pool_share": 0.016260162601626018,
-        "overall_per_point": 0.012195121951219513,
+        "pool_share": 0.01626,
+        "overall_per_point": 0.012195,
         "overall_contribution": 0.0,
-        "overall_drag": 1.2195121951219512
+        "overall_drag": 1.219512
       },
       {
         "name": "Structure nav",
@@ -879,10 +879,10 @@
         "sample_factor": 1.0,
         "configured_weight": 5.0,
         "effective_weight": 5.0,
-        "pool_share": 0.04065040650406504,
-        "overall_per_point": 0.03048780487804878,
+        "pool_share": 0.04065,
+        "overall_per_point": 0.030488,
         "overall_contribution": 0.0,
-        "overall_drag": 3.048780487804878
+        "overall_drag": 3.04878
       },
       {
         "name": "Test strategy",
@@ -892,10 +892,10 @@
         "sample_factor": 1.0,
         "configured_weight": 1.0,
         "effective_weight": 1.0,
-        "pool_share": 0.008130081300813009,
-        "overall_per_point": 0.006097560975609756,
+        "pool_share": 0.00813,
+        "overall_per_point": 0.006098,
         "overall_contribution": 0.0,
-        "overall_drag": 0.6097560975609756
+        "overall_drag": 0.609756
       },
       {
         "name": "Type safety",
@@ -905,10 +905,10 @@
         "sample_factor": 1.0,
         "configured_weight": 12.0,
         "effective_weight": 12.0,
-        "pool_share": 0.0975609756097561,
-        "overall_per_point": 0.07317073170731708,
+        "pool_share": 0.097561,
+        "overall_per_point": 0.073171,
         "overall_contribution": 0.0,
-        "overall_drag": 7.3170731707317085
+        "overall_drag": 7.317073
       }
     ]
   },
