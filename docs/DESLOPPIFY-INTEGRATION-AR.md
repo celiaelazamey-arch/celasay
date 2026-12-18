@@ -67,10 +67,12 @@
 
 **أهم النتائج الأولية (أوامر `desloppify show …`):**
 
-- **7 نتائج أمان** — `innerHTML` في `src/lib/templates/analyticsDashboard.ts` (سط 52، 60)
-  و`cloudOrganizer.ts`؛ `JSON.parse` بلا حماية في `src/lib/llmTransport.ts:157`؛
-  «secret ثابت» في `src/lib/piiGuard.ts:157` (high — تُراجَع أولًا، قد يكون إيجابًا كاذبًا)؛
-  تسجيل حساس في `src/lib/requireAuth.ts:187`.
+- **7 نتائج أمان — فُرِزت السبع في 2026-12-18** (السجل الكامل بدليل الشيفرة:
+  [`evidence/desloppify-security-triage-2026-12-18.md`](evidence/desloppify-security-triage-2026-12-18.md)):
+  إيجاب كاذب واحد (`piiGuard.ts:157` — رمز إخفاء لا سر)، و5 `wontfix` مبرَّر
+  (4 `innerHTML` ببيانات ثابتة داخل معاينة معزولة مغطّاة بـ`previewTemplateXss.test.ts`،
+  وتسجيل `requireAuth.ts:187` لرسالة خطأ بلا رمز وصول)، و1 **حقيقي مفتوح**
+  (`llmTransport.ts:159` — تغليف `JSON.parse`، محتضَن حاليًا بـtry/catch المُتصلين).
 - **دوال وحشية (>150 LOC)** في `src/app/api/supabase/route.ts` (253 سطرًا) و`src/app/manus-tour/page.tsx`
   و`src/app/api/agent/route.ts` ومسارات أخرى.
 - **ثقل هيكلي:** `src/lib` = 88 بندًا · `src/app` = 61 · `src/components` = 28.
