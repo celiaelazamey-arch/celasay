@@ -554,19 +554,19 @@ export async function POST(req: NextRequest) {
         preferAlternativeProvider,
         priorDecisions,
       });
-      if (session.liveSeats === 0) {
+      if (session.simulatedSeats > 0) {
         const configured = Boolean(apiSettings.apiKey.trim()) || routing.some((seat) => seat.routed);
         return withCookies(
           capabilityErrorResponse({
             status: configured ? 'unavailable' : 'not_configured',
             capability: 'live-council',
-            reason: configured ? 'no-live-provider-response' : 'no-live-provider-configured',
+            reason: configured ? 'incomplete-live-council' : 'no-live-provider-configured',
             message: lang === 'ar'
               ? configured
-                ? 'تعذّر الحصول على آراء حيّة من المزوّد؛ لم تُستبدل بآراء قالبية.'
+                ? 'تعذّر إكمال جميع مقاعد المجلس من مزوّد حي؛ لم تُعرض آراء قالبية بديلة.'
                 : 'المجلس غير مهيأ: لا يوجد مزوّد حي مضبوط. لم تُنشأ آراء قالبية.'
               : configured
-                ? 'No live provider returned an opinion; no template opinions were substituted.'
+                ? 'Not every Council seat returned a live opinion; no template opinions were exposed.'
                 : 'Council is not configured: no live provider is set up. No template opinions were generated.',
           })
         );

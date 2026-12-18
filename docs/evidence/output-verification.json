@@ -8,7 +8,7 @@
   "testsSha256": {
     "tests/agentGuardrails.test.ts": "aa77cab62a793930c1f65b82da18b4ff9505c7e09f77bb81a678d2a928e059c7",
     "tests/council.test.ts": "588de2443a615ff749d7c491b3e2e4f77e673d80120ed1ebb9f451da77dfbcce",
-    "tests/councilRoute.test.ts": "340960e0a0d1df759547ac64aadac05ddff206eed9603dff31eb8c71735405a9"
+    "tests/councilRoute.test.ts": "38523b96225c721b318e1c92bf4186dadb1672aecfc754862c911260f1ef353a"
   },
   "command": "npx vitest run tests/agentGuardrails.test.ts tests/council.test.ts tests/councilRoute.test.ts",
   "passed": 68,

@@ -144,9 +144,12 @@ describe('/api/agent — مجلس مختلط (مزوّد حقيقي)', () => {
     vi.stubEnv('OPENAI_API_KEY', 'test-openai-key');
   });
 
-  it('المقعد الحي يُوسم بنموذجه والقرار يُحسب من وسومه', async () => {
-    stubFetchWithAuth(() =>
-      Promise.resolve(
+  it('does not expose template opinions when any live Council seat fails', async () => {
+    let providerCalls = 0;
+    stubFetchWithAuth(() => {
+      providerCalls += 1;
+      if (providerCalls === 1) return new Response('upstream unavailable', { status: 502 });
+      return Promise.resolve(
         new Response(
           JSON.stringify({
             choices: [
@@ -161,15 +164,19 @@ describe('/api/agent — مجلس مختلط (مزوّد حقيقي)', () => {
           }),
           { status: 200, headers: { 'Content-Type': 'application/json' } }
         )
-      )
-    );
+      );
+    });
     const res = await agentPost(councilRequest());
+    expect(res.status).toBe(503);
     const data = await res.json();
-    // كل المقاعد تعود من نفس المزوّد المهيّأ: أي أن المسار الحي يعمل، والوسم
-    // `[blocking]` يُجمّد القرار كما في المسار القالبي بالضبط.
-    expect(data.council.liveSeats).toBeGreaterThan(0);
-    expect(data.council.decision).toBe('blocked');
-    expect(data.simulated).toBe(false);
+    expect(data).toMatchObject({
+      status: 'unavailable',
+      error: 'capability-unavailable',
+      capability: 'live-council',
+      reason: 'incomplete-live-council',
+    });
+    expect(data.council).toBeUndefined();
+    expect(data.content).toBeUndefined();
   });
 
   it('اختيار المستخدم الصريح يصل إلى الطلب الفعلي لكل مقعد', async () => {
