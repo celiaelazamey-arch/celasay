@@ -29,6 +29,7 @@ export default function LeaderboardView({
   const [query, setQuery] = useState('');
   const [payload, setPayload] = useState<LeaderboardPayload | null>(null);
   const [loading, setLoading] = useState(true);
+  const [chartMetric, setChartMetric] = useState<'elo' | 'votes' | 'wins'>('elo');
 
   const load = async () => {
     setLoading(true);
@@ -120,6 +121,72 @@ export default function LeaderboardView({
           </div>
         </div>
 
+        {payload?.ok !== false && entries.length > 0 && (
+          <section
+            aria-labelledby="leaderboard-chart-title"
+            className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#12151e] p-4 md:p-5"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+              <div>
+                <h2 id="leaderboard-chart-title" className="font-bold text-sm">
+                  {ar ? 'مقارنة تفاعلية للنماذج' : 'Interactive model comparison'}
+                </h2>
+                <p className="text-[11px] text-zinc-500 mt-1">
+                  {ar ? 'مبنية فقط على أصوات Battle الحية المحفوظة.' : 'Based only on persisted live Battle votes.'}
+                </p>
+              </div>
+              <div role="group" aria-label={ar ? 'مقياس الرسم البياني' : 'Chart metric'} className="flex gap-1 rounded-xl bg-zinc-100 dark:bg-zinc-900 p-1">
+                {(['elo', 'votes', 'wins'] as const).map((metric) => {
+                  const label = metric === 'elo'
+                    ? 'Elo'
+                    : metric === 'votes'
+                      ? (ar ? 'الأصوات' : 'Votes')
+                      : (ar ? 'الفوز' : 'Wins');
+                  return (
+                    <button
+                      key={metric}
+                      type="button"
+                      aria-pressed={chartMetric === metric}
+                      onClick={() => setChartMetric(metric)}
+                      className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${chartMetric === metric ? 'bg-white dark:bg-zinc-800 text-brand-red-500 shadow-sm' : 'text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100'}`}
+                    >
+                      {label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+            <div className="overflow-x-auto">
+              <svg
+                role="img"
+                aria-label={ar ? `رسم ${chartMetric === 'elo' ? 'Elo' : chartMetric === 'votes' ? 'الأصوات' : 'الفوز'} للنماذج الحية` : `Live model ${chartMetric} chart`}
+                viewBox={`0 0 760 ${entries.slice(0, 8).length * 48 + 12}`}
+                className="w-full min-w-[520px] text-zinc-500"
+              >
+                {(() => {
+                  const chartEntries = entries.slice(0, 8);
+                  const metricValue = (entry: LiveLeaderboardEntry) => entry[chartMetric];
+                  const maxValue = Math.max(1, ...chartEntries.map(metricValue));
+                  return chartEntries.map((entry, index) => {
+                    const value = metricValue(entry);
+                    const y = index * 48 + 22;
+                    const barWidth = Math.max(3, (value / maxValue) * 430);
+                    return (
+                      <g key={entry.modelId} tabIndex={0} className="outline-none focus-visible:opacity-75">
+                        <title>{`${entry.name}: ${value} ${chartMetric}`}</title>
+                        <text x="0" y={y + 4} fontSize="12" fill="currentColor">{entry.name.slice(0, 24)}</text>
+                        <rect x="250" y={y - 12} width="430" height="18" rx="9" fill="currentColor" opacity="0.08" />
+                        <rect x="250" y={y - 12} width={barWidth} height="18" rx="9" fill="#e44b5f" />
+                        <text x="700" y={y + 3} fontSize="12" fontWeight="700" fill="currentColor">{value}</text>
+                      </g>
+                    );
+                  });
+                })()}
+              </svg>
+            </div>
+          </section>
+        )}
+
         {payload?.ok === false ? (
           <div role="alert" className="rounded-2xl border border-red-500/35 bg-red-500/10 p-5 text-sm text-red-400">
             {ar ? 'تعذّر تحميل لوحة الصدارة الحية: ' : 'Could not load live leaderboard: '}
@@ -132,8 +199,16 @@ export default function LeaderboardView({
         ) : entries.length === 0 ? (
           <div className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#12151e] p-8 text-center">
             <Trophy className="mx-auto h-8 w-8 text-zinc-500" />
-            <div className="mt-3 text-sm font-bold">{ar ? 'لا توجد أصوات Battle حية بعد' : 'No live Battle votes yet'}</div>
-            <p className="mt-1 text-xs text-zinc-500">{ar ? 'شغّل مواجهة حية بين مزوّدين مختلفين وصوّت؛ سيُحفظ التصويت ويظهر هنا.' : 'Run a live battle between two providers and vote; the persisted ballot will appear here.'}</p>
+            <div className="mt-3 text-sm font-bold">
+              {rows.length > 0
+                ? (ar ? 'لا توجد نماذج تطابق البحث' : 'No models match this filter')
+                : (ar ? 'لا توجد أصوات Battle حية بعد' : 'No live Battle votes yet')}
+            </div>
+            <p className="mt-1 text-xs text-zinc-500">
+              {rows.length > 0
+                ? (ar ? 'جرّب عبارة بحث أخرى.' : 'Try a different search term.')
+                : (ar ? 'شغّل مواجهة حية بين مزوّدين مختلفين وصوّت؛ سيُحفظ التصويت ويظهر هنا.' : 'Run a live battle between two providers and vote; the persisted ballot will appear here.')}
+            </p>
           </div>
         ) : (
           <div className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#12151e] overflow-hidden">
