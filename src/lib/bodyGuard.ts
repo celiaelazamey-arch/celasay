@@ -12,6 +12,55 @@ export interface BodySizeCheckResult {
   response?: NextResponse;
 }
 
+export type BoundedBodyResult =
+  | { ok: true; text: string; receivedBytes: number }
+  | { ok: false; response: NextResponse };
+
+function tooLargeResponse(maxBytes: number, receivedBytes: number): NextResponse {
+  return NextResponse.json(
+    { error: 'payload-too-large', maxBytes, receivedBytes },
+    { status: 413, headers: { 'Retry-After': '5' } }
+  );
+}
+
+/** Reads a request stream with a hard byte ceiling, including chunked bodies. */
+export async function readRequestBodyWithLimit(
+  req: Request,
+  maxBytes: number = DEFAULT_MAX_BODY_BYTES
+): Promise<BoundedBodyResult> {
+  const declared = Number(req.headers.get('content-length'));
+  if (Number.isFinite(declared) && declared > maxBytes) {
+    return { ok: false, response: tooLargeResponse(maxBytes, declared) };
+  }
+  if (!req.body) return { ok: true, text: '', receivedBytes: 0 };
+
+  const reader = req.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let receivedBytes = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      receivedBytes += value.byteLength;
+      if (receivedBytes > maxBytes) {
+        await reader.cancel().catch(() => undefined);
+        return { ok: false, response: tooLargeResponse(maxBytes, receivedBytes) };
+      }
+      chunks.push(value);
+    }
+  } catch {
+    await reader.cancel().catch(() => undefined);
+    throw new Error('request-body-read-failed');
+  }
+  const bytes = new Uint8Array(receivedBytes);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return { ok: true, text: new TextDecoder().decode(bytes), receivedBytes };
+}
+
 /**
  * Validates declared and actual incoming request body size against a byte ceiling.
  * Fails fast before JSON parsing or in-memory buffering to protect edge resources.

@@ -157,7 +157,7 @@ describe('التعطيل — صفر أثر على المسار', () => {
     expect(random).toHaveBeenCalledTimes(0);
   });
 
-  it('even with the flag on, a non-cache-eligible request (PII) records nothing', async () => {
+  it('reports the unavailable provider for a non-cache-eligible PII request and records nothing', async () => {
     vi.stubEnv('ENABLE_SEMANTIC_PROBE', '1');
     fixRandom(0);
     const calls = stubFetch({
@@ -166,7 +166,8 @@ describe('التعطيل — صفر أثر على المسار', () => {
     // طلب فيه بريد ⇒ isCacheEligible=false ⇒ لا كاش ولا قياس.
     const res = await agentPost(request('راسلني على probe.user@example.com بخصوص الفاتورة'));
     await drainProbeTasks();
-    expect(res.status).toBe(200);
+    expect(res.status).toBe(503);
+    expect(await res.json()).toMatchObject({ error: 'capability-unavailable', capability: 'live-agent' });
     expect(calls.some((c) => c.url.includes('semantic_probe_rows_today'))).toBe(false);
     expect(probeInserts(calls)).toHaveLength(0);
   });

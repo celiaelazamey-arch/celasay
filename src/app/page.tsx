@@ -867,8 +867,10 @@ function AccountWorkspace({ status, applyAuthUser }: {
 
       if (!res.ok) {
         const errData = await res.json().catch(() => null);
-        if (errData?.error === 'charter-review' || errData?.error === 'charter-block') {
-          throw new Error(errData.message);
+        if (errData?.error === 'charter-review' || errData?.error === 'charter-block' || errData?.error === 'capability-unavailable') {
+          throw new Error(typeof errData.message === 'string'
+            ? errData.message
+            : lang === 'ar' ? 'هذه القدرة غير متاحة حالياً.' : 'This capability is currently unavailable.');
         }
         if (errData?.error === 'agent-allowance-exhausted') {
           throw new Error(lang === 'ar' ? 'انتهت حصة الاستخدام لهذه الفترة.' : 'Usage limit reached for this period.');

@@ -242,9 +242,10 @@ describe('Celasay Workspace UI (Manus-grade Dark Mode + RTL First)', () => {
       const copyBtn = screen.getByText('نسخ كـ Markdown');
       expect(copyBtn).toBeDefined();
 
-      const saveBtn = screen.getByText('حفظ في المكتبة');
-      fireEvent.click(saveBtn);
-      expect(onSaveArtifactToLibrary).toHaveBeenCalled();
+      const saveBtn = screen.getByText('حفظ في المكتبة').closest('button');
+      expect(saveBtn?.hasAttribute('disabled')).toBe(true);
+      fireEvent.click(saveBtn!);
+      expect(onSaveArtifactToLibrary).not.toHaveBeenCalled();
     });
   });
 });

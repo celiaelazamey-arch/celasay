@@ -136,7 +136,7 @@ describe('mandatory sign-in on API routes', () => {
     }
   });
 
-  it('lets a verified user through to the route', async () => {
+  it('lets a verified user reach the route, which then truthfully reports missing provider setup', async () => {
     stubSupabaseAuth('valid');
     vi.stubEnv('OPENAI_API_KEY', '');
     vi.stubEnv('OPENROUTER_API_KEY', '');
@@ -146,7 +146,8 @@ describe('mandatory sign-in on API routes', () => {
         body: { prompt: 'Build a landing page', modelId: 'arena-builtin' },
       })
     );
-    expect(res.status).toBe(200);
+    expect(res.status).toBe(503);
+    expect(await res.json()).toMatchObject({ error: 'capability-unavailable', capability: 'live-agent' });
   });
 
   describe('requireUser', () => {

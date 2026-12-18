@@ -564,10 +564,10 @@ describe('/api/agent real Battle & rate-limit ordering', () => {
       body: JSON.stringify({ prompt: 'hello', mode: 'battle', lang: 'en' }),
     });
     const res = await agentPost(req);
-    expect(res.status).toBe(200);
+    expect(res.status).toBe(503);
     const data = await res.json();
-    expect(data.simulated).toBe(true);
-    expect(data.fallbackReason).toContain('two distinct configured model providers');
+    expect(data).toMatchObject({ error: 'capability-unavailable', capability: 'live-battle' });
+    expect(data.simulated).toBeUndefined();
   });
 
   it('runs two DIFFERENT models in live Battle and returns typed A/B candidates', async () => {
@@ -665,10 +665,10 @@ describe('/api/agent real Battle & rate-limit ordering', () => {
       }),
     });
     const res = await agentPost(req);
-    expect(res.status).toBe(200);
+    expect(res.status).toBe(503);
     const data = await res.json();
-    expect(data.simulated).toBe(true);
-    expect(data.fallbackReason).toContain('two distinct configured model providers');
+    expect(data).toMatchObject({ error: 'capability-unavailable', capability: 'live-battle' });
+    expect(data.simulated).toBeUndefined();
   });
 });
 

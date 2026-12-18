@@ -7,7 +7,6 @@ import {
   Copy,
   FolderPlus,
   Layers,
-  Loader2,
   Play,
   Sparkles,
   Table,
@@ -78,55 +77,8 @@ export default function WideResearchView({
   const [rawItems, setRawItems] = useState(
     'Celasay AI\nManus 2027\nClaude Engineer\nCursor Pro\nDevin AI'
   );
-  const [isSearching, setIsSearching] = useState(false);
-  const [progress, setProgress] = useState(0);
-  const [results, setResults] = useState<ResearchItem[]>([
-    {
-      name: 'Celasay AI',
-      category: lang === 'ar' ? 'وكيل ذاتي متكامل' : 'Autonomous Agent',
-      score: 9.8,
-      speed: 'Adaptive 3-Tier',
-      pricing: lang === 'ar' ? 'توجيه مقيس بـ micro-USD' : 'Metered micro-USD Routing',
-      strengths: lang === 'ar' ? 'حسم الغموض، عزل أمني، تعافي ذاتي، ذاكرة نشطة 100%' : 'Ambiguity Guard, Sandboxed, Self-healing, 100% Recall',
-      status: 'completed',
-    },
-    {
-      name: 'Manus 2027',
-      category: lang === 'ar' ? 'مشغّل متصفح وحاسوب' : 'Computer & Browser Operator',
-      score: 9.1,
-      speed: 'Moderate',
-      pricing: lang === 'ar' ? 'استهلاك مرتفع' : 'Higher Token Usage',
-      strengths: lang === 'ar' ? 'تصفح سحابي حي، تطبيقات محلية' : 'Cloud Browser, Local Studio Apps',
-      status: 'completed',
-    },
-    {
-      name: 'Claude Engineer',
-      category: lang === 'ar' ? 'مساعد تطوير استدلالي' : 'Reasoning Assistant',
-      score: 8.9,
-      speed: 'Balanced',
-      pricing: lang === 'ar' ? 'تكلفة اعتيادية' : 'Standard Pricing',
-      strengths: lang === 'ar' ? 'استدلال عميق متعدد الملفات' : 'Deep Reasoning, Multi-file edits',
-      status: 'completed',
-    },
-    {
-      name: 'Cursor Pro',
-      category: lang === 'ar' ? 'محرر برمجي مدعوم بالذكاء' : 'AI-augmented IDE',
-      score: 8.7,
-      speed: 'Fast',
-      pricing: lang === 'ar' ? 'اشتراك شهري' : 'Monthly Subscription',
-      strengths: lang === 'ar' ? 'إكمال تلقائي فوري وسياق محلي' : 'Inline autocomplete, local context',
-      status: 'completed',
-    },
-    {
-      name: 'Devin AI',
-      category: lang === 'ar' ? 'مهندس برمجيات مستقل' : 'Autonomous Software Engineer',
-      score: 8.5,
-      speed: 'Slow',
-      pricing: lang === 'ar' ? 'مرتفع جداً بالدقيقة' : 'High Per-minute Cost',
-      strengths: lang === 'ar' ? 'حل تذاكر المشاكل المفتوحة' : 'Resolving GitHub issues end-to-end',
-      status: 'completed',
-    },
-  ]);
+  const [results] = useState<ResearchItem[]>([]);
+  const [researchUnavailable, setResearchUnavailable] = useState(false);
   const [copied, setCopied] = useState(false);
   const [saved, setSaved] = useState(false);
 
@@ -138,44 +90,11 @@ export default function WideResearchView({
   }, [rawItems]);
 
   const handleStartResearch = () => {
-    if (parsedItems.length === 0 || isSearching) return;
-    setIsSearching(true);
-    setProgress(15);
+    if (parsedItems.length === 0) return;
+    // Honest capability boundary: no live research provider/worker exists yet.
+    // Never synthesize scores or present a timer as completed research.
+    setResearchUnavailable(true);
     setSaved(false);
-
-    // Initial state: queueing items
-    const initialList: ResearchItem[] = parsedItems.map((name) => ({
-      name,
-      category: lang === 'ar' ? 'جاري التحليل المتوازي...' : 'Analyzing in parallel...',
-      score: 8.5,
-      speed: 'Fast',
-      pricing: 'Optimized',
-      strengths: lang === 'ar' ? 'جاري فحص المعايير والمقارنة الحتمية...' : 'Evaluating criteria...',
-      status: 'analyzing',
-    }));
-    setResults(initialList);
-
-    // Simulated parallel batch execution
-    setTimeout(() => setProgress(50), 300);
-    setTimeout(() => setProgress(85), 600);
-    setTimeout(() => {
-      setProgress(100);
-      setIsSearching(false);
-      setResults(
-        parsedItems.map((name, idx) => ({
-          name,
-          category: idx === 0 ? (lang === 'ar' ? 'الخيار الأفضل (Leader)' : 'Top Choice') : (lang === 'ar' ? 'حل منافس' : 'Competitor'),
-          score: Math.max(7.5, Number((9.8 - idx * 0.3).toFixed(1))),
-          speed: idx === 0 ? 'Adaptive 3-Tier' : 'Standard',
-          pricing: idx === 0 ? (lang === 'ar' ? 'توجيه مقيس' : 'Metered Tiering') : (lang === 'ar' ? 'اعتيادي' : 'Standard'),
-          strengths:
-            idx === 0
-              ? lang === 'ar' ? 'حسم الغموض، عزل أمني، تعافي ذاتي، ذاكرة نشطة 100%' : 'Ambiguity Guard, Sandboxed, Self-healing, 100% Recall'
-              : lang === 'ar' ? 'تنفيذ متوازي للمهام القياسية' : 'Parallel benchmark verified',
-          status: 'completed',
-        }))
-      );
-    }, 900);
   };
 
   const handleApplyTemplate = (tmpl: (typeof TEMPLATES)['ar'][0]) => {
@@ -195,12 +114,14 @@ export default function WideResearchView({
   };
 
   const handleCopyMarkdown = () => {
+    if (results.length === 0) return;
     navigator.clipboard?.writeText(generateMarkdownTable());
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
 
   const handleSaveToLibrary = () => {
+    if (results.length === 0) return;
     const md = generateMarkdownTable();
     const slug = topic.toLowerCase().replace(/[^a-z0-9\u0621-\u064A]+/g, '-').slice(0, 40);
     const newFile: WorkspaceFile = {
@@ -208,7 +129,7 @@ export default function WideResearchView({
       content: md,
       originalContent: '',
       language: 'markdown',
-      updatedAt: '2026-12-10T12:00:00.000Z',
+      updatedAt: new Date().toISOString(),
     };
     onSaveArtifactToLibrary?.(newFile);
     setSaved(true);
@@ -240,7 +161,7 @@ export default function WideResearchView({
                 {lang === 'ar' ? 'البحث الواسع المتوازي (Wide Research)' : 'Wide Research Engine'}
               </h1>
               <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/10 text-amber-400 border border-amber-500/20">
-                Manus-Grade
+                {lang === 'ar' ? 'غير موصول' : 'Not connected'}
               </span>
             </div>
             <p className="text-xs text-zinc-400 mt-0.5">
@@ -255,6 +176,7 @@ export default function WideResearchView({
           <button
             type="button"
             onClick={handleCopyMarkdown}
+            disabled={results.length === 0}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-medium transition"
           >
             <Copy className="w-3.5 h-3.5" />
@@ -264,6 +186,7 @@ export default function WideResearchView({
           <button
             type="button"
             onClick={handleSaveToLibrary}
+            disabled={results.length === 0}
             className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold shadow-lg shadow-emerald-600/20 transition"
           >
             <FolderPlus className="w-3.5 h-3.5" />
@@ -323,12 +246,12 @@ export default function WideResearchView({
 
               <button
                 type="button"
-                disabled={isSearching || parsedItems.length === 0}
+                disabled={parsedItems.length === 0}
                 onClick={handleStartResearch}
                 className="w-full mt-2 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 disabled:opacity-50 text-white text-xs font-semibold shadow-lg shadow-amber-600/20 transition"
               >
-                {isSearching ? <Loader2 className="w-4 h-4 animate-spin" /> : <Play className="w-4 h-4 fill-white" />}
-                <span>{isSearching ? (lang === 'ar' ? 'جاري التحليل المتوازي...' : 'Analyzing in parallel...') : (lang === 'ar' ? 'بدء البحث المتوازي' : 'Execute Wide Research')}</span>
+                <Play className="w-4 h-4 fill-white" />
+                <span>{lang === 'ar' ? 'تحقق من توفر البحث الحي' : 'Check live research availability'}</span>
               </button>
             </div>
 
@@ -346,21 +269,14 @@ export default function WideResearchView({
             </div>
           </div>
 
-          {/* Progress Bar */}
-          {isSearching && (
-            <div className="space-y-1.5 pt-2">
-              <div className="flex justify-between text-[11px] text-zinc-400">
-                <span>{lang === 'ar' ? 'تقدم المعالجة المتوازية عبر الطابور المحلي' : 'Processing parallel batch via local queue'}</span>
-                <span>{progress}%</span>
-              </div>
-              <div className="w-full h-1.5 rounded-full bg-zinc-800 overflow-hidden">
-                <div
-                  className="h-full bg-amber-500 transition-all duration-300"
-                  style={{ width: `${progress}%` }}
-                />
-              </div>
-            </div>
+          {researchUnavailable && (
+            <p role="status" className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs leading-6 text-amber-200">
+              {lang === 'ar'
+                ? 'غير متاح حالياً: لا توجد خدمة بحث حي أو عامل تنفيذ موصول. لم تُنشأ نتائج أو تقييمات.'
+                : 'Unavailable: no live research service or worker is connected. No results or scores were generated.'}
+            </p>
           )}
+
         </div>
 
         {/* Results Matrix Table */}
@@ -375,6 +291,11 @@ export default function WideResearchView({
             </span>
           </div>
 
+          {results.length === 0 ? (
+            <div className="rounded-2xl border border-[#1E232F] bg-[#12151C] p-6 text-center text-sm text-zinc-500">
+              {lang === 'ar' ? 'لا توجد نتائج حقيقية بعد.' : 'No real results yet.'}
+            </div>
+          ) : (
           <div className="overflow-x-auto rounded-2xl border border-[#1E232F] bg-[#12151C]">
             <table className="w-full text-start text-xs border-collapse">
               <thead>
@@ -421,6 +342,7 @@ export default function WideResearchView({
               </tbody>
             </table>
           </div>
+          )}
         </section>
       </main>
     </div>

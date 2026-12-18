@@ -50,7 +50,7 @@ import {
   vaultSummary,
   type PiiVault,
 } from '@/lib/piiGuard';
-import { checkRequestBodySize, WORKSPACE_MAX_BODY_BYTES } from '@/lib/bodyGuard';
+import { readRequestBodyWithLimit, WORKSPACE_MAX_BODY_BYTES } from '@/lib/bodyGuard';
 
 const MAX_PROMPT_LENGTH = 20_000;
 const MAX_FILES = 50;
@@ -438,15 +438,19 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  // 3. Request body size guard (10MB ceiling for workspace files and images)
-  const bodySize = checkRequestBodySize(req, WORKSPACE_MAX_BODY_BYTES);
-  if (!bodySize.ok && bodySize.response) {
-    return withCookies(bodySize.response);
+  // 3. Enforce the 10MB ceiling on actual streamed bytes, even when the
+  //    client omits or lies about Content-Length (for example chunked upload).
+  let boundedBody;
+  try {
+    boundedBody = await readRequestBodyWithLimit(req, WORKSPACE_MAX_BODY_BYTES);
+  } catch {
+    return withCookies(NextResponse.json({ error: 'invalid-json' }, { status: 400 }));
   }
+  if (!boundedBody.ok) return withCookies(boundedBody.response);
 
   let body: Record<string, unknown>;
   try {
-    const parsed: unknown = await req.json();
+    const parsed: unknown = JSON.parse(boundedBody.text);
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
       return withCookies(NextResponse.json({ error: 'invalid-json' }, { status: 400 }));
     }
@@ -549,6 +553,21 @@ export async function POST(req: NextRequest) {
         preferAlternativeProvider,
         priorDecisions,
       });
+      if (session.liveSeats === 0) {
+        return withCookies(
+          NextResponse.json(
+            {
+              error: 'capability-unavailable',
+              capability: 'live-council',
+              reason: 'no-live-provider-response',
+              message: lang === 'ar'
+                ? 'المجلس غير متاح الآن لعدم وجود آراء من مزوّد حي؛ لم تُستبدل بآراء قالبية.'
+                : 'Council is unavailable because no live provider returned an opinion; no template opinions were substituted.',
+            },
+            { status: 503, headers: { 'Retry-After': '30' } }
+          )
+        );
+      }
       // النصّ النهائي من دالة العرض نفسها: لا نسخة ثانية تتقادم في الواجهة.
       const content = councilSummary(session, lang);
       return withCookies(
@@ -602,14 +621,20 @@ export async function POST(req: NextRequest) {
       if (battle && battle !== 'needs-second-model') {
         return withCookies(NextResponse.json(rehydratePayload(battle, piiVault)));
       }
-      const builtin = runBuiltinAgent(prompt, lang, mode, modelId, enabledConnectors, currentFiles);
-      const fallbackReason =
-        battle === 'needs-second-model'
-          ? lang === 'ar'
-            ? 'وضع المواجهة الحقيقية يحتاج مزوّدَي نماذج مختلفين مفعّلين (مثلاً Gemini + OpenRouter/OpenAI). المعروض الآن محاكاة تجريبية.'
-            : 'A real battle requires two distinct configured model providers (e.g. Gemini + OpenRouter/OpenAI). Showing a simulated demo battle.'
-          : 'battle-external-unavailable';
-      return withCookies(NextResponse.json(rehydratePayload({ ...builtin, fallbackReason }, piiVault)));
+      const reason = battle === 'needs-second-model' ? 'second-provider-required' : 'battle-provider-unavailable';
+      return withCookies(
+        NextResponse.json(
+          {
+            error: 'capability-unavailable',
+            capability: 'live-battle',
+            reason,
+            message: lang === 'ar'
+              ? 'تعذّر تشغيل المواجهة الحقيقية: يلزم مزوّدان حقيقيان مختلفان ومهيآن. لم تُنشأ نتيجة بديلة.'
+              : 'Live Battle is unavailable: two distinct configured providers are required. No substitute result was generated.',
+          },
+          { status: 503, headers: { 'Retry-After': '30' } }
+        )
+      );
     }
 
     if (wantsStream) {
@@ -663,8 +688,7 @@ export async function POST(req: NextRequest) {
                   streamErrCode === 'invalid-custom-base-url' ||
                   Date.now() - streamStartedAt >= STREAM_FALLBACK_BUDGET_MS;
                 if (skipBufferedRetry) {
-                  const builtin = runBuiltinAgent(prompt, lang, mode, modelId, enabledConnectors, currentFiles);
-                  finishWith({ ...builtin, fallbackReason: streamErrCode });
+                  emit('error', { error: 'capability-unavailable', capability: 'live-agent', reason: streamErrCode });
                   return;
                 }
               }
@@ -712,12 +736,15 @@ export async function POST(req: NextRequest) {
             } catch (err) {
               if (signal.aborted) return;
               const reason = sanitizeFallbackReason(err);
-              const builtin = runBuiltinAgent(prompt, lang, mode, modelId, enabledConnectors, currentFiles);
-              finishWith({ ...builtin, fallbackReason: reason });
+              emit('error', { error: 'capability-unavailable', capability: 'live-agent', reason });
               return;
             }
+            emit('error', { error: 'capability-unavailable', capability: 'live-agent', reason: 'no-provider-result' });
+            return;
           }
 
+          // The built-in engine is available only when the user explicitly
+          // selects the demo provider; it is never an implicit error fallback.
           const builtin = runBuiltinAgent(prompt, lang, mode, modelId, enabledConnectors, currentFiles);
           const words = builtin.content.split(/(\s+)/);
           let buf = '';
@@ -855,10 +882,27 @@ export async function POST(req: NextRequest) {
           }
         }
 
-        console.warn('External LLM call failed, using builtin demo engine:', fallbackReason);
+        console.warn('External LLM call failed; returning unavailable instead of substituting a demo:', fallbackReason);
       }
     }
 
+    if (apiSettings.provider !== 'builtin') {
+      return withCookies(
+        NextResponse.json(
+          {
+            error: 'capability-unavailable',
+            capability: 'live-agent',
+            reason: fallbackReason,
+            message: lang === 'ar'
+              ? 'لم يُنفَّذ الطلب لأن مزوّدًا حقيقيًا غير متاح أو غير مهيأ. لم تُنشأ إجابة بديلة.'
+              : 'The request was not executed because no live provider is available or configured. No substitute answer was generated.',
+          },
+          { status: 503, headers: { 'Retry-After': '30' } }
+        )
+      );
+    }
+
+    // Explicit builtin selection remains a clearly marked demo mode.
     const result = runBuiltinAgent(prompt, lang, mode, modelId, enabledConnectors, currentFiles);
     return withCookies(NextResponse.json(rehydratePayload({ ...result, fallbackReason }, piiVault)));
   } catch (error) {

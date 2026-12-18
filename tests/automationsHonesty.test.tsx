@@ -2,7 +2,7 @@
 import React from 'react';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
 import AutomationsView from '@/components/AutomationsView';
 
@@ -22,20 +22,17 @@ describe('automations never claim a run history they do not have', () => {
     expect(text).not.toMatch(/Today, 09:00/);
   });
 
-  it('marks design seeds as examples rather than as working automations', () => {
+  it('starts empty and does not claim that a scheduler exists', () => {
     render(<AutomationsView lang="ar" onBackToChat={() => {}} />);
-    expect(screen.getAllByText(/مثال · لم يُشغَّل/).length).toBeGreaterThan(0);
+    expect(screen.getByText(/لا تخزين دائم أو جدولة/)).toBeTruthy();
+    expect(screen.queryByText(/مثال · لم يُشغَّل/)).toBeNull();
+    expect(screen.queryByText('تشغيل الآن')).toBeNull();
   });
 
-  it('marks examples in English too, so the claim is not language-dependent', () => {
+  it('reports the scheduler boundary in English too', () => {
     render(<AutomationsView lang="en" onBackToChat={() => {}} />);
-    expect(screen.getAllByText(/Example · never run/).length).toBeGreaterThan(0);
-  });
-
-  it('keeps the manual run control, which performs a real action', () => {
-    const run = vi.fn();
-    render(<AutomationsView lang="ar" onBackToChat={() => {}} onRunAutomationInChat={run} />);
-    expect(screen.getAllByText('تشغيل الآن').length).toBeGreaterThan(0);
+    expect(screen.getByText(/in-memory drafts; no persistence or scheduler/)).toBeTruthy();
+    expect(screen.queryByText(/Example · never run/)).toBeNull();
   });
 
   it('has no unbacked run counters in the source at all', () => {

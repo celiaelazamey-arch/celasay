@@ -629,7 +629,7 @@ describe('POST /api/agent route coverage & guardrails', () => {
     expect(cookieSpy).toHaveBeenCalledWith(429);
   });
 
-  it('handles non-streaming live success, sanitized upstream failure fallback, and client abort (499)', async () => {
+  it('handles live success, reports provider failure as unavailable, and preserves client abort (499)', async () => {
     vi.stubEnv('OPENAI_API_KEY', 'srv-openai');
     mockAuthedUser();
 
@@ -684,10 +684,12 @@ describe('POST /api/agent route coverage & guardrails', () => {
         body: JSON.stringify({ prompt: 'hi', lang: 'en' }),
       })
     );
-    expect(fbRes.status).toBe(200);
+    expect(fbRes.status).toBe(503);
     const fbData = await fbRes.json();
-    expect(fbData.simulated).toBe(true);
-    expect(fbData.fallbackReason).toBe('upstream-http-502');
+    expect(fbData).toMatchObject({
+      error: 'capability-unavailable', capability: 'live-agent', reason: 'upstream-http-502',
+    });
+    expect(fbData.simulated).toBeUndefined();
 
     const abortController = new AbortController();
     vi.stubGlobal(
@@ -799,8 +801,8 @@ describe('POST /api/agent route coverage & guardrails', () => {
     const toEvents = parseSseEvents(await toRes.text());
     expect(timeoutFetch).toHaveBeenCalledTimes(1);
     expect(toEvents.at(-1)).toMatchObject({
-      event: 'done',
-      data: { simulated: true, fallbackReason: 'upstream-timeout' },
+      event: 'error',
+      data: { error: 'capability-unavailable', capability: 'live-agent', reason: 'upstream-timeout' },
     });
 
     // 4. Agent SSE mode fails → falls back with sanitized code
@@ -814,8 +816,8 @@ describe('POST /api/agent route coverage & guardrails', () => {
     );
     const agentErrEvents = parseSseEvents(await agentErrRes.text());
     expect(agentErrEvents.at(-1)).toMatchObject({
-      event: 'done',
-      data: { simulated: true, fallbackReason: 'upstream-http-503' },
+      event: 'error',
+      data: { error: 'capability-unavailable', capability: 'live-agent', reason: 'upstream-http-503' },
     });
 
     // 5. Builtin SSE stream
@@ -869,13 +871,15 @@ describe('POST /api/agent route coverage & guardrails', () => {
         }),
       })
     );
-    expect(failBattle.status).toBe(200);
+    expect(failBattle.status).toBe(503);
     const failData = await failBattle.json();
-    expect(failData.simulated).toBe(true);
-    expect(failData.fallbackReason).toBe('battle-external-unavailable');
+    expect(failData).toMatchObject({
+      error: 'capability-unavailable', capability: 'live-battle', reason: 'battle-provider-unavailable',
+    });
+    expect(failData.simulated).toBeUndefined();
     expect(secondAborted).toBe(true);
 
-    // Builtin battle skips external calls
+    // Builtin cannot simulate a battle: the live capability stays unavailable.
     const noFetch = vi.fn();
     vi.stubGlobal('fetch', noFetch);
     const demoBattle = await agentPost(
@@ -890,7 +894,10 @@ describe('POST /api/agent route coverage & guardrails', () => {
         }),
       })
     );
-    expect(demoBattle.status).toBe(200);
+    expect(demoBattle.status).toBe(503);
+    expect(await demoBattle.json()).toMatchObject({
+      error: 'capability-unavailable', capability: 'live-battle', reason: 'battle-provider-unavailable',
+    });
     expect(noFetch).not.toHaveBeenCalled();
   });
 });

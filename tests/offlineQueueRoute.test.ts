@@ -139,14 +139,15 @@ describe('/api/agent — الحفظ التلقائي عند نفاد الحصة'
     expect(((await second.json()) as { deduplicated: boolean }).deduplicated).toBe(true);
   });
 
-  it('طلب فيه بيانات شخصية لا يُخزَّن في الطابور (يعود للمحرك المدمج)', async () => {
+  it('does not queue PII or return a synthetic answer when the provider is unavailable', async () => {
     const calls = stubFetch((url) => {
       if (hostOf(url) === 'queue.supabase.co') return Response.json([]);
       return quotaResponse();
     });
 
     const res = await agentPost(agentRequest({ prompt: 'راسلني على test.user@example.com بشأن الفاتورة' }));
-    expect(res.status).toBe(200);
+    expect(res.status).toBe(503);
+    expect(await res.json()).toMatchObject({ error: 'capability-unavailable', capability: 'live-agent' });
     expect(calls.some((c) => c.url.includes('/rest/v1/offline_agent_queue'))).toBe(false);
   });
 
@@ -157,7 +158,8 @@ describe('/api/agent — الحفظ التلقائي عند نفاد الحصة'
     });
 
     const res = await agentPost(agentRequest({ queueOnQuotaExhausted: false }));
-    expect(res.status).toBe(200);
+    expect(res.status).toBe(503);
+    expect(await res.json()).toMatchObject({ error: 'capability-unavailable', capability: 'live-agent' });
     expect(calls.some((c) => c.url.includes('/rest/v1/offline_agent_queue'))).toBe(false);
   });
 });

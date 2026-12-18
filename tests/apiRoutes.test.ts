@@ -72,7 +72,7 @@ describe('API Routes Integration (signed-in user)', () => {
       expect(data.error).toBeDefined();
     });
 
-    it('returns simulated response when using builtin model without external keys', async () => {
+    it('returns unavailable instead of a simulated response when no live provider is configured', async () => {
       const req = makeJsonRequest(
         'http://localhost/api/agent',
         {
@@ -83,9 +83,11 @@ describe('API Routes Integration (signed-in user)', () => {
         '10.0.0.3'
       );
       const res = await agentPost(req);
-      expect(res.status).toBe(200);
+      expect(res.status).toBe(503);
       const data = await res.json();
-      expect(data.simulated).toBe(true);
+      expect(data.error).toBe('capability-unavailable');
+      expect(data.capability).toBe('live-agent');
+      expect(data.simulated).toBeUndefined();
     });
   });
 

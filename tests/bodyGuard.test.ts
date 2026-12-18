@@ -4,6 +4,7 @@ import {
   checkRequestBodySize,
   DEFAULT_MAX_BODY_BYTES,
   WORKSPACE_MAX_BODY_BYTES,
+  readRequestBodyWithLimit,
 } from '@/lib/bodyGuard';
 
 describe('Edge Request Body Size Guard (DoS & Resource Exhaustion Protection)', () => {
@@ -50,6 +51,28 @@ describe('Edge Request Body Size Guard (DoS & Resource Exhaustion Protection)', 
     expect(body?.error).toBe('payload-too-large');
     expect(body?.maxBytes).toBe(WORKSPACE_MAX_BODY_BYTES);
     expect(body?.receivedBytes).toBe(twelveMb);
+  });
+
+  it('enforces the actual size of chunked bodies without Content-Length', async () => {
+    const req = new Request('http://localhost/api/agent', {
+      method: 'POST',
+      body: JSON.stringify({ prompt: 'x'.repeat(64) }),
+    });
+    const result = await readRequestBodyWithLimit(req, 32);
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.response.status).toBe(413);
+      expect(await result.response.json()).toMatchObject({
+        error: 'payload-too-large', maxBytes: 32,
+      });
+    }
+  });
+
+  it('returns streamed content within the byte ceiling', async () => {
+    const text = '{"prompt":"hello"}';
+    const req = new Request('http://localhost/api/agent', { method: 'POST', body: text });
+    const result = await readRequestBodyWithLimit(req, 64);
+    expect(result).toMatchObject({ ok: true, text, receivedBytes: Buffer.byteLength(text) });
   });
 
   it('safely handles missing or empty content-length header', () => {

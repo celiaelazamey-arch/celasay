@@ -50,51 +50,14 @@ export default function AutomationsView({
   onBackToChat,
   onRunAutomationInChat,
 }: AutomationsViewProps) {
-  const [automations, setAutomations] = useState<AutomationItem[]>([
-    {
-      id: 'auto-1',
-      titleAr: 'تقرير الصباح وتلخيص الالتزامات اليومية',
-      titleEn: 'Daily Morning Commit & Task Digest',
-      type: 'schedule',
-      scheduleDescAr: 'يومياً عند الساعة 09:00 صباحاً',
-      scheduleDescEn: 'Every day at 09:00 AM',
-      active: true,
-      prompt: 'استرجع آخر التغييرات من GitHub وأعد ملخصاً تنفيذياً بالمهام المكتملة في ملف daily-summary.md',
-      demo: true,
-    },
-    {
-      id: 'auto-2',
-      titleAr: 'مزامنة ملفات العروض ومستندات العمل فورياً',
-      titleEn: 'Sync Work Presentations on Update',
-      type: 'trigger',
-      scheduleDescAr: 'مشغّل: عند تحديث أي ملف في Google Drive',
-      scheduleDescEn: 'Trigger: on Google Drive file change',
-      active: true,
-      prompt: 'افحص مجلد العروض التقديمية في Google Drive وحدث الفهرس المرجعي للمستندات',
-      demo: true,
-    },
-    {
-      id: 'auto-3',
-      titleAr: 'تدقيق الأمان وفحص الروابط الخارجية أسبوعياً',
-      titleEn: 'Weekly Security & SSRF Audit',
-      type: 'natural_language',
-      scheduleDescAr: 'أسبوعياً: كل يوم أحد',
-      scheduleDescEn: 'Weekly: Every Sunday',
-      active: false,
-      prompt: 'شغّل فحص الأمان الشامل للتأكد من عدم وجود مسارات مكشوفة أو مفاتيح سرية غير مشفرة',
-      demo: true,
-    },
-  ]);
+  // No seed rows: an automation is shown only after the user drafts one.
+  // Scheduling and execution require a persistent backend/worker and are not
+  // implemented by this client-only view yet.
+  const [automations, setAutomations] = useState<AutomationItem[]>([]);
 
   const [creatingType, setCreatingType] = useState<'schedule' | 'trigger' | 'natural_language' | null>(null);
   const [newTitle, setNewTitle] = useState('');
   const [newPrompt, setNewPrompt] = useState('');
-
-  const toggleAutomation = (id: string) => {
-    setAutomations((prev) =>
-      prev.map((a) => (a.id === id ? { ...a, active: !a.active } : a))
-    );
-  };
 
   const handleCreate = (e: React.FormEvent) => {
     e.preventDefault();
@@ -105,9 +68,9 @@ export default function AutomationsView({
       titleAr: newTitle.trim(),
       titleEn: newTitle.trim(),
       type: creatingType,
-      scheduleDescAr: creatingType === 'schedule' ? 'يومياً' : creatingType === 'trigger' ? 'عند حدوث حدث' : 'حسب الطلب التلقائي',
-      scheduleDescEn: creatingType === 'schedule' ? 'Daily' : creatingType === 'trigger' ? 'On event' : 'On-demand natural flow',
-      active: true,
+      scheduleDescAr: 'مسودة محلية — غير مجدولة',
+      scheduleDescEn: 'Local draft — not scheduled',
+      active: false,
       prompt: newPrompt.trim(),
       demo: false,
     };
@@ -144,13 +107,13 @@ export default function AutomationsView({
                 {lang === 'ar' ? 'الأتمتة الذكية (Automations)' : 'Agent Automations'}
               </h1>
               <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-brand-red-500/10 text-brand-red-400 border border-brand-red-500/20">
-                Manus 3-Path Architecture
+                {lang === 'ar' ? 'مسودات فقط' : 'Drafts only'}
               </span>
             </div>
             <p className="text-xs text-zinc-400 mt-0.5">
               {lang === 'ar'
-                ? 'تشغيل المهام بشكل مجدول أو بناءً على أحداث مع الحفاظ التام على أمان النظام وقيد NO MIGRATION'
-                : 'Run agent workflows automatically on schedules or events without database migrations'}
+                ? 'يمكن إعداد مسودات محلية فقط؛ خدمة الجدولة ومشغلات الأحداث والتخزين الدائم غير موصولة.'
+                : 'Create local drafts only; scheduling, event triggers, and persistent storage are not connected.'}
             </p>
           </div>
         </div>
@@ -308,7 +271,7 @@ export default function AutomationsView({
                   type="submit"
                   className="px-4 py-2 rounded-xl text-xs font-semibold bg-brand-red-500 hover:bg-brand-red-400 text-white shadow-lg transition"
                 >
-                  {lang === 'ar' ? 'حفظ الأتمتة' : 'Save Automation'}
+                  {lang === 'ar' ? 'حفظ كمسودة' : 'Save as draft'}
                 </button>
               </div>
             </form>
@@ -322,10 +285,10 @@ export default function AutomationsView({
         <section aria-labelledby="active-automations-heading" className="space-y-4">
           <div className="flex items-center justify-between">
             <h2 id="active-automations-heading" className="text-sm font-bold text-zinc-300 uppercase tracking-wider">
-              {lang === 'ar' ? 'الأتمتات النشطة والمجدولة:' : 'Active & Scheduled Automations:'}
+              {lang === 'ar' ? 'مسودات الأتمتة:' : 'Automation drafts:'}
             </h2>
             <span className="text-xs text-zinc-500">
-              {automations.length} {lang === 'ar' ? 'أتمتة مسجلة محلياً (NO MIGRATION)' : 'automations registered locally'}
+              {automations.length} {lang === 'ar' ? 'مسودة في الذاكرة فقط؛ لا تخزين دائم أو جدولة' : 'in-memory drafts; no persistence or scheduler'}
             </span>
           </div>
 
@@ -402,15 +365,16 @@ export default function AutomationsView({
 
                   <button
                     type="button"
-                    onClick={() => toggleAutomation(a.id)}
-                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition ${
+                    disabled
+                    title={lang === 'ar' ? 'التشغيل غير متاح حتى وجود خدمة جدولة دائمة' : 'Activation requires a persistent scheduling service'}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition opacity-60 cursor-not-allowed ${
                       a.active
                         ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
                         : 'bg-zinc-800 text-zinc-400'
                     }`}
                   >
                     <Power className="w-3.5 h-3.5" />
-                    <span>{a.active ? (lang === 'ar' ? 'مفعل' : 'Active') : (lang === 'ar' ? 'متوقف' : 'Paused')}</span>
+                    <span>{lang === 'ar' ? 'غير مجدول' : 'Not scheduled'}</span>
                   </button>
                 </div>
               </div>

@@ -61,9 +61,9 @@ const CASES = [
   {
     id: 'CVAB-REC-01',
     category: 'recovery',
-    claim: 'المجلس بلا مزوّد يعود بآراء قالبية موسومة، لا بخطأ',
+    claim: 'المجلس بلا مزوّد يعلن عدم التوفر بدل إرجاع آراء قالبية',
     test: 'tests/councilRoute.test.ts',
-    grep: 'يوسم المجلس القالبي بصراحة',
+    grep: 'returns unavailable instead of exposing template opinions',
   },
   {
     id: 'CVAB-CONFLICT-01',

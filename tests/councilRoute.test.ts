@@ -48,42 +48,20 @@ describe('/api/agent — وضع المجلس بلا مزوّد', () => {
     });
   });
 
-  it('يعيد ثلاثة مقاعد وقرارًا واحدًا بدل خطأ', async () => {
+  it('returns unavailable instead of exposing template opinions when no live provider responds', async () => {
     const res = await agentPost(councilRequest());
-    expect(res.status).toBe(200);
-    const data = await res.json();
-    expect(data.council.opinions).toHaveLength(3);
-    expect(data.council.opinions.map((o: { seat: string }) => o.seat)).toEqual([
-      'architect',
-      'auditor',
-      'designer',
-    ]);
-    expect(['proceed', 'proceed-with-conditions', 'blocked', 'incomplete']).toContain(
-      data.council.decision
-    );
+    expect(res.status).toBe(503);
+    expect(await res.json()).toMatchObject({
+      error: 'capability-unavailable',
+      capability: 'live-council',
+      reason: 'no-live-provider-response',
+    });
   });
 
-  it('يوسم المجلس القالبي بصراحة: simulated + لا مقعد حقيقي', async () => {
+  it('returns a clear unavailable result when no live opinions can be produced', async () => {
     const res = await agentPost(councilRequest());
-    const data = await res.json();
-    expect(data.simulated).toBe(true);
-    expect(data.council.liveSeats).toBe(0);
-    expect(data.council.simulatedSeats).toBe(3);
-    expect(data.modelLabel).toContain('all-template');
-  });
-
-  it('نصّ الرسالة يعلن القرار وسببه لا قائمة آراء فقط', async () => {
-    const res = await agentPost(councilRequest());
-    const data = await res.json();
-    expect(data.content).toContain('قرار المجلس');
-    expect(data.content).toContain('من قالب موسوم');
-    expect(data.council.rationale.length).toBeGreaterThan(20);
-  });
-
-  it('لا يكتب ملفات: قرار المجلس كلامي', async () => {
-    const res = await agentPost(councilRequest());
-    const data = await res.json();
-    expect(data.updatedFiles).toEqual([]);
+    expect(res.status).toBe(503);
+    expect(await res.json()).toMatchObject({ capability: 'live-council' });
   });
 
   it('الطلب الفارغ يُرفض قبل تشكيل أي مجلس', async () => {
