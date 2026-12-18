@@ -6,7 +6,7 @@
     "repo": "celiaelazamey-arch/celasay",
     "productionUrl": "https://celasay.pro",
     "healthPath": "/api/health",
-    "repoFiles": 821,
+    "repoFiles": 828,
     "driveFiles": 106,
     "drivePresent": 79,
     "drivePending": 27,
@@ -18,7 +18,7 @@
     "vercelScope": "الالتزام المنشور يُستنسخ في commitSha داخل /api/health"
   },
   "counts": {
-    "github": 821,
+    "github": 828,
     "drive": 106,
     "vercel": 1
   },
@@ -1782,6 +1782,12 @@
       ]
     },
     {
+      "path": "src/app/api/integrations/permissions/route.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "src/app/api/leaderboard/route.ts",
       "surfaces": [
         "github"
@@ -2035,6 +2041,12 @@
     },
     {
       "path": "src/components/WorkspaceStudio.tsx",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/components/integrations/IntegrationConsentCard.tsx",
       "surfaces": [
         "github"
       ]
@@ -2454,6 +2466,12 @@
       ]
     },
     {
+      "path": "src/lib/googleOAuthScopes.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "src/lib/googleWorkspaceConnector.ts",
       "surfaces": [
         "github"
@@ -2461,6 +2479,12 @@
     },
     {
       "path": "src/lib/hikmah/intent.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/integrationConsent.ts",
       "surfaces": [
         "github"
       ]
@@ -3006,6 +3030,12 @@
       ]
     },
     {
+      "path": "supabase/migrations/20261216000000_connector_tool_permissions.sql",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "tests/adaptiveRouter.test.ts",
       "surfaces": [
         "github"
@@ -3282,6 +3312,12 @@
       ]
     },
     {
+      "path": "tests/connectorPermissions.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "tests/connectorsModal.test.tsx",
       "surfaces": [
         "github"
@@ -3553,6 +3589,12 @@
     },
     {
       "path": "tests/ingestPreflight.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/integrationConsentCard.test.tsx",
       "surfaces": [
         "github"
       ]
