@@ -1297,20 +1297,36 @@ export default function AgentChatPanel({
             <div className="grid w-full grid-cols-2 gap-2 lg:grid-cols-4">
               {t.starterChips.map((chip, idx) => {
                 const Icon = quickActionIcons[idx] ?? Sparkles;
+                // The first card opens the Research workspace instead of
+                // sending a prompt when navigation is available (production
+                // always passes onSelectNav). Its visible text and title must
+                // say so; otherwise the label reads like the other cards,
+                // which do send their prompt.
+                const opensResearchWorkspace = idx === 0 && Boolean(onSelectNav);
+                const researchWorkspaceHint =
+                  lang === 'ar'
+                    ? 'يفتح مساحة البحث الواسع المتوازي'
+                    : 'Opens the Wide Research workspace';
                 return (
                   <button
                     key={chip.label}
                     type="button"
                     data-testid="quick-action-card"
                     onClick={() => {
-                      if (idx === 0 && onSelectNav) {
-                        onSelectNav('research');
+                      if (opensResearchWorkspace) {
+                        onSelectNav?.('research');
                       } else {
                         onSendPrompt(chip.prompt);
                       }
                     }}
                     className="launcher-action-card group flex flex-col gap-1 p-2.5 text-start"
-                    title={chip.prompt}
+                    title={
+                      opensResearchWorkspace
+                        ? lang === 'ar'
+                          ? 'يفتح مساحة البحث الواسع المتوازي — لا يرسل رسالة'
+                          : 'Opens the Wide Research workspace — does not send a prompt'
+                        : chip.prompt
+                    }
                   >
                     <span className="flex items-center justify-between">
                       <span className="grid h-6 w-6 place-items-center rounded border border-zinc-200 text-zinc-500 transition group-hover:border-brand-red-500/45 group-hover:text-brand-red-500 dark:border-brand-silver-800 dark:text-brand-silver-400">
@@ -1323,6 +1339,11 @@ export default function AgentChatPanel({
                     <span className="block text-[11.5px] font-semibold leading-5 text-zinc-900 dark:text-zinc-100">
                       {chip.label}
                     </span>
+                    {opensResearchWorkspace && (
+                      <span className="block text-[10px] font-normal leading-4 text-zinc-500 dark:text-zinc-400">
+                        {researchWorkspaceHint}
+                      </span>
+                    )}
                   </button>
                 );
               })}

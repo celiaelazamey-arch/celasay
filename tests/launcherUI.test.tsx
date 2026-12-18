@@ -117,6 +117,54 @@ describe('beginner launcher', () => {
     expect(onSendPrompt.mock.calls[0][0]).toContain('research');
   });
 
+  it('opens the Research workspace from the first card when navigation is available, without sending its prompt', () => {
+    const onSelectNav = vi.fn();
+    const { onSendPrompt } = renderLauncher('en', { onSelectNav });
+
+    const actions = screen.getAllByTestId('quick-action-card');
+    expect(actions).toHaveLength(4);
+    // The card and its title say it opens the workspace — they must not
+    // present the (unsent) prompt as the action, unlike the other cards.
+    expect(actions[0].textContent).toContain('Opens the Wide Research workspace');
+    expect(actions[0].getAttribute('title')).toContain('Opens the Wide Research workspace');
+    expect(actions[0].getAttribute('title')).not.toContain('Run wide parallel research');
+
+    fireEvent.click(actions[0]);
+    expect(onSelectNav).toHaveBeenCalledOnce();
+    expect(onSelectNav).toHaveBeenCalledWith('research');
+    expect(onSendPrompt).not.toHaveBeenCalled();
+
+    // The remaining cards keep sending their prompts as tasks.
+    fireEvent.click(actions[1]);
+    expect(onSendPrompt).toHaveBeenCalledOnce();
+    expect(onSendPrompt.mock.calls[0][0]).toContain('research');
+  });
+
+  it('clarifies in Arabic that the first card opens the Research workspace instead of sending a prompt', () => {
+    const onSelectNav = vi.fn();
+    const { onSendPrompt } = renderLauncher('ar', { onSelectNav });
+
+    const actions = screen.getAllByTestId('quick-action-card');
+    expect(actions[0].textContent).toContain('يفتح مساحة البحث الواسع المتوازي');
+    expect(actions[0].getAttribute('title')).toContain('يفتح مساحة البحث الواسع المتوازي');
+
+    fireEvent.click(actions[0]);
+    expect(onSelectNav).toHaveBeenCalledWith('research');
+    expect(onSendPrompt).not.toHaveBeenCalled();
+  });
+
+  it('sends the first card prompt when no navigation handler is provided', () => {
+    const { onSendPrompt } = renderLauncher();
+
+    const actions = screen.getAllByTestId('quick-action-card');
+    expect(actions[0].textContent).not.toContain('Opens the Wide Research workspace');
+    expect(actions[0].getAttribute('title')).toContain('Run wide parallel research');
+
+    fireEvent.click(actions[0]);
+    expect(onSendPrompt).toHaveBeenCalledOnce();
+    expect(onSendPrompt.mock.calls[0][0]).toContain('wide parallel research');
+  });
+
   it('opens the real connection center from every app shortcut without implying all apps are connected', () => {
     const { onOpenConnectors } = renderLauncher();
     const github = screen.getByRole('button', { name: /GitHub.*connection center/i });
