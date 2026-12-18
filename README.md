@@ -54,7 +54,7 @@ Stack: **Next.js 16.5 (Turbopack) · React 19.3 · TypeScript 6.0 (strict) · Ta
 
 | | Signal | Measured | Evidence |
 |---|---|---|---|
-| ✅ | اختبارات معلنة (ثابتة بلا حلقات) | 2090 / 250 | `200 ملفات في tests/` |
+| ✅ | اختبارات معلنة (ثابتة بلا حلقات) | 2102 / 250 | `200 ملفات في tests/` |
 | ✅ | مسارات API محمية بـ requireUser | 100% | `34/34 مسار (+7 سطح مصادقة مستثنى صراحةً)` |
 | ✅ | بوابات CI مفعّلة | 12 / 12 | `.github/workflows/ci.yml` |
 | ✅ | actions مثبّتة بـ SHA | 100% | `22/22 مرجع في 9 ملف` |
@@ -63,7 +63,7 @@ Stack: **Next.js 16.5 (Turbopack) · React 19.3 · TypeScript 6.0 (strict) · Ta
 | ✅ | مستندات + SECURITY + CONTRIBUTING | 121 / 10 | `docs/*.md + SECURITY.md + CONTRIBUTING.md` |
 | ✅ | مكوّنات تحمل وسوم صدق صريحة | 2 / 1 | `src/components/*.tsx` |
 
-> 2090 اختباراً في 200 ملفاً — **معلنة** لا منفَّذة؛ العدد المنفَّذ يطبعه Vitest.
+> 2102 اختباراً في 200 ملفاً — **معلنة** لا منفَّذة؛ العدد المنفَّذ يطبعه Vitest.
 
 <!-- readiness:end -->
 
@@ -341,3 +341,5 @@ src/
 ## English summary
 
 A Celasay AI workspace built with: Next.js 16.5 (Turbopack), React 19.3, Tailwind 4.3, ESLint 10 flat, Vitest 5.1, TypeScript 6.0, Node 24/26. **Real:** mandatory Supabase sign-in on every API route; 2027 models (`gpt-6-luna`, `gemini-3.6-flash`, `claude-sonnet-4-6`/`5-5`) wired end-to-end with conversation history and bounded workspace context; real upstream SSE streaming and `AbortController` stop; true 2-distinct-model Battle when ≥2 providers are configured; atomic `sync_owned_session` Supabase RPC + cross-device cloud restore; opaque-origin zero-network preview (including `/preview-tab` instead of same-origin `blob:`); Upstash Redis distributed rate limiting; DNS-aware SSRF protection with `redirect: 'error'`; strict path/ZIP traversal rejection; zero `npm audit` vulnerabilities. **Bounded fallback:** the built-in deterministic template engine remains explicitly labelled and never enters live Battle rankings. **Live product surfaces:** persisted Battle-vote leaderboard, read-only diagnostics backed by actual workspace/GitHub/health data, and least-privilege Google Workspace APIs (Gmail drafts without send; Calendar/Docs/Sheets/Slides read-only), all gated by authentication, server configuration, and user consent.
+
+<!-- gate-restore-probe -->

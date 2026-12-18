@@ -15,6 +15,33 @@ not a product release.
 - This file records changes, not claims of quality: capability claims live in the README table and
   only count when they carry evidence.
 
+## [Unreleased] — after `v0.1.1` (2026-12-13 → 2026-12-17)
+
+Merged on `main` after the `v0.1.1` tag (`e16d45f`). Not a release: the tag still points at `e16d45f`.
+
+### 2026-12-17
+- docs(verification): add synthetic OAuth test report 2026-12-17 ([#246](https://github.com/celiaelazamey-arch/celasay/pull/246), `a32e053`)
+- Hide workspace during session revalidation ([#245](https://github.com/celiaelazamey-arch/celasay/pull/245), `81823eb`)
+
+### 2026-12-16
+- fix(hero): responsive layout for RTL/LTR and workspace sidebar ([#241](https://github.com/celiaelazamey-arch/celasay/pull/241), `b353aa5`)
+- feat(retrieval): improve local G2 recall and latency ([#240](https://github.com/celiaelazamey-arch/celasay/pull/240), `34226fa`)
+
+### 2026-12-15
+- docs(ops): سُلّم ملفا إثبات بوابة البيئة إلى main + تسجيل إغلاق P0-1 (a–c) ([#239](https://github.com/celiaelazamey-arch/celasay/pull/239), `6994547`)
+
+### 2026-12-14
+- docs(one-pager): correct executed suite counts with measured commands ([#238](https://github.com/celiaelazamey-arch/celasay/pull/238), `48d8b50`)
+- docs(charter): document the 422 review path without new endpoints ([#237](https://github.com/celiaelazamey-arch/celasay/pull/237), `2d63fb2`)
+- fix(review): render bold spans containing inline code and italics ([#236](https://github.com/celiaelazamey-arch/celasay/pull/236), `46e0510`)
+- fix(review): keep source paragraphs separate and render inline code in headings ([#235](https://github.com/celiaelazamey-arch/celasay/pull/235), `9ed1c77`)
+- docs(review): display constructive review report on /system ([#234](https://github.com/celiaelazamey-arch/celasay/pull/234), `083bced`)
+- feat(guards): constructive critique, shadow guards and external-source register ([#233](https://github.com/celiaelazamey-arch/celasay/pull/233), `02654d5`)
+- feat(learn+system): ستة مسارات تعلم Python + لوحة تقييم تنافسي + تحديث جولة مانوس الحي ([#231](https://github.com/celiaelazamey-arch/celasay/pull/231), `0f88f87`)
+
+### 2026-12-13
+- chore(git): تجاهل ملف مساحة العمل الشخصي — وإصلاح أثره على البوابة المحلية ([#230](https://github.com/celiaelazamey-arch/celasay/pull/230), `fe36ca1`)
+
 ## [0.1.1] — 2026-12-13
 
 Hardening pass after the first audit tag: the completion audit landed as a permanent tool, the
@@ -22,6 +49,8 @@ deploy pipeline was repaired and then guarded, MFA and the Supabase unification 
 merged, and the dependency baseline moved with TypeScript held at `~6.0.3`.
 
 ### 2026-12-13
+- docs(changelog): سدّ فجوة 19 PR مُدمجاً (#207–#227) — قسم 0.1.1 ([#229](https://github.com/celiaelazamey-arch/celasay/pull/229), `e16d45f`)
+- test(ci): حارس التبعيات لكل job في سير العمل — صفر مخالفات بعد المسح الكامل ([#228](https://github.com/celiaelazamey-arch/celasay/pull/228), `42865da`)
 - fix(deploy): تثبيت الحزم قبل خطة ما قبل النشر — إصلاح سقوط Deploy production ([#227](https://github.com/celiaelazamey-arch/celasay/pull/227), `c2cd11a`)
 - chore(deps): تحديث 8 من 9 حزم مع إبقاء TypeScript ~6.0.3 (يستبدل #223) ([#226](https://github.com/celiaelazamey-arch/celasay/pull/226), `aa6ceae`)
 - chore(deps): bump the npm-updates group across 1 directory with 9 updates ([#223](https://github.com/celiaelazamey-arch/celasay/pull/223), `aa6ceae`)
@@ -269,6 +298,7 @@ First annotated tag on `main` (`0a759da`). Production served the same SHA at tag
 
 ## Provenance
 
-Generated from the GitHub API (198 merged PRs with a merge timestamp) and cross-checked against
-`git log` on `main`; every listed SHA resolves to a commit. Re-run `node tools/changelogCheck.mjs`
-to see whether a PR has merged without a changelog entry.
+Generated from the GitHub API (232 merged PRs with a merge timestamp, counted 2026-12-18) and
+cross-checked against `git log` on `main`; every listed SHA resolves to a commit. Re-run
+`node tools/changelogCheck.mjs` (add `--network` to compare the row count with GitHub) to see
+whether a PR has merged without a changelog entry.

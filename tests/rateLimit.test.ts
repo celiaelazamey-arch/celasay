@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import {
+  clientKey,
   rateLimit,
   enforceRateLimit,
   isPrivateOrLocalHost,
@@ -67,6 +68,51 @@ describe('rateLimit', () => {
     expect(rateLimit(key, 1, 30).ok).toBe(false);
     await new Promise((r) => setTimeout(r, 45));
     expect(rateLimit(key, 1, 30).ok).toBe(true);
+  });
+});
+
+describe('clientKey (rate-limit identity — spoof-resistant)', () => {
+  const req = (headers: Record<string, string>) => new Request('https://celasay.pro/api/agent', { headers });
+
+  it('prefers x-real-ip over x-forwarded-for when both are present', () => {
+    const key = clientKey(
+      req({ 'x-real-ip': '203.0.113.9', 'x-forwarded-for': '1.2.3.4, 203.0.113.9' })
+    );
+    expect(key).toBe('203.0.113.9');
+  });
+
+  it('uses the last x-forwarded-for hop, not the client-supplied first entry', () => {
+    // The left-most value is whatever the caller typed; the right-most is the
+    // address our own edge recorded. Keying on the first lets an attacker
+    // rotate a header and mint a fresh quota on every request.
+    const key = clientKey(req({ 'x-forwarded-for': '1.2.3.4, 10.0.0.7' }));
+    expect(key).toBe('10.0.0.7');
+  });
+
+  it('rotating the spoofable first entry cannot change the key', () => {
+    const a = clientKey(req({ 'x-forwarded-for': '1.1.1.1, 198.51.100.4' }));
+    const b = clientKey(req({ 'x-forwarded-for': '2.2.2.2, 198.51.100.4' }));
+    const c = clientKey(req({ 'x-forwarded-for': '3.3.3.3, 198.51.100.4' }));
+    expect(a).toBe('198.51.100.4');
+    expect(b).toBe(a);
+    expect(c).toBe(a);
+  });
+
+  it('trims whitespace and ignores empty hops', () => {
+    expect(clientKey(req({ 'x-forwarded-for': '  1.2.3.4 ,  10.0.0.7  ' }))).toBe('10.0.0.7');
+    expect(clientKey(req({ 'x-forwarded-for': '1.2.3.4, , ' }))).toBe('1.2.3.4');
+    expect(clientKey(req({ 'x-real-ip': '  203.0.113.9  ' }))).toBe('203.0.113.9');
+  });
+
+  it('falls back to a single honest unknown bucket when no address header exists', () => {
+    expect(clientKey(req({}))).toBe('unknown');
+    expect(clientKey(req({ 'x-forwarded-for': ' , ', 'x-real-ip': '   ' }))).toBe('unknown');
+  });
+
+  it('caps the key at 64 characters so a long header cannot bloat a Redis key', () => {
+    const long = 'a'.repeat(120);
+    expect(clientKey(req({ 'x-real-ip': long }))).toHaveLength(64);
+    expect(clientKey(req({ 'x-forwarded-for': `1.2.3.4, ${long}` }))).toHaveLength(64);
   });
 });
 
