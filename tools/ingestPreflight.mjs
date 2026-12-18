@@ -32,8 +32,16 @@ export function parseHost(url) {
   }
 }
 
-/** هل تُكتمل مصافحة TLS إلى المضيف على 443؟ */
-export function probeTls(host, timeoutMs = 8000) {
+/**
+ * هل تُكتمل مصافحة TLS إلى المضيف على 443؟
+ *
+ * `connect` نقطة حقن: الافتراضي هو `tls.connect` الحقيقي، والاختبار يمرّر
+ * بديلًا حتميًا. السبب مقيس: الاختبار كان يستدعي شبكة حقيقية، فسقط في أي
+ * حاوية يعلّق فيها DNS بدل أن يرفض (timeout بدل dns-failure) — مصدر flake
+ * وحيد في 2872 اختبارًا. الفحص نفسه لم يتغيّر؛ الذي تغيّر أن سلوكه صار
+ * قابلًا للإثبات بلا شبكة.
+ */
+export function probeTls(host, timeoutMs = 8000, connect = tls.connect) {
   return new Promise((resolve) => {
     let settled = false;
     const done = (reachable, reason) => {
@@ -41,7 +49,7 @@ export function probeTls(host, timeoutMs = 8000) {
       settled = true;
       resolve({ reachable, reason });
     };
-    const socket = tls.connect({ host, port: 443, servername: host, timeout: timeoutMs }, () => {
+    const socket = connect({ host, port: 443, servername: host, timeout: timeoutMs }, () => {
       socket.destroy();
       done(true, 'tls-ok');
     });

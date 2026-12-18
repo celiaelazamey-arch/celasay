@@ -166,14 +166,31 @@ export async function enforceRateLimit(
   }
 }
 
-/** Best-effort client IP on Vercel (platform sets x-forwarded-for). */
+/**
+ * Best-effort client IP for rate-limit keys — most trustworthy source first.
+ *
+ * Why this order and not the first `x-forwarded-for` entry:
+ * 1. `x-real-ip` — written by the edge that terminated the connection (Vercel
+ *    overwrites it), so a client cannot forge it in transit.
+ * 2. The **last** entry of `x-forwarded-for` — each hop appends the address it
+ *    saw, so the right-most value is the one our own edge recorded. The
+ *    left-most value is client-supplied: keying on it lets anyone rotate a
+ *    header and reset every per-IP quota (signin, signup, auth-verify, agent).
+ * 3. `'unknown'` — one honest shared bucket, never a fabricated identity.
+ */
 export function clientKey(req: Request): string {
+  const real = req.headers.get('x-real-ip')?.trim();
+  if (real) return real.slice(0, 64);
   const fwd = req.headers.get('x-forwarded-for');
   if (fwd) {
-    const first = fwd.split(',')[0].trim();
-    if (first) return first.slice(0, 64);
+    const hops = fwd
+      .split(',')
+      .map((hop) => hop.trim())
+      .filter(Boolean);
+    const last = hops[hops.length - 1];
+    if (last) return last.slice(0, 64);
   }
-  return (req.headers.get('x-real-ip') || 'unknown').slice(0, 64);
+  return 'unknown';
 }
 
 // ---------------------------------------------------------------------------

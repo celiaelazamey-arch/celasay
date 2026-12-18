@@ -1,8 +1,39 @@
 import { describe, expect, it } from 'vitest';
+import { EventEmitter } from 'node:events';
+import type tls from 'node:tls';
 
 import { parseHost, planIngest, probeTls, hasBinary } from '../tools/ingestPreflight.mjs';
 
 type Step = { id: string; label: string; possible: boolean; blockedBy: string | null };
+
+type FakeSocket = EventEmitter & { destroyed: boolean; destroy: () => void };
+type ConnectLike = typeof tls.connect;
+
+/**
+ * مقبس وهمي حتمي: يسمح بإثبات كل فرع من فروع `probeTls` بلا شبكة.
+ * النسخة السابقة كانت تضرب DNS حقيقيًا، فسقطت في الحاوية بـ`timeout`
+ * بدل `dns-failure` — الاختبار كان يقيس البيئة لا الكود.
+ */
+function fakeSocket(): FakeSocket {
+  const socket = new EventEmitter() as FakeSocket;
+  socket.destroyed = false;
+  socket.destroy = () => {
+    socket.destroyed = true;
+  };
+  return socket;
+}
+
+function injecting(behave: (socket: FakeSocket, onConnect: () => void) => void) {
+  const calls: { options: Record<string, unknown>; onConnect: () => void }[] = [];
+  const connect = ((options: Record<string, unknown>, onConnect?: () => void) => {
+    const ready = onConnect ?? (() => {});
+    calls.push({ options, onConnect: ready });
+    const socket = fakeSocket();
+    behave(socket, ready);
+    return socket;
+  }) as unknown as ConnectLike;
+  return { connect, calls };
+}
 
 /**
  * الفحص القبلي لـP0: يفصل ثلاثة أهداف مستقلة كان توحيدها يخفي نصف الحقيقة.
@@ -71,12 +102,83 @@ describe('planIngest — قرار صافٍ من قياس صافٍ', () => {
   });
 });
 
-describe('probeTls — قياس الشبكة لا افتراضها', () => {
-  it('مضيف غير موجود ⟵ غير قابل للوصول مع سبب مسمّى', async () => {
-    const r = await probeTls('definitely-not-a-real-host.invalid', 3000);
-    expect(r.reachable).toBe(false);
-    expect(r.reason).toMatch(/dns-failure|tls-closed/);
-  }, 20000);
+describe('probeTls — قياس الشبكة بلا افتراض الشبكة', () => {
+  it('يربط المنفذ 443 باسم المضيف نفسه (SNI) ويحترم المهلة', async () => {
+    const { connect, calls } = injecting((_socket, onConnect) => {
+      queueMicrotask(onConnect);
+    });
+    const r = await probeTls('youtu.be', 1234, connect);
+    expect(r).toEqual({ reachable: true, reason: 'tls-ok' });
+    expect(calls).toHaveLength(1);
+    expect(calls[0].options).toMatchObject({
+      host: 'youtu.be',
+      port: 443,
+      servername: 'youtu.be',
+      timeout: 1234,
+    });
+  });
+
+  it('مصافحة ناجحة ⟵ reachable مع إغلاق المقبس', async () => {
+    let socket!: FakeSocket;
+    const { connect } = injecting((s, onConnect) => {
+      socket = s;
+      queueMicrotask(onConnect);
+    });
+    const r = await probeTls('example.com', 100, connect);
+    expect(r).toEqual({ reachable: true, reason: 'tls-ok' });
+    expect(socket.destroyed).toBe(true);
+  });
+
+  it('فشل DNS ⟵ dns-failure مسمّى (لا timeout)', async () => {
+    const { connect } = injecting((socket) => {
+      queueMicrotask(() => {
+        socket.emit('error', Object.assign(new Error('getaddrinfo ENOTFOUND'), { code: 'ENOTFOUND' }));
+      });
+    });
+    const r = await probeTls('definitely-not-a-real-host.invalid', 3000, connect);
+    expect(r).toEqual({ reachable: false, reason: 'dns-failure' });
+  });
+
+  it('مصافحة مقطوعة ⟵ tls-closed برمز الخطأ لا بتخمين', async () => {
+    const { connect } = injecting((socket) => {
+      queueMicrotask(() => {
+        socket.emit('error', Object.assign(new Error('socket hang up'), { code: 'ECONNRESET' }));
+      });
+    });
+    const r = await probeTls('example.com', 100, connect);
+    expect(r).toEqual({ reachable: false, reason: 'tls-closed:ECONNRESET' });
+  });
+
+  it('خطأ بلا رمز ⟵ اسم الخطأ بدل سلسلة فارغة', async () => {
+    const { connect } = injecting((socket) => {
+      queueMicrotask(() => socket.emit('error', new TypeError('boom')));
+    });
+    const r = await probeTls('example.com', 100, connect);
+    expect(r).toEqual({ reachable: false, reason: 'tls-closed:TypeError' });
+  });
+
+  it('مهلة ⟵ timeout مع إغلاق المقبس', async () => {
+    let socket!: FakeSocket;
+    const { connect } = injecting((s) => {
+      socket = s;
+      queueMicrotask(() => s.emit('timeout'));
+    });
+    const r = await probeTls('example.com', 100, connect);
+    expect(r).toEqual({ reachable: false, reason: 'timeout' });
+    expect(socket.destroyed).toBe(true);
+  });
+
+  it('حدثان متتاليان لا يغيّران النتيجة (settled مرة واحدة)', async () => {
+    const { connect } = injecting((socket, onConnect) => {
+      queueMicrotask(() => {
+        socket.emit('timeout');
+        socket.emit('error', Object.assign(new Error('late'), { code: 'ECONNRESET' }));
+        onConnect();
+      });
+    });
+    const r = await probeTls('example.com', 100, connect);
+    expect(r).toEqual({ reachable: false, reason: 'timeout' });
+  });
 });
 
 describe('hasBinary — الوجود الفعلي لا الاسم', () => {
