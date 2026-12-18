@@ -58,3 +58,7 @@ __pycache__/
 
 # personal reference notes (workspace-only, not project documentation)
 /manus-and-systems-reference-ar.md
+
+# desloppify local state + isolated venv (see docs/DESLOPPIFY-INTEGRATION-AR.md §5)
+/.desloppify/
+/.venv-desloppify/
