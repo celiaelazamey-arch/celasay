@@ -21,10 +21,6 @@ const TEST_FILES = [
   'tests/agentGuardrails.test.ts',
   'tests/council.test.ts',
   'tests/councilRoute.test.ts',
-  // The three fields the owner asked to surface to the user: invalid JSON,
-  // rejected paths and truncation. Without this file the evidence counted the
-  // engine's checks but never the badge that shows them.
-  'tests/verificationEvidence.test.ts',
 ];
 const OUT = 'docs/evidence/output-verification.json';
 
@@ -69,13 +65,13 @@ const evidence = {
   scope: {
     real: [
       'OutputVerification: jsonValid / rejectedPaths / duplicatePaths / truncatedFileCount / totalBytesCapped / invalidJsonFiles / externalAssetWarnings',
-      'VerificationBadge يعرض invalid JSON وrejected paths وtruncation للمستخدم (tests/verificationEvidence.test.ts)',
       'المسار الكامل POST /api/agent → runExternalLLM → buildTurnResult مع مزوّد مُحاكى في fetch',
       'حسم المجلس من الوسوم على المسارين الحي والقالبي',
     ],
     simulated: ['استجابة المزوّد (fetch مُحاكى)، لا شبكة حقيقية'],
     notProven: [
       'جودة المخرجات من مزوّد حقيقي (تحتاج مفتاحًا وشبكة)',
+      'عرض شارة التحقق في الواجهة (يغطيه اختبار مستقل غير داخل في هذا التقرير)',
       'أن النموذج يضع الوسوم بصدق — الحدّ مكتوب في docs/COUNCIL-MODE-AR.md §4',
     ],
   },

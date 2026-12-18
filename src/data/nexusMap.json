@@ -6,7 +6,7 @@
     "repo": "celiaelazamey-arch/celasay",
     "productionUrl": "https://celasay.pro",
     "healthPath": "/api/health",
-    "repoFiles": 822,
+    "repoFiles": 824,
     "driveFiles": 106,
     "drivePresent": 79,
     "drivePending": 27,
@@ -18,7 +18,7 @@
     "vercelScope": "الالتزام المنشور يُستنسخ في commitSha داخل /api/health"
   },
   "counts": {
-    "github": 822,
+    "github": 824,
     "drive": 106,
     "vercel": 1
   },
@@ -2220,6 +2220,12 @@
       ]
     },
     {
+      "path": "src/lib/capabilityContract.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "src/lib/cells/CHANGELOG.md",
       "surfaces": [
         "github"
@@ -3205,6 +3211,12 @@
     },
     {
       "path": "tests/callbackRateLimit.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/capabilityContract.test.ts",
       "surfaces": [
         "github"
       ]

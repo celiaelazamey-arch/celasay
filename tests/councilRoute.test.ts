@@ -54,7 +54,8 @@ describe('/api/agent — وضع المجلس بلا مزوّد', () => {
     expect(await res.json()).toMatchObject({
       error: 'capability-unavailable',
       capability: 'live-council',
-      reason: 'no-live-provider-response',
+      status: 'not_configured',
+      reason: 'no-live-provider-configured',
     });
   });
 

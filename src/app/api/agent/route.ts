@@ -51,6 +51,7 @@ import {
   type PiiVault,
 } from '@/lib/piiGuard';
 import { readRequestBodyWithLimit, WORKSPACE_MAX_BODY_BYTES } from '@/lib/bodyGuard';
+import { capabilityErrorPayload, capabilityErrorResponse } from '@/lib/capabilityContract';
 
 const MAX_PROMPT_LENGTH = 20_000;
 const MAX_FILES = 50;
@@ -554,18 +555,20 @@ export async function POST(req: NextRequest) {
         priorDecisions,
       });
       if (session.liveSeats === 0) {
+        const configured = Boolean(apiSettings.apiKey.trim()) || routing.some((seat) => seat.routed);
         return withCookies(
-          NextResponse.json(
-            {
-              error: 'capability-unavailable',
-              capability: 'live-council',
-              reason: 'no-live-provider-response',
-              message: lang === 'ar'
-                ? 'المجلس غير متاح الآن لعدم وجود آراء من مزوّد حي؛ لم تُستبدل بآراء قالبية.'
-                : 'Council is unavailable because no live provider returned an opinion; no template opinions were substituted.',
-            },
-            { status: 503, headers: { 'Retry-After': '30' } }
-          )
+          capabilityErrorResponse({
+            status: configured ? 'unavailable' : 'not_configured',
+            capability: 'live-council',
+            reason: configured ? 'no-live-provider-response' : 'no-live-provider-configured',
+            message: lang === 'ar'
+              ? configured
+                ? 'تعذّر الحصول على آراء حيّة من المزوّد؛ لم تُستبدل بآراء قالبية.'
+                : 'المجلس غير مهيأ: لا يوجد مزوّد حي مضبوط. لم تُنشأ آراء قالبية.'
+              : configured
+                ? 'No live provider returned an opinion; no template opinions were substituted.'
+                : 'Council is not configured: no live provider is set up. No template opinions were generated.',
+          })
         );
       }
       // النصّ النهائي من دالة العرض نفسها: لا نسخة ثانية تتقادم في الواجهة.
@@ -623,17 +626,13 @@ export async function POST(req: NextRequest) {
       }
       const reason = battle === 'needs-second-model' ? 'second-provider-required' : 'battle-provider-unavailable';
       return withCookies(
-        NextResponse.json(
-          {
-            error: 'capability-unavailable',
-            capability: 'live-battle',
-            reason,
-            message: lang === 'ar'
-              ? 'تعذّر تشغيل المواجهة الحقيقية: يلزم مزوّدان حقيقيان مختلفان ومهيآن. لم تُنشأ نتيجة بديلة.'
-              : 'Live Battle is unavailable: two distinct configured providers are required. No substitute result was generated.',
-          },
-          { status: 503, headers: { 'Retry-After': '30' } }
-        )
+        capabilityErrorResponse({
+          capability: 'live-battle',
+          reason,
+          message: lang === 'ar'
+            ? 'تعذّر تشغيل المواجهة الحقيقية: يلزم مزوّدان حقيقيان مختلفان ومهيآن. لم تُنشأ نتيجة بديلة.'
+            : 'Live Battle is unavailable: two distinct configured providers are required. No substitute result was generated.',
+        })
       );
     }
 
@@ -688,7 +687,11 @@ export async function POST(req: NextRequest) {
                   streamErrCode === 'invalid-custom-base-url' ||
                   Date.now() - streamStartedAt >= STREAM_FALLBACK_BUDGET_MS;
                 if (skipBufferedRetry) {
-                  emit('error', { error: 'capability-unavailable', capability: 'live-agent', reason: streamErrCode });
+                  emit('error', capabilityErrorPayload({
+                    capability: 'live-agent',
+                    reason: streamErrCode,
+                    message: lang === 'ar' ? 'تعذّر إكمال الرد من المزوّد الحي.' : 'The live provider could not complete this response.',
+                  }));
                   return;
                 }
               }
@@ -736,7 +739,11 @@ export async function POST(req: NextRequest) {
             } catch (err) {
               if (signal.aborted) return;
               const reason = sanitizeFallbackReason(err);
-              emit('error', { error: 'capability-unavailable', capability: 'live-agent', reason });
+              emit('error', capabilityErrorPayload({
+                capability: 'live-agent',
+                reason,
+                message: lang === 'ar' ? 'تعذّر إكمال الرد من المزوّد الحي.' : 'The live provider could not complete this response.',
+              }));
               return;
             }
             emit('error', { error: 'capability-unavailable', capability: 'live-agent', reason: 'no-provider-result' });
