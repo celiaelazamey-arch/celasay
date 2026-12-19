@@ -188,7 +188,7 @@ describe('GET /api/nexus — the system answering what it is', () => {
     const data = await res.json();
     expect(data.architecture).toEqual(SYSTEM_ARCHITECTURE);
     expect(data.architecture.apiGroups.flatMap((group: { routes: unknown[] }) => group.routes)).toHaveLength(41);
-    expect(data.architecture.database.tables).toHaveLength(8);
+    expect(data.architecture.database.tables).toHaveLength(9);
     expect(data.architecture.database.views.map((view: { name: string }) => view.name)).toContain('semantic_probe_daily');
     expect(data.identity.repoFiles).toBe(nexusMap.identity.repoFiles);
     expect(data.identity.driveManifestAt).toBe('2026-12-12');

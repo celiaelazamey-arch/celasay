@@ -413,6 +413,7 @@ export const SYSTEM_ARCHITECTURE = {
       { name: 'response_cache', purposeAr: 'ذاكرة استجابة دلالية لكل مستخدم؛ لا تُنشأ إلا عند توفر pgvector.', sourcePath: 'supabase/migrations/20261210000000_response_cache.sql', requiresExtension: 'vector' },
       { name: 'offline_agent_queue', purposeAr: 'مهام وكيل مؤجلة، بمالك ومفتاح تكرار وحد محاولات.', sourcePath: 'supabase/migrations/20261211000000_offline_queue.sql' },
       { name: 'semantic_probe_samples', purposeAr: 'قياسات رقمية وبصمات فقط؛ لا نصوص طلب ولا user_id.', sourcePath: 'supabase/migrations/20261212000000_semantic_probe_samples.sql' },
+      { name: 'drive_file_index', purposeAr: 'فهرس دلالي لملفات مجلد عمل Drive لكل مستخدم (اسم ومقتطف مموّه وتضمين)؛ لا تُنشأ إلا عند توفر pgvector، والترحيل لم يُطبَّق حيًا بعد.', sourcePath: 'supabase/migrations/20261217000000_drive_file_index.sql', requiresExtension: 'vector' },
     ],
     views: [
       {
@@ -428,6 +429,7 @@ export const SYSTEM_ARCHITECTURE = {
       { from: 'auth.users.id', to: 'user_connectors.user_id', onDelete: 'CASCADE', relationType: 'foreign-key', sourcePath: 'supabase/migrations/20261206000000_user_connectors.sql' },
       { from: 'auth.users.id', to: 'session_op_idempotency.user_id', onDelete: 'CASCADE', relationType: 'foreign-key', sourcePath: 'supabase/migrations/20261207000000_claim_idempotency.sql' },
       { from: 'auth.users.id', to: 'response_cache.user_id', onDelete: 'purge_user_data', relationType: 'application-scope', sourcePath: 'supabase/migrations/20261210000000_response_cache.sql' },
+      { from: 'auth.users.id', to: 'drive_file_index.user_id', onDelete: 'purge_user_data', relationType: 'application-scope', sourcePath: 'supabase/migrations/20261217000000_drive_file_index.sql' },
       { from: 'auth.users.id', to: 'offline_agent_queue.user_id', onDelete: 'CASCADE / purge RPC', relationType: 'foreign-key', sourcePath: 'supabase/migrations/20261211000000_offline_queue.sql' },
       { from: 'agent_sessions.id', to: 'agent_messages.session_id', onDelete: 'CASCADE', relationType: 'foreign-key', sourcePath: 'supabase/migrations/20261203000000_init_schema.sql' },
       { from: 'agent_sessions.id', to: 'workspace_files.session_id', onDelete: 'CASCADE', relationType: 'foreign-key', sourcePath: 'supabase/migrations/20261203000000_init_schema.sql' },
@@ -438,6 +440,7 @@ export const SYSTEM_ARCHITECTURE = {
       { name: 'purge_owner_data', purposeAr: 'حذف بيانات مساحة المالك.', sourcePath: 'supabase/migrations/20261208000000_retention.sql' },
       { name: 'purge_user_data', purposeAr: 'حذف بيانات المستخدم والصفوف المرتبطة حسب دوال الترحيل.', sourcePath: 'supabase/migrations/20261211000000_offline_queue.sql' },
       { name: 'match_response_cache', purposeAr: 'بحث دلالي مقيّد بمستخدم وعتبة تشابه؛ لا تُنشأ إلا عند توفر pgvector.', sourcePath: 'supabase/migrations/20261210000000_response_cache.sql', requiresExtension: 'vector' },
+      { name: 'match_drive_files', purposeAr: 'بحث دلالي في فهرس ملفات Drive مقيّد بمستخدم وعتبة تشابه؛ لا تُنشأ إلا عند توفر pgvector.', sourcePath: 'supabase/migrations/20261217000000_drive_file_index.sql', requiresExtension: 'vector' },
       { name: 'claim_offline_jobs', purposeAr: 'سحب ذري لمهام مؤهلة من الطابور.', sourcePath: 'supabase/migrations/20261211000000_offline_queue.sql' },
       { name: 'requeue_stale_offline_jobs', purposeAr: 'إعادة معالجة المهام التي علق تنفيذها.', sourcePath: 'supabase/migrations/20261211000000_offline_queue.sql' },
       { name: 'semantic_probe_rows_today', purposeAr: 'عدد يومي مجمّع لعينات القياس.', sourcePath: 'supabase/migrations/20261212000000_semantic_probe_samples.sql' },
