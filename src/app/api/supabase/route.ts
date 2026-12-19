@@ -5,6 +5,7 @@ import { requireUser } from '@/lib/requireAuth';
 import { enforceRateLimit } from '@/lib/rateLimit';
 import { guardWriteRequest } from '@/lib/supabaseWriteGuard';
 import { languageForPath, sanitizeWorkspacePath } from '@/lib/workspace';
+import { SUPABASE_SYNC_MAX_BODY_BYTES, payloadTooLargeResponse, readJsonBodyWithLimit } from '@/lib/bodyGuard';
 import {
   DEFAULT_SUPABASE_URL,
   SUPABASE_TABLES,
@@ -270,12 +271,14 @@ export async function POST(req: NextRequest) {
   const cfg = getConfig();
   if (!cfg.configured) return notConfiguredResponse(cfg.projectRef);
 
-  let body: Record<string, unknown>;
-  try {
-    body = (await req.json()) as Record<string, unknown>;
-  } catch {
+  const bodyRead = await readJsonBodyWithLimit(req, SUPABASE_SYNC_MAX_BODY_BYTES);
+  if (!bodyRead.ok) {
+    if (bodyRead.reason === 'payload-too-large') {
+      return applyCookies(payloadTooLargeResponse(bodyRead.maxBytes));
+    }
     return NextResponse.json({ ok: false, error: 'invalid-json' }, { status: 400 });
   }
+  const body = bodyRead.body as Record<string, unknown>;
 
   if (body?.action === 'provision') {
     const headers = { 'Cache-Control': 'private, no-store' };
