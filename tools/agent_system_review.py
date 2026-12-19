@@ -22,8 +22,10 @@ from __future__ import annotations
 
 import argparse
 import re
+import subprocess
 import sys
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -161,9 +163,11 @@ SECTIONS: list[Section] = [
         Item("ذاكرة رسومية: كيانات وعلاقات", "P3", MISSING,
              "غير موجودة (مؤجَّلة P3).", []),
         Item("ذاكرة تخزين دلالية للاستجابات", "P1", OK,
-             "ذاكرة دلالية على Supabase/pgvector: جدول response_cache بمتجه 128 بُعداً وفهرس HNSW ودالة match_response_cache بعتبة 0.92، وتضمين محلي حتمي (Feature Hashing ثنائي اللغة + تجذيع عربي خفيف، 0ms و$0 بلا API). تُفحص قبل النموذج في direct/agent وتُحفظ بعدها، مع استبعاد كامل لأي طلب فيه PII محجوب أو سياق معقّد (history/files/connectors) أو بثّ. الحد المعلن: الترحيل 11 مطبَّق حيًا ومتحقَّق (RLS مفعّل، وصفر منح على الجدول)، ودالة match_response_cache وحدها تحمل EXECUTE لـ anon/authenticated (تحقّق 2026-12-07)، وسحبها ترحيل قادم، لكن PGlite لا يحمل pgvector فتُثبَّت بنية SQL نصياً في اختبارات القاعدة بدل تشغيلها؛ وسلوك المطابقة الدلالية يُقاس على الطبقة الشبكية في vitest.",
+             "ذاكرة دلالية على Supabase/pgvector: جدول response_cache بمتجه 128 بُعداً وفهرس HNSW ودالة match_response_cache بعتبة 0.92، وتضمين محلي حتمي (Feature Hashing ثنائي اللغة + تجذيع عربي خفيف، 0ms و$0 بلا API). تُفحص قبل النموذج في direct/agent وتُحفظ بعدها، مع استبعاد كامل لأي طلب فيه PII محجوب أو سياق معقّد (history/files/connectors) أو بثّ. صلاحية EXECUTE: كانت match_response_cache تحملها لـ anon/authenticated بمنح PUBLIC الافتراضي، فسُحبت بالترحيل 20261213000000_function_public_execute.sql (سحب من public/anon/authenticated عنها وعن الدالتين الشقيقتين + تحقق داخل الترحيل نفسه يفشل بصوت عالٍ إن بقي أي منفذ) ثم بالترحيل 20261213000001_fix_rows_today_revoke.sql (السحب آخرًا بلا منح بعده)؛ الحالة الحية المقيسة 2026-12-19: anon=false وauthenticated=false وservice_role=true على الدوال الثلاث (proacl بلا PUBLIC). الحد المعلن: PGlite لا يحمل pgvector فتُثبَّت بنية SQL نصياً في اختبارات القاعدة بدل تشغيلها؛ وسلوك المطابقة الدلالية يُقاس على الطبقة الشبكية في vitest. الحالة الحية تُقرأ من كتالوج قاعدة الإنتاج (pg_proc) وقت القراءة، لا من هذه القائمة.",
              [P("supabase/migrations/20261210000000_response_cache.sql", r"vector\(128\)"),
               P("supabase/migrations/20261210000000_response_cache.sql", r"hnsw"),
+              P("supabase/migrations/20261213000000_function_public_execute.sql", r"match_response_cache\(uuid, vector, float8, int\) from public, anon, authenticated"),
+              P("supabase/migrations/20261213000001_fix_rows_today_revoke.sql", r"semantic_probe_rows_today"),
               P("src/lib/semanticMemory.ts", r"computeLocalEmbedding"),
               P("src/lib/responseCache.ts", r"isCacheEligible"),
               P("src/app/api/agent/route.ts", r"lookupCachedResponse"),
@@ -221,7 +225,7 @@ SECTIONS: list[Section] = [
     ]),
     Section("5. الأمان والحوكمة", [
         Item("صلاحيات + موافقات بشرية + سجل تدقيق", "P1", PARTIAL,
-             "مصادقة إلزامية fail-closed على كل المسارات (33/33، عدا أسطح المصادقة الستة المستثناة صراحةً) + موافقات OAuth بشرية — لكن سجل التدقيق مخطط مرجعي لخلية D1 فقط (events.sql) وغير مفعّل في قاعدة الإنتاج.",
+             "مصادقة إلزامية fail-closed على كل المسارات (__PROTECTED_ROUTES__/__GATED_ROUTES__ محمي بـ requireUser، عدا __AUTH_SURFACES__ من أسطح المصادقة المستثناة صراحةً تحت src/app/api/auth/ — عدّ حيّ من الشجرة بمنهجية readinessScore نفسها) + موافقات OAuth بشرية — لكن سجل التدقيق مخطط مرجعي لخلية D1 فقط (events.sql) وغير مفعّل في قاعدة الإنتاج.",
              [P("src/lib/requireAuth.ts"),
               P("src/lib/cells/events.sql", r"events"),
               P("tools/readinessScore.mjs")]),
@@ -274,7 +278,7 @@ SECTIONS: list[Section] = [
         # الكاش، نسبة استئناف الطابور، وتوزيع أسباب الفشل — لكن يبقى البند جزئياً
         # بصدق: لا عداد توكنات/تكلفة محسوب من usage الفعلي لكل مهمة.
         Item("تقييم مستمر: اختبارات + مقاييس تكلفة وجودة", "P1", PARTIAL,
-             "1727 حالة Vitest في 137 ملفًا داخل CI (lint/typecheck/vitest/build/audit + node:test) + بوابة تقييم وكيل حتمية + مقاييس تشغيل فعلية: نسبة إصابة/تفويت الكاش (getCacheStats، عدّاد ذاكرة + نافذة Redis 7 أيام)، نسبة استئناف الطابور وتوزيع حالاته، وكلها في /api/health؛ يبقى الناقص عدّاد تكلفة/جودة محسوب من usage الفعلي لكل مهمة.",
+             "__DECLARED_TESTS__ حالة اختبار معلنة في __TEST_FILES__ ملف Vitest داخل CI (عدّ حيّ من الشجرة بمنهجية readinessScore؛ العدد المنفَّذ يطبعه Vitest عند التشغيل ولا يُثبَّت هنا) (lint/typecheck/vitest/build/audit + node:test) + بوابة تقييم وكيل حتمية + مقاييس تشغيل فعلية: نسبة إصابة/تفويت الكاش (getCacheStats، عدّاد ذاكرة + نافذة Redis 7 أيام)، نسبة استئناف الطابور وتوزيع حالاته، وكلها في /api/health؛ يبقى الناقص عدّاد تكلفة/جودة محسوب من usage الفعلي لكل مهمة.",
              [P(".github/workflows/ci.yml", r"matrix"),
               P("tests/agentEval.test.ts"),
               P("package.json", r"eval:agent"),
@@ -362,6 +366,77 @@ LEGEND = "الحالة: ✅ موجود | 🟡 جزئي | ❌ غير موجود |
 PRIORITY_NOTE = "الأولوية تحت قيد $0: P1 عالية، P2 متوسطة، P3 منخفضة."
 
 
+def _walk(rel_dir: str, suffix_pred) -> list[Path]:
+    """كل الملفات تحت rel_dir بمطابقة لاحقة، متجاهلاً المدخلات المخفية.
+
+    مرآة `walk` في tools/readinessScore.mjs: نفس التجاهل للمدخلات المخفية
+    (مثل tests/.probe-*) حتى لا يتحرّك العدّاد أثناء تشغيل متوازٍ.
+    """
+    base = ROOT / rel_dir
+    found: list[Path] = []
+    if not base.is_dir():
+        return found
+    for path in sorted(base.rglob("*")):
+        if any(part.startswith(".") for part in path.relative_to(base).parts):
+            continue
+        if path.is_file() and suffix_pred(path.name):
+            found.append(path)
+    return found
+
+
+def live_numbers() -> dict[str, int]:
+    """أرقام حية من الشجرة، بمنهجية readinessScore نفسها (لا أرقام منسوخة).
+
+    - الاختبارات: عدد الحالات «المعلنة» (it/test عند بداية سطر، بلا .each)
+      في ملفات *.test.ts(x) — العدد المنفَّذ يطبعه Vitest عند التشغيل ولا
+      يُثبَّت هنا، وإلا تقادم كما تقادم «1727 في 137» قبله.
+    - المسارات: gated = route.ts خارج src/app/api/auth/، وprotected منها
+      ما يحمل requireUser نصيًا.
+    """
+    test_files = _walk("tests", lambda n: n.endswith(".test.ts") or n.endswith(".test.tsx"))
+    declared_re = re.compile(r"^\s*(?:it|test)(?:\.(?:only|skip|todo))?\s*\(", re.M)
+    declared = sum(
+        len(declared_re.findall(p.read_text(encoding="utf-8", errors="replace")))
+        for p in test_files
+    )
+    route_files = _walk("src/app/api", lambda n: n == "route.ts")
+    auth_prefix = "src/app/api/auth/"
+    auth_surfaces = [p for p in route_files if str(p.relative_to(ROOT)).startswith(auth_prefix)]
+    gated = [p for p in route_files if p not in auth_surfaces]
+    protected = sum(
+        1 for p in gated if "requireUser" in p.read_text(encoding="utf-8", errors="replace")
+    )
+    return {
+        "test_files": len(test_files),
+        "declared_tests": declared,
+        "gated_routes": len(gated),
+        "protected_routes": protected,
+        "auth_surfaces": len(auth_surfaces),
+    }
+
+
+def fill_live_tokens(note: str, numbers: dict[str, int]) -> str:
+    """يستبدل رموز __TEST_FILES__ ونظرائها بأعداد الشجرة الحية."""
+    return (
+        note.replace("__TEST_FILES__", str(numbers["test_files"]))
+        .replace("__DECLARED_TESTS__", str(numbers["declared_tests"]))
+        .replace("__PROTECTED_ROUTES__", str(numbers["protected_routes"]))
+        .replace("__GATED_ROUTES__", str(numbers["gated_routes"]))
+        .replace("__AUTH_SURFACES__", str(numbers["auth_surfaces"]))
+    )
+
+
+def current_branch() -> str:
+    try:
+        out = subprocess.run(
+            ["git", "rev-parse", "--abbrev-ref", "HEAD"],
+            cwd=ROOT, capture_output=True, text=True, timeout=10, check=True,
+        ).stdout.strip()
+        return out or "غير معروف"
+    except Exception:  # noqa: BLE001 — خارج git أو بلا git: نعلن ولا نخمن
+        return "غير معروف (خارج git)"
+
+
 def run_probe(probe: Probe) -> str | None:
     """يعيد None عند النجاح، ورسالة فشل صريحة عند غياب الدليل."""
     path = ROOT / probe.path
@@ -381,6 +456,7 @@ def main() -> int:
     args = ap.parse_args()
 
     warnings: list[str] = []
+    numbers = live_numbers()
     counts = {OK: 0, PARTIAL: 0, MISSING: 0, NOT_REQUIRED: 0}
     p1_missing: list[str] = []
     deferred: list[str] = []
@@ -389,9 +465,13 @@ def main() -> int:
     lines: list[str] = []
     lines.append("# قائمة مراجعة مكونات نظام الوكلاء (2027) — معبّأة آلياً")
     lines.append("")
-    lines.append(f"تم توليدها بواسطة `tools/agent_system_review.py` بتاريخ **2026-12-07** على فرع "
-                 f"`arena/541e39a1-celasay`: كل حالة ✅/🟡 مدعومة بمجسّات دليل آلية (ملف + نمط) "
-                 f"فُحصت ضد الشجرة، وأي دليل غائب يُسقط البند إلى ❌ (لا نجاح صامت).")
+    # التاريخ والفرع يُقرآن وقت التوليد (كانا مثبتين يدوياً فتقادما بصمت:
+    # فرعٌ لفرعٍ آخر وتاريخُ قياسٍ قديم يظهران كأنهما لحظة التوليد الحالية).
+    generated_on = datetime.now(timezone.utc).date().isoformat()
+    lines.append(f"تم توليدها بواسطة `tools/agent_system_review.py` بتاريخ **{generated_on}** على فرع "
+                 f"`{current_branch()}`: كل حالة ✅/🟡 مدعومة بمجسّات دليل آلية (ملف + نمط) "
+                 f"فُحصت ضد الشجرة، وأي دليل غائب يُسقط البند إلى ❌ (لا نجاح صامت). ملاحظات البنود نفسها "
+                 f"تقييم يدوي مؤرخ داخل نصها، وقد تتقادم هي قبل أن تتقادم المجسّات — الحالة الحية تُقرأ من أنظمتها لا من هذه القائمة وحدها.")
     lines.append("")
     lines.append(LEGEND)
     lines.append("")
@@ -428,7 +508,7 @@ def main() -> int:
             if item.probes and status != MISSING:
                 paths = sorted({p.path for p in item.probes})
                 evidence = "<br>الدليل: " + "، ".join(f"`{p}`" for p in paths)
-            lines.append(f"| {item.name} | {status} | {item.priority} | {item.note}{evidence} |")
+            lines.append(f"| {item.name} | {status} | {item.priority} | {fill_live_tokens(item.note, numbers)}{evidence} |")
         lines.append("")
 
     lines.append("## الخلاصة")
@@ -448,7 +528,7 @@ def main() -> int:
     lines.append("### قراءة سريعة")
     lines.append("- **نقاط القوة (✅):** مخرجات JSON مقيّدة مع تحقق، إخفاء PII قبل النماذج مع استعادة محلية (piiGuard)، كاشف حلقات ببصمة canonical، خزنة اعتماد OAuth بصلاحيات ضيقة، دفاع حقن تعليمات متعدد الطبقات، حدود موارد صارمة، مترجم نية عربي حتمي، مهارات خلوية مُصدَّرة، ذاكرة قصيرة/طويلة/ملفات، مزامنة أجهزة، مراقبة استباقية Sentinel، اختبارات ذهبية، تصنيف فشل، عزل مستأجرين، سجل قرار مقروء.")
     lines.append("- **الفجوات الحرجة (❌ P1):** لا شيء — صفر فجوة P1 قابلة للتنفيذ في بيئة Serverless تحت قيد $0 (البند المعماري الوحيد موسوم ➖ مع سبب صريح).")
-    lines.append("- **أكبر خطوة تالية:** المجدول الجديد `.github/workflows/queue-drain.yml` (كل 10 دقائق، GitHub Actions لا Vercel Cron) يصرّف الطابور حياً، والقياس (getCacheStats/getQueueStats + /api/health/subsystems + Sentinel) يقرأ أرقاماً حقيقية منذ تطبيق الترحيلين 11 و12 في 2026-12-07؛ الخطوة الباقية قراءة أسبوع من نسبة الاستئناف ونسبة إصابة الكاش قبل أي ميزة جديدة.")
+    lines.append("- **أكبر خطوة تالية:** المجدول `.github/workflows/queue-drain.yml` موجود في الكود (كل 10 دقائق عبر GitHub Actions لا Vercel Cron)، لكن «يُصرّف الطابور حياً» لا يُثبَت من المستودع — يُقرأ من حالة الـworkflow وتشغيلاته المجدولة في GitHub وقت القراءة (عند قياس 2026-12-19 كان الـworkflow في حالة `disabled_manually` بلا أي تشغيلة مجدولة إطلاقاً، بينما جدول الطابور حيٌّ في الإنتاج والطابور فارغ؛ تفعيله إجراء بيد المالك من واجهة GitHub). والقياس (getCacheStats/getQueueStats + /api/health/subsystems + Sentinel) يقرأ أرقاماً حقيقية منذ تطبيق الترحيلين 11 و12؛ الخطوة الباقية بعد تفعيل المجدول: قراءة أسبوع من نسبة الاستئناف ونسبة إصابة الكاش قبل أي ميزة جديدة.")
 
     report = "\n".join(lines) + "\n"
 

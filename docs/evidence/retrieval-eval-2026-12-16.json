@@ -10,7 +10,7 @@
   "corpus": {
     "source": "Git-tracked UTF-8 text files read from the local working tree",
     "files": 785,
-    "sha256": "47655c5fe3ad0712e4fdcc89244b5b8a3914dc5ccda30a7529120cfd0364ad11",
+    "sha256": "3cb2a6f5c50fce8be6cb0805611e6d250374b2eff8fd2955aa4f97b15eabb93b",
     "ranker": "src/lib/repoRetrieval.ts::rankFiles",
     "scannedCharactersPerFile": 8000,
     "beyondPrefixSymbolLookup": "exact whole code identifiers from query/alias variants across the remaining file content",
@@ -410,9 +410,13 @@
       "query": "كيف يُرفض المستخدم غير المسجل قبل تنفيذ طلب وكيل المحادثة؟",
       "expectedPath": "src/app/api/agent/route.ts",
       "expectedScore": 7,
-      "expectedRank": 1,
+      "expectedRank": 2,
       "foundInTop12": true,
       "top12": [
+        {
+          "path": "docs/AGENT-SYSTEM-REVIEW-2027.md",
+          "score": 7
+        },
         {
           "path": "src/app/api/agent/route.ts",
           "score": 7
@@ -420,10 +424,6 @@
         {
           "path": "tools/agent_system_review.py",
           "score": 7
-        },
-        {
-          "path": "docs/AGENT-SYSTEM-REVIEW-2027.md",
-          "score": 6
         },
         {
           "path": "docs/DEPLOYMENT-AGENT-AR.md",
@@ -1130,9 +1130,13 @@
       "query": "مين بيرفض الطلب لو المستخدم مش عامل تسجيل دخول على /api/agent؟",
       "expectedPath": "src/app/api/agent/route.ts",
       "expectedScore": 7,
-      "expectedRank": 1,
+      "expectedRank": 2,
       "foundInTop12": true,
       "top12": [
+        {
+          "path": "docs/AGENT-SYSTEM-REVIEW-2027.md",
+          "score": 7
+        },
         {
           "path": "src/app/api/agent/route.ts",
           "score": 7
@@ -1140,10 +1144,6 @@
         {
           "path": "tools/agent_system_review.py",
           "score": 7
-        },
-        {
-          "path": "docs/AGENT-SYSTEM-REVIEW-2027.md",
-          "score": 6
         },
         {
           "path": "docs/DEPLOYMENT-AGENT-AR.md",
@@ -1798,6 +1798,10 @@
           "score": 3.4
         },
         {
+          "path": "docs/AGENT-SYSTEM-REVIEW-2027.md",
+          "score": 3.2
+        },
+        {
           "path": "src/app/api/supabase/route.ts",
           "score": 3.2
         },
@@ -1835,10 +1839,6 @@
         },
         {
           "path": "tests/authRoutesCoverage.test.ts",
-          "score": 3
-        },
-        {
-          "path": "tests/mfaHardening.test.ts",
           "score": 3
         }
       ]
