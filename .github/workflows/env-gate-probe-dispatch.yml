@@ -12,4 +12,4 @@ permissions:
 
 jobs:
   probe:
-    uses: celiaelazamey-arch/celasay/.github/workflows/env-gate-probe.yml@2c3ab6e53bad2a1dde0dc9fc01c50bdca39c2c0e
+    uses: celiaelazamey-arch/celasay/.github/workflows/env-gate-probe.yml@61ba5867353022ddb86c716b2525981e131d4d12
