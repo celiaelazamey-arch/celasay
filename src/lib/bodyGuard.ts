@@ -11,8 +11,10 @@ export const DEFAULT_BODY_READ_TIMEOUT_MS = 15_000;
 
 export interface BodySizeCheckResult {
   ok: boolean;
-  /** Declared length, or zero when the request uses a streaming body without Content-Length. */
+  /** Declared length hint, or zero when Content-Length is absent (capped at MAX_SAFE_INTEGER). */
   contentLength: number;
+  /** Exact parsed header value; only the stream reader decides whether actual bytes exceed the limit. */
+  declaredContentLength: bigint | null;
   response?: NextResponse;
 }
 
@@ -52,9 +54,10 @@ function validateMaxBytes(maxBytes: number): void {
 }
 
 /**
- * Validates request framing and a trustworthy Content-Length hint.
- * This is only a preflight; `readBoundedRequestBody` also enforces the actual
- * byte count while consuming the stream.
+ * Validates request framing and parses Content-Length as a hint only.
+ * It deliberately does not reject based on a large declared value: the
+ * streaming reader is the authority for the actual byte limit and rejects
+ * mismatches after EOF (or as soon as actual bytes cross the ceiling).
  */
 export function checkRequestBodySize(
   req: Request,
@@ -65,31 +68,29 @@ export function checkRequestBodySize(
   const rawHeader = req.headers.get('content-length');
   const transferEncoding = req.headers.get('transfer-encoding');
   if (rawHeader !== null && transferEncoding !== null) {
-    return { ok: false, contentLength: 0, response: badRequest('invalid-content-length') };
+    return { ok: false, contentLength: 0, declaredContentLength: null, response: badRequest('invalid-content-length') };
   }
 
-  if (rawHeader === null) return { ok: true, contentLength: 0 };
+  if (rawHeader === null) return { ok: true, contentLength: 0, declaredContentLength: null };
 
   const normalized = rawHeader.trim();
   // A comma-joined value can represent duplicate, conflicting Content-Length
   // headers. Reject it instead of allowing a proxy/parser differential.
   if (!/^\d+$/.test(normalized)) {
-    return { ok: false, contentLength: 0, response: badRequest('invalid-content-length') };
+    return { ok: false, contentLength: 0, declaredContentLength: null, response: badRequest('invalid-content-length') };
   }
 
   let declared: bigint;
   try {
     declared = BigInt(normalized);
   } catch {
-    return { ok: false, contentLength: 0, response: badRequest('invalid-content-length') };
+    return { ok: false, contentLength: 0, declaredContentLength: null, response: badRequest('invalid-content-length') };
   }
 
-  if (declared > BigInt(maxBytes)) {
-    const receivedBytes = declared <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(declared) : normalized;
-    return { ok: false, contentLength: maxBytes, response: tooLarge(maxBytes, receivedBytes) };
-  }
-
-  return { ok: true, contentLength: Number(declared) };
+  const contentLength = declared <= BigInt(Number.MAX_SAFE_INTEGER)
+    ? Number(declared)
+    : Number.MAX_SAFE_INTEGER;
+  return { ok: true, contentLength, declaredContentLength: declared };
 }
 
 function cancelReader(reader: ReadableStreamDefaultReader<Uint8Array>, reason: string): void {
@@ -139,9 +140,9 @@ export async function readBoundedRequestBody(
     return { ok: false, response: preflight.response! };
   }
 
-  const declaredLength = req.headers.get('content-length') === null ? null : preflight.contentLength;
+  const declaredLength = preflight.declaredContentLength;
   if (!req.body) {
-    if (declaredLength !== null && declaredLength !== 0) {
+    if (declaredLength !== null && declaredLength !== 0n) {
       return { ok: false, response: badRequest('content-length-mismatch') };
     }
     return { ok: true, bytes: new Uint8Array(0), bytesRead: 0 };
@@ -194,7 +195,7 @@ export async function readBoundedRequestBody(
         cancelReader(reader, 'request-body-too-large');
         return { ok: false, response: tooLarge(maxBytes, bytesRead) };
       }
-      if (declaredLength !== null && bytesRead > declaredLength) {
+      if (declaredLength !== null && BigInt(bytesRead) > declaredLength) {
         cancelReader(reader, 'content-length-mismatch');
         return { ok: false, response: badRequest('content-length-mismatch') };
       }
@@ -202,7 +203,7 @@ export async function readBoundedRequestBody(
       chunks.push(chunk);
     }
 
-    if (declaredLength !== null && bytesRead !== declaredLength) {
+    if (declaredLength !== null && BigInt(bytesRead) !== declaredLength) {
       return { ok: false, response: badRequest('content-length-mismatch') };
     }
 

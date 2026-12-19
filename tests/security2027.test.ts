@@ -694,17 +694,18 @@ describe('2027 AI Red-Teaming & Guardrail Verification', () => {
     expect(sanitized.flaggedPatterns).toContain('canary-token-detected');
   });
 
-  it('enforces request body size bounds on agent endpoints', async () => {
-    const tooLarge = 15 * 1024 * 1024;
+  it('treats Content-Length as a hint; the bounded stream reader owns the actual size decision', async () => {
+    const declaredBytes = 15 * 1024 * 1024;
     const req = new NextRequest('http://localhost/api/agent', {
       method: 'POST',
       headers: {
-        'content-length': String(tooLarge),
+        'content-length': String(declaredBytes),
       },
     });
     const check = checkRequestBodySize(req, WORKSPACE_MAX_BODY_BYTES);
-    expect(check.ok).toBe(false);
-    expect(check.response?.status).toBe(413);
+    expect(check.ok).toBe(true);
+    expect(check.contentLength).toBe(declaredBytes);
+    expect(check.declaredContentLength).toBe(BigInt(declaredBytes));
   });
 });
 

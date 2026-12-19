@@ -98,20 +98,30 @@ describe('bounded request-body reader', () => {
     expect(body.state.pulls).toBeLessThan(4);
   });
 
-  it('rejects a Content-Length larger than the route limit before reading the stream', async () => {
-    const body = streamingRequest([bytes('small')], { 'Content-Length': '1048577' });
-    const result = await readBoundedRequestBody(body.request, DEFAULT_MAX_BODY_BYTES);
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.response.status).toBe(413);
-      await expect(result.response.json()).resolves.toMatchObject({
+  it('uses streamed bytes, not an oversized Content-Length claim, as the size authority', async () => {
+    const shortBody = streamingRequest([bytes('small')], { 'Content-Length': '1048577' });
+    const shortResult = await readBoundedRequestBody(shortBody.request, DEFAULT_MAX_BODY_BYTES);
+    expect(shortResult.ok).toBe(false);
+    if (!shortResult.ok) {
+      expect(shortResult.response.status).toBe(400);
+      await expect(shortResult.response.json()).resolves.toMatchObject({ error: 'content-length-mismatch' });
+    }
+    expect(shortBody.state.pulls).toBeGreaterThan(0);
+
+    const actualOverflow = streamingRequest([bytes('123'), bytes('45'), bytes('678')], {
+      'Content-Length': '8',
+    });
+    const overflowResult = await readBoundedRequestBody(actualOverflow.request, 4);
+    expect(overflowResult.ok).toBe(false);
+    if (!overflowResult.ok) {
+      expect(overflowResult.response.status).toBe(413);
+      await expect(overflowResult.response.json()).resolves.toMatchObject({
         error: 'payload-too-large',
-        maxBytes: DEFAULT_MAX_BODY_BYTES,
-        receivedBytes: 1_048_577,
+        maxBytes: 4,
+        receivedBytes: 5,
       });
     }
-    expect(body.state.cancelled).toBe(true);
-    expect(body.request.body?.locked).toBe(false);
+    expect(actualOverflow.state.cancelled).toBe(true);
   });
 
   it('rejects a declared length smaller than the bytes actually streamed', async () => {
