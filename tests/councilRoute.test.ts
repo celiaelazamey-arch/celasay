@@ -1,3 +1,10 @@
+// This suite exercises agent behavior independently of task persistence;
+// task ownership, storage failures and route integration have dedicated tests.
+vi.mock('@/lib/agentTaskStore', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@/lib/agentTaskStore')>(),
+  resolveAgentTask: async () => 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+}));
+
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import React from 'react';

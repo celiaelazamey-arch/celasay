@@ -9,8 +9,8 @@
   },
   "corpus": {
     "source": "Git-tracked UTF-8 text files read from the local working tree",
-    "files": 775,
-    "sha256": "09ff3bb7347eade499e96bdbb1b35a61589e42d025c938f93d472d148a983a91",
+    "files": 800,
+    "sha256": "c8c5f8ee7ca2ccde29ee01f874f92898de0e151cd9118fac0f861d40f5e16069",
     "ranker": "src/lib/repoRetrieval.ts::rankFiles",
     "scannedCharactersPerFile": 8000,
     "beyondPrefixSymbolLookup": "exact whole code identifiers from query/alias variants across the remaining file content",
@@ -314,10 +314,6 @@
           "score": 2
         },
         {
-          "path": "src/lib/agentEngine.ts",
-          "score": 2
-        },
-        {
           "path": "src/lib/cells/index.ts",
           "score": 2
         },
@@ -339,6 +335,10 @@
         },
         {
           "path": "src/lib/localSmallGenerative.ts",
+          "score": 2
+        },
+        {
+          "path": "src/lib/patchProposal.ts",
           "score": 2
         }
       ]
@@ -1630,6 +1630,10 @@
           "score": 3
         },
         {
+          "path": "docs/EXECUTION-PLAN.md",
+          "score": 3
+        },
+        {
           "path": "docs/EXTERNAL-REVIEW-PLAN-AR.md",
           "score": 3
         },
@@ -1655,10 +1659,6 @@
         },
         {
           "path": "src/lib/semanticMemory.ts",
-          "score": 3
-        },
-        {
-          "path": "tools/agent_system_review.py",
           "score": 3
         }
       ]
@@ -1758,6 +1758,10 @@
           "score": 2
         },
         {
+          "path": "src/lib/agentToolCheckpoint.ts",
+          "score": 2
+        },
+        {
           "path": "src/lib/retrievalAliases.ts",
           "score": 2
         },
@@ -1775,10 +1779,6 @@
         },
         {
           "path": "src/lib/intentPlanAlignment.ts",
-          "score": 0.8
-        },
-        {
-          "path": "tests/test_layers.py",
           "score": 0.8
         }
       ]

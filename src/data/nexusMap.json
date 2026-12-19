@@ -6,7 +6,7 @@
     "repo": "celiaelazamey-arch/celasay",
     "productionUrl": "https://celasay.pro",
     "healthPath": "/api/health",
-    "repoFiles": 821,
+    "repoFiles": 846,
     "driveFiles": 106,
     "drivePresent": 79,
     "drivePending": 27,
@@ -18,7 +18,7 @@
     "vercelScope": "الالتزام المنشور يُستنسخ في commitSha داخل /api/health"
   },
   "counts": {
-    "github": 821,
+    "github": 846,
     "drive": 106,
     "vercel": 1
   },
@@ -1782,6 +1782,12 @@
       ]
     },
     {
+      "path": "src/app/api/integrations/permissions/route.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "src/app/api/leaderboard/route.ts",
       "surfaces": [
         "github"
@@ -2040,6 +2046,12 @@
       ]
     },
     {
+      "path": "src/components/integrations/IntegrationConsentCard.tsx",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "src/components/manus/ComposerFigure.tsx",
       "surfaces": [
         "github"
@@ -2160,6 +2172,12 @@
       ]
     },
     {
+      "path": "src/lib/agentConnectorExecutor.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "src/lib/agentEngine.ts",
       "surfaces": [
         "github"
@@ -2167,6 +2185,24 @@
     },
     {
       "path": "src/lib/agentMetrics.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/agentPendingStepStore.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/agentTaskStore.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/agentToolCheckpoint.ts",
       "surfaces": [
         "github"
       ]
@@ -2454,6 +2490,12 @@
       ]
     },
     {
+      "path": "src/lib/googleOAuthScopes.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "src/lib/googleWorkspaceConnector.ts",
       "surfaces": [
         "github"
@@ -2461,6 +2503,12 @@
     },
     {
       "path": "src/lib/hikmah/intent.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/integrationConsent.ts",
       "surfaces": [
         "github"
       ]
@@ -3006,7 +3054,37 @@
       ]
     },
     {
+      "path": "supabase/migrations/20261216000000_connector_tool_permissions.sql",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "supabase/migrations/20261217000000_owned_tasks.sql",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "supabase/migrations/20261218000000_pending_drive_step_decisions.sql",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "tests/adaptiveRouter.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/agentConnectorExecutor.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/agentConnectorPglite.test.ts",
       "surfaces": [
         "github"
       ]
@@ -3042,6 +3120,12 @@
       ]
     },
     {
+      "path": "tests/agentPendingStepStore.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "tests/agentSampling.test.ts",
       "surfaces": [
         "github"
@@ -3049,6 +3133,30 @@
     },
     {
       "path": "tests/agentStreamPayload.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/agentTaskPglite.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/agentTaskRoute.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/agentTaskStore.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/agentToolCheckpoint.test.ts",
       "surfaces": [
         "github"
       ]
@@ -3282,6 +3390,12 @@
       ]
     },
     {
+      "path": "tests/connectorPermissions.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "tests/connectorsModal.test.tsx",
       "surfaces": [
         "github"
@@ -3355,6 +3469,24 @@
     },
     {
       "path": "tests/driveProjectSync.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/driveRefreshConcurrency.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/driveRefreshPostgres.config.mjs",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/driveRefreshPostgres.test.mjs",
       "surfaces": [
         "github"
       ]
@@ -3553,6 +3685,12 @@
     },
     {
       "path": "tests/ingestPreflight.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/integrationConsentCard.test.tsx",
       "surfaces": [
         "github"
       ]
@@ -3816,6 +3954,12 @@
       ]
     },
     {
+      "path": "tests/ownedTasks.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "tests/ownerSettingsVerdict.test.ts",
       "surfaces": [
         "github"
@@ -3823,6 +3967,12 @@
     },
     {
       "path": "tests/patchProposal.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/pendingDriveDecision.test.ts",
       "surfaces": [
         "github"
       ]

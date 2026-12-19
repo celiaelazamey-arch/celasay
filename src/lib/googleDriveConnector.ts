@@ -16,49 +16,15 @@ import {
   getConnectorRecord,
   rotateConnectorRecordSnapshot,
   upsertConnectorRecord,
+  updateConnectorTokensSnapshot,
   type StoredConnectorRecord,
 } from '@/lib/userConnectorsStore';
 import { sanitizeWorkspacePath } from '@/lib/workspace';
 
 export type { StoredConnectorRecord };
 
-export const GOOGLE_DRIVE_PROVIDER = 'google_drive';
-/** Incremental Consent: app-created & user-selected files only (non-restricted). */
-export const GOOGLE_DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
-export const GOOGLE_USERINFO_EMAIL_SCOPE = 'https://www.googleapis.com/auth/userinfo.email';
-export const GOOGLE_DRIVE_OAUTH_SCOPES = `${GOOGLE_DRIVE_SCOPE} ${GOOGLE_USERINFO_EMAIL_SCOPE}`;
-
-/**
- * Optional Google Workspace upgrade. The Drive-only grant remains the default;
- * users explicitly choose this larger least-privilege grant from the Workspace
- * card. Gmail can read mail and create drafts, and Celasay deliberately has no
- * send API/action. Google defines the minimum draft-capable `gmail.compose`
- * scope broadly enough to send too; this provider-level limit is documented.
- * Calendar, Docs, Sheets, and Slides are read-only.
- */
-export const GOOGLE_GMAIL_READONLY_SCOPE = 'https://www.googleapis.com/auth/gmail.readonly';
-export const GOOGLE_GMAIL_COMPOSE_SCOPE = 'https://www.googleapis.com/auth/gmail.compose';
-export const GOOGLE_CALENDAR_READONLY_SCOPE =
-  'https://www.googleapis.com/auth/calendar.events.readonly';
-export const GOOGLE_DOCS_READONLY_SCOPE =
-  'https://www.googleapis.com/auth/documents.readonly';
-export const GOOGLE_SHEETS_READONLY_SCOPE =
-  'https://www.googleapis.com/auth/spreadsheets.readonly';
-export const GOOGLE_SLIDES_READONLY_SCOPE =
-  'https://www.googleapis.com/auth/presentations.readonly';
-export const GOOGLE_WORKSPACE_SCOPES = [
-  GOOGLE_GMAIL_READONLY_SCOPE,
-  GOOGLE_GMAIL_COMPOSE_SCOPE,
-  GOOGLE_CALENDAR_READONLY_SCOPE,
-  GOOGLE_DOCS_READONLY_SCOPE,
-  GOOGLE_SHEETS_READONLY_SCOPE,
-  GOOGLE_SLIDES_READONLY_SCOPE,
-] as const;
-export const GOOGLE_WORKSPACE_OAUTH_SCOPES = [
-  GOOGLE_DRIVE_SCOPE,
-  GOOGLE_USERINFO_EMAIL_SCOPE,
-  ...GOOGLE_WORKSPACE_SCOPES,
-].join(' ');
+export * from '@/lib/googleOAuthScopes';
+import { GOOGLE_DRIVE_PROVIDER, GOOGLE_DRIVE_OAUTH_SCOPES } from '@/lib/googleOAuthScopes';
 export const GOOGLE_DRIVE_WORKSPACE_FOLDER = 'Celasay Arena Workspace';
 
 const GOOGLE_AUTH_URL = 'https://accounts.google.com/o/oauth2/v2/auth';
@@ -264,6 +230,10 @@ export async function getDriveConnectorRecord(
     userId,
     GOOGLE_DRIVE_PROVIDER
   );
+  return maskPinnedFolder(record, userId, cfg);
+}
+
+function maskPinnedFolder(record: StoredConnectorRecord | null, userId: string, cfg: GoogleDriveConfig): StoredConnectorRecord | null {
   if (record?.drive_folder_id && record.drive_folder_id === cfg.pinnedFolderId &&
       userId !== process.env.CELASAY_OWNER_ID?.trim()) return { ...record, drive_folder_id: null };
   return record;
@@ -386,20 +356,37 @@ export async function resolveValidDriveAccessToken(
     }
   }
 
+  // CAS protects storage, not the provider exchange: concurrent calls can still
+  // send the same refresh token to Google. Rotation at the provider can cause
+  // a loser to fail before the winner has saved; coordination requires a lock.
+  const reread = async (cause: unknown): Promise<{ accessToken: string; record: StoredConnectorRecord }> => {
+    const current = await getDriveConnectorRecord(userId);
+    if (!current) throw new Error('CONNECTOR_DISCONNECTED');
+    if (current.encrypted_access_token && current.access_token_expires_at &&
+        new Date(current.access_token_expires_at).getTime() > Date.now() + 60_000) {
+      try {
+        return { accessToken: decryptSecret(current.encrypted_access_token), record: current };
+      } catch { /* Preserve the original refresh/CAS error. */ }
+    }
+    throw cause;
+  };
   const refreshToken = decryptSecret(record.encrypted_refresh_token);
-  const refreshed = await refreshGoogleDriveToken(refreshToken);
-  const nextRefresh = refreshed.refresh_token || refreshToken;
-  await upsertDriveConnectorRecord({
-    userId,
-    accountEmail: record.account_email,
-    scope: refreshed.scope || record.scope,
-    refreshToken: nextRefresh,
-    accessToken: refreshed.access_token,
-    expiresInSec: refreshed.expires_in,
-    driveFolderId: record.drive_folder_id,
-  });
-
-  return { accessToken: refreshed.access_token, record };
+  let refreshed: GoogleTokenPayload;
+  try {
+    refreshed = await refreshGoogleDriveToken(refreshToken);
+  } catch (error) {
+    return reread(error);
+  }
+  const cfg = getGoogleDriveConfig();
+  const expiresAt = new Date(
+    Date.now() + Math.max(60, (refreshed.expires_in || 3600) - 60) * 1000
+  ).toISOString();
+  const updated = await updateConnectorTokensSnapshot(
+    { supabaseUrl: cfg.supabaseUrl, serviceKey: cfg.serviceKey }, record,
+    { refreshToken: refreshed.refresh_token || refreshToken, accessToken: refreshed.access_token, expiresAt }
+  );
+  if (!updated) return reread(new Error('CONNECTOR_REFRESH_CONFLICT'));
+  return { accessToken: refreshed.access_token, record: maskPinnedFolder(updated, userId, cfg)! };
 }
 
 export interface DriveFileSummary {

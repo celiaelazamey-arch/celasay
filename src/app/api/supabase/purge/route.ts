@@ -46,6 +46,8 @@ const PREVIEW_COUNT_KEYS = [
   'idempotencyRows',
   'responseCacheRows',
   'offlineQueueRows',
+  'tasks',
+  'connectorPermissions',
   'totalTargets',
 ] as const;
 

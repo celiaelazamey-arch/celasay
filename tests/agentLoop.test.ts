@@ -1,3 +1,10 @@
+// This suite exercises agent behavior independently of task persistence;
+// task ownership, storage failures and route integration have dedicated tests.
+vi.mock('@/lib/agentTaskStore', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@/lib/agentTaskStore')>(),
+  resolveAgentTask: async () => 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+}));
+
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 
@@ -100,6 +107,35 @@ describe('runAgentLoop — حلقة الوكيل (المرحلة 1)', () => {
     expect(result!.toolCalls[0].status).toBe('completed');
     expect(result!.traceId).toBeTruthy();
     expect(result!.terminalOutput![0]).toContain('agent loop · 1 step(s)');
+  });
+
+  it('keeps persisted task identity distinct from the run trace', async () => {
+    const taskId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+    queueFetch([() => envelope(finalEnv('done'))]);
+    const result = await runAgentLoop('build a page', 'en', SETTINGS, [], { taskId });
+    expect(result?.traceId).toBeTruthy();
+    expect(result?.traceId).not.toBe(taskId);
+    expect(result?.taskLifecycle?.snapshot.taskId).toBe(taskId);
+  });
+
+  it('pauses with a structured request without retrying the model when connector permission is missing', async () => {
+    const taskId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+    const { mock } = queueFetch([() => envelope({ action: 'tool_call', tool: 'list_drive_workspace_files', args: {} })]);
+    const executeDriveTool = vi.fn().mockResolvedValue({ ok: false, code: 'PERMISSION_REQUIRED', provider: 'google_drive', taskId, scopes: ['drive-scope'] });
+    const result = await runAgentLoop('list workspace files', 'en', SETTINGS, [], { taskId, executeDriveTool });
+    expect(result?.permissionRequest).toEqual({ code: 'PERMISSION_REQUIRED', provider: 'google_drive', taskId, scopes: ['drive-scope'] });
+    expect(result?.usedAgentConnector).toBe(true);
+    expect(executeDriveTool).toHaveBeenCalledTimes(1);
+    expect(mock).toHaveBeenCalledTimes(1);
+  });
+
+  it('passes guarded connector results into the next model step', async () => {
+    const { bodies } = queueFetch([() => envelope({ action: 'tool_call', tool: 'list_drive_workspace_files', args: {} }), () => envelope(finalEnv('listed'))]);
+    const executeDriveTool = vi.fn().mockResolvedValue({ ok: true, files: [{ id: 'x', name: 'document' }] });
+    const result = await runAgentLoop('list workspace files', 'en', SETTINGS, [], { taskId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', executeDriveTool });
+    expect(result?.usedAgentConnector).toBe(true);
+    expect(result?.content).toBe('listed');
+    expect(bodies[1]).toContain('document');
   });
 
   it('كاشف الحلقات: نفس الاستدعاء بترتيب مفاتيح مختلف يُكسر فوراً', async () => {

@@ -43,6 +43,8 @@ function previewPayload(targets: string[]) {
       idempotencyRows: count('idempotency:'),
       responseCacheRows: count('response-cache:'),
       offlineQueueRows: count('offline-queue:'),
+      tasks: count('task:'),
+      connectorPermissions: count('connector-approval:'),
       totalTargets: targets.length,
     },
     targets,
@@ -189,6 +191,26 @@ describe('/api/supabase/purge — controlled operations', () => {
     expect(JSON.stringify(data)).not.toContain('session:s-1');
     expect(previewCalls).toEqual([{ p_user_id: TEST_USER.id }]);
     expect(purgeCalls).toHaveLength(0);
+  });
+
+  it('includes tasks and connector permissions in preview counts without exposing IDs', async () => {
+    const targets = [...TARGETS, 'task:task-1', 'connector-approval:approval-1'];
+    stubUpstream({ previews: [{ data: previewPayload(targets) }] });
+    const res = await purgePost(purgeRequest({ confirm: 'delete' }, { origin: 'http://localhost' }));
+    expect(res.status).toBe(200);
+    const data = await res.json();
+    expect(data.preview).toMatchObject({ tasks: 1, connectorPermissions: 1, totalTargets: targets.length });
+    expect(JSON.stringify(data)).not.toContain('task:task-1');
+    expect(JSON.stringify(data)).not.toContain('connector-approval:approval-1');
+  });
+
+  it('fails closed if the database preview lacks the new counts', async () => {
+    const payload = previewPayload(TARGETS);
+    const { tasks: _tasks, connectorPermissions: _permissions, ...oldCounts } = payload.counts;
+    void _tasks; void _permissions;
+    stubUpstream({ previews: [{ data: { ...payload, counts: oldCounts } }] });
+    const res = await purgePost(purgeRequest({ confirm: 'delete' }, { origin: 'http://localhost' }));
+    expect(res.status).toBe(502);
   });
 
   it('ينفّذ بعد موافقة مطابقة ثم لا ينجح إلا بعد preview تحقق فارغة', async () => {
