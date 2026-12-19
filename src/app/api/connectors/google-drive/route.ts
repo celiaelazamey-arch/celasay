@@ -1,5 +1,16 @@
 import { checkTransfer } from '@/lib/quranCharter';
-import { syncProjectFiles } from '@/lib/driveProjectSync';
+import {
+  contentTypeForPath,
+  driveKey,
+  stripDriveNumber,
+  syncProjectFiles,
+} from '@/lib/driveProjectSync';
+import {
+  indexDriveFiles,
+  resolveDriveIndexEnv,
+  searchDriveIndex,
+  type DriveIndexSourceFile,
+} from '@/lib/driveIndex';
 import { buildHeaders } from '@/app/api/supabase/route';
 import { sanitizeWorkspacePath } from '@/lib/workspace';
 import { NextRequest, NextResponse } from 'next/server';
@@ -47,6 +58,25 @@ export async function GET(req: NextRequest) {
           connected: false,
           scope: GOOGLE_DRIVE_SCOPE,
           files: [],
+        },
+        { headers: { 'Cache-Control': 'private, no-store' } }
+      )
+    );
+  }
+
+  // البحث الدلالي في فهرس درايف (Supabase): لا يحتاج توكن درايف — يقرأ
+  // الفهرس الذي بنته مزامنات سابقة لهذا المستخدم وحده. غياب الجدول (الترحيل
+  // 20261217000000 لم يُطبَّق حيًا بعد) يُعلن indexAvailable:false بصدق.
+  const indexQuery = req.nextUrl.searchParams.get('indexSearch');
+  if (indexQuery !== null) {
+    const result = await searchDriveIndex(resolveDriveIndexEnv(), auth.user.id, indexQuery);
+    return finish(
+      NextResponse.json(
+        {
+          ok: true,
+          configured: true,
+          indexAvailable: result.available,
+          matches: result.matches,
         },
         { headers: { 'Cache-Control': 'private, no-store' } }
       )
@@ -284,6 +314,31 @@ export async function POST(req: NextRequest) {
         sanitizeWorkspacePath
       );
 
+      // فهرسة دلالية best-effort لما نجحت مزامنته للتو: المحتوى معروف هنا على
+      // الخادم، فيُشتق مقتطف مموّه (piiGuard داخل driveIndex) ويُخزّن في
+      // Supabase. فشلها لا يُسقط المزامنة الناجحة — يُعلن indexAvailable فقط.
+      const contentByBasename = new Map<string, string>();
+      for (const f of files) {
+        const clean = sanitizeWorkspacePath(f.path);
+        if (clean) contentByBasename.set(driveKey(clean), f.content);
+      }
+      const projectIndexFiles: DriveIndexSourceFile[] = result.synced.map((s) => {
+        const base = stripDriveNumber(s.name) ?? s.name;
+        return {
+          id: s.id,
+          name: base,
+          mimeType: contentTypeForPath(base),
+          webViewLink: s.webViewLink,
+          content: contentByBasename.get(base),
+        };
+      });
+      const projectIndex = await indexDriveFiles(
+        resolveDriveIndexEnv(),
+        auth.user.id,
+        projectIndexFiles,
+        'workspace-sync'
+      );
+
       operationalAudit({
         component: 'google-drive',
         action: 'project-synced',
@@ -297,6 +352,8 @@ export async function POST(req: NextRequest) {
           connected: true,
           projectTitle: sessions[0].title || '',
           syncedCount: result.synced.length,
+          indexedCount: projectIndex.indexed,
+          indexAvailable: projectIndex.available,
           skippedCount: result.skipped.length,
           skipped: result.skipped.slice(0, 20),
           failed: result.failed.slice(0, 20),
@@ -311,6 +368,64 @@ export async function POST(req: NextRequest) {
     } catch {
       return finish(
         NextResponse.json({ ok: false, error: 'google-drive-sync-failed' }, { status: 502 })
+      );
+    }
+  }
+
+  // مسح فهرسة صريح لمجلد عمل التطبيق: يقرأ قائمة ملفات المجلد (النطاق
+  // drive.file لا يرينا غير ملفات أنشأها هذا التطبيق) ويفهرس بياناتها الوصفية.
+  // فعل مستخدم مقصود — لا زحف خلفي. المحتوى غير معروف هنا، فالصفوف بلا مقتطف
+  // وموسومة بالمصدر الصادق drive-metadata.
+  if (body.action === 'index-drive') {
+    try {
+      const resolved = await resolveValidDriveAccessToken(auth.user.id);
+      if (!resolved) {
+        return finish(
+          NextResponse.json(
+            { ok: false, connected: false, error: 'google-drive-not-connected' },
+            { status: 404 }
+          )
+        );
+      }
+
+      const folder = await ensureWorkspaceFolder(
+        resolved.accessToken,
+        resolved.record.drive_folder_id, auth.user.id
+      );
+      if (folder.id !== resolved.record.drive_folder_id) {
+        await updateDriveFolderCache(auth.user.id, folder.id);
+      }
+
+      const listed = await listDriveWorkspaceFiles(resolved.accessToken, folder.id);
+      const index = await indexDriveFiles(
+        resolveDriveIndexEnv(),
+        auth.user.id,
+        listed.map((f) => ({ id: f.id, name: f.name, mimeType: f.mimeType, modifiedTime: f.modifiedTime, webViewLink: f.webViewLink })),
+        'drive-metadata'
+      );
+
+      operationalAudit({
+        component: 'google-drive',
+        action: 'drive-indexed',
+        outcome: index.available ? 'succeeded' : 'failed',
+        count: index.indexed,
+      });
+
+      return finish(
+        NextResponse.json({
+          ok: true,
+          connected: true,
+          listedCount: listed.length,
+          indexedCount: index.indexed,
+          skippedCount: index.skipped,
+          indexAvailable: index.available,
+          folderId: folder.id,
+          folderUrl: folder.webViewLink,
+        })
+      );
+    } catch {
+      return finish(
+        NextResponse.json({ ok: false, error: 'google-drive-index-failed' }, { status: 502 })
       );
     }
   }
@@ -364,11 +479,30 @@ export async function POST(req: NextRequest) {
       validFiles
     );
 
+    // فهرسة دلالية best-effort لما زُامن للتو (المحتوى معروف على الخادم):
+    // مقتطف مموّه فقط، وفشلها لا يُسقط المزامنة — يُعلن في القيمتين الجديدتين.
+    const contentByPath = new Map(validFiles.map((f) => [f.path, f.content]));
+    const syncIndex = await indexDriveFiles(
+      resolveDriveIndexEnv(),
+      auth.user.id,
+      synced.map((s) => ({
+        id: s.id,
+        name: s.name,
+        mimeType: s.mimeType,
+        modifiedTime: s.modifiedTime,
+        webViewLink: s.webViewLink,
+        content: contentByPath.get(s.name),
+      })),
+      'workspace-sync'
+    );
+
     return finish(
       NextResponse.json({
         ok: true,
         connected: true,
         syncedCount: synced.length,
+        indexedCount: syncIndex.indexed,
+        indexAvailable: syncIndex.available,
         folderId: folder.id,
         folderUrl: folder.webViewLink,
         files: synced,
