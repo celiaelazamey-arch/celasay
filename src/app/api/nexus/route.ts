@@ -1,5 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import nexusMap from '@/data/nexusMap.json';
+import { SYSTEM_ARCHITECTURE } from '@/data/systemArchitecture';
+import { SYSTEM_ARCHITECTURE_EVIDENCE } from '@/data/architectureEvidence';
 import { requireUser } from '@/lib/requireAuth';
 import { enforceRateLimit } from '@/lib/rateLimit';
 import { getBuildIdentity } from '@/lib/buildIdentity';
@@ -52,6 +54,8 @@ export async function GET(req: NextRequest) {
         generated: nexusMap._generated,
         identity: {
           repo,
+          repoFiles: identity.repoFiles,
+          driveManifestAt: identity.driveManifestAt,
           branch: build.branch,
           branchSource: build.branch ? 'deployment' : 'unknown',
           // Null means "the platform did not tell this build which commit it is".
@@ -63,6 +67,8 @@ export async function GET(req: NextRequest) {
           productionUrl: identity.productionUrl,
           healthPath: identity.healthPath,
         },
+        counts: nexusMap.counts,
+        rule: nexusMap.rule,
         surfaces: {
           github: {
             files: nexusMap.counts.github,
@@ -77,9 +83,15 @@ export async function GET(req: NextRequest) {
             home: nexusMap.rule.vercelScope,
           },
         },
-        rule: nexusMap.rule,
-        // The map itself, so a caller can resolve any single path across systems
-        // without a second request.
+        // Architectural contract: REST routes, UI surfaces, data model, flows,
+        // integrations, and security/operations anchors. This is a curated map
+        // checked against the route tree and migrations by tests.
+        architecture: SYSTEM_ARCHITECTURE,
+        // Evidence metadata is deliberately Unknown until a matching CI artifact
+        // or a live catalog observation is attached to the commit being viewed.
+        evidence: SYSTEM_ARCHITECTURE_EVIDENCE,
+        // The file inventory itself, so a caller can resolve any single path
+        // across systems without a second request. Paths only; never file bodies.
         entries: nexusMap.entries,
       },
       { headers: { 'Cache-Control': 'private, no-store' } }

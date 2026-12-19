@@ -344,12 +344,13 @@ $ gh api repos/…/branches/main/protection
 
 | المقياس | على هذا الالتزام | بعد الدمج في الشجرة الحيّة |
 |---|---:|---:|
-| تصريحات `it()/test()` (عدّاد readiness) | 1760 | **2105** (= **2080** قبل إضافة 3 حالات `tests/planBaseline.test.ts` و7 اختبارات استرجاع في هذا الفرع، ثم +12 حالة أُضيفت في 2026-12-18: 6 لـ`clientKey` في `tests/rateLimit.test.ts` و6 لـ`probeTls` في `tests/ingestPreflight.test.ts`، ثم +3 حالات أُضيفت في 2026-12-18 أيضًا في `tests/launcherUI.test.tsx` لبطاقة البدء الأولى — فتح مساحة البحث دون إرسال الدعوة (EN/AR) ومسار عدم توفّر التنقّل؛ تفاصيل الزيادة السابقة في [`RABBANI-LAWS-CRITIQUE-AR.md`](RABBANI-LAWS-CRITIQUE-AR.md) §6 و[`EXECUTION-PLAN-FROM-HERE-AR.md`](EXECUTION-PLAN-FROM-HERE-AR.md) §0-أ) |
+| تصريحات `it()/test()` (عدّاد readiness) | 1760 | **2131** (= **2105** في لقطة 2026-12-18 +26 تصريحًا في اختبارات المعمارية والخريطة؛ مصدر العدد `readinessScore.mjs`) |
 | وحدات `tools/*.py` | 27 | **40** وحدة (= **38** سابقة + 1 أداة `planVerifierShadow.py` في جولة Hindsight + 1 أداة `externalSourceGuard.py` في جولة LangCore، كلتاهما 2026-12-14؛ و+1 محرك `elzero_journey_engine.py` فوق محركات الأجزاء الخمسة السابقة؛ مختبرات `elzero_journey_labs/` حزمة فرعية لا وحدات `tools/*.py` مفردة) |
 | مسارات API | 40 | **41** — أضاف #211 route MFA؛ **41 مسارًا** في الشجرة الحيّة |
 | سجل تنازلات الأسرار | 117 | **123 تنازلًا** · 123 مطابقة · «ledger is current» (7 قيم اختبارات MFA +1 قديم حُذف) |
-| الترحيلات (مطبَّق حيًّا / في المستودع) | 16/17 | **16/18** — `purge_preview` و`personal_workspace` معلّقان معلنان |
+| الترحيلات (مطبَّق حيًّا / في المستودع) | 16/17 | **16/19** — `purge_preview` و`personal_workspace` و`semantic_probe_daily_permissions` معلّقة؛ إضافة الملف لا تثبت تطبيقه على الإنتاج |
 
 الأرقام القديمة أعلاه تبقى كما كُتبت: سجل مؤرَّخ لا يُحرَّر. هذا الجدول
 وحده هو حديث الدمج، و`tests/test_verification_report_guard.py` يقرأ الأرقام
-المقيسة من الشجرة ويتحقق من ورودها هنا حرفيًا.
+المقيسة من الشجرة ويتحقق من ورودها هنا حرفيًا. عدّاد 2131 هو عدد التصريحات المعلنة،
+وليس ادعاءً بعدد منفَّذ أو نتيجة CI.

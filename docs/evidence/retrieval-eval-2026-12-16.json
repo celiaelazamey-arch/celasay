@@ -9,8 +9,8 @@
   },
   "corpus": {
     "source": "Git-tracked UTF-8 text files read from the local working tree",
-    "files": 775,
-    "sha256": "09ff3bb7347eade499e96bdbb1b35a61589e42d025c938f93d472d148a983a91",
+    "files": 785,
+    "sha256": "9abf7bca8f0dc463a01082368ab2e3f630e74c305dc0884af96148c9c85306c7",
     "ranker": "src/lib/repoRetrieval.ts::rankFiles",
     "scannedCharactersPerFile": 8000,
     "beyondPrefixSymbolLookup": "exact whole code identifiers from query/alias variants across the remaining file content",
@@ -230,11 +230,15 @@
       "query": "أين تُوحَّد الهمزات والألف المقصورة وتُزال الحركات قبل مقارنة النصوص في البحث؟",
       "expectedPath": "src/lib/cells/arabicNormalizer.ts",
       "expectedScore": 6,
-      "expectedRank": 2,
+      "expectedRank": 3,
       "foundInTop12": true,
       "top12": [
         {
           "path": "docs/NEXUS-MAP-AR.md",
+          "score": 6
+        },
+        {
+          "path": "src/app/system/map/page.tsx",
           "score": 6
         },
         {
@@ -262,6 +266,10 @@
           "score": 3
         },
         {
+          "path": "src/data/systemArchitecture.ts",
+          "score": 3
+        },
+        {
           "path": "src/lib/localLearningLoop.ts",
           "score": 3
         },
@@ -272,14 +280,6 @@
         {
           "path": "tools/nexus_check.py",
           "score": 3
-        },
-        {
-          "path": ".github/workflows/sentinel.yml",
-          "score": 2
-        },
-        {
-          "path": "CONTRIBUTING.md",
-          "score": 2
         }
       ]
     },
@@ -610,6 +610,10 @@
           "score": 3
         },
         {
+          "path": "src/data/systemArchitecture.ts",
+          "score": 3
+        },
+        {
           "path": "src/lib/localLearningLoop.ts",
           "score": 3
         },
@@ -635,10 +639,6 @@
         },
         {
           "path": "docs/PHASE-7-LOCAL-LEARNING-LOOP-AR.md",
-          "score": 2
-        },
-        {
-          "path": "docs/PURGE-CONTROLLED-OPS-AR.md",
           "score": 2
         }
       ]
@@ -950,11 +950,15 @@
       "query": "فين الكود اللي بيحوّل الأرقام العربي لغربي وبيشيل التشكيل من النص؟",
       "expectedPath": "src/lib/cells/arabicNormalizer.ts",
       "expectedScore": 6,
-      "expectedRank": 2,
+      "expectedRank": 3,
       "foundInTop12": true,
       "top12": [
         {
           "path": "docs/NEXUS-MAP-AR.md",
+          "score": 6
+        },
+        {
+          "path": "src/app/system/map/page.tsx",
           "score": 6
         },
         {
@@ -982,6 +986,10 @@
           "score": 3
         },
         {
+          "path": "src/data/systemArchitecture.ts",
+          "score": 3
+        },
+        {
           "path": "src/lib/localLearningLoop.ts",
           "score": 3
         },
@@ -992,14 +1000,6 @@
         {
           "path": "tools/nexus_check.py",
           "score": 3
-        },
-        {
-          "path": ".github/workflows/sentinel.yml",
-          "score": 2
-        },
-        {
-          "path": "CONTRIBUTING.md",
-          "score": 2
         }
       ]
     },
@@ -1058,7 +1058,7 @@
           "score": 3
         },
         {
-          "path": "docs/VERIFICATION-REPORT-2026-12-12-AR.md",
+          "path": "README.md",
           "score": 3
         }
       ]
@@ -1090,6 +1090,10 @@
           "score": 3
         },
         {
+          "path": "src/data/systemArchitecture.ts",
+          "score": 3
+        },
+        {
           "path": "src/lib/localLearningLoop.ts",
           "score": 3
         },
@@ -1115,10 +1119,6 @@
         },
         {
           "path": "docs/PHASE-7-LOCAL-LEARNING-LOOP-AR.md",
-          "score": 2
-        },
-        {
-          "path": "docs/PURGE-CONTROLLED-OPS-AR.md",
           "score": 2
         }
       ]
@@ -1310,11 +1310,15 @@
       "query": "Which code normalizes Arabic letters, strips diacritics, and converts Arabic-Indic digits?",
       "expectedPath": "src/lib/cells/arabicNormalizer.ts",
       "expectedScore": 6,
-      "expectedRank": 2,
+      "expectedRank": 3,
       "foundInTop12": true,
       "top12": [
         {
           "path": "docs/NEXUS-MAP-AR.md",
+          "score": 6
+        },
+        {
+          "path": "src/app/system/map/page.tsx",
           "score": 6
         },
         {
@@ -1342,6 +1346,10 @@
           "score": 3
         },
         {
+          "path": "src/data/systemArchitecture.ts",
+          "score": 3
+        },
+        {
           "path": "src/lib/localLearningLoop.ts",
           "score": 3
         },
@@ -1352,14 +1360,6 @@
         {
           "path": "tools/nexus_check.py",
           "score": 3
-        },
-        {
-          "path": "tests/test_arabic_normalizer.py",
-          "score": 2.3333
-        },
-        {
-          "path": "tools/arabic_normalizer.py",
-          "score": 2.3333
         }
       ]
     },
@@ -1478,7 +1478,7 @@
           "score": 3
         },
         {
-          "path": "docs/VERIFICATION-REPORT-2026-12-12-AR.md",
+          "path": "README.md",
           "score": 3
         }
       ]
