@@ -105,6 +105,41 @@ export async function upsertConnectorRecord(
   }
 }
 
+/** Refresh only the token fields of the exact snapshot; never insert a deleted row. */
+export async function updateConnectorTokensSnapshot(
+  env: ConnectorStoreEnv,
+  snapshot: StoredConnectorRecord,
+  tokens: { refreshToken: string; accessToken: string; expiresAt: string }
+): Promise<StoredConnectorRecord | null> {
+  if (!env.serviceKey) throw new Error('supabase-not-configured');
+  const accessFilter = snapshot.encrypted_access_token === null
+    ? 'encrypted_access_token=is.null'
+    : `encrypted_access_token=eq.${encodeURIComponent(snapshot.encrypted_access_token)}`;
+  const query = [
+    `select=${SELECT_FIELDS}`,
+    `user_id=eq.${encodeURIComponent(snapshot.user_id)}`,
+    `provider=eq.${encodeURIComponent(snapshot.provider)}`,
+    `updated_at=eq.${encodeURIComponent(snapshot.updated_at)}`,
+    `encrypted_refresh_token=eq.${encodeURIComponent(snapshot.encrypted_refresh_token)}`,
+    accessFilter,
+  ].join('&');
+  const res = await fetch(`${env.supabaseUrl}/rest/v1/user_connectors?${query}`, {
+    method: 'PATCH',
+    headers: { ...buildHeaders(env.serviceKey), Prefer: 'return=representation' },
+    body: JSON.stringify({
+      encrypted_refresh_token: encryptSecret(tokens.refreshToken),
+      encrypted_access_token: encryptSecret(tokens.accessToken),
+      access_token_expires_at: tokens.expiresAt,
+      updated_at: new Date().toISOString(),
+    }),
+    redirect: 'error', signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+  });
+  if (!res.ok) throw new Error(`supabase-write-${res.status}`);
+  const rows: unknown = await res.json();
+  if (!Array.isArray(rows)) throw new Error('supabase-invalid-response');
+  return rows[0] ?? null;
+}
+
 /** Removes the stored row; reports whether the delete actually succeeded. */
 export async function deleteConnectorRecord(
   env: ConnectorStoreEnv,

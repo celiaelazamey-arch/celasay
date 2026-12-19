@@ -247,6 +247,55 @@ try {
   assert.deepEqual(await invoke(b, keyedClaim), committed);
   assert.equal((await invoke(a, { ...keyedClaim, key: null })).error, 'forbidden');
   console.log('PASS keyed claim replay across connections; unkeyed replay rejected.');
+
+  // A real two-backend lock race: one transaction consumes the signed step ID,
+  // and a competing decision waits for commit before returning conflict.
+  const taskId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+  const stepId = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+  await admin.query('insert into public.tasks(id,user_id) values ($1,$2)', [taskId, userA]);
+  const decisionSql = 'select public.decide_pending_drive_step($1,$2,$3,$4,$5) as result';
+  const expiration = Date.now() + 120000;
+  const registerContextSql = 'select public.register_pending_drive_context($1,$2,$3,$4,$5) result';
+  const loadContextSql = 'select public.load_pending_drive_context($1,$2,$3) result';
+  await a.query('begin');
+  assert.equal((await a.query(registerContextSql, [userA, taskId, stepId, expiration, 'encrypted-context'])).rows[0].result, 'registered');
+  const waitingContext = b.query(registerContextSql, [userA, taskId, stepId, expiration, 'other-context']);
+  await waitForLock(admin, b.processID);
+  await a.query('commit');
+  assert.equal((await waitingContext).rows[0].result, 'conflict');
+  assert.deepEqual((await a.query(loadContextSql, [userA, taskId, stepId])).rows[0].result, { status: 'unavailable' });
+  await a.query('begin');
+  assert.equal((await a.query(decisionSql, [userA, taskId, stepId, expiration, 'allow'])).rows[0].result, 'consumed');
+  const competing = b.query(decisionSql, [userA, taskId, stepId, expiration, 'reject']);
+  await waitForLock(admin, b.processID);
+  await a.query('commit');
+  assert.equal((await competing).rows[0].result, 'conflict');
+  assert.deepEqual((await a.query(loadContextSql, [userA, taskId, stepId])).rows[0].result, { status: 'ready', context_ciphertext: 'encrypted-context' });
+  assert.equal((await admin.query('select count(*)::int n from public.connector_tool_permissions where user_id=$1 and task_id=$2', [userA, taskId])).rows[0].n, 1);
+  console.log('PASS: pending Drive step decision serializes independent PostgreSQL transactions');
+  const leaseA = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+  const leaseB = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
+  const claimSql = 'select public.claim_pending_drive_step($1,$2,$3,$4) result';
+  const finishSql = 'select public.finish_pending_drive_step($1,$2,$3,$4,$5,$6) result';
+  await a.query('begin');
+  assert.equal((await a.query(claimSql, [userA, taskId, stepId, leaseA])).rows[0].result, 'claimed');
+  const waitingClaim = b.query(claimSql, [userA, taskId, stepId, leaseB]);
+  await waitForLock(admin, b.processID);
+  await a.query('commit');
+  assert.equal((await waitingClaim).rows[0].result, 'busy');
+  assert.equal((await a.query(finishSql, [userA, taskId, stepId, leaseA, false, null])).rows[0].result, 'retryable_failed');
+  assert.equal((await b.query(claimSql, [userA, taskId, stepId, leaseB])).rows[0].result, 'claimed');
+  assert.equal((await a.query(finishSql, [userA, taskId, stepId, leaseA, true, 'encrypted-fixture'])).rows[0].result, 'conflict');
+  assert.equal((await b.query(finishSql, [userA, taskId, stepId, leaseB, true, 'encrypted-fixture'])).rows[0].result, 'tool_completed');
+  assert.equal((await a.query(claimSql, [userA, taskId, stepId, leaseA])).rows[0].result, 'result_ready');
+  const loadSql = 'select public.load_pending_drive_step_result($1,$2,$3) result';
+  assert.deepEqual((await a.query(loadSql, [userA, taskId, stepId])).rows[0].result, { status: 'ready', result_ciphertext: 'encrypted-fixture' });
+  await b.query('delete from public.connector_tool_permissions where user_id=$1 and task_id=$2', [userA, taskId]);
+  assert.deepEqual((await a.query(loadSql, [userA, taskId, stepId])).rows[0].result, { status: 'unavailable' });
+  assert.deepEqual((await a.query(loadContextSql, [userA, taskId, stepId])).rows[0].result, { status: 'unavailable' });
+  console.log('PASS: retry leases fence stale completion and saved output honors revocation');
+
+
 } finally {
   await Promise.allSettled(clients.map(c => c.end()));
   if (started) run(pgctl, ['-D', data, '-m', 'immediate', '-w', 'stop']);

@@ -16,6 +16,7 @@ import {
   getConnectorRecord,
   rotateConnectorRecordSnapshot,
   upsertConnectorRecord,
+  updateConnectorTokensSnapshot,
   type StoredConnectorRecord,
 } from '@/lib/userConnectorsStore';
 import { sanitizeWorkspacePath } from '@/lib/workspace';
@@ -229,6 +230,10 @@ export async function getDriveConnectorRecord(
     userId,
     GOOGLE_DRIVE_PROVIDER
   );
+  return maskPinnedFolder(record, userId, cfg);
+}
+
+function maskPinnedFolder(record: StoredConnectorRecord | null, userId: string, cfg: GoogleDriveConfig): StoredConnectorRecord | null {
   if (record?.drive_folder_id && record.drive_folder_id === cfg.pinnedFolderId &&
       userId !== process.env.CELASAY_OWNER_ID?.trim()) return { ...record, drive_folder_id: null };
   return record;
@@ -351,20 +356,37 @@ export async function resolveValidDriveAccessToken(
     }
   }
 
+  // CAS protects storage, not the provider exchange: concurrent calls can still
+  // send the same refresh token to Google. Rotation at the provider can cause
+  // a loser to fail before the winner has saved; coordination requires a lock.
+  const reread = async (cause: unknown): Promise<{ accessToken: string; record: StoredConnectorRecord }> => {
+    const current = await getDriveConnectorRecord(userId);
+    if (!current) throw new Error('CONNECTOR_DISCONNECTED');
+    if (current.encrypted_access_token && current.access_token_expires_at &&
+        new Date(current.access_token_expires_at).getTime() > Date.now() + 60_000) {
+      try {
+        return { accessToken: decryptSecret(current.encrypted_access_token), record: current };
+      } catch { /* Preserve the original refresh/CAS error. */ }
+    }
+    throw cause;
+  };
   const refreshToken = decryptSecret(record.encrypted_refresh_token);
-  const refreshed = await refreshGoogleDriveToken(refreshToken);
-  const nextRefresh = refreshed.refresh_token || refreshToken;
-  await upsertDriveConnectorRecord({
-    userId,
-    accountEmail: record.account_email,
-    scope: refreshed.scope || record.scope,
-    refreshToken: nextRefresh,
-    accessToken: refreshed.access_token,
-    expiresInSec: refreshed.expires_in,
-    driveFolderId: record.drive_folder_id,
-  });
-
-  return { accessToken: refreshed.access_token, record };
+  let refreshed: GoogleTokenPayload;
+  try {
+    refreshed = await refreshGoogleDriveToken(refreshToken);
+  } catch (error) {
+    return reread(error);
+  }
+  const cfg = getGoogleDriveConfig();
+  const expiresAt = new Date(
+    Date.now() + Math.max(60, (refreshed.expires_in || 3600) - 60) * 1000
+  ).toISOString();
+  const updated = await updateConnectorTokensSnapshot(
+    { supabaseUrl: cfg.supabaseUrl, serviceKey: cfg.serviceKey }, record,
+    { refreshToken: refreshed.refresh_token || refreshToken, accessToken: refreshed.access_token, expiresAt }
+  );
+  if (!updated) return reread(new Error('CONNECTOR_REFRESH_CONFLICT'));
+  return { accessToken: refreshed.access_token, record: maskPinnedFolder(updated, userId, cfg)! };
 }
 
 export interface DriveFileSummary {

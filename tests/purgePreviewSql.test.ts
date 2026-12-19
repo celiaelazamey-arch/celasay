@@ -1,6 +1,7 @@
 import { PGlite } from '@electric-sql/pglite';
 import { readdirSync, readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { hashPreviewTargets } from '@/lib/purgeControl';
 
 /**
  * preview_user_data على PostgreSQL فعلي ببيانات اصطناعية فقط. يثبت أن المعاينة
@@ -20,6 +21,8 @@ interface Preview {
     idempotencyRows: number;
     responseCacheRows: number;
     offlineQueueRows: number;
+    tasks: number;
+    connectorPermissions: number;
     totalTargets: number;
   };
   targets: string[];
@@ -104,6 +107,8 @@ describe('preview_user_data migration', () => {
       idempotencyRows: 1,
       responseCacheRows: 0,
       offlineQueueRows: 1,
+      tasks: 0,
+      connectorPermissions: 0,
       totalTargets: 6,
     });
     expect(value.targets).toHaveLength(6);
@@ -168,6 +173,38 @@ describe('preview_user_data migration', () => {
     expect(result.rows[0].value).toMatchObject({ status: 'preview-changed' });
     expect((await preview(USER_A)).counts.totalTargets).toBe(6);
     expect((await preview(USER_B)).counts.totalTargets).toBe(6);
+    await db.exec('rollback');
+  });
+
+  it('includes tasks and approvals in the target set and removes only the approved user', async () => {
+    await db.exec('begin');
+    const task = '11111111-1111-4111-8111-111111111111';
+    const otherTask = '22222222-2222-4222-8222-222222222222';
+    await db.query('insert into public.tasks(id,user_id) values ($1,$2),($3,$4)', [task, USER_A, otherTask, USER_B]);
+    await db.query("insert into public.connector_tool_permissions(user_id,provider,task_id,permission_level) values ($1,'google_drive',$2,'task_only'),($3,'google_drive',$4,'task_only')", [USER_A, task, USER_B, otherTask]);
+    const before = await preview(USER_A);
+    expect(before.counts).toMatchObject({ tasks: 1, connectorPermissions: 1, totalTargets: 8 });
+    expect(before.targets).toContain(`task:${task}`);
+    expect(before.targets.filter(x => x.startsWith('connector-approval:'))).toHaveLength(1);
+    expect(hashPreviewTargets((await preview(USER_A)).targets)).toBe(hashPreviewTargets(before.targets));
+    const result = await db.query<{ value: { status: string } }>('select public.execute_previewed_purge($1::uuid,$2::jsonb) value', [USER_A, JSON.stringify(before.targets)]);
+    expect(result.rows[0].value.status).toBe('verified');
+    expect((await preview(USER_A)).counts.totalTargets).toBe(0);
+    expect((await preview(USER_B)).counts).toMatchObject({ tasks: 1, connectorPermissions: 1, totalTargets: 8 });
+    await db.exec('rollback');
+  });
+
+  it.each(['task', 'approval'] as const)('rejects a stale preview after adding a %s', async (kind) => {
+    await db.exec('begin');
+    const task = '33333333-3333-4333-8333-333333333333';
+    if (kind === 'approval') await db.query('insert into public.tasks(id,user_id) values ($1,$2)', [task, USER_A]);
+    const before = await preview(USER_A);
+    if (kind === 'task') await db.query('insert into public.tasks(id,user_id) values ($1,$2)', [task, USER_A]);
+    else await db.query("insert into public.connector_tool_permissions(user_id,provider,task_id,permission_level) values ($1,'google_drive',$2,'task_only')", [USER_A, task]);
+    expect(hashPreviewTargets((await preview(USER_A)).targets)).not.toBe(hashPreviewTargets(before.targets));
+    const result = await db.query<{ value: { status: string } }>('select public.execute_previewed_purge($1::uuid,$2::jsonb) value', [USER_A, JSON.stringify(before.targets)]);
+    expect(result.rows[0].value.status).toBe('preview-changed');
+    expect((await preview(USER_A)).counts.totalTargets).toBe(before.counts.totalTargets + 1);
     await db.exec('rollback');
   });
 

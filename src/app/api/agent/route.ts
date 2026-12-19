@@ -1,3 +1,5 @@
+import { executeListDriveWorkspaceFilesForAgent } from '@/lib/agentConnectorExecutor';
+import { resolveAgentTask, SESSION_ID, TASK_UUID } from '@/lib/agentTaskStore';
 import { admitAgent } from '@/lib/agentAllowance';
 import { sunnahAnswer } from '@/lib/sunnah';
 import { checkTurn, charterNotice } from '@/lib/quranCharter';
@@ -412,8 +414,12 @@ export async function POST(req: NextRequest) {
   const auth = await requireUser(req);
   if (!auth.ok) return auth.response;
 
-  const withCookies = <T extends Response>(res: T): T =>
-    (auth.applyCookies ?? ((r: T) => r))(res);
+  let resolvedTaskId: string | null = null;
+  const withCookies = <T extends Response>(res: T): T => {
+    const response = (auth.applyCookies ?? ((r: T) => r))(res);
+    if (resolvedTaskId) response.headers.set('X-Agent-Task-Id', resolvedTaskId);
+    return response;
+  };
 
   const csrf = checkCookieSameOrigin(req);
   if (!csrf.ok) {
@@ -498,6 +504,19 @@ export async function POST(req: NextRequest) {
         status: stop.decision === 'block' ? 403 : 422,
       }));
     }
+
+    if (body.taskId !== undefined && (typeof body.taskId !== 'string' || !TASK_UUID.test(body.taskId))) {
+      return withCookies(NextResponse.json({ error: 'invalid-task-id' }, { status: 400 }));
+    }
+    if (body.sessionId !== undefined && (typeof body.sessionId !== 'string' || !SESSION_ID.test(body.sessionId))) {
+      return withCookies(NextResponse.json({ error: 'invalid-session-id' }, { status: 400 }));
+    }
+    try {
+      resolvedTaskId = await resolveAgentTask(auth.user.id, (body.taskId as string | undefined) ?? null, (body.sessionId as string | undefined) ?? null);
+    } catch {
+      return withCookies(NextResponse.json({ error: 'task-store-unavailable' }, { status: 503 }));
+    }
+    if (!resolvedTaskId) return withCookies(NextResponse.json({ error: 'resource-unavailable' }, { status: 404 }));
 
     const excerpt = sunnahAnswer(rawPrompt, lang);
     if (excerpt !== null) {
@@ -683,6 +702,8 @@ export async function POST(req: NextRequest) {
                   modelId,
                   history,
                   signal,
+                  taskId: resolvedTaskId!,
+                  executeDriveTool: () => executeListDriveWorkspaceFilesForAgent(auth.user.id, resolvedTaskId!),
                   preferAlternativeProvider,
                   onStep: (s) =>
                     emit('status', {
@@ -792,6 +813,8 @@ export async function POST(req: NextRequest) {
                 modelId,
                 history,
                 signal: req.signal,
+                taskId: resolvedTaskId,
+                executeDriveTool: () => executeListDriveWorkspaceFilesForAgent(auth.user.id, resolvedTaskId!),
                 preferAlternativeProvider,
               })
             : await runExternalLLM(prompt, lang, mode, apiSettings, currentFiles, {
@@ -803,7 +826,7 @@ export async function POST(req: NextRequest) {
         if (externalResult) {
           // حفظ في الخلفية المنطقية: لا نؤخّر الرد أكثر من مهلة الكاش القصيرة،
           // وفشل الحفظ لا يؤثر على الإجابة إطلاقاً (best-effort).
-          if (cacheEligible && externalResult.content.trim()) {
+          if (cacheEligible && !externalResult.usedAgentConnector && externalResult.content.trim()) {
             await storeCachedResponse(cacheEnv, {
               userId: auth.user.id,
               promptHash: cacheHash,

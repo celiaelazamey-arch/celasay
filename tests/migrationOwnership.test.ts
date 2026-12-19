@@ -186,9 +186,11 @@ describe('الطبقة الدلالية (pgvector) — مسار منفصل وم�
 
   it('كل حذف شرطي في purge_user_data محروس بـ to_regclass (لا فشل عند غياب الجدول)', () => {
     const { sql } = purgeDefinition();
-    const guarded = (sql.match(/delete from public\.(response_cache|offline_agent_queue)/gi) ?? []).length;
-    const checks = (sql.match(/to_regclass\('public\.(response_cache|offline_agent_queue)'\)/gi) ?? []).length;
-    expect(checks).toBe(guarded);
+    // Optional tables are checked both for locking and deletion. Verify each
+    // delete remains directly guarded instead of counting unrelated checks.
+    for (const table of ['response_cache', 'offline_agent_queue']) {
+      expect(sql).toMatch(new RegExp(`if to_regclass\\('public\\.${table}'\\) is not null then\\s*delete from public\\.${table}`, 'i'));
+    }
   });
 
   it('يعمل فعلياً على response_cache عندما يتوفّر pgvector', async () => {
@@ -210,7 +212,7 @@ describe('الطبقة الدلالية (pgvector) — مسار منفصل وم�
 });
 
 describe('كل دالة مشتركة تُعرَّف مرة واحدة كمالك', () => {
-  it('إعادة التعريف مسموحة فقط لدالتين معروفتين، وبإعلان صريح', () => {
+  it('إعادة التعريف مقتصرة على الدوال المراجعة والمعلنة صراحة', () => {
     const seen = new Map<string, string[]>();
     const pattern = /create\s+(?:or\s+)?replace\s+function\s+(public\.\w+)/gi;
     for (const file of migrationFiles()) {
@@ -228,8 +230,9 @@ describe('كل دالة مشتركة تُعرَّف مرة واحدة كمالك
     // `sync_owned_session` يتطوّر عمداً (الترتيب، ثم مفاتيح الادّعاء)، وكل
     // نسخة تُختبر في `sessionSync*`. `purge_user_data` يتوسّع عمداً كلما
     // أضاف ترحيل جدولاً مملوكاً لمستخدم — وهذا صميم القاعدة لا خرقها.
-    // أي دالة ثالثة تتكرر ⇒ مراجعة سلوكها الكامل أولاً، ثم إضافتها هنا.
-    expect(redefined).toEqual(['public.purge_user_data', 'public.sync_owned_session']);
+    // تحديثا المعاينة والتنفيذ يضيفان قفل وجرد جداول المهام، ومختبران
+    // بالسلسلة الكاملة في purgePreviewSql.test.ts. أي دالة أخرى تحتاج مراجعة.
+    expect(redefined).toEqual(['public.execute_previewed_purge', 'public.preview_user_data', 'public.purge_user_data', 'public.sync_owned_session']);
   });
 
   it('النسخة الفعّالة من sync_owned_session تحتفظ بكتابة الملفات والمفاتيح', async () => {

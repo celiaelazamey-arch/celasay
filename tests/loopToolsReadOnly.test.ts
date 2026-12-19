@@ -58,10 +58,10 @@ describe('T4 — أدوات الحلقة بلا قدرات نظامية', () => 
     expect(procImports).toEqual([]);
   });
 
-  it('الخروج الشبكي الوحيد هو استدعاء النموذج، وهو محروس بـSSRF', () => {
-    // «صفر شبكة» ادعاء خاطئ: المحرك **يجب** أن يتصل بالمزوّد. الحدّ الصحيح
-    // الذي يمكن الدفاع عنه: لا أداة في الحلقة تملك شبكة، والخروج الوحيد هو
-    // مسار النموذج، وقاعدته مُتحقَّق منها عبر assertPublicHttpsBaseUrl.
+  it('النموذج هو الجلب المباشر الوحيد، وDrive قدرة محقونة محروسة', () => {
+    // «صفر شبكة» ادعاء خاطئ: النموذج وDrive المحروس قد يستخدمان الشبكة. الحدّ الصحيح
+    // الذي يمكن الدفاع عنه: الجلب المباشر في المحرك للنموذج فقط، أما Drive
+    // فيمر عبر قدرة محقونة من مسار الخادم إلى المنفذ المحروس.
     const fetches = [...source.matchAll(/\bfetch\(/g)].length;
     expect(fetches).toBe(1);
     expect(source).toContain('assertPublicHttpsBaseUrl');
@@ -79,7 +79,9 @@ describe('T4 — أدوات الحلقة بلا قدرات نظامية', () => 
 
   it('كل أداة معلنة read-only في وصفها، والعدد مقيس لا مُدّعى', () => {
     const toolNames = [...source.matchAll(/^\s{4}name: '([a-z_]+)',$/gm)].map((m) => m[1]);
-    expect(toolNames.length).toBe(7);
+    expect(toolNames.length).toBe(8);
+    expect(toolNames).toContain('list_drive_workspace_files');
+    expect(source).toContain('ctx.executeDriveTool()');
     expect(toolNames).toContain('read_file');
     expect(toolNames).toContain('inspect_tool');
   });

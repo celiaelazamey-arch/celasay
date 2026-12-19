@@ -1,3 +1,4 @@
+import type { DriveAgentResult } from '@/lib/agentConnectorExecutor';
 import { charterInstruction } from '@/lib/quranCharter';
 import {
   AgentMode,
@@ -187,6 +188,9 @@ export interface AgentTurnResult {
   localLearningReceipt?: SanitizedLearningOutcome;
   /** رقعة تعديل محلية معروضة للمعاينة وبانتظار موافقة المستخدم الصريحة قبل التطبيق. */
   proposedPatch?: PendingWorkspacePatch;
+  permissionRequest?: { code: 'PERMISSION_REQUIRED'; provider: 'google_drive'; taskId: string; scopes: string[] };
+  /** Prevent connector-backed or permission-paused responses from entering the generic cache. */
+  usedAgentConnector?: boolean;
 }
 
 const defaultLocalTierController = new LocalTierController();
@@ -941,6 +945,7 @@ export function canonicalJson(value: unknown): string {
 interface LoopToolResult {
   ok: boolean;
   output: string;
+  permissionRequest?: NonNullable<AgentTurnResult['permissionRequest']>;
 }
 
 /** خاصية واحدة في مخطط معاملات أداة (JSON Schema مبسّط). */
@@ -966,6 +971,7 @@ export interface LoopToolSchema {
 export interface LoopToolRunContext {
   /** أسماء الأدوات التي صار مخططها محمّلاً في سياق هذه الدورة. */
   inspected: Set<string>;
+  executeDriveTool?: () => Promise<DriveAgentResult>;
 }
 
 export interface LoopToolSpec {
@@ -1001,7 +1007,8 @@ const textSchema = (description: string): LoopToolSchema => ({
 });
 
 /**
- * أدوات قراءة فقط — لا كتابة ولا شبكة ولا مؤثرات جانبية. الكتابة تبقى حصراً في
+ * أدوات محلية للقراءة، إضافةً إلى قدرة Drive محدودة محقونة من الخادم وحارسة.
+ * الكتابة تبقى حصراً في
  * مغلّف files النهائي ليمر عبر نفس خط التحقق الحتمي.
  *
  * المرحلة 2 (التحميل الكسول): كل أداة تحمل `description` (سطر واحد للفهرس) و
@@ -1010,6 +1017,21 @@ const textSchema = (description: string): LoopToolSchema => ({
  * من التوكنز بدل إرسال جميع المخططات في كل خطوة.
  */
 export const LOOP_TOOLS: LoopToolSpec[] = [
+  {
+    name: 'list_drive_workspace_files',
+    description: 'list up to 30 files visible to the app in the saved Drive workspace folder; requires agent permission',
+    parameters: { type: 'object', properties: {}, required: [], additionalProperties: false },
+    async run(_args, _files, ctx) {
+      if (!ctx.executeDriveTool) return { ok: false, output: 'agent-connector-unavailable' };
+      const result = await ctx.executeDriveTool();
+      if (!result.ok) {
+        return result.code === 'PERMISSION_REQUIRED'
+          ? { ok: false, output: result.code, permissionRequest: { code: result.code, provider: result.provider, taskId: result.taskId, scopes: result.scopes } }
+          : { ok: false, output: result.code };
+      }
+      return { ok: true, output: JSON.stringify({ files: result.files }) };
+    },
+  },
   {
     name: 'inspect_tool',
     description: 'load one tool\'s full JSON Schema (argument names) into this task\'s context',
@@ -1207,6 +1229,10 @@ export function validateToolArgs(
 }
 
 export interface AgentLoopOptions extends ExternalLLMOptions {
+  /** Persisted task identity, independent of this run’s trace. */
+  taskId?: string;
+  /** Trusted server-provided guarded connector capability; never model input. */
+  executeDriveTool?: () => Promise<DriveAgentResult>;
   /** يُستدعى بعد كل خطوة أداة (لأحداث status في SSE). */
   onStep?: (info: { step: number; tool: string; ok: boolean }) => void;
   /** ميزانية الحلقة — قابلة للحقن في الاختبارات؛ الافتراضي LOOP_BUDGET_MS. */
@@ -1400,7 +1426,7 @@ export async function runAgentLoop(
   } | null = null;
 
   // كاش التحميل الكسول — محصور في هذه الدورة، فلا يتسرّب بين الطلبات.
-  const toolCtx: LoopToolRunContext = { inspected: new Set<string>() };
+  const toolCtx: LoopToolRunContext = { inspected: new Set<string>(), executeDriveTool: options.executeDriveTool };
   /** يعيد بناء الرسالة النظامية بمخططات الأدوات المفحوصة حتى الآن. */
   const refreshSystemInstruction = (): void => {
     messages[0] = {
@@ -1415,6 +1441,7 @@ export async function runAgentLoop(
 
   // عدّاد الخطوات المنطقية (لا يشمل محاولات التصحيح) + حصيلة حالات التحقق.
   let executed = 0;
+  let usedAgentConnector = false;
   let repairUsed = false;
   const stateCounts = { ok: 0, repaired: 0, failed: 0 };
 
@@ -1594,6 +1621,7 @@ export async function runAgentLoop(
   const finalize = async (raw: string, hashAlreadyObserved = false): Promise<AgentTurnResult> => {
     if (!hashAlreadyObserved) observePlannerContractHash(parseLoopEnvelope(raw));
     const result = buildTurnResult(raw, Date.now() - started, target.displayName, lang);
+    if (usedAgentConnector) result.usedAgentConnector = true;
     // الحالة القديمة: تُقاس على ملفات الرد نفسه قبل أن تعود للمستخدم.
     //
     // الإعلان يُقرأ من الرد الخام لا من `updatedFiles`: هذا الأخير من نوع
@@ -1626,7 +1654,7 @@ export async function runAgentLoop(
         // دورة الحياة لا تعيد تقييم العقد أو الخطة أو الدليل؛ تحفظ بصمات نواتج
         // الطبقات المرجعية الموجودة فقط، وبذلك تبقى طبقةً صرفة غير منفِّذة.
         taskLifecycle = await buildShadowTaskLifecycle({
-          taskId: traceId,
+          taskId: options.taskId ?? traceId,
           contractHash: intentContract.contractHash,
           planHash: await hashTaskLifecycleBinding(intentPlanSteps),
           intentAlignmentHash: await hashTaskLifecycleBinding(intentAlignment),
@@ -2023,9 +2051,16 @@ export async function runAgentLoop(
         failure = { phase: 'args', problem: argProblem, output: argProblem };
       } else {
         try {
+          if (toolName === 'list_drive_workspace_files') usedAgentConnector = true;
           out = await spec.run(args, currentFiles, toolCtx);
         } catch {
           out = { ok: false, output: 'tool-error' };
+        }
+        if (out.permissionRequest) {
+          recordAttempt(toolName, args, 'failed', out.output, Date.now() - toolStarted);
+          const paused = await finalize(JSON.stringify({ content: lang === 'ar' ? 'يلزم إذن للوصول إلى Google Drive قبل المتابعة.' : 'Permission is required before accessing Google Drive.', files: [], suggestions: [] }));
+          paused.permissionRequest = out.permissionRequest;
+          return paused;
         }
         // أداة نُفّذت صار مخططها معروفاً بالضرورة — يُحقن للخطوات التالية أيضاً.
         toolCtx.inspected.add(spec.name);

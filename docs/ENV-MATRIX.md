@@ -37,6 +37,7 @@
 
 | المتغيّر | إلزامي؟ | أين | ماذا يتعطّل بغيابه | الدليل |
 |---|---|---|---|---|
+| `AGENT_CHECKPOINT_KEY` | مفتاح خادم مستقل 32 بايت hex لأساس خطوة الوكيل غير الموصولة | خادم فقط | إصدار وفتح الغلاف يفشلان مغلقاً؛ لا يوجد استئناف متكامل بعد | `src/lib/agentToolCheckpoint.ts` |
 | `TOKEN_ENCRYPTION_KEY` | **إلزامي** (≥16 حرفًا، ويُوصى بـ32 بايت عشوائيًا `openssl rand -hex 32`) | Vercel — Production + Preview | تشفير رموز الموصّلات AES-256-GCM (`v1:iv:tag:ct`) يُرفض (مفصول تمامًا عن تواقيع HMAC) | `src/lib/tokenEncryption.ts` |
 | `TOKEN_ENCRYPTION_KEY_PREVIOUS` | اختياري (فكّ تشفير فقط أثناء التدوير) | Vercel — Production + Preview | غيابه يمنع فكّ الرموز القديمة بعد تدوير `TOKEN_ENCRYPTION_KEY` قبل إعادة تشفيرها؛ لا يُشفَّر به أي رمز جديد ولا يُستخدم لأي توقيع HMAC، ويُحذف فقط بعد التحقق من اكتمال مسح جميع السجلات | `src/lib/tokenEncryption.ts` · `src/lib/userConnectorsStore.ts` |
 | `BATTLE_VOTE_SECRET` | موصى به (≥32 حرفًا، مستقل للتوقيع فقط) | Vercel — Production | توقيع أصوات Battle يُعطَّل ويُعلن `/api/health` أن `battleLeaderboardSigningConfigured=false` (بلا اشتقاق احتياطي من مفاتيح التشفير) | `src/lib/battleReceipt.ts` |

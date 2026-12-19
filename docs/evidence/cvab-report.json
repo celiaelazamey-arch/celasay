@@ -133,7 +133,7 @@
       "tests/systemPage.test.tsx",
       "tests/agentLoop.test.ts"
     ],
-    "passed": 147,
+    "passed": 150,
     "failed": 0,
     "ok": true
   }

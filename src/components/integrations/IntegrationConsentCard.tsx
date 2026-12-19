@@ -25,8 +25,8 @@ export function IntegrationConsentCard({ grant = 'drive', taskId, onDecision }: 
       });
       if (!res.ok) {
         const data = await res.json().catch(() => null) as { error?: string } | null;
-        throw new Error(data?.error === 'task-ownership-unavailable'
-          ? 'Task approval is unavailable until task ownership can be verified.'
+        throw new Error(data?.error === 'task-unavailable'
+          ? 'This task is unavailable or no longer active.'
           : 'Could not save the decision. Please try again.');
       }
       onDecision?.(decision);
@@ -46,7 +46,7 @@ export function IntegrationConsentCard({ grant = 'drive', taskId, onDecision }: 
       <button type="button" disabled={loading} onClick={() => onDecision?.('cancel')}>Cancel</button>
     </div>
     <p className="mt-3">Agent execution approval</p>
-    <p>Policies are stored, but are not yet enforced by the agent.</p>
+    <p>Drive agent execution approvals are checked separately from OAuth access.</p>
     {error && <p role="alert">{error}</p>}
     <div className="flex flex-wrap gap-2">
       <button type="button" disabled={loading} onClick={() => void decide('skip')}>Skip</button>

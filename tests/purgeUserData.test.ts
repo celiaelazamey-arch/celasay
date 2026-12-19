@@ -17,6 +17,7 @@ beforeAll(async () => {
     await db.query("insert into public.agent_sessions(id,title,user_id) values ($1,'title',$2)", [id, user]);
     await db.query("insert into public.agent_messages(id,session_id,role,content) values ($1,$2,'user','test')", [`msg-${id}`, id]);
     await db.query("insert into public.workspace_files(session_id,path,content) values ($1,'index.html','test')", [id]);
+    await db.query("insert into public.tasks(user_id) values ($1)", [user]);
     await db.query("insert into public.connector_tool_permissions(user_id,provider,permission_level) values ($1,'google_drive','always_allow')", [user]);
     await db.query("insert into public.user_connectors(user_id,provider,encrypted_refresh_token) values ($1,'github','test')", [user]);
     await db.query("insert into public.session_op_idempotency(user_id,idempotency_key,action,payload_fingerprint,result) values ($1,'test-key-123','claim','test','{}')", [user]);
@@ -45,7 +46,7 @@ describe('purge_user_data migration', () => {
     await db.exec('begin');
     const result = await db.query<{ r: unknown }>('select public.purge_user_data($1) r', [a]);
     expect(result.rows[0].r).toEqual({ deletedSessions: 1, deletedConnectors: 1, deletedIdempotencyRows: 1 });
-    for (const table of ['agent_sessions', 'agent_messages', 'workspace_files', 'user_connectors', 'session_op_idempotency', 'connector_tool_permissions']) {
+    for (const table of ['agent_sessions', 'agent_messages', 'workspace_files', 'user_connectors', 'session_op_idempotency', 'connector_tool_permissions', 'tasks']) {
       const rows = await db.query<{ n: number }>(`select count(*)::int n from public.${table}`);
       expect(rows.rows[0].n, table).toBe(1);
     }

@@ -25,6 +25,12 @@ function post(body: unknown): NextRequest {
  */
 function stubSupabase(opts: { ownedSession?: boolean; files?: { path: string; content: string }[] }) {
   const calls: string[] = [];
+  const connector = {
+    user_id: TEST_USER.id, provider: 'google_drive', account_email: 'owner@example.com',
+    scope: 'drive.file', encrypted_refresh_token: encryptSecret('real-refresh-token'),
+    encrypted_access_token: null, access_token_expires_at: null, drive_folder_id: 'folder-123',
+    updated_at: new Date().toISOString(),
+  };
   const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
     calls.push(url);
@@ -33,19 +39,10 @@ function stubSupabase(opts: { ownedSession?: boolean; files?: { path: string; co
 
     if (url.includes('/rest/v1/user_connectors')) {
       if (!init?.method || init.method === 'GET') {
-        return Response.json([
-          {
-            user_id: TEST_USER.id,
-            provider: 'google_drive',
-            account_email: 'owner@example.com',
-            scope: 'drive.file',
-            encrypted_refresh_token: encryptSecret('real-refresh-token'),
-            encrypted_access_token: null,
-            access_token_expires_at: null,
-            drive_folder_id: 'folder-123',
-            updated_at: new Date().toISOString(),
-          },
-        ]);
+        return Response.json([connector]);
+      }
+      if (init.method === 'PATCH' && url.includes('encrypted_refresh_token=eq.')) {
+        return Response.json([{ ...connector, ...JSON.parse(String(init.body)) }]);
       }
       return new Response(null, { status: 204 });
     }

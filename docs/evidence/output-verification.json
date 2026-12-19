@@ -7,9 +7,9 @@
     "tests/verificationEvidence.test.ts"
   ],
   "testsSha256": {
-    "tests/agentGuardrails.test.ts": "43a6448e02f8255332a13f56aac201b0e9f673bab3fa01786b01c02906f307b2",
+    "tests/agentGuardrails.test.ts": "29f66dc768174da516413dba3397af257710ffb8fa218022d64223b67c41b8d3",
     "tests/council.test.ts": "588de2443a615ff749d7c491b3e2e4f77e673d80120ed1ebb9f451da77dfbcce",
-    "tests/councilRoute.test.ts": "0b237de338a3facfee987bcb6fa4fb2f01474430509c6cbc3c6d8887bc64f710",
+    "tests/councilRoute.test.ts": "7706f3c3112567959ac637d0db398b4c116d391552483b956c619354519f5d68",
     "tests/verificationEvidence.test.ts": "b7d479cec1d74a85e7c845631d62bd9d55823c271a7de64555d6ce428d5fb1c0"
   },
   "command": "npx vitest run tests/agentGuardrails.test.ts tests/council.test.ts tests/councilRoute.test.ts tests/verificationEvidence.test.ts",
