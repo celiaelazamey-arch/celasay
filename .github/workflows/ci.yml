@@ -229,3 +229,42 @@ jobs:
           name: playwright-report
           path: playwright-report/
           retention-days: 7
+  architecture-evidence:
+    name: Architecture evidence attestation
+    # `verify` is a Node 24/26 matrix. `needs` resolves only after both matrix
+    # legs succeed; this job emits one artifact bound to the exact tested tree.
+    needs: verify
+    if: needs.verify.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout the tested ref
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+
+      - name: Setup Node 24 for the metadata writer
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+
+      - name: Bind the successful matrix to the commit and tree
+        env:
+          TESTED_COMMIT_SHA: ${{ github.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          VERIFIED_NODE_MAJORS: '24,26'
+          VERIFY_JOB_RESULT: ${{ needs.verify.result }}
+        run: node tools/architectureEvidence.mjs "$RUNNER_TEMP/architecture-evidence.json"
+
+      - name: Upload same-commit architecture evidence
+        if: success()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: architecture-evidence-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/architecture-evidence.json
+            ${{ runner.temp }}/architecture-evidence.json.sha256
+          retention-days: 30
+          if-no-files-found: error

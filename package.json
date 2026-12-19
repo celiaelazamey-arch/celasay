@@ -22,6 +22,7 @@
     "eval:retrieval:latency": "RETRIEVAL_EVAL_TIMING=1 vitest run tests/retrievalEval.test.ts --reporter=verbose",
     "eval:golden": "node tools/golden/run-public.mjs",
     "benchmark": "node tools/benchmark.mjs",
+    "evidence:architecture": "node tools/architectureEvidence.mjs",
     "triage:branches": "node tools/branchTriage.mjs",
     "capabilities:check": "node tools/capabilityTable.mjs --check",
     "plan-baseline:check": "node tools/planBaseline.mjs --check",

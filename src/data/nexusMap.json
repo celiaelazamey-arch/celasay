@@ -6,7 +6,7 @@
     "repo": "celiaelazamey-arch/celasay",
     "productionUrl": "https://celasay.pro",
     "healthPath": "/api/health",
-    "repoFiles": 821,
+    "repoFiles": 831,
     "driveFiles": 106,
     "drivePresent": 79,
     "drivePending": 27,
@@ -15,10 +15,10 @@
   "rule": {
     "driveNumbering": "width = max(2, digits(total)) — مطابقة numberedName في الكود",
     "driveScope": "docs/*.md فقط؛ المصدر يبقى في git",
-    "vercelScope": "الالتزام المنشور يُستنسخ في commitSha داخل /api/health"
+    "vercelScope": "إحالة README.md إلى / فقط؛ ليست جرد نشر أو مسارات منشورة"
   },
   "counts": {
-    "github": 821,
+    "github": 831,
     "drive": 106,
     "vercel": 1
   },
@@ -1908,6 +1908,12 @@
       ]
     },
     {
+      "path": "src/app/system/map/page.tsx",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "src/app/system/page.tsx",
       "surfaces": [
         "github"
@@ -2070,6 +2076,12 @@
       ]
     },
     {
+      "path": "src/data/architectureEvidence.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "src/data/arenaData.ts",
       "surfaces": [
         "github"
@@ -2148,6 +2160,12 @@
       ]
     },
     {
+      "path": "src/data/systemArchitecture.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "src/lib/adaptiveRouter.ts",
       "surfaces": [
         "github"
@@ -2179,6 +2197,12 @@
     },
     {
       "path": "src/lib/aiRoadmap.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/architectureEvidence.ts",
       "surfaces": [
         "github"
       ]
@@ -3006,6 +3030,12 @@
       ]
     },
     {
+      "path": "supabase/migrations/20261216000000_semantic_probe_daily_permissions.sql",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "tests/adaptiveRouter.test.ts",
       "surfaces": [
         "github"
@@ -3078,6 +3108,12 @@
       ]
     },
     {
+      "path": "tests/apiAccessMatrix.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "tests/apiRoutes.test.ts",
       "surfaces": [
         "github"
@@ -3115,6 +3151,12 @@
     },
     {
       "path": "tests/arabicSuite.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/architectureEvidence.test.ts",
       "surfaces": [
         "github"
       ]
@@ -4230,6 +4272,18 @@
       ]
     },
     {
+      "path": "tests/systemArchitecture.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/systemMapPage.test.tsx",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "tests/systemPage.test.tsx",
       "surfaces": [
         "github"
@@ -4705,6 +4759,12 @@
     },
     {
       "path": "tools/arabic_suite.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/architectureEvidence.mjs",
       "surfaces": [
         "github"
       ]

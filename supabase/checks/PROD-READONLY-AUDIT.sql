@@ -14,9 +14,10 @@
 --
 -- **لماذا «قراءة فقط» هنا ليست مجرد خلوّ من كلمات محجوزة:**
 --   `select` نظريًا يستطيع استدعاء دالة لها أثر جانبي، فالضمان ليس الكلمة بل
---   **قائمة الدوال المستدعاة**. في هذا الملف ثلاث فقط، وكلها كتالوجية:
+--   **قائمة الدوال المستدعاة**. في هذا الملف خمس فقط، وكلها كتالوجية:
 --     pg_catalog.to_regclass · pg_catalog.has_table_privilege ·
---     pg_catalog.has_function_privilege
+--     pg_catalog.has_function_privilege · pg_catalog.aclexplode ·
+--     pg_catalog.acldefault
 --   وكل المراجع مؤهَّلة بـ`pg_catalog.` حتى لا يُظلِّلها تعريف في `public`
 --   عبر `search_path` (هذا هو الخطر الحقيقي في تشغيل SQL على مشروع حيّ).
 --   ولا يُستدعى أي دالة معرّفة في `public`.
@@ -39,6 +40,26 @@ from pg_catalog.pg_class c
 join pg_catalog.pg_namespace n on n.oid = c.relnamespace
 where n.nspname = 'public' and c.relkind = 'r'
 order by c.relname;
+
+
+-- 2b) صلاحيات العرض التجميعي `semantic_probe_daily` من كتالوج PostgreSQL.
+--      الاختبار المقابل يطبق الترحيلات محليًا؛ هذا الاستعلام وحده يثبت حالة
+--      المشروع الحي الذي شُغّل عليه. المتوقع: relkind='v'، service_select=true،
+--      وanon/authenticated/public_select=false. لا تستخدم مخرجات مشروع آخر.
+select c.relname,
+       c.relkind,
+       c.relacl::text as acl,
+       pg_catalog.has_table_privilege('anon', c.oid, 'select') as anon_select,
+       pg_catalog.has_table_privilege('authenticated', c.oid, 'select') as authenticated_select,
+       pg_catalog.has_table_privilege('service_role', c.oid, 'select') as service_select,
+       exists (
+         select 1
+         from pg_catalog.aclexplode(coalesce(c.relacl, pg_catalog.acldefault('r', c.relowner))) a
+         where a.grantee = 0 and a.privilege_type = 'SELECT'
+       ) as public_select
+from pg_catalog.pg_class c
+join pg_catalog.pg_namespace n on n.oid = c.relnamespace
+where n.nspname = 'public' and c.relname = 'semantic_probe_daily' and c.relkind = 'v';
 
 
 -- 4) السياسات الفعلية (إن وُجدت) — أي سياسة permissive على anon = خطر
@@ -86,10 +107,12 @@ from supabase_migrations.schema_migrations
 order by version;
 
 
--- 6) الامتدادات المثبَّتة — شرط مسبق لترحيل `response_cache`
+-- 6) الامتدادات المثبَّتة — شرط إنشاء كائنات `response_cache`
 --    العمود `embedding` يحتاج `vector` (pgvector)، وفهرس HNSW يحتاج إصدارًا
---    يدعمه. إن غاب `vector` فترحيل `response_cache` **سيفشل** على هذا المشروع،
---    ويُفعَّل أولًا من: Database → Extensions → vector.
+--    يدعمه. الترحيل يحرس الإنشاء صراحةً: إن غاب `vector` يصدر تحذيرًا ويتجاوز
+--    إنشاء الجدول والفهرس والدالة؛ لا نستنتج من غيابه فشل الترحيل أو وجود الكائنات.
+--    قارن الامتداد مع `to_regclass` وجرد `pg_class`/`pg_proc` أعلاه. لا تُفعّل
+--    امتدادًا أثناء هذا التدقيق؛ التفعيل والتطبيق قراران منفصلان.
 select extname, extversion
 from pg_catalog.pg_extension
 order by extname;
