@@ -2,6 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 import { GET as nexusGet } from '@/app/api/nexus/route';
 import nexusMap from '@/data/nexusMap.json';
+import { SYSTEM_ARCHITECTURE } from '@/data/systemArchitecture';
+import * as requireAuth from '@/lib/requireAuth';
+import * as rateLimit from '@/lib/rateLimit';
 import { TEST_ACCESS_TOKEN } from './helpers/authStub';
 
 function authedRequest(): NextRequest {
@@ -117,12 +120,36 @@ describe('GET /api/nexus — the system answering what it is', () => {
   afterEach(() => {
     vi.unstubAllEnvs();
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+    rateLimit.resetRateLimits();
   });
 
   it('refuses an anonymous caller instead of publishing the repo inventory', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => Response.json({ ok: false }, { status: 401 })));
     const res = await nexusGet(anonRequest());
     expect(res.status).toBe(401);
+  });
+
+  it('rejects the 61st authenticated request within the Nexus one-minute window', async () => {
+    rateLimit.resetRateLimits();
+    vi.spyOn(requireAuth, 'requireUser').mockResolvedValue({
+      ok: true,
+      user: { id: 'nexus-rate-limit-test-user' },
+    } as never);
+    const enforceSpy = vi.spyOn(rateLimit, 'enforceRateLimit').mockImplementation(
+      async (key, limit, windowMs) => rateLimit.rateLimit(key, limit, windowMs)
+    );
+
+    for (let requestNumber = 1; requestNumber <= 60; requestNumber += 1) {
+      const allowed = await nexusGet(anonRequest());
+      expect(allowed.status, `request ${requestNumber}`).toBe(200);
+    }
+    const blocked = await nexusGet(anonRequest());
+    expect(blocked.status).toBe(429);
+    expect(blocked.headers.get('retry-after')).toBeTruthy();
+    expect(await blocked.json()).toMatchObject({ ok: false, error: 'rate-limited' });
+    expect(enforceSpy).toHaveBeenCalledTimes(61);
+    expect(enforceSpy).toHaveBeenLastCalledWith('nexus-read:nexus-rate-limit-test-user', 60, 60_000);
   });
 
   it('reports the deployment commit when the platform supplies one', async () => {
@@ -155,10 +182,19 @@ describe('GET /api/nexus — the system answering what it is', () => {
     expect(data.identity.commitSource).toBe('unknown');
   });
 
-  it('exposes identity and counts, never file contents', async () => {
+  it('exposes the architecture contract and file paths, never file contents', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => Response.json({ id: 'u', email: 'owner@celasay.pro' })));
     const res = await nexusGet(authedRequest());
-    const raw = JSON.stringify(await res.json());
+    const data = await res.json();
+    expect(data.architecture).toEqual(SYSTEM_ARCHITECTURE);
+    expect(data.architecture.apiGroups.flatMap((group: { routes: unknown[] }) => group.routes)).toHaveLength(41);
+    expect(data.architecture.database.tables).toHaveLength(8);
+    expect(data.architecture.database.views.map((view: { name: string }) => view.name)).toContain('semantic_probe_daily');
+    expect(data.identity.repoFiles).toBe(nexusMap.identity.repoFiles);
+    expect(data.identity.driveManifestAt).toBe('2026-12-12');
+    expect(data.counts).toEqual(nexusMap.counts);
+    expect(data.evidence.some((item: { id: string; status: string }) => item.id === 'gate:ci-same-commit-node-matrix' && item.status === 'Unknown')).toBe(true);
+    const raw = JSON.stringify(data);
     expect(raw).not.toContain('DATABASE_URL');
     expect(raw).not.toContain('sb_secret');
     expect(raw).not.toContain('refresh_token');
