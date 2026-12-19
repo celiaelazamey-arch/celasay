@@ -50,7 +50,7 @@ import {
   vaultSummary,
   type PiiVault,
 } from '@/lib/piiGuard';
-import { checkRequestBodySize, WORKSPACE_MAX_BODY_BYTES } from '@/lib/bodyGuard';
+import { readJsonRequestBody, WORKSPACE_MAX_BODY_BYTES } from '@/lib/bodyGuard';
 
 const MAX_PROMPT_LENGTH = 20_000;
 const MAX_FILES = 50;
@@ -438,22 +438,15 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  // 3. Request body size guard (10MB ceiling for workspace files and images)
-  const bodySize = checkRequestBodySize(req, WORKSPACE_MAX_BODY_BYTES);
-  if (!bodySize.ok && bodySize.response) {
-    return withCookies(bodySize.response);
-  }
-
-  let body: Record<string, unknown>;
-  try {
-    const parsed: unknown = await req.json();
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-      return withCookies(NextResponse.json({ error: 'invalid-json' }, { status: 400 }));
-    }
-    body = parsed as Record<string, unknown>;
-  } catch {
+  // 3. The 10 MB ceiling is enforced against bytes consumed from the stream,
+  //    even when Content-Length is absent or inaccurate.
+  const parsedBody = await readJsonRequestBody(req, WORKSPACE_MAX_BODY_BYTES);
+  if (!parsedBody.ok) return withCookies(parsedBody.response);
+  const parsed: unknown = parsedBody.value;
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
     return withCookies(NextResponse.json({ error: 'invalid-json' }, { status: 400 }));
   }
+  const body = parsed as Record<string, unknown>;
 
   try {
     const rawPrompt: string = String(body?.prompt || '').trim();

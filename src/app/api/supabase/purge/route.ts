@@ -18,6 +18,7 @@ import {
 import { guardWriteRequest } from '@/lib/supabaseWriteGuard';
 import { enforceRateLimit } from '@/lib/rateLimit';
 import { DEFAULT_SUPABASE_URL, getSupabaseProjectRef } from '@/lib/supabaseConfig';
+import { readJsonRequestBody, DEFAULT_MAX_BODY_BYTES } from '@/lib/bodyGuard';
 
 /**
  * `POST /api/supabase/purge` — محو محكوم لبيانات المستخدم الموثّق فقط.
@@ -176,12 +177,12 @@ export async function POST(req: NextRequest) {
   const reply = (body: Record<string, unknown>, status = 200) =>
     applyCookies(NextResponse.json(body, { status, headers: NO_STORE }));
 
-  let body: Record<string, unknown>;
-  try {
-    body = (await req.json()) as Record<string, unknown>;
-  } catch {
+  const parsedBody = await readJsonRequestBody(req, DEFAULT_MAX_BODY_BYTES);
+  if (!parsedBody.ok) return applyCookies(parsedBody.response);
+  if (!parsedBody.value || typeof parsedBody.value !== 'object' || Array.isArray(parsedBody.value)) {
     return reply({ ok: false, error: 'invalid-json' }, 400);
   }
+  const body = parsedBody.value as Record<string, unknown>;
 
   const cfg = getConfig();
   if (!cfg.configured) {

@@ -5,6 +5,7 @@ import { clientKey, enforceRateLimit } from '@/lib/rateLimit';
 import { checkCookieSameOrigin } from '@/lib/csrfGuard';
 import { mfaFlagState } from '@/lib/mfaFlag';
 import { isRecoveryCode, isSessionRecent, isTotpCode, RECENT_AUTH_WINDOW_MS } from '@/lib/mfaPolicy';
+import { readJsonRequestBody, DEFAULT_MAX_BODY_BYTES } from '@/lib/bodyGuard';
 
 const NO_STORE = { 'Cache-Control': 'private, no-store' };
 type MfaAction = 'enroll' | 'verify' | 'recovery-verify' | 'recovery-generate' | 'recovery-regenerate' | 'disable' | 'cancel-enrollment';
@@ -133,16 +134,16 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  let body: { action?: unknown; factorId?: unknown; code?: unknown };
-  try {
-    const parsed: unknown = await req.json();
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-      return NextResponse.json({ ok: false, error: 'invalid-json' }, { status: 400, headers: NO_STORE });
-    }
-    body = parsed as typeof body;
-  } catch {
+  const parsedBody = await readJsonRequestBody(req, DEFAULT_MAX_BODY_BYTES);
+  if (!parsedBody.ok) {
+    parsedBody.response.headers.set('Cache-Control', 'private, no-store');
+    return parsedBody.response;
+  }
+  const parsed: unknown = parsedBody.value;
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
     return NextResponse.json({ ok: false, error: 'invalid-json' }, { status: 400, headers: NO_STORE });
   }
+  const body = parsed as { action?: unknown; factorId?: unknown; code?: unknown };
   if (!parseAction(body.action)) {
     return NextResponse.json({ ok: false, error: 'invalid-action' }, { status: 400, headers: NO_STORE });
   }

@@ -4,6 +4,7 @@ import { getPublicSupabaseConfig } from '@/lib/supabaseBrowserAuth';
 import { createSupabaseRouteClient } from '@/lib/supabaseServerAuth';
 import { clientKey, enforceRateLimit } from '@/lib/rateLimit';
 import { safeAuthCode } from '@/lib/authErrorCodes';
+import { readJsonRequestBody, DEFAULT_MAX_BODY_BYTES } from '@/lib/bodyGuard';
 
 export async function POST(req: NextRequest) {
   if (blockProjectTraffic()) return NextResponse.json({ ok: false, error: 'project-not-approved' },
@@ -24,16 +25,13 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  let body: { email?: unknown; password?: unknown };
-  try {
-    const parsed: unknown = await req.json();
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-      return NextResponse.json({ ok: false, error: 'invalid-json' }, { status: 400 });
-    }
-    body = parsed as { email?: unknown; password?: unknown };
-  } catch {
+  const parsedBody = await readJsonRequestBody(req, DEFAULT_MAX_BODY_BYTES);
+  if (!parsedBody.ok) return parsedBody.response;
+  const parsed: unknown = parsedBody.value;
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
     return NextResponse.json({ ok: false, error: 'invalid-json' }, { status: 400 });
   }
+  const body = parsed as { email?: unknown; password?: unknown };
 
   const email = typeof body.email === 'string' ? body.email.trim() : '';
   const password = typeof body.password === 'string' ? body.password : '';

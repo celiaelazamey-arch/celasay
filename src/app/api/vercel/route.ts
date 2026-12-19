@@ -9,6 +9,7 @@ import {
   issueConsent,
   verifyAndConsume,
 } from '@/lib/deployConsent';
+import { readJsonRequestBody, DEFAULT_MAX_BODY_BYTES } from '@/lib/bodyGuard';
 
 // GitHub numeric repository id of celiaelazamey-arch/celasay (used for the
 // Vercel deploy API gitSource and duplicate-project detection). Update if the
@@ -142,12 +143,11 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  let body: Record<string, unknown> = {};
-  try {
-    body = (await req.json()) as Record<string, unknown>;
-  } catch {
-    body = {};
-  }
+  const parsedBody = await readJsonRequestBody(req, DEFAULT_MAX_BODY_BYTES, { invalidJson: 'empty-object' });
+  if (!parsedBody.ok) return respond(parsedBody.response);
+  const body = parsedBody.value && typeof parsedBody.value === 'object' && !Array.isArray(parsedBody.value)
+    ? parsedBody.value as Record<string, unknown>
+    : {};
 
   // A token may come from the user's own request body (transient, never
   // stored/logged) or from the server env VERCEL_TOKEN (admin users only).

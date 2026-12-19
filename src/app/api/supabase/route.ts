@@ -4,6 +4,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireUser } from '@/lib/requireAuth';
 import { enforceRateLimit } from '@/lib/rateLimit';
 import { guardWriteRequest } from '@/lib/supabaseWriteGuard';
+import { readJsonRequestBody, WORKSPACE_MAX_BODY_BYTES } from '@/lib/bodyGuard';
 import { languageForPath, sanitizeWorkspacePath } from '@/lib/workspace';
 import {
   DEFAULT_SUPABASE_URL,
@@ -270,12 +271,18 @@ export async function POST(req: NextRequest) {
   const cfg = getConfig();
   if (!cfg.configured) return notConfiguredResponse(cfg.projectRef);
 
-  let body: Record<string, unknown>;
-  try {
-    body = (await req.json()) as Record<string, unknown>;
-  } catch {
-    return NextResponse.json({ ok: false, error: 'invalid-json' }, { status: 400 });
+  const parsedBody = await readJsonRequestBody(req, WORKSPACE_MAX_BODY_BYTES);
+  if (!parsedBody.ok) {
+    const details = await parsedBody.response.clone().json().catch(() => ({})) as Record<string, unknown>;
+    return applyCookies(NextResponse.json(
+      { ok: false, ...details },
+      { status: parsedBody.response.status, headers: parsedBody.response.headers }
+    ));
   }
+  if (!parsedBody.value || typeof parsedBody.value !== 'object' || Array.isArray(parsedBody.value)) {
+    return applyCookies(NextResponse.json({ ok: false, error: 'invalid-json' }, { status: 400 }));
+  }
+  const body = parsedBody.value as Record<string, unknown>;
 
   if (body?.action === 'provision') {
     const headers = { 'Cache-Control': 'private, no-store' };

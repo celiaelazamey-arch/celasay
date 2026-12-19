@@ -8,6 +8,7 @@ import { recordConnectorRateLimit } from '@/lib/connectorMetrics';
 import { requireUser } from '@/lib/requireAuth';
 import { enforceRateLimit } from '@/lib/rateLimit';
 import { operationalAudit } from '@/lib/operationalAudit';
+import { readJsonRequestBody, DEFAULT_MAX_BODY_BYTES } from '@/lib/bodyGuard';
 import {
   GOOGLE_DRIVE_SCOPE,
   deleteDriveConnectorRecord,
@@ -144,16 +145,13 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  let body: { action?: unknown; files?: unknown; sessionId?: unknown };
-  try {
-    const parsed: unknown = await req.json();
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-      return finish(NextResponse.json({ ok: false, error: 'invalid-json' }, { status: 400 }));
-    }
-    body = parsed as { action?: unknown; files?: unknown; sessionId?: unknown };
-  } catch {
+  const parsedBody = await readJsonRequestBody(req, DEFAULT_MAX_BODY_BYTES);
+  if (!parsedBody.ok) return finish(parsedBody.response);
+  const parsed: unknown = parsedBody.value;
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
     return finish(NextResponse.json({ ok: false, error: 'invalid-json' }, { status: 400 }));
   }
+  const body = parsed as { action?: unknown; files?: unknown; sessionId?: unknown };
 
   const cfg = getGoogleDriveConfig();
   if (!cfg.configured) {
