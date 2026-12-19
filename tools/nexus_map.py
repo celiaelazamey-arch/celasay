@@ -2,10 +2,10 @@
 """يبني nexus-map.json — خريطة ذاتية واحدة تربط كل مسار في الأنظمة الثلاثة.
 
 المشكلة التي يحلّها:
-  المسار `docs/DATA-RETENTION.md` له **ثلاثة أسماء** في الأنظمة الثلاثة:
+  المسار `docs/DATA-RETENTION.md` يختلف تمثيله عبر الأسطح:
     - في Git:    `docs/DATA-RETENTION.md`  (path)
     - في Drive:  `20 · DATA-RETENTION.md`  (numberedName)
-    - في Vercel: جزء من بناء `commitSha`      (deploy)
+    - في Vercel: README يربط إلى `/` فقط؛ هذا ليس جرد نشر.
   بلا مصدر حقيقة واحد، يتقادم كل واحد بصمت. وهذا الملف هو المصدر.
 
 لماذا Python وليس مكتوبًا بيد:
@@ -201,7 +201,7 @@ def build() -> dict:
         "rule": {
             "driveNumbering": "width = max(2, digits(total)) — مطابقة numberedName في الكود",
             "driveScope": "docs/*.md فقط؛ المصدر يبقى في git",
-            "vercelScope": "الالتزام المنشور يُستنسخ في commitSha داخل /api/health",
+            "vercelScope": "إحالة README.md إلى / فقط؛ ليست جرد نشر أو مسارات منشورة",
         },
         "counts": {
             "github": sum("github" in e["surfaces"] for e in entries),

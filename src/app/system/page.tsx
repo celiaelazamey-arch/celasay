@@ -914,6 +914,14 @@ export default function SystemPage() {
             كل رقم في هذه الصفحة يُقرأ من ملف دليل ملتزَم في المستودع، لا من نصّ مكتوب
             بيد. إن غاب الملف ظهر تحذير بدل رقم.
           </p>
+          <div className="flex flex-wrap gap-2 pt-1">
+            <Link href="/system/map" className="rounded-lg bg-zinc-900 px-4 py-2 text-xs font-semibold text-white hover:bg-zinc-700 dark:bg-white dark:text-zinc-900 dark:hover:bg-zinc-200">
+              افتح خريطة النظام الكاملة
+            </Link>
+            <a href="/api/nexus" target="_blank" rel="noreferrer" className="rounded-lg border border-zinc-300 px-4 py-2 text-xs hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800">
+              REST API · JSON
+            </a>
+          </div>
         </header>
 
         <ConstructiveReviewPanel />
