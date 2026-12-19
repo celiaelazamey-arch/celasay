@@ -3,6 +3,7 @@ import { DEFAULT_REPO } from '@/data/arenaData';
 import { checkCookieSameOrigin } from '@/lib/csrfGuard';
 import { enforceRateLimit } from '@/lib/rateLimit';
 import { requireUser } from '@/lib/requireAuth';
+import { DEFAULT_MAX_BODY_BYTES, payloadTooLargeResponse, readJsonBodyWithLimit } from '@/lib/bodyGuard';
 import {
   DEPLOY_ENV,
   isDeployHalted,
@@ -142,12 +143,14 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  let body: Record<string, unknown> = {};
-  try {
-    body = (await req.json()) as Record<string, unknown>;
-  } catch {
-    body = {};
+  const bodyRead = await readJsonBodyWithLimit(req, DEFAULT_MAX_BODY_BYTES);
+  if (!bodyRead.ok && bodyRead.reason === 'payload-too-large') {
+    return respond(payloadTooLargeResponse(bodyRead.maxBytes));
   }
+  const body =
+    bodyRead.ok && bodyRead.body && typeof bodyRead.body === 'object' && !Array.isArray(bodyRead.body)
+      ? (bodyRead.body as Record<string, unknown>)
+      : {};
 
   // A token may come from the user's own request body (transient, never
   // stored/logged) or from the server env VERCEL_TOKEN (admin users only).
