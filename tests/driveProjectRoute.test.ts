@@ -3,6 +3,7 @@ import { NextRequest } from 'next/server';
 import { POST as drivePost } from '@/app/api/connectors/google-drive/route';
 import { encryptSecret } from '@/lib/tokenEncryption';
 import { TEST_ACCESS_TOKEN, TEST_USER } from './helpers/authStub';
+import { GOOGLE_DRIVE_SYNC_MAX_BODY_BYTES } from '@/lib/bodyGuard';
 
 const TEST_KEY_HEX = '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
 
@@ -126,6 +127,65 @@ describe('POST sync-project — full project backup to Drive', () => {
     expect(data.ok).toBe(true);
     expect(data.syncedCount).toBe(2);
     expect(data.folderUrl).toContain('folder-123');
+  });
+
+  it('accepts a multi-file browser sync larger than 1 MiB within the dedicated 10 MiB bound', async () => {
+    stubSupabase({});
+    const files = [
+      { path: 'a.md', content: 'a'.repeat(550_000) },
+      { path: 'b.md', content: 'b'.repeat(550_000) },
+    ];
+    const body = JSON.stringify({ action: 'sync', files });
+    expect(new TextEncoder().encode(body).byteLength).toBeGreaterThan(1024 * 1024);
+    expect(new TextEncoder().encode(body).byteLength).toBeLessThanOrEqual(GOOGLE_DRIVE_SYNC_MAX_BODY_BYTES);
+
+    const res = await drivePost(post({ action: 'sync', files }));
+    const data = await res.json();
+    expect(res.status).toBe(200);
+    expect(data.ok).toBe(true);
+    expect(data.syncedCount).toBe(2);
+  });
+
+  it('returns 413 and cancels an over-limit sync stream before route-side sync work', async () => {
+    const { calls } = stubSupabase({});
+    let cancelStream!: () => void;
+    const streamCancelled = new Promise<void>((resolve) => {
+      cancelStream = resolve;
+    });
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new Uint8Array(GOOGLE_DRIVE_SYNC_MAX_BODY_BYTES + 1));
+      },
+      cancel() {
+        cancelStream();
+      },
+    });
+    const request = new NextRequest('http://localhost/api/connectors/google-drive', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${TEST_ACCESS_TOKEN}`,
+        cookie: `sb-access-token=${TEST_ACCESS_TOKEN}`,
+      },
+      body,
+      duplex: 'half',
+    } as ConstructorParameters<typeof NextRequest>[1]);
+
+    const res = await drivePost(request);
+    expect(res.status).toBe(413);
+    expect((await res.json()).error).toBe('payload-too-large');
+    await streamCancelled;
+    expect(calls.some((url) => url.includes('/rest/v1/agent_sessions') || url.includes('/rest/v1/user_connectors'))).toBe(false);
+  });
+
+  it('keeps sync-project requests on the standard 1 MiB limit', async () => {
+    const { calls } = stubSupabase({});
+    const res = await drivePost(
+      post({ action: 'sync-project', sessionId: 'sess-1', unused: 'x'.repeat(1024 * 1024) })
+    );
+    expect(res.status).toBe(413);
+    expect((await res.json()).maxBytes).toBe(1024 * 1024);
+    expect(calls.some((url) => url.includes('/rest/v1/agent_sessions'))).toBe(false);
   });
 
   it('reports an empty project instead of pretending it backed something up', async () => {

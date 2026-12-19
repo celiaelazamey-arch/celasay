@@ -6,6 +6,9 @@ export const DEFAULT_MAX_BODY_BYTES = 1024 * 1024;
 /** Extended body limit for agent workspace requests with file contents & attachments (10 MB). */
 export const WORKSPACE_MAX_BODY_BYTES = 10 * 1024 * 1024;
 
+/** Google Drive's browser-side multi-file sync carries project contents in JSON (10 MiB). */
+export const GOOGLE_DRIVE_SYNC_MAX_BODY_BYTES = 10 * 1024 * 1024;
+
 /** Maximum time allowed to receive a complete JSON body. */
 export const DEFAULT_BODY_READ_TIMEOUT_MS = 15_000;
 

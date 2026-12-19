@@ -8,7 +8,11 @@ import { recordConnectorRateLimit } from '@/lib/connectorMetrics';
 import { requireUser } from '@/lib/requireAuth';
 import { enforceRateLimit } from '@/lib/rateLimit';
 import { operationalAudit } from '@/lib/operationalAudit';
-import { readJsonRequestBody, DEFAULT_MAX_BODY_BYTES } from '@/lib/bodyGuard';
+import {
+  readJsonRequestBody,
+  DEFAULT_MAX_BODY_BYTES,
+  GOOGLE_DRIVE_SYNC_MAX_BODY_BYTES,
+} from '@/lib/bodyGuard';
 import {
   GOOGLE_DRIVE_SCOPE,
   deleteDriveConnectorRecord,
@@ -145,13 +149,24 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const parsedBody = await readJsonRequestBody(req, DEFAULT_MAX_BODY_BYTES);
+  // The shared endpoint limit accommodates the browser-side multi-file sync.
+  // Non-sync actions retain the standard 1 MiB contract below, after the action
+  // has been safely identified from the bounded JSON body.
+  const parsedBody = await readJsonRequestBody(req, GOOGLE_DRIVE_SYNC_MAX_BODY_BYTES);
   if (!parsedBody.ok) return finish(parsedBody.response);
   const parsed: unknown = parsedBody.value;
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
     return finish(NextResponse.json({ ok: false, error: 'invalid-json' }, { status: 400 }));
   }
   const body = parsed as { action?: unknown; files?: unknown; sessionId?: unknown };
+  if (body.action !== 'sync' && parsedBody.bytesRead > DEFAULT_MAX_BODY_BYTES) {
+    return finish(
+      NextResponse.json(
+        { ok: false, error: 'payload-too-large', maxBytes: DEFAULT_MAX_BODY_BYTES },
+        { status: 413, headers: { 'Retry-After': '5', 'Cache-Control': 'private, no-store' } }
+      )
+    );
+  }
 
   const cfg = getGoogleDriveConfig();
   if (!cfg.configured) {
