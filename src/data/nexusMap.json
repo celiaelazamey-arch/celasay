@@ -6,7 +6,7 @@
     "repo": "celiaelazamey-arch/celasay",
     "productionUrl": "https://celasay.pro",
     "healthPath": "/api/health",
-    "repoFiles": 835,
+    "repoFiles": 837,
     "driveFiles": 106,
     "drivePresent": 79,
     "drivePending": 27,
@@ -18,7 +18,7 @@
     "vercelScope": "إحالة README.md إلى / فقط؛ ليست جرد نشر أو مسارات منشورة"
   },
   "counts": {
-    "github": 835,
+    "github": 837,
     "drive": 106,
     "vercel": 1
   },
@@ -169,6 +169,12 @@
     },
     {
       "path": "AGENTS.md",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "AGENT_CONSTITUTION.md",
       "surfaces": [
         "github"
       ]
@@ -3049,6 +3055,12 @@
     },
     {
       "path": "tests/adaptiveRouter.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/agentConstitution.test.ts",
       "surfaces": [
         "github"
       ]
