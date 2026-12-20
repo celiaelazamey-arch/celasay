@@ -453,6 +453,7 @@ describe('documentation matches the real suite', () => {
       17: 'سبعة عشر',
       18: 'ثمانية عشر',
       19: 'تسعة عشر',
+      20: 'عشرون',
     };
     const n = Number(migrations);
     expect(WORDS[n], `add the Arabic word for ${n} before adding a migration`).toBeTruthy();

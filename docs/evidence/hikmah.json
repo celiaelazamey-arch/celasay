@@ -132,8 +132,8 @@
       "percent": 30.0
     }
   ],
-  "modules": 203,
-  "reachable": 195,
+  "modules": 204,
+  "reachable": 196,
   "unlinked": [
     "src/lib/architectureEvidence.ts",
     "src/lib/cells/arabicCell.ts",
@@ -368,6 +368,8 @@
         "src/lib/responseCache.ts",
         "src/lib/semanticMemory.ts",
         "supabase/migrations/20261210000000_response_cache.sql",
+        "supabase/migrations/20261213000000_function_public_execute.sql",
+        "supabase/migrations/20261213000001_fix_rows_today_revoke.sql",
         "tests/semanticCacheRoute.test.ts"
       ],
       "suites": []
@@ -393,7 +395,10 @@
         "src/app/api/connectors/dropbox/connect/route.ts",
         "src/app/api/connectors/google-workspace/route.ts",
         "src/app/api/connectors/linear/connect/route.ts",
-        "src/lib/googleWorkspaceConnector.ts"
+        "src/lib/driveIndex.ts",
+        "src/lib/googleWorkspaceConnector.ts",
+        "supabase/migrations/20261217000000_drive_file_index.sql",
+        "tests/driveIndexRoute.test.ts"
       ],
       "suites": []
     },

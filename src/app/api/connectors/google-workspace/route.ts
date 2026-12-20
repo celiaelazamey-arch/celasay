@@ -17,6 +17,7 @@ import { recordConnectorRateLimit } from '@/lib/connectorMetrics';
 import { operationalAudit } from '@/lib/operationalAudit';
 import { enforceRateLimit } from '@/lib/rateLimit';
 import { requireUser } from '@/lib/requireAuth';
+import { DEFAULT_MAX_BODY_BYTES, payloadTooLargeResponse, readJsonBodyWithLimit } from '@/lib/bodyGuard';
 
 const RESOURCE_ID_RE = /^[A-Za-z0-9_-]{10,200}$/;
 // `unread` يقيس البريد غير المقروء بنفس صلاحية gmail.readonly — لا صلاحية جديدة.
@@ -212,16 +213,18 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  let body: Record<string, unknown>;
-  try {
-    const parsed: unknown = await req.json();
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-      return finish(privateJson({ ok: false, error: 'invalid-json' }, 400));
+  const bodyRead = await readJsonBodyWithLimit(req, DEFAULT_MAX_BODY_BYTES);
+  if (!bodyRead.ok) {
+    if (bodyRead.reason === 'payload-too-large') {
+      return finish(payloadTooLargeResponse(bodyRead.maxBytes));
     }
-    body = parsed as Record<string, unknown>;
-  } catch {
     return finish(privateJson({ ok: false, error: 'invalid-json' }, 400));
   }
+  const parsed = bodyRead.body;
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    return finish(privateJson({ ok: false, error: 'invalid-json' }, 400));
+  }
+  const body = parsed as Record<string, unknown>;
 
   if (body.action !== 'create-gmail-draft') {
     return finish(privateJson({ ok: false, error: 'unsupported-action' }, 400));

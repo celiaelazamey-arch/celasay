@@ -291,7 +291,7 @@ function AccountWorkspace({ status, applyAuthUser }: {
         if (connectorConnected === 'google_drive') {
           setConnectorNotice({
             kind: 'success',
-            message: 'Google Drive connected (drive.file scope).',
+            message: 'Google Drive connected (drive.file + metadata.readonly scope).',
           });
           setConnectorsModalOpen(true);
         } else if (connectorError) {

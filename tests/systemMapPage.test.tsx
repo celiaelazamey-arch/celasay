@@ -88,7 +88,8 @@ describe('/system/map — REST architecture explorer', () => {
     expect(await screen.findByRole('heading', { name: 'مخطط البيانات' })).toBeTruthy();
     expect(screen.getByText('public.agent_sessions')).toBeTruthy();
     expect(screen.getByText('public.semantic_probe_daily')).toBeTruthy();
-    expect(screen.getByText('نطاق تطبيقي · purge_user_data')).toBeTruthy();
+    // علاقة «نطاق تطبيقي» مرتين: response_cache وdrive_file_index — كلتاهما تُحذف بـ purge_user_data.
+    expect(screen.getAllByText('نطاق تطبيقي · purge_user_data')).toHaveLength(2);
     expect(screen.getByText('Supabase')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'GET /api/health' })).toBeTruthy();
     expect(screen.getByText(/Gmail يقرأ وينشئ مسودات بلا إرسال/)).toBeTruthy();
