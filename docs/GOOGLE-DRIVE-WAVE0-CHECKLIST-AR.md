@@ -28,7 +28,7 @@ git rev-parse HEAD              # 7fc69fe (أو أحدث على نفس الفر�
 
 ---
 
-## 1) التعديلات الستة — قبل/بعد حرفيًا
+## 1) التعديلات الخمسة الأساسية + اختياريان — قبل/بعد حرفيًا
 
 ### 1.1 `tests/googleDriveConnector.test.ts` (السطور 9 و68–82)
 
@@ -118,12 +118,36 @@ descriptionAr: 'تكامل Google Drive بالموافقة التدريجية (�
 ```
 (اختياري في هذه الموجة؛ لا اختبار يثبّت هذه العبارة — تحقّق: `grep -rn "صلاحية drive.file\|scope only" tests/` = لا نتائج.)
 
+### 1.7 `docs/google-workspace-oauth-setup.md` (السطران 9 و33) — أُضيف بعد إعادة الجرد
+
+هذا الملف لم يكن في قائمة الخطة §3 البند 5، لكنه يحمل الادعاء نفسه بصيغة إنجليزية:
+
+**قبل (سطر 9):** `- Drive: \`drive.file\` — only files created/opened through the app.`
+
+**بعد:**
+```diff
+- - Drive: `drive.file` — only files created/opened through the app.
++ - Drive: `drive.file` (files created/opened through the app) + `drive.metadata.readonly`
++   (metadata only: names/types/links — never file content). The metadata scope is **Restricted**.
+```
+
+**قبل (سطر 33):** `5. Complete Google verification for the restricted Gmail scopes before moving beyond test users.`
+
+**بعد:**
+```diff
+- 5. Complete Google verification for the restricted Gmail scopes before moving beyond test users.
++ 5. Complete Google verification for the restricted scopes — the Gmail scopes and
++    `drive.metadata.readonly` — before moving beyond test users.
+```
+- **لماذا يلزم:** طلب Drive الافتراضي (`googleDriveConnector.ts:38`) يتضمّن `drive.metadata.readonly`، فجملة «restricted Gmail scopes» وحدها تجعل القارئ يظنّ أن Drive غير مقيَّد.
+- لا اختبار يقرأ هذا الملف؛ لا عدّادات تتغيّر.
+
 ---
 
 ## 2) التنفيذ خطوة بخطوة (مع المخرجات المتوقعة)
 
 ```sh
-# 1) عدّل الملفات الخمسة أعلاه (أو الستة إن أخذت الخيار 1.6)
+# 1) عدّل الملفات الخمسة أعلاه (أو الستة إن أخذت الخيار 1.6، والسبعة إن أخذت 1.7)
 # 2) تحقّق موضعيًا قبل أي شيء:
 npm run lint                         # 0 errors, 0 warnings (اختفى التحذير الوحيد)
 npm run typecheck                    # 0
@@ -135,7 +159,7 @@ node tools/precommit.mjs             # يعيد كتابة README (المولَ�
                                      # (تعديلاتك اليدوية في README ليست داخل الوسمين المولَّدين فلا تُمحى)
 
 # 4) بصمة corpus: أي تعديل نصّي متتبَّع يغيّرها — شغّل داخل نفس الشجرة
-npm run eval:retrieval               # 797 ملفًا، 29/30، بصمة جديدة في docs/evidence/retrieval-eval-2026-12-16.json
+npm run eval:retrieval               # 798 ملفًا (الموجة 0 لا تضيف ملفًا متتبَّعًا؛ لو أضفت فارفع العدد بحسب الناتج)، 29/30، بصمة جديدة في docs/evidence/retrieval-eval-2026-12-16.json
 
 # 5) البوابات السريعة ثم الكاملة
 npm run gate -- --fast               # 4/4
@@ -174,7 +198,7 @@ npm run ship -- --msg "docs(google-drive): align scope claims with drive.metadat
 - [ ] `node tools/precommit.mjs --check` يطبع «generated artefacts are current».
 - [ ] `npm run gate` 29/29، ثم `SHIP_RECEIPT` من `npm run ship` بحالة `pushed`.
 - [ ] CI على الالتزام الجديد: `verify (24)` و`verify (26)` و`e2e` و`Architecture evidence attestation` خضراء.
-- [ ] `docs/GOOGLE-DRIVE-METADATA-SCOPE-PLAN-AR.md` §3 البند 5 (النصوص المتقادمة) لم يعد يصيب — `grep -rn "غير حساسة — لا حاجة\|scope only\|requests ONLY .drive.file." README.md .env.example docs/google-drive-oauth-setup.md src/data/arenaData.ts` = لا نتائج.
+- [ ] `docs/GOOGLE-DRIVE-METADATA-SCOPE-PLAN-AR.md` §3 البند 5 (النصوص المتقادمة) لم يعد يصيب — `grep -rn "غير حساسة — لا حاجة\|scope only\|requests ONLY .drive.file.\|only files created/opened" README.md .env.example docs/google-drive-oauth-setup.md docs/google-workspace-oauth-setup.md src/data/arenaData.ts` = لا نتائج (السطر الأخير من النمط لالتقاط 1.7 إن أُخذ).
 
 ---
 
@@ -194,11 +218,11 @@ git checkout -- README.md .env.example docs/google-drive-oauth-setup.md src/data
 
 ```sh
 git revert --no-edit <wave0_sha>          # على الفرع الحالي فقط
-npm run eval:retrieval                    # البصمة تعود بايتًا إلى ما كانت؟ لا: أعد التوليد ثم أضف
+npm run eval:retrieval                    # يعيد التوليد داخل الشجرة المعادة (لا تحرّر البصمة يدويًا)
 node tools/precommit.mjs                  # المولَّدات تطابق النصوص المعادة
 npm run ship -- --msg "revert: docs(google-drive) scope claims alignment"
 ```
-**ملاحظة صدق:** بعد revert قد لا تعود بصمة `retrieval-eval` إلى قيمتها السابقة حرفيًا (البصمة دالّة على **مجموع** ملفات الشجرة بما فيها محتوى الـcommitين؛ بعد revert يعود المحتوى جزءًا من التاريخ لكن ملف التقرير نفسه دخل في البصمة). القاعدة: **شغّل `npm run eval:retrieval` داخل الشجرة الناتجة وأضف الناتج** — لا تحاول إعادة بصمة قديمة يدويًا. البوابة `tests/retrievalEval.test.ts` تتحقق من التطابق لا من قيمة بعينها.
+**ملاحظة صدق (مقيسة):** البصمة `corpus.sha256` تُحسب على ملفات `git ls-files` النصّية **بعد استثناء** `docs/evidence/` و`tests/retrievalEval.test.ts` و`evals/` و`.env*` (انظر `tests/retrievalEval.test.ts` `EXCLUDED_EXACT_PATHS`/`EXCLUDED_PREFIXES`/`shouldIncludePath`). لذلك ملف التقرير نفسه **ليس** داخل البصمة، وبعد `git revert` تعود الشجرة النصّية مطابقةً لما قبل الموجة بايتًا → إعادة التوليد تُخرج **نفس البصمة القديمة** (`git diff` على ملف التقرير = فارغ). إن ظهر فرق بعد revert فمعناه أن شيئًا آخر في الشجرة تغيّر: **حقّق ولا تكتب بصمة قديمة بيدك** — البوابة `tests/retrievalEval.test.ts` تتحقق من أن الملف الملتزم يطابق إعادة الحساب الحالية.
 
 ### 5.3 بعد الدمج على `main` (بيد المالك فقط)
 
