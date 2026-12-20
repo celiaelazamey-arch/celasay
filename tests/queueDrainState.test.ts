@@ -7,7 +7,7 @@ import { POST as drainPost } from '@/app/api/agent/queue/drain/route';
 /**
  * `queueState` في استجابة التصريف — حارس ضد «الصفر الصامت».
  *
- * المجدول (`.github/workflows/queue-drain.yml`) يعمل كل 10 دقائق؛ لو عاد
+ * المجدول (`.github/workflows/queue-drain.yml`) يعمل كل ساعة (كان كل 10 دقائق حتى خفّفه قياس 2026-12-20)؛ لو عاد
  * `claimed: 0` دائماً بلا تمييز، لبدا الطابور المعطّل سليماً إلى الأبد.
  */
 

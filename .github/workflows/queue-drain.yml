@@ -18,10 +18,17 @@ name: Queue drain (offline jobs)
 #
 # ملاحظة تشغيلية: GitHub يوقف المجدولات بعد 60 يوماً من خمول المستودع،
 # و`workflow_dispatch` يبقى متاحاً للتشغيل اليدوي من تبويب Actions.
+#
+# قرار الجدولة (2026-12-20، بموافقة المالك): كان `*/10`، لكن القياس الحي
+# أظهر أن GitHub أسقط ~94% من نوافذه (تشغيلة مجدولة واحدة ناجحة في ~2.8
+# ساعة: 2026-12-20T00:51Z) — الفواصل دون الساعة تُضغط بشدة عند ذروة الحمل.
+# خُفّف إلى كل ساعة (`0 * * * *`) مع رفع حدّ الدفعة إلى 5 (= سقف
+# `MAX_BATCH` في المعالج، ضمن مهلة 60s): تأخير أقصى ~ساعة، مقبول لأن
+# المهام مؤجلة بالتصميم ولأن المستخدم الموثّق يصرّف مهامه فوراً بذاته.
 
 on:
   schedule:
-    - cron: '*/10 * * * *' # الحد الأدنى في GitHub: 5 دقائق
+    - cron: '0 * * * *' # كل ساعة — انظر قرار الجدولة في الترويسة (كان */10 وسقطت أغلب نوافذه)
   workflow_dispatch:
 
 permissions:
@@ -55,7 +62,7 @@ jobs:
             --max-time 60 \
             -H "x-cron-secret: $SECRET" \
             -H 'Content-Type: application/json' \
-            'https://celasay.vercel.app/api/agent/queue/drain?limit=3' 2>/dev/null)"
+            'https://celasay.vercel.app/api/agent/queue/drain?limit=5' 2>/dev/null)"
 
           echo "HTTP $CODE"
           cat "$BODY_FILE"
