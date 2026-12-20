@@ -9,8 +9,8 @@
   },
   "corpus": {
     "source": "Git-tracked UTF-8 text files read from the local working tree",
-    "files": 796,
-    "sha256": "c449ba160a2c2a42bf1929b9172365dc9b1a2a6de7da484f33d7c6e1c99acd65",
+    "files": 797,
+    "sha256": "253ab4a7d3beee6d107a6a58b31ddaa583d5d65936bc3fc7e91c51c537767119",
     "ranker": "src/lib/repoRetrieval.ts::rankFiles",
     "scannedCharactersPerFile": 8000,
     "beyondPrefixSymbolLookup": "exact whole code identifiers from query/alias variants across the remaining file content",
@@ -862,6 +862,10 @@
           "score": 6
         },
         {
+          "path": "docs/GOOGLE-DRIVE-METADATA-SCOPE-PLAN-AR.md",
+          "score": 3
+        },
+        {
           "path": "src/app/api/connectors/google-drive/route.ts",
           "score": 3
         },
@@ -875,10 +879,6 @@
         },
         {
           "path": "src/lib/driveProjectSync.ts",
-          "score": 3
-        },
-        {
-          "path": "src/lib/googleDriveConnector.ts",
           "score": 3
         }
       ]
@@ -1222,6 +1222,10 @@
           "score": 6
         },
         {
+          "path": "docs/GOOGLE-DRIVE-METADATA-SCOPE-PLAN-AR.md",
+          "score": 3
+        },
+        {
           "path": "src/app/api/connectors/google-drive/route.ts",
           "score": 3
         },
@@ -1235,10 +1239,6 @@
         },
         {
           "path": "src/lib/driveProjectSync.ts",
-          "score": 3
-        },
-        {
-          "path": "src/lib/googleDriveConnector.ts",
           "score": 3
         }
       ]
@@ -1582,6 +1582,10 @@
           "score": 6
         },
         {
+          "path": "docs/GOOGLE-DRIVE-METADATA-SCOPE-PLAN-AR.md",
+          "score": 3
+        },
+        {
           "path": "src/app/api/connectors/google-drive/route.ts",
           "score": 3
         },
@@ -1595,10 +1599,6 @@
         },
         {
           "path": "src/lib/driveProjectSync.ts",
-          "score": 3
-        },
-        {
-          "path": "src/lib/googleDriveConnector.ts",
           "score": 3
         }
       ]
