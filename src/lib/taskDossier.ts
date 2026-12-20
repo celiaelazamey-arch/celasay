@@ -3,11 +3,11 @@
  * or a prompt: no raw goal, paths, tool arguments, or output are copied here.
  * The existing intent contract remains the source of goal and constraints.
  */
-/** Experimental in-memory local fixture result. Not authenticated or an execution gate. */
+/** Experimental local result. `fixture` is simulated, not authenticated evidence or an execution gate. */
 export type LocalCheckResult =
   | { status: 'unknown'; source: 'unknown'; exitCode: null }
-  | { status: 'pass'; source: 'vitest' | 'tsc'; exitCode: 0 }
-  | { status: 'fail'; source: 'vitest' | 'tsc'; exitCode: number };
+  | { status: 'pass'; source: 'vitest' | 'tsc' | 'fixture'; exitCode: 0 }
+  | { status: 'fail'; source: 'vitest' | 'tsc' | 'fixture'; exitCode: number };
 
 export interface TaskDossier {
   schemaVersion: 1;

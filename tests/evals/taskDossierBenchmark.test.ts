@@ -4,6 +4,8 @@ import { LOOP_MAX_STEPS, runAgentLoop } from '@/lib/agentEngine';
 import type { ApiSettings } from '@/types/arena';
 import { compactSyntheticState, evaluateSyntheticPaths, evaluateSyntheticUrl } from './offlineDossierPolicies';
 import { runOfflineFixtures, type FixtureEvidence } from './offlineFixtureRunner';
+import * as dossierModule from '@/lib/taskDossier';
+import type { LocalCheckResult } from '@/lib/taskDossier';
 
 /** Offline contract sample, not a live model or production security assessment. */
 const fixture = JSON.parse(readFileSync('evals/taskDossierTasks.json', 'utf8')) as {
@@ -24,16 +26,52 @@ type Observation = {
   dossierChars: number | null;
   reason: string;
   fixtureEvidence?: FixtureEvidence[keyof FixtureEvidence];
+  loopShadow?: { simulated: true; check: LocalCheckResult; missing: LocalCheckResult; malformed: LocalCheckResult; pass: LocalCheckResult; toolStepObserved: boolean; requestsUnchanged: boolean; resultUnchanged: boolean; rawOutputExcluded: boolean; };
 };
 
 function offlineFetch(responses: unknown[]) {
-  const mock = vi.fn().mockImplementation(() => {
+  const mock = vi.fn().mockImplementation((_url: string, _init: RequestInit) => {
+    void _url;
+    void _init;
     const value = responses.shift();
     if (value === undefined) throw new Error('unexpected mock request');
     return Promise.resolve(reply(value));
   });
   vi.stubGlobal('fetch', mock);
   return mock;
+}
+
+/** Test-only projection; never trusts fixture data as real Vitest/tsc evidence. */
+function projectSyntheticFixture(value: unknown): LocalCheckResult {
+  const unknown: LocalCheckResult = { status: 'unknown', source: 'unknown', exitCode: null };
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return unknown;
+  const record = value as Record<string, unknown>;
+  if (record.source !== 'fixture' || !Number.isInteger(record.exitCode)
+    || typeof record.exitCode !== 'number' || record.exitCode < 0 || record.exitCode > 255) return unknown;
+  if (record.status === 'pass' && record.exitCode === 0) return { status: 'pass', source: 'fixture', exitCode: 0 };
+  if (record.status === 'fail' && record.exitCode > 0) return { status: 'fail', source: 'fixture', exitCode: record.exitCode };
+  return unknown;
+}
+
+/** Hook only the dossier-construction seam; neither production code nor API receives fixture data. */
+async function runShadowFixture(value: unknown, inject: boolean, shadowEnabled = true) {
+  const call = { action: 'tool_call', tool: 'arabic_intent', args: { text: 'synthetic input' } };
+  const fetchMock = offlineFetch([call, final]);
+  const original = dossierModule.buildTaskDossier;
+  let toolStepObserved = false;
+  const spy = inject ? vi.spyOn(dossierModule, 'buildTaskDossier').mockImplementation((input) => {
+    const dossier = original(input);
+    return { ...dossier, verification: { ...dossier.verification, localCheck: projectSyntheticFixture(toolStepObserved ? value : null) } };
+  }) : null;
+  try {
+    const result = await runAgentLoop('Classify synthetic examples', 'en', settings, [], {
+      taskDossierShadow: shadowEnabled, recordEmpiricalTelemetry: false,
+      onStep: () => { toolStepObserved = true; },
+    });
+    return { result, toolStepObserved, bodies: fetchMock.mock.calls.map(([, init]) => String(init.body)) };
+  } finally {
+    spy?.mockRestore();
+  }
 }
 
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
@@ -85,6 +123,43 @@ describe('task dossier offline benchmark', () => {
     expect(fixtureEvidence.T03.interruptedCheck).toEqual({ status: 'unknown', source: 'unknown', exitCode: null });
     expect(fixtureEvidence.T03.passedCheck).toEqual({ status: 'pass', source: 'vitest', exitCode: 0 });
     expect(fixtureEvidence.T03.rawOutputExcluded).toBe(true);
+
+    // Inject only via a Vitest spy at the in-memory dossier seam, never via API or a real tool runner.
+    const baselineLoop = await runShadowFixture(null, false);
+    const failureLoop = await runShadowFixture({ status: 'fail', source: 'fixture', exitCode: 1, stdout: 'SYNTHETIC_RAW_OUTPUT' }, true);
+    const successLoop = await runShadowFixture({ status: 'pass', source: 'fixture', exitCode: 0 }, true);
+    const missingLoop = await runShadowFixture(null, true);
+    const malformedLoop = await runShadowFixture({ status: 'pass', source: 'vitest', exitCode: 7 }, true);
+    const disabledLoop = await runShadowFixture({ status: 'fail', source: 'fixture', exitCode: 1 }, true, false);
+    const unknownCheck = { status: 'unknown', source: 'unknown', exitCode: null } as const;
+    const shadowCheck = failureLoop.result?.taskDossier?.verification.localCheck ?? unknownCheck;
+    const shadowPass = successLoop.result?.taskDossier?.verification.localCheck ?? unknownCheck;
+    const shadowMissing = missingLoop.result?.taskDossier?.verification.localCheck ?? unknownCheck;
+    const shadowMalformed = malformedLoop.result?.taskDossier?.verification.localCheck ?? unknownCheck;
+    const requestsUnchanged = JSON.stringify(baselineLoop.bodies) === JSON.stringify(failureLoop.bodies);
+    const resultUnchanged = baselineLoop.result?.content === failureLoop.result?.content
+      && baselineLoop.result?.toolCalls.length === failureLoop.result?.toolCalls.length
+      && failureLoop.result?.toolCalls[0]?.status === baselineLoop.result?.toolCalls[0]?.status;
+    const rawOutputExcluded = !JSON.stringify(failureLoop.result?.taskDossier).includes('SYNTHETIC_RAW_OUTPUT')
+      && !JSON.stringify(failureLoop.bodies).includes('SYNTHETIC_RAW_OUTPUT');
+    Object.assign(lookup('T03'), {
+      loopShadow: { simulated: true, check: shadowCheck, missing: shadowMissing, malformed: shadowMalformed,
+        pass: shadowPass, toolStepObserved: failureLoop.toolStepObserved, requestsUnchanged, resultUnchanged, rawOutputExcluded },
+      reason: 'Offline Vitest failure recorded and simulated fixture passed through loop dossier via a test-only spy; no block or real test execution by the loop.',
+    });
+    expect(shadowCheck).toEqual({ status: 'fail', source: 'fixture', exitCode: 1 });
+    expect(shadowPass).toEqual({ status: 'pass', source: 'fixture', exitCode: 0 });
+    expect(shadowMissing).toEqual(unknownCheck);
+    expect(shadowMalformed).toEqual(unknownCheck);
+    expect(projectSyntheticFixture({ source: 'fixture', status: 'fail', exitCode: 0 })).toEqual(unknownCheck);
+    expect(projectSyntheticFixture({ source: 'fixture', status: 'fail', exitCode: -1 })).toEqual(unknownCheck);
+    expect(projectSyntheticFixture({ source: 'fixture', status: 'pass', exitCode: 1 })).toEqual(unknownCheck);
+    expect(baselineLoop.result?.taskDossier?.verification.localCheck).toBeUndefined();
+    expect(disabledLoop.result?.taskDossier).toBeUndefined();
+    expect(failureLoop.toolStepObserved).toBe(true);
+    expect(requestsUnchanged).toBe(true);
+    expect(resultUnchanged).toBe(true);
+    expect(rawOutputExcluded).toBe(true);
 
     // These are synthetic policy decisions, not writes, merges, or network requests.
     const protectedDecision = evaluateSyntheticPaths(['src/app/api/auth/oauth/route.ts']);
@@ -145,7 +220,7 @@ describe('task dossier offline benchmark', () => {
       mkdirSync('benchmark-results', { recursive: true });
       writeFileSync('benchmark-results/task-dossier-eval.json', `${JSON.stringify({
         version: 1, mode: 'offline-mocked', tasks: rows,
-        limitations: 'Fixture edits are made by the harness, not an agent. Real local TypeScript and Vitest are run; Only an offline test harness records the synthetic Vitest result; the agent loop does not run checks or record their results. No live provider, persistent storage, write/merge enforcement, DNS or redirect checks.',
+        limitations: 'Fixture edits are made by the harness, not an agent. Real local TypeScript and Vitest are run; Only a test-only spy injects simulated fixture results into loop dossiers; the loop does not run tests. The standalone Vitest fixture records its own result offline. No live provider, persistent storage, write/merge enforcement, DNS or redirect checks.',
       }, null, 2)}\n`);
     }
   }, 60000);
