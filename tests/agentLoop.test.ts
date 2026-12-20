@@ -549,3 +549,26 @@ describe('runAgentLoop — المرحلة 3: Verify ← Fix (التصحيح ال
     expect(validateToolArgs(rank, { items: ['a', 1], query: 'q' })).toContain('bad-type');
   });
 });
+
+describe('task dossier shadow experiment', () => {
+  it('is opt-in and projects only existing observations, never test success or raw data', async () => {
+    queueFetch([() => envelope(finalEnv('done'))]);
+    const disabled = await runAgentLoop('private goal', 'en', SETTINGS, []);
+    expect(disabled?.taskDossier).toBeUndefined();
+
+    queueFetch([
+      () => envelope({ action: 'tool_call', tool: 'read_file', args: { path: 'private.js' } }),
+      () => envelope(finalEnv('done')),
+    ]);
+    const enabled = await runAgentLoop('private goal', 'en', SETTINGS,
+      [makeFile('private.js', 'private content')], { taskDossierShadow: true });
+    const dossier = enabled?.taskDossier;
+    expect(dossier).toMatchObject({
+      advisory: true, executionAuthorized: false,
+      budget: { toolStepsUsed: 1, toolStepsLimit: LOOP_MAX_STEPS, tokenUsage: null },
+      verification: { tests: 'not-run', toolAttempts: { ok: 1, repaired: 0, failed: 0 } },
+    });
+    expect(dossier?.taskId).toBe(enabled?.traceId);
+    expect(JSON.stringify(dossier)).not.toMatch(/private goal|private\.js|private content/);
+  });
+});

@@ -6,7 +6,7 @@
     "repo": "celiaelazamey-arch/celasay",
     "productionUrl": "https://celasay.pro",
     "healthPath": "/api/health",
-    "repoFiles": 837,
+    "repoFiles": 838,
     "driveFiles": 106,
     "drivePresent": 79,
     "drivePending": 27,
@@ -18,7 +18,7 @@
     "vercelScope": "إحالة README.md إلى / فقط؛ ليست جرد نشر أو مسارات منشورة"
   },
   "counts": {
-    "github": 837,
+    "github": 838,
     "drive": 106,
     "vercel": 1
   },
@@ -2803,6 +2803,12 @@
     },
     {
       "path": "src/lib/surahquran.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/taskDossier.ts",
       "surfaces": [
         "github"
       ]
