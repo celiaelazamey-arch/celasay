@@ -99,6 +99,8 @@
    - `docs/google-drive-oauth-setup.md:27` — جدول النطاقات يذكر نطاقين فقط، والسطر ~31 يقول «الـ scopes المستخدمة غير حساسة — لا حاجة لمراجعة Google» (صحيح لـ`drive.file` و**خاطئ** لـ`drive.metadata.readonly` التي هي Restricted).
    - `src/data/arenaData.ts:86` — «(`drive.file` scope only)».
    - `src/components/ConnectorsModal.tsx:890-894` — وسم «متصل (صلاحية drive.file فقط)» ثابت لا يقرأ `driveData.scope`.
+   - `docs/google-workspace-oauth-setup.md:9` و`:33` — «Drive: `drive.file` — only files created/opened» وتَقييد Google verification بـ«restricted Gmail scopes» وحده (أُضيفا في 2026-12-20 بعد جرد ثانٍ).
+   - ⛔ **`.env.example:153` محجوب عن الشحن:** `tools/auto_ship.py::scan_files` يرفض أي ملف يبدأ بـ`.env` («environment file is not shippable»، مثبَّت بـ`tests/test_auto_ship.py::test_environment_file_is_blocked_by_name`) — تعديل التعليق فيه يتطلب قرار مالك صريح بتغيير الماسح في شقّ مستقل؛ لا يُتجاوز. التفصيل والخياران في `docs/GOOGLE-DRIVE-WAVE0-CHECKLIST-AR.md` §1.2.
 6. **تحذير lint الوحيد على الفرع:** `tests/googleDriveConnector.test.ts:9` — `GOOGLE_DRIVE_METADATA_SCOPE` مستورد ولا يُستخدم (`eslint` يخرجه تحذيرًا واحدًا).
 
 ---

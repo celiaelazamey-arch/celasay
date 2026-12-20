@@ -6,7 +6,8 @@
 
 The existing Google Drive OAuth client is reused through one encrypted per-user grant:
 
-- Drive: `drive.file` — only files created/opened through the app.
+- Drive: `drive.file` (files created/opened through the app) + `drive.metadata.readonly`
+  (metadata only: names/types/links — never file content). The metadata scope is **Restricted**.
 - Gmail: `gmail.readonly` + `gmail.compose` — the UI can list messages and create a draft. There is **no send route or send button**. Google defines `gmail.compose` broadly enough to permit sending at the provider level; it is still the narrowest documented scope that can create drafts, so OAuth verification and operator review are required.
 - Calendar: `calendar.events.readonly`.
 - Docs: `documents.readonly`.
@@ -30,7 +31,8 @@ Drive remains an independent narrow first grant. The user explicitly selects **U
    - `https://celasay.vercel.app/api/connectors/google-drive/callback`
    - add the corresponding preview/local callback only for controlled test environments.
 4. Add the scopes listed above to the OAuth consent configuration.
-5. Complete Google verification for the restricted Gmail scopes before moving beyond test users.
+5. Complete Google verification for the restricted scopes — the Gmail scopes and
+   `drive.metadata.readonly` — before moving beyond test users.
 6. Configure these server-only production variables without pasting them into issues, logs, or chat:
    - `GOOGLE_CLIENT_ID`
    - `GOOGLE_CLIENT_SECRET`

@@ -48,7 +48,9 @@ git rev-parse HEAD              # 7fc69fe (أو أحدث على نفس الفر�
 - الاستيراد في السطر 9 يُستخدم الآن → التحذير الوحيد يختفي.
 - الفحص المضاف يثبّت أن النطاق الوصفي **داخل** طلب OAuth الافتراضي (`GOOGLE_DRIVE_OAUTH_SCOPES`، سطر 38)، بينما السطر التالي يبقي نفي `/auth/drive` الكامل.
 
-### 1.2 `.env.example` (السطر 153)
+### 1.2 `.env.example` (السطر 153) — ⛔ محجوب بـ`auto_ship.py` (اكتُشف عند التنفيذ 2026-12-20)
+
+**النص المطلوب يبقى كما يلي (تحضيرًا لليوم الذي يُسمح فيه بالملف):**
 
 **قبل:**
 ```
@@ -64,6 +66,17 @@ git rev-parse HEAD              # 7fc69fe (أو أحدث على نفس الفر�
 ```
 - تحقّق ألّا يكسر `tests/repoConsistency.test.ts` («.env.example completeness») — الملف يبقى يحتوي `GOOGLE_CLIENT_ID=` و`GOOGLE_CLIENT_SECRET=` كما هما؛ لا مفاتيح جديدة.
 - تحقّق ألّا يتأثر `env_keys` في `tools/nation_builder.py` — الأسماء المعرَّفة بـ`NAME=` لم تتغير (كلها تعليقات).
+
+**⛔ الحاجز المقيس (محاولة ship فعلية في 2026-12-20):**
+`npm run ship` أخفق عند البوابة 1:
+```
+AUTO_SHIP_ABORTED: Zero-Leak scanner blocked the ship:
+  - .env.example: environment file is not shippable
+```
+- السبب: `tools/auto_ship.py` `scan_files()` يرفض **أي** ملف اسمه يبدأ بـ`.env` (السطر ~190: `if rel.name.startswith(".env"): findings.append(... "environment file is not shippable")`), بلا استثناء لـ`.env.example` وبلا waiver (`tools/secret-waivers.tsv` لا يغطي هذا الفحص — البند يُضاف قبل قراءة المحتوى).
+- القاعدة مثبّتة باختبار: `tests/test_auto_ship.py::test_environment_file_is_blocked_by_name` — ليست عَرَضًا يمكن تجاوزه بـ`--no-verify` أو بتعديل السطر.
+- **الالتزام الصادق:** لا تُعدّل `.env.example` ضمن شحن `npm run ship`؛ ولا تحاول تجاوز الماسح. الخيارات المطروحة على المالك: (أ) إبقاء التعليق كما هو (السلوك الفعلي لم يتغير — النطاقان كانا مطلوبَين قبل الموجة 0 في `googleDriveConnector.ts:38`) وترك الادعاء القديم موسومًا في الخطة §3؛ أو (ب) قرار مالك صريح بتوسيع استثناء الماسح لملف القالب `.env.example` **بشقّ مستقل** يعدّل `tools/auto_ship.py` + اختباره + `tools/secret-waivers.tsv` إن لزم — ليس ضمن موجة نصوص.
+- **أثر ذلك على قبول الموجة 0:** كل التعديلات الأخرى (1.1، 1.3–1.7) تُشحن وتُختبر بلا حاجز. فحص §4 للادعاءات المتقادمة يبقى **مستثنيًا `.env.example:153`** حتى يُحسم الخيار (أ)/(ب).
 
 ### 1.3 `README.md` (السطر 138 — خلية التفاصيل فقط)
 
@@ -198,7 +211,7 @@ npm run ship -- --msg "docs(google-drive): align scope claims with drive.metadat
 - [ ] `node tools/precommit.mjs --check` يطبع «generated artefacts are current».
 - [ ] `npm run gate` 29/29، ثم `SHIP_RECEIPT` من `npm run ship` بحالة `pushed`.
 - [ ] CI على الالتزام الجديد: `verify (24)` و`verify (26)` و`e2e` و`Architecture evidence attestation` خضراء.
-- [ ] `docs/GOOGLE-DRIVE-METADATA-SCOPE-PLAN-AR.md` §3 البند 5 (النصوص المتقادمة) لم يعد يصيب — `grep -rn "غير حساسة — لا حاجة\|scope only\|requests ONLY .drive.file.\|only files created/opened" README.md .env.example docs/google-drive-oauth-setup.md docs/google-workspace-oauth-setup.md src/data/arenaData.ts` = لا نتائج (السطر الأخير من النمط لالتقاط 1.7 إن أُخذ).
+- [ ] `docs/GOOGLE-DRIVE-METADATA-SCOPE-PLAN-AR.md` §3 البند 5 (النصوص المتقادمة) لم يعد يصيب في الملفات القابلة للشحن — `grep -rn "غير حساسة — لا حاجة\|scope only\|only files created/opened" README.md docs/google-drive-oauth-setup.md docs/google-workspace-oauth-setup.md src/data/arenaData.ts src/components/ConnectorsModal.tsx` = لا نتائج. (`.env.example:153` **مستثنى** لأن تعديله محجوب بـ`auto_ship.py` — انظر §1.2؛ التطابق الوحيد المتبقي هناك هو `drive.file` ONLY حتى يُحسم الخيار (أ)/(ب).)
 
 ---
 

@@ -887,8 +887,8 @@ export default function ConnectorsModal({
                   <span>
                     {driveData?.connected
                       ? lang === 'ar'
-                        ? 'Google Drive — متصل (صلاحية drive.file فقط)'
-                        : 'Google Drive — Connected (drive.file scope only)'
+                        ? 'Google Drive — متصل (drive.file + metadata.readonly)'
+                        : 'Google Drive — Connected (drive.file + metadata.readonly)'
                       : lang === 'ar'
                       ? 'Google Drive — تكامل بموافقة تدريجية (drive.file)'
                       : 'Google Drive — Incremental Consent (drive.file)'}
