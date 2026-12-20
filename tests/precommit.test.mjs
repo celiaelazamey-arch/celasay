@@ -76,6 +76,21 @@ test('the real lists are shaped correctly: checks have no watch, generators do',
   }
 });
 
+test('the hikmah snapshot is a generator here, not a CI-only surprise', () => {
+  // 2026-12-20: adding src/lib/driveScopePolicy.ts moved hikmah `modules`
+  // 205→206 and `reachable` 197→198. Every local ship gate passed; CI's verify
+  // job failed on `hikmah:audit -- --check`, because that snapshot was checked
+  // only in CI and in tools/gate.mjs, not where the ship and the commit look.
+  // Registering it as a generator is the one place all three read.
+  const hikmah = GENERATORS.find((g) => g.watch.includes('docs/evidence/hikmah.json'));
+  assert.ok(hikmah, 'docs/evidence/hikmah.json has no generator in precommit');
+  assert.equal(hikmah.label, 'hikmah snapshot');
+  assert.deepEqual(hikmah.cmd, ['python3', 'tools/hikmah/audit.py', '--write']);
+  // وCI يظلّ يقرأ نفس الملف بالأمر الصارم — الطرفان على مصدر واحد.
+  const ci = readFileSync('.github/workflows/ci.yml', 'utf8');
+  assert.match(ci, /npm run hikmah:audit -- --check/);
+});
+
 test('a missing generator command fails the run', () => {
   const r = execute({
     generators: [{ label: 'ghost', cmd: ['python3', 'tools/gone.py', '--write'], watch: ['src/data/nexusMap.json'] }],
