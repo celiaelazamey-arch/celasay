@@ -425,3 +425,99 @@ describe('ConnectorsModal — read-only actions and notices', () => {
     expect(onClearNotice).toHaveBeenCalled();
   });
 });
+
+/**
+ * Drive semantic index wiring (the button the backend slice shipped without).
+ * The contract pinned here: Index posts action=index-drive (no session
+ * needed), the honest unavailable state is never dressed as success, and a
+ * search renders ranked matches with their similarity.
+ */
+describe('ConnectorsModal — Drive semantic index actions', () => {
+  it('posts action=index-drive and reports the honest count', async () => {
+    const calls = installFetch({
+      ...CONNECTED,
+      '/api/connectors/google-drive': {
+        ok: true,
+        connected: true,
+        listedCount: 5,
+        indexedCount: 3,
+        skippedCount: 2,
+        indexAvailable: true,
+      },
+    });
+    renderModal();
+    await waitFor(() => expect(screen.getByTestId('drive-index')).toBeTruthy());
+    const before = calls.length;
+
+    fireEvent.click(screen.getByTestId('drive-index'));
+
+    await waitFor(() => {
+      const call = calls
+        .slice(before)
+        .find((c) => c.method === 'POST' && c.url === '/api/connectors/google-drive');
+      expect(call?.body).toEqual({ action: 'index-drive' });
+    });
+    await waitFor(() =>
+      expect(screen.getByRole('dialog').textContent).toContain('Indexed 3 of 5')
+    );
+  });
+
+  it('surfaces indexAvailable:false instead of a fake success', async () => {
+    installFetch({
+      ...CONNECTED,
+      '/api/connectors/google-drive': {
+        ok: true,
+        connected: true,
+        listedCount: 5,
+        indexedCount: 0,
+        indexAvailable: false,
+      },
+    });
+    renderModal();
+    await waitFor(() => expect(screen.getByTestId('drive-index')).toBeTruthy());
+
+    fireEvent.click(screen.getByTestId('drive-index'));
+
+    await waitFor(() =>
+      expect(screen.getByRole('dialog').textContent).toContain(
+        'not available on the server yet'
+      )
+    );
+  });
+
+  it('runs a semantic search and renders ranked matches', async () => {
+    const calls = installFetch({
+      '/api/connectors/google-drive?indexSearch=': {
+        ok: true,
+        configured: true,
+        indexAvailable: true,
+        matches: [
+          {
+            driveFileId: 'f1',
+            name: '79 · security-01.md',
+            mimeType: 'text/markdown',
+            webViewLink: 'https://drive.google.com/file/d/f1/view',
+            excerpt: '',
+            source: 'drive-metadata',
+            similarity: 0.82,
+          },
+        ],
+      },
+      ...CONNECTED,
+    });
+    renderModal();
+    await waitFor(() => expect(screen.getByTestId('drive-index-search-input')).toBeTruthy());
+
+    fireEvent.change(screen.getByTestId('drive-index-search-input'), {
+      target: { value: 'security report' },
+    });
+    fireEvent.click(screen.getByTestId('drive-index-search'));
+
+    await waitFor(() =>
+      expect(calls.some((c) => c.url.includes('indexSearch=security%20report'))).toBe(true)
+    );
+    await waitFor(() =>
+      expect(screen.getByRole('dialog').textContent).toContain('security-01.md')
+    );
+  });
+});

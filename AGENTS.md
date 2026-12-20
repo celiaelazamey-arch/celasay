@@ -16,6 +16,16 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 
 <!-- END:nextjs-agent-upgrade -->
 
+## Agent Constitution (supreme law for agents in this repo)
+
+- `AGENT_CONSTITUTION.md` is the binding charter: branch/merge law, secrets,
+  data sovereignty and migrations, production deploy & rollback, the
+  zero-defect gate stack, grounded-evidence rules, and the owner-exclusive
+  actions list. This file operationalizes it (auto-ship law below); on any
+  conflict the constitution prevails and the agent must stop and report.
+- Guarded by `tests/agentConstitution.test.ts`: every repo path the
+  constitution cites must exist, and this pointer must remain.
+
 ## Autonomous Verified Auto-Ship Law
 
 - After completing a requested implementation and once local validation is clean, run `npm run ship -- --msg "<type>(<scope>): <description>"` to execute the repository's ordered security, CI-mirror, build, commit, and push workflow.

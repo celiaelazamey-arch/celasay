@@ -50,7 +50,7 @@ import {
   vaultSummary,
   type PiiVault,
 } from '@/lib/piiGuard';
-import { checkRequestBodySize, WORKSPACE_MAX_BODY_BYTES } from '@/lib/bodyGuard';
+import { payloadTooLargeResponse, readJsonBodyWithLimit, WORKSPACE_MAX_BODY_BYTES } from '@/lib/bodyGuard';
 
 const MAX_PROMPT_LENGTH = 20_000;
 const MAX_FILES = 50;
@@ -438,22 +438,19 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  // 3. Request body size guard (10MB ceiling for workspace files and images)
-  const bodySize = checkRequestBodySize(req, WORKSPACE_MAX_BODY_BYTES);
-  if (!bodySize.ok && bodySize.response) {
-    return withCookies(bodySize.response);
-  }
-
-  let body: Record<string, unknown>;
-  try {
-    const parsed: unknown = await req.json();
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-      return withCookies(NextResponse.json({ error: 'invalid-json' }, { status: 400 }));
+  // 3. Count actual streamed bytes; Content-Length is only an early-reject hint.
+  const bodyRead = await readJsonBodyWithLimit(req, WORKSPACE_MAX_BODY_BYTES);
+  if (!bodyRead.ok) {
+    if (bodyRead.reason === 'payload-too-large') {
+      return withCookies(payloadTooLargeResponse(bodyRead.maxBytes));
     }
-    body = parsed as Record<string, unknown>;
-  } catch {
     return withCookies(NextResponse.json({ error: 'invalid-json' }, { status: 400 }));
   }
+  const parsed = bodyRead.body;
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    return withCookies(NextResponse.json({ error: 'invalid-json' }, { status: 400 }));
+  }
+  const body = parsed as Record<string, unknown>;
 
   try {
     const rawPrompt: string = String(body?.prompt || '').trim();

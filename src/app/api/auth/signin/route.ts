@@ -5,6 +5,7 @@ import { createSupabaseRouteClient } from '@/lib/supabaseServerAuth';
 import { clientKey, enforceRateLimit } from '@/lib/rateLimit';
 import { safeAuthCode } from '@/lib/authErrorCodes';
 import { requiresAal2, shouldEnforceAal2 } from '@/lib/mfaPolicy';
+import { AUTH_MAX_BODY_BYTES, payloadTooLargeResponse, readJsonBodyWithLimit } from '@/lib/bodyGuard';
 
 export async function POST(req: NextRequest) {
   if (blockProjectTraffic()) return NextResponse.json({ ok: false, error: 'project-not-approved' },
@@ -25,16 +26,16 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  let body: { email?: unknown; password?: unknown };
-  try {
-    const parsed: unknown = await req.json();
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-      return NextResponse.json({ ok: false, error: 'invalid-json' }, { status: 400 });
-    }
-    body = parsed as { email?: unknown; password?: unknown };
-  } catch {
+  const bodyRead = await readJsonBodyWithLimit(req, AUTH_MAX_BODY_BYTES);
+  if (!bodyRead.ok) {
+    if (bodyRead.reason === 'payload-too-large') return payloadTooLargeResponse(bodyRead.maxBytes);
     return NextResponse.json({ ok: false, error: 'invalid-json' }, { status: 400 });
   }
+  const parsed = bodyRead.body;
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    return NextResponse.json({ ok: false, error: 'invalid-json' }, { status: 400 });
+  }
+  const body = parsed as { email?: unknown; password?: unknown };
 
   const email = typeof body.email === 'string' ? body.email.trim() : '';
   const password = typeof body.password === 'string' ? body.password : '';

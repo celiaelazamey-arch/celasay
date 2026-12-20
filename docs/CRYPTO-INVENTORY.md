@@ -51,6 +51,7 @@
 | `src/lib/purgeControl.ts` | `SHA-256` (`node:crypto`) | تثبيت بصمة معاينة الحذف المحكوم قبل التنفيذ | بلا مفتاح | **لا يُغيَّر** |
 | `src/lib/offlineQueue.ts` | `SHA-256` (`crypto.subtle.digest`) | بصمة عدم تكرار المهام في الطابور غير المتصل | بلا مفتاح | **لا يُغيَّر** |
 | `src/lib/responseCache.ts` | `SHA-256` (`crypto.subtle.digest`) | مفتاح تجزئة الكاش المطابق حرفيًا | بلا مفتاح | **لا يُغيَّر** |
+| `src/lib/driveIndex.ts` | `SHA-256` (`crypto.subtle.digest`) | بصمة محتوى صف فهرس Drive (`content_hash` على الاسم + المقتطف المموّه + نوع MIME) لكشف تغيّر الملف المفهرس | بلا مفتاح | **لا يُغيَّر** |
 | `src/lib/semanticProbe.ts` | `SHA-256` (`crypto.subtle.digest`) | بصمة زوج المقارنة الدلالية بلا حفظ نص المستخدم (مطابقة لتعليق `supabase/migrations/20261212000000_semantic_probe_samples.sql`) | بلا مفتاح | **لا يُغيَّر** |
 | `src/lib/googleDriveConnector.ts` | `SHA-256` (`PKCE S256`) + `randomBytes` | اشتقاق `code_challenge` وتوليد `state` و`code_verifier` لمصافحة OAuth مع Google | رمز مؤقت لكل مصافحة داخل كعكة مشفَّرة | **يبقى كما هو** (معيار RFC 7636) |
 | `src/lib/connectors/dropbox.ts` | `SHA-256` (`PKCE S256`) + `randomBytes` | اشتقاق `code_challenge` وتوليد `state` و`code_verifier` لمصافحة OAuth مع Dropbox | رمز مؤقت لكل مصافحة داخل كعكة مشفَّرة | **يبقى كما هو** (معيار RFC 7636) |
