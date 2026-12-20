@@ -6,7 +6,7 @@
     "repo": "celiaelazamey-arch/celasay",
     "productionUrl": "https://celasay.pro",
     "healthPath": "/api/health",
-    "repoFiles": 846,
+    "repoFiles": 848,
     "driveFiles": 110,
     "drivePresent": 79,
     "drivePending": 31,
@@ -18,7 +18,7 @@
     "vercelScope": "إحالة README.md إلى / فقط؛ ليست جرد نشر أو مسارات منشورة"
   },
   "counts": {
-    "github": 846,
+    "github": 848,
     "drive": 110,
     "vercel": 1
   },
@@ -2494,6 +2494,12 @@
       ]
     },
     {
+      "path": "src/lib/driveScopePolicy.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "src/lib/elzeroJourney.ts",
       "surfaces": [
         "github"
@@ -3485,6 +3491,12 @@
     },
     {
       "path": "tests/driveProjectSync.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/driveScopePolicy.test.ts",
       "surfaces": [
         "github"
       ]

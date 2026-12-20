@@ -80,6 +80,7 @@ interface GoogleDriveData {
   connected?: boolean;
   accountEmail?: string;
   scope?: string;
+  requiresReconsent?: boolean;
   folderUrl?: string;
   error?: string;
   files?: GoogleDriveFile[];
@@ -449,6 +450,8 @@ export default function ConnectorsModal({
             indexedCount?: number;
             skippedCount?: number;
             indexAvailable?: boolean;
+            error?: string;
+            reconnectUrl?: string;
           }
         | null;
       if (res.ok && data?.ok && data.indexAvailable) {
@@ -458,6 +461,13 @@ export default function ConnectorsModal({
           lang === 'ar'
             ? `✓ فُهرس ${data.indexedCount ?? 0} ملفًا من أصل ${data.listedCount ?? 0} للبحث الدلالي${skipped}`
             : `✓ Indexed ${data.indexedCount ?? 0} of ${data.listedCount ?? 0} file(s) for semantic search${skippedEn}`
+        );
+      } else if (res.status === 409 && data?.error === 'drive-metadata-scope-required') {
+        setDriveData((prev) => (prev ? { ...prev, requiresReconsent: true } : prev));
+        setDriveError(
+          lang === 'ar'
+            ? 'الفهرسة تحتاج نطاق drive.metadata.readonly — أعد ربط Drive مرة واحدة'
+            : 'Indexing needs the drive.metadata.readonly scope — reconnect Drive once'
         );
       } else if (res.ok && data?.ok) {
         setDriveError(
@@ -655,6 +665,10 @@ export default function ConnectorsModal({
         labelAr: 'قاعدة بيانات Supabase — غير متصلة الآن',
         labelEn: 'Supabase database — currently not connected',
       };
+
+  // Truthful Drive state: a connected grant that lacks the metadata scope needs
+  // one reconnect. Absent field (older status mocks) reads as false.
+  const driveNeedsReconsent = Boolean(driveData?.connected && driveData?.requiresReconsent);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
@@ -886,7 +900,11 @@ export default function ConnectorsModal({
                   <HardDrive className="w-3.5 h-3.5" />
                   <span>
                     {driveData?.connected
-                      ? lang === 'ar'
+                      ? driveNeedsReconsent
+                        ? lang === 'ar'
+                          ? 'Google Drive — متصل (نطاق وصفي ناقص؛ أعد الربط مرة واحدة)'
+                          : 'Google Drive — Connected (metadata scope missing — reconnect once)'
+                        : lang === 'ar'
                         ? 'Google Drive — متصل (drive.file + metadata.readonly)'
                         : 'Google Drive — Connected (drive.file + metadata.readonly)'
                       : lang === 'ar'
@@ -930,6 +948,18 @@ export default function ConnectorsModal({
                         {lang === 'ar' ? 'نسخ المشروع كاملًا إلى Drive' : 'Back Up Whole Project'}
                       </span>
                     </button>
+                    {driveNeedsReconsent && (
+                      <a
+                        href="/api/connectors/google-drive/connect"
+                        data-testid="drive-reconnect"
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-brand-red-500 hover:bg-brand-red-400 text-white text-xs font-semibold transition"
+                      >
+                        <HardDrive className="w-3.5 h-3.5" />
+                        <span>
+                          {lang === 'ar' ? 'إعادة ربط Drive (لتفعيل الفهرسة)' : 'Reconnect Drive (enable indexing)'}
+                        </span>
+                      </a>
+                    )}
                     <button
                       type="button"
                       data-testid="drive-index"

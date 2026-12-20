@@ -50,16 +50,20 @@ const CONNECTORS = [
 type Call = { url: string; method: string; body: unknown };
 
 /** Routes every request the modal makes; returns whatever was asked for. */
-function installFetch(routes: Record<string, unknown> = {}) {
+function installFetch(
+  routes: Record<string, unknown> = {},
+  statuses: Record<string, number> = {}
+) {
   const calls: Call[] = [];
   const impl = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
     const method = init?.method ?? 'GET';
     calls.push({ url, method, body: init?.body ? JSON.parse(String(init.body)) : undefined });
     const key = Object.keys(routes).find((k) => url.startsWith(k));
+    const status = statuses[`${method} ${url}`] ?? 200;
     return {
-      ok: true,
-      status: 200,
+      ok: status < 400,
+      status,
       json: async () => (key ? routes[key] : {}),
     } as unknown as Response;
   });
@@ -518,6 +522,58 @@ describe('ConnectorsModal — Drive semantic index actions', () => {
     );
     await waitFor(() =>
       expect(screen.getByRole('dialog').textContent).toContain('security-01.md')
+    );
+  });
+
+  it('labels the Drive card as needing one reconnect when the status reports requiresReconsent', async () => {
+    installFetch({
+      ...CONNECTED,
+      '/api/connectors/google-drive': { ok: true, connected: true, requiresReconsent: true },
+    });
+    renderModal();
+    await waitFor(() =>
+      expect(screen.getByRole('dialog').textContent).toContain('metadata scope missing — reconnect once')
+    );
+    const link = screen.getByTestId('drive-reconnect');
+    expect(link.getAttribute('href')).toBe('/api/connectors/google-drive/connect');
+  });
+
+  it('keeps the connected label when requiresReconsent is absent from the status payload', async () => {
+    installFetch({ ...CONNECTED });
+    renderModal();
+    await waitFor(() =>
+      expect(screen.getByRole('dialog').textContent).toContain('Connected (drive.file + metadata.readonly)')
+    );
+    expect(screen.getByRole('dialog').textContent).not.toContain('reconnect once');
+    expect(screen.queryByTestId('drive-reconnect')).toBeNull();
+  });
+
+  it('surfaces the 409 drive-metadata-scope-required from index-drive with a reconnect instruction', async () => {
+    installFetch(
+      {
+        ...CONNECTED,
+        '/api/connectors/google-drive?listFiles=1': { ok: true, connected: true, configured: true },
+        '/api/connectors/google-drive': {
+          ok: false,
+          connected: true,
+          error: 'drive-metadata-scope-required',
+          reconnectUrl: '/api/connectors/google-drive/connect',
+        },
+      },
+      { 'POST /api/connectors/google-drive': 409 }
+    );
+    renderModal();
+    await waitFor(() => expect(screen.getByTestId('drive-index')).toBeTruthy());
+
+    fireEvent.click(screen.getByTestId('drive-index'));
+
+    await waitFor(() =>
+      expect(screen.getByRole('dialog').textContent).toContain(
+        'Indexing needs the drive.metadata.readonly scope — reconnect Drive once'
+      )
+    );
+    expect(screen.getByTestId('drive-reconnect').getAttribute('href')).toBe(
+      '/api/connectors/google-drive/connect'
     );
   });
 });
