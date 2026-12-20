@@ -108,7 +108,8 @@
 
 | المتغيّر | إلزامي؟ | أين | ماذا يتعطّل بغيابه | الدليل |
 |---|---|---|---|---|
-| `NEXT_PUBLIC_SITE_URL` | اختياري | Vercel | `metadataBase` يسقط إلى `https://celasay.vercel.app` | `src/app/layout.tsx` |
+| `NEXT_PUBLIC_SITE_URL` | اختياري | Vercel | `metadataBase` يسقط إلى `https://celasay.vercel.app`؛ يُستخدم كأصل OAuth القانوني في Vercel production إذا كان HTTPS صالحًا | `src/app/layout.tsx`, `src/lib/authRedirectOrigin.ts` |
+| `VERCEL_ENV` | Vercel | Vercel | `production` يفعّل أصل OAuth القانوني؛ preview/development يحتفظان بأصل الطلب | `src/lib/authRedirectOrigin.ts` |
 | `NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION` | اختياري | Vercel | وسم تحقّق Search Console لا يُصدَر | `src/app/layout.tsx` |
 | `NODE_ENV` | يضبطه Next | بيئة التشغيل | فرق CSP (`unsafe-eval` في التطوير) وHSTS في الإنتاج | `src/proxy.ts` |
 
