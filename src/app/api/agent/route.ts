@@ -50,7 +50,7 @@ import {
   vaultSummary,
   type PiiVault,
 } from '@/lib/piiGuard';
-import { payloadTooLargeResponse, readJsonBodyWithLimit, WORKSPACE_MAX_BODY_BYTES } from '@/lib/bodyGuard';
+import { payloadTooLargeResponse, readJsonBodyWithLimit, requestBodyTimeoutResponse, WORKSPACE_MAX_BODY_BYTES } from '@/lib/bodyGuard';
 
 const MAX_PROMPT_LENGTH = 20_000;
 const MAX_FILES = 50;
@@ -443,6 +443,9 @@ export async function POST(req: NextRequest) {
   if (!bodyRead.ok) {
     if (bodyRead.reason === 'payload-too-large') {
       return withCookies(payloadTooLargeResponse(bodyRead.maxBytes));
+    }
+    if (bodyRead.reason === 'timeout') {
+      return withCookies(requestBodyTimeoutResponse());
     }
     return withCookies(NextResponse.json({ error: 'invalid-json' }, { status: 400 }));
   }

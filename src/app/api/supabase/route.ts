@@ -5,7 +5,7 @@ import { requireUser } from '@/lib/requireAuth';
 import { enforceRateLimit } from '@/lib/rateLimit';
 import { guardWriteRequest } from '@/lib/supabaseWriteGuard';
 import { languageForPath, sanitizeWorkspacePath } from '@/lib/workspace';
-import { SUPABASE_SYNC_MAX_BODY_BYTES, payloadTooLargeResponse, readJsonBodyWithLimit } from '@/lib/bodyGuard';
+import { SUPABASE_SYNC_MAX_BODY_BYTES, payloadTooLargeResponse, readJsonBodyWithLimit, requestBodyTimeoutResponse } from '@/lib/bodyGuard';
 import {
   DEFAULT_SUPABASE_URL,
   SUPABASE_TABLES,
@@ -275,6 +275,9 @@ export async function POST(req: NextRequest) {
   if (!bodyRead.ok) {
     if (bodyRead.reason === 'payload-too-large') {
       return applyCookies(payloadTooLargeResponse(bodyRead.maxBytes));
+    }
+    if (bodyRead.reason === 'timeout') {
+      return applyCookies(requestBodyTimeoutResponse());
     }
     return NextResponse.json({ ok: false, error: 'invalid-json' }, { status: 400 });
   }

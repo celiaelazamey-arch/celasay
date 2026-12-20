@@ -5,7 +5,7 @@ import { clientKey, enforceRateLimit } from '@/lib/rateLimit';
 import { checkCookieSameOrigin } from '@/lib/csrfGuard';
 import { mfaFlagState } from '@/lib/mfaFlag';
 import { isRecoveryCode, isSessionRecent, isTotpCode, RECENT_AUTH_WINDOW_MS } from '@/lib/mfaPolicy';
-import { AUTH_MAX_BODY_BYTES, payloadTooLargeResponse, readJsonBodyWithLimit } from '@/lib/bodyGuard';
+import { AUTH_MAX_BODY_BYTES, payloadTooLargeResponse, readJsonBodyWithLimit, requestBodyTimeoutResponse } from '@/lib/bodyGuard';
 
 const NO_STORE = { 'Cache-Control': 'private, no-store' };
 type MfaAction = 'enroll' | 'verify' | 'recovery-verify' | 'recovery-generate' | 'recovery-regenerate' | 'disable' | 'cancel-enrollment';
@@ -138,6 +138,9 @@ export async function POST(req: NextRequest) {
   if (!bodyRead.ok) {
     if (bodyRead.reason === 'payload-too-large') {
       return payloadTooLargeResponse(bodyRead.maxBytes);
+    }
+    if (bodyRead.reason === 'timeout') {
+      return requestBodyTimeoutResponse();
     }
     return NextResponse.json({ ok: false, error: 'invalid-json' }, { status: 400, headers: NO_STORE });
   }

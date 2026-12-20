@@ -4,7 +4,7 @@ import { getPublicSupabaseConfig } from '@/lib/supabaseBrowserAuth';
 import { createSupabaseRouteClient } from '@/lib/supabaseServerAuth';
 import { clientKey, enforceRateLimit } from '@/lib/rateLimit';
 import { safeAuthCode } from '@/lib/authErrorCodes';
-import { AUTH_MAX_BODY_BYTES, payloadTooLargeResponse, readJsonBodyWithLimit } from '@/lib/bodyGuard';
+import { AUTH_MAX_BODY_BYTES, payloadTooLargeResponse, readJsonBodyWithLimit, requestBodyTimeoutResponse } from '@/lib/bodyGuard';
 
 export async function POST(req: NextRequest) {
   if (blockProjectTraffic()) return NextResponse.json({ ok: false, error: 'project-not-approved' },
@@ -28,6 +28,7 @@ export async function POST(req: NextRequest) {
   const bodyRead = await readJsonBodyWithLimit(req, AUTH_MAX_BODY_BYTES);
   if (!bodyRead.ok) {
     if (bodyRead.reason === 'payload-too-large') return payloadTooLargeResponse(bodyRead.maxBytes);
+    if (bodyRead.reason === 'timeout') return requestBodyTimeoutResponse();
     return NextResponse.json({ ok: false, error: 'invalid-json' }, { status: 400 });
   }
   const parsed = bodyRead.body;
