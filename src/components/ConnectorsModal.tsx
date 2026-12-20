@@ -19,6 +19,7 @@ import {
   FileText,
   Layers,
   Box,
+  Search,
 } from 'lucide-react';
 import { ChatSession, ConnectorApp, Language } from '@/types/arena';
 import { DEFAULT_REPO } from '@/data/arenaData';
@@ -124,6 +125,13 @@ export default function ConnectorsModal({
   const [syncError, setSyncError] = useState<string | null>(null);
   const [syncingDrive, setSyncingDrive] = useState(false);
   const [syncingProject, setSyncingProject] = useState(false);
+  const [indexingDrive, setIndexingDrive] = useState(false);
+  const [driveIndexQuery, setDriveIndexQuery] = useState('');
+  const [searchingDriveIndex, setSearchingDriveIndex] = useState(false);
+  const [driveIndexMatches, setDriveIndexMatches] = useState<{
+    available: boolean;
+    matches: { driveFileId: string; name: string; webViewLink: string | null; similarity: number }[];
+  } | null>(null);
   const [driveSuccess, setDriveSuccess] = useState<string | null>(null);
   const [driveError, setDriveError] = useState<string | null>(null);
   const [notionData, setNotionData] = useState<{
@@ -416,6 +424,105 @@ export default function ConnectorsModal({
       );
     } finally {
       setSyncingDrive(false);
+    }
+  };
+
+  // Semantic index: an explicit user action (never a silent crawl). The
+  // server lists the pinned workspace folder and indexes its metadata; the
+  // honest `indexAvailable:false` (drive_file_index migration not applied
+  // on the server) is surfaced as an error, never dressed up as success.
+  const handleIndexDrive = async () => {
+    if (indexingDrive) return;
+    setIndexingDrive(true);
+    setDriveSuccess(null);
+    setDriveError(null);
+    try {
+      const res = await fetch('/api/connectors/google-drive', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-expected-user': authUserId ?? '' },
+        body: JSON.stringify({ action: 'index-drive' }),
+      });
+      const data = (await res.json().catch(() => null)) as
+        | {
+            ok?: boolean;
+            listedCount?: number;
+            indexedCount?: number;
+            skippedCount?: number;
+            indexAvailable?: boolean;
+          }
+        | null;
+      if (res.ok && data?.ok && data.indexAvailable) {
+        const skipped = data.skippedCount ? `، تُخطّي ${data.skippedCount}` : '';
+        const skippedEn = data.skippedCount ? `, ${data.skippedCount} skipped` : '';
+        setDriveSuccess(
+          lang === 'ar'
+            ? `✓ فُهرس ${data.indexedCount ?? 0} ملفًا من أصل ${data.listedCount ?? 0} للبحث الدلالي${skipped}`
+            : `✓ Indexed ${data.indexedCount ?? 0} of ${data.listedCount ?? 0} file(s) for semantic search${skippedEn}`
+        );
+      } else if (res.ok && data?.ok) {
+        setDriveError(
+          lang === 'ar'
+            ? 'فهرس Drive غير متاح على الخادم بعد — طبّق ترحيل drive_file_index في Supabase ثم أعد المحاولة'
+            : 'Drive index is not available on the server yet — apply the drive_file_index migration in Supabase, then retry'
+        );
+      } else {
+        setDriveError(
+          lang === 'ar'
+            ? 'تعذّرت الفهرسة — تحقق من اتصال Drive'
+            : 'Indexing failed — check the Drive connection'
+        );
+      }
+    } catch {
+      setDriveError(
+        lang === 'ar' ? 'تعذّر الاتصال بخادم التطبيق' : 'Could not reach the app server'
+      );
+    } finally {
+      setIndexingDrive(false);
+    }
+  };
+
+  const handleSearchDriveIndex = async () => {
+    const q = driveIndexQuery.trim();
+    if (!q || searchingDriveIndex) return;
+    setSearchingDriveIndex(true);
+    setDriveError(null);
+    try {
+      const res = await fetch(
+        `/api/connectors/google-drive?indexSearch=${encodeURIComponent(q)}`,
+        { headers: { 'x-expected-user': authUserId ?? '' } }
+      );
+      const data = (await res.json().catch(() => null)) as
+        | {
+            ok?: boolean;
+            indexAvailable?: boolean;
+            matches?: {
+              driveFileId: string;
+              name: string;
+              webViewLink: string | null;
+              similarity: number;
+            }[];
+          }
+        | null;
+      if (res.ok && data?.ok) {
+        setDriveIndexMatches({
+          available: data.indexAvailable === true,
+          matches: data.matches ?? [],
+        });
+      } else {
+        setDriveIndexMatches(null);
+        setDriveError(
+          lang === 'ar'
+            ? 'تعذّر البحث في الفهرس — تحقق من اتصال Drive'
+            : 'Index search failed — check the Drive connection'
+        );
+      }
+    } catch {
+      setDriveIndexMatches(null);
+      setDriveError(
+        lang === 'ar' ? 'تعذّر الاتصال بخادم التطبيق' : 'Could not reach the app server'
+      );
+    } finally {
+      setSearchingDriveIndex(false);
     }
   };
 
@@ -825,6 +932,18 @@ export default function ConnectorsModal({
                     </button>
                     <button
                       type="button"
+                      data-testid="drive-index"
+                      onClick={handleIndexDrive}
+                      disabled={indexingDrive || syncingDrive || syncingProject}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md border border-zinc-300 dark:border-zinc-700 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 disabled:opacity-60 text-xs font-semibold transition"
+                    >
+                      <Database className={`w-3.5 h-3.5 ${indexingDrive ? 'animate-pulse' : ''}`} />
+                      <span>
+                        {lang === 'ar' ? 'فهرسة Drive للبحث الدلالي' : 'Index Drive'}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
                       onClick={handleSyncToDrive}
                       disabled={syncingDrive || syncingProject || !activeSession}
                       className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md border border-zinc-300 dark:border-zinc-700 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 disabled:opacity-60 text-xs font-semibold transition"
@@ -883,6 +1002,73 @@ export default function ConnectorsModal({
                 )}
               </div>
             </div>
+
+            {driveData?.connected && (
+              <div className="space-y-2 pt-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <input
+                    type="text"
+                    value={driveIndexQuery}
+                    onChange={(e) => setDriveIndexQuery(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') void handleSearchDriveIndex();
+                    }}
+                    placeholder={
+                      lang === 'ar'
+                        ? 'ابحث دلاليًا في ملفات Drive المفهرسة…'
+                        : 'Semantic search indexed Drive files…'
+                    }
+                    data-testid="drive-index-search-input"
+                    className="flex-1 min-w-[200px] px-3 py-2 rounded-md bg-white dark:bg-[#141824] border border-zinc-300 dark:border-zinc-700 text-xs text-zinc-800 dark:text-zinc-100"
+                  />
+                  <button
+                    type="button"
+                    data-testid="drive-index-search"
+                    onClick={handleSearchDriveIndex}
+                    disabled={!driveIndexQuery.trim() || searchingDriveIndex}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md border border-zinc-300 dark:border-zinc-700 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 disabled:opacity-60 text-xs font-semibold transition"
+                  >
+                    <Search className={`w-3.5 h-3.5 ${searchingDriveIndex ? 'animate-pulse' : ''}`} />
+                    <span>{lang === 'ar' ? 'بحث دلالي' : 'Semantic search'}</span>
+                  </button>
+                </div>
+                {driveIndexMatches && !driveIndexMatches.available && (
+                  <div className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                    {lang === 'ar'
+                      ? 'الفهرس غير متاح على الخادم بعد — شغّل «فهرسة Drive» أولًا (يتطلب تطبيق ترحيل drive_file_index).'
+                      : 'Index is not available on the server yet — run Index Drive first (requires the drive_file_index migration).'}
+                  </div>
+                )}
+                {driveIndexMatches?.available && driveIndexMatches.matches.length === 0 && (
+                  <div className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                    {lang === 'ar'
+                      ? 'لا نتائج مطابقة في الفهرس الحالي.'
+                      : 'No matching results in the current index.'}
+                  </div>
+                )}
+                {driveIndexMatches?.available && driveIndexMatches.matches.length > 0 && (
+                  <div className="flex flex-wrap gap-2">
+                    {driveIndexMatches.matches.map((m) => (
+                      <a
+                        key={m.driveFileId}
+                        href={
+                          m.webViewLink ||
+                          `https://drive.google.com/file/d/${encodeURIComponent(m.driveFileId)}/view`
+                        }
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white dark:bg-[#141824] border border-zinc-200 dark:border-zinc-800 text-[11px] font-mono text-zinc-700 dark:text-zinc-300 hover:border-emerald-500/50 transition"
+                      >
+                        <span className="truncate max-w-[200px]">{m.name}</span>
+                        <span className="text-emerald-500">
+                          {Math.round(m.similarity * 100)}%
+                        </span>
+                      </a>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
 
             {driveData?.connected && driveData.files && driveData.files.length > 0 && (
               <div className="flex flex-wrap gap-2 pt-1">
