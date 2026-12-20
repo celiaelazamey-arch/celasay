@@ -209,7 +209,12 @@ export function resolveVisibleError(input: {
   if (unavailable) return authErrorMessage(notConfigured ? 'not-configured' : 'unavailable', lang);
   if (error) return authErrorMessage(classifyAuthError(error), lang, error);
   if (externalError) {
-    const key = isTrustedAuthErrorCode(externalError) ? classifyAuthError(externalError) : 'unknown';
+    // A trusted code is already an AuthErrorKey; classifying it again sent
+    // hyphenated codes ('signup-disabled', 'access-denied', 'not-configured')
+    // to the generic 'unknown' copy even though they passed the allowlist.
+    const key = isTrustedAuthErrorCode(externalError)
+      ? (externalError.trim().toLowerCase() as AuthErrorKey)
+      : 'unknown';
     return authErrorMessage(key, lang);
   }
   return null;

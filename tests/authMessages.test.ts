@@ -176,6 +176,20 @@ describe('resolveVisibleError (dialog precedence, testable without a DOM)', () =
     const { resolveVisibleError } = await import('@/lib/authMessages');
     expect(resolveVisibleError({ ...base, unavailable: false })).toBeNull();
   });
+
+  it('renders a trusted hyphenated URL code with its own copy, not the generic fallback', async () => {
+    const { resolveVisibleError } = await import('@/lib/authMessages');
+    const closed = resolveVisibleError({ ...base, unavailable: false, externalError: 'signup-disabled' });
+    expect(closed).toContain('إنشاء الحسابات مغلق');
+    const en = resolveVisibleError({
+      ...base,
+      unavailable: false,
+      externalError: 'not-configured',
+      lang: 'en',
+    });
+    expect(en).toContain('not configured');
+    expect(en).not.toContain('could not be completed');
+  });
 });
 
 describe('shouldShowSignupTab', () => {

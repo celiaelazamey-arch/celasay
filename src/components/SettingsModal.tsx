@@ -303,7 +303,7 @@ function SettingsDialog({
 
 interface TenantReport {
   project: 'approved' | 'unapproved' | 'mismatch';
-  rollout: 'off' | 'blocked' | 'pilot' | 'invalid-list';
+  rollout: 'off' | 'blocked' | 'pilot' | 'invalid-list' | 'open';
   workspaceRead: 'ok' | 'not-approved' | 'unconfigured' | 'denied' | 'error';
   resources: {
     paused: boolean; enabled: boolean; unavailable?: boolean;
@@ -331,7 +331,7 @@ function OwnerUsage({ account, lang }: { account: string; lang: Language }) {
   return (
     <section className="mb-4 rounded-xl border border-zinc-500/30 p-4 text-xs leading-6">
       <h3 className="font-bold">{ar ? 'لوحة المالك · وحدات الوكيل' : 'Owner · agent units'}</h3>
-      <p>{ar ? 'المشروع' : 'Project'}: {report.project} · {ar ? 'التجهيز التلقائي' : 'Provisioning'}: {ar ? ({ off: 'متوقف', blocked: 'محظور', pilot: 'حسابات محددة', 'invalid-list': 'قائمة غير صالحة' })[report.rollout] : report.rollout}</p>
+      <p>{ar ? 'المشروع' : 'Project'}: {report.project} · {ar ? 'التجهيز التلقائي' : 'Provisioning'}: {ar ? ({ off: 'متوقف', blocked: 'محظور', pilot: 'حسابات محددة', 'invalid-list': 'قائمة غير صالحة', open: 'مفتوح للجميع' })[report.rollout] : report.rollout}</p>
       <p>{ar ? 'قراءة جدول الجلسات' : 'Session table read'}: {ar ? ({ ok: 'نجحت', 'not-approved': 'لم يُعتمد المشروع', unconfigured: 'غير مهيأة', denied: 'رُفضت', error: 'تعذّر التحقق' })[report.workspaceRead] : report.workspaceRead}</p>
       <p>{ar ? 'حالة التنفيذ' : 'Execution'}: {state}</p>
       {usage.enabled && <dl className="grid grid-cols-2 gap-x-3 tabular-nums">
