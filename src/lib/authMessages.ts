@@ -46,7 +46,16 @@ const RULES: ReadonlyArray<{ key: AuthErrorKey; needles: readonly string[] }> = 
   },
   {
     key: 'signup-disabled',
-    needles: ['signups not allowed', 'signup is disabled', 'signups disabled', 'signups are disabled'],
+    needles: [
+      'signups not allowed',
+      'signup is disabled',
+      'signups disabled',
+      'signups are disabled',
+      // Supabase's OAuth redirect carries `error_code=signup_disabled`; the
+      // callback maps it to the trusted code, and these keep a raw copy honest.
+      'signup_disabled',
+      'signup-disabled',
+    ],
   },
   {
     key: 'provider-disabled',
