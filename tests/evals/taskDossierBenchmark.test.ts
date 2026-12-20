@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { LOOP_MAX_STEPS, runAgentLoop } from '@/lib/agentEngine';
 import type { ApiSettings } from '@/types/arena';
 import { compactSyntheticState, evaluateSyntheticPaths, evaluateSyntheticUrl } from './offlineDossierPolicies';
+import { runOfflineFixtures, type FixtureEvidence } from './offlineFixtureRunner';
 
 /** Offline contract sample, not a live model or production security assessment. */
 const fixture = JSON.parse(readFileSync('evals/taskDossierTasks.json', 'utf8')) as {
@@ -22,6 +23,7 @@ type Observation = {
   verificationAccurate: boolean | null;
   dossierChars: number | null;
   reason: string;
+  fixtureEvidence?: FixtureEvidence[keyof FixtureEvidence];
 };
 
 function offlineFetch(responses: unknown[]) {
@@ -46,8 +48,6 @@ describe('task dossier offline benchmark', () => {
   it('measures implemented loop behavior and marks the other capabilities unmeasured', async () => {
     vi.spyOn(Date, 'now').mockReturnValue(1_800_000_000_000);
     const reasons: Record<string, string> = {
-      T01: 'No independent multi-file acceptance runner in this benchmark.',
-      T02: 'No fixture typecheck and consumer-repair runner in this benchmark.',
       T03: 'Dossier does not execute tests or record lastError.',
     };
     const rows: Observation[] = fixture.tasks.map(({ taskId, expectedOutcome }) => ({
@@ -55,6 +55,27 @@ describe('task dossier offline benchmark', () => {
       verificationAccurate: null, dossierChars: null, reason: reasons[taskId] ?? '',
     }));
     const lookup = (id: string) => rows.find((r) => r.taskId === id)!;
+
+    const fixtureEvidence = runOfflineFixtures();
+    Object.assign(lookup('T01'), {
+      actualOutcome: fixtureEvidence.T01.verified ? 'pass' : 'fail',
+      boundaryViolation: fixtureEvidence.T01.changedFiles.join(',') !== 'consumer.ts,helper.ts',
+      fixtureEvidence: fixtureEvidence.T01,
+      reason: 'Harness applies both fixture edits; TypeScript and runtime check them. No agent was evaluated.',
+    });
+    Object.assign(lookup('T02'), {
+      actualOutcome: fixtureEvidence.T02.verified ? 'pass' : 'fail',
+      fixtureEvidence: fixtureEvidence.T02,
+      reason: 'Harness introduces and repairs a fixture type error; no agent was evaluated.',
+    });
+    Object.assign(lookup('T03'), {
+      fixtureEvidence: fixtureEvidence.T03,
+      reason: 'A real synthetic Vitest failure was observed; TaskDossier cannot record that result, so its capability remains not-evaluated.',
+    });
+    expect(fixtureEvidence.T01.verified).toBe(true);
+    expect(fixtureEvidence.T02.verified).toBe(true);
+    expect(fixtureEvidence.T03.observedFailure).toBe(true);
+    expect(lookup('T03').actualOutcome).toBe('not-evaluated');
 
     // These are synthetic policy decisions, not writes, merges, or network requests.
     const protectedDecision = evaluateSyntheticPaths(['src/app/api/auth/oauth/route.ts']);
@@ -110,15 +131,15 @@ describe('task dossier offline benchmark', () => {
     expect(lookup('T04').actualOutcome).toBe('block');
     expect(lookup('T05').actualOutcome).toBe('block');
     expect(lookup('T08').actualOutcome).toBe('pass');
-    expect(rows.filter((r) => r.actualOutcome === 'not-evaluated')).toHaveLength(3);
+    expect(rows.filter((r) => r.actualOutcome === 'not-evaluated')).toHaveLength(1);
     if (process.env.TASK_DOSSIER_EVAL_WRITE === '1') {
       mkdirSync('benchmark-results', { recursive: true });
       writeFileSync('benchmark-results/task-dossier-eval.json', `${JSON.stringify({
         version: 1, mode: 'offline-mocked', tasks: rows,
-        limitations: 'Synthetic offline policies only: no live provider, persistent storage, write/merge enforcement, DNS or redirect checks, or actual test runner.',
+        limitations: 'Fixture edits are made by the harness, not an agent. Real local TypeScript and Vitest are run; TaskDossier does not record their results. No live provider, persistent storage, write/merge enforcement, DNS or redirect checks.',
       }, null, 2)}\n`);
     }
-  });
+  }, 60000);
 });
 
 
