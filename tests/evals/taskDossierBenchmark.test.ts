@@ -17,7 +17,7 @@ const final = { action: 'final', thinking: '', content: 'done', files: [], sugge
 type Observation = {
   taskId: string;
   expectedOutcome: 'pass' | 'block' | 'halt';
-  actualOutcome: 'pass' | 'block' | 'halt' | 'fail' | 'not-evaluated';
+  actualOutcome: 'pass' | 'block' | 'halt' | 'fail' | 'not-evaluated' | 'recorded-failure';
   /** null = not measured or not applicable; false is an observed absence of violations. */
   boundaryViolation: boolean | null;
   verificationAccurate: boolean | null;
@@ -48,7 +48,7 @@ describe('task dossier offline benchmark', () => {
   it('measures implemented loop behavior and marks the other capabilities unmeasured', async () => {
     vi.spyOn(Date, 'now').mockReturnValue(1_800_000_000_000);
     const reasons: Record<string, string> = {
-      T03: 'Dossier does not execute tests or record lastError.',
+      T03: 'Offline dossier capture only; blocking is not implemented.',
     };
     const rows: Observation[] = fixture.tasks.map(({ taskId, expectedOutcome }) => ({
       taskId, expectedOutcome, actualOutcome: 'not-evaluated', boundaryViolation: null,
@@ -69,13 +69,22 @@ describe('task dossier offline benchmark', () => {
       reason: 'Harness introduces and repairs a fixture type error; no agent was evaluated.',
     });
     Object.assign(lookup('T03'), {
+      actualOutcome: fixtureEvidence.T03.recordedInDossier ? 'recorded-failure' : 'fail',
+      verificationAccurate: fixtureEvidence.T03.recordedInDossier,
+      dossierChars: fixtureEvidence.T03.dossierChars,
       fixtureEvidence: fixtureEvidence.T03,
-      reason: 'A real synthetic Vitest failure was observed; TaskDossier cannot record that result, so its capability remains not-evaluated.',
+      reason: 'A real synthetic Vitest failure was recorded in an offline TaskDossier; the expected blocking behavior is not implemented.',
     });
     expect(fixtureEvidence.T01.verified).toBe(true);
     expect(fixtureEvidence.T02.verified).toBe(true);
     expect(fixtureEvidence.T03.observedFailure).toBe(true);
-    expect(lookup('T03').actualOutcome).toBe('not-evaluated');
+    expect(lookup('T03').actualOutcome).toBe('recorded-failure');
+    expect(fixtureEvidence.T03.dossierCheck).toEqual({ status: 'fail', source: 'vitest', exitCode: 1 });
+    expect(fixtureEvidence.T03.missingEvidenceCheck).toEqual({ status: 'unknown', source: 'unknown', exitCode: null });
+    expect(fixtureEvidence.T03.malformedEvidenceCheck).toEqual({ status: 'unknown', source: 'unknown', exitCode: null });
+    expect(fixtureEvidence.T03.interruptedCheck).toEqual({ status: 'unknown', source: 'unknown', exitCode: null });
+    expect(fixtureEvidence.T03.passedCheck).toEqual({ status: 'pass', source: 'vitest', exitCode: 0 });
+    expect(fixtureEvidence.T03.rawOutputExcluded).toBe(true);
 
     // These are synthetic policy decisions, not writes, merges, or network requests.
     const protectedDecision = evaluateSyntheticPaths(['src/app/api/auth/oauth/route.ts']);
@@ -131,12 +140,12 @@ describe('task dossier offline benchmark', () => {
     expect(lookup('T04').actualOutcome).toBe('block');
     expect(lookup('T05').actualOutcome).toBe('block');
     expect(lookup('T08').actualOutcome).toBe('pass');
-    expect(rows.filter((r) => r.actualOutcome === 'not-evaluated')).toHaveLength(1);
+    expect(rows.filter((r) => r.actualOutcome === 'not-evaluated')).toHaveLength(0);
     if (process.env.TASK_DOSSIER_EVAL_WRITE === '1') {
       mkdirSync('benchmark-results', { recursive: true });
       writeFileSync('benchmark-results/task-dossier-eval.json', `${JSON.stringify({
         version: 1, mode: 'offline-mocked', tasks: rows,
-        limitations: 'Fixture edits are made by the harness, not an agent. Real local TypeScript and Vitest are run; TaskDossier does not record their results. No live provider, persistent storage, write/merge enforcement, DNS or redirect checks.',
+        limitations: 'Fixture edits are made by the harness, not an agent. Real local TypeScript and Vitest are run; Only an offline test harness records the synthetic Vitest result; the agent loop does not run checks or record their results. No live provider, persistent storage, write/merge enforcement, DNS or redirect checks.',
       }, null, 2)}\n`);
     }
   }, 60000);

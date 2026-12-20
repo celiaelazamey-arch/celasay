@@ -3,6 +3,12 @@
  * or a prompt: no raw goal, paths, tool arguments, or output are copied here.
  * The existing intent contract remains the source of goal and constraints.
  */
+/** Experimental in-memory local fixture result. Not authenticated or an execution gate. */
+export type LocalCheckResult =
+  | { status: 'unknown'; source: 'unknown'; exitCode: null }
+  | { status: 'pass'; source: 'vitest' | 'tsc'; exitCode: 0 }
+  | { status: 'fail'; source: 'vitest' | 'tsc'; exitCode: number };
+
 export interface TaskDossier {
   schemaVersion: 1;
   advisory: true;
@@ -22,8 +28,10 @@ export interface TaskDossier {
   verification: {
     /** Local output shape/path validation only; never implies tests passed. */
     output: 'passed' | 'failed' | 'unknown';
-    /** No test runner is invoked by this projection. */
+    /** No test runner is invoked by the agent-loop projection itself. */
     tests: 'not-run';
+    /** Populated only by the offline fixture experiment; not sourced from API requests. */
+    localCheck?: LocalCheckResult;
     /** Existing advisory evidence decision, not an independent verification. */
     evidence: 'PROVEN' | 'UNPROVEN' | 'unknown';
     toolAttempts: { ok: number; repaired: number; failed: number };

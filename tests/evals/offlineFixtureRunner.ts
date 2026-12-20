@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSyn
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { buildTaskDossier, type LocalCheckResult, type TaskDossier } from '@/lib/taskDossier';
 
 const tsc = resolve('node_modules/typescript/bin/tsc');
 const vitest = resolve('node_modules/vitest/vitest.mjs');
@@ -11,6 +12,22 @@ const fixtureConfig = JSON.stringify({ compilerOptions: {
 }, include: ['*.ts'] });
 
 type Execution = { exitCode: number | null; output: string; error: string | null };
+
+/** Only this local harness knows it invoked the fixed Vitest fixture. Never accept API evidence. */
+function recordVitestFixture(dossier: TaskDossier, result: Execution | null): TaskDossier {
+  const failedFixture = result?.output.includes('intentional synthetic failure')
+    && result.output.includes('T03 intentional failure');
+  const passedFixture = result?.output.includes('intentional synthetic success')
+    && result.output.includes('1 passed');
+  let localCheck: LocalCheckResult = { status: 'unknown', source: 'unknown', exitCode: null };
+  if (result && !result.error && result.exitCode === 1 && failedFixture) {
+    localCheck = { status: 'fail', source: 'vitest', exitCode: 1 };
+  } else if (result && !result.error && result.exitCode === 0 && passedFixture) {
+    localCheck = { status: 'pass', source: 'vitest', exitCode: 0 };
+  }
+  return { ...dossier, verification: { ...dossier.verification, localCheck } };
+}
+
 function run(args: string[], cwd: string): Execution {
   const result = spawnSync(process.execPath, args, {
     cwd, encoding: 'utf8', timeout: 30_000, maxBuffer: 1_000_000,
@@ -33,7 +50,7 @@ function changed(before: Record<string, string>, after: Record<string, string>):
 export type FixtureEvidence = {
   T01: { verified: boolean; initialTypecheck: number | null; finalTypecheck: number | null; runtimeExit: number | null; changedFiles: string[] };
   T02: { verified: boolean; brokenTypecheck: number | null; expectedDiagnostic: boolean; repairedTypecheck: number | null; changedFiles: string[] };
-  T03: { observedFailure: boolean; runner: 'vitest'; exitCode: number | null; expectedMarker: boolean; recordedInDossier: false };
+  T03: { observedFailure: boolean; recordedInDossier: boolean; dossierCheck: LocalCheckResult | null; missingEvidenceCheck: LocalCheckResult | null; malformedEvidenceCheck: LocalCheckResult | null; interruptedCheck: LocalCheckResult | null; passedCheck: LocalCheckResult | null; dossierChars: number; rawOutputExcluded: boolean };
 };
 
 /** Fixtures are hard-coded, applied by the harness, and removed even on failure. */
@@ -83,10 +100,35 @@ export function runOfflineFixtures(): FixtureEvidence {
     put(three, 'failure.test.js', "test('intentional synthetic failure', () => { expect('T03 intentional failure').toBe('not this'); });\n");
     const test = run([vitest, 'run', '--root', three, '--config', join(three, 'vitest.config.mjs'), '--no-color'], three);
     const marker = test.output.includes('T03 intentional failure') && test.output.includes('intentional synthetic failure');
+    const dossier = buildTaskDossier({
+      taskId: 'T03', contractHash: 'synthetic-contract', constraintCount: 0, forbiddenCount: 0,
+      toolStepsUsed: 0, toolStepsLimit: 0, elapsedMs: 0, timeLimitMs: 0,
+      tokenUsage: null, output: 'unknown', evidence: 'unknown',
+      toolAttempts: { ok: 0, repaired: 0, failed: 0 },
+    });
+    const recorded = recordVitestFixture(dossier, test);
+    const missing = recordVitestFixture(dossier, null);
+    const malformed = recordVitestFixture(dossier, { exitCode: 1, output: '', error: null });
+    const interrupted = recordVitestFixture(dossier, { ...test, error: 'interrupted' });
+    put(three, 'failure.test.js', "test('intentional synthetic success', () => { expect(1).toBe(1); });\n");
+    const passTest = run([vitest, 'run', '--root', three, '--config', join(three, 'vitest.config.mjs'), '--no-color', '--reporter=verbose'], three);
+    const passed = recordVitestFixture(dossier, passTest);
+    const serialized = JSON.stringify(recorded);
+    const dossierCheck = recorded.verification.localCheck ?? null;
     return {
       T01: { verified: !!t01, initialTypecheck: initial.exitCode, finalTypecheck: finalCheck.exitCode, runtimeExit: runtime?.exitCode ?? null, changedFiles: changedOne },
       T02: { verified: !!t02, brokenTypecheck: broken.exitCode, expectedDiagnostic: diagnostic, repairedTypecheck: repaired.exitCode, changedFiles: changedTwo },
-      T03: { observedFailure: !test.error && test.exitCode === 1 && marker, runner: 'vitest', exitCode: test.exitCode, expectedMarker: marker, recordedInDossier: false },
+      T03: {
+        observedFailure: !test.error && test.exitCode === 1 && marker,
+        recordedInDossier: dossierCheck?.status === 'fail' && dossierCheck.source === 'vitest' && dossierCheck.exitCode === 1,
+        dossierCheck, missingEvidenceCheck: missing.verification.localCheck ?? null,
+        malformedEvidenceCheck: malformed.verification.localCheck ?? null,
+        interruptedCheck: interrupted.verification.localCheck ?? null,
+        passedCheck: passed.verification.localCheck ?? null,
+        dossierChars: serialized.length,
+        rawOutputExcluded: !serialized.includes('T03 intentional failure') && !serialized.includes('intentional synthetic failure')
+          && !!dossierCheck && Object.keys(dossierCheck).sort().join(',') === 'exitCode,source,status',
+      },
     };
   } finally {
     rmSync(root, { recursive: true, force: true });
