@@ -222,8 +222,11 @@ describe('queue drain scheduler (GitHub Actions, never Vercel cron)', () => {
     expect(drain).not.toMatch(/^\s*-?\s*uses:/m);
   });
 
-  it('schedules the drain every 10 minutes and can be run by hand', () => {
-    expect(drain).toContain("cron: '*/10 * * * *'");
+  it('schedules the drain hourly and can be run by hand', () => {
+    // قياس 2026-12-20: GitHub أسقط ~94% من نوافذ */10 (تشغيلة واحدة في ~2.8 ساعة)،
+    // فخُفّف الجدول إلى كل ساعة بقرار المالك — والحدّ هنا يثبّت القرار لا العادة.
+    expect(drain).toContain("cron: '0 * * * *'");
+    expect(drain).toContain('/api/agent/queue/drain?limit=5');
     expect(drain).toContain('workflow_dispatch:');
     expect(drain).toContain('/api/agent/queue/drain');
     expect(drain).toContain('timeout-minutes:');

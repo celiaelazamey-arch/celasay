@@ -349,6 +349,16 @@ class AutomationChapterTest(unittest.TestCase):
         self.assertIsNone(self.builder.cron_minutes("23 4 * * 1"))
         self.assertIsNone(self.builder.cron_minutes("not a cron"))
 
+    def test_schedule_label_is_arabically_honest(self) -> None:
+        # الجدول الساعي يُقرأ حرفيًا (60 ← «كل ساعة» لا «كل 1 ساعات»)،
+        # و360 (Sentinel كل 6 ساعات) لا يتغير شكله.
+        self.assertEqual(self.builder.schedule_label(10), "كل 10 دقائق")
+        self.assertEqual(self.builder.schedule_label(60), "كل ساعة")
+        self.assertEqual(self.builder.schedule_label(120), "كل ساعتين")
+        self.assertEqual(self.builder.schedule_label(360), "كل 6 ساعات")
+        self.assertEqual(self.builder.schedule_label(None), "أسبوعيًا")
+        self.assertEqual(self.builder.schedule_label(0), "أسبوعيًا")
+
     def test_guard_list_only_names_files_that_exist(self) -> None:
         """القائمة في المستند مسارات كاملة؛ وحدة الحقائق أسماء فقط — نتحقق من الاثنين."""
         listed = [ln.strip("- `") for ln in self.text.splitlines() if ln.startswith("- `tests/")]

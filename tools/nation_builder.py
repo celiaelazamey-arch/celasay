@@ -935,7 +935,7 @@ Issue مسبقًا)، **Structural** (بنية جديدة)، **Polish** (توث�
 
 `.github/workflows/sentinel.yml` يقرأ `/api/health` كل **<<sentinel_hours>> ساعات** ويطبّق **نفس**
 عقد البتّات المستخدم بعد النشر (`tools/postDeployVerify.mjs`) — لا منطق تحقّق
-ثانٍ يتقادم بمعزل عن الأول. و`.github/workflows/queue-drain.yml` يمرّ كل **<<drain_minutes>> دقائق**
+ثانٍ يتقادم بمعزل عن الأول. و`.github/workflows/queue-drain.yml` يمرّ كل **<<drain_minutes>> دقيقة**
 ليصرّف المهام المؤجلة التي كتبها `offlineQueue` في العاصمة.
 
 وشرط النشر لا يقول «آخر التزام»، بل **SHA متوقَّع** (`--require-sha`): النشر
@@ -1418,6 +1418,20 @@ def cron_minutes(expr: str) -> int | None:
     return None
 
 
+def schedule_label(minutes: int | None) -> str:
+    """تسمية بشرية للفاصل بين تشغيلات مجدولة، بصيغة عربية سليمة للعدد الحالي."""
+    if not minutes:
+        return "أسبوعيًا"
+    if minutes < 60:
+        return f"كل {minutes} دقائق"
+    hours = minutes // 60
+    if hours == 1 and minutes % 60 == 0:
+        return "كل ساعة"
+    if hours == 2 and minutes % 60 == 0:
+        return "كل ساعتين"
+    return f"كل {hours} ساعات"
+
+
 # الأسماء التي تتكرر في وظيفة e2e والتي تفصلها عن وظيفة verify. العدّ في
 # الدوسيه يُقاس بالوظيفة لا بالنمط النصّي: الاسم نفسه («Checkout») يظهر في
 # الاثنتين، فعدّ الأسماء كلها يقول «33 خطوة على مصفوفة Node» وهذا خاطئ —
@@ -1525,8 +1539,7 @@ def automation_facts(files: list[Path]) -> dict[str, str]:
         "weekly_crons": " · ".join(f"`{n}`" for n, _e, _m in weekly) or "—",
         "schedule_table": "\n".join(
             f"| `.github/workflows/{name}` | `{expr}` | "
-            + (f"كل {minutes} دقائق" if minutes and minutes < 60 else
-               (f"كل {minutes // 60} ساعات" if minutes else "أسبوعيًا"))
+            + schedule_label(minutes)
             + " |"
             for name, expr, minutes in schedules
         ),
