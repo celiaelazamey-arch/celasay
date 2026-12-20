@@ -89,6 +89,19 @@ test('the hikmah snapshot is a generator here, not a CI-only surprise', () => {
   // وCI يظلّ يقرأ نفس الملف بالأمر الصارم — الطرفان على مصدر واحد.
   const ci = readFileSync('.github/workflows/ci.yml', 'utf8');
   assert.match(ci, /npm run hikmah:audit -- --check/);
+  // الحارس لا يقرأ نصًّا مكتوبًا هنا فقط: مسار اللقطة الذي يكتبه المولّد هو نفسه
+  // الذي يقرؤه الفحص الصارم في CI، واللذان يمرّان عبر السكربت المعلَن.
+  const audit = readFileSync('tools/hikmah/audit.py', 'utf8');
+  const snapshot = audit.match(/^SNAPSHOT = ROOT \/ '([^']+)'$/m);
+  assert.ok(snapshot, 'tools/hikmah/audit.py has no SNAPSHOT path');
+  assert.deepEqual(
+    [...hikmah.watch],
+    [snapshot[1]],
+    'the generator watches a different file than audit.py writes and --check compares',
+  );
+  assert.ok(hikmah.cmd.includes('tools/hikmah/audit.py'), 'generator does not run the audited script');
+  const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
+  assert.match(pkg.scripts['hikmah:audit'] ?? '', /tools\/hikmah\/audit\.py/);
 });
 
 test('a missing generator command fails the run', () => {
