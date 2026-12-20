@@ -868,7 +868,7 @@ export default function ConnectorsModal({
             </div>
           )}
 
-          {/* 2b. Google Drive Incremental Consent Card (drive.file scope only) */}
+          {/* 2b. Google Drive Incremental Consent Card (drive.file + metadata.readonly) */}
           <div
             className={`rounded border p-4 space-y-3 ${
               driveData?.connected
@@ -902,8 +902,8 @@ export default function ConnectorsModal({
                       ? 'غير مهيأ على الخادم: أضف GOOGLE_CLIENT_ID وGOOGLE_CLIENT_SECRET وTOKEN_ENCRYPTION_KEY في Vercel'
                       : 'Not configured on server: set GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET & TOKEN_ENCRYPTION_KEY'
                     : lang === 'ar'
-                    ? 'يطلب صلاحية drive.file فقط للملفات التي ينشئها التطبيق (بدون قراءة بقية ملفات Drive)'
-                    : 'Requests drive.file only for app-created files (never reads unrelated Drive files)'}
+                    ? 'يطلب drive.file لملفات أنشأها التطبيق وdrive.metadata.readonly لقراءة أسماء ملفات مجلد العمل فقط — بلا قراءة محتوى أي ملف'
+                    : 'Requests drive.file for app-created files plus drive.metadata.readonly to list workspace-folder filenames only (never reads file content)'}
                 </div>
                 {driveError && (
                   <div role="alert" className="text-[11px] text-red-400">
@@ -995,8 +995,8 @@ export default function ConnectorsModal({
                     <HardDrive className="w-3.5 h-3.5" />
                     <span>
                       {lang === 'ar'
-                        ? 'ربط Google Drive (drive.file)'
-                        : 'Connect Google Drive (drive.file)'}
+                        ? 'ربط Google Drive (drive.file + وصفية)'
+                        : 'Connect Google Drive (drive.file + metadata)'}
                     </span>
                   </a>
                 )}

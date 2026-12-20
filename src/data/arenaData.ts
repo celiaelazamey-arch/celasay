@@ -90,7 +90,7 @@ export const INITIAL_CONNECTORS: ConnectorApp[] = [
     badgeColor: '#34a853',
     shortCode: 'GD',
     liveResourceUrl: 'https://drive.google.com/drive/my-drive',
-    liveResourceLabel: 'Google Drive (drive.file)',
+    liveResourceLabel: 'Google Drive (drive.file + metadata)',
     tools: [
       { name: 'list_workspace_files', description: 'List files in the workspace folder' },
       { name: 'sync_workspace', description: 'Upload & update workspace files via drive.file scope' },

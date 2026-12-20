@@ -6,6 +6,7 @@ import {
   isTokenEncryptionConfigured,
 } from '@/lib/tokenEncryption';
 import {
+  GOOGLE_DRIVE_METADATA_SCOPE,
   GOOGLE_DRIVE_SCOPE,
   buildGoogleDriveAuthUrl,
   ensureWorkspaceFolder,
@@ -321,5 +322,67 @@ describe('Pinned Drive folder (owner-chosen workspace root)', () => {
     expect(folder.webViewLink).toContain(encodeURIComponent(VALID_PIN));
     // The pin wins over the cached folder, and nothing is looked up or created.
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('uses the pin via token probe when no owner identity is configured', async () => {
+    vi.stubEnv('GOOGLE_DRIVE_PINNED_FOLDER_ID', VALID_PIN);
+    vi.stubEnv('CELASAY_OWNER_ID', '');
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes(`/files/${VALID_PIN}?`)) {
+        return Response.json({
+          id: VALID_PIN,
+          trashed: false,
+          webViewLink: 'https://drive.google.com/drive/folders/pinned-link',
+        });
+      }
+      throw new Error(`unexpected fetch: ${url}`);
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const folder = await ensureWorkspaceFolder(TEST_ACCESS_TOKEN, null, 'any-account');
+
+    expect(folder.id).toBe(VALID_PIN);
+    expect(folder.webViewLink).toBe('https://drive.google.com/drive/folders/pinned-link');
+    // Exactly one call: the probe. No search, no create.
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('falls through to folder search when the probe cannot see the pin', async () => {
+    vi.stubEnv('GOOGLE_DRIVE_PINNED_FOLDER_ID', VALID_PIN);
+    vi.stubEnv('CELASAY_OWNER_ID', '');
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes(`/files/${VALID_PIN}?`)) {
+        return new Response('not found', { status: 404 });
+      }
+      if (url.includes('/files?q=')) {
+        return Response.json({ files: [{ id: 'found-folder' }] });
+      }
+      throw new Error(`unexpected fetch: ${url}`);
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const folder = await ensureWorkspaceFolder(TEST_ACCESS_TOKEN, null, 'any-account');
+
+    expect(folder.id).toBe('found-folder');
+  });
+
+  it('never probes the pin when a configured owner is someone else', async () => {
+    vi.stubEnv('GOOGLE_DRIVE_PINNED_FOLDER_ID', VALID_PIN);
+    vi.stubEnv('CELASAY_OWNER_ID', TEST_USER.id);
+    const seen: string[] = [];
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      seen.push(url);
+      return Response.json({ files: [{ id: 'personal-folder' }] });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const folder = await ensureWorkspaceFolder(TEST_ACCESS_TOKEN, null, 'other-account');
+
+    expect(folder.id).toBe('personal-folder');
+    // Hard block: the pinned id is never sent to Drive at all.
+    expect(seen.some((u) => u.includes(VALID_PIN))).toBe(false);
   });
 });
