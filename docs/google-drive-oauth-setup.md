@@ -1,6 +1,6 @@
 # دليل إعداد Google Drive OAuth لـ celasay — `https://celasay.vercel.app`
 
-> هذا الدليل لمنحة Drive الضيقة (`drive.file`). لترقية Gmail/Calendar/Docs/Sheets/Slides راجع [`google-workspace-oauth-setup.md`](google-workspace-oauth-setup.md).
+> هذا الدليل لمنحة Drive الضيقة (`drive.file` + `drive.metadata.readonly`). لترقية Gmail/Calendar/Docs/Sheets/Slides راجع [`google-workspace-oauth-setup.md`](google-workspace-oauth-setup.md).
 
 > مُستخرَج من الكود الفعلي (وليس تخميناً): `src/lib/googleDriveConnector.ts` +
 > `src/app/api/connectors/google-drive/{connect,callback}/route.ts`.

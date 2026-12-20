@@ -25,8 +25,17 @@ export type { StoredConnectorRecord };
 export const GOOGLE_DRIVE_PROVIDER = 'google_drive';
 /** Incremental Consent: app-created & user-selected files only (non-restricted). */
 export const GOOGLE_DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
+/**
+ * Metadata-only read (names, types, links, timestamps — never file content).
+ * Owner-approved 2026-12-20: the semantic indexer must list the owner's
+ * pinned workspace folder, whose files were uploaded through the Drive UI
+ * and are therefore invisible under drive.file alone. Existing connections
+ * need one re-consent to pick this scope up.
+ */
+export const GOOGLE_DRIVE_METADATA_SCOPE =
+  'https://www.googleapis.com/auth/drive.metadata.readonly';
 export const GOOGLE_USERINFO_EMAIL_SCOPE = 'https://www.googleapis.com/auth/userinfo.email';
-export const GOOGLE_DRIVE_OAUTH_SCOPES = `${GOOGLE_DRIVE_SCOPE} ${GOOGLE_USERINFO_EMAIL_SCOPE}`;
+export const GOOGLE_DRIVE_OAUTH_SCOPES = `${GOOGLE_DRIVE_SCOPE} ${GOOGLE_DRIVE_METADATA_SCOPE} ${GOOGLE_USERINFO_EMAIL_SCOPE}`;
 
 /**
  * Optional Google Workspace upgrade. The Drive-only grant remains the default;
@@ -56,6 +65,7 @@ export const GOOGLE_WORKSPACE_SCOPES = [
 ] as const;
 export const GOOGLE_WORKSPACE_OAUTH_SCOPES = [
   GOOGLE_DRIVE_SCOPE,
+  GOOGLE_DRIVE_METADATA_SCOPE,
   GOOGLE_USERINFO_EMAIL_SCOPE,
   ...GOOGLE_WORKSPACE_SCOPES,
 ].join(' ');
@@ -255,6 +265,19 @@ export async function fetchGoogleUserEmail(accessToken: string): Promise<string 
   }
 }
 
+/**
+ * True only when an owner identity is CONFIGURED and this user is not it.
+ * When no owner identity is configured, the pinned folder is not reachable
+ * by configuration alone: ensureWorkspaceFolderUnobserved admits it only
+ * after probing with the caller's own token, and Drive refuses tokens that
+ * neither own nor are shared into the folder — so one account can never be
+ * routed into another's pinned folder by id alone.
+ */
+function pinnedFolderHardBlocked(userId: string): boolean {
+  const owner = process.env.CELASAY_OWNER_ID?.trim();
+  return Boolean(owner && userId !== owner);
+}
+
 export async function getDriveConnectorRecord(
   userId: string
 ): Promise<StoredConnectorRecord | null> {
@@ -265,7 +288,7 @@ export async function getDriveConnectorRecord(
     GOOGLE_DRIVE_PROVIDER
   );
   if (record?.drive_folder_id && record.drive_folder_id === cfg.pinnedFolderId &&
-      userId !== process.env.CELASAY_OWNER_ID?.trim()) return { ...record, drive_folder_id: null };
+      pinnedFolderHardBlocked(userId)) return { ...record, drive_folder_id: null };
   return record;
 }
 
@@ -417,16 +440,49 @@ async function ensureWorkspaceFolderUnobserved(
 ): Promise<{ id: string; webViewLink: string }> {
   // A folder pinned by the owner wins over everything: the system must use the
   // folder they chose, not one it once created for itself.
+  //
+  // Owner gate (owner-approved 2026-12-20): a CONFIGURED CELASAY_OWNER_ID that
+  // does not match the caller hard-blocks the pin — multi-account deployments
+  // keep the strict guard and never even probe. When no owner identity is
+  // configured (or the caller IS the owner), the pin is admitted only after a
+  // probe with the caller's own token proves the folder is visible to that
+  // token; Drive refuses tokens that neither own nor are shared into the
+  // folder, so the probe cannot route one account into another's folder.
   const pinned = getGoogleDriveConfig().pinnedFolderId;
-  // Never route a different account to the owner's configured or cached folder.
-  const owner = process.env.CELASAY_OWNER_ID?.trim();
-  const usePin = Boolean(owner && userId === owner);
-  if (!usePin && cachedFolderId === pinned) cachedFolderId = null;
-  if (pinned && usePin) {
-    return {
-      id: pinned,
-      webViewLink: `https://drive.google.com/drive/folders/${encodeURIComponent(pinned)}`,
-    };
+  const ownerEnv = process.env.CELASAY_OWNER_ID?.trim();
+  const hardBlocked = Boolean(ownerEnv && userId !== ownerEnv);
+  if (hardBlocked && cachedFolderId === pinned) cachedFolderId = null;
+  if (pinned && !hardBlocked) {
+    if (ownerEnv && userId === ownerEnv) {
+      return {
+        id: pinned,
+        webViewLink: `https://drive.google.com/drive/folders/${encodeURIComponent(pinned)}`,
+      };
+    }
+    const probe = await fetch(
+      `${GOOGLE_DRIVE_API}/files/${encodeURIComponent(pinned)}?fields=id,trashed,webViewLink`,
+      {
+        headers: { Authorization: `Bearer ${accessToken}` },
+        signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+        redirect: 'error',
+      }
+    ).catch(() => null);
+    if (probe?.ok) {
+      const f = (await probe.json()) as {
+        id?: string;
+        trashed?: boolean;
+        webViewLink?: string;
+      };
+      if (f.id && !f.trashed) {
+        return {
+          id: f.id,
+          webViewLink:
+            f.webViewLink || `https://drive.google.com/drive/folders/${encodeURIComponent(f.id)}`,
+        };
+      }
+    }
+    // Probe failed: this token cannot see the pinned folder — fall through to
+    // the caller's own cached/search/created folder exactly as before.
   }
 
   if (cachedFolderId) {
