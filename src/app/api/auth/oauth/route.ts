@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getPublicSupabaseConfig, OAUTH_PROVIDERS, type OAuthProvider } from '@/lib/supabaseBrowserAuth';
 import { createSupabaseRouteClient } from '@/lib/supabaseServerAuth';
 import { clientKey, enforceRateLimit } from '@/lib/rateLimit';
+import { getAuthRedirectOrigin } from '@/lib/authRedirectOrigin';
 
 function redirectNoStore(target: URL | string): NextResponse {
   const res = NextResponse.redirect(target);
@@ -43,7 +44,7 @@ export async function GET(req: NextRequest) {
     const { data, error } = await supabase.auth.signInWithOAuth({
       provider: providerParam as OAuthProvider,
       options: {
-        redirectTo: `${req.nextUrl.origin}/api/auth/callback`,
+        redirectTo: `${getAuthRedirectOrigin(req)}/api/auth/callback`,
         skipBrowserRedirect: true,
       },
     });

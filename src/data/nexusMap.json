@@ -6,7 +6,7 @@
     "repo": "celiaelazamey-arch/celasay",
     "productionUrl": "https://celasay.pro",
     "healthPath": "/api/health",
-    "repoFiles": 838,
+    "repoFiles": 840,
     "driveFiles": 107,
     "drivePresent": 79,
     "drivePending": 28,
@@ -18,7 +18,7 @@
     "vercelScope": "إحالة README.md إلى / فقط؛ ليست جرد نشر أو مسارات منشورة"
   },
   "counts": {
-    "github": 838,
+    "github": 840,
     "drive": 107,
     "vercel": 1
   },
@@ -2236,6 +2236,12 @@
       ]
     },
     {
+      "path": "src/lib/authRedirectOrigin.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "src/lib/battleReceipt.ts",
       "surfaces": [
         "github"
@@ -3215,6 +3221,12 @@
     },
     {
       "path": "tests/authMessages.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/authRedirectOrigin.test.ts",
       "surfaces": [
         "github"
       ]
