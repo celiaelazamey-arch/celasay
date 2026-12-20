@@ -127,7 +127,8 @@ export default function GoogleWorkspaceCard({
   };
 
   const services = status?.services;
-  const ready = status?.configured && status?.connected && status?.fullyGranted;
+  // A partial OAuth grant should not block services the user already approved.
+  const ready = status?.configured && status?.connected;
   const serviceButtons = [
     { id: 'gmail' as const, label: ar ? 'آخر الرسائل' : 'Latest mail', Icon: Mail },
     { id: 'calendar' as const, label: ar ? 'الأحداث القادمة' : 'Upcoming events', Icon: CalendarDays },
@@ -141,7 +142,7 @@ export default function GoogleWorkspaceCard({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <div className={`text-xs font-bold ${ready ? 'text-emerald-400' : 'text-blue-400'}`}>
-            Google Workspace — {ready ? (ar ? 'جاهز' : 'Ready') : ar ? 'موافقة تدريجية' : 'Incremental consent'}
+            Google Workspace — {ready ? (status?.fullyGranted ? (ar ? 'جاهز' : 'Ready') : ar ? 'متصل — صلاحيات جزئية' : 'Connected — partial access') : ar ? 'موافقة تدريجية' : 'Incremental consent'}
           </div>
           <p className="mt-1 text-[11px] text-zinc-500 dark:text-zinc-400 max-w-2xl">
             {ar
@@ -152,7 +153,7 @@ export default function GoogleWorkspaceCard({
             <div className="mt-1 text-[11px] font-mono text-zinc-400">{status.accountEmail}</div>
           ) : null}
         </div>
-        {!ready ? (
+        {(!ready || !status?.fullyGranted) ? (
           status?.configured === false ? (
             <button disabled className="rounded-md bg-brand-red-500 px-3 py-2 text-xs font-semibold text-white opacity-50">
               {ar ? 'يلزم إعداد Google OAuth' : 'Google OAuth setup required'}
@@ -199,7 +200,7 @@ export default function GoogleWorkspaceCard({
           </div>
           <div className="flex flex-wrap gap-2">
             {serviceButtons.map(({ id, label, Icon }) => (
-              <button key={id} type="button" disabled={Boolean(busy)} onClick={() => void load(id)} className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-300 dark:border-zinc-700 px-3 py-2 text-xs hover:bg-zinc-100 dark:hover:bg-zinc-800 disabled:opacity-50">
+              <button key={id} type="button" disabled={Boolean(busy) || !services?.[id]} title={!services?.[id] ? (ar ? 'تحتاج إلى الموافقة على صلاحية هذه الخدمة' : 'Approve this service permission to use it') : undefined} onClick={() => void load(id)} className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-300 dark:border-zinc-700 px-3 py-2 text-xs hover:bg-zinc-100 dark:hover:bg-zinc-800 disabled:opacity-50">
                 <Icon className="h-3.5 w-3.5" /> {busy === id ? '…' : label}
               </button>
             ))}
@@ -212,7 +213,7 @@ export default function GoogleWorkspaceCard({
               <input required value={draft.subject} onChange={(event) => setDraft((value) => ({ ...value, subject: event.target.value }))} placeholder={ar ? 'الموضوع' : 'Subject'} className="rounded-lg border border-zinc-300 dark:border-zinc-700 bg-transparent px-2.5 py-2 text-xs" />
             </div>
             <textarea required value={draft.body} onChange={(event) => setDraft((value) => ({ ...value, body: event.target.value }))} placeholder={ar ? 'نص المسودة' : 'Draft body'} rows={3} className="rounded-lg border border-zinc-300 dark:border-zinc-700 bg-transparent px-2.5 py-2 text-xs" />
-            <button disabled={Boolean(busy)} className="justify-self-start rounded-md border border-brand-red-500/50 px-3 py-2 text-xs font-semibold text-brand-red-600 transition hover:bg-brand-red-500/10 disabled:opacity-50 dark:text-brand-red-400">
+            <button disabled={Boolean(busy) || !services?.gmail} className="justify-self-start rounded-md border border-brand-red-500/50 px-3 py-2 text-xs font-semibold text-brand-red-600 transition hover:bg-brand-red-500/10 disabled:opacity-50 dark:text-brand-red-400">
               {busy === 'draft' ? '…' : ar ? 'حفظ كمسودة فقط' : 'Save draft only'}
             </button>
           </form>
