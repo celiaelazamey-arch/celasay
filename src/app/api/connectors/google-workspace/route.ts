@@ -17,7 +17,7 @@ import { recordConnectorRateLimit } from '@/lib/connectorMetrics';
 import { operationalAudit } from '@/lib/operationalAudit';
 import { enforceRateLimit } from '@/lib/rateLimit';
 import { requireUser } from '@/lib/requireAuth';
-import { DEFAULT_MAX_BODY_BYTES, payloadTooLargeResponse, readJsonBodyWithLimit } from '@/lib/bodyGuard';
+import { DEFAULT_MAX_BODY_BYTES, payloadTooLargeResponse, readJsonBodyWithLimit, requestBodyTimeoutResponse } from '@/lib/bodyGuard';
 
 const RESOURCE_ID_RE = /^[A-Za-z0-9_-]{10,200}$/;
 // `unread` يقيس البريد غير المقروء بنفس صلاحية gmail.readonly — لا صلاحية جديدة.
@@ -217,6 +217,9 @@ export async function POST(req: NextRequest) {
   if (!bodyRead.ok) {
     if (bodyRead.reason === 'payload-too-large') {
       return finish(payloadTooLargeResponse(bodyRead.maxBytes));
+    }
+    if (bodyRead.reason === 'timeout') {
+      return finish(requestBodyTimeoutResponse());
     }
     return finish(privateJson({ ok: false, error: 'invalid-json' }, 400));
   }

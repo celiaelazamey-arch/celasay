@@ -3,7 +3,7 @@ import { DEFAULT_REPO } from '@/data/arenaData';
 import { checkCookieSameOrigin } from '@/lib/csrfGuard';
 import { enforceRateLimit } from '@/lib/rateLimit';
 import { requireUser } from '@/lib/requireAuth';
-import { DEFAULT_MAX_BODY_BYTES, payloadTooLargeResponse, readJsonBodyWithLimit } from '@/lib/bodyGuard';
+import { DEFAULT_MAX_BODY_BYTES, payloadTooLargeResponse, readJsonBodyWithLimit, requestBodyTimeoutResponse } from '@/lib/bodyGuard';
 import {
   DEPLOY_ENV,
   isDeployHalted,
@@ -146,6 +146,9 @@ export async function POST(req: NextRequest) {
   const bodyRead = await readJsonBodyWithLimit(req, DEFAULT_MAX_BODY_BYTES);
   if (!bodyRead.ok && bodyRead.reason === 'payload-too-large') {
     return respond(payloadTooLargeResponse(bodyRead.maxBytes));
+  }
+  if (!bodyRead.ok && bodyRead.reason === 'timeout') {
+    return respond(requestBodyTimeoutResponse());
   }
   const body =
     bodyRead.ok && bodyRead.body && typeof bodyRead.body === 'object' && !Array.isArray(bodyRead.body)

@@ -18,7 +18,7 @@ import {
 import { guardWriteRequest } from '@/lib/supabaseWriteGuard';
 import { enforceRateLimit } from '@/lib/rateLimit';
 import { DEFAULT_SUPABASE_URL, getSupabaseProjectRef } from '@/lib/supabaseConfig';
-import { AUTH_MAX_BODY_BYTES, payloadTooLargeResponse, readJsonBodyWithLimit } from '@/lib/bodyGuard';
+import { AUTH_MAX_BODY_BYTES, payloadTooLargeResponse, readJsonBodyWithLimit, requestBodyTimeoutResponse } from '@/lib/bodyGuard';
 
 /**
  * `POST /api/supabase/purge` — محو محكوم لبيانات المستخدم الموثّق فقط.
@@ -181,6 +181,9 @@ export async function POST(req: NextRequest) {
   if (!bodyRead.ok) {
     if (bodyRead.reason === 'payload-too-large') {
       return applyCookies(payloadTooLargeResponse(bodyRead.maxBytes));
+    }
+    if (bodyRead.reason === 'timeout') {
+      return applyCookies(requestBodyTimeoutResponse());
     }
     return reply({ ok: false, error: 'invalid-json' }, 400);
   }

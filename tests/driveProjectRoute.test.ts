@@ -150,4 +150,29 @@ describe('POST sync-project — full project backup to Drive', () => {
     expect(await response.json()).toMatchObject({error: 'charter-private-file'});
     expect(calls.some(url => /(^|\.)googleapis\.com$/.test(new URL(url).hostname))).toBe(false);
   });
+
+  // The browser-side file sync legitimately exceeds 1 MiB, while every other
+  // action on this route keeps the standard 1 MiB contract (enforced on
+  // streamed bytes, after the action identity is known).
+  it('accepts a sync body larger than 1 MiB (up to the 10 MiB sync ceiling)', async () => {
+    const files = [
+      { path: 'big/file.md', content: 'x'.repeat(1024 * 1024 + 64) },
+    ];
+    stubSupabase({ files });
+    const response = await drivePost(post({ action: 'sync', files, sessionId: 'sess-1' }));
+    expect(response.status).not.toBe(413);
+    expect(response.status).not.toBe(400);
+  });
+
+  it('rejects a non-sync body larger than 1 MiB', async () => {
+    stubSupabase({});
+    const files = [
+      { path: 'big/file.md', content: 'x'.repeat(1024 * 1024 + 64) },
+    ];
+    const response = await drivePost(
+      post({ action: 'sync-project', files, sessionId: 'sess-1' })
+    );
+    expect(response.status).toBe(413);
+    expect(await response.json()).toMatchObject({ error: 'payload-too-large' });
+  });
 });
