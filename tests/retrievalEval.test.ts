@@ -65,6 +65,7 @@ const EXCLUDED_EXACT_PATHS = new Set([
 
 const EXCLUDED_PREFIXES = [
   '.agent/',
+  '.github/workflows/',
   'benchmark-results/',
   'coverage/',
   'docs/evidence/',
