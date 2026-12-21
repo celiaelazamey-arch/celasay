@@ -56,8 +56,8 @@ Stack: **Next.js 16.5 (Turbopack) · React 19.3 · TypeScript 6.0 (strict) · Ta
 
 | | Signal | Measured | Evidence |
 |---|---|---|---|
-| ✅ | اختبارات معلنة (ثابتة بلا حلقات) | 2209 / 250 | `210 ملفات في tests/` |
-| ✅ | مسارات API محمية بـ requireUser | 100% | `34/34 مسار (+7 سطح مصادقة مستثنى صراحةً)` |
+| ✅ | اختبارات معلنة (ثابتة بلا حلقات) | 2276 / 250 | `213 ملفات في tests/` |
+| ✅ | مسارات API محمية بـ requireUser | 100% | `35/35 مسار (+7 سطح مصادقة مستثنى صراحةً)` |
 | ✅ | بوابات CI مفعّلة | 12 / 12 | `.github/workflows/ci.yml` |
 | ✅ | actions مثبّتة بـ SHA | 100% | `25/25 مرجع في 9 ملف` |
 | ✅ | موصّلات بعقد status موحّد | 5 / 5 | `src/app/api/connectors/*/status/route.ts` |
@@ -65,7 +65,7 @@ Stack: **Next.js 16.5 (Turbopack) · React 19.3 · TypeScript 6.0 (strict) · Ta
 | ✅ | مستندات + SECURITY + CONTRIBUTING | 126 / 10 | `docs/*.md + SECURITY.md + CONTRIBUTING.md` |
 | ✅ | مكوّنات تحمل وسوم صدق صريحة | 2 / 1 | `src/components/*.tsx` |
 
-> 2209 اختباراً في 210 ملفاً — **معلنة** لا منفَّذة؛ العدد المنفَّذ يطبعه Vitest.
+> 2276 اختباراً في 213 ملفاً — **معلنة** لا منفَّذة؛ العدد المنفَّذ يطبعه Vitest.
 
 <!-- readiness:end -->
 
@@ -210,7 +210,7 @@ npm run dev                  # http://localhost:3000
 
 ### تهيئة Supabase
 
-تحتوي `supabase/migrations/` على **عشرون ملف ترحيل**: توثّق اللقطة التاريخية 16 على `yqzhgogmtscoqejuxplv` ثم سُجّل `purge_preview` هناك بالإصدار `20261213070932`. ترحيلات `20261215000000_personal_workspace.sql` و`20261216000000_semantic_probe_daily_permissions.sql` و`20261217300000_drive_file_index.sql` (فهرس Drive الدلالي، جلسة 2026-12-19) محلية فقط؛ وجودها لا يثبت تطبيقها على مشروع الإنتاج المختلف، ولا يثبت الثاني صلاحيات العرض هناك. [دليل التفعيل](docs/TENANT-ROLLOUT-AR.md). اثنان منها (`20261203145012_harden_rls_and_owner_token.sql` و`20261208000328_fix_rows_today_revoke.sql`) **مستعادان بايتًا ببايت** من `supabase_migrations.schema_migrations` بعد أن طُبِّقا يدويًا بلا ملف — وهما يغلقان فجوة RLS/تصاريح كانت تجعل أي مشروع جديد يُبنى من الشجرة بلا تصلّب. والباقي موثّق: `claim_idempotency` منذ 2026-12-06 بجدول `session_op_idempotency` وتوقيع `sync_owned_session` ذي 8 معاملات، ثم `retention_policy` (`20261206185216`) الذي أضاف `purge_expired_data` و`purge_owner_data` بصلاحية `service_role` وحدها، ثم `purge_user_data` (`20261207092035`)، ثم `response_cache` (الذاكرة الدلالية `vector(128)` + فهرس HNSW + `match_response_cache` بعتبة 0.92)، و`offline_agent_queue` (سحب ذرّي + إعادة جدولة)، وإغلاق صلاحيات الدوال العامة، و`semantic_probe_samples`. أما `purge_preview` فيضيف دالتي preview/execute للمحو المحكوم بلا جدول جديد، ويبقى `PURGE_OPS_ENABLED=false`. **تنبيه قائم:** بيانات التطبيق السابق تخص المشروع أعلاه، بينما مصادقة الإنتاج على مشروع آخر — انظر `docs/ENV-MATRIX.md` §12-ب.
+تحتوي `supabase/migrations/` على **واحد وعشرون ملف ترحيل**: توثّق اللقطة التاريخية 16 على `yqzhgogmtscoqejuxplv` ثم سُجّل `purge_preview` هناك بالإصدار `20261213070932`. ترحيلات `20261215000000_personal_workspace.sql` و`20261216000000_semantic_probe_daily_permissions.sql` و`20261217300000_drive_file_index.sql` (فهرس Drive الدلالي، جلسة 2026-12-19) محلية فقط، وكذلك الترحيل الحادي والعشرون `20261221000000_account_entitlements.sql` (استحقاقات الحسابات — محلي غير مطبّق حيًا)؛ وجودها لا يثبت تطبيقها على مشروع الإنتاج المختلف، ولا يثبت الثاني صلاحيات العرض هناك. [دليل التفعيل](docs/TENANT-ROLLOUT-AR.md). اثنان منها (`20261203145012_harden_rls_and_owner_token.sql` و`20261208000328_fix_rows_today_revoke.sql`) **مستعادان بايتًا ببايت** من `supabase_migrations.schema_migrations` بعد أن طُبِّقا يدويًا بلا ملف — وهما يغلقان فجوة RLS/تصاريح كانت تجعل أي مشروع جديد يُبنى من الشجرة بلا تصلّب. والباقي موثّق: `claim_idempotency` منذ 2026-12-06 بجدول `session_op_idempotency` وتوقيع `sync_owned_session` ذي 8 معاملات، ثم `retention_policy` (`20261206185216`) الذي أضاف `purge_expired_data` و`purge_owner_data` بصلاحية `service_role` وحدها، ثم `purge_user_data` (`20261207092035`)، ثم `response_cache` (الذاكرة الدلالية `vector(128)` + فهرس HNSW + `match_response_cache` بعتبة 0.92)، و`offline_agent_queue` (سحب ذرّي + إعادة جدولة)، وإغلاق صلاحيات الدوال العامة، و`semantic_probe_samples`. أما `purge_preview` فيضيف دالتي preview/execute للمحو المحكوم بلا جدول جديد، ويبقى `PURGE_OPS_ENABLED=false`. **تنبيه قائم:** بيانات التطبيق السابق تخص المشروع أعلاه، بينما مصادقة الإنتاج على مشروع آخر — انظر `docs/ENV-MATRIX.md` §12-ب.
 
 الترحيل الثالث عشر `20261212000000_semantic_probe_samples.sql` (عينات قياس الكاش الدلالي: أرقام وبصمات فقط، بلا نصوص ولا معرّف مستخدم) طُبّق حيًا 2026-12-07، وجدولته `celasay-semantic-probe-purge` (03:45 UTC) تُفرّغ ما تجاوز 30 يومًا. الترحيل الرابع عشر `20261213000000_function_public_execute.sql` أغلق ثقبًا حقيقيًا كشفه القياس الحي: **default privileges في Supabase تمنح `anon` و`authenticated` صلاحية `EXECUTE` على كل دالة جديدة في `public`**، فبقيت `semantic_probe_rows_today` و`match_response_cache` قابلتين للاستدعاء رغم أن الترحيل السابق «سحب» الصلاحية (من الدور الخطأ). بعد الإصلاح: `anon_exec = false` و`auth_exec = false` و`svc_exec = true` على الدوال الثلاث (مُقاس). لم يكن هناك تسريب — الجداول محميّة بـ `revoke` + RLS بصفر سياسات، ونداء `anon` يفشل بـ `42501` — لكن الصلاحية التي لم نمنحها لا يجوز أن تبقى مفتوحة. الحارس الدائم: `tests/migrationOwnership.test.ts`.
 

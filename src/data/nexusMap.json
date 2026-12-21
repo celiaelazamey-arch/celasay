@@ -6,7 +6,7 @@
     "repo": "celiaelazamey-arch/celasay",
     "productionUrl": "https://celasay.pro",
     "healthPath": "/api/health",
-    "repoFiles": 851,
+    "repoFiles": 857,
     "driveFiles": 111,
     "drivePresent": 79,
     "drivePending": 32,
@@ -18,7 +18,7 @@
     "vercelScope": "إحالة README.md إلى / فقط؛ ليست جرد نشر أو مسارات منشورة"
   },
   "counts": {
-    "github": 851,
+    "github": 857,
     "drive": 111,
     "vercel": 1
   },
@@ -1628,6 +1628,12 @@
       ]
     },
     {
+      "path": "src/app/api/admin/entitlements/route.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "src/app/api/agent/queue/drain/route.ts",
       "surfaces": [
         "github"
@@ -2223,6 +2229,12 @@
     },
     {
       "path": "src/data/systemArchitecture.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/accountEntitlements.ts",
       "surfaces": [
         "github"
       ]
@@ -3128,7 +3140,31 @@
       ]
     },
     {
+      "path": "supabase/migrations/20261221000000_account_entitlements.sql",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/accountEntitlements.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/accountEntitlementsSql.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "tests/adaptiveRouter.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/adminEntitlementsRoute.test.ts",
       "surfaces": [
         "github"
       ]
