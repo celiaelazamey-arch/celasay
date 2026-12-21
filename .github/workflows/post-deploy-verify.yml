@@ -1,9 +1,14 @@
 name: Post-deploy verify (production)
 
-# التحقق الآلي بعد النشر — مستخرج من انضباط بوابات computer_use:
-# يدوي/تلقائي بعد كل دمج إلى main، قراءة فقط، بلا أسرار، مع تثبيت actions بـ SHA.
+# التحقق الآلي بعد النشر — مرحلة ما بعد deploy-production في المسار الواحد:
+# دمج main ← CI ناجح على نفس head_sha ← Deploy production ← هذا التحقق.
+# كان يعمل على push إلى main متوازيًا مع CI، وحين نُزع نشر Git التلقائي عن main (deploymentEnabled.main=false)
+# كان سيفحص SHA الإنتاج (~دقائق معدودة) قبل أن تبدأ عملية النشر أصلًا (~CI ثم بناء Vercel ≈ 10–12 دقيقة).
+# `name:` الذي نستمع إليه هو اسم ملف .github/workflows/deploy-production.yml السطر الأول (`Deploy production`).
 on:
-  push:
+  workflow_run:
+    workflows: ['Deploy production']
+    types: [completed]
     branches: [main]
   workflow_dispatch:
     inputs:
@@ -25,6 +30,8 @@ concurrency:
 jobs:
   verify:
     name: verify /api/health contract
+    # لا يعمل إلا بعد انتهاء Deploy production بنجاح على main (أو بطلب يدوي من المالك بـ workflow_dispatch).
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -37,7 +44,8 @@ jobs:
       # 15×20s≈5m تغطي الانتشار المرصود وتبقى داخل timeout-minutes: 10.
       - name: Wait for deploy propagation and verify health contract + commit SHA
         env:
-          EXPECTED_SHA: ${{ inputs.expected_sha || github.sha }}
+          # على workflow_run نتحقق من workflow_run.head_sha (الـSHA الذي نُشر واختُبر) لا github.sha.
+          EXPECTED_SHA: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || inputs.expected_sha || github.sha }}
         run: node tools/postDeployVerify.mjs --url 'https://celasay.vercel.app/api/health' --attempts 15 --delay-ms 20000 --expected-sha "$EXPECTED_SHA" --require-sha
 
       # المجلد المثبّت قدرةٌ لا مجرد إعداد: البناء الموجّه إلى مجلد آخر يعيد
@@ -49,7 +57,8 @@ jobs:
       # المطلوبة. سقوطها يعني «الإنتاج لا يخدم ما دُمج»، لا «الاختبارات فشلت».
       - name: Production PASS gate (live URL serves the merged commit)
         env:
-          EXPECTED_SHA: ${{ inputs.expected_sha || github.sha }}
+          # على workflow_run نتحقق من workflow_run.head_sha (الـSHA الذي نُشر واختُبر) لا github.sha.
+          EXPECTED_SHA: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || inputs.expected_sha || github.sha }}
         run: node tools/productionPass.mjs --url 'https://celasay.vercel.app' --sha "$EXPECTED_SHA" --write
 
       - name: Upload Production PASS evidence
