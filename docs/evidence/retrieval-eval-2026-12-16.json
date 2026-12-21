@@ -9,8 +9,8 @@
   },
   "corpus": {
     "source": "Git-tracked UTF-8 text files read from the local working tree",
-    "files": 804,
-    "sha256": "ecc0cdf48ca6b6443f97e3921849041559daf73277d5d48186b5de0d6260e4db",
+    "files": 795,
+    "sha256": "1c56c83e25d567d672141dabfa858dd38a477a500a24f97745c1d4bb0b2930f6",
     "ranker": "src/lib/repoRetrieval.ts::rankFiles",
     "scannedCharactersPerFile": 8000,
     "beyondPrefixSymbolLookup": "exact whole code identifiers from query/alias variants across the remaining file content",
@@ -350,7 +350,7 @@
       "query": "ما الفرق بين المطابقة النصية الدقيقة ومطابقة الجذور الجزئية في البحث؟",
       "expectedPath": "src/lib/cells/search.ts",
       "expectedScore": 2,
-      "expectedRank": 31,
+      "expectedRank": 30,
       "foundInTop12": false,
       "top12": [
         {
@@ -360,10 +360,6 @@
         {
           "path": "src/lib/localSmallGenerative.ts",
           "score": 3
-        },
-        {
-          "path": ".github/workflows/ci.yml",
-          "score": 2
         },
         {
           "path": "docs/AGENT-SYSTEM-REVIEW-2027.md",
@@ -399,6 +395,10 @@
         },
         {
           "path": "src/app/learn/neural-network/page.tsx",
+          "score": 2
+        },
+        {
+          "path": "src/app/learn/right-tool/page.tsx",
           "score": 2
         }
       ]
@@ -938,7 +938,7 @@
           "score": 0.5833
         },
         {
-          "path": ".github/workflows/deploy-production.yml",
+          "path": "AGENT_CONSTITUTION.md",
           "score": 0.5
         }
       ]
