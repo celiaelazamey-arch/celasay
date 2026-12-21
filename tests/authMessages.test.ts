@@ -176,6 +176,35 @@ describe('resolveVisibleError (dialog precedence, testable without a DOM)', () =
     const { resolveVisibleError } = await import('@/lib/authMessages');
     expect(resolveVisibleError({ ...base, unavailable: false })).toBeNull();
   });
+
+  it('renders a trusted hyphenated URL code with its own copy, not the generic fallback', async () => {
+    const { resolveVisibleError } = await import('@/lib/authMessages');
+    const closed = resolveVisibleError({ ...base, unavailable: false, externalError: 'signup-disabled' });
+    expect(closed).toContain('إنشاء الحسابات مغلق');
+    // The cause must read as a provider-side closed sign-up gate — not as a
+    // refused permission/sign-in, which would send the user to retry blindly.
+    expect(closed).not.toContain('رُفض الوصول');
+    expect(closed).not.toContain('تعذّر إتمام الدخول');
+    const enClosed = resolveVisibleError({
+      ...base,
+      unavailable: false,
+      externalError: 'signup-disabled',
+      lang: 'en',
+    });
+    expect(enClosed).toContain('Sign-ups are closed');
+    expect(enClosed).not.toContain('access was denied');
+    expect(enClosed).not.toContain('could not be completed');
+    const en = resolveVisibleError({
+      ...base,
+      unavailable: false,
+      externalError: 'not-configured',
+      lang: 'en',
+    });
+    expect(en).toContain('not configured');
+    expect(en).not.toContain('could not be completed');
+    // A raw provider code shape (snake_case, as Supabase emits it) classifies too.
+    expect(classifyAuthError('signup_disabled')).toBe('signup-disabled');
+  });
 });
 
 describe('shouldShowSignupTab', () => {

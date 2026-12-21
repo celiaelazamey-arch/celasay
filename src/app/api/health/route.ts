@@ -1,5 +1,5 @@
 import { allowanceReport } from '@/lib/agentAllowance';
-import { projectStatus, provisioningState } from '@/lib/tenantPolicy';
+import { projectStatus, provisioningEnabled, provisioningState } from '@/lib/tenantPolicy';
 import { probeWorkspaceRead } from '@/lib/postgrestProbe';
 import { createHash } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
@@ -144,7 +144,7 @@ export async function GET(req: NextRequest) {
         deep: true,
         tenant: {
           project: projectStatus(), workspaceRead, rollout: provisioningState(),
-          provisioning: provisioningState() === 'pilot', resources: await allowanceReport(),
+          provisioning: provisioningEnabled(), resources: await allowanceReport(),
         },
         latencyMs: Date.now() - started,
         checks: {

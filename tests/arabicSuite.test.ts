@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { stem, stems } from "@/lib/cells/stem";
 import { rank } from "@/lib/cells/search";
 import { detectIntent } from "@/lib/cells/intent";

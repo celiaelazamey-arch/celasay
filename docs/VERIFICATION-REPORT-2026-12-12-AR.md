@@ -253,6 +253,25 @@ $ node tools/precommit.mjs --check        → exit 1
 من الـhook). وعدّاد البوابات صار مشتقًا من طول `GATES` بدل `x/8` المثبَّت يدويًا — كان يطبع
 «[/8]» على تسع بوابات.
 
+**6.3-ب (تكرار مؤرَّخ — 2026-12-20، جلسة الموجة 1 لبوابة نطاق Drive):** الفئة نفسها عادت من
+بابٍ آخر. إضافة `src/lib/driveScopePolicy.ts` حرّكت في `docs/evidence/hikmah.json`
+`modules` من 205 إلى 206 و`reachable` من 197 إلى 198. الالتزام `a15dcab` مرّ ببوابات
+المُشغِّل التسع كلها ثم **فشل CI** في خطوة `Hikmah evidence and integration graph`
+(`npm run hikmah:audit -- --check`): لقطة hikmah كانت تُدقَّق في CI وفي `tools/gate.mjs`
+وحدهما — لا في `tools/precommit.mjs` حيث يقرأ الـhook و`[3/4]` من المُشغِّل. الفصل كان
+معلَنًا في موضع واحد فقط (`gate -- --fast` أربع خطوات)، فمرّ الانحراف محليًا.
+
+**الإصلاح (الدائم، لا ترقيع لجولة):** `docs/evidence/hikmah.json` صار **مولّدًا** في
+`GENERATORS` داخل `tools/precommit.mjs` (الأمر `python3 tools/hikmah/audit.py --write`،
+والـ`watch` هو الملف نفسه) — وهو المسار الذي يسري تلقائيًا على: الـhook المحلي،
+`[3/4]` في `npm run ship`، `npm run artefacts:check` في `gate`، وخطوة CI نفسها. أُضيف
+اختبار حارس في `tests/precommit.test.mjs` (**13** اختبارًا الآن، +1): يفشل إن غاب المولّد
+أو تغيّر أمره، ويؤكد أن CI ما زال يقرأ الملف بالأمر الصارم `--check` — الطرفان على مصدر
+واحد. بهذا لا يبقى لأي وحدة جديدة تحت `src/` أن تُسقط CI بعد شحن محلي أخضر، ولن تتكرر
+الفجوة في الموجات 2–4. الملاحظة الحدّية: لم تُضَف بوابة عاشرة إلى `GATES` في
+`tools/auto_ship.py` (يبقى «تسع بوابات» في الدستور صحيحًا حرفيًا)؛ الحماية جاءت من
+`precommit.mjs` الذي يسمّيه الدستور صراحةً بوابةً مستقلة قبله.
+
 ### 6.6 وبالبوابة الجديدة نفسها: `precommit --check` كان يقارن بـ`HEAD` لا بالمحتوى
 
 بعد ربط `[3/4]` في المُشغِّل، فشل التشغيل على هذه الشجرة **بلا سبب**: البوابة كانت تقرأ
@@ -344,7 +363,7 @@ $ gh api repos/…/branches/main/protection
 
 | المقياس | على هذا الالتزام | بعد الدمج في الشجرة الحيّة |
 |---|---:|---:|
-| تصريحات `it()/test()` (عدّاد readiness) | 1760 | **2187** (= **2173** قبل ميناء حماية إطار/مهلة جسم الطلب من PR #251 في جلسة 2026-12-20: +10 تصريحات — 8 في `tests/bodyGuard.test.ts` (7 حالات إطار/مهلة + حارس «لا قارئات جسم مباشرة في مسارات API») و2 في `tests/driveProjectRoute.test.ts` (قبول `sync` فوق 1MiB ورفض غيره فوقه)؛ وكان **2162** قبل دستور الوكيل +5 تصريحات في `tests/agentConstitution.test.ts` في جلسة 2026-12-19؛ وكان **2145** قبل فهرس Drive الدلالي +17 تصريحًا: 12 في `tests/driveIndex.test.ts` و5 في `tests/driveIndexRoute.test.ts` في جلسة 2026-12-19؛ وكان **2139** قبل حراس تصحيحات قياس 2026-12-07 +6 في `tests/liveDocNumbers.test.ts`؛ و**2131** قبل حارس جسم الطلب +8؛ مصدر العدد `readinessScore.mjs`) |
+| تصريحات `it()/test()` (عدّاد readiness) | 1760 | **2209** (= **2205** قبل تحديث OAuth callback origin المدموج من #265 على main في 2026-12-21: +4 تصريحات في `tests/authRedirectOrigin.test.ts`؛ وكان **2201** قبل فتح التجهيز للجميع وحالة `signup_disabled` في جلسة 2026-12-20: +4 تصريحات — 2 في `tests/tenantCore.test.ts` (فتح `CELASAY_PROVISIONING=open` لكل حساب موثّق مع بقاء الحظر عند عدم تطابق المشروع، وعدم تسليح حدود الوكيل مع `open`)، و1 في `tests/authRoutesCoverage.test.ts` (تحويل `error_code=signup_disabled` إلى `auth_error=signup-disabled`)، و1 في `tests/authMessages.test.ts` (عرض الرمز الموثوق ذي الشرطة كما هو لا `unknown`)؛ وكان **2189** قبل الموجة 1 لبوابة نطاق Drive fail-closed في جلسة 2026-12-20: +12 تصريحًا — 6 في `tests/driveScopePolicy.test.ts` (سياسة النطاق النقية وفشلها المغلق)، و3 في `tests/driveIndexRoute.test.ts` (رفض 409 `drive-metadata-scope-required` قبل أي نداء Drive + `requiresReconsent` في `GET`)، و3 في `tests/connectorsModal.test.tsx` (وسم إعادة الربط عند `requiresReconsent` + رسالة 409)؛ وكان **2183** قبل لقطة المهمة الاستشارية والتقييم الأوفلاين من PR #263 في جلسة 2026-12-20: +6 تصريحات — 5 في `tests/evals/taskDossierBenchmark.test.ts` (سيناريوهات الخُطّاف الثمانية وسلوك الحلقة المُقاس وحدود المسارات ورفض المضيفات والقواعد الغير مُقطَّعة) و1 في `tests/agentLoop.test.ts` (تجربة الظل opt-in بلا تسريب بيانات خام)؛ وكان **2173** قبل ميناء حماية إطار/مهلة جسم الطلب من PR #251 في جلسة 2026-12-20: +10 تصريحات — 8 في `tests/bodyGuard.test.ts` (7 حالات إطار/مهلة + حارس «لا قارئات جسم مباشرة في مسارات API») و2 في `tests/driveProjectRoute.test.ts` (قبول `sync` فوق 1MiB ورفض غيره فوقه)؛ وكان **2162** قبل دستور الوكيل +5 تصريحات في `tests/agentConstitution.test.ts` في جلسة 2026-12-19؛ وكان **2145** قبل فهرس Drive الدلالي +17 تصريحًا: 12 في `tests/driveIndex.test.ts` و5 في `tests/driveIndexRoute.test.ts` في جلسة 2026-12-19؛ وكان **2139** قبل حراس تصحيحات قياس 2026-12-07 +6 في `tests/liveDocNumbers.test.ts`؛ و**2131** قبل حارس جسم الطلب +8؛ مصدر العدد `readinessScore.mjs`) |
 | وحدات `tools/*.py` | 27 | **40** وحدة (= **38** سابقة + 1 أداة `planVerifierShadow.py` في جولة Hindsight + 1 أداة `externalSourceGuard.py` في جولة LangCore، كلتاهما 2026-12-14؛ و+1 محرك `elzero_journey_engine.py` فوق محركات الأجزاء الخمسة السابقة؛ مختبرات `elzero_journey_labs/` حزمة فرعية لا وحدات `tools/*.py` مفردة) |
 | مسارات API | 40 | **41** — أضاف #211 route MFA؛ **41 مسارًا** في الشجرة الحيّة |
 | سجل تنازلات الأسرار | 117 | **124 تنازلًا** · 124 مطابقة · «ledger is current» (123 قبل جلسة 2026-12-19، ثم +1 صف `tests/driveIndexRoute.test.ts` لقيمة stub توكن Google نفسها الموثقة أصلًا لـ`driveProjectRoute.test.ts` — سابقة §6.1) |
@@ -352,5 +371,5 @@ $ gh api repos/…/branches/main/protection
 
 الأرقام القديمة أعلاه تبقى كما كُتبت: سجل مؤرَّخ لا يُحرَّر. هذا الجدول
 وحده هو حديث الدمج، و`tests/test_verification_report_guard.py` يقرأ الأرقام
-المقيسة من الشجرة ويتحقق من ورودها هنا حرفيًا. عدّاد 2187 هو عدد التصريحات المعلنة،
+المقيسة من الشجرة ويتحقق من ورودها هنا حرفيًا. عدّاد 2209 (وكان 2205 قبل إضافة +4 تصريحات حارس OAuth callback origin من #265 على main في 2026-12-21، ثم 2201 قبل فتح التجهيز وحالة `signup_disabled` في جلسة 2026-12-20، و2189 قبل الموجة 1 في الجلسة نفسها) هو عدد التصريحات المعلنة،
 وليس ادعاءً بعدد منفَّذ أو نتيجة CI.

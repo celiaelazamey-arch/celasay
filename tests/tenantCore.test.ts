@@ -4,7 +4,7 @@ import { GET, POST } from '@/app/api/supabase/route';
 import { POST as agent } from '@/app/api/agent/route';
 import { DEFAULT_SUPABASE_PROJECT_REF, DEFAULT_SUPABASE_URL } from '@/lib/supabaseConfig';
 import { admitAgent, allowanceReport } from '@/lib/agentAllowance';
-import { canProvision, projectStatus } from '@/lib/tenantPolicy';
+import { blockProjectTraffic, canProvision, projectStatus, provisioningEnabled, provisioningState } from '@/lib/tenantPolicy';
 import { TEST_USER, TEST_ACCESS_TOKEN } from './helpers/authStub';
 
 const redis = vi.hoisted(() => ({ exec: vi.fn(), createScript: () => ({ exec: redis.exec }), mget: vi.fn() }));
@@ -52,6 +52,31 @@ describe('tenant rollout', () => {
     expect(canProvision(TEST_USER.id)).toBe(true);
     vi.stubEnv('CELASAY_PROVISIONING', 'false');
     expect(canProvision(TEST_USER.id)).toBe(false);
+  });
+  it('opens provisioning to every verified account only while pinned to the approved project', async () => {
+    prepare();
+    vi.stubEnv('CELASAY_PROVISIONING', 'open');
+    vi.stubEnv('CELASAY_PROVISIONING_USER_IDS', '');
+    const stranger = crypto.randomUUID();
+    expect(provisioningState()).toBe('open');
+    expect(canProvision(stranger)).toBe(true);
+    expect(canProvision('')).toBe(false);
+    expect(provisioningEnabled()).toBe(true);
+    // A mismatched or unpinned project still blocks traffic and grants nobody.
+    vi.stubEnv('SUPABASE_URL', DEFAULT_SUPABASE_URL + '.invalid');
+    expect(provisioningState()).toBe('blocked');
+    expect(canProvision(stranger)).toBe(false);
+    expect(provisioningEnabled()).toBe(false);
+    expect(blockProjectTraffic()).toBe(true);
+  });
+  it('does not arm agent cost limits when the rollout is open and no caps are set', async () => {
+    prepare();
+    vi.stubEnv('CELASAY_PROVISIONING', 'open');
+    expect(await admitAgent(crypto.randomUUID(), 'direct')).toBeNull();
+    expect(await allowanceReport()).toMatchObject({ enabled: false });
+    // The pilot value `true` still counts as limits-on and fails closed without caps.
+    vi.stubEnv('CELASAY_PROVISIONING', 'true');
+    expect((await admitAgent(crypto.randomUUID(), 'direct'))?.status).toBe(503);
   });
   it('keeps normal reads available but denies direct provisioning outside the pilot', async () => {
     prepare();
