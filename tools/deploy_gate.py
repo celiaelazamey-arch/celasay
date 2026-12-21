@@ -183,7 +183,8 @@ def http_req(
 
 
 def evaluate_vercel_config(cfg: Any) -> list[str]:
-    """يتحقق من ثوابت vercel.json لمنع عودة معاينات الفروع أو انحراف البناء."""
+    """يتحقق من ثوابت vercel.json: main=false صراحةً (الافتراضي عند Vercel true للفروع غير المذكورة)
+    ليبقى النشر الإنتاجي من مسار CI وحده، مع منع معاينات الفروع وحروف البدل الكاسحة."""
     if not isinstance(cfg, dict):
         return ["vercel-json-not-an-object"]
     errors: list[str] = []
@@ -202,8 +203,8 @@ def evaluate_vercel_config(cfg: Any) -> list[str]:
     if not isinstance(dep_map, dict):
         errors.append("deploymentEnabled-missing")
         return errors
-    if dep_map.get("main") is not True:
-        errors.append(f"deploymentEnabled-main-not-true:{dep_map.get('main')}")
+    if dep_map.get("main") is not False:
+        errors.append(f"deploymentEnabled-main-not-false:{dep_map.get('main')}")
     for bad_key in FORBIDDEN_CATCHALL_KEYS:
         if bad_key in dep_map:
             errors.append(f"deploymentEnabled-forbidden-catchall:{bad_key}")
