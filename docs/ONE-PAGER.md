@@ -24,10 +24,10 @@
 
 | الإشارة | القيمة | الأمر / الدليل |
 |---|---|---|
-| اختبارات ناجحة | **2913 / 2913** في 204 ملفات (+48 `node:test`: 47 نجاح · 1 تخطٍّ؛ +541 `unittest`: 540 نجاح · 1 تخطٍّ) | آخر قياس: 2026-12-19 · النوع: **مُنفَّذ محليًا** على Node 24.24.0 · المصدر: `npm test` (Vitest) · `node tools/nodeTestSuite.mjs` · `python3 -m unittest discover -s tests -p 'test_*.py'` · لا يثبت هذا CI أو إنتاجًا |
-| ترحيلات Postgres في الشجرة ومختبرة على PGlite | **20** — تختبر PGlite سلسلة الترحيلات محليًا؛ غياب pgvector يحجب الكائنات المشروطة به. اللقطة التاريخية تخص مشروعًا مختلفًا عن مصادقة الإنتاج، وترحيلات مساحة العمل الشخصية وصلاحيات semantic_probe_daily وفهرس Drive الدلالي محلية فقط؛ لا يثبت وجودها نشرها أو صلاحيات الإنتاج | `tests/purgePreviewSql.test.ts` · `tools/evidence/real-verification-2026-12-06.json` |
+| اختبارات ناجحة | **3066 / 3066** في 213 ملفًا (+49 `node:test` في 6 ملفات: 48 نجاح · 1 تخطٍّ؛ +542 `unittest`: 541 نجاح · 1 تخطٍّ) | آخر قياس: 2026-12-21 · النوع: **مُنفَّذ محليًا** على Node 24.24.0 · المصدر: `npm test` (Vitest) · `node tools/nodeTestSuite.mjs` · `python3 -m unittest discover -s tests -p 'test_*.py'` · لا يثبت هذا CI أو إنتاجًا |
+| ترحيلات Postgres في الشجرة ومختبرة على PGlite | **21** — تختبر PGlite سلسلة الترحيلات محليًا؛ غياب pgvector يحجب الكائنات المشروطة به. اللقطة التاريخية تخص مشروعًا مختلفًا عن مصادقة الإنتاج، وترحيلات مساحة العمل الشخصية وصلاحيات semantic_probe_daily وفهرس Drive الدلالي واستحقاقات الحسابات (`account_entitlements`) محلية فقط؛ لا يثبت وجودها نشرها أو صلاحيات الإنتاج | `tests/purgePreviewSql.test.ts` · `tests/accountEntitlementsSql.test.ts` · `tools/evidence/real-verification-2026-12-06.json` |
 | إعادة محاولة عبر الـ route الحقيقي بلا كتابة مكررة | مثبَتة (النقل محاكى) | `tests/claimRetryThroughRoute.test.ts` |
-| مسارات API محمية بالمصادقة | **34 / 34** (+7 مسارات مصادقة مستثناة صراحةً) | `tools/readinessScore.mjs` |
+| مسارات API محمية بالمصادقة | **35 / 35** (+7 مسارات مصادقة مستثناة صراحةً) | `tools/readinessScore.mjs` |
 | أسطح حالة الموصّلات الحية | **6**: العقد الموحّد لـGitHub/Drive/Notion/Linear/Dropbox + حالة Google Workspace ونطاقاته | `src/app/api/connectors/*/status/route.ts` · `src/app/api/connectors/google-workspace/route.ts` |
 | بوابات CI | **7 / 7** على Node 24 و26 + CodeQL + e2e | `.github/workflows/ci.yml` |
 | ثغرات الاعتماديات (high/critical) | **0** | `npm audit --audit-level=high` |

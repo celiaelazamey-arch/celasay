@@ -9,8 +9,8 @@
   },
   "corpus": {
     "source": "Git-tracked UTF-8 text files read from the local working tree",
-    "files": 795,
-    "sha256": "b020b58249c548028c5866406ffb8a0bc35f89bb6dbd87416f664e3256ffed5e",
+    "files": 801,
+    "sha256": "4c542d7cd3288fdc075a8683ff41829cb017fe8e7761b185e5ff00eb7d9fb9a4",
     "ranker": "src/lib/repoRetrieval.ts::rankFiles",
     "scannedCharactersPerFile": 8000,
     "beyondPrefixSymbolLookup": "exact whole code identifiers from query/alias variants across the remaining file content",
@@ -490,6 +490,10 @@
           "score": 3
         },
         {
+          "path": "tests/adminEntitlementsRoute.test.ts",
+          "score": 3
+        },
+        {
           "path": "tests/authRoutesCoverage.test.ts",
           "score": 3
         },
@@ -515,10 +519,6 @@
         },
         {
           "path": "supabase/migrations/20261203145012_harden_rls_and_owner_token.sql",
-          "score": 2.2222
-        },
-        {
-          "path": "supabase/migrations/20261205000000_message_ordering.sql",
           "score": 2.2222
         }
       ]
@@ -1510,6 +1510,10 @@
           "score": 7
         },
         {
+          "path": "src/app/api/admin/entitlements/route.ts",
+          "score": 6
+        },
+        {
           "path": "src/app/api/agent/queue/drain/route.ts",
           "score": 6
         },
@@ -1535,10 +1539,6 @@
         },
         {
           "path": "src/app/api/connectors/dropbox/disconnect/route.ts",
-          "score": 6
-        },
-        {
-          "path": "src/app/api/connectors/dropbox/status/route.ts",
           "score": 6
         }
       ]
