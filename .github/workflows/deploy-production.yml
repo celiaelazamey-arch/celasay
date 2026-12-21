@@ -22,6 +22,11 @@ name: Deploy production
 #        - `workflow_run.head_repository.full_name == github.repository` (لا fork)
 #        - `DEPLOY_HEAD_SHA` (من `workflow_run.head_sha`، لا `github.sha` الذي هو رأس الفرع الافتراضي لحظة التشغيل)
 #          هو 40-hex ويساوي `workflow_run.head_sha` تمامًا.
+#        - وأن `DEPLOY_HEAD_SHA` يساوي رأس فرع `main` الحالي على origin (`git ls-remote … refs/heads/main`):
+#          إن تقدّم `main` لالتزام أحدث بعد نجاح CI (أو أُعيد تشغيل CI قديم بنجاح متأخر) فالتخطّي مقصود وغير فاشل:
+#          تبقى `allowed=false` وتخرج الخطوة `exit 0` بعد كتابة السبب في `$GITHUB_STEP_SUMMARY` و`reason=superseded-head-sha`
+#          فلا يُرسل نشر قديم فوق رأس أحدث، ويتعرّف سير ما بعد النشر على خطوة النشر المتخطّاة فلا يرفع إنذاراً كاذباً.
+#          أما تعذّر قراءة رأس `main` الحالي من origin فيفشل fail-closed بـ `exit 1` عبر `refuse`.
 #      ثم يعمل `actions/checkout` على `ref: ${{ steps.source.outputs.sha }}` ويتحقق فحص `git rev-parse HEAD`
 #      من تطابقه مع هذا الـSHA، ويمرّر النشر والتحقق `--sha` و`--expected-sha` نفس القيمة.
 #   3) المنصّة: وظيفة `deploy` مربوطة بـ`environment: Production` (سياسة الفروع فيها `main` تقاس على
@@ -37,6 +42,9 @@ on:
 permissions:
   contents: read
 
+# تسلسل تشغيلات النشر: لا إلغاء لنشر جارٍ (`cancel-in-progress: false`).
+# ملاحظة: التسلسل وحده لا يمنع تشغيلًا متأخرًا لـhead_sha قديم من العمل بعد تشغيل أحدث إن وُضع في الطابور بعده؛
+# لذلك بوابة `source` أدناه تشترط أيضًا أن يساوي `head_sha` رأس `main` الحالي على origin وإلا تتخطّاه.
 concurrency:
   group: deploy-production
   cancel-in-progress: false
@@ -61,6 +69,7 @@ jobs:
           CI_HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
           CI_HEAD_REPO: ${{ github.event.workflow_run.head_repository.full_name }}
           EXPECTED_REPO: ${{ github.repository }}
+          MAIN_BRANCH_URL: ${{ github.server_url }}/${{ github.repository }}.git
         run: |
           # الافتراضي رفض مغلق: `allowed=false` تُكتب أولًا، ولا تصبح `true` إلا في نهاية المسار المكتمل.
           # عند أي إخفاق نخرج برمز غير صفري (`exit 1`) مع سبب صريح في السجل وفي `$GITHUB_STEP_SUMMARY`
@@ -105,6 +114,29 @@ jobs:
           fi
           if ! printf '%s' "${CI_HEAD_SHA:-}" | grep -Eq '^[0-9a-f]{40}$' || [ "$DEPLOY_HEAD_SHA" != "$CI_HEAD_SHA" ]; then
             refuse "head_sha المراد نشره (${DEPLOY_HEAD_SHA:-<empty>}) لا يساوي head_sha الذي اجتاز CI (${CI_HEAD_SHA:-<empty>})"
+          fi
+
+          # حارس أحدثية الهدف مقابل رأس main الحالي على origin (يمنع انتهاء SHA أقدم بعد الأحدث):
+          # لو تقدّم main أثناء/بعد CI أو أُعيد تشغيل CI قديم لنفس head_sha بعد دمج أحدث، نتخطّى هذا التشغيل
+          # (`exit 0` مع بقاء `allowed=false`) ونكتب السبب في $GITHUB_STEP_SUMMARY بدل نشر الـSHA القديم.
+          if ! main_tip_line="$(git ls-remote "$MAIN_BRANCH_URL" refs/heads/main 2>/dev/null)"; then
+            refuse "تعذّر قراءة رأس فرع main الحالي من origin (git ls-remote فشل) — لا نشر دون التحقق من رأس main الحالي"
+          fi
+          main_tip="$(printf '%s\n' "$main_tip_line" | awk 'NR==1 {print $1}')"
+          if ! printf '%s' "$main_tip" | grep -Eq '^[0-9a-f]{40}$'; then
+            refuse "رأس main المقروء من origin غير صالح (main_tip=${main_tip:-<empty>}) — رفض fail-closed"
+          fi
+          if [ "$DEPLOY_HEAD_SHA" != "$main_tip" ]; then
+            echo "reason=superseded-head-sha" >> "$GITHUB_OUTPUT"
+            {
+              echo "### تخطّي النشر الإنتاجي (skip) — الالتزام لم يعد رأس \`main\` الحالي"
+              echo ""
+              echo "الـ\`head_sha\` الذي اجتاز \`CI\` هو \`${DEPLOY_HEAD_SHA}\`، بينما رأس فرع \`main\` الحالي على origin هو \`${main_tip}\`."
+              echo ""
+              echo "سبب التخطي: الـ\`head_sha\` أقدم من رأس \`main\` الحالي (superseded head_sha). لم يُرسل أي طلب نشر ولم يُستبدل الإنتاج به، والتشغيل ينتهي بنجاح لأن هذا تخطٍ مقصود لا خطأ."
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "::notice::production deploy skipped (superseded head_sha): CI head_sha=${DEPLOY_HEAD_SHA} != current origin/main tip ${main_tip} — no deployment requested"
+            exit 0
           fi
 
           echo "sha=${DEPLOY_HEAD_SHA}" >> "$GITHUB_OUTPUT"
@@ -219,7 +251,7 @@ jobs:
         if: steps.source.outputs.allowed == 'true' && steps.halt.outputs.halted != 'true'
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-          # معرّف الفريق الحقيقي المقيس من Vercel (2026-12-07): القيم لا تبدأ بـ `team_` تُرسل كـslug.
+          # معرّف الفريق الحقيقي المقيس من Vercel (2026-12-07): القيم غير المطابقة لنمط المعرّف المباشر تُرسل كـslug.
           VERCEL_TEAM_ID: team_ubevSn7SuqnPhhBKARvtDqtQ
           VERCEL_PROJECT_ID: prj_UDgGto9dV7Fmfv3qNt3V0sbTCwVR
           VERCEL_DEPLOY_HOOK_URL: ${{ secrets.VERCEL_DEPLOY_HOOK_URL }}
@@ -261,10 +293,15 @@ jobs:
           REASON_OUT: ${{ steps.deploy.outputs.reason }}
           HALTED_OUT: ${{ steps.halt.outputs.halted }}
           ALLOWED_OUT: ${{ steps.source.outputs.allowed }}
+          SOURCE_REASON: ${{ steps.source.outputs.reason }}
           TARGET_SHA: ${{ steps.source.outputs.sha }}
         run: |
           if [ "$ALLOWED_OUT" != "true" ]; then
-            echo "production deploy refused: CI did not succeed on main for this head_sha or source is not main — no deployment was requested"
+            if [ "${SOURCE_REASON:-}" = "superseded-head-sha" ]; then
+              echo "production deploy skipped: head_sha superseded by newer main tip — no deployment was requested (reason=superseded-head-sha)"
+            else
+              echo "production deploy refused: CI did not succeed on main for this head_sha or source is not main — no deployment was requested"
+            fi
             exit 0
           fi
           if [ "$HALTED_OUT" = "true" ]; then

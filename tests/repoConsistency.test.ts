@@ -974,4 +974,35 @@ describe('PR1 Cond 4 guards — single CI-gated main deploy path cannot silently
     expect(results[1].some((e) => e.startsWith('deploymentEnabled-main-not-false'))).toBe(true);
     expect(results[2].some((e) => e.startsWith('deploymentEnabled-main-not-false'))).toBe(true);
   });
+
+  it('deploy serializes via concurrency (no cancel-in-progress) and skips superseded head_sha compared to live origin/main', () => {
+    const src = read('.github/workflows/deploy-production.yml');
+    expect(src).toContain('concurrency:\n  group: deploy-production\n  cancel-in-progress: false');
+    const srcStep = src.split('id: source\n')[1].split('- uses: actions/checkout')[0];
+    expect(srcStep).toContain('git ls-remote "$MAIN_BRANCH_URL" refs/heads/main');
+    expect(srcStep).toContain('reason=superseded-head-sha');
+    expect(srcStep).toContain('$GITHUB_STEP_SUMMARY');
+    expect(srcStep).toContain('if [ "$DEPLOY_HEAD_SHA" != "$main_tip" ]; then');
+    // خطوات النشر الفعلية ما زالت تُحجب ما لم تكتب source قيمة allowed=true في نهاية مسار متكامل.
+    expect(srcStep.lastIndexOf('allowed=true')).toBeGreaterThan(srcStep.indexOf('reason=superseded-head-sha'));
+  });
+
+  it('post-deploy verify skips SHA check only on confirmed skipped DP deploy and is not followed by a 4th workflow_run link (Sentinel uses cron only)', () => {
+    const post = read('.github/workflows/post-deploy-verify.yml');
+    expect(post).toContain('id: dpdeployed');
+    expect(post).toContain('actions: read');
+    expect(post).toContain("if: steps.dpdeployed.outputs.ran != 'false'");
+    expect(post).not.toMatch(/^\s+push:/m);
+    // لا مستمع workflow_run لـPDV ولا workflow_run في Sentinel (Sentinel schedule/workflow_dispatch فقط).
+    for (const file of readdirSync('.github/workflows').filter((f) => f.endsWith('.yml'))) {
+      const body = read(`.github/workflows/${file}`);
+      if (body.includes('workflow_run:')) {
+        expect(body, `${file} must not listen to Post-deploy verify`).not.toContain("workflows: ['Post-deploy verify");
+        expect(body, `${file} must not listen to Post-deploy verify`).not.toContain("Post-deploy verify (production)',\n");
+      }
+    }
+    const sentinel = read('.github/workflows/sentinel.yml');
+    expect(sentinel).not.toContain('workflow_run:');
+    expect(sentinel).toContain('cron:');
+  });
 });
