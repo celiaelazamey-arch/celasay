@@ -198,9 +198,9 @@ jobs:
           GEMINI_API_KEY: ''
 
   e2e:
-    # E2E هو الأثقل (بناء + Chromium): PRs + main فقط.
+    # E2E هو الأثقل (بناء + Chromium): PRs + main، أو dispatch يدوي للتحقق من SHA محدد.
     # دفع عادي لفرع جانبي يكتفي بـ lint/typecheck/test/build في وظيفة verify.
-    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:

@@ -6,10 +6,10 @@
     "repo": "celiaelazamey-arch/celasay",
     "productionUrl": "https://celasay.pro",
     "healthPath": "/api/health",
-    "repoFiles": 851,
-    "driveFiles": 111,
+    "repoFiles": 852,
+    "driveFiles": 112,
     "drivePresent": 79,
-    "drivePending": 32,
+    "drivePending": 33,
     "driveManifestAt": "2026-12-12"
   },
   "rule": {
@@ -18,8 +18,8 @@
     "vercelScope": "إحالة README.md إلى / فقط؛ ليست جرد نشر أو مسارات منشورة"
   },
   "counts": {
-    "github": 851,
-    "drive": 111,
+    "github": 852,
+    "drive": 112,
     "vercel": 1
   },
   "entries": [
@@ -1126,6 +1126,16 @@
       "driveState": "pending"
     },
     {
+      "path": "docs/TESTING.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "109 · TESTING.md",
+      "driveFolder": "celasay",
+      "driveState": "pending"
+    },
+    {
       "path": "docs/TLS-PQ-PROBE-AR.md",
       "surfaces": [
         "github",
@@ -1161,7 +1171,7 @@
         "github",
         "drive"
       ],
-      "driveName": "109 · VERIFICATION-REPORT-2026-12-12-AR.md",
+      "driveName": "110 · VERIFICATION-REPORT-2026-12-12-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -1171,7 +1181,7 @@
         "github",
         "drive"
       ],
-      "driveName": "110 · VERIFICATION-REPORT-2026-12-12-B-AR.md",
+      "driveName": "111 · VERIFICATION-REPORT-2026-12-12-B-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -1181,7 +1191,7 @@
         "github",
         "drive"
       ],
-      "driveName": "111 · VERIFICATION-REPORT-2026-12-17-AR.md",
+      "driveName": "112 · VERIFICATION-REPORT-2026-12-17-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },

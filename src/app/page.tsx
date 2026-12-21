@@ -1470,9 +1470,14 @@ function AccountWorkspace({ status, applyAuthUser }: {
           )}
           {workspaceOpen && (
             <div className="lg:hidden shrink-0 h-11 px-3 border-b border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#101217] flex items-center justify-between gap-2">
-              <div className="inline-flex rounded-xl bg-zinc-100 dark:bg-zinc-800/90 p-0.5 text-xs w-full">
+              <div
+                role="group"
+                aria-label={lang === 'ar' ? 'التبديل بين المحادثة ومساحة العمل' : 'Switch between chat and workspace'}
+                className="inline-flex rounded-xl bg-zinc-100 dark:bg-zinc-800/90 p-0.5 text-xs w-full"
+              >
                 <button
                   type="button"
+                  aria-pressed={mobileView === 'chat'}
                   onClick={() => setMobileView('chat')}
                   className={`flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg font-semibold transition ${mobileView === 'chat' ? 'bg-white dark:bg-zinc-950 text-brand-red-600 dark:text-brand-red-400 shadow-sm' : 'text-zinc-500'}`}
                 >
@@ -1481,6 +1486,7 @@ function AccountWorkspace({ status, applyAuthUser }: {
                 </button>
                 <button
                   type="button"
+                  aria-pressed={mobileView === 'studio'}
                   onClick={() => setMobileView('studio')}
                   className={`flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg font-semibold transition ${mobileView === 'studio' ? 'bg-white dark:bg-zinc-950 text-brand-red-600 dark:text-brand-red-400 shadow-sm' : 'text-zinc-500'}`}
                 >

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import {
@@ -113,6 +113,53 @@ export default function Sidebar({
     [searchQuery, sessions]
   );
   const activeSession = sessions.find((session) => session.id === activeSessionId) ?? sessions[0];
+  const mobileNavRef = useRef<HTMLElement>(null);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const closeMobileRef = useRef(onCloseMobile);
+
+  useEffect(() => {
+    closeMobileRef.current = onCloseMobile;
+  }, [onCloseMobile]);
+
+  useEffect(() => {
+    if (!mobileOpen) return;
+
+    const previouslyFocused = document.activeElement instanceof HTMLElement
+      ? document.activeElement
+      : null;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    closeButtonRef.current?.focus();
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        closeMobileRef.current?.();
+        return;
+      }
+      if (event.key !== 'Tab') return;
+      const focusable = mobileNavRef.current?.querySelectorAll<HTMLElement>(
+        'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+      );
+      if (!focusable?.length) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+      document.body.style.overflow = previousOverflow;
+      if (previouslyFocused?.isConnected) previouslyFocused.focus();
+    };
+  }, [mobileOpen]);
 
   const closeMobile = () => onCloseMobile?.();
   const selectChat = () => {
@@ -132,7 +179,10 @@ export default function Sidebar({
       )}
 
       <aside
+        ref={mobileNavRef}
         data-testid="sidebar"
+        role={mobileOpen ? 'dialog' : undefined}
+        aria-modal={mobileOpen || undefined}
         aria-label={lang === 'ar' ? 'التنقل الرئيسي' : 'Main navigation'}
         className={`fixed inset-y-0 start-0 z-50 flex w-[18.5rem] shrink-0 select-none flex-col border-e text-zinc-900 transition-transform duration-200 dark:text-zinc-100 lg:static lg:z-auto lg:translate-x-0 lg:transition-[width] rtl:lg:translate-x-0 ${
           mobileOpen ? 'translate-x-0 rtl:translate-x-0' : '-translate-x-full rtl:translate-x-full'
@@ -172,12 +222,15 @@ export default function Sidebar({
             </Link>
           )}
           <button
+            ref={closeButtonRef}
             type="button"
             onClick={() => {
               if (typeof window !== 'undefined' && window.innerWidth < 1024) closeMobile();
               else onToggleCollapse();
             }}
-            aria-label={lang === 'ar' ? 'طي الشريط الجانبي' : 'Toggle sidebar'}
+            aria-label={mobileOpen
+              ? lang === 'ar' ? 'إغلاق القائمة' : 'Close navigation'
+              : lang === 'ar' ? 'طي الشريط الجانبي' : 'Toggle sidebar'}
             className="grid h-8 w-8 shrink-0 place-items-center rounded-md text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-950 dark:text-brand-silver-500 dark:hover:bg-white/[.06] dark:hover:text-white"
           >
             <span className="hidden lg:inline-flex">

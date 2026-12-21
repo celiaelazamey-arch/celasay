@@ -106,6 +106,7 @@ describe('arenaData · UI_STRINGS (bilingual interface copy)', () => {
     expect(ar.starterChips.length).toBe(4);
     for (const chip of [...ar.starterChips, ...en.starterChips]) {
       expect(chip.label.trim().length).toBeGreaterThan(0);
+      expect(chip.description.trim().length).toBeGreaterThan(0);
       expect(chip.prompt.trim().length).toBeGreaterThan(0);
     }
   });

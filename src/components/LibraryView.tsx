@@ -24,37 +24,6 @@ interface LibraryViewProps {
 
 type LibraryFilter = 'all' | 'code' | 'web' | 'doc' | 'slides' | 'data';
 
-const STATIC_FALLBACK_FILES: WorkspaceFile[] = [
-  {
-    path: 'src/app/page.tsx',
-    content: '// Celasay Main Application Surface\nexport default function App() {\n  return <Workspace />;\n}',
-    originalContent: '',
-    language: 'typescript',
-    updatedAt: '2026-12-10T12:00:00.000Z',
-  },
-  {
-    path: 'docs/STATE-DOSSIER-AR.md',
-    content: '# ملف الحالة المعمارية - سيلساي\nتوثيق شامل لكافة المسارات المعتمدة والبوابات الأربع...',
-    originalContent: '',
-    language: 'markdown',
-    updatedAt: '2026-12-10T10:00:00.000Z',
-  },
-  {
-    path: 'evals/agentTasks.json',
-    content: '{\n  "version": 1,\n  "purpose": "offline-agent-evaluation",\n  "tasks": []\n}',
-    originalContent: '',
-    language: 'json',
-    updatedAt: '2026-12-09T18:00:00.000Z',
-  },
-  {
-    path: 'public/presentation-deck.html',
-    content: '<!DOCTYPE html>\n<html dir="rtl">\n<head><title>عرض Celasay التقديمي</title></head>\n<body><h1>تفوق Celasay 2027</h1></body>\n</html>',
-    originalContent: '',
-    language: 'html',
-    updatedAt: '2026-12-07T00:00:00.000Z',
-  },
-];
-
 export default function LibraryView({
   lang,
   files,
@@ -65,10 +34,10 @@ export default function LibraryView({
   const [searchQuery, setSearchQuery] = useState('');
   const [copiedPath, setCopiedPath] = useState<string | null>(null);
 
-  const defaultFiles = files.length > 0 ? files : STATIC_FALLBACK_FILES;
+  const currentFiles = files;
 
   const filteredFiles = useMemo(() => {
-    return defaultFiles.filter((f) => {
+    return currentFiles.filter((f) => {
       const q = searchQuery.toLowerCase().trim();
       const matchesQuery = !q || f.path.toLowerCase().includes(q) || f.content.toLowerCase().includes(q);
 
@@ -88,34 +57,19 @@ export default function LibraryView({
 
       return matchesQuery && matchesFilter;
     });
-  }, [defaultFiles, filter, searchQuery]);
+  }, [currentFiles, filter, searchQuery]);
 
-  // Chronological grouping
-  const buckets = useMemo(() => {
-    const today: WorkspaceFile[] = [];
-    const thisWeek: WorkspaceFile[] = [];
-    const earlier: WorkspaceFile[] = [];
-
-    // Reference anchor for pure deterministic rendering
-    const referenceTimestamp = 1796911200000; // 2026-12-10
-    const oneDay = 86400000;
-    const oneWeek = oneDay * 7;
-
-    for (const f of filteredFiles) {
-      const ts = new Date(f.updatedAt).getTime();
-      const diff = Math.max(0, referenceTimestamp - ts);
-      if (diff <= oneDay) today.push(f);
-      else if (diff <= oneWeek) thisWeek.push(f);
-      else earlier.push(f);
-    }
-
-    return { today, thisWeek, earlier };
-  }, [filteredFiles]);
+  const orderedFiles = useMemo(
+    () => filteredFiles.toSorted((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt)),
+    [filteredFiles]
+  );
 
   const handleCopy = (path: string, content: string) => {
-    navigator.clipboard?.writeText(content);
-    setCopiedPath(path);
-    setTimeout(() => setCopiedPath(null), 2000);
+    if (!navigator.clipboard?.writeText) return;
+    void navigator.clipboard.writeText(content).then(() => {
+      setCopiedPath(path);
+      window.setTimeout(() => setCopiedPath(null), 2000);
+    }).catch(() => setCopiedPath(null));
   };
 
   const BackArrow = lang === 'ar' ? ArrowRight : ArrowLeft;
@@ -136,7 +90,7 @@ export default function LibraryView({
       dir={lang === 'ar' ? 'rtl' : 'ltr'}
     >
       {/* Top Header */}
-      <header className="sticky top-0 z-20 flex items-center justify-between px-6 py-4 border-b border-[#1E232F] bg-[#0B0D11]/90 backdrop-blur-md">
+      <header className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-3 border-b border-[#1E232F] bg-[#0B0D11]/95 px-4 py-3 backdrop-blur-md sm:px-6 sm:py-4">
         <div className="flex items-center gap-3">
           <button
             type="button"
@@ -152,14 +106,11 @@ export default function LibraryView({
               <h1 className="text-lg font-bold tracking-tight">
                 {lang === 'ar' ? 'مكتبة الملفات والمخرجات (Library)' : 'Workspace Library'}
               </h1>
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                Manus-Grade Archive
-              </span>
             </div>
             <p className="text-xs text-zinc-400 mt-0.5">
               {lang === 'ar'
-                ? 'استعراض زمني شامل لجميع الملفات والأكواد والمواقع والمستندات الناتجة عن الوكيل'
-                : 'Browse, preview and export all artifacts produced by your agent across sessions'}
+                ? 'ملفات مساحة العمل الحالية — ابحث، انسخ المحتوى، أو افتح الملف في الاستوديو.'
+                : 'Files in the current workspace. Search, copy content, or open a file in the studio.'}
             </p>
           </div>
         </div>
@@ -170,10 +121,10 @@ export default function LibraryView({
       </header>
 
       {/* Main Container */}
-      <main className="flex-1 max-w-7xl w-full mx-auto p-6 md:p-8 space-y-6">
+      <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col space-y-6 p-4 sm:p-6 md:p-8">
         {/* Filters & Search */}
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4">
-          <div className="flex flex-wrap items-center gap-1.5 p-1 rounded-xl bg-[#12151C] border border-[#1E232F]">
+          <div role="group" aria-label={lang === 'ar' ? 'تصفية الملفات حسب النوع' : 'Filter files by type'} className="flex flex-wrap items-center gap-1.5 rounded-xl border border-[#1E232F] bg-[#12151C] p-1">
             {[
               { id: 'all', labelAr: 'الكل', labelEn: 'All' },
               { id: 'code', labelAr: 'أكواد برمجية', labelEn: 'Code' },
@@ -186,7 +137,8 @@ export default function LibraryView({
                 key={f.id}
                 type="button"
                 onClick={() => setFilter(f.id as LibraryFilter)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-medium transition ${
+                aria-pressed={filter === f.id}
+                className={`min-h-9 px-3 py-1.5 rounded-lg text-xs font-medium transition ${
                   filter === f.id
                     ? 'bg-emerald-600 text-white shadow-sm font-semibold'
                     : 'text-zinc-400 hover:text-zinc-200'
@@ -197,40 +149,55 @@ export default function LibraryView({
             ))}
           </div>
 
-          <div className="relative min-w-[240px]">
+          <label className="relative min-w-0 flex-1 sm:min-w-[240px] sm:flex-initial">
+            <span className="sr-only">{lang === 'ar' ? 'بحث في ملفات مساحة العمل' : 'Search workspace files'}</span>
             <Search className="w-4 h-4 absolute start-3 top-1/2 -translate-y-1/2 text-zinc-500 pointer-events-none" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder={lang === 'ar' ? 'بحث في ملفات المكتبة...' : 'Search files & artifacts...'}
+              aria-label={lang === 'ar' ? 'بحث في ملفات مساحة العمل' : 'Search workspace files'}
               className="w-full ps-9 pe-4 py-2 rounded-xl bg-[#12151C] border border-[#1E232F] text-xs text-zinc-100 placeholder-zinc-500 outline-none focus:border-emerald-500/50 transition"
             />
-          </div>
+          </label>
         </div>
 
-        {/* Chronological Sections */}
-        {['today', 'thisWeek', 'earlier'].map((bucketKey) => {
-          const fileList = buckets[bucketKey as keyof typeof buckets];
-          if (fileList.length === 0) return null;
+        {filteredFiles.length === 0 && (
+          <section role="status" className="rounded-2xl border border-dashed border-zinc-700 px-5 py-12 text-center">
+            <FolderOpen className="mx-auto h-8 w-8 text-zinc-500" aria-hidden="true" />
+            <h2 className="mt-3 text-sm font-semibold text-zinc-200">
+              {files.length === 0
+                ? lang === 'ar' ? 'مكتبتك فارغة حاليًا' : 'Your library is empty'
+                : lang === 'ar' ? 'لا توجد ملفات تطابق البحث' : 'No files match your search'}
+            </h2>
+            <p className="mx-auto mt-1 max-w-md text-xs leading-5 text-zinc-500">
+              {files.length === 0
+                ? lang === 'ar' ? 'ستظهر هنا ملفات مساحة العمل الحالية عند إنشائها. لا نعرض ملفات تجريبية.' : 'Files will appear here when they are created in the current workspace. No sample files are shown.'
+                : lang === 'ar' ? 'جرّب كلمة أخرى أو امسح عوامل التصفية.' : 'Try another search or clear the filters.'}
+            </p>
+            {files.length === 0 ? (
+              <button type="button" onClick={onBackToChat} className="mt-4 min-h-10 rounded-lg bg-emerald-700 px-4 py-2 text-xs font-semibold text-white transition hover:bg-emerald-600">
+                {lang === 'ar' ? 'العودة إلى المحادثة' : 'Back to chat'}
+              </button>
+            ) : (
+              <button type="button" onClick={() => { setSearchQuery(''); setFilter('all'); }} className="mt-4 min-h-10 rounded-lg border border-zinc-700 px-4 py-2 text-xs font-semibold text-zinc-200 transition hover:bg-white/[.06]">
+                {lang === 'ar' ? 'مسح البحث والتصفية' : 'Clear search and filters'}
+              </button>
+            )}
+          </section>
+        )}
 
-          const title =
-            bucketKey === 'today'
-              ? lang === 'ar' ? 'اليوم' : 'Today'
-              : bucketKey === 'thisWeek'
-              ? lang === 'ar' ? 'هذا الأسبوع' : 'This Week'
-              : lang === 'ar' ? 'سابقاً' : 'Earlier';
-
-          return (
-            <section key={bucketKey} className="space-y-3">
-              <h2 className="text-xs font-bold text-zinc-400 uppercase tracking-wider flex items-center gap-2">
-                <span className="w-2 h-2 rounded-full bg-emerald-500/80" />
-                <span>{title}</span>
-                <span className="text-[10px] text-zinc-600">({fileList.length})</span>
+        {orderedFiles.length > 0 && (
+          <section aria-labelledby="library-files-heading" className="space-y-3">
+            <div className="flex items-center gap-2">
+              <h2 id="library-files-heading" className="text-xs font-bold text-zinc-300">
+                {lang === 'ar' ? 'ملفات مساحة العمل' : 'Workspace files'}
               </h2>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                {fileList.map((file) => (
+              <span className="text-[10px] text-zinc-500">({orderedFiles.length})</span>
+            </div>
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+              {orderedFiles.map((file) => (
                   <div
                     key={file.path}
                     className="group relative flex flex-col justify-between p-5 rounded-2xl bg-[#12151C] border border-[#1E232F] hover:border-emerald-500/40 hover:bg-[#161922] transition duration-200 shadow-sm"
@@ -281,6 +248,7 @@ export default function LibraryView({
                               : 'text-zinc-400 hover:text-white hover:bg-white/[.06]'
                           }`}
                           title={lang === 'ar' ? 'نسخ المحتوى' : 'Copy content'}
+                          aria-label={lang === 'ar' ? `نسخ محتوى ${file.path}` : `Copy contents of ${file.path}`}
                         >
                           <Copy className="w-3.5 h-3.5" />
                         </button>
@@ -296,11 +264,10 @@ export default function LibraryView({
                       </div>
                     </div>
                   </div>
-                ))}
-              </div>
-            </section>
-          );
-        })}
+              ))}
+            </div>
+          </section>
+        )}
       </main>
     </div>
   );
