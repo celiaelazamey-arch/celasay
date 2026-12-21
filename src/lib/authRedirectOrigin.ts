@@ -29,5 +29,9 @@ export function getAuthRedirectOrigin(req: NextRequest): string {
     }
   }
 
+  // Production must never inherit a malformed Host / forwarded-host value.
+  // If the optional canonical URL is invalid, use the known production origin.
+  if (process.env.VERCEL_ENV === 'production') return 'https://celasay.vercel.app';
+
   return req.nextUrl.origin;
 }

@@ -19,17 +19,46 @@ function provisioningCohort(): string[] {
   return ids.length <= 100 && ids.every(id => UUID.test(id)) ? ids : [];
 }
 
-export function provisioningState() {
-  if (process.env.CELASAY_PROVISIONING !== 'true') return 'off';
+/**
+ * Which provisioning rollout was requested, if any.
+ *
+ * `true` is the tested pilot (an explicit UUID list). `open` grants the
+ * personal workspace to every verified account — the owner's decision of
+ * 2026-12-20, which replaced the 100-UUID cohort. `open` is deliberately NOT
+ * `true`: `agentAllowance.configured()` treats `CELASAY_PROVISIONING === 'true'`
+ * as "cost limits are active", so reusing `true` without `AGENT_*_UNITS` would
+ * turn every agent call into `503 agent-allowance-unavailable`. With no caps
+ * set, `open` leaves the allowance check off and only `AGENT_EXECUTION_PAUSED`
+ * remains as the emergency stop.
+ */
+function provisioningMode(): 'true' | 'open' | null {
+  const raw = (process.env.CELASAY_PROVISIONING ?? '').trim().toLowerCase();
+  if (raw === 'true') return 'true';
+  if (raw === 'open') return 'open';
+  return null;
+}
+
+export function provisioningState(): 'off' | 'blocked' | 'pilot' | 'invalid-list' | 'open' {
+  const mode = provisioningMode();
+  if (!mode) return 'off';
   if (projectStatus() !== 'approved') return 'blocked';
+  if (mode === 'open') return 'open';
   return provisioningCohort().length ? 'pilot' : 'invalid-list';
 }
 
 export function canProvision(verifiedUserId: string) {
-  return provisioningState() === 'pilot' && provisioningCohort().includes(verifiedUserId.toLowerCase());
+  const state = provisioningState();
+  if (state === 'open') return typeof verifiedUserId === 'string' && verifiedUserId.trim().length > 0;
+  return state === 'pilot' && provisioningCohort().includes(verifiedUserId.toLowerCase());
+}
+
+/** True when the workspace is granted automatically for some verified accounts. */
+export function provisioningEnabled() {
+  const state = provisioningState();
+  return state === 'pilot' || state === 'open';
 }
 
 export function blockProjectTraffic() {
   const status = projectStatus();
-  return status === 'mismatch' || (status !== 'approved' && process.env.CELASAY_PROVISIONING === 'true');
+  return status === 'mismatch' || (status !== 'approved' && provisioningMode() !== null);
 }

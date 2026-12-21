@@ -31,6 +31,7 @@ import {
   syncWorkspaceFilesToDrive,
   updateDriveFolderCache,
 } from '@/lib/googleDriveConnector';
+import { allowsDriveMetadataRead, driveMetadataRequired } from '@/lib/driveScopePolicy';
 
 export async function GET(req: NextRequest) {
   const auth = await requireUser(req);
@@ -129,6 +130,7 @@ export async function GET(req: NextRequest) {
           connected: true,
           accountEmail: record.account_email || undefined,
           scope: record.scope || GOOGLE_DRIVE_SCOPE,
+          requiresReconsent: driveMetadataRequired(record.scope),
           updatedAt: record.updated_at,
           folderId: record.drive_folder_id || undefined,
           folderUrl,
@@ -393,6 +395,28 @@ export async function POST(req: NextRequest) {
           NextResponse.json(
             { ok: false, connected: false, error: 'google-drive-not-connected' },
             { status: 404 }
+          )
+        );
+      }
+
+      // Fail closed BEFORE any Drive call: metadata indexing requires the
+      // stored grant to carry drive.metadata.readonly. drive.file alone is
+      // refused with an explicit reconnect instruction, never a silent run.
+      if (!allowsDriveMetadataRead(resolved.record.scope)) {
+        operationalAudit({
+          component: 'google-drive',
+          action: 'drive-indexed',
+          outcome: 'denied',
+        });
+        return finish(
+          NextResponse.json(
+            {
+              ok: false,
+              connected: true,
+              error: 'drive-metadata-scope-required',
+              reconnectUrl: '/api/connectors/google-drive/connect',
+            },
+            { status: 409, headers: { 'Cache-Control': 'private, no-store' } }
           )
         );
       }

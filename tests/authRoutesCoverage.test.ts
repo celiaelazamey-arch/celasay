@@ -361,6 +361,19 @@ describe('GET /api/auth/callback full branch coverage', () => {
     expect(loc.searchParams.get('auth_error')?.length).toBe(300);
   });
 
+  it('names the closed sign-up gate when Supabase redirects with error_code=signup_disabled', async () => {
+    const res = await callbackGet(
+      new NextRequest(
+        'https://celasay.vercel.app/api/auth/callback?error=access_denied&error_code=signup_disabled&error_description=Signups+not+allowed+for+this+instance',
+        { headers: { 'x-forwarded-for': nextIp() } }
+      )
+    );
+    expect(res.status).toBe(307);
+    expect(res.headers.get('cache-control')).toBe('private, no-store');
+    const loc = new URL(res.headers.get('location') || '');
+    expect(loc.searchParams.get('auth_error')).toBe('signup-disabled');
+  });
+
   it('redirects with config error when code is present but Supabase is unconfigured', async () => {
     vi.stubEnv('NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY', '');
     vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', '');

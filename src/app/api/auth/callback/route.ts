@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getPublicSupabaseConfig } from '@/lib/supabaseBrowserAuth';
 import { createSupabaseRouteClient } from '@/lib/supabaseServerAuth';
 import { clientKey, enforceRateLimit } from '@/lib/rateLimit';
+import { getAuthRedirectOrigin } from '@/lib/authRedirectOrigin';
 
 const NO_STORE = { 'Cache-Control': 'private, no-store' };
 
@@ -13,6 +14,7 @@ function redirectNoStore(target: URL | string): NextResponse {
 }
 
 export async function GET(req: NextRequest) {
+  const appOrigin = getAuthRedirectOrigin(req);
   const limit = await enforceRateLimit(`auth-callback:${clientKey(req)}`, 30, 60_000);
   if (!limit.ok) {
     return NextResponse.json(
@@ -23,17 +25,24 @@ export async function GET(req: NextRequest) {
 
   const errorParam = req.nextUrl.searchParams.get('error');
   const errorDesc = req.nextUrl.searchParams.get('error_description');
-  if (errorParam || errorDesc) {
+  const errorCode = req.nextUrl.searchParams.get('error_code');
+  if (errorParam || errorDesc || errorCode) {
+    // Supabase reports a closed sign-up gate as `error=access_denied` with
+    // `error_code=signup_disabled`. Without this branch the generic
+    // access-denied wording hides the real cause from a new Google account.
+    if (errorCode?.toLowerCase() === 'signup_disabled') {
+      return redirectNoStore(new URL('/?auth_error=signup-disabled', appOrigin));
+    }
     const msg = (errorDesc || errorParam || 'Authentication failed').slice(0, 300);
     return redirectNoStore(
-      new URL(`/?auth_error=${encodeURIComponent(msg)}`, req.url)
+      new URL(`/?auth_error=${encodeURIComponent(msg)}`, appOrigin)
     );
   }
 
   const code = req.nextUrl.searchParams.get('code');
   if (!code) {
     return redirectNoStore(
-      new URL(`/?auth_error=${encodeURIComponent('Missing authorization code')}`, req.url)
+      new URL(`/?auth_error=${encodeURIComponent('Missing authorization code')}`, appOrigin)
     );
   }
 
@@ -42,7 +51,7 @@ export async function GET(req: NextRequest) {
   const { configured } = getPublicSupabaseConfig();
   if (!configured) {
     return redirectNoStore(
-      new URL(`/?auth_error=${encodeURIComponent('Supabase auth is not configured')}`, req.url)
+      new URL(`/?auth_error=${encodeURIComponent('Supabase auth is not configured')}`, appOrigin)
     );
   }
 
@@ -53,14 +62,14 @@ export async function GET(req: NextRequest) {
       return redirectNoStore(
         new URL(
           `/?auth_error=${encodeURIComponent(error.message.slice(0, 300))}`,
-          req.url
+          appOrigin
         )
       );
     }
-    return applyCookies(redirectNoStore(new URL('/', req.url)));
+    return applyCookies(redirectNoStore(new URL('/', appOrigin)));
   } catch {
     return redirectNoStore(
-      new URL(`/?auth_error=${encodeURIComponent('Authentication callback failed')}`, req.url)
+      new URL(`/?auth_error=${encodeURIComponent('Authentication callback failed')}`, appOrigin)
     );
   }
 }

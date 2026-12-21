@@ -20,15 +20,16 @@
 
 - **User type:** External (إلا إن كان نطاقك Google Workspace فـ Internal أسهل).
 - اسم التطبيق + بريد الدعم + بريد المطوّر.
-- **الـ scopes المطلوبة من التطبيق** (مُعرَّفة في `googleDriveConnector.ts:13-14`):
+- **الـ scopes المطلوبة من التطبيق** (مُعرَّفة في `googleDriveConnector.ts:27-38`):
 
   | Scope | الغرض |
   |---|---|
   | `https://www.googleapis.com/auth/drive.file` | ملفات التطبيق فقط (أقل صلاحيات ممكنة — ليس كامل Drive) |
+  | `https://www.googleapis.com/auth/drive.metadata.readonly` | بيانات وصفية فقط (أسماء/أنواع/روابط) لمجلد العمل — **نطاق مقيَّد (Restricted)** بحسب جدول Google؛ بلا محتوى أي ملف |
   | `https://www.googleapis.com/auth/userinfo.email` | ربط الحساب بالمستخدم في `celasay` |
 
 - **Test users:** أضيفي حساب Google/حسابات الربط أثناء التطوير.
-- ⚠️ **ملاحظة مهمة:** في وضع **Testing** تنتهي رموز التحديث (refresh tokens) كل **7 أيام**. للتشغيل المستقر اضغطي **Publish app** بعد الانتهاء (الـ scopes المستخدمة غير حساسة — لا حاجة لمراجعة Google).
+- ⚠️ **ملاحظة مهمة:** في وضع **Testing** تنتهي رموز التحديث (refresh tokens) كل **7 أيام**. للتشغيل المستقر اضغطي **Publish app** بعد الانتهاء (نطاق `drive.file` غير حسّاس، أما `drive.metadata.readonly` فنطاق **مقيَّد (Restricted)** ويتطلب OAuth verification من Google قبل أن يمنحه مستخدم خارج قائمة Test users). الروابط القائمة قبل التوسيع لا تكتسب النطاق الوصفي تلقائيًا — يلزم ربط/إعادة موافقة واحدة عبر `GET /api/connectors/google-drive/connect`.
 
 ## 3) بيانات الاعتماد (OAuth Client)
 
