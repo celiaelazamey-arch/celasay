@@ -71,6 +71,13 @@ export const GENERATORS = [
   // Constructive-review report: the approved Markdown is the single source;
   // /system reads the generated JSON, never a hand-copied second version.
   { label: 'constructive review report', cmd: ['node', 'tools/constructiveReviewReport.mjs', '--write'], watch: ['docs/evidence/constructive-review-report.json'] },
+  // Hikmah graph + snapshot. It used to live only in CI (`hikmah:audit --
+  // --check`), so a new module under `src/` moved `modules`/`reachable` and
+  // passed all nine ship gates, then failed CI's verify job (measured on
+  // 2026-12-20: driveScopePolicy.ts → 205→206, 197→198). Registering it here
+  // puts the same check inside the hook, `[3/4]` of the ship and CI's
+  // "artefacts are current" step — one generator, one source of truth.
+  { label: 'hikmah snapshot', cmd: ['python3', 'tools/hikmah/audit.py', '--write'], watch: ['docs/evidence/hikmah.json'] },
 ];
 
 // Not generators: invariants with no file to diff. Exit code is the verdict.

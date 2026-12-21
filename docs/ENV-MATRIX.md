@@ -57,8 +57,8 @@
 | `SUPABASE_SERVICE_ROLE_KEY` | **للمزامنة والحذف والمتصدّرين** | Vercel Production + Preview | المزامنة السحابية، `/api/supabase/purge`، `/api/leaderboard` تُعطَّل وتُعلن `supabaseSyncConfigured=false` | `src/app/api/health/route.ts` · `src/lib/cloudSync.ts` |
 | `SUPABASE_URL` | بديل للخادم | Vercel Production | يُستخدم كبديل عند غياب `NEXT_PUBLIC_SUPABASE_URL` في مسار الخدمة فقط | `src/lib/supabaseServiceEnv.ts` |
 | `CELASAY_APPROVED_PROJECT_REF` | اعتماد بعد التحقق | خادم | لا تجهيز تلقائيا دون تطابق هوية المشروع | `src/lib/tenantPolicy.ts` |
-| `CELASAY_PROVISIONING_USER_IDS` | مطلوب للتجربة | خادم فقط | قائمة UUID مفصولة بفواصل، حتى 100 حساب، بلا نجمة | `src/lib/tenantPolicy.ts` |
-| `CELASAY_PROVISIONING` | اختياري | خادم | true بعد تطبيق الترحيل والمطابقة فقط | `src/lib/tenantPolicy.ts` |
+| `CELASAY_PROVISIONING_USER_IDS` | مطلوب للتجربة (`true`) فقط | خادم فقط | قائمة UUID مفصولة بفواصل، حتى 100 حساب، بلا نجمة؛ لا تُقرأ حين تكون القيمة `open` | `src/lib/tenantPolicy.ts` |
+| `CELASAY_PROVISIONING` | اختياري | خادم | `true` = تجربة بقائمة `CELASAY_PROVISIONING_USER_IDS` (ويُعدّ حدود الوكيل مفعّلة)؛ `open` = تجهيز تلقائي لكل حساب موثّق بعد تطابق المشروع بلا تفعيل حدود التكلفة (قرار المالك 2026-12-20)؛ غيرهما = متوقف | `src/lib/tenantPolicy.ts` |
 | `CELASAY_OWNER_ID` | لتثبيت مجلد المالك | خادم | UUID المالك وحده يستخدم المجلد المثبّت | `src/lib/googleDriveConnector.ts` |
 | `AGENT_EXECUTION_PAUSED` | اختياري | خادم | true لإيقاف قبول تنفيذ الوكيل | `src/lib/agentAllowance.ts` |
 | `AGENT_USER_DAY_UNITS` | مع الحدين التاليين | خادم | وحدات الحساب اليومية | `src/lib/agentAllowance.ts` |
@@ -108,7 +108,8 @@
 
 | المتغيّر | إلزامي؟ | أين | ماذا يتعطّل بغيابه | الدليل |
 |---|---|---|---|---|
-| `NEXT_PUBLIC_SITE_URL` | اختياري | Vercel | `metadataBase` يسقط إلى `https://celasay.vercel.app` | `src/app/layout.tsx` |
+| `NEXT_PUBLIC_SITE_URL` | اختياري | Vercel | `metadataBase` يسقط إلى `https://celasay.vercel.app`؛ يُستخدم كأصل OAuth القانوني في Vercel production إذا كان HTTPS صالحًا | `src/app/layout.tsx`, `src/lib/authRedirectOrigin.ts` |
+| `VERCEL_ENV` | Vercel | Vercel | `production` يفعّل أصل OAuth القانوني؛ preview/development يحتفظان بأصل الطلب | `src/lib/authRedirectOrigin.ts` |
 | `NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION` | اختياري | Vercel | وسم تحقّق Search Console لا يُصدَر | `src/app/layout.tsx` |
 | `NODE_ENV` | يضبطه Next | بيئة التشغيل | فرق CSP (`unsafe-eval` في التطوير) وHSTS في الإنتاج | `src/proxy.ts` |
 

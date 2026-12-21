@@ -56,16 +56,16 @@ Stack: **Next.js 16.5 (Turbopack) · React 19.3 · TypeScript 6.0 (strict) · Ta
 
 | | Signal | Measured | Evidence |
 |---|---|---|---|
-| ✅ | اختبارات معلنة (ثابتة بلا حلقات) | 2183 / 250 | `207 ملفات في tests/` |
+| ✅ | اختبارات معلنة (ثابتة بلا حلقات) | 2209 / 250 | `210 ملفات في tests/` |
 | ✅ | مسارات API محمية بـ requireUser | 100% | `34/34 مسار (+7 سطح مصادقة مستثنى صراحةً)` |
 | ✅ | بوابات CI مفعّلة | 12 / 12 | `.github/workflows/ci.yml` |
 | ✅ | actions مثبّتة بـ SHA | 100% | `25/25 مرجع في 9 ملف` |
 | ✅ | موصّلات بعقد status موحّد | 5 / 5 | `src/app/api/connectors/*/status/route.ts` |
 | ✅ | حدود موثقة صراحة | 3 / 1 | `docs/real-verification-2026-12-05.md §9` |
-| ✅ | مستندات + SECURITY + CONTRIBUTING | 121 / 10 | `docs/*.md + SECURITY.md + CONTRIBUTING.md` |
+| ✅ | مستندات + SECURITY + CONTRIBUTING | 126 / 10 | `docs/*.md + SECURITY.md + CONTRIBUTING.md` |
 | ✅ | مكوّنات تحمل وسوم صدق صريحة | 2 / 1 | `src/components/*.tsx` |
 
-> 2183 اختباراً في 207 ملفاً — **معلنة** لا منفَّذة؛ العدد المنفَّذ يطبعه Vitest.
+> 2209 اختباراً في 210 ملفاً — **معلنة** لا منفَّذة؛ العدد المنفَّذ يطبعه Vitest.
 
 <!-- readiness:end -->
 
@@ -135,7 +135,7 @@ Stack: **Next.js 16.5 (Turbopack) · React 19.3 · TypeScript 6.0 (strict) · Ta
 | وضع **Battle** | ✅ حي عند توفر مزوّدَين | عند توفر **مزوّدين مختلفين** (مثلاً `GEMINI_API_KEY` + `OPENAI_API_KEY` أو `OPENROUTER_API_KEY`) تُستدعى نماذج مختلفة فعلاً (A ≠ B). إذا هبطت الجاهزية عن مزوّدين يُعزل العرض القالبي ولا تدخل أصواته لوحة الصدارة الحية |
 | **حفظ واستعادة Supabase** | ✅ حقيقي | عبر `/api/supabase` والدالة الذرية `sync_owned_session` (`service_role` فقط). استعادة الجلسات والرسائل والملفات تلقائياً عند الدخول من جهاز جديد |
 | **Vercel** | ✅ حقيقي (برابط/توكن) | رابط استيراد بنقرة واحدة دائماً؛ استدعاءات API المباشرة تتطلب `VERCEL_TOKEN` — وبدونه يعرض «غير متصل» بصدق |
-| **Google Drive** | ✅ حقيقي (OAuth 2.0 + PKCE) | ربط فعلي بحساب المستخدم بعد موافقته عبر `/api/connectors/google-drive/*` — نطاق `drive.file` (ملفات التطبيق فقط) + `userinfo.email`؛ الرموز تُخزَّن مشفَّرة (AES-256-GCM) في `user_connectors` (RLS) |
+| **Google Drive** | ✅ حقيقي (OAuth 2.0 + PKCE) | ربط فعلي بحساب المستخدم بعد موافقته عبر `/api/connectors/google-drive/*` — نطاق `drive.file` (ملفات التطبيق فقط) + `drive.metadata.readonly` (بيانات وصفية فقط — أسماء/أنواع/روابط بلا محتوى) + `userinfo.email`، والروابط القائمة تحتاج إعادة موافقة واحدة لالتقاط النطاق الوصفي؛ الرموز تُخزَّن مشفَّرة (AES-256-GCM) في `user_connectors` (RLS) |
 | **Notion** | ✅ حقيقي (OAuth 2.0) — غير مهيأ بعد | مسار موحّد كامل (`status/connect/callback/disconnect`) مع تخزين مشفَّر في `user_connectors`؛ يتطلب `NOTION_CLIENT_ID`/`NOTION_CLIENT_SECRET` في Production — وحتىها يعرض «غير مهيأ» بصدق |
 | **حساب GitHub (OAuth)** | ✅ حقيقي (OAuth — هوية فقط) — غير مهيأ بعد | ربط الحساب بنطاقَي `read:user user:email` فقط؛ رموز غير منتهية تُخزَّن مشفَّرة مع **إبطال فعلي عند الفصل**؛ يتطلب `GITHUB_CLIENT_ID`/`GITHUB_CLIENT_SECRET` |
 | **Linear (OAuth + PKCE)** | ✅ حقيقي (OAuth2 + PKCE S256) — غير مهيأ بعد | نطاق `read` فقط؛ زوج مُدوَّر (وصول 24 ساعة + تجديد 30 يوماً) بتشفير كامل وإبطال فعلي للزوج عند الفصل؛ يتطلب `LINEAR_CLIENT_ID`/`LINEAR_CLIENT_SECRET` |

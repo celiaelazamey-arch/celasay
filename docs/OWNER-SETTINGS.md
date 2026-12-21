@@ -485,3 +485,47 @@ npm run verify:owner-settings
 - لا تعتبر بند Topics/PVR «مكتملًا» بلا قراءة: `discriminate()` تعيد `known:false`
   و`summarize()` يعدّه في «could not be read»، لا في «missing». هذا هو الفرق بين
   «لم أجد» و«لم أنظر»، وقد صار مُختبَرًا.
+
+### 11.5 قرار المالك 2026-12-20: فتح Google للأعضاء الجدد
+
+**المطلوب:** أن يسجّل أي حساب Google جديد ويدخل ويحصل على مساحة عمل شخصية بأقل
+حماية قائمة. أثبت الفحص أن العائق ليس في هذا المستودع:
+
+- `disable_signup` في مشروع الإنتاج `fjvwinhmqrgpegcpkwwb` **إعداد لوحة** لا
+  يكتبه الكود ولا يقرأه في هذه الجلسة (موصل Supabase يرد `403` على `fjvw…`)،
+  وقيمته المقيسة على المشروع الأول `yqzhgogmtscoqejuxplv` هي `true` (2026-12-19).
+- `disable_signup=true` لا يمنع تسجيل البريد وحده: يرفض Supabase أول دخول OAuth
+  لحساب جديد بـ`error=access_denied&error_code=signup_disabled`
+  (<https://github.com/supabase/auth/issues/1677>). لذلك أُضيف في
+  `src/app/api/auth/callback/route.ts` مسار يعرض `auth_error=signup-disabled`
+  بدل الرسالة العامة، وأُصلح `resolveVisibleError` ليعرض الرمز الموثوق ذا
+  الشرطة بنصّه الصحيح لا `unknown`.
+
+**الخطوات التي يملكها المالك وحده (ولا يمكن تنفيذها من الجلسة):**
+
+1. `fjvwinhmqrgpegcpkwwb` ← Authentication ← Sign In / Providers ← تفعيل
+   «Allow new users to sign up» (`disable_signup: false`). بعدها يصبح
+   `https://fjvwinhmqrgpegcpkwwb.supabase.co/auth/v1/settings` قارئًا
+   `disable_signup=false` لـ`npm run verify:owner-settings`.
+2. تأكيد أن متغير GitHub Actions غير السرّي `CELASAY_APPROVED_PROJECT_REF`
+   يساوي `fjvwinhmqrgpegcpkwwb`. بدونه `projectStatus()` = `unapproved`، وسياسة
+   `blockProjectTraffic()` تحجب الطلبات وتُبقي التجهيز `blocked` — أي أن
+   `CELASAY_PROVISIONING=open` لا يفتح شيئًا قبل هذه الخطوة.
+3. ترحيل `20261215000000_personal_workspace.sql` مطبَّق على `fjvw…` (كان
+   مُعلَّقًا في قياس 2026-12-19)، وإلا فشل التجهيز بـ503.
+4. شاشة موافقة Google OAuth: إخراج التطبيق من Testing أو إضافة الحساب الجديد
+   كـTest user (انتهاء صلاحية رمز التحديث خلال 7 أيام في Testing).
+
+**ما يفعله هذا المستودع بعد ذلك:** `CELASAY_PROVISIONING=open` في Vercel
+Production (قيمة ثالثة غير `true`/`false`، أضيفت في نفس جلسة القرار) يمنح
+المساحة لكل حساب موثّق بعد تطابق المشروع، ولا يسلّح حدود التكلفة: `open`
+لا يجعل `agentAllowance.configured()` صحيحًا، بخلاف `true` الذي بلا
+`AGENT_*_UNITS` يعيد `503 agent-allowance-unavailable`. لا حدّ يومي جديد ولا
+CAPTCHA ولا إيقاف طارئ جديد في هذا القرار؛ `AGENT_EXECUTION_PAUSED=true` وأي
+`AGENT_*_UNITS` هما المقبضان القائمان، ويُعلن خطر التكلفة هنا صراحةً لأن التسجيل
+صار مفتوحًا لأي حساب Google.
+
+**ما لم يُنفَّذ في الجلسة:** لا تغيير على `disable_signup` (403 على الموصل، ولا
+وصول للوحة)، ولا على متغيرات Vercel أو GitHub Actions. `README:155` ودستور
+الوكيل يبقيان يذكران `disable_signup=true` لأنهما يقيسان الحالة الحيّة، ولا
+يُقلبان إلا بعد تنفيذ الخطوة 1 وتأكيد القراءة بـ`npm run verify:owner-settings`.

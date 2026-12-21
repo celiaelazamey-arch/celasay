@@ -65,7 +65,7 @@ describe('Google Drive incremental consent connector', () => {
     vi.unstubAllGlobals();
   });
 
-  it('builds OAuth URL requesting only drive.file incremental scope + PKCE S256', () => {
+  it('builds OAuth URL requesting drive.file + metadata.readonly incremental scope + PKCE S256', () => {
     const authUrl = new URL(
       buildGoogleDriveAuthUrl({
         clientId: 'cid',
@@ -76,6 +76,7 @@ describe('Google Drive incremental consent connector', () => {
     );
     const scope = authUrl.searchParams.get('scope') || '';
     expect(scope).toContain(GOOGLE_DRIVE_SCOPE);
+    expect(scope.split(' ')).toContain(GOOGLE_DRIVE_METADATA_SCOPE);
     expect(scope.split(' ')).not.toContain('https://www.googleapis.com/auth/drive');
     expect(authUrl.searchParams.get('access_type')).toBe('offline');
     expect(authUrl.searchParams.get('include_granted_scopes')).toBe('true');

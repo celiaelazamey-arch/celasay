@@ -1,4 +1,5 @@
 import { charterInstruction } from '@/lib/quranCharter';
+import { buildTaskDossier, type TaskDossier } from '@/lib/taskDossier';
 import {
   AgentMode,
   ApiSettings,
@@ -183,6 +184,8 @@ export interface AgentTurnResult {
    * والمراجعة وقرار الدليل. لا يضم RUNNING ولا يمنح أي صلاحية تنفيذ.
    */
   taskLifecycle?: TaskLifecycleReport;
+  /** Opt-in, in-memory advisory projection; never authorizes execution. */
+  taskDossier?: TaskDossier;
   /** إيصال منقّح لحلقة التعلم المحلية الخوارزمية (بلا API وبلا نصوص خام). */
   localLearningReceipt?: SanitizedLearningOutcome;
   /** رقعة تعديل محلية معروضة للمعاينة وبانتظار موافقة المستخدم الصريحة قبل التطبيق. */
@@ -1207,6 +1210,8 @@ export function validateToolArgs(
 }
 
 export interface AgentLoopOptions extends ExternalLLMOptions {
+  /** Internal experiment only; disabled by default and not exposed by the API. */
+  taskDossierShadow?: boolean;
   /** يُستدعى بعد كل خطوة أداة (لأحداث status في SSE). */
   onStep?: (info: { step: number; tool: string; ok: boolean }) => void;
   /** ميزانية الحلقة — قابلة للحقن في الاختبارات؛ الافتراضي LOOP_BUDGET_MS. */
@@ -1639,6 +1644,24 @@ export async function runAgentLoop(
         // فشل إسقاط دورة الحياة الظلي لا يغيّر الرد أو تقرير الدليل.
         taskLifecycle = undefined;
       }
+    }
+    if (options.taskDossierShadow === true) {
+      result.taskDossier = buildTaskDossier({
+        taskId: traceId,
+        contractHash: intentContract.contractHash,
+        constraintCount: intentContract.constraints.length,
+        forbiddenCount: intentContract.forbidden.length,
+        toolStepsUsed: executed,
+        toolStepsLimit: LOOP_MAX_STEPS,
+        elapsedMs: Math.max(0, Date.now() - started),
+        timeLimitMs: budgetMs,
+        tokenUsage: llmCallCount > 0 && missingUsageCalls === 0
+          ? { input: totalInputTokens, output: totalOutputTokens }
+          : null,
+        output: result.verification ? (result.verification.passed ? 'passed' : 'failed') : 'unknown',
+        evidence: evidenceDecision?.verdict ?? 'unknown',
+        toolAttempts: stateCounts,
+      });
     }
     if (invokedTarget) {
       result.modelLabel = invokedTarget.displayName;
