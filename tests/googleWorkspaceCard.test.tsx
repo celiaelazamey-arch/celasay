@@ -30,6 +30,27 @@ describe('GoogleWorkspaceCard', () => {
     expect(document.body.textContent).toContain('never send');
   });
 
+  it('allows already-approved services on a partial grant while keeping other actions disabled', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        Response.json({
+          ok: true,
+          configured: true,
+          connected: true,
+          fullyGranted: false,
+          services: { gmail: false, calendar: true, docs: false, sheets: false, slides: false },
+        })
+      )
+    );
+    render(<GoogleWorkspaceCard lang="en" />);
+    expect(await screen.findByText('Google Workspace — Connected — partial access')).toBeTruthy();
+    expect((screen.getByRole('button', { name: /Upcoming events/ }) as HTMLButtonElement).disabled).toBe(false);
+    expect((screen.getByRole('button', { name: /Latest mail/ }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByRole('link', { name: 'Upgrade safe permissions' })).toBeTruthy();
+    expect((screen.getByRole('button', { name: 'Save draft only' }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
   it('reads Gmail and creates a draft through the app route without a send control', async () => {
     const calls: { url: string; method: string; body?: Record<string, unknown> }[] = [];
     vi.stubGlobal(
