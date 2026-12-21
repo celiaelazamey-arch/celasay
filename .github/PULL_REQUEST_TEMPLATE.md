@@ -12,7 +12,7 @@
 - [ ] `npm test` كامل (بلا انحدار — الحد الأدنى المطلق 624)
 - [ ] `npm run build` + `npm audit --audit-level=high` نظيفان
 - [ ] اختبارات جديدة للقدرة/المسار الجديد (نجاح، فشل، رفض افتراضي، حالات حدية)
-- [ ] مراجعة أي فرق في `docs/evidence/retrieval-eval-*.json` (البصمة، النتائج، القرار)؛ لا تتجاهل فرق التقرير — [تعليمات الاختبارات](../docs/TESTING.md)
+- [ ] ينجح التحقق غير الكاتِب (`npm run eval:retrieval:check` و`npm test`)؛ راجع واعتمد صراحةً أي فرق مقصود في `docs/evidence/retrieval-eval-*.json` قبل الاعتماد — [تعليمات الاختبارات](../docs/TESTING.md)
 - [ ] التحقق الحي بعد النشر (`/api/health` + المسار المتأثر) — أو التحقق الآلي `post-deploy-verify`
 
 ## Security impact

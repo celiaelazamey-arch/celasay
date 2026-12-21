@@ -147,7 +147,7 @@
   "suites": {
     "tests/hikmahIntent.test.ts": 548,
     "tests/intentPlanAlignment.test.ts": 10,
-    "tests/launcherUI.test.tsx": 13,
+    "tests/launcherUI.test.tsx": 16,
     "tests/purgePreviewSql.test.ts": 5,
     "tests/purgeRoute.test.ts": 20,
     "tests/quranCharter.test.ts": 39

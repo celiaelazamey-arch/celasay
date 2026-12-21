@@ -6,7 +6,6 @@ import {
   isTokenEncryptionConfigured,
 } from '@/lib/tokenEncryption';
 import {
-  GOOGLE_DRIVE_METADATA_SCOPE,
   GOOGLE_DRIVE_SCOPE,
   buildGoogleDriveAuthUrl,
   ensureWorkspaceFolder,

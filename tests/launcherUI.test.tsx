@@ -7,7 +7,16 @@ import Sidebar from '@/components/Sidebar';
 import { INITIAL_CONNECTORS } from '@/data/arenaData';
 import type { AgentMode, ChatSession, Language } from '@/types/arena';
 
-afterEach(() => cleanup());
+const defaultInnerWidth = window.innerWidth;
+
+afterEach(() => {
+  cleanup();
+  Object.defineProperty(window, 'innerWidth', { configurable: true, value: defaultInnerWidth });
+});
+
+function setViewportWidth(width: number) {
+  Object.defineProperty(window, 'innerWidth', { configurable: true, value: width });
+}
 
 function renderLauncher(
   lang: Language = 'en',
@@ -271,6 +280,22 @@ describe('responsive launcher sidebar', () => {
 
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(onCloseMobile).toHaveBeenCalledOnce();
+  });
+
+  it('closes the mobile navigation drawer with its close button', () => {
+    setViewportWidth(768);
+    const { onCloseMobile } = renderSidebar('ar', { mobileOpen: true });
+    const closeButtons = screen.getAllByRole('button', { name: 'إغلاق القائمة' });
+    expect(closeButtons).toHaveLength(2);
+    fireEvent.click(closeButtons[1]);
+    expect(onCloseMobile).toHaveBeenCalledOnce();
+  });
+
+  it('collapses the desktop sidebar instead of closing mobile navigation', () => {
+    setViewportWidth(1280);
+    const { onCloseMobile } = renderSidebar('ar', { mobileOpen: true });
+    fireEvent.click(screen.getAllByRole('button', { name: 'إغلاق القائمة' })[1]);
+    expect(onCloseMobile).not.toHaveBeenCalled();
   });
 
   it('keeps keyboard focus inside the mobile navigation drawer', () => {
