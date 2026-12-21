@@ -417,6 +417,100 @@
       "production_project_note": "الإنتاج يخدم عبر مشروع آخر (redirect_uri = fjvwinhmqrgpegcpkwwb.supabase.co)؛ الأرقام أعلاه تخص المشروع الذي يراه الموصل فقط."
     }
   },
+  "supabase_production_live": {
+    "project_ref": "fjvwinhmqrgpegcpkwwb",
+    "project_role": "مشروع Supabase الفعلي الذي يخدم https://celasay.vercel.app (المصادقة والبيانات في الإنتاج). يختلف عن مشروع اللقطة/الافتراضي المحلي yqzhgogmtscoqejuxplv المسجّل في supabase_live.",
+    "applied_repo_migrations": 21,
+    "pending_repo_migrations": [],
+    "migration_ledger_repo_files_total": 21,
+    "migration_ledger_note": "العدّان applied_repo_migrations=21 وpending_repo_migrations=[] في هذا القسم يخصّان مشروع الإنتاج fjvwinhmqrgpegcpkwwb ويطابقان ملفات الترحيل الـ21 في supabase/migrations/ عند الالتزام 4e6b08a. تبقى الحقول supabase_live.applied_repo_migrations (=16) وsupabase_live.pending_repo_migrations (الخمسة ملفات) بلا تعديل عمدًا لأنها مربوطة بـsupabase_live.project_ref = yqzhgogmtscoqejuxplv (لقطة المشروع الذي يراه الموصل)، وهي ما يقرؤه حارس tests/repoConsistency.test.ts (16 + 5 = 21).",
+    "measured_by_owner_sql_editor": {
+      "measured_at": "2026-12-21",
+      "project_ref": "fjvwinhmqrgpegcpkwwb",
+      "method": "استعلام قراءة فقط (to_regclass / pg_class / pg_policies / pg_proc مع supabase_migrations.schema_migrations) نفّذه المالك بنفسه في Supabase Dashboard SQL Editor على مشروع fjvwinhmqrgpegcpkwwb وأبلغ نتائجه للوكيل بعد دمج PR #272. موصل Supabase المتصل بالوكيل لا يرى هذا المشروع: list_projects أعاد yqzhgogmtscoqejuxplv وحده، وlist_migrations على fjvwinhmqrgpegcpkwwb رُفض بـHTTP 403 (Authentication failed — Supabase refused access to this project)، فتوقّف الوكيل بلا إعادة محاولة ولا تجاوز.",
+      "table_exists": true,
+      "rls_enabled": true,
+      "policies_count": 0,
+      "rpc_overloads": 1,
+      "rpc_invoker_service_only": true,
+      "rpc_invoker_service_only_meaning": "الدالة admin_set_account_entitlement(uuid,text,text,bigint,uuid,text) بـpronargs=6 وprosecdef=false (SECURITY INVOKER) وتملك service_role صلاحية EXECUTE دون anon أو authenticated.",
+      "schema_migrations_recorded_versions": [
+        "20261214000000",
+        "20261215000000",
+        "20261216000000",
+        "20261217000000",
+        "20261221000000"
+      ],
+      "schema_migrations_files_for_recorded_versions": [
+        "20261214000000_purge_preview.sql",
+        "20261215000000_personal_workspace.sql",
+        "20261216000000_semantic_probe_daily_permissions.sql",
+        "20261217000000_drive_file_index.sql",
+        "20261221000000_account_entitlements.sql"
+      ],
+      "scope_of_query_limit": "الإصدارات الخمسة أعلاه هي ما أبلغ المالك أنه مسجّل في schema_migrations على fjvwinhmqrgpegcpkwwb من الاستعلام المقيّد بهذه الإصدارات المرشّحة؛ لم يُرفَع تفريغ كامل لجميع صفوف supabase_migrations.schema_migrations على هذا المشروع، ولم يثبت الوكيل بنفسه ما فيه لحظر الموصل (403)."
+    },
+    "earlier_16_migrations_basis_on_production": {
+      "source_doc": "docs/SUPABASE-UNIFY-KIT-AR.md (تحديث الحسم 2026-12-13 بعد جلسة المالك)",
+      "fact": "تكامل GitHub↔Supabase مفعّل على مشروع الإنتاج fjvwinhmqrgpegcpkwwb مع Deploy to production على فرع main، ودمج PR #220 نفّذ سجل الترحيلات كاملًا على هذا المشروع (وبذلك ظهرت response_cache وoffline_agent_queue وانتقلت /api/health من pending-migration إلى active).",
+      "live_health_probe_by_agent": {
+        "source": "Arena fetch_page GET https://celasay.vercel.app/api/health",
+        "body_timestamp": "2026-12-21T23:19:16.799Z",
+        "ok": true,
+        "status": "healthy",
+        "commitSha": "4e6b08a5a036bfe93ab09650d3bbdcc16846c13c",
+        "subsystems": {
+          "piiGuard": "active",
+          "semanticMemory": "active",
+          "offlineQueue": "active",
+          "metrics": "redis",
+          "connectors": "active"
+        }
+      }
+    },
+    "connector_visible_snapshot_yqzh_crosscheck_2026_12_21": {
+      "project_ref": "yqzhgogmtscoqejuxplv",
+      "measured_by": "Agent Supabase connector (read-only list_migrations and SELECT-only execute_query) on 2026-12-21 UTC",
+      "table_exists": false,
+      "account_entitlements_rls_enabled": false,
+      "account_entitlements_policies_count": 0,
+      "rpc_overloads": 0,
+      "schema_migrations_has_20261214000000": true,
+      "schema_migrations_has_20261215000000": true,
+      "schema_migrations_has_20261216000000": true,
+      "schema_migrations_has_20261217000000": true,
+      "schema_migrations_has_20261221000000": false,
+      "note": "الترحيل 20261221000000_account_entitlements.sql وجدوله ودالته غير مطبّقين على مشروع اللقطة yqzhgogmtscoqejuxplv، بينما الإصدارات الأربعة 20261214–20261217 مسجّلة عليه. هذا متسق مع كونه مشروع لقطة/افتراضي محلي وليس قاعدة بيانات الإنتاج؛ لا تُشغّل عليه supabase db push."
+    },
+    "http_smoke_tests_status": {
+      "executed_by_agent": false,
+      "reason_not_executed": "شبكة bash داخل الصندوق مقيّدة على نطاقات مضيفين محددة (github.com / api.github.com / registry.npmjs.org / pypi.org وما يرتبط بها)؛ ومحاولة curl -sS -i إلى https://celasay.vercel.app/api/admin/entitlements من داخل الصندوق فشلت عند TLS بالخطأ curl: (35) OpenSSL SSL_connect: SSL_ERROR_SYSCALL قبل وصول الطلب إلى Vercel. وأداة Arena fetch_page أعادت خطأً عامًا (Failed to fetch page) بلا رمز حالة HTTP أو جسم للاستجابة على /api/admin/entitlements (بينما أعادت جسم 200 على /api/health). كما أن توكنَي NON_ADMIN_USER_TOKEN وADMIN_USER_TOKEN في حوزة المالك وحده. لذلك تبقى اختبارات 401/403/404 غير منفّذة من الوكيل ولا تُدّعى.",
+      "checks_for_owner_on_own_device": [
+        {
+          "case": "بدون ترويسة Authorization",
+          "expected_http": 401
+        },
+        {
+          "case": "Authorization: Bearer $NON_ADMIN_USER_TOKEN (مستخدم غير موجود في ADMIN_USER_IDS)",
+          "expected_http": 403,
+          "expected_json": {
+            "ok": false,
+            "error": "forbidden"
+          }
+        },
+        {
+          "case": "Authorization: Bearer $ADMIN_USER_TOKEN (مدير داخل ADMIN_USER_IDS) مع userId=<UUID موجود في auth.users ولا صف له في account_entitlements>",
+          "expected_http": 404,
+          "expected_json": {
+            "ok": false,
+            "error": "entitlement-not-found"
+          }
+        }
+      ]
+    },
+    "ci_on_main_4e6b08a_observed_at": "2026-12-21T23:20Z",
+    "ci_on_main_4e6b08a_note": "على الالتزام 4e6b08a اكتملت verify (24) وverify (26) بحالة success إضافةً إلى deploy وPost-deploy verify /api/health contract وruntime readiness وe2e وanalyze (javascript-typescript) وSupabase Preview (بحسب check-runs API؛ ومهمة Production identity and simulated account isolation = skipped). تسمية Supabase Preview وحدها لا تُستخدم كدليل على مشروع قاعدة بيانات الإنتاج."
+  },
   "live_production_at_main_head": {
     "source": "Arena fetch_page GET https://celasay.vercel.app/api/health — خارج الصندوق (urllib داخل الصندوق محجوب بـTLS)",
     "captured_at": "2026-12-06T15:44:23.529Z",
