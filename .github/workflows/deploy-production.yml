@@ -1,33 +1,50 @@
 name: Deploy production
 
-# نشر إنتاج حتمي لكل دفعة على main — لا يعتمد على «تكامل Git» في Vercel وحده.
+# مسار النشر الإنتاجي الآلي الوحيد: دمج إلى `main` ← نجاح `CI` على الـSHA نفسه ← هذا الـworkflow ← تحقق بعد النشر.
 #
-# السبب المقيس (2026-12-07): تكامل Git توقف عن إنشاء نشرات لدفعات main
-# (`failure: Deployment rate limited — retry in 24 hours` على 5c48ce6، ثم صفر
-# statuses لأي دفعة لاحقة من 9dfa1f2 حتى 1277756). Vercel لا يعيد إرسال نشر
-# فائت، فيتّسع الفارق بين main والإنتاج مع كل دمج. هذه المهمة تطلب النشر
-# صراحةً للـSHA المدمج عبر Vercel REST API، ثم تتحقق عبر /api/health أن
-# الإنتاج يخدمه فعلاً — بنفس عقد post-deploy-verify.
+# مع `vercel.json` (`git.deploymentEnabled.main: false`) لا ينشئ تكامل Git في Vercel نشرًا آليًا
+# عند دفع `main`، فلا يتجاوز النشر بوابات CI (درس `d629aca` يوم 2026-12-21: تكامل Git نشر الالتزام
+# في 13:54:00Z قبل أن يفشل `CI` عليه في 13:54:32Z). وأُلغي محفز `push` من هنا لمنع نشر مزدوج.
 #
-# الأمان: التوكن في `secrets.VERCEL_TOKEN` ولا يُطبع؛ والأداة لا ترسله إلا
-# إلى api.vercel.com. غياب السر = no-op معلن لا نجاح وهمي.
+# سبب إضافة مسار REST أصلًا (تاريخي، 2026-12-07): تكامل Git توقف حينها عن إنشاء نشرات لدفعات main
+# (`failure: Deployment rate limited — retry in 24 hours` على 5c48ce6، ثم صفر statuses لأي دفعة لاحقة
+# من 9dfa1f2 حتى 1277756). تبقى الأداة نفسها (`tools/vercelDeploy.mjs`) مع بوابة ما بعد النشر.
 #
-# التزامن: نشر واحد في المرة. لا إلغاء لنشر جارٍ — إلغاء نشر إنتاج أسوأ من تأخره.
-#
-# مصدر التشغيل وحماية الأسرار (طبقتان):
-#   1) المنصّة: وظيفة `deploy` مربوطة بـ`environment: Production`؛ عند تقييد البيئة
-#      بفرع `main` وحصر أسرار النشر فيها (Environment Secrets)، يرفض GitHub تسليم
-#      الأسرار لأي تشغيل من فرع آخر حتى لو عُدِّل ملف الـYAML في ذلك الفرع.
-#   2) الخطوة الأولى: ترفض أي `GITHUB_REF` غير `refs/heads/main` دفاعًا في العمق.
+# مصدر التشغيل وحماية الأسرار (ثلاث طبقات، بلا `workflow_dispatch` ولا `push` حتى لا يوجد التفاف على CI):
+#   1) التحفيز: `workflow_run` لسير العمل `CI` (`name: CI` في `.github/workflows/ci.yml`) عند اكتماله (`completed`)
+#      على فرع `main` فقط. ملف الـworkflow نفسه يُقرأ من الفرع الافتراضي `main` حسب قواعد GitHub.
+#   2) خطوة `source` (fail-closed، تخرج برمز غير صفري `exit 1` عند الرفض): تكتب `allowed=false` أولًا
+#      ولا تكتب `allowed=true` إلا بعد التحقق من جميع الشروط:
+#        - `github.event_name == 'workflow_run'` و`GITHUB_REF == refs/heads/main`
+#        - `workflow_run.conclusion == 'success'`
+#        - `workflow_run.head_branch == 'main'`
+#        - `workflow_run.event == 'push'` (لا PR ولا cron ولا dispatch)
+#        - `workflow_run.head_repository.full_name == github.repository` (لا fork)
+#        - `DEPLOY_HEAD_SHA` (من `workflow_run.head_sha`، لا `github.sha` الذي هو رأس الفرع الافتراضي لحظة التشغيل)
+#          هو 40-hex ويساوي `workflow_run.head_sha` تمامًا.
+#        - وأن `DEPLOY_HEAD_SHA` يساوي رأس فرع `main` الحالي على origin (`git ls-remote … refs/heads/main`):
+#          إن تقدّم `main` لالتزام أحدث بعد نجاح CI (أو أُعيد تشغيل CI قديم بنجاح متأخر) فالتخطّي مقصود وغير فاشل:
+#          تبقى `allowed=false` وتخرج الخطوة `exit 0` بعد كتابة السبب في `$GITHUB_STEP_SUMMARY` و`reason=superseded-head-sha`
+#          فلا يُرسل نشر قديم فوق رأس أحدث، ويتعرّف سير ما بعد النشر على خطوة النشر المتخطّاة فلا يرفع إنذاراً كاذباً.
+#          أما تعذّر قراءة رأس `main` الحالي من origin فيفشل fail-closed بـ `exit 1` عبر `refuse`.
+#      ثم يعمل `actions/checkout` على `ref: ${{ steps.source.outputs.sha }}` ويتحقق فحص `git rev-parse HEAD`
+#      من تطابقه مع هذا الـSHA، ويمرّر النشر والتحقق `--sha` و`--expected-sha` نفس القيمة.
+#   3) المنصّة: وظيفة `deploy` مربوطة بـ`environment: Production` (سياسة الفروع فيها `main` تقاس على
+#      `GITHUB_REF` الذي يساوي `refs/heads/main` على `workflow_run`).
+#   مفتاح الإيقاف الطارئ `VERCEL_DEPLOY_HALTED` يبقى فعّالًا بعد بوابة المصدر.
 
 on:
-  push:
+  workflow_run:
+    workflows: ['CI']
+    types: [completed]
     branches: [main]
-  workflow_dispatch:
 
 permissions:
   contents: read
 
+# تسلسل تشغيلات النشر: لا إلغاء لنشر جارٍ (`cancel-in-progress: false`).
+# ملاحظة: التسلسل وحده لا يمنع تشغيلًا متأخرًا لـhead_sha قديم من العمل بعد تشغيل أحدث إن وُضع في الطابور بعده؛
+# لذلك بوابة `source` أدناه تشترط أيضًا أن يساوي `head_sha` رأس `main` الحالي على origin وإلا تتخطّاه.
 concurrency:
   group: deploy-production
   cancel-in-progress: false
@@ -38,72 +55,116 @@ jobs:
     timeout-minutes: 25
     environment: Production
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      # ---------------------------------------------------------------------
-      # بوّابة المصدر: سير العمل يُقرأ من الفرع الذي شُغّل عليه.
-      #
-      # `workflow_dispatch --ref <branch>` ينفّذ نسخة الفرع من الملف، لا نسخة
-      # main — فمن يملك صلاحية كتابة يستطيع تشغيل نسخة نُزع منها الإيقاف. هذه
-      # الخطوة ترفض كل ما ليس `refs/heads/main` قبل أي شيء آخر.
-      #
-      # ما لا تُغلقه: من يعدّل الملف على main مباشرة (بصلاحية كتابة) أو يكتب
-      # متغيّرات المستودع. الحماية هناك إدارةُ الصلاحيات لا YAML.
-      # ---------------------------------------------------------------------
-      - name: Refuse to deploy anything that is not main
+      - name: Gate on green CI on main for the exact head_sha (fail-closed)
         id: source
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          SOURCE_REF: ${{ github.ref }}
+          # على workflow_run قيمة github.sha هي رأس الفرع الافتراضي لحظة التشغيل (قد يكون أحدث)،
+          # فنربط هدف النشر بـ workflow_run.head_sha — الـSHA الذي اختبره CI فعلًا.
+          DEPLOY_HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          CI_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+          CI_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          CI_EVENT: ${{ github.event.workflow_run.event }}
+          CI_HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          CI_HEAD_REPO: ${{ github.event.workflow_run.head_repository.full_name }}
+          EXPECTED_REPO: ${{ github.repository }}
+          MAIN_BRANCH_URL: ${{ github.server_url }}/${{ github.repository }}.git
         run: |
-          ref="${GITHUB_REF:-}"
-          if [ "$ref" != "refs/heads/main" ]; then
-            echo "allowed=false" >> "$GITHUB_OUTPUT"
+          # الافتراضي رفض مغلق: `allowed=false` تُكتب أولًا، ولا تصبح `true` إلا في نهاية المسار المكتمل.
+          # عند أي إخفاق نخرج برمز غير صفري (`exit 1`) مع سبب صريح في السجل وفي `$GITHUB_STEP_SUMMARY`
+          # فتفشل الوظيفة علنًا وتُحجب كل خطوات checkout والنشر والتحقق المشروطة بـ `allowed == 'true'`.
+          echo "allowed=false" >> "$GITHUB_OUTPUT"
+
+          refuse() {
+            reason="$1"
             {
-              echo "### لا نشر: مصدر التشغيل ليس main"
+              echo "### النشر الإنتاجي مرفوض (fail-closed — لم يُرسل أي طلب نشر)"
               echo ""
-              echo "\`GITHUB_REF=$ref\` — سير العمل يُقرأ من الفرع الذي شُغّل عليه، فتشغيله من غير main يعني أن ملفه ليس الملف الموجود في main. لم يُرسل أي طلب نشر."
+              echo "السبب: $reason"
+              echo ""
+              echo "المسار الآلي الوحيد: دمج إلى \`main\` ← نجاح \`CI\` على الـSHA نفسه ← \`deploy-production.yml\` ← تحقق بعد النشر."
             } >> "$GITHUB_STEP_SUMMARY"
-            echo "::warning::production deploy refused: ref is not refs/heads/main (${ref:-<unset>})"
+            echo "::error::production deploy refused: $reason"
+            exit 1
+          }
+
+          ref="${SOURCE_REF:-${GITHUB_REF:-}}"
+
+          if [ "${EVENT_NAME:-}" != "workflow_run" ]; then
+            refuse "event غير مسموح: ${EVENT_NAME:-<empty>} — المسموح workflow_run لـCI فقط (لا push ولا workflow_dispatch)"
+          fi
+          if [ "$ref" != "refs/heads/main" ]; then
+            refuse "مرجع التشغيل ليس main (ref=${ref:-<empty>} — ليس main)"
+          fi
+          if [ "${CI_BRANCH:-}" != "main" ]; then
+            refuse "CI head_branch ليس main (branch=${CI_BRANCH:-<empty>} — ليس main)"
+          fi
+          if [ "${CI_CONCLUSION:-}" != "success" ]; then
+            refuse "CI conclusion=${CI_CONCLUSION:-<empty>} — النتيجة ليست success"
+          fi
+          if [ "${CI_EVENT:-}" != "push" ]; then
+            refuse "CI event=${CI_EVENT:-<empty>} — النشر التلقائي لأحداث push إلى main فقط، لا ${CI_EVENT:-<empty>}"
+          fi
+          if [ -z "${EXPECTED_REPO:-}" ] || [ "${CI_HEAD_REPO:-}" != "${EXPECTED_REPO:-}" ]; then
+            refuse "مستودع CI المصدر (${CI_HEAD_REPO:-<empty>}) لا يساوي هذا المستودع (${EXPECTED_REPO:-<empty>}) — مرفوض من fork أو مستودع آخر"
+          fi
+          if ! printf '%s' "${DEPLOY_HEAD_SHA:-}" | grep -Eq '^[0-9a-f]{40}$'; then
+            refuse "DEPLOY_HEAD_SHA ليس 40-hex صالحًا (${DEPLOY_HEAD_SHA:-<empty>})"
+          fi
+          if ! printf '%s' "${CI_HEAD_SHA:-}" | grep -Eq '^[0-9a-f]{40}$' || [ "$DEPLOY_HEAD_SHA" != "$CI_HEAD_SHA" ]; then
+            refuse "head_sha المراد نشره (${DEPLOY_HEAD_SHA:-<empty>}) لا يساوي head_sha الذي اجتاز CI (${CI_HEAD_SHA:-<empty>})"
+          fi
+
+          # حارس أحدثية الهدف مقابل رأس main الحالي على origin (يمنع انتهاء SHA أقدم بعد الأحدث):
+          # لو تقدّم main أثناء/بعد CI أو أُعيد تشغيل CI قديم لنفس head_sha بعد دمج أحدث، نتخطّى هذا التشغيل
+          # (`exit 0` مع بقاء `allowed=false`) ونكتب السبب في $GITHUB_STEP_SUMMARY بدل نشر الـSHA القديم.
+          if ! main_tip_line="$(git ls-remote "$MAIN_BRANCH_URL" refs/heads/main 2>/dev/null)"; then
+            refuse "تعذّر قراءة رأس فرع main الحالي من origin (git ls-remote فشل) — لا نشر دون التحقق من رأس main الحالي"
+          fi
+          main_tip="$(printf '%s\n' "$main_tip_line" | awk 'NR==1 {print $1}')"
+          if ! printf '%s' "$main_tip" | grep -Eq '^[0-9a-f]{40}$'; then
+            refuse "رأس main المقروء من origin غير صالح (main_tip=${main_tip:-<empty>}) — رفض fail-closed"
+          fi
+          if [ "$DEPLOY_HEAD_SHA" != "$main_tip" ]; then
+            echo "reason=superseded-head-sha" >> "$GITHUB_OUTPUT"
+            {
+              echo "### تخطّي النشر الإنتاجي (skip) — الالتزام لم يعد رأس \`main\` الحالي"
+              echo ""
+              echo "الـ\`head_sha\` الذي اجتاز \`CI\` هو \`${DEPLOY_HEAD_SHA}\`، بينما رأس فرع \`main\` الحالي على origin هو \`${main_tip}\`."
+              echo ""
+              echo "سبب التخطي: الـ\`head_sha\` أقدم من رأس \`main\` الحالي (superseded head_sha). لم يُرسل أي طلب نشر ولم يُستبدل الإنتاج به، والتشغيل ينتهي بنجاح لأن هذا تخطٍ مقصود لا خطأ."
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "::notice::production deploy skipped (superseded head_sha): CI head_sha=${DEPLOY_HEAD_SHA} != current origin/main tip ${main_tip} — no deployment requested"
             exit 0
           fi
+
+          echo "sha=${DEPLOY_HEAD_SHA}" >> "$GITHUB_OUTPUT"
+          echo "reason=ci-success-on-main" >> "$GITHUB_OUTPUT"
           echo "allowed=true" >> "$GITHUB_OUTPUT"
+          echo "::notice::production deploy allowed: CI conclusion=success on branch main for head_sha=${DEPLOY_HEAD_SHA}"
 
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.source.outputs.allowed == 'true'
         with:
-          node-version: 24
-          cache: npm
+          ref: ${{ steps.source.outputs.sha }}
+          fetch-depth: 2
 
-      # ---------------------------------------------------------------------
-      # الحزم قبل الخطة — بلا هذا تفشل الخطة نفسها.
-      #
-      # فحوصات الخطة تشمل `nodeTestSuite.mjs` (أُضيف إلى الوكيل في #207)،
-      # واختباره `tests/plainJsScope.test.mjs` يشغّل `npx eslint` على شجرة
-      # كاملة. بلا `node_modules` لا يجد npx سوى تحميل eslint وحده، فيفشل
-      # استيراد `eslint.config.mjs` (يستورد `globals` و`typescript-eslint`)
-      # بـERR_MODULE_NOT_FOUND، ويخرج برمز ≠1 فتسقط asserting الحارس ثم
-      # تسقط الخطة كلها وتُتخطى خطوات النشر.
-      #
-      # القياس: أول دفع بعد دمج #222 (2026-12-13 16:33Z) سقطت الخطوة
-      # `Run Python deployment agent preflight plan` بينما `verify` كان
-      # أخضرًا — لأن verify يشغّل `npm ci` أولًا وهذه الوظيفة لا تشغّله.
-      # التخطي الصامت كان سيُعلن «جاهز» بلا تغطية؛ التثبيت هو الإصلاح.
-      # ---------------------------------------------------------------------
-      - name: Install dependencies the preflight suites need
-        if: steps.source.outputs.allowed == 'true' && steps.halt.outputs.halted != 'true'
-        run: npm ci --no-audit --no-fund
+      - name: Verify checked-out HEAD equals the CI-tested SHA
+        if: steps.source.outputs.allowed == 'true'
+        env:
+          EXPECTED_SHA: ${{ steps.source.outputs.sha }}
+        run: |
+          actual="$(git rev-parse HEAD)"
+          if [ "$actual" != "$EXPECTED_SHA" ]; then
+            echo "::error::checked-out HEAD ($actual) differs from CI-tested head_sha ($EXPECTED_SHA) — refusing to deploy"
+            exit 1
+          fi
+          echo "::notice::runner checked out exact CI-tested head_sha: $actual"
 
-      # ---------------------------------------------------------------------
-      # مفتاح الإيقاف على مسار الدمج نفسه.
-      #
-      # `VERCEL_DEPLOY_HALTED` داخل `/api/vercel` يحمي المسار البرمجي وحده. أما
-      # نشر الدمج فيبدأ من هنا، فكان يحتاج مفتاحًا يقرأه هو نفسه. وهو **إيقاف
-      # صريح**: لا يُفعَّل إلا بقيمة معروفة، وغيابه لا يمنع النشر — لأن قلبه
-      # (مفتاح معكوس) يجعل خطأ إعداد واحد يوقف النشر دائمًا بلا سبب ظاهر.
-      #
-      # يُقرأ من Actions Variables وActions Secrets في **نفس** الـjob. المتغيّر
-      # هو المسار التشغيلي المفضّل لأنه مرئي للمشغّل، لكن السرّ المدعوم يمنع أن
-      # يصبح وضع الاسم في المخزن الآخر تعطيلًا صامتًا للحارس. إذا كانت **أي**
-      # قيمة منهما 1/true/yes يتوقف النشر؛ ولا تُطبع قيمة السر مطلقًا.
-      # ---------------------------------------------------------------------
       - name: Honour the operator halt (VERCEL_DEPLOY_HALTED)
         id: halt
+        if: steps.source.outputs.allowed == 'true'
         env:
           OPERATOR_HALT: ${{ vars.VERCEL_DEPLOY_HALTED }}
           OPERATOR_HALT_SECRET: ${{ secrets.VERCEL_DEPLOY_HALTED }}
@@ -162,46 +223,42 @@ jobs:
             fi
           fi
 
-      # بوابة معاينة حتمية عبر وكيل بايثون القياسي (stdlib-only، صفر طلبات نشر):
-      # تتحقق من ثوابت vercel.json وحراس بايثون وجاهزية الشجرة قبل محاولة النشر.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: steps.source.outputs.allowed == 'true'
+        with:
+          node-version: 24
+          cache: npm
+
+      # الحزم قبل الخطة — بلا هذا تفشل الخطة نفسها (`nodeTestSuite.mjs` يشغّل `npx eslint`).
+      - name: Install dependencies the preflight suites need
+        if: steps.source.outputs.allowed == 'true' && steps.halt.outputs.halted != 'true'
+        run: npm ci --no-audit --no-fund
+
+      # بوابة معاينة حتمية عبر وكيل بايثون القياسي قبل محاولة النشر — على الشجرة المطابقة للـSHA المختبَر.
       - name: Run Python deployment agent preflight plan
         id: agent_plan
         if: steps.source.outputs.allowed == 'true' && steps.halt.outputs.halted != 'true'
         env:
           VERCEL_PROJECT_ID: prj_UDgGto9dV7Fmfv3qNt3V0sbTCwVR
           VERCEL_TEAM_ID: team_ubevSn7SuqnPhhBKARvtDqtQ
-          TARGET_SHA: ${{ github.sha }}
+          TARGET_SHA: ${{ steps.source.outputs.sha }}
         run: python3 tools/vercel_deploy_agent.py plan --sha "$TARGET_SHA" --branch main --out /tmp/vercel-deploy-plan.json
 
-      # exit 0 = لا توكن (no-op صادق) أو نجاح؛ exit 1 = فشل نشر؛ exit 2 = لم يكتمل.
+      # exit 0 = لا توكن (لا يمرّ لأن Re-verify يشترط تطابق SHA) أو نجاح؛ exit 1/2 = فشل/تعثّر النشر.
+      # `--wait-ms 0`: لا انتظار لتكامل Git بعد الآن — `deploymentEnabled.main=false` أوقف نشره التلقائي.
       - name: Deploy the merged SHA to production
         id: deploy
         if: steps.source.outputs.allowed == 'true' && steps.halt.outputs.halted != 'true'
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-          # معرّف الفريق الحقيقي، مقيس من Vercel (2026-12-07)، لا مستخرجًا من
-          # رابط لوحة. القيمة السابقة `httpsgithubcomceliaelazamey-archcelapro2`
-          # كانت URL مشوّهًا (شرطات ونقاط محذوفة) من تعليق `vercel[bot]` مفكوك
-          # base64؛ و`vercelDeploy.mjs` يرسل أي قيمة لا تبدأ بـ`team_` كـslug،
-          # فكانت تُرسل حرفيًا كـ`slug=httpsgithubcom…` ولا تُحلّ مشروعًا.
-          #
-          # وهذا مهم لتوكن "Full Account": توثيق Vercel (2026-11-14) ينصّ أن
-          # التوكن الشامل يستهدف الفريق الافتراضي، ويحتاج `teamId` صريحًا
-          # لاستهداف فريق آخر — والقيمة المشوّهة كانت تسقط إلى فرع الـslug،
-          # فلا يصل أي `teamId` إطلاقًا. أي أن توكنًا جديدًا كان سيفشل أيضًا.
+          # معرّف الفريق الحقيقي المقيس من Vercel (2026-12-07): القيم غير المطابقة لنمط المعرّف المباشر تُرسل كـslug.
           VERCEL_TEAM_ID: team_ubevSn7SuqnPhhBKARvtDqtQ
           VERCEL_PROJECT_ID: prj_UDgGto9dV7Fmfv3qNt3V0sbTCwVR
-          # مسار بديل لا يحتاج توكن: انسخ رابط Deploy Hook من
-          # Vercel → celasay → Settings → Git → Deploy Hooks إلى السرّ
-          # VERCEL_DEPLOY_HOOK_URL. الأداة تتحقق من الـSHA بعد البناء.
           VERCEL_DEPLOY_HOOK_URL: ${{ secrets.VERCEL_DEPLOY_HOOK_URL }}
-          TARGET_SHA: ${{ github.sha }}
-        run: node tools/vercelDeploy.mjs --sha "$TARGET_SHA" --wait-ms 300000
+          TARGET_SHA: ${{ steps.source.outputs.sha }}
+        run: node tools/vercelDeploy.mjs --sha "$TARGET_SHA" --wait-ms 0
 
-      # تسليم/تأكيد عبر وكيل بايثون المحصّن بالمهلات وإعادة المحاولة والإشعارات:
-      # إن كان الإنتاج يخدم الـSHA بعد الخطوة السابقة يعيد ALREADY_SERVING فوراً
-      # دون استهلاك حصة بناء إضافية؛ وإن لم يخدمه (أو أُريد إرسال إشعارات Slack/Telegram)
-      # يتولى التقارب عبر محرك المهلات وفحص /api/health المصفّى من الأسرار.
+      # تأكيد/تقارب عبر وكيل بايثون؛ يعيد ALREADY_SERVING فوراً إن كان الإنتاج يخدم الـSHA نفسه.
       - name: Verify or converge deployment via Python agent (with optional notifications)
         id: py_agent
         if: steps.source.outputs.allowed == 'true' && steps.halt.outputs.halted != 'true'
@@ -214,7 +271,7 @@ jobs:
           SENTINEL_WEBHOOK_URL: ${{ secrets.SENTINEL_WEBHOOK_URL }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          TARGET_SHA: ${{ github.sha }}
+          TARGET_SHA: ${{ steps.source.outputs.sha }}
         run: |
           python3 tools/vercel_deploy_agent.py deploy \
             --sha "$TARGET_SHA" \
@@ -228,7 +285,7 @@ jobs:
             --notify \
             --out /tmp/vercel-deploy-agent.json
 
-      # لا نجاح صامت: لا توكن = لا نشر، والـjob يعلنها صراحةً بدل المرور الأخضر.
+      # لا نجاح صامت: لا توكن ولم تتطابق الصحة مع TARGET_SHA يفشل Re-verify أدناه صراحةً.
       - name: State plainly whether a deployment actually happened
         if: always()
         env:
@@ -236,52 +293,41 @@ jobs:
           REASON_OUT: ${{ steps.deploy.outputs.reason }}
           HALTED_OUT: ${{ steps.halt.outputs.halted }}
           ALLOWED_OUT: ${{ steps.source.outputs.allowed }}
+          SOURCE_REASON: ${{ steps.source.outputs.reason }}
+          TARGET_SHA: ${{ steps.source.outputs.sha }}
         run: |
-          if [ "$ALLOWED_OUT" = "false" ]; then
-            echo "production deploy refused: this run did not originate from refs/heads/main — no deployment was requested"
+          if [ "$ALLOWED_OUT" != "true" ]; then
+            if [ "${SOURCE_REASON:-}" = "superseded-head-sha" ]; then
+              echo "production deploy skipped: head_sha superseded by newer main tip — no deployment was requested (reason=superseded-head-sha)"
+            else
+              echo "production deploy refused: CI did not succeed on main for this head_sha or source is not main — no deployment was requested"
+            fi
             exit 0
           fi
           if [ "$HALTED_OUT" = "true" ]; then
-            # الإيقاف ليس فشلاً ولا نجاحًا: لا نشر طُلب أصلاً. قوله صراحةً يمنع
-            # قراءة التشغيل الأخضر كأنه نشر.
             echo "production deploy stopped by the operator halt (VERCEL_DEPLOY_HALTED) — no deployment was requested"
             exit 0
           fi
           if [ "$DEPLOYED" = "true" ]; then
-            echo "production is serving $GITHUB_SHA (reason=$REASON_OUT)"
+            echo "production is serving $TARGET_SHA (reason=$REASON_OUT)"
           else
-            # السبب يذهب إلى ملخّص التشغيل المرئي، لا إلى سجل لا يُقرأ.
             {
               echo "### لم يُنفَّذ نشر إنتاجي"
               echo ""
               echo "\`reason=${REASON_OUT:-unknown}\` — راجع سجل الخطوة السابقة لسطر \`token diagnosis\`."
               echo ""
-              # المسارَان يُسمّيان صراحةً: القارئ يحتاج أن يعرف أيّهما غاب،
-              # لا أن يقرأ نصيحة عامة عن صلاحيات قد تكون حاضرة أصلًا.
               echo "السبب أعلاه يسمّي آخر فشل فعلي (توكن أو hook). المسارَان: توكن Vercel بصلاحية \`read\` على المشاريع و\`deploy\` داخل الفريق المالك — أو \`VERCEL_DEPLOY_HOOK_URL\` الذي لا يحتاج توكنًا ولا رؤية للمشروع."
             } >> "$GITHUB_STEP_SUMMARY"
             echo "::warning::no production deployment was made (reason=${REASON_OUT:-unknown}) — see the token diagnosis line in the deploy step log and the job summary"
           fi
 
-      # لا نثق ببادئة SHA في الرد وحده: البوابة تعيد فحص عقد الصحة كاملاً.
+      # لا نثق ببادئة SHA ولا بنجاح أداة بلا أثر: البوابة تشترط أن يخدم الإنتاج TARGET_SHA الفعلي.
       - name: Re-verify the health contract after deploy
         if: always() && steps.source.outputs.allowed == 'true' && steps.halt.outputs.halted != 'true'
-        run: node tools/postDeployVerify.mjs --url 'https://celasay.vercel.app/api/health' --attempts 3 --delay-ms 10000 --expected-sha "${{ github.sha }}" --require-sha
+        env:
+          TARGET_SHA: ${{ steps.source.outputs.sha }}
+        run: node tools/postDeployVerify.mjs --url 'https://celasay.vercel.app/api/health' --attempts 3 --delay-ms 10000 --expected-sha "$TARGET_SHA" --require-sha
 
-  # ---------------------------------------------------------------------------
-  # فحص تهيئة — **لا ينشر شيئًا ولا يقرأ أي سرّ**.
-  #
-  # سؤال مطروح: هل اعتماديات Upstash موجودة في البيئة التي يعمل فيها التطبيق
-  # (Vercel)، لا في GitHub؟ وجودها كأسرار GitHub لا يمرّرها إلى Vercel.
-  #
-  # `runtime-readiness` في /api/health يُرجع `configured: true/false` و
-  # `backend: upstash|memory` — مسمّيات وحالات، بلا قيم وبلا توكنات — وهو نفس
-  # العقد المستخدم في tools/postDeployVerify.mjs. نقرأه فقط ونعلن الخلاصة:
-  #   configured && backend=upstash ⟵ المخزن المشترك فعّال في الإنتاج
-  #   وإلا ⟵ الاستهلاك في ذاكرة النسخة، أو رفض مغلق عند DEPLOY_CONSENT_STORE=shared
-  #
-  # لا يفشل التشغيل في حال تعذّر الوصول: هذا تقرير لا بوّابة.
-  # ---------------------------------------------------------------------------
   readiness:
     name: runtime readiness (read-only, no deploy)
     runs-on: ubuntu-latest

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync, existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 
 /**
  * Repo-consistency guard rails for the full audit round (2026-12-05).
@@ -251,9 +251,10 @@ describe('queue drain scheduler (GitHub Actions, never Vercel cron)', () => {
   });
 });
 
-describe('production deploy path (independent of the Git integration)', () => {
-  it('ships a main-only deploy workflow that pins every action by SHA', () => {
+describe('production deploy path (gated on CI success on main, independent of Git push auto-deploy)', () => {
+  it('ships a main-only workflow_run deploy workflow that pins every action by SHA', () => {
     const src = read('.github/workflows/deploy-production.yml');
+    expect(src).toContain('workflow_run:');
     expect(src).toContain('branches: [main]');
     expect(src).toContain('node tools/vercelDeploy.mjs --sha "$TARGET_SHA"');
     // نفس بوابة ما بعد النشر، لا نسخة ثانية من العقد.
@@ -278,14 +279,17 @@ describe('production deploy path (independent of the Git integration)', () => {
     expect(src).toContain('--wait-ms');
   });
 
-  it('vercel.json keeps main builds enabled so the Git integration can still deliver', () => {
+  it('vercel.json disables Git auto-deploy on main explicitly so Git cannot bypass CI (Cond 4)', () => {
     const cfg = JSON.parse(read('vercel.json')) as { git?: { deploymentEnabled?: Record<string, boolean> } };
-    expect(cfg.git?.deploymentEnabled?.main).toBe(true);
+    const enabled = cfg.git?.deploymentEnabled;
+    // وثائق Vercel: «By default, any unspecified branch is set to true» — حذف مفتاح main يعيد تفعيله!
+    expect(enabled && Object.prototype.hasOwnProperty.call(enabled, 'main')).toBe(true);
+    expect(enabled?.main).toBe(false);
   });
 });
 
 describe('Vercel build-quota guard', () => {
-  it('suppresses non-main prefix branches without overlapping main and enforces main-only ignoreCommand', () => {
+  it('disables main Git push deploys and non-main prefixes without catch-all and enforces ignoreCommand pin', () => {
     const cfg = JSON.parse(read('vercel.json')) as {
       framework?: string;
       buildCommand?: string;
@@ -306,11 +310,10 @@ describe('Vercel build-quota guard', () => {
 
     const enabled = cfg.git?.deploymentEnabled;
     expect(enabled).toBeTruthy();
-    // Empirical fix (2026-12-07, merge 9dfa1f2f): despite Vercel docs saying any
-    // matching `true` wins, catch-all `"**": false` silently blocks `main` deploys
-    // on Vercel's Git integration, and `"!main": false` is unreliable across dual
-    // projects. Use explicit non-overlapping prefix globs instead.
-    expect(enabled?.main).toBe(true);
+    // Non-overlapping prefix globs from 2026-12-07 (catch-all `**` and `!main` stay banned).
+    // 2026-12-21: `main` itself becomes explicit `false` — production deploys only after CI via
+    // `deploy-production.yml`, never from Vercel Git auto-deploy on `main` pushes.
+    expect(enabled?.main).toBe(false);
     expect(enabled?.['**']).toBeUndefined();
     expect(enabled?.['*']).toBeUndefined();
     expect(enabled?.['!main']).toBeUndefined();
@@ -319,7 +322,7 @@ describe('Vercel build-quota guard', () => {
     // Reject any non-main rule set to true or any rule without a slash prefix that could overlap `main`.
     for (const [pattern, allow] of Object.entries(enabled ?? {})) {
       if (pattern === 'main') {
-        expect(allow).toBe(true);
+        expect(allow).toBe(false);
       } else {
         expect(allow).toBe(false);
         expect(pattern.endsWith('/**')).toBe(true);
@@ -885,5 +888,121 @@ describe('evidence package matches the migration tree', () => {
 
   it('documents the CLI link trap that made db push target a local stack', () => {
     expect(read('README.md')).toContain('Target: local stack');
+  });
+});
+
+
+describe('PR1 Cond 4 guards — single CI-gated main deploy path cannot silently regress', () => {
+  const triggerSection = (src: string): string => {
+    const lines = src.split('\n');
+    const start = lines.findIndex((l) => l === 'on:');
+    expect(start, 'top-level on: must be unquoted plain key').toBeGreaterThanOrEqual(0);
+    const rest = lines.slice(start + 1);
+    const end = rest.findIndex((l) => /^[a-zA-Z_][\w-]*:\s*/.test(l));
+    return (end >= 0 ? rest.slice(0, end) : rest).join('\n');
+  };
+  const topWorkflowName = (src: string): string => {
+    const m = src.match(/^name:\s*([^\n]+)$/m);
+    expect(m, 'workflow must declare name:').toBeTruthy();
+    return m![1].trim();
+  };
+
+  it('deploy-production.yml triggers only on CI completed (no push: and no workflow_dispatch:) and its CI name matches ci.yml', () => {
+    const src = read('.github/workflows/deploy-production.yml');
+    const onBlock = triggerSection(src);
+    expect(onBlock).toContain('workflow_run:');
+    expect(onBlock).not.toMatch(/^\s+push:/m);
+    expect(onBlock).not.toMatch(/^\s+workflow_dispatch:/m);
+    expect(onBlock).toContain('workflows: [\'CI\']');
+    expect(onBlock).toContain('types: [completed]');
+    expect(onBlock).toContain('branches: [main]');
+    expect(topWorkflowName(read('.github/workflows/ci.yml'))).toBe('CI');
+  });
+
+  it('deploys and checks out exactly steps.source.outputs.sha (workflow_run.head_sha), never default-branch tip github.sha', () => {
+    const src = read('.github/workflows/deploy-production.yml');
+    const nonComment = src.split('\n').filter((l) => !l.trim().startsWith('#')).join('\n');
+    expect(nonComment).not.toContain('github.sha');
+    expect(src).toContain("DEPLOY_HEAD_SHA: ${{ github.event.workflow_run.head_sha }}");
+    expect(src).toContain('ref: ${{ steps.source.outputs.sha }}');
+    expect(src).toContain('TARGET_SHA: ${{ steps.source.outputs.sha }}');
+    expect(src).toContain('git rev-parse HEAD');
+    expect(src).toContain('exit 1');
+    // deploy job keeps Production environment isolation for VERCEL_TOKEN.
+    const deployJob = src.split('\n  deploy:\n')[1].split('\n  readiness:')[0];
+    expect(deployJob).toContain('environment: Production');
+  });
+
+  it('post-deploy verify runs after Deploy production on main for its head_sha, not racing on push', () => {
+    const post = read('.github/workflows/post-deploy-verify.yml');
+    const onBlock = triggerSection(post);
+    expect(onBlock).not.toMatch(/^\s+push:/m);
+    expect(onBlock).toContain('workflow_run:');
+    expect(onBlock).toContain("workflows: ['Deploy production']");
+    expect(onBlock).toContain('branches: [main]');
+    expect(topWorkflowName(read('.github/workflows/deploy-production.yml'))).toBe('Deploy production');
+    expect(post).toContain('github.event.workflow_run.head_sha');
+    expect(post).toContain('--require-sha');
+    expect(post).toContain('productionPass.mjs');
+  });
+
+  it('tools/deploy_gate.py behaviorally rejects main:true and accepts main:false (fails if gate reverts)', () => {
+    const realCfg = JSON.parse(read('vercel.json')) as Record<string, unknown>;
+    const cases = [
+      realCfg,
+      { ...realCfg, git: { deploymentEnabled: { ...(realCfg.git as { deploymentEnabled: Record<string, boolean> }).deploymentEnabled, main: true } } },
+      {
+        ...realCfg,
+        git: {
+          deploymentEnabled: Object.fromEntries(
+            Object.entries((realCfg.git as { deploymentEnabled: Record<string, boolean> }).deploymentEnabled).filter(([k]) => k !== 'main')
+          ),
+        },
+      },
+    ];
+    const py = [
+      'import sys, json',
+      'sys.path.insert(0, "tools")',
+      'import deploy_gate as dg',
+      'cases = json.loads(sys.stdin.read())',
+      'print(json.dumps([dg.evaluate_vercel_config(c) for c in cases]))',
+    ].join('\n');
+    const r = spawnSync('python3', ['-c', py], { input: JSON.stringify(cases), encoding: 'utf8' });
+    expect(r.status, r.stderr).toBe(0);
+    const results = JSON.parse(r.stdout.trim()) as string[][];
+    expect(results[0]).toEqual([]);
+    expect(results[1].some((e) => e.startsWith('deploymentEnabled-main-not-false'))).toBe(true);
+    expect(results[2].some((e) => e.startsWith('deploymentEnabled-main-not-false'))).toBe(true);
+  });
+
+  it('deploy serializes via concurrency (no cancel-in-progress) and skips superseded head_sha compared to live origin/main', () => {
+    const src = read('.github/workflows/deploy-production.yml');
+    expect(src).toContain('concurrency:\n  group: deploy-production\n  cancel-in-progress: false');
+    const srcStep = src.split('id: source\n')[1].split('- uses: actions/checkout')[0];
+    expect(srcStep).toContain('git ls-remote "$MAIN_BRANCH_URL" refs/heads/main');
+    expect(srcStep).toContain('reason=superseded-head-sha');
+    expect(srcStep).toContain('$GITHUB_STEP_SUMMARY');
+    expect(srcStep).toContain('if [ "$DEPLOY_HEAD_SHA" != "$main_tip" ]; then');
+    // خطوات النشر الفعلية ما زالت تُحجب ما لم تكتب source قيمة allowed=true في نهاية مسار متكامل.
+    expect(srcStep.lastIndexOf('allowed=true')).toBeGreaterThan(srcStep.indexOf('reason=superseded-head-sha'));
+  });
+
+  it('post-deploy verify skips SHA check only on confirmed skipped DP deploy and is not followed by a 4th workflow_run link (Sentinel uses cron only)', () => {
+    const post = read('.github/workflows/post-deploy-verify.yml');
+    expect(post).toContain('id: dpdeployed');
+    expect(post).toContain('actions: read');
+    expect(post).toContain("if: steps.dpdeployed.outputs.ran != 'false'");
+    expect(post).not.toMatch(/^\s+push:/m);
+    // لا مستمع workflow_run لـPDV ولا workflow_run في Sentinel (Sentinel schedule/workflow_dispatch فقط).
+    for (const file of readdirSync('.github/workflows').filter((f) => f.endsWith('.yml'))) {
+      const body = read(`.github/workflows/${file}`);
+      if (body.includes('workflow_run:')) {
+        expect(body, `${file} must not listen to Post-deploy verify`).not.toContain("workflows: ['Post-deploy verify");
+        expect(body, `${file} must not listen to Post-deploy verify`).not.toContain("Post-deploy verify (production)',\n");
+      }
+    }
+    const sentinel = read('.github/workflows/sentinel.yml');
+    expect(sentinel).not.toContain('workflow_run:');
+    expect(sentinel).toContain('cron:');
   });
 });

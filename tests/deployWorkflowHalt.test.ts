@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { readFileSync, mkdtempSync, readFileSync as read } from 'node:fs';
+import { readFileSync, readdirSync, writeFileSync, chmodSync, mkdtempSync, readFileSync as read } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -7,8 +7,10 @@ import { spawnSync } from 'node:child_process';
 /**
  * مفتاح الإيقاف على **مسار الدمج**، لا على `/api/vercel` وحده.
  *
- * المشكلة المقيسة: `deploy-production.yml` يبدأ بنشر إنتاجي عند كل دفعة على
- * `main`. و`VERCEL_DEPLOY_HALTED` الذي تقرأه المكتبة يعيش داخل التطبيق، فلا
+ * المسار بعد قياس 2026-12-21: `deploy-production.yml` يعمل فقط عبر `workflow_run`
+ * لنجاح `CI` على دفعة `push` إلى `main` لنفس `head_sha` (بلا `push:` وبلا `workflow_dispatch`
+ * حتى لا يكون هناك التفاف على CI)، و`deploymentEnabled.main=false` أوقف نشر Git التلقائي.
+ * مفتاح `VERCEL_DEPLOY_HALTED` يبقى مقروءًا بعد بوابة المصدر:
  * يصل إلى job يبدأ قبل النشر. فدمجٌ واحد ينشر، بلا أي إيقاف.
  *
  * القياس هنا **تنفيذ** لا قراءة: يُستخرج جسم خطوة الإيقاف من الـworkflow كما
@@ -28,7 +30,10 @@ const WORKFLOW = '.github/workflows/deploy-production.yml';
  * @param stepId قيمة `id:` للخطوة
  */
 function stepScript(stepId: string): string {
-  const src = readFileSync(WORKFLOW, 'utf8');
+  return stepScriptIn(WORKFLOW, stepId);
+}
+function stepScriptIn(file: string, stepId: string): string {
+  const src = readFileSync(file, 'utf8');
   const lines = src.split('\n');
   const start = lines.findIndex((l) => l.includes(`id: ${stepId}`));
   if (start < 0) throw new Error(`step ${stepId} not found`);
@@ -107,6 +112,88 @@ function finalHalted(out: string): string | null {
     .map((l) => l.slice('halted='.length).trim());
   return vals.length ? vals[vals.length - 1] : null;
 }
+/** آخر قيمة `allowed` مكتوبة — البوابة تكتب false أولًا ولا تكتب true إلا بعد كل الشروط. */
+function finalAllowed(out: string): string | null {
+  const vals = out
+    .split('\n')
+    .filter((l) => l.startsWith('allowed='))
+    .map((l) => l.slice('allowed='.length).trim());
+  return vals.length ? vals[vals.length - 1] : null;
+}
+const TEST_CI_SHA = '0123456789abcdef0123456789abcdef01234567';
+const OTHER_SHA = 'fedcba9876543210fedcba9876543210fedcba98';
+const VALID_SOURCE_ENV: Record<string, string> = {
+  EVENT_NAME: 'workflow_run',
+  SOURCE_REF: 'refs/heads/main',
+  DEPLOY_HEAD_SHA: TEST_CI_SHA,
+  CI_CONCLUSION: 'success',
+  CI_BRANCH: 'main',
+  CI_EVENT: 'push',
+  CI_HEAD_SHA: TEST_CI_SHA,
+  CI_HEAD_REPO: 'celiaelazamey-arch/celasay',
+  EXPECTED_REPO: 'celiaelazamey-arch/celasay',
+  MAIN_TIP_FOR_TEST: TEST_CI_SHA,
+};
+
+/**
+ * مجلد مؤقت فيه `git` و`curl` وهميّان يُضافان أولًا إلى `PATH` أثناء اختبار الخطوات
+ * التي تحتاج قراءة حيّة من origin أو GitHub API — فتُختبَر كتابة الخطوة الفعلية بلا شبكة.
+ * سلوك الأداة الوهمية يتحكّم به فقط عبر متغيرات البيئة الممرّرة لكل تشغيل.
+ */
+let mockBinCache: string | null = null;
+function mockBinDir(): string {
+  if (mockBinCache) return mockBinCache;
+  const dir = mkdtempSync(join(tmpdir(), 'pr1-mock-bin-'));
+  const gitScript = [
+    '#!/bin/sh',
+    'if [ "${MOCK_GIT_FAIL:-0}" = "1" ]; then',
+    '  echo "mock git ls-remote network error" >&2',
+    '  exit 128',
+    'fi',
+    'printf \'%s\\trefs/heads/main\\n\' "${MAIN_TIP_FOR_TEST-0123456789abcdef0123456789abcdef01234567}"',
+    '',
+  ].join('\n');
+  const curlScript = [
+    '#!/bin/sh',
+    'if [ "${MOCK_CURL_FAIL:-0}" = "1" ]; then',
+    '  echo "curl: mock HTTP failure" >&2',
+    '  exit 22',
+    'fi',
+    'printf \'%s\' "${MOCK_CURL_JSON:-}"',
+    '',
+  ].join('\n');
+  writeFileSync(join(dir, 'git'), gitScript);
+  writeFileSync(join(dir, 'curl'), curlScript);
+  chmodSync(join(dir, 'git'), 0o755);
+  chmodSync(join(dir, 'curl'), 0o755);
+  mockBinCache = dir;
+  return dir;
+}
+function withMockPath(extra: Record<string, string>): Record<string, string> {
+  return { PATH: `${mockBinDir()}:${process.env.PATH ?? ''}`, ...extra };
+}
+function runSource(overrides: Record<string, string> = {}) {
+  return runStep(stepScript('source'), withMockPath({
+    ...VALID_SOURCE_ENV,
+    MAIN_BRANCH_URL: 'https://github.example.test/celiaelazamey-arch/celasay.git',
+    ...overrides,
+  }));
+}
+function lastOutput(out: string, key: string): string | null {
+  const vals = out.split('\n').filter((l) => l.startsWith(`${key}=`)).map((l) => l.slice(key.length + 1).trim());
+  return vals.length ? vals[vals.length - 1] : null;
+}
+const PD_WORKFLOW = '.github/workflows/post-deploy-verify.yml';
+function runPdStep(overrides: Record<string, string> = {}) {
+  return runStep(stepScriptIn(PD_WORKFLOW, 'dpdeployed'), withMockPath({
+    EVENT_NAME: 'workflow_run',
+    API_URL: 'https://api.github.example.test',
+    EXPECTED_REPO: 'celiaelazamey-arch/celasay',
+    DP_RUN_ID: '987654321',
+    GH_TOKEN: 'x',
+    ...overrides,
+  }));
+}
 function runHalt(value: string | undefined, secretValue?: string) {
   const extra: Record<string, string> = {};
   if (value !== undefined) extra.OPERATOR_HALT = value;
@@ -146,8 +233,9 @@ describe('بنية deploy-production.yml', () => {
   const jobs = jobBlocks(src);
 
   it('يحتوي job النشر وjob التهيئة — لا ثالث (المفاتيح العليا ليست jobs)', () => {
-    // `on:` يضم `push:` و`workflow_dispatch:` بإزاحة مشابهة، فتُستبعد صراحةً.
-    const ignored = new Set(['push', 'workflow_dispatch']);
+    // `on:` يضم `workflow_run:` بإزاحة مشابهة، فتُستبعد صراحةً
+    // (و`push` يبقى في القائمة كحارس حتى لو حاول أحد إعادته دون فحص البنية).
+    const ignored = new Set(['push', 'workflow_dispatch', 'workflow_run', 'pull_request']);
     const jobNames = Object.keys(jobs).filter((k) => !ignored.has(k)).sort();
     expect(jobNames).toEqual(['deploy', 'readiness']);
   });
@@ -468,20 +556,104 @@ describe('مفتاح إيقاف مسار الدمج — تنفيذ فعلي لل
     expect(halted.out).not.toContain('halted=false');
   });
 
-  it('خطوة المصدر: مرفوض من الفرع، مسموح من refs/heads/main', () => {
-    const script = stepScript('source');
-    for (const ref of ['refs/heads/arena/a3dad4a7-celasay', 'refs/tags/v1.0.0', '']) {
-      const r = runStep(script, { GITHUB_REF: ref });
-      expect(r.status, `ref=${ref} stderr=${r.stderr}`).toBe(0);
-      expect(r.out).toContain('allowed=false');
+  it('خطوة المصدر (Cond 1): تسمح فقط لـCI ناجح على push إلى main من نفس المستودع لنفس head_sha', () => {
+    const ok = runSource();
+    expect(ok.status, `stderr=${ok.stderr}`).toBe(0);
+    expect(finalAllowed(ok.out)).toBe('true');
+    expect(ok.out).toContain(`sha=${TEST_CI_SHA}`);
+    expect(ok.stdout).not.toContain('production deploy refused');
+    expect(ok.stdout).not.toContain('::error::');
+  });
+
+  it('Cond 1/4: يرفض برمز غير صفري كل conclusion عدا success (ومنها failure وcancelled والغياب)', () => {
+    for (const conclusion of ['failure', 'cancelled', 'timed_out', 'skipped', 'neutral', 'action_required', '']) {
+      const r = runSource({ CI_CONCLUSION: conclusion });
+      expect(r.status, `conclusion=${conclusion} must exit non-zero`).not.toBe(0);
+      expect(finalAllowed(r.out), `conclusion=${conclusion} must refuse`).toBe('false');
       expect(r.out).not.toContain('allowed=true');
-      expect(r.stdout).toContain('::warning::production deploy refused');
+      expect(r.stdout).toContain('production deploy refused');
+      expect(r.summary).toContain('النشر الإنتاجي مرفوض');
+      expect(r.summary).toContain('CI conclusion');
+    }
+  });
+
+  it('Cond 1/4: يرفض برمز غير صفري branch غير main أو event غير push أو ref تشغيل غير main', () => {
+    for (const branch of ['develop', 'arena/a3dad4a7-celasay', 'feat/test', '']) {
+      const r = runSource({ CI_BRANCH: branch });
+      expect(r.status, `CI_BRANCH=${branch}`).not.toBe(0);
+      expect(finalAllowed(r.out), `CI_BRANCH=${branch}`).toBe('false');
+      expect(r.out).not.toContain('allowed=true');
+    }
+    for (const event of ['pull_request', 'workflow_dispatch', 'schedule', '']) {
+      const r = runSource({ CI_EVENT: event });
+      expect(r.status, `CI_EVENT=${event}`).not.toBe(0);
+      expect(finalAllowed(r.out), `CI_EVENT=${event}`).toBe('false');
+      expect(r.out).not.toContain('allowed=true');
+    }
+    for (const ref of ['refs/heads/arena/a3dad4a7-celasay', 'refs/tags/v1.0.0', '']) {
+      const r = runSource({ SOURCE_REF: ref });
+      expect(r.status).not.toBe(0);
+      expect(finalAllowed(r.out), `SOURCE_REF=${ref}`).toBe('false');
+      expect(r.out).not.toContain('allowed=true');
       expect(r.summary).toContain('ليس main');
     }
-    const ok = runStep(script, { GITHUB_REF: 'refs/heads/main' });
-    expect(ok.status).toBe(0);
-    expect(ok.out).toContain('allowed=true');
-    expect(ok.stdout).not.toContain('::warning::');
+  });
+
+  it('Cond 1/4: يرفض برمز غير صفري فرع main القادم من مستودع آخر (fork)', () => {
+    for (const repo of ['someone-else/celasay', 'celiaelazamey-arch/celasay-fork', '']) {
+      const r = runSource({ CI_HEAD_REPO: repo });
+      expect(r.status).not.toBe(0);
+      expect(finalAllowed(r.out)).toBe('false');
+      expect(r.out).not.toContain('allowed=true');
+      expect(r.summary).toContain('المستودع');
+    }
+  });
+
+  it('Cond 1/4: يرفض برمز غير صفري نشر غير head_sha الذي اجتاز CI (مثل github.sha لرأس main الأحدث)', () => {
+    const newerMainTip = runSource({ DEPLOY_HEAD_SHA: OTHER_SHA, CI_HEAD_SHA: TEST_CI_SHA });
+    expect(newerMainTip.status).not.toBe(0);
+    expect(finalAllowed(newerMainTip.out)).toBe('false');
+    expect(newerMainTip.out).not.toContain('allowed=true');
+    expect(newerMainTip.summary).toContain('head_sha');
+
+    for (const bad of ['', 'abc1234', 'Z'.repeat(40), 'g'.repeat(40)]) {
+      const r1 = runSource({ DEPLOY_HEAD_SHA: bad });
+      expect(r1.status).not.toBe(0);
+      expect(finalAllowed(r1.out)).toBe('false');
+      const r2 = runSource({ CI_HEAD_SHA: bad, DEPLOY_HEAD_SHA: TEST_CI_SHA });
+      expect(r2.status).not.toBe(0);
+      expect(finalAllowed(r2.out)).toBe('false');
+    }
+  });
+
+  it('Cond 1/4: خطوة source نفسها ترفض exit≠0 إن جاءها push أو pull_request أو workflow_dispatch أو schedule', () => {
+    for (const ev of ['push', 'pull_request', 'pull_request_target', 'workflow_dispatch', 'schedule', '']) {
+      const r = runSource({ EVENT_NAME: ev });
+      expect(r.status, `EVENT_NAME=${ev}`).not.toBe(0);
+      expect(finalAllowed(r.out), `EVENT_NAME=${ev}`).toBe('false');
+      expect(r.out).not.toContain('allowed=true');
+    }
+  });
+
+  it('البنية (Cond 4): كل خطوات deploy بعد بوابة source مشروطة بـ allowed==true (عدا تقرير always)', () => {
+    const text = readFileSync(WORKFLOW, 'utf8');
+    const jobLines = text.split('  deploy:\n')[1].split('\n  readiness:')[0].split('\n');
+    const starts = jobLines.map((l, i) => (/^      - /.test(l) ? i : -1)).filter((i) => i >= 0);
+    expect(starts.length).toBeGreaterThanOrEqual(8);
+    const blocks = starts.map((st, idx) =>
+      jobLines.slice(st, idx + 1 < starts.length ? starts[idx + 1] : jobLines.length).join('\n')
+    );
+    for (const block of blocks) {
+      const label = block.split('\n')[0].trim();
+      if (label.includes('id: source') || block.includes('\n        id: source')) continue;
+      if (label.includes('State plainly whether a deployment actually happened')) {
+        expect(block).toContain('if: always()');
+        continue;
+      }
+      expect(block, `${label} must be gated on steps.source.outputs.allowed == 'true'`).toMatch(
+        /^\s+if: .*steps\.source\.outputs\.allowed == 'true'/m
+      );
+    }
   });
 
   it('خطوة المصدر تسبق الإيقاف والنشر — لا نشر بلا بوّابة مصدر خضراء', () => {
@@ -532,5 +704,153 @@ describe('مفتاح إيقاف مسار الدمج — تنفيذ فعلي لل
     expect(pyRun).not.toContain('${{');
     expect(pyRun).toContain('python3 tools/vercel_deploy_agent.py deploy');
     expect(pyRun).toContain('--notify');
+  });
+});
+
+describe('PR1 Q2 — حارس رأس main الحالي يمنع نشر SHA أقدم بعد الأحدث', () => {
+  it('يتخطّى (skip برمز 0 وallowed=false) الـhead_sha عندما تقدّم main لالتزام أحدث ويكتب السبب في GITHUB_STEP_SUMMARY', () => {
+    const r = runSource({ MAIN_TIP_FOR_TEST: OTHER_SHA });
+    expect(r.status, `stale head_sha must be a clean skip, stderr=${r.stderr}`).toBe(0);
+    expect(finalAllowed(r.out)).toBe('false');
+    expect(r.out).not.toContain('allowed=true');
+    expect(r.out).not.toMatch(/^sha=/m);
+    expect(r.out).toContain('reason=superseded-head-sha');
+    expect(r.summary).toContain('تخطّي النشر الإنتاجي');
+    expect(r.summary).toContain('superseded head_sha');
+    expect(r.summary).toContain(TEST_CI_SHA);
+    expect(r.summary).toContain(OTHER_SHA);
+    expect(r.stdout).toContain('production deploy skipped (superseded head_sha)');
+    expect(r.stdout).not.toContain('::error::');
+    expect(r.stdout).not.toContain('production deploy allowed');
+  });
+
+  it('رفض fail-closed (exit 1) عند تعذّر قراءة رأس main من origin أو قيمة غير 40-hex — لا يتخطّى صامتًا ولا ينشر', () => {
+    const tipCases: Record<string, string>[] = [
+      { MOCK_GIT_FAIL: '1' },
+      { MAIN_TIP_FOR_TEST: '' },
+      { MAIN_TIP_FOR_TEST: 'abc1234' },
+      { MAIN_TIP_FOR_TEST: 'z'.repeat(40) },
+  ];
+    for (const over of tipCases) {
+      const r = runSource(over);
+      expect(r.status, `over=${JSON.stringify(over)}`).not.toBe(0);
+      expect(finalAllowed(r.out)).toBe('false');
+      expect(r.out).not.toContain('allowed=true');
+      expect(r.stdout).toContain('production deploy refused');
+      expect(r.summary).toContain('النشر الإنتاجي مرفوض');
+    }
+  });
+
+  it('الحارس داخل خطوة source قبل sha وallowed=true وبنصه بلا github.sha، وState plainly يفرّق التخطي عن الرفض', () => {
+    const script = stepScript('source');
+    const codeOnly = script.split('\n').filter((l) => !l.trim().startsWith('#')).join('\n');
+    expect(codeOnly).not.toContain('github.sha');
+    expect(codeOnly).toContain('git ls-remote "$MAIN_BRANCH_URL" refs/heads/main');
+    expect(codeOnly.indexOf('reason=superseded-head-sha')).toBeLessThan(codeOnly.lastIndexOf('echo "allowed=true"'));
+    expect(codeOnly).toContain('exit 0');
+    const src = readFileSync(WORKFLOW, 'utf8');
+    expect(src).toContain('concurrency:\n  group: deploy-production\n  cancel-in-progress: false');
+
+    const lines = src.split('\n');
+    const stIdx = lines.findIndex((l) => l.includes('name: State plainly whether a deployment actually happened'));
+    const runAt = lines.findIndex((l, i) => i > stIdx && /^\s+run: \|$/.test(l));
+    const indent = lines[runAt].search(/run:/);
+    const body: string[] = [];
+    for (let i = runAt + 1; i < lines.length; i += 1) {
+      const line = lines[i];
+      if (line.trim() === '') { body.push(''); continue; }
+      const lead = line.length - line.trimStart().length;
+      if (lead <= indent) break;
+      body.push(line.slice(indent));
+    }
+    const r = runStep(body.join('\n'), { HALTED_OUT: 'false', ALLOWED_OUT: 'false', SOURCE_REASON: 'superseded-head-sha' });
+    expect(r.status).toBe(0);
+    expect(r.stdout).toContain('production deploy skipped');
+    expect(r.stdout).not.toContain('production deploy refused');
+    expect(r.stdout).not.toContain('::warning::');
+  });
+});
+
+describe('PR1 Q2 — post-deploy-verify يتخطّى الفحص فقط إن تخطّى DP خطوة النشر فعلًا ولا يسلسل مستمعًا رابعًا', () => {
+  const pdJobs = (stepsConclusion: string, jobConclusion = 'success') => JSON.stringify({
+    jobs: [
+      {
+        name: 'deploy',
+        conclusion: jobConclusion,
+        steps: [
+          { name: 'Gate on green CI on main for the exact head_sha (fail-closed)', conclusion: 'success' },
+          { name: 'Deploy the merged SHA to production', conclusion: stepsConclusion },
+        ],
+      },
+    ],
+  });
+
+  it('يُجري التحقق العادي (ran=true) عندما نُفِّذت خطوة النشر فعليًا وعند workflow_dispatch حتى لو تعذّر API', () => {
+    const r1 = runPdStep({ MOCK_CURL_JSON: pdJobs('success') });
+    expect(r1.status).toBe(0);
+    expect(lastOutput(r1.out, 'ran')).toBe('true');
+
+    const r2 = runPdStep({ EVENT_NAME: 'workflow_dispatch', MOCK_CURL_FAIL: '1' });
+    expect(r2.status).toBe(0);
+    expect(lastOutput(r2.out, 'ran')).toBe('true');
+  });
+
+  it('يتخطّى الفحص بهدوء (ran=false برمز 0 مع السبب في الملخص) إن كانت خطوة النشر أو job النشر نفسها skipped', () => {
+    const byStep = runPdStep({ MOCK_CURL_JSON: pdJobs('skipped') });
+    expect(byStep.status).toBe(0);
+    expect(lastOutput(byStep.out, 'ran')).toBe('false');
+    expect(byStep.summary).toContain('تخطّي التحقق بعد النشر');
+    expect(byStep.stdout).toContain('skipping post-deploy verification');
+
+    const byJob = runPdStep({ MOCK_CURL_JSON: pdJobs('skipped', 'skipped') });
+    expect(byJob.status).toBe(0);
+    expect(lastOutput(byJob.out, 'ran')).toBe('false');
+  });
+
+  it('fail-safe للتحقق القراءة-فقط: عطل API أو JSON غير صالح أو بنية غير معروفة لا تُسقط الفحص ولا تتخطّاه (تبقى ran=true)', () => {
+    const curlCases: Record<string, string>[] = [
+      { MOCK_CURL_FAIL: '1' },
+      { MOCK_CURL_JSON: 'not-json{' },
+      { MOCK_CURL_JSON: '{"jobs":[]}' },
+      { MOCK_CURL_JSON: pdJobs('skipped').replace('Deploy the merged SHA to production', 'renamed-step') },
+    ];
+    for (const over of curlCases) {
+      const r = runPdStep(over);
+      expect(r.status).toBe(0);
+      expect(lastOutput(r.out, 'ran')).toBe('true');
+      expect(r.out).not.toContain('ran=false');
+    }
+  });
+
+  it('خطوات التحقق في post-deploy-verify مشروطة برغم معرفة أن النشر جرى ولا يوجد workflow رابع عبر workflow_run بعد PDV أو في Sentinel', () => {
+    const post = readFileSync(PD_WORKFLOW, 'utf8');
+    expect(post).toContain('actions: read');
+    for (const name of [
+      'uses: actions/checkout@',
+      'uses: actions/setup-node@',
+      'name: Wait for deploy propagation and verify health contract + commit SHA',
+      'name: Production PASS gate (live URL serves the merged commit)',
+      'name: Pinned Drive folder is the one the owner chose (digest, not id)',
+    ]) {
+      const idx = post.split('\n').findIndex((l) => l.trim().replace(/^-\s+/, '').startsWith(name));
+      expect(idx, `step not found: ${name}`).toBeGreaterThan(0);
+      const block = post.split('\n').slice(idx, idx + 12);
+      const nextIdx = block.findIndex((l, i) => i > 0 && /^      - /.test(l));
+      const after = block.slice(0, nextIdx === -1 ? block.length : nextIdx).join('\n');
+      expect(after).toContain("if: steps.dpdeployed.outputs.ran != 'false'");
+    }
+
+    // لا workflow رابع ينتظر اكتمال PDV عبر workflow_run — السلسلة تقف عند PDV.
+    const wfDir = '.github/workflows';
+    for (const f of readdirSync(wfDir).filter((n) => n.endsWith('.yml'))) {
+      const text = readFileSync(join(wfDir, f), 'utf8');
+      if (text.includes('workflow_run:')) {
+        expect(text, `${f} must not chain from Post-deploy verify`).not.toContain("Post-deploy verify (production)'");
+      }
+    }
+    const sentinel = readFileSync('.github/workflows/sentinel.yml', 'utf8');
+    expect(sentinel).not.toContain('workflow_run:');
+    expect(sentinel).toContain('schedule:');
+    expect(sentinel).toContain('workflow_dispatch:');
   });
 });

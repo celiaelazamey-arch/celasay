@@ -106,6 +106,41 @@ class DeployGateTests(unittest.TestCase):
         self.assertTrue(any("ignoreCommand" in e for e in errs))
         self.assertTrue(any("forbidden-catchall:**" in e for e in errs))
         self.assertTrue(any("missing-prefix:arena/**" in e for e in errs))
+        self.assertTrue(any("deploymentEnabled-main-not-false" in e for e in errs))
+
+    def test_evaluate_vercel_config_requires_explicit_main_false(self) -> None:
+        # يجب أن يفشل الباب إن عاد `main: true`، أو حُذف المفتاح (لأن افتراض Vercel
+        # للفروع غير المذكورة هو true كما تنص وثائقه)، أو تحول إلى قيمة غير False.
+        repo_cfg = json.loads((ROOT / "vercel.json").read_text(encoding="utf-8"))
+        self.assertIs(repo_cfg["git"]["deploymentEnabled"]["main"], False)
+        self.assertEqual(dg.evaluate_vercel_config(repo_cfg), [])
+
+        base = json.loads(json.dumps(repo_cfg))
+
+        main_true = json.loads(json.dumps(base))
+        main_true["git"]["deploymentEnabled"]["main"] = True
+        self.assertIn(
+            "deploymentEnabled-main-not-false:True",
+            dg.evaluate_vercel_config(main_true),
+        )
+
+        main_missing = json.loads(json.dumps(base))
+        del main_missing["git"]["deploymentEnabled"]["main"]
+        self.assertIn(
+            "deploymentEnabled-main-not-false:None",
+            dg.evaluate_vercel_config(main_missing),
+        )
+
+        main_none = json.loads(json.dumps(base))
+        main_none["git"]["deploymentEnabled"]["main"] = None
+        self.assertTrue(
+            any(e.startswith("deploymentEnabled-main-not-false") for e in dg.evaluate_vercel_config(main_none))
+        )
+
+        # رفض catch-all حتى مع main=false (حماية من القاعدة الكاسحة التي أسقطت main في 7 ديسمبر).
+        catchall = json.loads(json.dumps(base))
+        catchall["git"]["deploymentEnabled"]["**"] = False
+        self.assertIn("deploymentEnabled-forbidden-catchall:**", dg.evaluate_vercel_config(catchall))
 
     def test_compute_quota_window_go_and_wait(self) -> None:
         now = dt.datetime(2026, 12, 7, 17, 15, 0, tzinfo=dt.timezone.utc)
