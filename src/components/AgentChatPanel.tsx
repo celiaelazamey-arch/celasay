@@ -781,15 +781,15 @@ export default function AgentChatPanel({
                 black contributes nothing, the silver and red stay exact. The
                 file itself is untouched.
               */}
-              <div className="brand-bleed-mark relative w-[15rem] sm:w-[19rem] md:w-[23rem] lg:w-[25rem]">
+              <div className="brand-bleed-mark relative w-[11rem] sm:w-[13rem] md:w-[15rem]">
                 <span className="brand-bleed-halo" aria-hidden="true" />
                 <Image
                   src="/celasay-logo.webp"
-                  alt="Celasay — شعار العلامة"
+                  alt={lang === 'ar' ? 'شعار Celasay' : 'Celasay logo'}
                   width={600}
                   height={400}
                   priority
-                  sizes="(max-width: 640px) 240px, (max-width: 768px) 304px, 400px"
+                  sizes="(max-width: 640px) 176px, (max-width: 768px) 208px, 240px"
                   className="brand-bleed-image relative aspect-[3/2] h-auto w-full object-contain"
                 />
               </div>
@@ -1286,13 +1286,13 @@ export default function AgentChatPanel({
         {launcher && (
           <div className="mx-auto mt-3 w-full max-w-4xl">
             <div className="mb-1.5 flex items-center justify-between gap-3">
-              <h2 className="flex items-center gap-1.5 text-[11px] font-semibold text-zinc-600 dark:text-zinc-400">
+              <h2 className="flex items-center gap-1.5 text-[12px] font-semibold text-zinc-800 dark:text-zinc-200">
                 <span className="brand-spark text-[6px] text-brand-red-500" aria-hidden="true" />
-                {lang === 'ar' ? 'أو ابدأ من نتيجة جاهزة' : 'Or start from a finished outcome'}
+                {t.starterHeading}
               </h2>
-              <span className="hidden font-mono text-[10px] tracking-[0.14em] text-brand-silver-600 sm:inline" aria-hidden="true">
-                04 / PATHS
-              </span>
+              <p className="text-[10px] leading-5 text-zinc-500 dark:text-zinc-400">
+                {t.starterNote}
+              </p>
             </div>
             <div className="grid w-full grid-cols-2 gap-2 lg:grid-cols-4">
               {t.starterChips.map((chip, idx) => {
@@ -1319,7 +1319,7 @@ export default function AgentChatPanel({
                         onSendPrompt(chip.prompt);
                       }
                     }}
-                    className="launcher-action-card group flex flex-col gap-1 p-2.5 text-start"
+                    className="launcher-action-card group flex min-h-[7.25rem] flex-col gap-1.5 p-3 text-start"
                     title={
                       opensResearchWorkspace
                         ? lang === 'ar'
@@ -1338,6 +1338,9 @@ export default function AgentChatPanel({
                     </span>
                     <span className="block text-[11.5px] font-semibold leading-5 text-zinc-900 dark:text-zinc-100">
                       {chip.label}
+                    </span>
+                    <span className="block text-[10px] leading-4 text-zinc-500 dark:text-zinc-400">
+                      {chip.description}
                     </span>
                     {opensResearchWorkspace && (
                       <span className="block text-[10px] font-normal leading-4 text-zinc-500 dark:text-zinc-400">

@@ -110,8 +110,11 @@ describe('beginner launcher', () => {
     const { onSendPrompt } = renderLauncher();
 
     expect(screen.getByTestId('launcher-home')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Choose a starting path' })).toBeTruthy();
+    expect(screen.getByText(/Cards send a prepared prompt/)).toBeTruthy();
     const actions = screen.getAllByTestId('quick-action-card');
     expect(actions).toHaveLength(4);
+    expect(actions[1].textContent).toContain('Turn a topic into a concise brief');
     fireEvent.click(actions[1]);
     expect(onSendPrompt).toHaveBeenCalledOnce();
     expect(onSendPrompt.mock.calls[0][0]).toContain('research');
@@ -209,6 +212,8 @@ describe('beginner launcher', () => {
 
     expect(container.firstElementChild?.getAttribute('dir')).toBe('rtl');
     expect(screen.getByRole('heading', { name: 'ماذا تريد أن ننجز معاً اليوم؟' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'اختر مسارًا للبدء' })).toBeTruthy();
+    expect(screen.getByText(/المسارات ترسل طلبًا جاهزًا/)).toBeTruthy();
     expect(screen.getByRole('textbox', { name: 'صف المهمة التي تريد إنجازها' })).toBeTruthy();
     expect((screen.getByRole('button', { name: 'إرسال المهمة' }) as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByRole('button', { name: 'إظهار الملفات والمعاينة والأدوات المتقدمة' })).toBeTruthy();
@@ -255,12 +260,35 @@ describe('responsive launcher sidebar', () => {
     expect(onStartTemplate).toHaveBeenCalledWith(expect.stringContaining('build'));
   });
 
-  it('provides a mobile overlay and a direct accessible close control', () => {
+  it('provides an accessible modal navigation drawer with focus management and keyboard dismissal', () => {
     const { onCloseMobile } = renderSidebar('ar', { mobileOpen: true });
+    const drawer = screen.getByTestId('sidebar');
 
-    expect(screen.getByTestId('sidebar').className).toContain('translate-x-0');
-    fireEvent.click(screen.getByRole('button', { name: 'إغلاق القائمة' }));
+    expect(drawer.className).toContain('translate-x-0');
+    expect(drawer.getAttribute('role')).toBe('dialog');
+    expect(drawer.getAttribute('aria-modal')).toBe('true');
+    expect(document.activeElement).toBe(screen.getAllByRole('button', { name: 'إغلاق القائمة' })[1]);
+
+    fireEvent.keyDown(document, { key: 'Escape' });
     expect(onCloseMobile).toHaveBeenCalledOnce();
+  });
+
+  it('keeps keyboard focus inside the mobile navigation drawer', () => {
+    renderSidebar('en', { mobileOpen: true });
+    const drawer = screen.getByTestId('sidebar');
+    const focusable = drawer.querySelectorAll<HTMLElement>(
+      'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+    );
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+
+    first.focus();
+    fireEvent.keyDown(drawer, { key: 'Tab', shiftKey: true });
+    expect(document.activeElement).toBe(last);
+
+    last.focus();
+    fireEvent.keyDown(drawer, { key: 'Tab' });
+    expect(document.activeElement).toBe(first);
   });
 });
 

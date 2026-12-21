@@ -35,7 +35,15 @@ describe('automations never claim a run history they do not have', () => {
   it('keeps the manual run control, which performs a real action', () => {
     const run = vi.fn();
     render(<AutomationsView lang="ar" onBackToChat={() => {}} onRunAutomationInChat={run} />);
-    expect(screen.getAllByText('تشغيل الآن').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('إرسال إلى المحادثة').length).toBeGreaterThan(0);
+  });
+
+  it('clearly identifies scheduling as unavailable and local toggles as UI-only', () => {
+    render(<AutomationsView lang="en" onBackToChat={() => {}} />);
+    expect(screen.getByText(/Scheduling and event triggers are not active here/)).toBeTruthy();
+    expect(screen.getByText('Manual start only')).toBeTruthy();
+    expect(screen.queryByText(/Manus 3-Path Architecture|Offline Queue Ready/)).toBeNull();
+    expect(screen.getAllByTitle(/Toggle this local draft marker only/).length).toBeGreaterThan(0);
   });
 
   it('has no unbacked run counters in the source at all', () => {

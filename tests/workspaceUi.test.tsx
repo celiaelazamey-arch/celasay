@@ -58,8 +58,9 @@ describe('Celasay Workspace UI (Manus-grade Dark Mode + RTL First)', () => {
       expect(screen.getByText('مشغّل أحداث (Trigger)')).toBeDefined();
       expect(screen.getByText('أتمتة ذكية متقدمة')).toBeDefined();
 
-      // Check active local queue indicator (NO MIGRATION)
-      expect(screen.getByText('طابور المهام المحلي جاهز')).toBeDefined();
+      expect(screen.getByText('قوالب الأتمتة')).toBeDefined();
+      expect(screen.getByText('التشغيل يدوي فقط')).toBeDefined();
+      expect(screen.getByText(/الجدولة والمشغّلات غير مفعّلة/)).toBeDefined();
     });
   });
 
@@ -92,6 +93,16 @@ describe('Celasay Workspace UI (Manus-grade Dark Mode + RTL First)', () => {
       const openButton = screen.getByText('فتح في الاستوديو');
       fireEvent.click(openButton);
       expect(onOpenFileInStudio).toHaveBeenCalledWith('src/index.ts');
+    });
+
+    it('shows an honest empty state instead of substituting sample workspace files', () => {
+      render(
+        <LibraryView lang="en" files={[]} onOpenFileInStudio={vi.fn()} onBackToChat={vi.fn()} />
+      );
+      expect(screen.getByText('Your library is empty')).toBeDefined();
+      expect(screen.getByText(/No sample files are shown/)).toBeDefined();
+      expect(screen.queryByText('page.tsx')).toBeNull();
+      expect(screen.getAllByRole('button', { name: 'Back to chat' })).toHaveLength(2);
     });
   });
 
@@ -236,15 +247,21 @@ describe('Celasay Workspace UI (Manus-grade Dark Mode + RTL First)', () => {
       );
 
       expect(screen.getByTestId('wide-research-view')).toBeDefined();
-      expect(screen.getByText('البحث الواسع المتوازي (Wide Research)')).toBeDefined();
-      expect(screen.getByText('مصفوفة المقارنة الموحدة:')).toBeDefined();
+      expect(screen.getByText('مخطط البحث والمقارنة')).toBeDefined();
+      expect(screen.getByText('مصفوفة المقارنة')).toBeDefined();
+      expect(screen.getByText(/لا يجلب هذا العرض بيانات ولا ينفّذ بحثًا تلقائيًا/)).toBeDefined();
+      expect(screen.queryByText('Manus-Grade')).toBeNull();
 
-      const copyBtn = screen.getByText('نسخ كـ Markdown');
-      expect(copyBtn).toBeDefined();
-
-      const saveBtn = screen.getByText('حفظ في المكتبة');
+      const saveBtn = screen.getByRole('button', { name: 'حفظ المسودة' });
+      expect((saveBtn as HTMLButtonElement).disabled).toBe(true);
+      fireEvent.click(screen.getByRole('button', { name: 'إنشاء مصفوفة فارغة' }));
+      expect(screen.getByRole('rowheader', { name: 'Celasay AI' })).toBeDefined();
       fireEvent.click(saveBtn);
-      expect(onSaveArtifactToLibrary).toHaveBeenCalled();
+      expect(onSaveArtifactToLibrary).toHaveBeenCalledOnce();
+      const file = onSaveArtifactToLibrary.mock.calls[0][0];
+      expect(file.content).toContain('مسودة فارغة أُنشئت محليًا');
+      expect(file.content).not.toContain('9.8');
+      expect(new Date(file.updatedAt).getTime()).toBeGreaterThan(Date.now() - 5000);
     });
   });
 });

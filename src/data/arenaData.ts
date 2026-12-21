@@ -507,7 +507,7 @@ export const UI_STRINGS = {
     account: 'الحساب',
     heroTitle: 'ماذا تريد أن ننجز معاً اليوم؟',
     heroSubtitle:
-      'صف النتيجة التي تريدها بكلماتك. Celasay تخطط وتنفّذ وتتحقّق، وتفتح لك الملفات والمعاينة عند أول نتيجة — ولا شيء من تفاصيلها التقنية قبل أن تحتاجه.',
+      'اكتب هدفك بلغتك. تابع خطوات التنفيذ بوضوح، ثم راجع الملفات والتغييرات المقترحة قبل اعتمادها.',
     composerPlaceholder:
       'اكتب ما تريد إنجازه… مثال: جهّز لي عرضاً، ابحث في موضوع، أو ابنِ موقعاً',
     send: 'إرسال',
@@ -519,24 +519,30 @@ export const UI_STRINGS = {
     tabCode: 'الملفات والكود',
     tabDiff: 'مزامنة GitHub',
     tabTerminal: 'الطرفية',
+    starterHeading: 'اختر مسارًا للبدء',
+    starterNote: 'المسارات ترسل طلبًا جاهزًا؛ بطاقة البحث تفتح مساحة البحث.',
     starterChips: [
       {
         label: 'البحث الواسع المتوازي',
+        description: 'افتح مساحة البحث واستكشف طريقة تنظيم مقارنة متعددة المحاور.',
         prompt:
           'أريد إجراء بحث واسع متوازي لمقارنة عدة كيانات أو منتجات في وقت واحد وتوليد مصفوفة مقارنة شاملة ومفصلة.',
       },
       {
         label: 'تحليل وبحث مشروع',
+        description: 'حوّل موضوعك إلى موجز منظم مع النتائج والأسئلة المفتوحة.',
         prompt:
           'أجرِ بحثاً معمقاً ومنظماً (research and analyze) عن المشروع الذي سأحدده، ثم قدّم خلاصة تحليلية مع أهم النتائج والأسئلة المفتوحة والمصادر.',
       },
       {
         label: 'بناء موقع متكامل',
+        description: 'ابدأ بموقع عربي متجاوب، مع توضيح الهدف قبل التنفيذ.',
         prompt:
           'ابنِ لي موقعاً احترافياً متكاملاً باللغة العربية، سريعاً ومتجاوباً مع الهاتف، وابدأ بسؤالي عن اسم المشروع والجمهور والهدف قبل التنفيذ.',
       },
       {
         label: 'أتمتة وصياغة عمل',
+        description: 'رتّب خطوات العمل وصغ مسودة قابلة للمراجعة.',
         prompt:
           'ساعدني في إعداد مسودة عمل احترافية وأتمتة المهام المطلوبة، مع تحديد خطوات التنفيذ الواضحة والأدوات المناسبة.',
       },
@@ -553,7 +559,7 @@ export const UI_STRINGS = {
     account: 'Account',
     heroTitle: 'What shall we accomplish together today?',
     heroSubtitle:
-      'Describe the outcome in your own words. Celasay plans, executes and verifies, then opens the files and live preview at your first result — technical detail stays out of the way until you need it.',
+      'Describe your goal in your own words. Follow the work clearly, then review proposed files and changes before approving them.',
     composerPlaceholder:
       'Describe what you want done… for example, prepare a deck, research a topic, or build a website',
     send: 'Send',
@@ -565,24 +571,30 @@ export const UI_STRINGS = {
     tabCode: 'Code & Files',
     tabDiff: 'GitHub Sync',
     tabTerminal: 'Terminal',
+    starterHeading: 'Choose a starting path',
+    starterNote: 'Cards send a prepared prompt; the research card opens its workspace.',
     starterChips: [
       {
         label: 'Wide Parallel Research',
+        description: 'Open the research workspace and explore a structured comparison.',
         prompt:
           'Run wide parallel research to analyze and compare multiple entities simultaneously into a unified comparison matrix.',
       },
       {
         label: 'Research and summarize',
+        description: 'Turn a topic into a concise brief with findings and open questions.',
         prompt:
           'Run structured, in-depth research on a topic I provide, then return an accessible brief with key findings, open questions, and sources.',
       },
       {
         label: 'Build a complete website',
+        description: 'Start a responsive site by clarifying the audience and goal.',
         prompt:
           'Build me a polished, responsive website. Start by asking for the project name, audience, and desired outcome before you implement it.',
       },
       {
         label: 'Automate tasks & workflows',
+        description: 'Outline the workflow and prepare a reviewable action plan.',
         prompt:
           'Help me automate scheduled workflows and draft professional action plans with clear execution steps.',
       },

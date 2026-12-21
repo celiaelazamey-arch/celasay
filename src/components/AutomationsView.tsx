@@ -127,7 +127,7 @@ export default function AutomationsView({
       dir={lang === 'ar' ? 'rtl' : 'ltr'}
     >
       {/* Top Header */}
-      <header className="sticky top-0 z-20 flex items-center justify-between px-6 py-4 border-b border-[#1E232F] bg-[#0B0D11]/90 backdrop-blur-md">
+      <header className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-3 border-b border-[#1E232F] bg-[#0B0D11]/95 px-4 py-3 backdrop-blur-md sm:px-6 sm:py-4">
         <div className="flex items-center gap-3">
           <button
             type="button"
@@ -141,39 +141,40 @@ export default function AutomationsView({
             <div className="flex items-center gap-2">
               <Workflow className="w-5 h-5 text-brand-red-500" />
               <h1 className="text-lg font-bold tracking-tight">
-                {lang === 'ar' ? 'الأتمتة الذكية (Automations)' : 'Agent Automations'}
+                {lang === 'ar' ? 'قوالب الأتمتة' : 'Automation templates'}
               </h1>
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-brand-red-500/10 text-brand-red-400 border border-brand-red-500/20">
-                Manus 3-Path Architecture
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/10 text-amber-300 border border-amber-500/20">
+                {lang === 'ar' ? 'قوالب محلية' : 'Local templates'}
               </span>
             </div>
             <p className="text-xs text-zinc-400 mt-0.5">
               {lang === 'ar'
-                ? 'تشغيل المهام بشكل مجدول أو بناءً على أحداث مع الحفاظ التام على أمان النظام وقيد NO MIGRATION'
-                : 'Run agent workflows automatically on schedules or events without database migrations'}
+                ? 'أنشئ مسودات للمهام. الجدولة والمشغّلات غير مفعّلة هنا؛ التشغيل المتاح يرسل الطلب يدويًا إلى المحادثة.'
+                : 'Create task drafts. Scheduling and event triggers are not active here; manual start sends the prompt to chat.'}
             </p>
           </div>
         </div>
 
         <span className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs font-semibold">
           <CheckCircle2 className="w-3.5 h-3.5" />
-          <span>{lang === 'ar' ? 'طابور المهام المحلي جاهز' : 'Offline Queue Ready'}</span>
+          <span>{lang === 'ar' ? 'التشغيل يدوي فقط' : 'Manual start only'}</span>
         </span>
       </header>
 
       {/* Main Container */}
-      <main className="flex-1 max-w-7xl w-full mx-auto p-6 md:p-8 space-y-8">
+      <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col space-y-8 p-4 sm:p-6 md:p-8">
         {/* 3 Prominent Manus-style Cards */}
         <section aria-labelledby="automation-paths-heading">
-          <h2 id="automation-paths-heading" className="text-sm font-bold text-zinc-300 uppercase tracking-wider mb-4">
-            {lang === 'ar' ? 'اختر مسار الأتمتة المفضل:' : 'Choose Automation Path:'}
+          <h2 id="automation-paths-heading" className="text-sm font-bold text-zinc-300 mb-4">
+            {lang === 'ar' ? 'أنشئ مسودة محلية:' : 'Create a local draft:'}
           </h2>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
             {/* 1. Schedule */}
-            <div
+            <button
+              type="button"
               onClick={() => setCreatingType('schedule')}
-              className="group cursor-pointer p-6 rounded-2xl bg-[#12151C] border border-[#1E232F] hover:border-brand-red-500/50 hover:bg-[#161922] transition duration-200 flex flex-col justify-between"
+              className="group cursor-pointer p-6 rounded-2xl bg-[#12151C] border border-[#1E232F] text-start hover:border-brand-red-500/50 hover:bg-[#161922] transition duration-200 flex flex-col justify-between"
             >
               <div>
                 <div className="w-12 h-12 rounded-2xl bg-brand-red-500/10 border border-brand-red-500/30 grid place-items-center mb-4 text-brand-red-500 group-hover:scale-105 transition">
@@ -184,20 +185,21 @@ export default function AutomationsView({
                 </h3>
                 <p className="text-xs text-zinc-400 mt-2 leading-relaxed">
                   {lang === 'ar'
-                    ? 'حدد موعداً متكرراً (يومياً، أسبوعياً) ليقوم الوكيل بمهام روتينية كإعداد التقارير أو مزامنة الملفات.'
-                    : 'Run tasks on recurring schedules (daily, weekly) for reporting, backups, and file sync.'}
+                    ? 'اكتب وصفًا وموعدًا مقترحًا في مسودة محلية. لن تُنشأ جدولة فعلية أو تشغيل تلقائي.'
+                    : 'Draft a proposed schedule locally. No recurring job or automatic run will be created.'}
                 </p>
               </div>
               <div className="mt-6 flex items-center justify-between text-xs font-semibold text-brand-red-400">
                 <span>{lang === 'ar' ? 'إنشاء جدولة جديدة +' : '+ New Schedule'}</span>
                 <Clock className="w-4 h-4" />
               </div>
-            </div>
+            </button>
 
             {/* 2. Trigger */}
-            <div
+            <button
+              type="button"
               onClick={() => setCreatingType('trigger')}
-              className="group cursor-pointer p-6 rounded-2xl bg-[#12151C] border border-[#1E232F] hover:border-amber-500/50 hover:bg-[#161922] transition duration-200 flex flex-col justify-between"
+              className="group cursor-pointer p-6 rounded-2xl bg-[#12151C] border border-[#1E232F] text-start hover:border-amber-500/50 hover:bg-[#161922] transition duration-200 flex flex-col justify-between"
             >
               <div>
                 <div className="w-12 h-12 rounded-2xl bg-amber-500/10 border border-amber-500/30 grid place-items-center mb-4 text-amber-500 group-hover:scale-105 transition">
@@ -208,20 +210,21 @@ export default function AutomationsView({
                 </h3>
                 <p className="text-xs text-zinc-400 mt-2 leading-relaxed">
                   {lang === 'ar'
-                    ? 'ربط مباشر بأحداث الموصلات (مثل دفع كود على GitHub، أو وصول بريد مهم في Gmail، أو تعديل صفحة Notion).'
-                    : 'Fire automatically when external events occur in GitHub, Gmail, or connected tools.'}
+                    ? 'جهّز وصفًا لمشغّل أحداث. تكاملات الأحداث غير مفعّلة في هذه الواجهة.'
+                    : 'Draft an event-trigger description. External event integrations are not active here.'}
                 </p>
               </div>
               <div className="mt-6 flex items-center justify-between text-xs font-semibold text-amber-400">
                 <span>{lang === 'ar' ? 'إنشاء مشغل أحداث +' : '+ New Trigger'}</span>
                 <Zap className="w-4 h-4" />
               </div>
-            </div>
+            </button>
 
             {/* 3. Natural Language */}
-            <div
+            <button
+              type="button"
               onClick={() => setCreatingType('natural_language')}
-              className="group cursor-pointer p-6 rounded-2xl bg-[#12151C] border border-[#1E232F] hover:border-brand-red-500/50 hover:bg-[#161922] transition duration-200 flex flex-col justify-between"
+              className="group cursor-pointer p-6 rounded-2xl bg-[#12151C] border border-[#1E232F] text-start hover:border-brand-red-500/50 hover:bg-[#161922] transition duration-200 flex flex-col justify-between"
             >
               <div>
                 <div className="w-12 h-12 rounded-2xl bg-brand-red-500/10 border border-brand-red-500/30 grid place-items-center mb-4 text-brand-red-400 group-hover:scale-105 transition">
@@ -232,19 +235,19 @@ export default function AutomationsView({
                 </h3>
                 <p className="text-xs text-zinc-400 mt-2 leading-relaxed">
                   {lang === 'ar'
-                    ? 'اكتب هدفك بلغة بشرية بسيطة وسيقوم الوكيل بتفكيكها إلى خطوات منطقية مع حسم أي غموض ذاتياً.'
-                    : 'Describe what you need in plain Arabic or English; Celasay compiles the autonomous loop.'}
+                    ? 'اكتب طلبًا ليُحفظ كمسودة محلية، ثم أرسله يدويًا إلى المحادثة عند رغبتك.'
+                    : 'Save a local prompt draft, then choose to send it to chat manually.'}
                 </p>
               </div>
               <div className="mt-6 flex items-center justify-between text-xs font-semibold text-brand-red-400">
                 <span>{lang === 'ar' ? 'أتمتة باللغة الطبيعية +' : '+ Create via Prompt'}</span>
                 <Sparkles className="w-4 h-4" />
               </div>
-            </div>
+            </button>
           </div>
         </section>
 
-        {/* Modal / Quick Creation Form */}
+        {/* Local-only draft form */}
         {creatingType && (
           <div className="p-6 rounded-2xl bg-[#151922] border border-brand-red-500/40 shadow-xl space-y-4 animate-in fade-in zoom-in-95">
             <div className="flex items-center justify-between">
@@ -322,10 +325,10 @@ export default function AutomationsView({
         <section aria-labelledby="active-automations-heading" className="space-y-4">
           <div className="flex items-center justify-between">
             <h2 id="active-automations-heading" className="text-sm font-bold text-zinc-300 uppercase tracking-wider">
-              {lang === 'ar' ? 'الأتمتات النشطة والمجدولة:' : 'Active & Scheduled Automations:'}
+              {lang === 'ar' ? 'المسودات المحلية:' : 'Local drafts:'}
             </h2>
             <span className="text-xs text-zinc-500">
-              {automations.length} {lang === 'ar' ? 'أتمتة مسجلة محلياً (NO MIGRATION)' : 'automations registered locally'}
+              {automations.length} {lang === 'ar' ? 'مسودات في الذاكرة الحالية' : 'drafts in current page state'}
             </span>
           </div>
 
@@ -374,7 +377,7 @@ export default function AutomationsView({
                         </span>
                       ) : (
                         <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border border-zinc-700 bg-zinc-900 text-zinc-400">
-                          {lang === 'ar' ? 'أُنشئ الآن · لم يُشغَّل' : 'Created now · never run'}
+                          {lang === 'ar' ? 'مسودة محلية · غير مجدولة' : 'Local draft · not scheduled'}
                         </span>
                       )}
                       <span>•</span>
@@ -393,16 +396,18 @@ export default function AutomationsView({
                       type="button"
                       onClick={() => onRunAutomationInChat(a.prompt)}
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-medium transition"
-                      title={lang === 'ar' ? 'تشغيل يدوي فوري في المحادثة' : 'Run manually in chat'}
+                      title={lang === 'ar' ? 'إرسال نص المسودة إلى المحادثة؛ لا يشغّل جدولًا' : 'Send this draft prompt to chat; does not run a schedule'}
                     >
                       <Play className="w-3.5 h-3.5 text-emerald-400 fill-emerald-400" />
-                      <span>{lang === 'ar' ? 'تشغيل الآن' : 'Run Now'}</span>
+                      <span>{lang === 'ar' ? 'إرسال إلى المحادثة' : 'Send to chat'}</span>
                     </button>
                   )}
 
                   <button
                     type="button"
                     onClick={() => toggleAutomation(a.id)}
+                    aria-pressed={a.active}
+                    title={lang === 'ar' ? 'تبديل علامة المسودة محليًا فقط؛ لا يفعّل جدولة' : 'Toggle this local draft marker only; no schedule is activated'}
                     className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition ${
                       a.active
                         ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
@@ -410,7 +415,7 @@ export default function AutomationsView({
                     }`}
                   >
                     <Power className="w-3.5 h-3.5" />
-                    <span>{a.active ? (lang === 'ar' ? 'مفعل' : 'Active') : (lang === 'ar' ? 'متوقف' : 'Paused')}</span>
+                    <span>{a.active ? (lang === 'ar' ? 'معلّم محليًا' : 'Locally marked') : (lang === 'ar' ? 'غير معلّم' : 'Unmarked')}</span>
                   </button>
                 </div>
               </div>

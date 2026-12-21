@@ -10,7 +10,7 @@
   "corpus": {
     "source": "Git-tracked UTF-8 text files read from the local working tree",
     "files": 794,
-    "sha256": "7ac7bd9668383c6ee0ff76a5780f978ea1239a98f3ef1d515b11a18694570ed0",
+    "sha256": "dbbdf6e3f3a408ffe55ca24c5e34b6ff97eaad8d4019fd0cd3755fbc019b01fb",
     "ranker": "src/lib/repoRetrieval.ts::rankFiles",
     "scannedCharactersPerFile": 8000,
     "beyondPrefixSymbolLookup": "exact whole code identifiers from query/alias variants across the remaining file content",
@@ -350,7 +350,7 @@
       "query": "ما الفرق بين المطابقة النصية الدقيقة ومطابقة الجذور الجزئية في البحث؟",
       "expectedPath": "src/lib/cells/search.ts",
       "expectedScore": 2,
-      "expectedRank": 31,
+      "expectedRank": 30,
       "foundInTop12": false,
       "top12": [
         {
