@@ -19,10 +19,10 @@ describe('getAuthRedirectOrigin', () => {
     expect(getAuthRedirectOrigin(req)).toBe('https://arena-preview.example');
   });
 
-  it('does not use an unsafe or malformed production site URL', () => {
+  it('does not use an unsafe or malformed production site URL or request host', () => {
     vi.stubEnv('VERCEL_ENV', 'production');
     vi.stubEnv('NEXT_PUBLIC_SITE_URL', 'http://localhost:3000https://celasay.vercel.app');
-    const req = new NextRequest('https://celasay.vercel.app/api/auth/oauth');
+    const req = new NextRequest('http://lohttps//celasay.vercel.appcalhost:3000/api/auth/oauth');
     expect(getAuthRedirectOrigin(req)).toBe('https://celasay.vercel.app');
   });
 });
