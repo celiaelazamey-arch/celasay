@@ -423,7 +423,7 @@ export const SYSTEM_ARCHITECTURE = {
       { name: 'semantic_probe_samples', purposeAr: 'قياسات رقمية وبصمات فقط؛ لا نصوص طلب ولا user_id.', sourcePath: 'supabase/migrations/20261212000000_semantic_probe_samples.sql' },
       { name: 'drive_file_index', purposeAr: 'فهرس دلالي لملفات مجلد عمل Drive لكل مستخدم (اسم ومقتطف مموّه وتضمين)؛ لا تُنشأ إلا عند توفر pgvector، والترحيل لم يُطبَّق حيًا بعد.', sourcePath: 'supabase/migrations/20261217000000_drive_file_index.sql', requiresExtension: 'vector' },
       { name: 'account_entitlements', purposeAr: 'استحقاق خطة وحالة كل حساب بإصدار تصاعدي؛ RLS بلا سياسات وصول صفوف مباشر وكتابة عبر دالة مدير خدمية فقط؛ الترحيل محلي لم يُطبَّق حيًا بعد.', sourcePath: 'supabase/migrations/20261221000000_account_entitlements.sql' },
-      { name: 'workspace_quotas', purposeAr: 'سقف تراكمي غير دوري لكل حساب بعدّاد consumed_units وبحد quota_limit مع FK مباشر إلى auth.users مستقل عن account_entitlements؛ RLS بلا سياسات ومنح service_role فقط بلا DELETE؛ الترحيل جديد في المستودع في شريحة 2A ولم يُقَس تطبيقه الحيّ على الإنتاج بعد.', sourcePath: 'supabase/migrations/20261222000000_workspace_quotas.sql' },
+      { name: 'workspace_quotas', purposeAr: 'سقف تراكمي غير دوري لكل حساب بعدّاد consumed_units وبحد quota_limit مع FK مباشر إلى auth.users مستقل عن account_entitlements؛ RLS بلا سياسات ومنح service_role فقط بلا DELETE؛ الترحيل 22 طُبّق على الإنتاج fjvwinhmqrgpegcpkwwb بحسب قياس المالك في SQL Editor يوم 2026-12-22 ولم يُطبَّق على اللقطة yqzh.', sourcePath: 'supabase/migrations/20261222000000_workspace_quotas.sql' },
     ],
     views: [
       {

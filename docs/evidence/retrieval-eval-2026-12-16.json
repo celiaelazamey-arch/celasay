@@ -9,8 +9,8 @@
   },
   "corpus": {
     "source": "Git-tracked UTF-8 text files read from the local working tree",
-    "files": 801,
-    "sha256": "22dac62ae552c5948462dcb089d964c0ce3e405aa581dcf5429393e2866d4c09",
+    "files": 803,
+    "sha256": "2a4a41c97cfa4d949f02e0f2c3f4e4c41e5ca1fc433a4c4cf7c80e79a2af486d",
     "ranker": "src/lib/repoRetrieval.ts::rankFiles",
     "scannedCharactersPerFile": 8000,
     "beyondPrefixSymbolLookup": "exact whole code identifiers from query/alias variants across the remaining file content",
@@ -554,6 +554,10 @@
           "score": 6
         },
         {
+          "path": "supabase/migrations/20261222000000_workspace_quotas.sql",
+          "score": 6
+        },
+        {
           "path": "tests/test_backup_workspace.py",
           "score": 6
         },
@@ -575,10 +579,6 @@
         },
         {
           "path": "src/app/api/connectors/google-drive/route.ts",
-          "score": 3
-        },
-        {
-          "path": "src/app/api/supabase/route.ts",
           "score": 3
         }
       ]
@@ -1290,15 +1290,15 @@
           "score": 0.5833
         },
         {
+          "path": "supabase/migrations/20261222000000_workspace_quotas.sql",
+          "score": 0.5833
+        },
+        {
           "path": "CHANGELOG.md",
           "score": 0.5
         },
         {
           "path": "docs/google-workspace-oauth-setup.md",
-          "score": 0.5
-        },
-        {
-          "path": "src/app/api/agent/route.ts",
           "score": 0.5
         }
       ]
@@ -1394,6 +1394,10 @@
           "score": 6
         },
         {
+          "path": "supabase/migrations/20261222000000_workspace_quotas.sql",
+          "score": 6
+        },
+        {
           "path": "tests/test_backup_workspace.py",
           "score": 6
         },
@@ -1415,10 +1419,6 @@
         },
         {
           "path": "src/app/api/connectors/google-drive/route.ts",
-          "score": 3
-        },
-        {
-          "path": "src/app/api/supabase/route.ts",
           "score": 3
         }
       ]
