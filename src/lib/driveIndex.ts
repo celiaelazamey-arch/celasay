@@ -2,6 +2,7 @@ import { buildHeaders } from '@/app/api/supabase/route';
 import { resolveServiceEnv } from '@/lib/supabaseServiceEnv';
 import { computeLocalEmbedding } from '@/lib/semanticMemory';
 import { createPiiVault, redactPii } from '@/lib/piiGuard';
+import { operationalAudit } from '@/lib/operationalAudit';
 
 /**
  * فهرس دلالي لملفات Google Drive فوق Supabase (pgvector) — طبقة الكاتب/القارئ.
@@ -72,6 +73,19 @@ export function resolveDriveIndexEnv(
   env: Record<string, string | undefined> = process.env
 ): ServiceEnv | null {
   return resolveServiceEnv(env);
+}
+
+/**
+ * علم ميزة الفهرس — مطفأ افتراضيًا: تُفعَّل أداة الوكيل فقط بـ`1` أو `true`
+ * صراحةً. أي قيمة أخرى (غياب، `0`، `false`، نصّ عشوائي) تعني إيقاف، فلا
+ * يفعّل تطبيق الترحيل وحده الأداة في الإنتاج؛ إطفاء العلم يعيد النظام إلى
+ * سلوك الفشل المغلق بلا نشر وبلا لمس قاعدة البيانات.
+ */
+export function driveIndexEnabledFromEnv(
+  env: Record<string, string | undefined> = process.env
+): boolean {
+  const value = (env.DRIVE_INDEX_ENABLED ?? '').trim().toLowerCase();
+  return value === '1' || value === 'true';
 }
 
 /** مقتطف آمن للتخزين: تمويه PII أولًا ثم قصّ — بهذا الترتيب حصرًا. */
@@ -223,4 +237,35 @@ export async function searchDriveIndex(
   } catch {
     return unavailable;
   }
+}
+
+/**
+ * قدرة بحث مُدقَّقة لحلقة الوكيل: تغلّف `searchDriveIndex` بالهوية المُثبَّتة
+ * من الخادم وحدها، وتسجّل حدث تدقيق محصىً (النتيجة + الزمن + عدّ المطابقات)
+ * بلا نص استعلام وبلا مقتطفات وبلا معرّفات. لا يرمي أبدًا — `searchDriveIndex`
+ * نفسه يلتقط كل الأعطال ويعيد `available: false`، وهذا هو الفشل المغلق.
+ */
+export function createDriveSearch(
+  env: ServiceEnv,
+  userId: string
+): { search: (query: string) => Promise<{ available: boolean; matches: DriveIndexMatch[] }> } {
+  return {
+    async search(query: string) {
+      const started = Date.now();
+      const result = await searchDriveIndex(env, userId, query);
+      operationalAudit({
+        component: 'drive-index',
+        action: 'drive-search',
+        outcome: result.available ? 'succeeded' : 'failed',
+        detail: result.available
+          ? result.matches.length > 0
+            ? 'ok'
+            : 'no-matches'
+          : 'unavailable',
+        count: result.matches.length,
+        durationMs: Date.now() - started,
+      });
+      return result;
+    },
+  };
 }

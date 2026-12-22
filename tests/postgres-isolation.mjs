@@ -99,8 +99,8 @@ try {
     'claim_offline_jobs', 'requeue_stale_offline_jobs', 'semantic_probe_rows_today', 'purge_semantic_probe_samples',
     'admin_set_account_entitlement', 'consume_workspace_quota'];
   if (vector) {
-    tables.push('response_cache');
-    functions.push('match_response_cache');
+    tables.push('response_cache', 'drive_file_index');
+    functions.push('match_response_cache', 'match_drive_files');
   }
   for (const finish of ['rollback', 'commit']) {
     await admin.query('begin');
@@ -144,6 +144,57 @@ try {
     assert.equal((await a.query(match, [userA, embedding])).rowCount, 1);
     assert.equal((await b.query(match, [userB, embedding])).rowCount, 0);
     console.log('PASS vector: identical embedding returned only to the owning account');
+  }
+
+  if (vector) {
+    // فهرس Drive: العزل عند حدّ الاستعلام نفسه — ملف B أطابق دلاليًا
+    // للاستعلام من ملف A، لكن `p_user_id` وحده يحدّد ما يظهر لكل مستأجر.
+    const userC = '00000000-0000-4000-8000-000000000003';
+    await admin.query(`insert into auth.users values ('${userC}') on conflict do nothing`);
+    const q = Array(128).fill(0.1);
+    const nearA = q.slice();
+    nearA[0] = 0.1001;
+    const vec = arr => JSON.stringify(arr);
+    const insertIndexRow = (client, userId, fileId, embedding, excerpt) => client.query(
+      `insert into public.drive_file_index (user_id, drive_file_id, name, mime_type, web_view_link, excerpt, embedding, source, content_hash)
+       values ($1, $2, $3, 'text/plain', null, $4, $5, 'workspace-sync', repeat('c', 64))`,
+      [userId, fileId, `${fileId}.txt`, excerpt, vec(embedding)]);
+    await insertIndexRow(a, userA, 'a-budget', nearA, 'A excerpt');
+    await insertIndexRow(a, userB, 'b-budget', q, 'B excerpt');
+    const matchDrive = (client, userId, embedding, threshold = 0.35, count = 8) =>
+      client.query('select drive_file_id, similarity from public.match_drive_files($1, $2, $3, $4)',
+        [userId, vec(embedding), threshold, count]);
+    const aRows = await matchDrive(a, userA, q);
+    assert.equal(aRows.rowCount, 1);
+    assert.equal(aRows.rows[0].drive_file_id, 'a-budget');
+    const bRows = await matchDrive(b, userB, q);
+    assert.equal(bRows.rowCount, 1);
+    assert.equal(bRows.rows[0].drive_file_id, 'b-budget');
+    // مستخدم غير موجود: صفر صفوف بلا خطأ.
+    assert.equal((await matchDrive(a, '00000000-0000-4000-8000-000000000099', q)).rowCount, 0);
+    // مستخدم بلا ملفات: صفر صفوف (no-matches لا unavailable).
+    assert.equal((await matchDrive(a, userC, q)).rowCount, 0);
+    // إعادة الفهرسة (upsert) لا تكبّر الصفوف وتحدّث المقتطف.
+    await a.query(
+      `insert into public.drive_file_index (user_id, drive_file_id, name, mime_type, web_view_link, excerpt, embedding, source, content_hash)
+       values ($1, $2, $3, 'text/plain', null, $4, $5, 'workspace-sync', repeat('c', 64))
+       on conflict (user_id, drive_file_id) do update set excerpt = excluded.excerpt`,
+      [userA, 'a-budget', 'a-budget.txt', 'A excerpt updated', vec(nearA)]);
+    const aAfter = await a.query('select count(*)::int as n, excerpt from public.drive_file_index where user_id = $1', [userA]);
+    assert.equal(aAfter.rows[0].n, 1);
+    assert.equal(aAfter.rows[0].excerpt, 'A excerpt updated');
+    // الأدوار العميلة لا تصل للجدول ولا للدالة.
+    for (const role of ['anon', 'authenticated']) {
+      const roleClient = await connect();
+      await roleClient.query(`set role ${role}`);
+      await assert.rejects(roleClient.query('select * from public.drive_file_index'), /permission denied/);
+      await assert.rejects(matchDrive(roleClient, userA, q), /permission denied/);
+    }
+    // purge يحذف صفوف A فقط ويبقي B.
+    await a.query('select public.purge_user_data($1)', [userA]);
+    assert.equal((await a.query('select count(*)::int as n from public.drive_file_index where user_id = $1', [userA])).rows[0].n, 0);
+    assert.equal((await a.query('select count(*)::int as n from public.drive_file_index where user_id = $1', [userB])).rows[0].n, 1);
+    console.log('PASS drive_file_index: tenant isolation, upsert, RLS denial, purge');
   }
 
   // Two devices sign in before either has finished onboarding.

@@ -24,7 +24,11 @@ import {
   type CachedResponse,
 } from '@/lib/responseCache';
 import { CACHE_SIMILARITY_THRESHOLD } from '@/lib/semanticMemory';
-import { resolveDriveIndexEnv, searchDriveIndex } from '@/lib/driveIndex';
+import {
+  createDriveSearch,
+  driveIndexEnabledFromEnv,
+  resolveDriveIndexEnv,
+} from '@/lib/driveIndex';
 import { maybeRecordProbe, trackProbeTask } from '@/lib/semanticProbeHook';
 import { resolveProbeEnv } from '@/lib/semanticProbe';
 import { recordCacheLookup } from '@/lib/agentMetrics';
@@ -414,14 +418,10 @@ export async function POST(req: NextRequest) {
   if (!auth.ok) return auth.response;
 
   // قدرة بحث فهرس Drive لحلقة الأدوات — محصورة بالهوية الموثّقة هنا فقط؛
-  // النموذج لا يرى إلا معامل `query`، وغياب البيئة يبقي الأداة فاشلة مغلقة.
-  const driveIndexEnv = resolveDriveIndexEnv();
-  const driveSearch = driveIndexEnv
-    ? {
-        search: (query: string) =>
-          searchDriveIndex(driveIndexEnv, auth.user.id, query),
-      }
-    : undefined;
+  // النموذج لا يرى إلا معامل `query`. علم الميزة مطفأ افتراضيًا: غيابه أو
+  // غياب البيئة يبقي الأداة فاشلة مغلقة، وإطفاء العلم يكفي للتراجع.
+  const driveIndexEnv = driveIndexEnabledFromEnv() ? resolveDriveIndexEnv() : null;
+  const driveSearch = driveIndexEnv ? createDriveSearch(driveIndexEnv, auth.user.id) : undefined;
 
   const withCookies = <T extends Response>(res: T): T =>
     (auth.applyCookies ?? ((r: T) => r))(res);

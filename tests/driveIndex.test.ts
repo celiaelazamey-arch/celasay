@@ -2,6 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   buildDriveIndexRecord,
   buildSafeExcerpt,
+  createDriveSearch,
+  driveIndexEnabledFromEnv,
   indexDriveFiles,
   searchDriveIndex,
 } from '@/lib/driveIndex';
@@ -152,5 +154,75 @@ describe('searchDriveIndex', () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response('not found', { status: 404 })));
     const result = await searchDriveIndex(ENV, USER_ID, 'عقد');
     expect(result).toEqual({ available: false, matches: [] });
+  });
+});
+
+describe('driveIndexEnabledFromEnv — علم الميزة مطفأ افتراضيًا', () => {
+  it('only explicit 1/true enables it', () => {
+    expect(driveIndexEnabledFromEnv({ DRIVE_INDEX_ENABLED: '1' })).toBe(true);
+    expect(driveIndexEnabledFromEnv({ DRIVE_INDEX_ENABLED: 'true' })).toBe(true);
+    expect(driveIndexEnabledFromEnv({ DRIVE_INDEX_ENABLED: ' TRUE ' })).toBe(true);
+  });
+
+  it('absent, 0, false, or any other value keeps it off', () => {
+    expect(driveIndexEnabledFromEnv({})).toBe(false);
+    expect(driveIndexEnabledFromEnv({ DRIVE_INDEX_ENABLED: undefined })).toBe(false);
+    expect(driveIndexEnabledFromEnv({ DRIVE_INDEX_ENABLED: '0' })).toBe(false);
+    expect(driveIndexEnabledFromEnv({ DRIVE_INDEX_ENABLED: 'false' })).toBe(false);
+    expect(driveIndexEnabledFromEnv({ DRIVE_INDEX_ENABLED: '' })).toBe(false);
+    expect(driveIndexEnabledFromEnv({ DRIVE_INDEX_ENABLED: 'yes' })).toBe(false);
+  });
+});
+
+describe('createDriveSearch — قدرة مُدقَّقة بلا محتوى', () => {
+  const auditPayload = (spy: ReturnType<typeof vi.spyOn>) =>
+    JSON.parse(String(spy.mock.calls[0]?.[0])) as Record<string, unknown>;
+
+  it('audits ok with count and duration, and passes the pinned user id', async () => {
+    const info = vi.spyOn(console, 'info').mockImplementation(() => {});
+    let rpcBody: Record<string, unknown> | null = null;
+    vi.stubGlobal('fetch', vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      rpcBody = JSON.parse(String(init?.body)) as Record<string, unknown>;
+      return Response.json([
+        {
+          drive_file_id: 'd1', name: 'عقد.pdf', mime_type: 'application/pdf',
+          web_view_link: null, excerpt: 'بنود', source: 'workspace-sync', similarity: 0.8,
+        },
+      ]);
+    }));
+    const result = await createDriveSearch(ENV, USER_ID).search('عقود');
+    expect(result.available).toBe(true);
+    expect(result.matches).toHaveLength(1);
+    expect(rpcBody!.p_user_id).toBe(USER_ID);
+    const event = auditPayload(info);
+    expect(event).toMatchObject({
+      event: 'celasay-operation', component: 'drive-index', action: 'drive-search',
+      outcome: 'succeeded', detail: 'ok', count: 1,
+    });
+    expect(typeof event.durationMs).toBe('number');
+    expect(String(info.mock.calls[0]?.[0])).not.toContain('عقود');
+    info.mockRestore();
+  });
+
+  it('audits no-matches as success with count 0', async () => {
+    const info = vi.spyOn(console, 'info').mockImplementation(() => {});
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json([])));
+    const result = await createDriveSearch(ENV, USER_ID).search('موضوع غامض');
+    expect(result).toEqual({ available: true, matches: [] });
+    expect(auditPayload(info)).toMatchObject({
+      outcome: 'succeeded', detail: 'no-matches', count: 0,
+    });
+    info.mockRestore();
+  });
+
+  it('audits unavailable as failure and never throws', async () => {
+    const info = vi.spyOn(console, 'info').mockImplementation(() => {});
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('gone', { status: 404 })));
+    const result = await createDriveSearch(ENV, USER_ID).search('عقد');
+    expect(result).toEqual({ available: false, matches: [] });
+    expect(auditPayload(info)).toMatchObject({
+      outcome: 'failed', detail: 'unavailable', count: 0,
+    });
+    info.mockRestore();
   });
 });
