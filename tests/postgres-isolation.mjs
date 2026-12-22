@@ -93,11 +93,11 @@ try {
   if (process.env.REQUIRE_PGVECTOR === '1') assert.ok(vector, 'pgvector required but unavailable');
   const tables = ['agent_messages', 'agent_sessions', 'workspace_files', 'user_connectors',
     'offline_agent_queue', 'session_op_idempotency', 'semantic_probe_samples'];
-  tables.push('account_entitlements');
+  tables.push('account_entitlements', 'workspace_quotas');
   const functions = ['sync_owned_session', 'ensure_personal_workspace', 'preview_user_data',
     'execute_previewed_purge', 'purge_user_data', 'purge_owner_data', 'purge_expired_data',
     'claim_offline_jobs', 'requeue_stale_offline_jobs', 'semantic_probe_rows_today', 'purge_semantic_probe_samples',
-    'admin_set_account_entitlement'];
+    'admin_set_account_entitlement', 'consume_workspace_quota'];
   if (vector) {
     tables.push('response_cache');
     functions.push('match_response_cache');
