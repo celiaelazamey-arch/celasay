@@ -24,6 +24,7 @@ import {
   type CachedResponse,
 } from '@/lib/responseCache';
 import { CACHE_SIMILARITY_THRESHOLD } from '@/lib/semanticMemory';
+import { resolveDriveIndexEnv, searchDriveIndex } from '@/lib/driveIndex';
 import { maybeRecordProbe, trackProbeTask } from '@/lib/semanticProbeHook';
 import { resolveProbeEnv } from '@/lib/semanticProbe';
 import { recordCacheLookup } from '@/lib/agentMetrics';
@@ -412,6 +413,16 @@ export async function POST(req: NextRequest) {
   const auth = await requireUser(req);
   if (!auth.ok) return auth.response;
 
+  // قدرة بحث فهرس Drive لحلقة الأدوات — محصورة بالهوية الموثّقة هنا فقط؛
+  // النموذج لا يرى إلا معامل `query`، وغياب البيئة يبقي الأداة فاشلة مغلقة.
+  const driveIndexEnv = resolveDriveIndexEnv();
+  const driveSearch = driveIndexEnv
+    ? {
+        search: (query: string) =>
+          searchDriveIndex(driveIndexEnv, auth.user.id, query),
+      }
+    : undefined;
+
   const withCookies = <T extends Response>(res: T): T =>
     (auth.applyCookies ?? ((r: T) => r))(res);
 
@@ -684,6 +695,7 @@ export async function POST(req: NextRequest) {
                   history,
                   signal,
                   preferAlternativeProvider,
+                  driveSearch,
                   onStep: (s) =>
                     emit('status', {
                       phase: 'tool',
@@ -793,6 +805,7 @@ export async function POST(req: NextRequest) {
                 history,
                 signal: req.signal,
                 preferAlternativeProvider,
+                driveSearch,
               })
             : await runExternalLLM(prompt, lang, mode, apiSettings, currentFiles, {
                 modelId,

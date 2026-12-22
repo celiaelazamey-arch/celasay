@@ -13,6 +13,7 @@ import { languageForPath, sanitizeWorkspacePath } from '@/lib/workspace';
 import { callTool } from '@/lib/cells/mcp';
 import { selectRelevantFiles } from '@/lib/repoRetrieval';
 import { isolateToolOutput, toolResultMessage } from '@/lib/toolGuard';
+import type { DriveIndexMatch } from '@/lib/driveIndex';
 import {
   assessToolOutput,
   comparePlanToActual,
@@ -965,10 +966,20 @@ export interface LoopToolSchema {
   additionalProperties: false;
 }
 
+/**
+ * قدرة بحث فهرس Drive — تُحقن من الخادم حصرًا (هوية موثّقة + بيئة خدمة)
+ * ولا تصل النموذج أبدًا كبيانات. غيابها يعني: الأداة غير مهيأة لهذا الطلب.
+ */
+export interface DriveSearchCapability {
+  search: (query: string) => Promise<{ available: boolean; matches: DriveIndexMatch[] }>;
+}
+
 /** سياق تنفيذ خطوة أداة — كاش التحميل الكسول محصور في الدورة الواحدة. */
 export interface LoopToolRunContext {
   /** أسماء الأدوات التي صار مخططها محمّلاً في سياق هذه الدورة. */
   inspected: Set<string>;
+  /** بحث فهرس Drive المحقون من الخادم — اختياري؛ غيابه = فشل مغلق. */
+  driveSearch?: DriveSearchCapability;
 }
 
 export interface LoopToolSpec {
@@ -1121,6 +1132,60 @@ export const LOOP_TOOLS: LoopToolSpec[] = [
       return { ok: res.isError !== true, output: res.content[0]?.text ?? '' };
     },
   },
+  {
+    name: 'search_drive_index',
+    description:
+      'search the user\'s indexed Google Drive files by meaning (read-only, excerpts only)',
+    parameters: {
+      type: 'object',
+      properties: {
+        query: {
+          type: 'string',
+          description: 'natural-language query for indexed Drive files',
+        },
+      },
+      required: ['query'],
+      additionalProperties: false,
+    },
+    async run(args, _files, ctx) {
+      const query =
+        typeof args.query === 'string'
+          ? args.query.trim().slice(0, MAX_TOOL_ARG_TEXT_CHARS)
+          : '';
+      if (!query) return { ok: false, output: 'missing-arg: query' };
+      // قدرة محقونة من الخادم فقط (هوية موثّقة) — غيابها فشل مغلق صريح.
+      if (!ctx.driveSearch) {
+        return {
+          ok: false,
+          output: 'drive-index-unavailable: the Drive index is not enabled for this request',
+        };
+      }
+      try {
+        const res = await ctx.driveSearch.search(query);
+        if (!res.available) {
+          return {
+            ok: false,
+            output: 'drive-index-unavailable: the Drive index is not available right now',
+          };
+        }
+        if (res.matches.length === 0) {
+          return { ok: true, output: 'no-matches: no indexed Drive files matched the query' };
+        }
+        // مقتطفات مموّهة أصلًا وقت الفهرسة؛ لا يُعيد الأداة أجسام ملفات ولا معرّفات مستخدم.
+        const lines = res.matches.map((m) => {
+          const sim = Number.isFinite(m.similarity) ? m.similarity.toFixed(2) : '0.00';
+          const link = m.webViewLink ? ` link=${m.webViewLink}` : '';
+          return `- ${m.name} (similarity ${sim}, ${m.source})${link}\n  excerpt: ${m.excerpt}`;
+        });
+        return { ok: true, output: lines.join('\n') };
+      } catch {
+        return {
+          ok: false,
+          output: 'drive-index-unavailable: the Drive index could not be searched right now',
+        };
+      }
+    },
+  },
 ];
 
 /**
@@ -1234,6 +1299,11 @@ export interface AgentLoopOptions extends ExternalLLMOptions {
   modelCapabilityOverrides?: Readonly<Record<string, Partial<ModelCapabilitySpec>>>;
   /** سياسة التوجيه التكيفي (الافتراضي: `mode: 'shadow'`). */
   adaptivePolicy?: Partial<AdaptiveRoutingPolicy>;
+  /**
+   * بحث فهرس Drive المحقون من مسار الخادم (هوية موثّقة + بيئة خدمة).
+   * غيابه يجعل أداة `search_drive_index` تفشل مغلقة بلا شبكة وبلا رمي.
+   */
+  driveSearch?: DriveSearchCapability;
   /** لقطة قياس فعلية اختيارية لحقن سجل المعايرة دون تلويث الحالة العالمية. */
   empiricalLedger?: EmpiricalRoutingLedgerSnapshot;
   /** تسجيل الملاحظات الفعلية في السجل المرحلي بالذاكرة (الافتراضي: `true`). */
@@ -1405,7 +1475,10 @@ export async function runAgentLoop(
   } | null = null;
 
   // كاش التحميل الكسول — محصور في هذه الدورة، فلا يتسرّب بين الطلبات.
-  const toolCtx: LoopToolRunContext = { inspected: new Set<string>() };
+  const toolCtx: LoopToolRunContext = {
+    inspected: new Set<string>(),
+    ...(options.driveSearch ? { driveSearch: options.driveSearch } : {}),
+  };
   /** يعيد بناء الرسالة النظامية بمخططات الأدوات المفحوصة حتى الآن. */
   const refreshSystemInstruction = (): void => {
     messages[0] = {
