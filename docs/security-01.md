@@ -41,7 +41,8 @@ POSTGRES_BIN=/path/to/postgresql/bin npm run test:postgres
 ```
 
 The test creates and deletes a temporary cluster, disables TCP listening and
-never accepts a database URL. It is opt-in and is not currently run in CI.
+never accepts a database URL. It is opt-in locally; CI runs it in the
+`postgres-isolation` job, which fails when the runner has no `pg_ctl`.
 It does not validate an existing deployment's policies, grants, triggers,
 PostgREST, auth configuration, or live Supabase behavior. The initial migration
 only removes specifically named old policies; additional policies in an existing

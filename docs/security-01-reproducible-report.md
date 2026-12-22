@@ -49,7 +49,8 @@ paid services are involved. The integration script creates a temporary cluster
 and deletes it on normal completion, never accepts a database URL, uses a Unix
 socket with TCP disabled, local trust auth, synthetic identities and data, and
 sets an 8-second statement timeout. It may leave a temporary directory if the
-process is killed abruptly. Its manual execution is opt-in, not a CI gate.
+process is killed abruptly. Running it by hand is opt-in; CI also runs it, in the
+`postgres-isolation` job.
 
 ## Evidence map
 
