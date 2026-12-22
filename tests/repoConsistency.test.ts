@@ -169,10 +169,14 @@ describe('Actions quota hygiene', () => {
     expect(e2eBlock).toContain("github.event_name == 'pull_request'");
   });
 
-  it('both CI checkouts reuse the npm cache', () => {
+  it('every CI job that installs dependencies reuses the npm cache', () => {
     const src = read('.github/workflows/ci.yml');
+    // الرقم يُشتق من الشجرة لا يُثبَّت: وظيفة تثبّت حزمًا بلا cache تهدر
+    // تنزيلًا في كل تشغيل، ووظيفة cache بلا تثبيت بلا فائدة — الاثنان يتساويان.
+    const installCount = (src.match(/run: npm ci/g) || []).length;
     const cacheCount = (src.match(/cache: npm/g) || []).length;
-    expect(cacheCount).toBe(2); // one per verify matrix setup-node call
+    expect(installCount).toBeGreaterThan(0);
+    expect(cacheCount).toBe(installCount);
   });
 
   it('CodeQL is enabled for the public repo and pinned by SHA', () => {

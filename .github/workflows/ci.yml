@@ -268,3 +268,40 @@ jobs:
             ${{ runner.temp }}/architecture-evidence.json.sha256
           retention-days: 30
           if-no-files-found: error
+
+  # بوابة العنقود الحيّ — اختبار docs/security-01.md وdocs/TENANT-ROLLOUT-AR.md
+  # موصولةً كبوابة CI بعد أن زال انتظار دوال الحصص (#274/#276). عنقود حقيقي
+  # عبر unix socket محلي فقط: لا سر، لا شبكة خارجية، ولا إنتاج — والاختبار
+  # يطبّق supabase/migrations بنفسه داخل عنقود مؤقت يُدمَّر في finally.
+  # REQUIRE_PGVECTOR=1 يفرض حزمة pgvector المطابقة لنسخة العنقود المثبتة؛
+  # غيابها = فشل صريح لهذه الخطوة، لا تخطٍّ صامت. (خروج 2 المخصّص لغياب
+  # POSTGRES_BIN يبقى لتشغيل محلي اختياري — هنا يُضبط المسار قبل التشغيل.)
+  postgres-isolation:
+    name: Live PostgreSQL isolation gate (test:postgres)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Node 24
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install PostgreSQL server with a matching pgvector package
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends postgresql postgresql-contrib
+          PG_VER="$(ls /usr/lib/postgresql | sort -V | tail -n 1)"
+          sudo apt-get install -y --no-install-recommends "postgresql-${PG_VER}-pgvector"
+          echo "POSTGRES_BIN=/usr/lib/postgresql/${PG_VER}/bin" >> "$GITHUB_ENV"
+          "/usr/lib/postgresql/${PG_VER}/bin/pg_ctl" --version
+
+      - name: Live cluster isolation test (REQUIRE_PGVECTOR=1)
+        run: REQUIRE_PGVECTOR=1 npm run test:postgres

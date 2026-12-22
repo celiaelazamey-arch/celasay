@@ -908,8 +908,8 @@ Issue مسبقًا)، **Structural** (بنية جديدة)، **Polish** (توث�
 ### 6.1 المبدأ الأول — القانون مكتوب في YAML لا في الذاكرة
 
 <<wf_count>> كتيبة في `.github/workflows/`، بمجموع **<<wf_steps_total>>** خطوة.
-وحدها كتيبة `.github/workflows/ci.yml` تضم **<<ci_steps>>** خطوة في وظيفتين:
-**<<ci_steps_verify>>** في `verify` (على مصفوفة Node 24 و26)، و**<<ci_steps_e2e>>** في `e2e` (PR و`main` فقط). كلها
+وحدها كتيبة `.github/workflows/ci.yml` تضم **<<ci_steps>>** خطوة: <<ci_jobs>>.
+كلها
 بوابات لا زينة: تثبيت، فحص اعتماديات، Lint، أنواع، اختبارات، تغطية، بناء.
 
 الحرس الجمهوري مسلَّح بأسلحة مثبّتة: **<<action_pins>>** مرجع `uses:` كلها
@@ -1449,24 +1449,50 @@ REGRESSION_GATE_NAMES = (
     "Golden public report is current (no stale pass)",
 )
 
-def ci_step_split() -> dict[str, int]:
-    """عدد خطوات ci.yml مقسومًا على وظيفتيه، من **مواضع** الملف لا من الأسماء.
+CI_JOB_NOTES = {
+    "verify": " (على مصفوفة Node 24 و26)",
+    "e2e": " (PR و`main` فقط)",
+}
 
-    الاسم وحده ليس معرّفًا: «Checkout» و«Install dependencies» يتكرران في
-    وظيفتين، فعدّ الأسماء يعطي رقامًا خاطئة (جرّبناه: 30/3 و25/8 وكلها خطأ).
-    المدى الصحيح هو ما بين `  verify:` و`  e2e:`، وما بين `  e2e:` ونهاية
-    الملف. القطع على البنية لا على النصّ.
+
+def ci_jobs_breakdown(counts: dict[str, int]) -> str:
+    """قائمة عربية للأعداد: «**33** في `verify` …، و**5** في `postgres-isolation`»."""
+    parts = [f"**{n}** في `{job}`{CI_JOB_NOTES.get(job, '')}" for job, n in counts.items()]
+    if not parts:
+        return "—"
+    if len(parts) == 1:
+        return parts[0]
+    if len(parts) == 2:
+        return f"{parts[0]} و{parts[1]}"
+    return "، ".join(parts[:-1]) + f"، و{parts[-1]}"
+
+
+def ci_step_split() -> dict[str, object]:
+    """عدد خطوات ci.yml مقسومًا على **كل** وظائفها، من مواضع الملف لا من الأسماء.
+
+    الاسم وحده ليس معرّفًا: «Checkout» و«Install dependencies» يتكرران بين
+    الوظائف، فعدّ الأسماء يعطي رقامًا خاطئة (جرّبناه: 30/3 و25/8 وكلها خطأ).
+    حدود الوظائف تُشتق من مفاتيح الوظائف العليا بعد `jobs:` — وظيفة جديدة
+    (كبوابة العنقود الحيّ) تدخل العدّ بصوتها، لا أن تُنسب خطواتها إلى سابقتها
+    كما كان يحدث مع المدى الثابت `e2e:` → نهاية الملف. تفشل بصوت مسموع إن
+    اختفى `verify:` أو `e2e:` — لا نخمّن صيغة الملف.
     """
     ci = read(ROOT / ".github" / "workflows" / "ci.yml")
     lines = ci.split("\n")
-    verify_at = next((i for i, ln in enumerate(lines) if ln.startswith("  verify:")), None)
-    e2e_at = next((i for i, ln in enumerate(lines) if ln.startswith("  e2e:")), None)
-    if verify_at is None or e2e_at is None or e2e_at < verify_at:
-        # لا نخمّن: صيغة الملف تغيّرت. طرح استثناء يجعل التوليد يفشل بصوت مسموع.
-        raise ValueError("ci.yml no longer has top-level `verify:` before `e2e:` — update ci_step_split")
-    def count(lo: int, hi: int) -> int:
-        return sum(1 for ln in lines[lo:hi] if ln.strip().startswith("- name:"))
-    return {"total": count(0, len(lines)), "verify": count(verify_at, e2e_at), "e2e": count(e2e_at, len(lines))}
+    jobs_at = next((i for i, ln in enumerate(lines) if ln.startswith("jobs:")), None)
+    if jobs_at is None:
+        raise ValueError("ci.yml has no top-level `jobs:` — update ci_step_split")
+    job_ats = [i for i in range(jobs_at, len(lines)) if re.match(r"^  [A-Za-z0-9_-]+:\s*$", lines[i])]
+    job_names = [lines[at].strip().rstrip(":") for at in job_ats]
+    for required in ("verify", "e2e"):
+        if required not in job_names:
+            # لا نخمّن: صيغة الملف تغيّرت. طرح استثناء يجعل التوليد يفشل بصوت مسموع.
+            raise ValueError(f"ci.yml no longer has top-level `{required}:` — update ci_step_split")
+    counts: dict[str, int] = {}
+    for idx, at in enumerate(job_ats):
+        end = job_ats[idx + 1] if idx + 1 < len(job_ats) else len(lines)
+        counts[job_names[idx]] = sum(1 for ln in lines[at:end] if ln.strip().startswith("- name:"))
+    return {"total": sum(counts.values()), "jobs": counts}
 
 
 def automation_facts(files: list[Path]) -> dict[str, str]:
@@ -1522,8 +1548,7 @@ def automation_facts(files: list[Path]) -> dict[str, str]:
         "wf_count": str(len(workflows)),
         "wf_steps_total": str(sum(steps_by_file.values())),
         "ci_steps": str(ci_steps),
-        "ci_steps_verify": str(ci_step_split()["verify"]),
-        "ci_steps_e2e": str(ci_step_split()["e2e"]),
+        "ci_jobs": ci_jobs_breakdown(ci_step_split()["jobs"]),
         "ci_gates": str(len(ci_gates)),
         "drift_gates": str(len(drift_gates)),
         "drift_gate_names": " · ".join(f"`{g}`" for g in drift_gates) or "—",
