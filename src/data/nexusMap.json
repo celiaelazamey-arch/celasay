@@ -6,7 +6,7 @@
     "repo": "celiaelazamey-arch/celasay",
     "productionUrl": "https://celasay.pro",
     "healthPath": "/api/health",
-    "repoFiles": 857,
+    "repoFiles": 859,
     "driveFiles": 111,
     "drivePresent": 79,
     "drivePending": 32,
@@ -18,7 +18,7 @@
     "vercelScope": "إحالة README.md إلى / فقط؛ ليست جرد نشر أو مسارات منشورة"
   },
   "counts": {
-    "github": 857,
+    "github": 859,
     "drive": 111,
     "vercel": 1
   },
@@ -3146,6 +3146,12 @@
       ]
     },
     {
+      "path": "supabase/migrations/20261222000000_workspace_quotas.sql",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "tests/accountEntitlements.test.ts",
       "surfaces": [
         "github"
@@ -4761,6 +4767,12 @@
     },
     {
       "path": "tests/workspace.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/workspaceQuotasSql.test.ts",
       "surfaces": [
         "github"
       ]

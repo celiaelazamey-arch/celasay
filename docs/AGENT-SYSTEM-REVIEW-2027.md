@@ -1,6 +1,6 @@
 # قائمة مراجعة مكونات نظام الوكلاء (2027) — معبّأة آلياً
 
-تم توليدها بواسطة `tools/agent_system_review.py` بتاريخ **2026-12-21** على فرع `feat/phase-1-entitlements-admin-boundaries`: كل حالة ✅/🟡 مدعومة بمجسّات دليل آلية (ملف + نمط) فُحصت ضد الشجرة، وأي دليل غائب يُسقط البند إلى ❌ (لا نجاح صامت). ملاحظات البنود نفسها تقييم يدوي مؤرخ داخل نصها، وقد تتقادم هي قبل أن تتقادم المجسّات — الحالة الحية تُقرأ من أنظمتها لا من هذه القائمة وحدها.
+تم توليدها بواسطة `tools/agent_system_review.py` بتاريخ **2026-12-22** على فرع `arena/92635575-celasay`: كل حالة ✅/🟡 مدعومة بمجسّات دليل آلية (ملف + نمط) فُحصت ضد الشجرة، وأي دليل غائب يُسقط البند إلى ❌ (لا نجاح صامت). ملاحظات البنود نفسها تقييم يدوي مؤرخ داخل نصها، وقد تتقادم هي قبل أن تتقادم المجسّات — الحالة الحية تُقرأ من أنظمتها لا من هذه القائمة وحدها.
 
 الحالة: ✅ موجود | 🟡 جزئي | ❌ غير موجود | ➖ غير مطلوب
 
@@ -69,7 +69,7 @@
 ## 6. التقييم والمراقبة
 | المكوّن | الحالة | الأولوية | ملاحظات |
 |---|---|---|---|
-| تقييم مستمر: اختبارات + مقاييس تكلفة وجودة | 🟡 | P1 | 2276 حالة اختبار معلنة في 213 ملف Vitest داخل CI (عدّ حيّ من الشجرة بمنهجية readinessScore؛ العدد المنفَّذ يطبعه Vitest عند التشغيل ولا يُثبَّت هنا) (lint/typecheck/vitest/build/audit + node:test) + بوابة تقييم وكيل حتمية + مقاييس تشغيل فعلية: نسبة إصابة/تفويت الكاش (getCacheStats، عدّاد ذاكرة + نافذة Redis 7 أيام)، نسبة استئناف الطابور وتوزيع حالاته، وكلها في /api/health؛ يبقى الناقص عدّاد تكلفة/جودة محسوب من usage الفعلي لكل مهمة.<br>الدليل: `.github/workflows/ci.yml`، `package.json`، `src/app/api/health/subsystems/route.ts`، `src/lib/agentMetrics.ts`، `src/lib/queueStats.ts`، `tests/agentEval.test.ts` |
+| تقييم مستمر: اختبارات + مقاييس تكلفة وجودة | 🟡 | P1 | 2294 حالة اختبار معلنة في 214 ملف Vitest داخل CI (عدّ حيّ من الشجرة بمنهجية readinessScore؛ العدد المنفَّذ يطبعه Vitest عند التشغيل ولا يُثبَّت هنا) (lint/typecheck/vitest/build/audit + node:test) + بوابة تقييم وكيل حتمية + مقاييس تشغيل فعلية: نسبة إصابة/تفويت الكاش (getCacheStats، عدّاد ذاكرة + نافذة Redis 7 أيام)، نسبة استئناف الطابور وتوزيع حالاته، وكلها في /api/health؛ يبقى الناقص عدّاد تكلفة/جودة محسوب من usage الفعلي لكل مهمة.<br>الدليل: `.github/workflows/ci.yml`، `package.json`، `src/app/api/health/subsystems/route.ts`، `src/lib/agentMetrics.ts`، `src/lib/queueStats.ts`، `tests/agentEval.test.ts` |
 | تتبع كامل (tracing) وإعادة تشغيل | 🟡 | P1 | traceId لكل دورة حلقة يربط خطوات الأدوات في خط زمني (toolCalls بمدد وحالات) + traceId في عقد الخلايا + إثبات إعادة تشغيل حتمي (proof:retry بمطابقة SHA-256)؛ لا تتبع موزع كامل لكل طلب.<br>الدليل: `docs/evidence/retry-proof.json`، `src/lib/agentEngine.ts`، `src/lib/cells/contract.ts`، `tools/proofRetry.mjs` |
 | مجموعة اختبارات ذهبية | ✅ | P1 | مجموعة ذهبية صريحة للخلايا العربية (نوايا/أرقام/تطبيع) + 24 مهمة تقييم وكيل حتمية + baseline للمقارنة، تعمل في CI.<br>الدليل: `evals/agentTasks.json`، `src/lib/cells/evals/baseline.ts`، `src/lib/cells/evals/golden.ts` |
 | بيئة محاكاة لاختبار الوكلاء | 🟡 | P3 | المحرك التجريبي المدمج محاكاة حتمية قابلة للاختبار (يميّز نفسه بصدق simulated:true) + بيئات jsdom/pgLite؛ ليست بيئة محاكاة عامة لتجارب وكلاء.<br>الدليل: `src/lib/agentEngine.ts`، `tests/postgres-isolation.mjs` |
