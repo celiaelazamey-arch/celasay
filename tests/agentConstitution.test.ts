@@ -36,9 +36,11 @@ describe('agent constitution', () => {
     const doc = read('AGENT_CONSTITUTION.md');
     const shipper = read('tools/auto_ship.py');
     for (const command of [
+      'npm audit --audit-level=high',
       'npm run lint',
       'npm run typecheck',
       'npm test',
+      'npm run python:check',
       'tools/theories_gate.py',
       'tools/readinessScore.mjs',
       'tools/nation_builder.py',

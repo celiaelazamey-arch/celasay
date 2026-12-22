@@ -254,5 +254,35 @@ class GitShipMergeGuardTests(unittest.TestCase):
         self.assertNotIn(("git", "pull", "--rebase", "origin", "feature/x"), calls)
         self.assertIn(("git", "push", "origin", "feature/x"), calls)
 
+
+class AutoShipGatesTests(unittest.TestCase):
+    def test_gates_include_audit_first_and_python_check_in_ten_gate_order(self) -> None:
+        self.assertEqual(len(auto_ship.GATES), 10)
+        self.assertEqual(auto_ship.GATES[0], ("npm", "audit", "--audit-level=high"))
+        self.assertIn(("npm", "run", "python:check"), auto_ship.GATES)
+        self.assertNotIn(("npm", "run", "verify:python"), auto_ship.GATES)
+        self.assertEqual(
+            auto_ship.GATES.index(("npm", "run", "python:check")),
+            4,
+        )
+
+    def test_run_gates_validates_readiness_by_command_not_old_index(self) -> None:
+        class Result:
+            def __init__(self, stdout: str = "") -> None:
+                self.stdout = stdout
+
+        def fake_run(cmd, capture=False, check=True, **kwargs):
+            if tuple(cmd) == ("node", "tools/readinessScore.mjs", "--json"):
+                return Result('{"total": 8, "max": 8}')
+            return Result("ok")
+
+        with patch("tools.auto_ship.run", side_effect=fake_run):
+            results = auto_ship.run_gates()
+        self.assertEqual(len(results), 10)
+        self.assertEqual(results[0]["command"], "npm audit --audit-level=high")
+        self.assertEqual(results[4]["command"], "npm run python:check")
+        self.assertEqual(results[6]["command"], "node tools/readinessScore.mjs --json")
+
+
 if __name__ == "__main__":
     unittest.main()

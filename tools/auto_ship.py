@@ -103,10 +103,11 @@ WAIVER_HEADER = "path\tvalue_sha256\treason"  # ledger column order
 BLOB_URI = re.compile(rb"\bblob:(?:https?|null)://[^\s\"'<>`]+", re.IGNORECASE)
 COMMIT_PATTERN = re.compile(r"^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([a-z0-9._/-]+\))?: .{3,100}$")
 GATES: tuple[tuple[str, ...], ...] = (
+    ("npm", "audit", "--audit-level=high"),
     ("npm", "run", "lint"),
     ("npm", "run", "typecheck"),
     ("npm", "test"),
-    ("npm", "run", "verify:python"),
+    ("npm", "run", "python:check"),
     ("python3", "tools/theories_gate.py", "--check"),
     ("node", "tools/readinessScore.mjs", "--json"),
     ("python3", "tools/nation_builder.py", "--write"),
@@ -269,7 +270,7 @@ def run_gates() -> list[dict[str, object]]:
                 print(output[-12000:], file=sys.stderr, flush=True)
             raise ShipError(f"gate {index}/{total} failed ({label}), exit={exc.returncode}") from exc
         output = completed.stdout or ""
-        if index == 6:
+        if command == ("node", "tools/readinessScore.mjs", "--json"):
             try:
                 report = json.loads(output)
             except json.JSONDecodeError as exc:
