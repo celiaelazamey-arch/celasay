@@ -34,10 +34,15 @@ RULES = {
 }
 
 
+def is_source(name):
+    return name.endswith(('.ts', '.tsx')) and not name.endswith('.d.ts')
+
+
 def analyze_graph():
+    # The shared walker skips tests/.probe-*: the semantic probe deletes it while CI runs this
+    # audit in parallel, and graph.mjs exits 1 on a listed file that is gone.
     files = sorted(p.relative_to(ROOT).as_posix() for folder in ('src', 'tests')
-                   for p in (ROOT / folder).rglob('*')
-                   if p.suffix in ('.ts', '.tsx') and not p.name.endswith('.d.ts'))
+                   for p in legacy._walk(folder, is_source))
     result = subprocess.run(['node', 'tools/hikmah/graph.mjs'], input=json.dumps(files),
                             cwd=ROOT, capture_output=True, text=True, check=True)
     data = json.loads(result.stdout)
