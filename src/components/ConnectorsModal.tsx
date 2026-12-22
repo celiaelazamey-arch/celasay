@@ -33,6 +33,13 @@ import { syncSessionToCloud } from '@/lib/cloudSync';
 import GoogleWorkspaceCard, {
   type GoogleWorkspaceStatus,
 } from '@/components/GoogleWorkspaceCard';
+import OAuthConnectorCard, {
+  ConnectorAlerts,
+  ReCheckButton,
+  CHECKING_STATUS_MESSAGE,
+  formatUpdatedAt,
+  type OAuthConnectorStatus,
+} from '@/components/OAuthConnectorCard';
 
 interface ConnectorsModalProps {
   open: boolean;
@@ -74,6 +81,16 @@ interface GoogleDriveFile {
   webViewLink?: string;
 }
 
+const STATUS_FETCH_ERROR_MESSAGE: Record<Language, string> = {
+  ar: 'تعذّر جلب حالة الموصّل — تحقق من اتصالك وأعد المحاولة.',
+  en: 'Could not fetch the connector status — check your connection and retry.',
+};
+
+const DISCONNECT_ERROR_MESSAGE: Record<Language, string> = {
+  ar: 'تعذّر الفصل — بقي الموصّل متصلًا. أعد المحاولة.',
+  en: 'Disconnect failed — the connector is still connected. Try again.',
+};
+
 interface GoogleDriveData {
   ok?: boolean;
   configured?: boolean;
@@ -84,6 +101,7 @@ interface GoogleDriveData {
   folderUrl?: string;
   error?: string;
   files?: GoogleDriveFile[];
+  updatedAt?: string | null;
 }
 
 // Lists the cloud sessions of the signed-in account via HttpOnly session cookies.
@@ -172,6 +190,11 @@ export default function ConnectorsModal({
   } | null>(null);
   const [dropboxBusy, setDropboxBusy] = useState(false);
   const [dropboxAccountStatus, setDropboxAccountStatus] = useState<string | null>(null);
+  // Honest-status bookkeeping, keyed by connector slug: a failed status probe
+  // must surface (not be swallowed), and a refresh re-fetches one connector.
+  const [statusErrors, setStatusErrors] = useState<Record<string, string | null>>({});
+  const [statusRefreshing, setStatusRefreshing] = useState<Record<string, boolean>>({});
+  const [disconnectErrors, setDisconnectErrors] = useState<Record<string, string | null>>({});
   const dialogRef = useRef<HTMLDivElement>(null);
 
   // Accessibility: focus the dialog on open + Escape closes it.
@@ -186,6 +209,57 @@ export default function ConnectorsModal({
       prevFocus?.focus?.();
     };
   }, [open, onClose]);
+
+  /** Fetch one OAuth connector's status; failures surface instead of vanishing. */
+  async function loadOAuthStatus(
+    key: string,
+    url: string,
+    setData: (data: OAuthConnectorStatus) => void
+  ) {
+    setStatusRefreshing((prev) => ({ ...prev, [key]: true }));
+    try {
+      const res = await fetch(url, { cache: 'no-store' });
+      if (!res.ok) throw new Error(`http-${res.status}`);
+      const data = (await res.json()) as OAuthConnectorStatus;
+      setData(data);
+      setStatusErrors((prev) => ({ ...prev, [key]: null }));
+    } catch {
+      setStatusErrors((prev) => ({ ...prev, [key]: STATUS_FETCH_ERROR_MESSAGE[lang] }));
+    } finally {
+      setStatusRefreshing((prev) => ({ ...prev, [key]: false }));
+    }
+  }
+
+  /**
+   * Drive status probe (F8 unified contract), then the legacy file listing
+   * merged into one shape. Only the status half gates the card state: a
+   * listing failure leaves the status on screen rather than erroring it.
+   */
+  async function loadDriveStatus() {
+    setStatusRefreshing((prev) => ({ ...prev, drive: true }));
+    try {
+      const res = await fetch('/api/connectors/google-drive/status', { cache: 'no-store' });
+      if (!res.ok) throw new Error(`http-${res.status}`);
+      const status = (await res.json()) as GoogleDriveData;
+      setDriveData((prev) => ({ ...(prev || {}), ...status }));
+      setStatusErrors((prev) => ({ ...prev, drive: null }));
+      try {
+        const filesRes = await fetch('/api/connectors/google-drive?listFiles=1', {
+          cache: 'no-store',
+        });
+        if (filesRes.ok) {
+          const files = (await filesRes.json()) as GoogleDriveData;
+          setDriveData((prev) => ({ ...(prev || {}), ...files }));
+        }
+      } catch {
+        // Listing is auxiliary; keep the status that already loaded.
+      }
+    } catch {
+      setStatusErrors((prev) => ({ ...prev, drive: STATUS_FETCH_ERROR_MESSAGE[lang] }));
+    } finally {
+      setStatusRefreshing((prev) => ({ ...prev, drive: false }));
+    }
+  }
 
   useEffect(() => {
     if (!open) return;
@@ -217,51 +291,23 @@ export default function ConnectorsModal({
       });
     }
 
-    // F8 — unified connector contract for the status half (configured/connected/
-    // identity). File listing stays on the legacy route, merged into one shape.
-    fetch('/api/connectors/google-drive/status', { cache: 'no-store' })
-      .then((r) => r.json())
-      .then((status: GoogleDriveData) => {
-        if (!cancelled) setDriveData((prev) => ({ ...(prev || {}), ...status }));
-        return fetch('/api/connectors/google-drive?listFiles=1', { cache: 'no-store' })
-          .then((r) => r.json())
-          .then((files: GoogleDriveData) => {
-            if (!cancelled) setDriveData((prev) => ({ ...(prev || {}), ...files }));
-          });
-      })
-      .catch(() => null);
-
-    fetch('/api/connectors/notion/status', { cache: 'no-store' })
-      .then((r) => r.json())
-      .then((d) => {
-        if (!cancelled) setNotionData(d);
-      })
-      .catch(() => null);
-
-    fetch('/api/connectors/github/status', { cache: 'no-store' })
-      .then((r) => r.json())
-      .then((d) => {
-        if (!cancelled) setGhOauthData(d);
-      })
-      .catch(() => null);
-
-    fetch('/api/connectors/linear/status', { cache: 'no-store' })
-      .then((r) => r.json())
-      .then((d) => {
-        if (!cancelled) setLinearData(d);
-      })
-      .catch(() => null);
-
-    fetch('/api/connectors/dropbox/status', { cache: 'no-store' })
-      .then((r) => r.json())
-      .then((d) => {
-        if (!cancelled) setDropboxData(d);
-      })
-      .catch(() => null);
+    // Deferred one tick: the loaders set refreshing state, which must not
+    // run synchronously inside an effect body (react-hooks/set-state-in-effect).
+    const timer = setTimeout(() => {
+      void loadDriveStatus();
+      void loadOAuthStatus('notion', '/api/connectors/notion/status', setNotionData);
+      void loadOAuthStatus('github', '/api/connectors/github/status', setGhOauthData);
+      void loadOAuthStatus('linear', '/api/connectors/linear/status', setLinearData);
+      void loadOAuthStatus('dropbox', '/api/connectors/dropbox/status', setDropboxData);
+    }, 0);
 
     return () => {
+      clearTimeout(timer);
       cancelled = true;
     };
+    // Loaders are stable in effect of the setters; re-probing follows the
+    // same triggers as before (open / auth identity), not language switches.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, ownerToken, authUserId]);
 
   const refreshVercelStatus = async () => {
@@ -553,7 +599,12 @@ export default function ConnectorsModal({
           accountEmail: undefined,
           files: [],
         }));
+      } else {
+        // Keep the connected state as-is: a failed disconnect did not happen.
+        setDriveError(DISCONNECT_ERROR_MESSAGE[lang]);
       }
+    } catch {
+      setDriveError(DISCONNECT_ERROR_MESSAGE[lang]);
     } finally {
       setSyncingDrive(false);
     }
@@ -561,11 +612,16 @@ export default function ConnectorsModal({
 
   const handleDisconnectNotion = async () => {
     setNotionBusy(true);
+    setDisconnectErrors((prev) => ({ ...prev, notion: null }));
     try {
       const res = await fetch('/api/connectors/notion/disconnect', { method: 'POST' });
       if (res.ok) {
         setNotionData((prev) => ({ ...prev, connected: false, accountEmail: null }));
+      } else {
+        setDisconnectErrors((prev) => ({ ...prev, notion: DISCONNECT_ERROR_MESSAGE[lang] }));
       }
+    } catch {
+      setDisconnectErrors((prev) => ({ ...prev, notion: DISCONNECT_ERROR_MESSAGE[lang] }));
     } finally {
       setNotionBusy(false);
     }
@@ -573,11 +629,16 @@ export default function ConnectorsModal({
 
   const handleDisconnectGitHubOAuth = async () => {
     setGhOauthBusy(true);
+    setDisconnectErrors((prev) => ({ ...prev, github: null }));
     try {
       const res = await fetch('/api/connectors/github/disconnect', { method: 'POST' });
       if (res.ok) {
         setGhOauthData((prev) => ({ ...prev, connected: false, accountEmail: null }));
+      } else {
+        setDisconnectErrors((prev) => ({ ...prev, github: DISCONNECT_ERROR_MESSAGE[lang] }));
       }
+    } catch {
+      setDisconnectErrors((prev) => ({ ...prev, github: DISCONNECT_ERROR_MESSAGE[lang] }));
     } finally {
       setGhOauthBusy(false);
     }
@@ -585,12 +646,17 @@ export default function ConnectorsModal({
 
   const handleDisconnectLinear = async () => {
     setLinearBusy(true);
+    setDisconnectErrors((prev) => ({ ...prev, linear: null }));
     try {
       const res = await fetch('/api/connectors/linear/disconnect', { method: 'POST' });
       if (res.ok) {
         setLinearData((prev) => ({ ...prev, connected: false, accountEmail: null }));
         setLinearIssues(null);
+      } else {
+        setDisconnectErrors((prev) => ({ ...prev, linear: DISCONNECT_ERROR_MESSAGE[lang] }));
       }
+    } catch {
+      setDisconnectErrors((prev) => ({ ...prev, linear: DISCONNECT_ERROR_MESSAGE[lang] }));
     } finally {
       setLinearBusy(false);
     }
@@ -616,12 +682,17 @@ export default function ConnectorsModal({
 
   const handleDisconnectDropbox = async () => {
     setDropboxBusy(true);
+    setDisconnectErrors((prev) => ({ ...prev, dropbox: null }));
     try {
       const res = await fetch('/api/connectors/dropbox/disconnect', { method: 'POST' });
       if (res.ok) {
         setDropboxData((prev) => ({ ...prev, connected: false, accountEmail: null }));
         setDropboxAccountStatus(null);
+      } else {
+        setDisconnectErrors((prev) => ({ ...prev, dropbox: DISCONNECT_ERROR_MESSAGE[lang] }));
       }
+    } catch {
+      setDisconnectErrors((prev) => ({ ...prev, dropbox: DISCONNECT_ERROR_MESSAGE[lang] }));
     } finally {
       setDropboxBusy(false);
     }
@@ -915,7 +986,11 @@ export default function ConnectorsModal({
                 <div className="text-xs text-zinc-600 dark:text-zinc-400 font-mono">
                   {driveData?.connected
                     ? `${driveData.accountEmail || 'Google account'} · ${driveData.files?.length ?? 0} file(s) in workspace folder`
-                    : driveData?.configured === false
+                    : statusErrors.drive
+                    ? null
+                    : !driveData
+                    ? CHECKING_STATUS_MESSAGE[lang]
+                    : driveData.configured === false
                     ? lang === 'ar'
                       ? 'غير مهيأ على الخادم: أضف GOOGLE_CLIENT_ID وGOOGLE_CLIENT_SECRET وTOKEN_ENCRYPTION_KEY في Vercel'
                       : 'Not configured on server: set GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET & TOKEN_ENCRYPTION_KEY'
@@ -923,6 +998,12 @@ export default function ConnectorsModal({
                     ? 'يطلب drive.file لملفات أنشأها التطبيق وdrive.metadata.readonly لقراءة أسماء ملفات مجلد العمل فقط — بلا قراءة محتوى أي ملف'
                     : 'Requests drive.file for app-created files plus drive.metadata.readonly to list workspace-folder filenames only (never reads file content)'}
                 </div>
+                {driveData?.connected && formatUpdatedAt(driveData.updatedAt, lang) && (
+                  <div className="text-[10px] text-zinc-500 dark:text-zinc-500">
+                    {lang === 'ar' ? 'آخر تحديث' : 'Last updated'}: {formatUpdatedAt(driveData.updatedAt, lang)}
+                  </div>
+                )}
+                <ConnectorAlerts messages={[statusErrors.drive]} />
                 {driveError && (
                   <div role="alert" className="text-[11px] text-red-400">
                     ⚠ {driveError}
@@ -1004,7 +1085,17 @@ export default function ConnectorsModal({
                       <span>{lang === 'ar' ? 'فصل' : 'Disconnect'}</span>
                     </button>
                   </>
-                ) : driveData?.configured === false ? (
+                ) : !driveData && !statusErrors.drive ? (
+                  <button
+                    type="button"
+                    disabled
+                    aria-busy="true"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-brand-red-500 disabled:opacity-50 text-white text-xs font-semibold"
+                  >
+                    <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                    <span>{CHECKING_STATUS_MESSAGE[lang]}</span>
+                  </button>
+                ) : statusErrors.drive ? null : driveData?.configured === false ? (
                   <button
                     type="button"
                     disabled
@@ -1030,6 +1121,12 @@ export default function ConnectorsModal({
                     </span>
                   </a>
                 )}
+                <ReCheckButton
+                  label={lang === 'ar' ? 'إعادة فحص Google Drive' : 'Re-check Google Drive'}
+                  refreshing={Boolean(statusRefreshing.drive)}
+                  disabled={!driveData && !statusErrors.drive}
+                  onClick={() => void loadDriveStatus()}
+                />
               </div>
             </div>
 
@@ -1122,220 +1219,95 @@ export default function ConnectorsModal({
           <GoogleWorkspaceCard lang={lang} onStatusChange={setGoogleWorkspaceData} />
 
           {/* 2d. Notion Connector Card (unified contract: status/connect/disconnect) */}
-          <div
-            className={`rounded border p-4 space-y-3 ${
-              notionData?.connected
-                ? 'border-emerald-500/35 bg-emerald-500/[0.05]'
-                : 'border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-[#0f1219]'
-            }`}
-          >
-            <div className="flex flex-wrap items-center justify-between gap-4">
-              <div className="space-y-1">
-                <div
-                  className={`flex items-center gap-2 text-xs font-bold ${
-                    notionData?.connected ? 'text-emerald-400' : 'text-zinc-700 dark:text-zinc-200'
-                  }`}
-                >
-                  <FileText className="w-3.5 h-3.5" />
-                  <span>
-                    {notionData?.connected
-                      ? lang === 'ar'
-                        ? 'Notion — متصل'
-                        : 'Notion — Connected'
-                      : lang === 'ar'
-                      ? 'Notion — غير متصل'
-                      : 'Notion — Not connected'}
-                  </span>
-                </div>
-                <div className="text-[11px] text-zinc-500 dark:text-zinc-400">
-                  {notionData?.connected
-                    ? notionData.accountEmail || 'Notion account'
-                    : notionData?.configured === false
-                    ? lang === 'ar'
-                      ? 'غير مهيأ: أضف NOTION_CLIENT_ID وNOTION_CLIENT_SECRET إلى متغيرات Production'
-                      : 'Not configured: add NOTION_CLIENT_ID and NOTION_CLIENT_SECRET to the Production environment'
-                    : lang === 'ar'
-                    ? 'اربط حساب Notion (OAuth + تخزين رموز مشفّر AES-256-GCM)'
-                    : 'Connect your Notion account (OAuth + AES-256-GCM token storage)'}
-                </div>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2">
-                {notionData?.connected ? (
-                  <button
-                    type="button"
-                    onClick={handleDisconnectNotion}
-                    disabled={notionBusy}
-                    className="inline-flex items-center gap-1 px-3 py-2 rounded-md border border-brand-red-500/40 text-brand-red-400 hover:bg-brand-red-500/10 text-xs font-semibold transition"
-                  >
-                    <Unlink className="w-3.5 h-3.5" />
-                    <span>{lang === 'ar' ? 'فصل' : 'Disconnect'}</span>
-                  </button>
-                ) : notionData?.configured === false ? (
-                  <button
-                    type="button"
-                    disabled
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-brand-red-500 disabled:opacity-50 text-white text-xs font-semibold"
-                  >
-                    <FileText className="w-3.5 h-3.5" />
-                    <span>{lang === 'ar' ? 'ربط Notion' : 'Connect Notion'}</span>
-                  </button>
-                ) : (
-                  <a
-                    href="/api/connectors/notion/connect"
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-brand-red-500 hover:bg-brand-red-400 text-white text-xs font-semibold transition"
-                  >
-                    <FileText className="w-3.5 h-3.5" />
-                    <span>{lang === 'ar' ? 'ربط Notion' : 'Connect Notion'}</span>
-                  </a>
-                )}
-              </div>
-            </div>
-          </div>
+          <OAuthConnectorCard
+            lang={lang}
+            icon={<FileText className="w-3.5 h-3.5" />}
+            title={{
+              connected: { ar: 'Notion — متصل', en: 'Notion — Connected' },
+              disconnected: { ar: 'Notion — غير متصل', en: 'Notion — Not connected' },
+            }}
+            connectLabel={{ ar: 'ربط Notion', en: 'Connect Notion' }}
+            unconfiguredMessage={{
+              ar: 'غير مهيأ: أضف NOTION_CLIENT_ID وNOTION_CLIENT_SECRET إلى متغيرات Production',
+              en: 'Not configured: add NOTION_CLIENT_ID and NOTION_CLIENT_SECRET to the Production environment',
+            }}
+            hint={{
+              ar: 'اربط حساب Notion (OAuth + تخزين رموز مشفّر AES-256-GCM)',
+              en: 'Connect your Notion account (OAuth + AES-256-GCM token storage)',
+            }}
+            accountFallback="Notion account"
+            status={notionData}
+            statusError={statusErrors.notion}
+            disconnectError={disconnectErrors.notion}
+            disconnectBusy={notionBusy}
+            refreshing={Boolean(statusRefreshing.notion)}
+            variant="red"
+            connectHref="/api/connectors/notion/connect"
+            recheckLabel={{ ar: 'إعادة فحص Notion', en: 'Re-check Notion' }}
+            onDisconnect={handleDisconnectNotion}
+            onRecheck={() => void loadOAuthStatus('notion', '/api/connectors/notion/status', setNotionData)}
+          />
 
           {/* 2d. GitHub Account Card (unified contract: status/connect/callback/disconnect) */}
-          <div
-            className={`rounded border p-4 space-y-3 ${
-              ghOauthData?.connected
-                ? 'border-emerald-500/35 bg-emerald-500/[0.05]'
-                : 'border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-[#0f1219]'
-            }`}
-          >
-            <div className="flex flex-wrap items-center justify-between gap-4">
-              <div className="space-y-1">
-                <div
-                  className={`flex items-center gap-2 text-xs font-bold ${
-                    ghOauthData?.connected ? 'text-emerald-400' : 'text-zinc-700 dark:text-zinc-200'
-                  }`}
-                >
-                  <GitBranch className="w-3.5 h-3.5" />
-                  <span>
-                    {ghOauthData?.connected
-                      ? lang === 'ar'
-                        ? 'حساب GitHub — متصل'
-                        : 'GitHub account — Connected'
-                      : lang === 'ar'
-                      ? 'حساب GitHub — غير متصل'
-                      : 'GitHub account — Not connected'}
-                  </span>
-                </div>
-                <div className="text-[11px] text-zinc-500 dark:text-zinc-400">
-                  {ghOauthData?.connected
-                    ? ghOauthData.accountEmail || 'GitHub account'
-                    : ghOauthData?.configured === false
-                    ? lang === 'ar'
-                      ? 'غير مهيأ: أضف GITHUB_CLIENT_ID وGITHUB_CLIENT_SECRET إلى متغيرات Production'
-                      : 'Not configured: add GITHUB_CLIENT_ID and GITHUB_CLIENT_SECRET to the Production environment'
-                    : lang === 'ar'
-                    ? 'اربط حسابك (هوية فقط: read:user + user:email) مع تخزين مشفّر وإبطال عند الفصل'
-                    : 'Connect your account (identity only: read:user + user:email) with encrypted storage and revoke-on-disconnect'}
-                </div>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2">
-                {ghOauthData?.connected ? (
-                  <button
-                    type="button"
-                    onClick={handleDisconnectGitHubOAuth}
-                    disabled={ghOauthBusy}
-                    className="inline-flex items-center gap-1 px-3 py-2 rounded-md border border-brand-red-500/40 text-brand-red-400 hover:bg-brand-red-500/10 text-xs font-semibold transition"
-                  >
-                    <Unlink className="w-3.5 h-3.5" />
-                    <span>{lang === 'ar' ? 'فصل' : 'Disconnect'}</span>
-                  </button>
-                ) : ghOauthData?.configured === false ? (
-                  <button
-                    type="button"
-                    disabled
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-zinc-900 dark:bg-zinc-800 disabled:opacity-50 text-white text-xs font-semibold"
-                  >
-                    <GitBranch className="w-3.5 h-3.5" />
-                    <span>{lang === 'ar' ? 'ربط حساب GitHub' : 'Connect GitHub account'}</span>
-                  </button>
-                ) : (
-                  <a
-                    href="/api/connectors/github/connect"
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-zinc-900 dark:bg-zinc-800 hover:bg-zinc-700 text-white text-xs font-semibold transition"
-                  >
-                    <GitBranch className="w-3.5 h-3.5" />
-                    <span>{lang === 'ar' ? 'ربط حساب GitHub' : 'Connect GitHub account'}</span>
-                  </a>
-                )}
-              </div>
-            </div>
-          </div>
+          <OAuthConnectorCard
+            lang={lang}
+            icon={<GitBranch className="w-3.5 h-3.5" />}
+            title={{
+              connected: { ar: 'حساب GitHub — متصل', en: 'GitHub account — Connected' },
+              disconnected: { ar: 'حساب GitHub — غير متصل', en: 'GitHub account — Not connected' },
+            }}
+            connectLabel={{ ar: 'ربط حساب GitHub', en: 'Connect GitHub account' }}
+            unconfiguredMessage={{
+              ar: 'غير مهيأ: أضف GITHUB_CLIENT_ID وGITHUB_CLIENT_SECRET إلى متغيرات Production',
+              en: 'Not configured: add GITHUB_CLIENT_ID and GITHUB_CLIENT_SECRET to the Production environment',
+            }}
+            hint={{
+              ar: 'اربط حسابك (هوية فقط: read:user + user:email) مع تخزين مشفّر وإبطال عند الفصل',
+              en: 'Connect your account (identity only: read:user + user:email) with encrypted storage and revoke-on-disconnect',
+            }}
+            accountFallback="GitHub account"
+            status={ghOauthData}
+            statusError={statusErrors.github}
+            disconnectError={disconnectErrors.github}
+            disconnectBusy={ghOauthBusy}
+            refreshing={Boolean(statusRefreshing.github)}
+            variant="dark"
+            connectHref="/api/connectors/github/connect"
+            recheckLabel={{ ar: 'إعادة فحص GitHub', en: 'Re-check GitHub' }}
+            onDisconnect={handleDisconnectGitHubOAuth}
+            onRecheck={() => void loadOAuthStatus('github', '/api/connectors/github/status', setGhOauthData)}
+          />
 
           {/* 2e. Linear Card (unified contract + PKCE + rotating refresh pair) */}
-          <div
-            className={`rounded border p-4 space-y-3 ${
-              linearData?.connected
-                ? 'border-emerald-500/35 bg-emerald-500/[0.05]'
-                : 'border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-[#0f1219]'
-            }`}
-          >
-            <div className="flex flex-wrap items-center justify-between gap-4">
-              <div className="space-y-1">
-                <div
-                  className={`flex items-center gap-2 text-xs font-bold ${
-                    linearData?.connected ? 'text-emerald-400' : 'text-zinc-700 dark:text-zinc-200'
-                  }`}
-                >
-                  <Layers className="w-3.5 h-3.5" />
-                  <span>
-                    {linearData?.connected
-                      ? lang === 'ar'
-                        ? 'Linear — متصل'
-                        : 'Linear — Connected'
-                      : lang === 'ar'
-                      ? 'Linear — غير متصل'
-                      : 'Linear — Not connected'}
-                  </span>
-                </div>
-                <div className="text-[11px] text-zinc-500 dark:text-zinc-400">
-                  {linearData?.connected
-                    ? linearData.accountEmail || 'Linear account'
-                    : linearData?.configured === false
-                    ? lang === 'ar'
-                      ? 'غير مهيأ: أضف LINEAR_CLIENT_ID وLINEAR_CLIENT_SECRET إلى متغيرات Production'
-                      : 'Not configured: add LINEAR_CLIENT_ID and LINEAR_CLIENT_SECRET to the Production environment'
-                    : lang === 'ar'
-                    ? 'اربط مساحة عملك (قراءة فقط: read) مع PKCE وتدوير رمز وصول 24 ساعة'
-                    : 'Connect your workspace (read-only scope) with PKCE and 24-hour token rotation'}
-                </div>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2">
-                {linearData?.connected ? (
-                  <button
-                    type="button"
-                    onClick={handleDisconnectLinear}
-                    disabled={linearBusy}
-                    className="inline-flex items-center gap-1 px-3 py-2 rounded-md border border-brand-red-500/40 text-brand-red-400 hover:bg-brand-red-500/10 text-xs font-semibold transition"
-                  >
-                    <Unlink className="w-3.5 h-3.5" />
-                    <span>{lang === 'ar' ? 'فصل' : 'Disconnect'}</span>
-                  </button>
-                ) : linearData?.configured === false ? (
-                  <button
-                    type="button"
-                    disabled
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-zinc-900 dark:bg-zinc-800 disabled:opacity-50 text-white text-xs font-semibold"
-                  >
-                    <Layers className="w-3.5 h-3.5" />
-                    <span>{lang === 'ar' ? 'ربط Linear' : 'Connect Linear'}</span>
-                  </button>
-                ) : (
-                  <a
-                    href="/api/connectors/linear/connect"
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-zinc-900 dark:bg-zinc-800 hover:bg-zinc-700 text-white text-xs font-semibold transition"
-                  >
-                    <Layers className="w-3.5 h-3.5" />
-                    <span>{lang === 'ar' ? 'ربط Linear' : 'Connect Linear'}</span>
-                  </a>
-                )}
-              </div>
-
-              {linearData?.connected ? (
+          <OAuthConnectorCard
+            lang={lang}
+            icon={<Layers className="w-3.5 h-3.5" />}
+            title={{
+              connected: { ar: 'Linear — متصل', en: 'Linear — Connected' },
+              disconnected: { ar: 'Linear — غير متصل', en: 'Linear — Not connected' },
+            }}
+            connectLabel={{ ar: 'ربط Linear', en: 'Connect Linear' }}
+            unconfiguredMessage={{
+              ar: 'غير مهيأ: أضف LINEAR_CLIENT_ID وLINEAR_CLIENT_SECRET إلى متغيرات Production',
+              en: 'Not configured: add LINEAR_CLIENT_ID and LINEAR_CLIENT_SECRET to the Production environment',
+            }}
+            hint={{
+              ar: 'اربط مساحة عملك (قراءة فقط: read) مع PKCE وتدوير رمز وصول 24 ساعة',
+              en: 'Connect your workspace (read-only scope) with PKCE and 24-hour token rotation',
+            }}
+            accountFallback="Linear account"
+            status={linearData}
+            statusError={statusErrors.linear}
+            disconnectError={disconnectErrors.linear}
+            disconnectBusy={linearBusy}
+            refreshing={Boolean(statusRefreshing.linear)}
+            variant="dark"
+            connectHref="/api/connectors/linear/connect"
+            recheckLabel={{ ar: 'إعادة فحص Linear', en: 'Re-check Linear' }}
+            onDisconnect={handleDisconnectLinear}
+            onRecheck={() => void loadOAuthStatus('linear', '/api/connectors/linear/status', setLinearData)}
+            footer={
+              linearData?.connected ? (
                 <div className="rounded-md border border-zinc-200 dark:border-zinc-800 p-3 space-y-2">
                   <div className="flex items-center justify-between gap-2">
                     <div className="text-[11px] font-bold text-zinc-700 dark:text-zinc-200">
@@ -1384,93 +1356,52 @@ export default function ConnectorsModal({
                   </div>
                 </div>
               ) : null}
-            </div>
-          </div>
+          />
 
           {/* 2f. Dropbox Card (unified contract + PKCE + offline refresh pair) */}
-          <div
-            className={`rounded border p-4 space-y-3 ${
-              dropboxData?.connected
-                ? 'border-emerald-500/35 bg-emerald-500/[0.05]'
-                : 'border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-[#0f1219]'
-            }`}
-          >
-            <div className="flex flex-wrap items-center justify-between gap-4">
-              <div className="space-y-1">
-                <div
-                  className={`flex items-center gap-2 text-xs font-bold ${
-                    dropboxData?.connected ? 'text-emerald-400' : 'text-zinc-700 dark:text-zinc-200'
-                  }`}
-                >
-                  <Box className="w-3.5 h-3.5" />
-                  <span>
-                    {dropboxData?.connected
-                      ? lang === 'ar'
-                        ? 'Dropbox — متصل'
-                        : 'Dropbox — Connected'
-                      : lang === 'ar'
-                      ? 'Dropbox — غير متصل'
-                      : 'Dropbox — Not connected'}
-                  </span>
-                </div>
-                <div className="text-[11px] text-zinc-500 dark:text-zinc-400">
-                  {dropboxData?.connected
-                    ? dropboxData.accountEmail || 'Dropbox account'
-                    : dropboxData?.configured === false
-                    ? lang === 'ar'
-                      ? 'غير مهيأ: أضف DROPBOX_CLIENT_ID وDROPBOX_CLIENT_SECRET إلى متغيرات Production'
-                      : 'Not configured: add DROPBOX_CLIENT_ID and DROPBOX_CLIENT_SECRET to the Production environment'
-                    : lang === 'ar'
-                    ? 'اربط حسابك (قراءة الهوية فقط: account_info.read) مع PKCE وتجديد مشفَّر وإبطال فعلي عند الفصل'
-                    : 'Connect your account (identity read only: account_info.read) with PKCE, sealed refresh, and revoke-on-disconnect'}
-                </div>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2">
-                {dropboxData?.connected ? (
-                  <>
-                    <button
-                      type="button"
-                      onClick={handleDisconnectDropbox}
-                      disabled={dropboxBusy}
-                      className="inline-flex items-center gap-1 px-3 py-2 rounded-md border border-brand-red-500/40 text-brand-red-400 hover:bg-brand-red-500/10 text-xs font-semibold transition"
-                    >
-                      <Unlink className="w-3.5 h-3.5" />
-                      <span>{lang === 'ar' ? 'فصل' : 'Disconnect'}</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={refreshDropboxAccount}
-                      className="inline-flex items-center gap-1 px-3 py-2 rounded-md border border-zinc-300 dark:border-zinc-700 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-xs font-semibold transition"
-                    >
-                      <RefreshCw className="w-3.5 h-3.5" />
-                      <span>{lang === 'ar' ? 'تحديث الهوية' : 'Refresh identity'}</span>
-                    </button>
-                  </>
-                ) : dropboxData?.configured === false ? (
-                  <button
-                    type="button"
-                    disabled
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-zinc-900 dark:bg-zinc-800 disabled:opacity-50 text-white text-xs font-semibold"
-                  >
-                    <Box className="w-3.5 h-3.5" />
-                    <span>{lang === 'ar' ? 'ربط Dropbox' : 'Connect Dropbox'}</span>
-                  </button>
-                ) : (
-                  <a
-                    href="/api/connectors/dropbox/connect"
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-zinc-900 dark:bg-zinc-800 hover:bg-zinc-700 text-white text-xs font-semibold transition"
-                  >
-                    <Box className="w-3.5 h-3.5" />
-                    <span>{lang === 'ar' ? 'ربط Dropbox' : 'Connect Dropbox'}</span>
-                  </a>
-                )}
-              </div>
-              {dropboxAccountStatus ? (
+          <OAuthConnectorCard
+            lang={lang}
+            icon={<Box className="w-3.5 h-3.5" />}
+            title={{
+              connected: { ar: 'Dropbox — متصل', en: 'Dropbox — Connected' },
+              disconnected: { ar: 'Dropbox — غير متصل', en: 'Dropbox — Not connected' },
+            }}
+            connectLabel={{ ar: 'ربط Dropbox', en: 'Connect Dropbox' }}
+            unconfiguredMessage={{
+              ar: 'غير مهيأ: أضف DROPBOX_CLIENT_ID وDROPBOX_CLIENT_SECRET إلى متغيرات Production',
+              en: 'Not configured: add DROPBOX_CLIENT_ID and DROPBOX_CLIENT_SECRET to the Production environment',
+            }}
+            hint={{
+              ar: 'اربط حسابك (قراءة الهوية فقط: account_info.read) مع PKCE وتجديد مشفَّر وإبطال فعلي عند الفصل',
+              en: 'Connect your account (identity read only: account_info.read) with PKCE, sealed refresh, and revoke-on-disconnect',
+            }}
+            accountFallback="Dropbox account"
+            status={dropboxData}
+            statusError={statusErrors.dropbox}
+            disconnectError={disconnectErrors.dropbox}
+            disconnectBusy={dropboxBusy}
+            refreshing={Boolean(statusRefreshing.dropbox)}
+            variant="dark"
+            connectHref="/api/connectors/dropbox/connect"
+            recheckLabel={{ ar: 'إعادة فحص Dropbox', en: 'Re-check Dropbox' }}
+            onDisconnect={handleDisconnectDropbox}
+            onRecheck={() => void loadOAuthStatus('dropbox', '/api/connectors/dropbox/status', setDropboxData)}
+            extraConnectedActions={
+              <button
+                type="button"
+                onClick={refreshDropboxAccount}
+                className="inline-flex items-center gap-1 px-3 py-2 rounded-md border border-zinc-300 dark:border-zinc-700 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-xs font-semibold transition"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                <span>{lang === 'ar' ? 'تحديث الهوية' : 'Refresh identity'}</span>
+              </button>
+            }
+            footer={
+              dropboxAccountStatus ? (
                 <div className="text-[11px] text-zinc-500 dark:text-zinc-400">{dropboxAccountStatus}</div>
-              ) : null}
-            </div>
-          </div>
+              ) : null
+            }
+          />
 
           {/* 3. Connected Cloud Apps Grid */}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">

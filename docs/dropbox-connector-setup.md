@@ -29,6 +29,8 @@
 
 ثم `Deployments → ⋮ → Redeploy` (أو ادمج أي PR — كل دمج = نشر).
 
+> أساسيات موجودة أصلًا في الإنتاج: `SUPABASE_SERVICE_ROLE_KEY` و`TOKEN_ENCRYPTION_KEY` (>= 16) — البوابة `configured` تفشل مغلقة بدونهما، فتظهر `dropboxConnectorConfigured: false` عن قصد.
+
 ## 3) ما الذي يحدث تقنياً (موثّق من وثائق Dropbox)
 
 - **PKCE (S256)** مدعوم رسمياً: `code_verifier` مُشفَّر في كوكي httpOnly (10 دقائق).

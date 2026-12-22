@@ -103,6 +103,12 @@ describe('Linear connector — library', () => {
     vi.stubEnv('LINEAR_CLIENT_SECRET', 'test-linear-secret');
     vi.stubEnv('TOKEN_ENCRYPTION_KEY', 'short');
     expect(getLinearConfig().configured).toBe(false);
+    // The store writes need the service key: without it the callback would
+    // fail mid-OAuth, so the gate must fail closed instead of claiming ready.
+    vi.stubEnv('TOKEN_ENCRYPTION_KEY', TEST_TOKEN_KEY);
+    vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', '');
+    expect(getLinearConfig().configured).toBe(false);
+    expect(getLinearConfig().supabaseUrl).toBe('https://test-project.supabase.co');
   });
 
   it('builds the PKCE authorize URL (S256, scope=read, actor=user)', () => {
