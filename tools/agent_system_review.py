@@ -21,6 +21,7 @@ agent_system_review.py — «سحر بايثون»: فاحص مكوّنات نظ
 from __future__ import annotations
 
 import argparse
+import os
 import re
 import subprocess
 import sys
@@ -373,18 +374,15 @@ def _walk(rel_dir: str, suffix_pred) -> list[Path]:
     """كل الملفات تحت rel_dir بمطابقة لاحقة، متجاهلاً المدخلات المخفية.
 
     مرآة `walk` في tools/readinessScore.mjs: نفس التجاهل للمدخلات المخفية
-    (مثل tests/.probe-*) حتى لا يتحرّك العدّاد أثناء تشغيل متوازٍ.
+    (مثل tests/.probe-*) حتى لا يتحرّك العدّاد أثناء تشغيل متوازٍ. المجلد
+    المخفي لا يُفتح أصلًا: `rglob` كان يفتحه ثم يصفّيه، فيسقط على بايثون 3.11
+    إن حُذف المجلد بين الخطوتين.
     """
-    base = ROOT / rel_dir
     found: list[Path] = []
-    if not base.is_dir():
-        return found
-    for path in sorted(base.rglob("*")):
-        if any(part.startswith(".") for part in path.relative_to(base).parts):
-            continue
-        if path.is_file() and suffix_pred(path.name):
-            found.append(path)
-    return found
+    for folder, subdirs, names in os.walk(ROOT / rel_dir):
+        subdirs[:] = [d for d in subdirs if not d.startswith(".")]
+        found += [Path(folder, n) for n in names if not n.startswith(".") and suffix_pred(n)]
+    return sorted(found)
 
 
 def live_numbers() -> dict[str, int]:

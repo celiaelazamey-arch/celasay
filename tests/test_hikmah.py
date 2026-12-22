@@ -1,6 +1,45 @@
 """Exercise the audit's denominators, graph isolation and loss of evidence."""
+import json
+import os
+from pathlib import Path
+import tempfile
 import unittest
+from unittest import mock
 from tools.hikmah import audit
+
+
+class GraphInputTests(unittest.TestCase):
+    """tools/semanticLayerProbe.mjs creates tests/.probe-*/measure.test.ts and deletes it seconds
+    later. semanticGateExitCodes.test.ts runs it while gateCoverage.test.ts runs
+    `precommit --check`, and graph.mjs exits 1 on a listed file that is gone: a red `verify` on
+    code nobody touched (#269, #270, #275, #279, #280)."""
+
+    def graph_input(self, probe_dir_is_gone=False):
+        """The file list `analyze_graph` hands to graph.mjs for a small tree with a live probe."""
+        real_scandir = os.scandir
+
+        def scandir(path='.'):
+            if probe_dir_is_gone and '.probe-' in str(path):
+                raise FileNotFoundError(2, 'No such file or directory', str(path))
+            return real_scandir(path)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for name in ('src/a.ts', 'src/types.d.ts', 'tests/b.test.tsx', 'tests/.probe-x/measure.test.ts'):
+                (root / name).parent.mkdir(parents=True, exist_ok=True)
+                (root / name).write_text('export {};\n', encoding='utf-8')
+            graph = mock.Mock(stdout='{"graph": {}, "unresolved": []}')
+            with mock.patch.object(audit, 'ROOT', root), mock.patch.object(audit.legacy, 'ROOT', root), \
+                    mock.patch('os.scandir', scandir), \
+                    mock.patch.object(audit.subprocess, 'run', return_value=graph) as run:
+                audit.analyze_graph()
+        return json.loads(run.call_args.kwargs['input'])
+
+    def test_probe_scratch_files_are_not_graph_inputs(self):
+        self.assertEqual(self.graph_input(), ['src/a.ts', 'tests/b.test.tsx'])
+
+    def test_a_probe_directory_deleted_mid_walk_does_not_stop_the_listing(self):
+        self.assertEqual(self.graph_input(probe_dir_is_gone=True), ['src/a.ts', 'tests/b.test.tsx'])
 
 
 class HikmahTests(unittest.TestCase):
