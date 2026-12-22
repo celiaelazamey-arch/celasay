@@ -734,7 +734,7 @@ BODY = """
   تطبيع، تجذيع خفيف، ترتيب بحث، كشف نيّة، أرقام منطوقة. الدولة كلها تستعين به، ولا يدفع فاتورة.
 - **القيادة العامة (`tests`)** — <<tests_specs>> ملف اختبار. الجيش هنا لا يقاتل الأعداء
   بل يقاتل **نفسه**: `tests/propertyFuzz.test.ts` يولّد مدخلات عشوائية، و`tests/postgres-isolation.mjs`
-  يشغّل PostgreSQL كاملًا في الذاكرة (PGlite) ليثبت أن العزل حقيقي لا مُمثَّل.
+  يشغّل عنقود PostgreSQL حقيقيًا باتصالات منفصلة ليثبت أن العزل حقيقي لا مُمثَّل.
 - **المكتبة الوطنية (`docs`)** — <<docs_files>> مستندًا، بينها ما لا تجده دولة أخرى:
   `docs/KNOWN-LIMITS.md` **سجل الهزائم** المكتوب بخط اليد، و`docs/compliance/README.md`
   (حزمة بيع: ادعاء ← ملف ← أمر يعيد إنتاجه ← حده)، و`docs/AUDIT_2027.md`
@@ -908,8 +908,10 @@ Issue مسبقًا)، **Structural** (بنية جديدة)، **Polish** (توث�
 ### 6.1 المبدأ الأول — القانون مكتوب في YAML لا في الذاكرة
 
 <<wf_count>> كتيبة في `.github/workflows/`، بمجموع **<<wf_steps_total>>** خطوة.
-وحدها كتيبة `.github/workflows/ci.yml` تضم **<<ci_steps>>** خطوة في وظيفتين:
-**<<ci_steps_verify>>** في `verify` (على مصفوفة Node 24 و26)، و**<<ci_steps_e2e>>** في `e2e` (PR و`main` فقط). كلها
+وحدها كتيبة `.github/workflows/ci.yml` تضم **<<ci_steps>>** خطوة موزّعة على وظائفها:
+**<<ci_steps_verify>>** في `verify` (على مصفوفة Node 24 و26)، و**<<ci_steps_e2e>>** في `e2e` (PR و`main` فقط)،
+و**<<ci_steps_architecture_evidence>>** في `architecture-evidence` (بعد نجاح `verify`)،
+و**<<ci_steps_postgres_isolation>>** في `postgres-isolation` (اتصالات PostgreSQL حقيقية منفصلة). كلها
 بوابات لا زينة: تثبيت، فحص اعتماديات، Lint، أنواع، اختبارات، تغطية، بناء.
 
 الحرس الجمهوري مسلَّح بأسلحة مثبّتة: **<<action_pins>>** مرجع `uses:` كلها
@@ -1449,24 +1451,39 @@ REGRESSION_GATE_NAMES = (
     "Golden public report is current (no stale pass)",
 )
 
-def ci_step_split() -> dict[str, int]:
-    """عدد خطوات ci.yml مقسومًا على وظيفتيه، من **مواضع** الملف لا من الأسماء.
+# الوظائف التي تسردها جملة §6.1 في القالب. وظيفة في الملف بلا ذكر هنا تُفشل
+# التوليد، وإلا نشر المستند مجموعًا لا تفسّره أجزاؤه.
+CI_JOBS = ("verify", "e2e", "architecture-evidence", "postgres-isolation")
 
-    الاسم وحده ليس معرّفًا: «Checkout» و«Install dependencies» يتكرران في
-    وظيفتين، فعدّ الأسماء يعطي رقامًا خاطئة (جرّبناه: 30/3 و25/8 وكلها خطأ).
-    المدى الصحيح هو ما بين `  verify:` و`  e2e:`، وما بين `  e2e:` ونهاية
-    الملف. القطع على البنية لا على النصّ.
+
+def ci_step_split() -> dict[str, int]:
+    """عدد خطوات ci.yml مقسومًا على وظائفه، من **مواضع** الملف لا من الأسماء.
+
+    الاسم وحده ليس معرّفًا: «Checkout» و«Install dependencies» يتكرران في أكثر
+    من وظيفة، فعدّ الأسماء يعطي أرقامًا خاطئة (جرّبناه: 30/3 و25/8 وكلها خطأ).
+    المدى الصحيح من ترويسة كل وظيفة إلى الترويسة التالية. كان مدى `e2e` يمتد إلى
+    نهاية الملف فابتلع خطوات `architecture-evidence`، ونشر المستند 10 بدل 6.
     """
-    ci = read(ROOT / ".github" / "workflows" / "ci.yml")
-    lines = ci.split("\n")
-    verify_at = next((i for i, ln in enumerate(lines) if ln.startswith("  verify:")), None)
-    e2e_at = next((i for i, ln in enumerate(lines) if ln.startswith("  e2e:")), None)
-    if verify_at is None or e2e_at is None or e2e_at < verify_at:
+    lines = read(ROOT / ".github" / "workflows" / "ci.yml").split("\n")
+    jobs_at = lines.index("jobs:") if "jobs:" in lines else len(lines)
+    heads = [
+        (i, match.group(1)) for i, ln in enumerate(lines)
+        if i > jobs_at and (match := re.fullmatch(r"  ([\w-]+):\s*", ln))
+    ]
+    found = [name for _, name in heads]
+    if sorted(found) != sorted(CI_JOBS):
         # لا نخمّن: صيغة الملف تغيّرت. طرح استثناء يجعل التوليد يفشل بصوت مسموع.
-        raise ValueError("ci.yml no longer has top-level `verify:` before `e2e:` — update ci_step_split")
+        raise ValueError(
+            f"ci.yml jobs are {found} but the dossier describes {list(CI_JOBS)} — "
+            "update CI_JOBS and the §6.1 sentence"
+        )
+
     def count(lo: int, hi: int) -> int:
         return sum(1 for ln in lines[lo:hi] if ln.strip().startswith("- name:"))
-    return {"total": count(0, len(lines)), "verify": count(verify_at, e2e_at), "e2e": count(e2e_at, len(lines))}
+
+    ends = [i for i, _ in heads[1:]] + [len(lines)]
+    split = {name: count(lo, hi) for (lo, name), hi in zip(heads, ends)}
+    return {"total": count(0, len(lines)), **split}
 
 
 def automation_facts(files: list[Path]) -> dict[str, str]:
@@ -1524,6 +1541,8 @@ def automation_facts(files: list[Path]) -> dict[str, str]:
         "ci_steps": str(ci_steps),
         "ci_steps_verify": str(ci_step_split()["verify"]),
         "ci_steps_e2e": str(ci_step_split()["e2e"]),
+        "ci_steps_architecture_evidence": str(ci_step_split()["architecture-evidence"]),
+        "ci_steps_postgres_isolation": str(ci_step_split()["postgres-isolation"]),
         "ci_gates": str(len(ci_gates)),
         "drift_gates": str(len(drift_gates)),
         "drift_gate_names": " · ".join(f"`{g}`" for g in drift_gates) or "—",

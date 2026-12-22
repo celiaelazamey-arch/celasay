@@ -20,6 +20,7 @@ import subprocess
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 BUILDER = ROOT / "tools" / "nation_builder.py"
@@ -436,8 +437,11 @@ class WorkflowStepCountTests(unittest.TestCase):
     وهذا خلطٌ بين وظيفتين: 33 هي مجموع verify (27) وe2e (6)، والثانية لا
     تعمل على المصفوفة أصلًا. وأُعلن «9 بوابات انحدار» ثم سُردت عشرًا.
 
-    الحارس هنا يقيس ما يقيسه المولّد نفسه: المدى بين `  verify:` و`  e2e:`
-    في الملف، لا عدّ الأسماء (المتكررة) ولا مسح كلمة `regression`.
+    فحص 2026-12-22: نُشر «10 في e2e» وهي 6؛ كان المدى يمتد إلى نهاية الملف
+    فيبتلع كل وظيفة تُضاف بعدها.
+
+    الحارس هنا يقيس ما يقيسه المولّد نفسه: خطوات كل وظيفة تحت ترويستها، لا
+    عدّ الأسماء (المتكررة) ولا مسح كلمة `regression`.
     """
 
     CI = ROOT / ".github" / "workflows" / "ci.yml"
@@ -446,25 +450,42 @@ class WorkflowStepCountTests(unittest.TestCase):
     def _lines(self) -> list[str]:
         return self.CI.read_text(encoding="utf-8").split("\n")
 
+    def _steps_per_job(self) -> dict[str, int]:
+        """قياس مستقل عن المولّد: كل خطوة تُنسب إلى آخر ترويسة وظيفة سبقتها."""
+        lines = self._lines()
+        steps: dict[str, int] = {}
+        for line in lines[lines.index("jobs:") + 1:]:
+            if re.fullmatch(r"  [\w-]+:", line):
+                job = line.strip(" :")
+                steps[job] = 0
+            elif line.strip().startswith("- name:"):
+                steps[job] += 1
+        return steps
+
     def test_split_matches_the_jobs_in_the_file(self) -> None:
         import nation_builder
 
-        lines = self._lines()
-        verify_at = next(i for i, ln in enumerate(lines) if ln.startswith("  verify:"))
-        e2e_at = next(i for i, ln in enumerate(lines) if ln.startswith("  e2e:"))
-        count = lambda lo, hi: sum(1 for ln in lines[lo:hi] if ln.strip().startswith("- name:"))
-        self.assertEqual(nation_builder.ci_step_split()["verify"], count(verify_at, e2e_at))
-        self.assertEqual(nation_builder.ci_step_split()["e2e"], count(e2e_at, len(lines)))
+        split = nation_builder.ci_step_split()
+        total = split.pop("total")
+        self.assertEqual(split, self._steps_per_job())
+        self.assertEqual(total, sum(split.values()))
+
+    def test_a_job_the_dossier_does_not_describe_stops_the_generator(self) -> None:
+        import nation_builder
+
+        extra = "\n".join([*self._lines(), "  undescribed:", "    steps:", "      - name: x"])
+        with mock.patch.object(nation_builder, "read", return_value=extra):
+            with self.assertRaisesRegex(ValueError, "undescribed"):
+                nation_builder.ci_step_split()
 
     def test_the_dossier_publishes_the_split_not_a_bare_total(self) -> None:
         import nation_builder
 
         split = nation_builder.ci_step_split()
         doc = self.DOC.read_text(encoding="utf-8")
-        self.assertIn(f"**{split['total']}** خطوة", doc)
-        self.assertIn(f"**{split['verify']}** في `verify`", doc)
-        self.assertIn(f"**{split['e2e']}** في `e2e`", doc)
-        self.assertEqual(split["total"], split["verify"] + split["e2e"])
+        self.assertIn(f"**{split.pop('total')}** خطوة", doc)
+        for job, steps in split.items():
+            self.assertIn(f"**{steps}** في `{job}`", doc)
 
     def test_regression_gate_list_is_complete_and_exists_in_ci(self) -> None:
         import nation_builder

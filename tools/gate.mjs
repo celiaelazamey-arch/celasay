@@ -15,11 +15,13 @@
  * branch will pass CI, and a red one means it will fail — same steps, same
  * order, same commands, stopping at the first failure and naming it.
  *
- * Three deliberate differences from CI, all of them narrowing:
+ * Four deliberate differences from CI, all of them narrowing:
  *
  *   1. No `npm ci` (an install is the operator's business, not a gate step).
  *   2. No Playwright job (needs a browser download; run `npm run test:e2e`).
  *   3. No `benchmark` against the PR base (needs the base SHA from the event).
+ *   4. No `postgres-isolation` job (needs a local PostgreSQL; run
+ *      `POSTGRES_BIN=/path/to/bin npm run test:postgres`).
  *
  * Everything else is the literal command string from .github/workflows/ci.yml.
  * This file is the single copy of that list; a test parses ci.yml and fails if
@@ -120,6 +122,6 @@ console.log(`\n${'─'.repeat(72)}\ngate: ${steps.length}/${steps.length} steps 
 if (fast) {
   console.log('gate: --fast is lint, typecheck, artefact drift and the README guard only. Run the full gate before merging.');
 } else if (!filter) {
-  console.log('gate: this is the CI list minus install, Playwright and the PR-base benchmark.');
+  console.log('gate: this is the CI list minus install, Playwright, PostgreSQL isolation and the PR-base benchmark.');
 }
 process.exit(0);

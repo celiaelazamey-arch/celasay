@@ -59,7 +59,7 @@ Stack: **Next.js 16.5 (Turbopack) · React 19.3 · TypeScript 6.0 (strict) · Ta
 | ✅ | اختبارات معلنة (ثابتة بلا حلقات) | 2308 / 250 | `215 ملفات في tests/` |
 | ✅ | مسارات API محمية بـ requireUser | 100% | `35/35 مسار (+7 سطح مصادقة مستثنى صراحةً)` |
 | ✅ | بوابات CI مفعّلة | 12 / 12 | `.github/workflows/ci.yml` |
-| ✅ | actions مثبّتة بـ SHA | 100% | `25/25 مرجع في 9 ملف` |
+| ✅ | actions مثبّتة بـ SHA | 100% | `27/27 مرجع في 9 ملف` |
 | ✅ | موصّلات بعقد status موحّد | 5 / 5 | `src/app/api/connectors/*/status/route.ts` |
 | ✅ | حدود موثقة صراحة | 3 / 1 | `docs/real-verification-2026-12-05.md §9` |
 | ✅ | مستندات + SECURITY + CONTRIBUTING | 126 / 10 | `docs/*.md + SECURITY.md + CONTRIBUTING.md` |
@@ -289,6 +289,7 @@ node tools/distributedRateLimitProbe.mjs --url https://celasay.vercel.app \
 **CI** (`.github/workflows/ci.yml`):
 - مهمة `verify` على مصفوفة **Node 24 و26**: حتمية بالكامل بصفر مفاتيح مزوّدين (`OPENAI_API_KEY` / `OPENROUTER_API_KEY` / `GEMINI_API_KEY` مفرَّغة في كامل الوظيفة) — `npm ci` → `npm audit --audit-level=high` (حالياً **0 ثغرات**) → lint → typecheck → `npm run benchmark` → `npm test` (وعتبات تغطية) → مسح بايثون الثابت + `unittest` → حارس تكرار تقرير جولة Manus → بناء إنتاجي.
 - مهمة `e2e` على Node 24: تثبيت Chromium وتشغيل اختبارات Playwright.
+- مهمة `postgres-isolation` على Node 24: `npm run test:postgres` باتصالات منفصلة على PostgreSQL المثبَّت في صورة الـrunner، وتفشل إن غاب `pg_ctl`. الصورة بلا pgvector، فلا تغطي عزل الكاش الدلالي.
 
 ---
 

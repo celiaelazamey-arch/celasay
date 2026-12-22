@@ -268,3 +268,43 @@ jobs:
             ${{ runner.temp }}/architecture-evidence.json.sha256
           retention-days: 30
           if-no-files-found: error
+
+  postgres-isolation:
+    # PGlite محرك جلسة واحدة، فلا يثبت الأقفال بين اتصالات متزامنة. هذه الوظيفة
+    # تشغّل الاختبار نفسه على PostgreSQL المثبَّت في صورة الـrunner.
+    # بلا `if:` عمدًا: تنجح بعد تشغيل فعلي أو تفشل، ولا تُتخطّى.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # بلا مخزن npm المؤقت: حارس repoConsistency يثبّت عدد مستخدميه هنا على اثنين.
+      - name: Setup Node 24
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Locate pg_ctl (fails when the runner has none)
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          candidates=(/usr/lib/postgresql/*/bin/pg_ctl)
+          if [ "${#candidates[@]}" -eq 0 ]; then
+            echo "::error title=postgres-isolation::no pg_ctl under /usr/lib/postgresql/*/bin — the isolation test did not run"
+            exit 1
+          fi
+          pg_ctl="$(printf '%s\n' "${candidates[@]}" | sort -V | tail -n 1)"
+          "$pg_ctl" --version
+          echo "POSTGRES_BIN=$(dirname "$pg_ctl")" >> "$GITHUB_ENV"
+
+      # الإشعار يُكتب بعد نجاح الاختبار فقط، فتظهر أسطر PASS نفسها في صفحة التشغيل.
+      - name: Run the isolation test on separate PostgreSQL connections
+        run: |
+          set -euo pipefail
+          npm run test:postgres | tee "$RUNNER_TEMP/postgres-isolation.log"
+          proof="$(grep -E '^(PASS|PostgreSQL )' "$RUNNER_TEMP/postgres-isolation.log")"
+          echo "::notice title=postgres-isolation::${proof//$'\n'/%0A}"

@@ -82,9 +82,10 @@ python3 tools/secret_waiver_audit.py    # يفشل عند وجود: غير مو�
 ويتوقف عند أول فشل ويسمّيه ورقمه. باختصار: بوابة محلية خضراء تعني أن CI سيكون
 أخضر، وحمراء تعني أنه سيفشل — عند نفس الخطوة.
 
-الاستثناءات ثلاثة، كلها تضييق لا توسيع، ومذكورة في رأس `tools/gate.mjs`:
+الاستثناءات أربعة، كلها تضييق لا توسيع، ومذكورة في رأس `tools/gate.mjs`:
 `npm ci` (التثبيت شأن المشغّل)، وPlaywright (يحتاج تنزيل متصفح — `npm run
-test:e2e`)، و`benchmark` مقابل قاعدة الـPR (يحتاج `PR_BASE_SHA` من الحدث).
+test:e2e`)، و`benchmark` مقابل قاعدة الـPR (يحتاج `PR_BASE_SHA` من الحدث)،
+ووظيفة `postgres-isolation` (تحتاج PostgreSQL محليًا — `npm run test:postgres`).
 
 `tests/gateCoverage.test.ts` يقرأ `.github/workflows/ci.yml` ويقارنه بـ
 `tools/gate.mjs` في الاتجاهين: خطوة في CI بلا نظير محلي تُسقطه، وخطوة محلية لا
