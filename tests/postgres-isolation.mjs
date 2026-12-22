@@ -180,9 +180,10 @@ try {
        values ($1, $2, $3, 'text/plain', null, $4, $5, 'workspace-sync', repeat('c', 64))
        on conflict (user_id, drive_file_id) do update set excerpt = excluded.excerpt`,
       [userA, 'a-budget', 'a-budget.txt', 'A excerpt updated', vec(nearA)]);
-    const aAfter = await a.query('select count(*)::int as n, excerpt from public.drive_file_index where user_id = $1', [userA]);
+    const aAfter = await a.query('select count(*)::int as n from public.drive_file_index where user_id = $1', [userA]);
     assert.equal(aAfter.rows[0].n, 1);
-    assert.equal(aAfter.rows[0].excerpt, 'A excerpt updated');
+    const aExcerpt = await a.query('select excerpt from public.drive_file_index where user_id = $1', [userA]);
+    assert.equal(aExcerpt.rows[0].excerpt, 'A excerpt updated');
     // الأدوار العميلة لا تصل للجدول ولا للدالة.
     for (const role of ['anon', 'authenticated']) {
       const roleClient = await connect();
