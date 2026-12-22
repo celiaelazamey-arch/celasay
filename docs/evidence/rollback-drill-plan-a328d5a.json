@@ -1,0 +1,97 @@
+{
+  "tool": "tools/vercel_deploy_agent.py",
+  "stage": "plan",
+  "verdict": "PLAN_READY",
+  "at_utc": "2026-12-22T08:36:34Z",
+  "data": {
+    "mode": "plan",
+    "mutation_performed": false,
+    "halted": false,
+    "branch": "main",
+    "target_sha": "a328d5aa",
+    "auth_mode": "none-honest-noop",
+    "deploy_hook_validation": "not-configured",
+    "timeout_policy": {
+      "connect_sec": 5.0,
+      "read_sec": 15.0,
+      "read_max_attempts": 3,
+      "mutation_connect_attempts": 2
+    },
+    "api_endpoint": "https://api.vercel.com/v13/deployments?forceNew=1&teamId=team_ubevSn7SuqnPhhBKARvtDqtQ",
+    "planned_body": {
+      "name": "celasay",
+      "target": "production",
+      "gitSource": {
+        "type": "github",
+        "repoId": "1482187308",
+        "ref": "main",
+        "sha": "a328d5aaa6bbe7bb7070a40a3ab74ff1f50ac00d"
+      },
+      "projectSettings": {
+        "framework": "nextjs",
+        "buildCommand": "npm run build",
+        "installCommand": "npm ci"
+      },
+      "project": "prj_UDgGto9dV7Fmfv3qNt3V0sbTCwVR"
+    },
+    "notification_channels_configured": [],
+    "pre_checks": {
+      "vercel_json": "ok",
+      "allow_dirty": false,
+      "skip_tests": false,
+      "run_vitest": false,
+      "steps": [
+        {
+          "cmd": "git diff --quiet",
+          "rc": 0,
+          "ok": true,
+          "tail": []
+        },
+        {
+          "cmd": "git diff --cached --quiet",
+          "rc": 0,
+          "ok": true,
+          "tail": []
+        },
+        {
+          "cmd": "/usr/bin/python3 -m unittest discover -s tests -p test_*.py",
+          "rc": 0,
+          "ok": true,
+          "tail": [
+            "....................................................................................⚠️ git غير متاح: تم التحقق من وجود مسارات الخريطة فقط، ولم يُتحقق من كونها تساوي ما يراه git — لا نجاح صامت.",
+            "........................................................................................................................s...........................................................................................................",
+            "----------------------------------------------------------------------",
+            "Ran 542 tests in 27.682s",
+            "",
+            "OK (skipped=1)"
+          ]
+        },
+        {
+          "cmd": "/usr/bin/python3 tools/verify_real.py --static-only --no-write",
+          "rc": 0,
+          "ok": true,
+          "tail": [
+            "    \"gate_in_authmodal\": true,",
+            "    \"gateway_calls_sync_owned_only\": true,",
+            "    \"health_exposes_commit_sha\": true,",
+            "    \"api_default_no_store\": true",
+            "  }",
+            "}"
+          ]
+        },
+        {
+          "cmd": "node tools/nodeTestSuite.mjs",
+          "rc": 0,
+          "ok": true,
+          "tail": [
+            "node:test suite — 6 file(s): tests/b3RebaseCheck.test.mjs · tests/constructiveReview.test.mjs · tests/plainJsScope.test.mjs · tests/precommit.test.mjs · tests/readinessScore.test.mjs · tests/secretScanCeiling.test.mjs",
+            "# tests 49",
+            "# pass 48",
+            "# fail 0",
+            "# skipped 1"
+          ]
+        }
+      ]
+    }
+  }
+}
