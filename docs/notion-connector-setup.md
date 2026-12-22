@@ -52,6 +52,7 @@ https://celasay.vercel.app/api/connectors/notion/callback
 
 ## 6) قائمة التحقق بعد الإضافة
 
-1. `/api/health` → `googleDriveConnectorConfigured` (كما هو) — ومتغيرات Notion تظهر في `?deep=true` الإداري مستقبلاً.
+1. `/api/health` → `notionConnectorConfigured: true` (و`?deep=true` الإداري يعرض بوليانات `notionClientId`/`notionClientSecret` فقط — لا قيم).
+   يتطلب التفعيل أيضًا `SUPABASE_SERVICE_ROLE_KEY` و`TOKEN_ENCRYPTION_KEY` (>= 16) كما في GitHub/Notion؛ بدونهما تبقى البوابة `false` عن قصد (fail-closed).
 2. البطاقة في `ConnectorsModal` تتحول من «غير مهيأ» إلى «غير متصل» ثم «متصل» بعد الموافقة.
 3. تحديث صف README عند أول اتصال ناجح.

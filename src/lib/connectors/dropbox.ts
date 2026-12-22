@@ -5,6 +5,7 @@ import {
   decryptSecretWithMetadata,
   isTokenEncryptionConfigured,
 } from '@/lib/tokenEncryption';
+import { DEFAULT_SUPABASE_URL } from '@/lib/supabaseConfig';
 import {
   deleteConnectorRecord,
   getConnectorRecord,
@@ -44,11 +45,17 @@ export interface DropboxConfig {
 export function getDropboxConfig(): DropboxConfig {
   const clientId = (process.env.DROPBOX_CLIENT_ID || '').trim();
   const clientSecret = (process.env.DROPBOX_CLIENT_SECRET || '').trim();
-  const enc = (process.env.TOKEN_ENCRYPTION_KEY || '').trim();
-  const supabaseUrl = (process.env.NEXT_PUBLIC_SUPABASE_URL || '').trim();
+  const supabaseUrl = (process.env.NEXT_PUBLIC_SUPABASE_URL || DEFAULT_SUPABASE_URL).replace(
+    /\/+$/,
+    ''
+  );
   const serviceKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+  // Fail closed, mirroring GitHub/Notion: the store writes go through
+  // SUPABASE_SERVICE_ROLE_KEY and tokens seal with TOKEN_ENCRYPTION_KEY, so
+  // reporting `configured` without either would let /api/health claim the
+  // connector is ready while the callback fails mid-OAuth.
   return {
-    configured: Boolean(clientId && clientSecret && enc.length >= 16),
+    configured: Boolean(clientId && clientSecret && serviceKey && isTokenEncryptionConfigured()),
     clientId,
     clientSecret,
     supabaseUrl,

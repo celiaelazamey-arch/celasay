@@ -27,6 +27,8 @@
 
 ثم `Deployments → ⋮ → Redeploy` (أو ادمج أي PR — كل دمج = نشر).
 
+> أساسيات موجودة أصلًا في الإنتاج: `SUPABASE_SERVICE_ROLE_KEY` و`TOKEN_ENCRYPTION_KEY` (>= 16) — البوابة `configured` تفشل مغلقة بدونهما، فتظهر `linearConnectorConfigured: false` عن قصد.
+
 ## 3) ما الذي يحدث تقنياً (الفرق عن Notion/GitHub)
 
 - **PKCE كامل (S256)** — مدعوم رسمياً من Linear: `code_verifier` مُشفَّر داخل كوكي
