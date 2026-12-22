@@ -79,25 +79,26 @@
 
 ## المادة 5 — مصفاة «صفر أخطاء» (البوابات الآلية)
 
-أي تغيير يشحنه وكيل يمر حتمًا عبر البوابات التسع في `tools/auto_ship.py`
+أي تغيير يشحنه وكيل يمر حتمًا عبر البوابات العشر في `tools/auto_ship.py`
 بالترتيب نفسه، وفشل أي بوابة يوقف الشحن ويُبلَّغ باسمه حرفيًا:
 
 | # | البوابة | الأمر |
 |---|---|---|
-| 1 | Lint | `npm run lint` |
-| 2 | TypeScript | `npm run typecheck` |
-| 3 | الاختبارات | `npm test` |
-| 4 | Python | `npm run verify:python` |
-| 5 | مبادئ الهندسة | `python3 tools/theories_gate.py --check` |
-| 6 | الجاهزية | `node tools/readinessScore.mjs --json` |
-| 7 | خريطة الدولة | `python3 tools/nation_builder.py --write` |
-| 8 | البناء | `npm run build` |
-| 9 | سجل التنازلات | `python3 tools/secret_waiver_audit.py` |
+| 1 | تدقيق الاعتمادات | `npm audit --audit-level=high` |
+| 2 | Lint | `npm run lint` |
+| 3 | TypeScript | `npm run typecheck` |
+| 4 | الاختبارات | `npm test` |
+| 5 | Python | `npm run python:check` |
+| 6 | مبادئ الهندسة | `python3 tools/theories_gate.py --check` |
+| 7 | الجاهزية | `node tools/readinessScore.mjs --json` |
+| 8 | خريطة الدولة | `python3 tools/nation_builder.py --write` |
+| 9 | البناء | `npm run build` |
+| 10 | سجل التنازلات | `python3 tools/secret_waiver_audit.py` |
 
 ثم بوابة المصنوعات `node tools/precommit.mjs --check` قبل الالتزام.
 هذه هي «الفحوص الأربعة» في أي خطة خارجية مترجمة إلى أوامر حقيقية:
-الأمان (1 و9 + المسح الصفري)، الأنواع/المنطق (1 و2)، الاختبارات (3 و4 و5)،
-وبناء التجربة (8) ثم نشر فعلي موثّق بالـSHA (المادة 4).
+الأمان (1 و2 و10 + المسح الصفري)، الأنواع/المنطق (2 و3)، الاختبارات (4 و5 و6)،
+وبناء التجربة (9) ثم نشر فعلي موثّق بالـSHA (المادة 4).
 
 ## المادة 6 — التنفيذ المؤسَّس على الدليل (ضد الهلوسة)
 
@@ -135,7 +136,7 @@
 | 2 أسرار/مصادقة | مسح Zero-Leak + `requireUser` + اختبارات | مطبَّقة آليًا |
 | 3 بيانات/ترحيلات | RLS + حارس ملكية الترحيلات + purge محكوم | مطبَّقة؛ التطبيق الحي إجرائي |
 | 4 نشر/تراجع | Workflow نشر + postDeployVerify + بيئة main فقط | مطبَّقة؛ مرجع التراجع بيد المالك |
-| 5 بوابات | `tools/auto_ship.py` (9 بوابات) + CI | مطبَّقة آليًا |
+| 5 بوابات | `tools/auto_ship.py` (10 بوابات) + CI | مطبَّقة آليًا |
 | 6 دليل/ضد هلوسة | أداة المراجعة + حزمة compliance + Battle | مطبَّقة جزئيًا؛ Maker–Checker غائب |
 | 7 مالك حصري | هذا الدستور + سلوك الوكلاء | إجرائية — مخالفتها تُكشف بالمراجعة لا ببوابة |
 
