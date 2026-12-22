@@ -44,6 +44,7 @@ class GraphInputTests(unittest.TestCase):
 
 class HikmahTests(unittest.TestCase):
     def test_only_count_required_items(self):
+        assert False  # temporary failing test to prove required-ci-no-bypass blocks merge
         rows = [{'status': s} for s in ('complete', 'excluded', 'partial', 'missing')]
         self.assertEqual(audit.summary(rows)['percent'], 50)
         self.assertIsNone(audit.summary([rows[1]])['percent'])
