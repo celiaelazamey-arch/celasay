@@ -6,7 +6,7 @@
     "repo": "celiaelazamey-arch/celasay",
     "productionUrl": "https://celasay.pro",
     "healthPath": "/api/health",
-    "repoFiles": 861,
+    "repoFiles": 862,
     "driveFiles": 111,
     "drivePresent": 79,
     "drivePending": 32,
@@ -18,7 +18,7 @@
     "vercelScope": "إحالة README.md إلى / فقط؛ ليست جرد نشر أو مسارات منشورة"
   },
   "counts": {
-    "github": 861,
+    "github": 862,
     "drive": 111,
     "vercel": 1
   },
@@ -2061,6 +2061,12 @@
     },
     {
       "path": "src/components/MorningDigest.tsx",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/components/OAuthConnectorCard.tsx",
       "surfaces": [
         "github"
       ]
