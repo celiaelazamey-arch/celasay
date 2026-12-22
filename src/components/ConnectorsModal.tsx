@@ -74,6 +74,89 @@ interface GoogleDriveFile {
   webViewLink?: string;
 }
 
+/** Normalized OAuth status shape returned by every /api/connectors/<name>/status. */
+interface OAuthConnectorStatus {
+  ok?: boolean;
+  configured?: boolean;
+  connected?: boolean;
+  accountEmail?: string | null;
+  updatedAt?: string | null;
+}
+
+const CHECKING_STATUS_MESSAGE: Record<Language, string> = {
+  ar: 'جارٍ التحقق من الحالة…',
+  en: 'Checking status…',
+};
+
+const STATUS_FETCH_ERROR_MESSAGE: Record<Language, string> = {
+  ar: 'تعذّر جلب حالة الموصّل — تحقق من اتصالك وأعد المحاولة.',
+  en: 'Could not fetch the connector status — check your connection and retry.',
+};
+
+const DISCONNECT_ERROR_MESSAGE: Record<Language, string> = {
+  ar: 'تعذّر الفصل — بقي الموصّل متصلًا. أعد المحاولة.',
+  en: 'Disconnect failed — the connector is still connected. Try again.',
+};
+
+/**
+ * Relative "last updated" rendering for a connector's `updatedAt`. Returns
+ * null for missing/invalid timestamps so the card simply omits the line
+ * instead of printing a fabricated time.
+ */
+function formatUpdatedAt(iso: string | null | undefined, lang: Language): string | null {
+  if (!iso) return null;
+  const at = Date.parse(iso);
+  if (Number.isNaN(at)) return null;
+  const diffSec = Math.round((at - Date.now()) / 1000);
+  const abs = Math.abs(diffSec);
+  const fmt = new Intl.RelativeTimeFormat(lang, { numeric: 'auto' });
+  if (abs >= 86400) return fmt.format(Math.round(diffSec / 86400), 'day');
+  if (abs >= 3600) return fmt.format(Math.round(diffSec / 3600), 'hour');
+  if (abs >= 60) return fmt.format(Math.round(diffSec / 60), 'minute');
+  return fmt.format(diffSec, 'second');
+}
+
+/** Visible, announced failures for one card: status-probe or disconnect. */
+function ConnectorAlerts({ messages }: { messages: (string | null | undefined)[] }) {
+  return (
+    <>
+      {messages
+        .filter((m): m is string => Boolean(m))
+        .map((message) => (
+          <div key={message} role="alert" className="text-[11px] text-red-400">
+            ⚠ {message}
+          </div>
+        ))}
+    </>
+  );
+}
+
+/** Per-connector status refresh: re-fetches this card's status only. */
+function ReCheckButton({
+  label,
+  refreshing,
+  disabled,
+  onClick,
+}: {
+  label: string;
+  refreshing: boolean;
+  disabled: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled || refreshing}
+      aria-busy={refreshing}
+      className="inline-flex items-center gap-1 px-3 py-2 rounded-md border border-zinc-300 dark:border-zinc-700 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 disabled:opacity-60 text-xs font-semibold transition"
+    >
+      <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} />
+      <span>{label}</span>
+    </button>
+  );
+}
+
 interface GoogleDriveData {
   ok?: boolean;
   configured?: boolean;
@@ -84,6 +167,7 @@ interface GoogleDriveData {
   folderUrl?: string;
   error?: string;
   files?: GoogleDriveFile[];
+  updatedAt?: string | null;
 }
 
 // Lists the cloud sessions of the signed-in account via HttpOnly session cookies.
@@ -172,6 +256,11 @@ export default function ConnectorsModal({
   } | null>(null);
   const [dropboxBusy, setDropboxBusy] = useState(false);
   const [dropboxAccountStatus, setDropboxAccountStatus] = useState<string | null>(null);
+  // Honest-status bookkeeping, keyed by connector slug: a failed status probe
+  // must surface (not be swallowed), and a refresh re-fetches one connector.
+  const [statusErrors, setStatusErrors] = useState<Record<string, string | null>>({});
+  const [statusRefreshing, setStatusRefreshing] = useState<Record<string, boolean>>({});
+  const [disconnectErrors, setDisconnectErrors] = useState<Record<string, string | null>>({});
   const dialogRef = useRef<HTMLDivElement>(null);
 
   // Accessibility: focus the dialog on open + Escape closes it.
@@ -186,6 +275,57 @@ export default function ConnectorsModal({
       prevFocus?.focus?.();
     };
   }, [open, onClose]);
+
+  /** Fetch one OAuth connector's status; failures surface instead of vanishing. */
+  async function loadOAuthStatus(
+    key: string,
+    url: string,
+    setData: (data: OAuthConnectorStatus) => void
+  ) {
+    setStatusRefreshing((prev) => ({ ...prev, [key]: true }));
+    try {
+      const res = await fetch(url, { cache: 'no-store' });
+      if (!res.ok) throw new Error(`http-${res.status}`);
+      const data = (await res.json()) as OAuthConnectorStatus;
+      setData(data);
+      setStatusErrors((prev) => ({ ...prev, [key]: null }));
+    } catch {
+      setStatusErrors((prev) => ({ ...prev, [key]: STATUS_FETCH_ERROR_MESSAGE[lang] }));
+    } finally {
+      setStatusRefreshing((prev) => ({ ...prev, [key]: false }));
+    }
+  }
+
+  /**
+   * Drive status probe (F8 unified contract), then the legacy file listing
+   * merged into one shape. Only the status half gates the card state: a
+   * listing failure leaves the status on screen rather than erroring it.
+   */
+  async function loadDriveStatus() {
+    setStatusRefreshing((prev) => ({ ...prev, drive: true }));
+    try {
+      const res = await fetch('/api/connectors/google-drive/status', { cache: 'no-store' });
+      if (!res.ok) throw new Error(`http-${res.status}`);
+      const status = (await res.json()) as GoogleDriveData;
+      setDriveData((prev) => ({ ...(prev || {}), ...status }));
+      setStatusErrors((prev) => ({ ...prev, drive: null }));
+      try {
+        const filesRes = await fetch('/api/connectors/google-drive?listFiles=1', {
+          cache: 'no-store',
+        });
+        if (filesRes.ok) {
+          const files = (await filesRes.json()) as GoogleDriveData;
+          setDriveData((prev) => ({ ...(prev || {}), ...files }));
+        }
+      } catch {
+        // Listing is auxiliary; keep the status that already loaded.
+      }
+    } catch {
+      setStatusErrors((prev) => ({ ...prev, drive: STATUS_FETCH_ERROR_MESSAGE[lang] }));
+    } finally {
+      setStatusRefreshing((prev) => ({ ...prev, drive: false }));
+    }
+  }
 
   useEffect(() => {
     if (!open) return;
@@ -217,51 +357,23 @@ export default function ConnectorsModal({
       });
     }
 
-    // F8 — unified connector contract for the status half (configured/connected/
-    // identity). File listing stays on the legacy route, merged into one shape.
-    fetch('/api/connectors/google-drive/status', { cache: 'no-store' })
-      .then((r) => r.json())
-      .then((status: GoogleDriveData) => {
-        if (!cancelled) setDriveData((prev) => ({ ...(prev || {}), ...status }));
-        return fetch('/api/connectors/google-drive?listFiles=1', { cache: 'no-store' })
-          .then((r) => r.json())
-          .then((files: GoogleDriveData) => {
-            if (!cancelled) setDriveData((prev) => ({ ...(prev || {}), ...files }));
-          });
-      })
-      .catch(() => null);
-
-    fetch('/api/connectors/notion/status', { cache: 'no-store' })
-      .then((r) => r.json())
-      .then((d) => {
-        if (!cancelled) setNotionData(d);
-      })
-      .catch(() => null);
-
-    fetch('/api/connectors/github/status', { cache: 'no-store' })
-      .then((r) => r.json())
-      .then((d) => {
-        if (!cancelled) setGhOauthData(d);
-      })
-      .catch(() => null);
-
-    fetch('/api/connectors/linear/status', { cache: 'no-store' })
-      .then((r) => r.json())
-      .then((d) => {
-        if (!cancelled) setLinearData(d);
-      })
-      .catch(() => null);
-
-    fetch('/api/connectors/dropbox/status', { cache: 'no-store' })
-      .then((r) => r.json())
-      .then((d) => {
-        if (!cancelled) setDropboxData(d);
-      })
-      .catch(() => null);
+    // Deferred one tick: the loaders set refreshing state, which must not
+    // run synchronously inside an effect body (react-hooks/set-state-in-effect).
+    const timer = setTimeout(() => {
+      void loadDriveStatus();
+      void loadOAuthStatus('notion', '/api/connectors/notion/status', setNotionData);
+      void loadOAuthStatus('github', '/api/connectors/github/status', setGhOauthData);
+      void loadOAuthStatus('linear', '/api/connectors/linear/status', setLinearData);
+      void loadOAuthStatus('dropbox', '/api/connectors/dropbox/status', setDropboxData);
+    }, 0);
 
     return () => {
+      clearTimeout(timer);
       cancelled = true;
     };
+    // Loaders are stable in effect of the setters; re-probing follows the
+    // same triggers as before (open / auth identity), not language switches.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, ownerToken, authUserId]);
 
   const refreshVercelStatus = async () => {
@@ -553,7 +665,12 @@ export default function ConnectorsModal({
           accountEmail: undefined,
           files: [],
         }));
+      } else {
+        // Keep the connected state as-is: a failed disconnect did not happen.
+        setDriveError(DISCONNECT_ERROR_MESSAGE[lang]);
       }
+    } catch {
+      setDriveError(DISCONNECT_ERROR_MESSAGE[lang]);
     } finally {
       setSyncingDrive(false);
     }
@@ -561,11 +678,16 @@ export default function ConnectorsModal({
 
   const handleDisconnectNotion = async () => {
     setNotionBusy(true);
+    setDisconnectErrors((prev) => ({ ...prev, notion: null }));
     try {
       const res = await fetch('/api/connectors/notion/disconnect', { method: 'POST' });
       if (res.ok) {
         setNotionData((prev) => ({ ...prev, connected: false, accountEmail: null }));
+      } else {
+        setDisconnectErrors((prev) => ({ ...prev, notion: DISCONNECT_ERROR_MESSAGE[lang] }));
       }
+    } catch {
+      setDisconnectErrors((prev) => ({ ...prev, notion: DISCONNECT_ERROR_MESSAGE[lang] }));
     } finally {
       setNotionBusy(false);
     }
@@ -573,11 +695,16 @@ export default function ConnectorsModal({
 
   const handleDisconnectGitHubOAuth = async () => {
     setGhOauthBusy(true);
+    setDisconnectErrors((prev) => ({ ...prev, github: null }));
     try {
       const res = await fetch('/api/connectors/github/disconnect', { method: 'POST' });
       if (res.ok) {
         setGhOauthData((prev) => ({ ...prev, connected: false, accountEmail: null }));
+      } else {
+        setDisconnectErrors((prev) => ({ ...prev, github: DISCONNECT_ERROR_MESSAGE[lang] }));
       }
+    } catch {
+      setDisconnectErrors((prev) => ({ ...prev, github: DISCONNECT_ERROR_MESSAGE[lang] }));
     } finally {
       setGhOauthBusy(false);
     }
@@ -585,12 +712,17 @@ export default function ConnectorsModal({
 
   const handleDisconnectLinear = async () => {
     setLinearBusy(true);
+    setDisconnectErrors((prev) => ({ ...prev, linear: null }));
     try {
       const res = await fetch('/api/connectors/linear/disconnect', { method: 'POST' });
       if (res.ok) {
         setLinearData((prev) => ({ ...prev, connected: false, accountEmail: null }));
         setLinearIssues(null);
+      } else {
+        setDisconnectErrors((prev) => ({ ...prev, linear: DISCONNECT_ERROR_MESSAGE[lang] }));
       }
+    } catch {
+      setDisconnectErrors((prev) => ({ ...prev, linear: DISCONNECT_ERROR_MESSAGE[lang] }));
     } finally {
       setLinearBusy(false);
     }
@@ -616,12 +748,17 @@ export default function ConnectorsModal({
 
   const handleDisconnectDropbox = async () => {
     setDropboxBusy(true);
+    setDisconnectErrors((prev) => ({ ...prev, dropbox: null }));
     try {
       const res = await fetch('/api/connectors/dropbox/disconnect', { method: 'POST' });
       if (res.ok) {
         setDropboxData((prev) => ({ ...prev, connected: false, accountEmail: null }));
         setDropboxAccountStatus(null);
+      } else {
+        setDisconnectErrors((prev) => ({ ...prev, dropbox: DISCONNECT_ERROR_MESSAGE[lang] }));
       }
+    } catch {
+      setDisconnectErrors((prev) => ({ ...prev, dropbox: DISCONNECT_ERROR_MESSAGE[lang] }));
     } finally {
       setDropboxBusy(false);
     }
@@ -915,7 +1052,11 @@ export default function ConnectorsModal({
                 <div className="text-xs text-zinc-600 dark:text-zinc-400 font-mono">
                   {driveData?.connected
                     ? `${driveData.accountEmail || 'Google account'} · ${driveData.files?.length ?? 0} file(s) in workspace folder`
-                    : driveData?.configured === false
+                    : statusErrors.drive
+                    ? null
+                    : !driveData
+                    ? CHECKING_STATUS_MESSAGE[lang]
+                    : driveData.configured === false
                     ? lang === 'ar'
                       ? 'غير مهيأ على الخادم: أضف GOOGLE_CLIENT_ID وGOOGLE_CLIENT_SECRET وTOKEN_ENCRYPTION_KEY في Vercel'
                       : 'Not configured on server: set GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET & TOKEN_ENCRYPTION_KEY'
@@ -923,6 +1064,12 @@ export default function ConnectorsModal({
                     ? 'يطلب drive.file لملفات أنشأها التطبيق وdrive.metadata.readonly لقراءة أسماء ملفات مجلد العمل فقط — بلا قراءة محتوى أي ملف'
                     : 'Requests drive.file for app-created files plus drive.metadata.readonly to list workspace-folder filenames only (never reads file content)'}
                 </div>
+                {driveData?.connected && formatUpdatedAt(driveData.updatedAt, lang) && (
+                  <div className="text-[10px] text-zinc-500 dark:text-zinc-500">
+                    {lang === 'ar' ? 'آخر تحديث' : 'Last updated'}: {formatUpdatedAt(driveData.updatedAt, lang)}
+                  </div>
+                )}
+                <ConnectorAlerts messages={[statusErrors.drive]} />
                 {driveError && (
                   <div role="alert" className="text-[11px] text-red-400">
                     ⚠ {driveError}
@@ -1004,7 +1151,17 @@ export default function ConnectorsModal({
                       <span>{lang === 'ar' ? 'فصل' : 'Disconnect'}</span>
                     </button>
                   </>
-                ) : driveData?.configured === false ? (
+                ) : !driveData && !statusErrors.drive ? (
+                  <button
+                    type="button"
+                    disabled
+                    aria-busy="true"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-brand-red-500 disabled:opacity-50 text-white text-xs font-semibold"
+                  >
+                    <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                    <span>{CHECKING_STATUS_MESSAGE[lang]}</span>
+                  </button>
+                ) : statusErrors.drive ? null : driveData?.configured === false ? (
                   <button
                     type="button"
                     disabled
@@ -1030,6 +1187,12 @@ export default function ConnectorsModal({
                     </span>
                   </a>
                 )}
+                <ReCheckButton
+                  label={lang === 'ar' ? 'إعادة فحص Google Drive' : 'Re-check Google Drive'}
+                  refreshing={Boolean(statusRefreshing.drive)}
+                  disabled={!driveData && !statusErrors.drive}
+                  onClick={() => void loadDriveStatus()}
+                />
               </div>
             </div>
 
@@ -1150,7 +1313,11 @@ export default function ConnectorsModal({
                 <div className="text-[11px] text-zinc-500 dark:text-zinc-400">
                   {notionData?.connected
                     ? notionData.accountEmail || 'Notion account'
-                    : notionData?.configured === false
+                    : statusErrors.notion
+                    ? null
+                    : !notionData
+                    ? CHECKING_STATUS_MESSAGE[lang]
+                    : notionData.configured === false
                     ? lang === 'ar'
                       ? 'غير مهيأ: أضف NOTION_CLIENT_ID وNOTION_CLIENT_SECRET إلى متغيرات Production'
                       : 'Not configured: add NOTION_CLIENT_ID and NOTION_CLIENT_SECRET to the Production environment'
@@ -1158,6 +1325,12 @@ export default function ConnectorsModal({
                     ? 'اربط حساب Notion (OAuth + تخزين رموز مشفّر AES-256-GCM)'
                     : 'Connect your Notion account (OAuth + AES-256-GCM token storage)'}
                 </div>
+                {notionData?.connected && formatUpdatedAt(notionData.updatedAt, lang) && (
+                  <div className="text-[10px] text-zinc-500 dark:text-zinc-500">
+                    {lang === 'ar' ? 'آخر تحديث' : 'Last updated'}: {formatUpdatedAt(notionData.updatedAt, lang)}
+                  </div>
+                )}
+                <ConnectorAlerts messages={[statusErrors.notion, disconnectErrors.notion]} />
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
@@ -1171,7 +1344,17 @@ export default function ConnectorsModal({
                     <Unlink className="w-3.5 h-3.5" />
                     <span>{lang === 'ar' ? 'فصل' : 'Disconnect'}</span>
                   </button>
-                ) : notionData?.configured === false ? (
+                ) : !notionData && !statusErrors.notion ? (
+                  <button
+                    type="button"
+                    disabled
+                    aria-busy="true"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-brand-red-500 disabled:opacity-50 text-white text-xs font-semibold"
+                  >
+                    <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                    <span>{CHECKING_STATUS_MESSAGE[lang]}</span>
+                  </button>
+                ) : statusErrors.notion ? null : notionData?.configured === false ? (
                   <button
                     type="button"
                     disabled
@@ -1189,6 +1372,12 @@ export default function ConnectorsModal({
                     <span>{lang === 'ar' ? 'ربط Notion' : 'Connect Notion'}</span>
                   </a>
                 )}
+                <ReCheckButton
+                  label={lang === 'ar' ? 'إعادة فحص Notion' : 'Re-check Notion'}
+                  refreshing={Boolean(statusRefreshing.notion)}
+                  disabled={!notionData && !statusErrors.notion}
+                  onClick={() => void loadOAuthStatus('notion', '/api/connectors/notion/status', setNotionData)}
+                />
               </div>
             </div>
           </div>
@@ -1222,7 +1411,11 @@ export default function ConnectorsModal({
                 <div className="text-[11px] text-zinc-500 dark:text-zinc-400">
                   {ghOauthData?.connected
                     ? ghOauthData.accountEmail || 'GitHub account'
-                    : ghOauthData?.configured === false
+                    : statusErrors.github
+                    ? null
+                    : !ghOauthData
+                    ? CHECKING_STATUS_MESSAGE[lang]
+                    : ghOauthData.configured === false
                     ? lang === 'ar'
                       ? 'غير مهيأ: أضف GITHUB_CLIENT_ID وGITHUB_CLIENT_SECRET إلى متغيرات Production'
                       : 'Not configured: add GITHUB_CLIENT_ID and GITHUB_CLIENT_SECRET to the Production environment'
@@ -1230,6 +1423,12 @@ export default function ConnectorsModal({
                     ? 'اربط حسابك (هوية فقط: read:user + user:email) مع تخزين مشفّر وإبطال عند الفصل'
                     : 'Connect your account (identity only: read:user + user:email) with encrypted storage and revoke-on-disconnect'}
                 </div>
+                {ghOauthData?.connected && formatUpdatedAt(ghOauthData.updatedAt, lang) && (
+                  <div className="text-[10px] text-zinc-500 dark:text-zinc-500">
+                    {lang === 'ar' ? 'آخر تحديث' : 'Last updated'}: {formatUpdatedAt(ghOauthData.updatedAt, lang)}
+                  </div>
+                )}
+                <ConnectorAlerts messages={[statusErrors.github, disconnectErrors.github]} />
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
@@ -1243,7 +1442,17 @@ export default function ConnectorsModal({
                     <Unlink className="w-3.5 h-3.5" />
                     <span>{lang === 'ar' ? 'فصل' : 'Disconnect'}</span>
                   </button>
-                ) : ghOauthData?.configured === false ? (
+                ) : !ghOauthData && !statusErrors.github ? (
+                  <button
+                    type="button"
+                    disabled
+                    aria-busy="true"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-zinc-900 dark:bg-zinc-800 disabled:opacity-50 text-white text-xs font-semibold"
+                  >
+                    <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                    <span>{CHECKING_STATUS_MESSAGE[lang]}</span>
+                  </button>
+                ) : statusErrors.github ? null : ghOauthData?.configured === false ? (
                   <button
                     type="button"
                     disabled
@@ -1261,6 +1470,12 @@ export default function ConnectorsModal({
                     <span>{lang === 'ar' ? 'ربط حساب GitHub' : 'Connect GitHub account'}</span>
                   </a>
                 )}
+                <ReCheckButton
+                  label={lang === 'ar' ? 'إعادة فحص GitHub' : 'Re-check GitHub'}
+                  refreshing={Boolean(statusRefreshing.github)}
+                  disabled={!ghOauthData && !statusErrors.github}
+                  onClick={() => void loadOAuthStatus('github', '/api/connectors/github/status', setGhOauthData)}
+                />
               </div>
             </div>
           </div>
@@ -1294,7 +1509,11 @@ export default function ConnectorsModal({
                 <div className="text-[11px] text-zinc-500 dark:text-zinc-400">
                   {linearData?.connected
                     ? linearData.accountEmail || 'Linear account'
-                    : linearData?.configured === false
+                    : statusErrors.linear
+                    ? null
+                    : !linearData
+                    ? CHECKING_STATUS_MESSAGE[lang]
+                    : linearData.configured === false
                     ? lang === 'ar'
                       ? 'غير مهيأ: أضف LINEAR_CLIENT_ID وLINEAR_CLIENT_SECRET إلى متغيرات Production'
                       : 'Not configured: add LINEAR_CLIENT_ID and LINEAR_CLIENT_SECRET to the Production environment'
@@ -1302,6 +1521,12 @@ export default function ConnectorsModal({
                     ? 'اربط مساحة عملك (قراءة فقط: read) مع PKCE وتدوير رمز وصول 24 ساعة'
                     : 'Connect your workspace (read-only scope) with PKCE and 24-hour token rotation'}
                 </div>
+                {linearData?.connected && formatUpdatedAt(linearData.updatedAt, lang) && (
+                  <div className="text-[10px] text-zinc-500 dark:text-zinc-500">
+                    {lang === 'ar' ? 'آخر تحديث' : 'Last updated'}: {formatUpdatedAt(linearData.updatedAt, lang)}
+                  </div>
+                )}
+                <ConnectorAlerts messages={[statusErrors.linear, disconnectErrors.linear]} />
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
@@ -1315,7 +1540,17 @@ export default function ConnectorsModal({
                     <Unlink className="w-3.5 h-3.5" />
                     <span>{lang === 'ar' ? 'فصل' : 'Disconnect'}</span>
                   </button>
-                ) : linearData?.configured === false ? (
+                ) : !linearData && !statusErrors.linear ? (
+                  <button
+                    type="button"
+                    disabled
+                    aria-busy="true"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-zinc-900 dark:bg-zinc-800 disabled:opacity-50 text-white text-xs font-semibold"
+                  >
+                    <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                    <span>{CHECKING_STATUS_MESSAGE[lang]}</span>
+                  </button>
+                ) : statusErrors.linear ? null : linearData?.configured === false ? (
                   <button
                     type="button"
                     disabled
@@ -1333,6 +1568,12 @@ export default function ConnectorsModal({
                     <span>{lang === 'ar' ? 'ربط Linear' : 'Connect Linear'}</span>
                   </a>
                 )}
+                <ReCheckButton
+                  label={lang === 'ar' ? 'إعادة فحص Linear' : 'Re-check Linear'}
+                  refreshing={Boolean(statusRefreshing.linear)}
+                  disabled={!linearData && !statusErrors.linear}
+                  onClick={() => void loadOAuthStatus('linear', '/api/connectors/linear/status', setLinearData)}
+                />
               </div>
 
               {linearData?.connected ? (
@@ -1416,7 +1657,11 @@ export default function ConnectorsModal({
                 <div className="text-[11px] text-zinc-500 dark:text-zinc-400">
                   {dropboxData?.connected
                     ? dropboxData.accountEmail || 'Dropbox account'
-                    : dropboxData?.configured === false
+                    : statusErrors.dropbox
+                    ? null
+                    : !dropboxData
+                    ? CHECKING_STATUS_MESSAGE[lang]
+                    : dropboxData.configured === false
                     ? lang === 'ar'
                       ? 'غير مهيأ: أضف DROPBOX_CLIENT_ID وDROPBOX_CLIENT_SECRET إلى متغيرات Production'
                       : 'Not configured: add DROPBOX_CLIENT_ID and DROPBOX_CLIENT_SECRET to the Production environment'
@@ -1424,6 +1669,12 @@ export default function ConnectorsModal({
                     ? 'اربط حسابك (قراءة الهوية فقط: account_info.read) مع PKCE وتجديد مشفَّر وإبطال فعلي عند الفصل'
                     : 'Connect your account (identity read only: account_info.read) with PKCE, sealed refresh, and revoke-on-disconnect'}
                 </div>
+                {dropboxData?.connected && formatUpdatedAt(dropboxData.updatedAt, lang) && (
+                  <div className="text-[10px] text-zinc-500 dark:text-zinc-500">
+                    {lang === 'ar' ? 'آخر تحديث' : 'Last updated'}: {formatUpdatedAt(dropboxData.updatedAt, lang)}
+                  </div>
+                )}
+                <ConnectorAlerts messages={[statusErrors.dropbox, disconnectErrors.dropbox]} />
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
@@ -1447,7 +1698,17 @@ export default function ConnectorsModal({
                       <span>{lang === 'ar' ? 'تحديث الهوية' : 'Refresh identity'}</span>
                     </button>
                   </>
-                ) : dropboxData?.configured === false ? (
+                ) : !dropboxData && !statusErrors.dropbox ? (
+                  <button
+                    type="button"
+                    disabled
+                    aria-busy="true"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-zinc-900 dark:bg-zinc-800 disabled:opacity-50 text-white text-xs font-semibold"
+                  >
+                    <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                    <span>{CHECKING_STATUS_MESSAGE[lang]}</span>
+                  </button>
+                ) : statusErrors.dropbox ? null : dropboxData?.configured === false ? (
                   <button
                     type="button"
                     disabled
@@ -1465,6 +1726,12 @@ export default function ConnectorsModal({
                     <span>{lang === 'ar' ? 'ربط Dropbox' : 'Connect Dropbox'}</span>
                   </a>
                 )}
+                <ReCheckButton
+                  label={lang === 'ar' ? 'إعادة فحص Dropbox' : 'Re-check Dropbox'}
+                  refreshing={Boolean(statusRefreshing.dropbox)}
+                  disabled={!dropboxData && !statusErrors.dropbox}
+                  onClick={() => void loadOAuthStatus('dropbox', '/api/connectors/dropbox/status', setDropboxData)}
+                />
               </div>
               {dropboxAccountStatus ? (
                 <div className="text-[11px] text-zinc-500 dark:text-zinc-400">{dropboxAccountStatus}</div>

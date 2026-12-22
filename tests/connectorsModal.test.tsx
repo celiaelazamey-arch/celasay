@@ -548,6 +548,102 @@ describe('ConnectorsModal — Drive semantic index actions', () => {
     expect(screen.queryByTestId('drive-reconnect')).toBeNull();
   });
 
+});
+
+describe('ConnectorsModal — honest status states', () => {
+  it('shows a checking state instead of an active Connect link while a status probe is pending', async () => {
+    // Notion's status never resolves; everything else answers immediately.
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => {
+        if (String(input).includes('/api/connectors/notion/status')) {
+          return new Promise<Response>(() => {});
+        }
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          json: async () => ({}),
+        } as unknown as Response);
+      })
+    );
+    renderModal();
+
+    await waitFor(() => expect(screen.getByRole('dialog').textContent).toContain('Checking status…'));
+    expect(screen.queryByRole('link', { name: 'Connect Notion' })).toBeNull();
+    const checkingButtons = screen.getAllByRole('button', { name: 'Checking status…' });
+    expect(checkingButtons.length).toBeGreaterThan(0);
+    expect(checkingButtons.every((b) => (b as HTMLButtonElement).disabled)).toBe(true);
+  });
+
+  it('surfaces a failed status probe as an alert with a working re-check', async () => {
+    const calls = installFetch({}, { 'GET /api/connectors/notion/status': 503 });
+    renderModal();
+
+    await waitFor(() =>
+      expect(screen.getByRole('dialog').textContent).toContain('Could not fetch the connector status')
+    );
+    expect(screen.queryByRole('link', { name: 'Connect Notion' })).toBeNull();
+    const alert = screen.getByRole('alert');
+    expect(alert.textContent).toContain('Could not fetch the connector status');
+
+    const recheck = screen.getByRole('button', { name: 'Re-check Notion' });
+    expect((recheck as HTMLButtonElement).disabled).toBe(false);
+    const before = calls.filter((c) => c.url === '/api/connectors/notion/status').length;
+    fireEvent.click(recheck);
+    await waitFor(() =>
+      expect(calls.filter((c) => c.url === '/api/connectors/notion/status')).toHaveLength(before + 1)
+    );
+  });
+
+  it('shows the last-updated time under a connected account', async () => {
+    installFetch({
+      '/api/connectors/notion/status': {
+        ok: true,
+        configured: true,
+        connected: true,
+        accountEmail: 'n@example.com',
+        updatedAt: '2026-12-22T10:00:00.000Z',
+      },
+    });
+    renderModal();
+
+    await waitFor(() =>
+      expect(screen.getByRole('dialog').textContent).toContain('Last updated:')
+    );
+  });
+
+  it('keeps a connector connected and shows an alert when disconnect fails', async () => {
+    installFetch({ ...CONNECTED }, { 'POST /api/connectors/notion/disconnect': 500 });
+    renderModal();
+    await waitFor(() => expect(screen.getByRole('dialog').textContent).toContain('n@example.com'));
+    const buttons = screen.getAllByRole('button', { name: 'Disconnect' });
+    expect(buttons).toHaveLength(5);
+
+    fireEvent.click(buttons[1]); // notion
+
+    await waitFor(() =>
+      expect(screen.getByRole('dialog').textContent).toContain('Disconnect failed')
+    );
+    expect(screen.getByRole('alert').textContent).toContain('Disconnect failed');
+    expect(screen.getByRole('dialog').textContent).toContain('n@example.com');
+  });
+
+  it('re-checks only the clicked connector', async () => {
+    const calls = installFetch({ ...CONNECTED });
+    renderModal();
+    await waitFor(() => expect(screen.getByRole('dialog').textContent).toContain('l@example.com'));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Re-check Linear' }));
+
+    await waitFor(() =>
+      expect(calls.filter((c) => c.url === '/api/connectors/linear/status')).toHaveLength(2)
+    );
+    expect(calls.filter((c) => c.url === '/api/connectors/notion/status')).toHaveLength(1);
+    expect(calls.filter((c) => c.url === '/api/connectors/dropbox/status')).toHaveLength(1);
+  });
+});
+
+describe('ConnectorsModal — Drive semantic index actions (continued)', () => {
   it('surfaces the 409 drive-metadata-scope-required from index-drive with a reconnect instruction', async () => {
     installFetch(
       {
