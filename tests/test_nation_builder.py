@@ -436,8 +436,10 @@ class WorkflowStepCountTests(unittest.TestCase):
     وهذا خلطٌ بين وظيفتين: 33 هي مجموع verify (27) وe2e (6)، والثانية لا
     تعمل على المصفوفة أصلًا. وأُعلن «9 بوابات انحدار» ثم سُردت عشرًا.
 
-    الحارس هنا يقيس ما يقيسه المولّد نفسه: المدى بين `  verify:` و`  e2e:`
-    في الملف، لا عدّ الأسماء (المتكررة) ولا مسح كلمة `regression`.
+    الحارس هنا يقيس ما يقيسه المولّد نفسه: حدود الوظائف من مفاتيحها العليا
+    بعد `jobs:` في الملف — لا عدّ الأسماء (المتكررة) ولا مسح كلمة
+    `regression` ولا مدى ثابت يُنسب إلى وظيفة جديدة خطوات غيرها (فحص
+    2026-12-22: الوظيفة الرابعة `postgres-isolation` كانت تُعدّ ضمن `e2e`).
     """
 
     CI = ROOT / ".github" / "workflows" / "ci.yml"
@@ -450,11 +452,21 @@ class WorkflowStepCountTests(unittest.TestCase):
         import nation_builder
 
         lines = self._lines()
-        verify_at = next(i for i, ln in enumerate(lines) if ln.startswith("  verify:"))
-        e2e_at = next(i for i, ln in enumerate(lines) if ln.startswith("  e2e:"))
-        count = lambda lo, hi: sum(1 for ln in lines[lo:hi] if ln.strip().startswith("- name:"))
-        self.assertEqual(nation_builder.ci_step_split()["verify"], count(verify_at, e2e_at))
-        self.assertEqual(nation_builder.ci_step_split()["e2e"], count(e2e_at, len(lines)))
+        jobs_at = next(i for i, ln in enumerate(lines) if ln.startswith("jobs:"))
+        job_ats = [
+            i for i in range(jobs_at, len(lines)) if re.match(r"^  [A-Za-z0-9_-]+:\s*$", lines[i])
+        ]
+        expected: dict[str, int] = {}
+        for idx, at in enumerate(job_ats):
+            end = job_ats[idx + 1] if idx + 1 < len(job_ats) else len(lines)
+            name = lines[at].strip().rstrip(":")
+            expected[name] = sum(1 for ln in lines[at:end] if ln.strip().startswith("- name:"))
+        split = nation_builder.ci_step_split()
+        self.assertEqual(split["jobs"], expected)
+        self.assertEqual(split["total"], sum(expected.values()))
+        # الوظيفتان اللتين تُشترط صياغتهما في المولّد موجودتان فعلًا.
+        self.assertIn("verify", expected)
+        self.assertIn("e2e", expected)
 
     def test_the_dossier_publishes_the_split_not_a_bare_total(self) -> None:
         import nation_builder
@@ -462,9 +474,9 @@ class WorkflowStepCountTests(unittest.TestCase):
         split = nation_builder.ci_step_split()
         doc = self.DOC.read_text(encoding="utf-8")
         self.assertIn(f"**{split['total']}** خطوة", doc)
-        self.assertIn(f"**{split['verify']}** في `verify`", doc)
-        self.assertIn(f"**{split['e2e']}** في `e2e`", doc)
-        self.assertEqual(split["total"], split["verify"] + split["e2e"])
+        for job, n in split["jobs"].items():
+            self.assertIn(f"**{n}** في `{job}`", doc, f"الدوسيه لا ينشر عدد وظيفة {job}")
+        self.assertEqual(split["total"], sum(split["jobs"].values()))
 
     def test_regression_gate_list_is_complete_and_exists_in_ci(self) -> None:
         import nation_builder
