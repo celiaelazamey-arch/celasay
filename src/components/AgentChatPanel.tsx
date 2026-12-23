@@ -43,6 +43,7 @@ import {
 import CouncilPanel from '@/components/CouncilPanel';
 import VerificationBadge from '@/components/VerificationBadge';
 import LoopGuardBadges from '@/components/LoopGuardBadges';
+import PlanApprovalCard, { type PlanApprovalCardProps } from '@/components/PlanApprovalCard';
 import { SELECTABLE_MODELS, UI_STRINGS } from '@/data/arenaData';
 import { sanitizeWorkspacePath } from '@/lib/workspace';
 
@@ -72,6 +73,11 @@ interface AgentChatPanelProps {
   onSelectNav?: (nav: NavSection) => void;
   repoName: string;
   branchName: string;
+  /**
+   * المرحلة 2 (§10): بطاقة الخطة قبل التنفيذ — اختيارية؛ غيابها (الافتراضي
+   * اليوم) لا يغيّر أي شيء في المسار الحالي، ولا يرسم البطاقة إطلاقًا.
+   */
+  planCard?: PlanApprovalCardProps | null;
 }
 
 function FormattedMarkdown({ text }: { text: string }) {
@@ -384,6 +390,7 @@ export default function AgentChatPanel({
   onSelectNav,
   repoName,
   branchName,
+  planCard,
 }: AgentChatPanelProps) {
   const t = UI_STRINGS[lang];
   const [input, setInput] = useState('');
@@ -1087,6 +1094,11 @@ export default function AgentChatPanel({
 
       {/* Unified prompt dock: one calm entry point for files, apps, voice, mode, and send. */}
       <div className={`relative z-20 shrink-0 px-3 md:px-6 ${launcher ? 'pb-3 md:pb-5' : 'border-t border-zinc-200 bg-white py-3 dark:border-brand-silver-800 dark:bg-[#0f0f12]'}`}>
+        {planCard && (
+          <div className="mx-auto mb-3 w-full max-w-4xl">
+            <PlanApprovalCard {...planCard} />
+          </div>
+        )}
         <form
           data-testid="prompt-dock"
           onSubmit={handleSubmit}

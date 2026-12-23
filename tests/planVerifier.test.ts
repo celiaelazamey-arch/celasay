@@ -3,6 +3,9 @@ import {
   verifyPlan,
   inspectPlanShadow,
   contractRequiresApproval,
+  approvePlan,
+  approvalMatchesPlan,
+  planFingerprint,
   type PlanStep,
   type ToolContract,
 } from '../src/lib/planVerifier';
@@ -208,5 +211,72 @@ describe('المرحلة 1 (§10) — تصنيف الأثر وعلم الموا�
     expect(contractRequiresApproval({ name: 'b', permission: 'WRITE_SAFE', requiredParams: [], requiresApproval: true })).toBe(true);
     expect(contractRequiresApproval({ name: 'c', permission: 'WRITE_SAFE', requiredParams: [] })).toBe(false);
     expect(contractRequiresApproval({ name: 'd', permission: 'READ_ONLY', requiredParams: [], effect: 'external' })).toBe(false);
+  });
+});
+
+describe('المرحلة 2 — اعتماد مرتبط بنسخة خطة (بصمة حتمية)', () => {
+  it('البصمة حتمية: نفس الخطوات ⟵ نفس البصمة، وترتيب مفاتيح المعاملات لا يغيرها', () => {
+    const a = step({ params: { path: 'x.md', q: 'أهلا' } });
+    const b = step({ params: { q: 'أهلا', path: 'x.md' } });
+    expect(planFingerprint([a])).toBe(planFingerprint([b]));
+    expect(planFingerprint([a])).toBe(planFingerprint([a]));
+  });
+
+  it('أي تعديل (أداة/معاملات/معرف/ترتيب خطوات) يغيّر البصمة فيُلغى الاعتماد', () => {
+    const base = [step(), step({ stepId: 's2', toolName: 'write_file', params: { path: 'a', content: '1' } })];
+    const approval = approvePlan(base);
+    expect(approvalMatchesPlan(approval, base)).toBe(true);
+
+    const changedParams = [step({ params: { path: 'other.html' } }), base[1]];
+    const changedTool = [step({ toolName: 'write_file', params: { path: 'a', content: '2' } }), base[1]];
+    const reordered = [base[1], base[0]];
+    expect(approvalMatchesPlan(approval, changedParams)).toBe(false);
+    expect(approvalMatchesPlan(approval, changedTool)).toBe(false);
+    expect(approvalMatchesPlan(approval, reordered)).toBe(false);
+    expect(approvalMatchesPlan(undefined, base)).toBe(false);
+  });
+
+  it('ترتيب سرد التبعيات لا يغيّر البصمة (لا اختلاف معنوي)', () => {
+    const a = step({ dependsOn: ['s2', 's3'] });
+    const b = step({ dependsOn: ['s3', 's2'] });
+    expect(planFingerprint([a])).toBe(planFingerprint([b]));
+  });
+
+  it('الظل مع اعتماد مطابق: خطوة تتطلب موافقة تمر؛ وبدونه أو بغير مطابق تُرصد APPROVAL_REQUIRED', () => {
+    const contracts: ToolContract[] = [
+      { name: 'drive.send', permission: 'READ_ONLY', requiredParams: [], effect: 'external', requiresApproval: true, reversible: false },
+    ];
+    const steps = [step({ toolName: 'drive.send', params: {} })];
+
+    const ok = inspectPlanShadow(steps, contracts, { approval: approvePlan(steps) });
+    expect(ok.result.valid).toBe(true);
+
+    const none = inspectPlanShadow(steps, contracts, {});
+    expect(none.result.valid).toBe(false);
+    expect(none.result.problems.some((pr) => pr.code === 'APPROVAL_REQUIRED')).toBe(true);
+
+    const stale = inspectPlanShadow(steps, contracts, { approval: { fingerprint: 'stale0000000000' } });
+    expect(stale.result.valid).toBe(false);
+    expect(stale.result.problems.some((pr) => pr.code === 'APPROVAL_REQUIRED')).toBe(true);
+  });
+
+  it('الاعتماد المرتبط بالنسخة يتجاوز الموافقات الخام عند تمريره (معدّل ⟵ لا شيء معتمد)', () => {
+    const contracts: ToolContract[] = [
+      { name: 'drive.send', permission: 'READ_ONLY', requiredParams: [], effect: 'external', requiresApproval: true, reversible: false },
+    ];
+    const steps = [step({ toolName: 'drive.send', params: {} })];
+    // موافقة خام لمعرف الخطوة موجودة، لكن الاعتماد الممرَّر غير مطابق ⟵ يُلغى الكل.
+    const res = inspectPlanShadow(steps, contracts, {
+      approvals: new Set(['s1']),
+      approval: { fingerprint: 'stale0000000000' },
+    });
+    expect(res.result.valid).toBe(false);
+  });
+
+  it('عقود الحلقة الحالية لا تتطلب اعتمادًا: القراءة تمر بلا اعتماد حتى مع تفعيل البطاقة', () => {
+    const steps = [step({ toolName: 'read_file', params: { path: 'a.md' } })];
+    const res = inspectPlanShadow(steps, LOOP_TOOL_CONTRACTS, {});
+    expect(res.result.valid).toBe(true);
+    expect(LOOP_TOOL_CONTRACTS.every((c) => contractRequiresApproval(c) === false)).toBe(true);
   });
 });

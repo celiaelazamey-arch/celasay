@@ -6,7 +6,7 @@
     "repo": "celiaelazamey-arch/celasay",
     "productionUrl": "https://celasay.pro",
     "healthPath": "/api/health",
-    "repoFiles": 863,
+    "repoFiles": 866,
     "driveFiles": 112,
     "drivePresent": 79,
     "drivePending": 33,
@@ -18,7 +18,7 @@
     "vercelScope": "إحالة README.md إلى / فقط؛ ليست جرد نشر أو مسارات منشورة"
   },
   "counts": {
-    "github": 863,
+    "github": 866,
     "drive": 112,
     "vercel": 1
   },
@@ -2082,6 +2082,12 @@
       ]
     },
     {
+      "path": "src/components/PlanApprovalCard.tsx",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "src/components/PluginsView.tsx",
       "surfaces": [
         "github"
@@ -3228,6 +3234,12 @@
       ]
     },
     {
+      "path": "tests/agentLoopPlanCard.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "tests/agentMetrics.test.ts",
       "surfaces": [
         "github"
@@ -4087,6 +4099,12 @@
     },
     {
       "path": "tests/plainJsScope.test.mjs",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/planApprovalCard.test.tsx",
       "surfaces": [
         "github"
       ]

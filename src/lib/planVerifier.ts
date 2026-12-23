@@ -57,6 +57,70 @@ export function contractRequiresApproval(contract: ToolContract): boolean {
   return contract.permission === 'MUTATION_CRITICAL' || contract.requiresApproval === true;
 }
 
+// ---------------------------------------------------------------------------
+// المرحلة 2 (§10): ربط الاعتماد بنسخة محددة من الخطة.
+//
+// بطاقة الخطة (واجهة) تعرض خطوات قبل التنفيذ؛ والاعتماد الذي يمنحه المستخدم
+// يرتبط ببصمة تلك النسخة بالحرف. أي تعديل — أداة أو معاملات أو تبعيات —
+// يغيّر البصمة فيلغي الاعتماد ويفرض موافقة جديدة. البصمة حتمية (cyrb53 على
+// JSON قانوني بترتيب مفاتيح ثابت): نفس الخطة ⟵ نفس البصمة، بلا وقت ولا عشوائية.
+// ---------------------------------------------------------------------------
+
+function stableJsonValue(value: unknown): string {
+  if (value === null || typeof value !== 'object') return JSON.stringify(value) ?? 'null';
+  if (Array.isArray(value)) return `[${value.map(stableJsonValue).join(',')}]`;
+  const rec = value as Record<string, unknown>;
+  return `{${Object.keys(rec)
+    .sort()
+    .map((k) => `${JSON.stringify(k)}:${stableJsonValue(rec[k])}`)
+    .join(',')}}`;
+}
+
+function cyrb53(str: string, seed = 0): number {
+  let h1 = 0xdeadbeef ^ seed;
+  let h2 = 0x41c6ce57 ^ seed;
+  for (let i = 0; i < str.length; i++) {
+    const ch = str.charCodeAt(i);
+    h1 = Math.imul(h1 ^ ch, 2654435761);
+    h2 = Math.imul(h2 ^ ch, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return 4294967296 * (2097151 & h2) + (h1 >>> 0);
+}
+
+/** اعتماد مستخدم مرتبط بنسخة خطة محددة ببصمتها — لا اعتماد عام مفتوح. */
+export interface PlanApproval {
+  fingerprint: string;
+}
+
+/**
+ * بصمة نسخة خطة: تشمل معرف الخطوة والأداة والمعاملات والتبعيات (مرتبة —
+ * ترتيب سرد التبعيات لا يغيّر المعنى فلا يغيّر البصمة)، وترتيب الخطوات كما هو.
+ */
+export function planFingerprint(steps: PlanStep[]): string {
+  const canonical = steps.map((step) => ({
+    stepId: step.stepId,
+    toolName: step.toolName,
+    params: step.params ?? {},
+    dependsOn: [...(step.dependsOn ?? [])].sort(),
+  }));
+  return cyrb53(stableJsonValue(canonical)).toString(16).padStart(14, '0');
+}
+
+/** يمنح اعتمادًا مرتبطًا ببصمة نسخة الخطة الحالية كما عُرضت على المستخدم. */
+export function approvePlan(steps: PlanStep[]): PlanApproval {
+  return { fingerprint: planFingerprint(steps) };
+}
+
+/** هل ما يزال الاعتماد مطابقًا لهذه النسخة؟ أي تعديل ⟵ `false` فورًا. */
+export function approvalMatchesPlan(
+  approval: PlanApproval | undefined,
+  steps: PlanStep[]
+): boolean {
+  return approval !== undefined && approval.fingerprint === planFingerprint(steps);
+}
+
 export interface PlanStep {
   stepId: string;
   toolName: string;
@@ -190,9 +254,17 @@ export function verifyPlan(
 export function inspectPlanShadow(
   steps: PlanStep[],
   contracts: ToolContract[],
-  options: { enforce?: boolean; approvals?: Set<string> } = {}
+  options: { enforce?: boolean; approvals?: Set<string>; approval?: PlanApproval } = {}
 ): { result: VerificationResult; shouldBlock: boolean } {
-  const result = verifyPlan(steps, contracts, options.approvals ?? new Set());
+  // اعتماد مرتبط بنسخة (المرحلة 2) يتجاوز مجموعة الموافقات الخام عند تمريره:
+  // مطابق ⟵ كل الخطوات معتمدة؛ معدّل ⟵ لا شيء معتمد (الإلغاء بإعادة الاعتماد
+  // على النسخة الجديدة فقط). غيابه يحفظ سلوك «الموافقات الصريحة» السابق.
+  const grantedApprovals = options.approval
+    ? approvalMatchesPlan(options.approval, steps)
+      ? new Set(steps.map((step) => step.stepId))
+      : new Set<string>()
+    : (options.approvals ?? new Set());
+  const result = verifyPlan(steps, contracts, grantedApprovals);
   const shouldBlock = options.enforce === true && !result.valid;
   return { result, shouldBlock };
 }
