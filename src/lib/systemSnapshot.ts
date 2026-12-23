@@ -14,10 +14,11 @@
  *   samples (distinct source classes, inside the collection window, equal
  *   commit). It is NOT proof of trust-chain independence.
  * - Production issuance of VERIFIED requires an approved validity policy
- *   (owner decision D1); NOT_IMPLEMENTED requires an auditable inventory
- *   mechanism (D2); a fully `consistent` snapshot requires a real collector
- *   with independent samples (D3). Absent those inputs this module emits
- *   UNKNOWN by design — that is correct behaviour, not a defect.
+ *   (owner decision D1). NOT_IMPLEMENTED is structurally unissuable in this
+ *   phase (D2 pending): inventory proofs are validated and reported, but
+ *   absence still yields UNKNOWN. A fully `consistent` snapshot is likewise
+ *   unissuable here (D3 pending): structurally satisfied inputs still cap
+ *   at `degraded-unknowns`. That is correct behaviour, not a defect.
  *
  * Scope note: `stableJsonValue`/`cyrb53` below mirror the canonicalization
  * algorithms in `src/lib/planVerifier.ts` (lines 69-88 there). They are not
@@ -199,9 +200,12 @@ export interface CapabilityEvidenceRecord {
   verdict: EvidenceVerdict;
   commitSha: string | null;
   recordedAt: string | null;
-  environment: string | null;
-  conditions: Record<string, unknown> | null;
-  coverageScope: string | null;
+  /** Tri-state: undefined = absent, null = declared null, string = declared value. */
+  environment?: string | null;
+  /** Tri-state: undefined = absent, null = declared null, object = declared value ({} allowed). */
+  conditions?: Record<string, unknown> | null;
+  /** Tri-state: undefined = absent, null = declared null, string = declared value. */
+  coverageScope?: string | null;
   limitations: string | null;
   validityPolicy: CapabilityValidityPolicyDecl | null;
   provenance?: Provenance;
@@ -340,6 +344,8 @@ export interface GroupVerdict {
   contextKey: string;
   coverageScope: string | null;
   environment: string | null;
+  environmentState: 'absent' | 'null' | 'value';
+  conditionsState: 'absent' | 'null' | 'value';
   conditionsPresent: boolean;
   status: CapabilityOverallStatus;
   conflicted: boolean;
@@ -561,9 +567,10 @@ function sanitizeInputs(inputs: SystemSnapshotInputs): SanitizedInputs {
         verdict,
         commitSha: strOrNull(r.commitSha),
         recordedAt: strOrNull(r.recordedAt),
-        environment: strOrNull(r.environment),
-        conditions: isRecord(r.conditions) ? (r.conditions as Record<string, unknown>) : null,
-        coverageScope: strOrNull(r.coverageScope),
+        environment: r.environment === undefined ? undefined : strOrNull(r.environment),
+        conditions:
+          r.conditions === undefined ? undefined : isRecord(r.conditions) ? (r.conditions as Record<string, unknown>) : null,
+        coverageScope: r.coverageScope === undefined ? undefined : strOrNull(r.coverageScope),
         limitations: strOrNull(r.limitations),
         validityPolicy,
         provenance: sanitizeProvenance(r.provenance) ?? undefined,
@@ -820,8 +827,25 @@ interface EvaluatedRecord {
   envTrimmed: string | null;
 }
 
-function contextComponent(v: string | null): { present: false } | { present: true; value: string } {
-  return v === null ? { present: false } : { present: true, value: v.trim() };
+type TriStateComponent =
+  | { state: 'absent' }
+  | { state: 'null' }
+  | { state: 'value'; value: string | Record<string, unknown> };
+
+function contextComponent(v: string | null | undefined): TriStateComponent {
+  if (v === undefined) return { state: 'absent' };
+  if (v === null) return { state: 'null' };
+  return { state: 'value', value: v.trim() };
+}
+
+function conditionsComponent(v: Record<string, unknown> | null | undefined): TriStateComponent {
+  if (v === undefined) return { state: 'absent' };
+  if (v === null) return { state: 'null' };
+  return { state: 'value', value: v };
+}
+
+function triStateOf(v: string | Record<string, unknown> | null | undefined): 'absent' | 'null' | 'value' {
+  return v === undefined ? 'absent' : v === null ? 'null' : 'value';
 }
 
 function contextKeyFor(record: CapabilityEvidenceRecord): string {
@@ -829,7 +853,7 @@ function contextKeyFor(record: CapabilityEvidenceRecord): string {
     record.capabilityId,
     contextComponent(record.coverageScope),
     contextComponent(record.environment),
-    record.conditions === null ? { present: false } : { present: true, value: record.conditions },
+    conditionsComponent(record.conditions),
   ]);
   return cyrb53(canonical).toString(16).padStart(14, '0');
 }
@@ -843,15 +867,18 @@ function evaluateRecord(
   },
 ): EvaluatedRecord {
   const recordedMs = parseMs(record.recordedAt);
-  const scopeTrimmed = record.coverageScope === null ? null : record.coverageScope.trim();
-  const envTrimmed = record.environment === null ? null : record.environment.trim();
-  const judgeable = recordedMs !== null && nonEmpty(record.coverageScope);
+  const scopeTrimmed =
+    typeof record.coverageScope === 'string' && record.coverageScope.trim() !== '' ? record.coverageScope.trim() : null;
+  const envTrimmed =
+    typeof record.environment === 'string' && record.environment.trim() !== '' ? record.environment.trim() : null;
+  const judgeable = recordedMs !== null && nonEmpty(record.coverageScope ?? null);
   const completeForVerified =
     judgeable &&
     nonEmpty(record.testId) &&
     nonEmpty(record.ref) &&
     record.commitSha !== null &&
-    nonEmpty(record.environment) &&
+    nonEmpty(record.environment ?? null) &&
+    record.conditions !== undefined &&
     record.conditions !== null &&
     typeof record.limitations === 'string';
 
@@ -896,8 +923,8 @@ function evaluateRecord(
     judgeable,
     completeForVerified,
     contextKey: contextKeyFor(record),
-    scopeTrimmed: scopeTrimmed === '' ? null : scopeTrimmed,
-    envTrimmed: envTrimmed === '' ? null : envTrimmed,
+    scopeTrimmed,
+    envTrimmed,
   };
 }
 
@@ -1017,11 +1044,13 @@ export function aggregateSystemSnapshot(inputs: SystemSnapshotInputs): SystemSna
   const policyStatusFor = (record: CapabilityEvidenceRecord): EvidencePolicyStatus => {
     if (record.validityPolicy === null) return 'absent';
     if (safe.registry === null || !registryTrusted) return 'declared-unapproved';
-    const approved = safe.registry.policies.find((p) => p.policyId === record.validityPolicy?.policyId);
+    const decl = record.validityPolicy;
+    const approved = safe.registry.policies.find((p) => p.policyId === decl.policyId);
     if (!approved) return 'declared-unapproved';
+    if (approved.appliesToKind !== 'TEST_EVIDENCE') return 'declared-unapproved';
     if (!nonEmpty(approved.policyRef)) return 'declared-unapproved';
-    if (approved.maxAgeMs !== record.validityPolicy.maxAgeMs) return 'declared-unapproved';
-    if (approved.requireCommitMatch !== record.validityPolicy.requireCommitMatch) return 'declared-unapproved';
+    if (approved.maxAgeMs !== decl.maxAgeMs) return 'declared-unapproved';
+    if (approved.requireCommitMatch !== decl.requireCommitMatch) return 'declared-unapproved';
     return 'approved';
   };
 
@@ -1196,9 +1225,10 @@ export function aggregateSystemSnapshot(inputs: SystemSnapshotInputs): SystemSna
 
     for (const [contextKey, groupRecords] of [...groups.entries()].sort((x, y) => cmpStr(x[0], y[0]))) {
       const deciding = groupRecords.filter((e) => e.judgeable && e.freshness === 'fresh');
-      const hasPass = deciding.some((e) => e.record.verdict === 'pass');
-      const hasFail = deciding.some((e) => e.record.verdict === 'fail');
-      const conflicted = hasPass && hasFail;
+      // A real conflict requires contradictory verdicts at the SAME commit:
+      // verdicts from different commits are not comparable and never merge.
+      const passCommits = new Set(deciding.filter((e) => e.record.verdict === 'pass').map((e) => e.record.commitSha));
+      const conflicted = deciding.some((e) => e.record.verdict === 'fail' && passCommits.has(e.record.commitSha));
       const representative = groupRecords[0] as EvaluatedRecord;
       const scope = representative.scopeTrimmed;
       const env = representative.envTrimmed;
@@ -1234,9 +1264,21 @@ export function aggregateSystemSnapshot(inputs: SystemSnapshotInputs): SystemSna
         } else if (v === 'partial') {
           status = 'DEGRADED';
           if (newestDegraded === null || ms > newestDegraded.recordedMs) newestDegraded = { scope, recordedMs: ms };
-        } else if (newestDeciding.completeForVerified) {
+        } else if (
+          newestDeciding.completeForVerified &&
+          identityCommit !== null &&
+          newestDeciding.record.commitSha === identityCommit
+        ) {
           status = 'VERIFIED';
           if (newestVerified === null || ms > newestVerified.recordedMs) newestVerified = { scope, recordedMs: ms };
+        } else if (newestDeciding.completeForVerified) {
+          // Absolute contract rule: VERIFIED requires commit match even if an
+          // approved policy declares requireCommitMatch=false.
+          status = 'UNKNOWN';
+          trace.push({
+            rule: 'R2-commit-match-required',
+            detail: `fresh pass in context ${contextKey} does not match the snapshot commit; VERIFIED requires commit match absolutely`,
+          });
         } else {
           status = 'UNKNOWN';
           trace.push({
@@ -1268,7 +1310,9 @@ export function aggregateSystemSnapshot(inputs: SystemSnapshotInputs): SystemSna
         contextKey,
         coverageScope: scope,
         environment: env,
-        conditionsPresent: representative.record.conditions !== null,
+        environmentState: triStateOf(representative.record.environment),
+        conditionsState: triStateOf(representative.record.conditions),
+        conditionsPresent: representative.record.conditions !== undefined && representative.record.conditions !== null,
         status,
         conflicted,
         newestRecordedAt: newestOverall?.record.recordedAt ?? null,
@@ -1278,7 +1322,7 @@ export function aggregateSystemSnapshot(inputs: SystemSnapshotInputs): SystemSna
 
     let overallStatus: CapabilityOverallStatus;
     let statusScope: string | null = null;
-    let inventoryBasis: CapabilityAssessment['inventoryBasis'] = null;
+    const inventoryBasis: CapabilityAssessment['inventoryBasis'] = null;
 
     if (cidRecords.length === 0) {
       // R4 — no functioning evidence
@@ -1295,18 +1339,12 @@ export function aggregateSystemSnapshot(inputs: SystemSnapshotInputs): SystemSna
         } else {
           const covering = proof.procedureByScope.find((s) => s.coveredCapabilityIds.includes(cid));
           if (covering && !covering.artifactRefs.includes(cid)) {
-            overallStatus = 'NOT_IMPLEMENTED';
-            statusScope = covering.scopeId;
-            inventoryBasis = {
-              inventoryId: proof.inventoryId,
-              commitSha: proof.commitSha,
-              scopeId: covering.scopeId,
-              procedureRef: covering.procedureRef,
-              enumerationFingerprint: proof.enumerationFingerprint,
-            };
+            // D2 gate: a structurally valid enumeration is NOT an approved
+            // independent inventory mechanism, so absence stays UNKNOWN.
+            overallStatus = 'UNKNOWN';
             trace.push({
-              rule: 'R4-not-implemented',
-              detail: `absent from a valid enumeration of scope '${covering.scopeId}' at the snapshot commit`,
+              rule: 'R4-inventory-gated-d2',
+              detail: `absent from a structurally valid enumeration of scope '${covering.scopeId}', but NOT_IMPLEMENTED is unissuable until an auditable inventory mechanism is approved (D2)`,
             });
           } else if (covering) {
             overallStatus = 'UNKNOWN';
@@ -1375,7 +1413,7 @@ export function aggregateSystemSnapshot(inputs: SystemSnapshotInputs): SystemSna
         verdict: e.record.verdict,
         commitSha: e.record.commitSha,
         recordedAt: e.record.recordedAt,
-        coverageScope: e.record.coverageScope,
+        coverageScope: e.record.coverageScope ?? null,
         limitations: e.record.limitations,
         freshness: e.freshness,
         policyStatus: e.policyStatus,
@@ -1434,7 +1472,16 @@ export function aggregateSystemSnapshot(inputs: SystemSnapshotInputs): SystemSna
   else if (mixedTiming) consistencyStatus = 'mixed-timing';
   else if (identity.stability !== 'attested-stable' || perSource.length === 0 || perSource.some((s) => s.freshness !== 'fresh'))
     consistencyStatus = 'degraded-unknowns';
-  else consistencyStatus = 'consistent';
+  else {
+    // D3 gate: structurally satisfied inputs are not a fully consistent
+    // snapshot until an approved collector (D3) attests independent samples.
+    consistencyStatus = 'degraded-unknowns';
+    unknowns.push({
+      field: 'consistencyStatus',
+      reason: 'consistent-requires-approved-collector-d3',
+      provenance: derivedProvenance('consistency', nowStr, identityCommit),
+    });
+  }
 
   conflicts.sort((a, b) => cmpStr(a.field, b.field));
   unknowns.sort((a, b) => cmpStr(a.field, b.field) || cmpStr(a.reason, b.reason));

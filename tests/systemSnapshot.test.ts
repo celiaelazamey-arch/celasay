@@ -76,6 +76,13 @@ function makeRegistry(tamper = false): ApprovedPolicyRegistry {
         requireCommitMatch: true,
         policyRef: 'decision:owner-fixture-registry',
       },
+      {
+        policyId: 'test-evidence-nomatch-30d',
+        appliesToKind: 'TEST_EVIDENCE',
+        maxAgeMs: THIRTY_DAYS_MS,
+        requireCommitMatch: false,
+        policyRef: 'decision:owner-fixture-nomatch',
+      },
     ],
   };
   return {
@@ -419,19 +426,20 @@ describe('SA-1 conflicts, contexts and no-hiding rules', () => {
     expect(snap.capabilities[0]?.groupVerdicts).toHaveLength(2);
   });
 
-  it('T-CTX-V3: absent conditions, empty object and null-valued keys are distinct contexts', () => {
+  it('T-CTX-V3: absent, declared-null and declared-empty conditions are three distinct contexts', () => {
     const snap = aggregateSystemSnapshot(
       baseInputs({
         evidenceRecords: [
-          evidenceRecord({ testId: 't-absent', conditions: null }),
+          evidenceRecord({ testId: 't-absent', conditions: undefined }),
+          evidenceRecord({ testId: 't-null', conditions: null }),
           evidenceRecord({ testId: 't-empty', conditions: {} }),
-          evidenceRecord({ testId: 't-nullval', conditions: { k: null } }),
         ],
       }),
     );
     const groups = snap.capabilities[0]?.groupVerdicts ?? [];
     expect(groups).toHaveLength(3);
     expect(new Set(groups.map((g) => g.contextKey)).size).toBe(3);
+    expect(groups.map((g) => g.conditionsState).sort()).toEqual(['absent', 'null', 'value']);
   });
 
   it('T-CTX-V4: environment case differences are different contexts', () => {
@@ -534,14 +542,13 @@ describe('SA-1 inventory proof and NOT_IMPLEMENTED gating', () => {
     expect(snap.capabilities.find((c) => c.capabilityId === 'cap.outside')?.overallStatus).toBe('UNKNOWN');
   });
 
-  it('T-INV-4: a valid proof grounds a scoped NOT_IMPLEMENTED with its basis echoed', () => {
+  it('T-INV-4 (D2 gate): even a structurally valid proof cannot issue NOT_IMPLEMENTED in PR-1', () => {
     const snap = aggregateSystemSnapshot(baseInputs({ capabilityIds: ['cap.missing'], inventoryProof: makeProof([coveringScope]) }));
     const cap = snap.capabilities[0];
-    expect(cap?.overallStatus).toBe('NOT_IMPLEMENTED');
-    expect(cap?.statusScope).toBe('agent-tools');
-    expect(cap?.inventoryBasis?.scopeId).toBe('agent-tools');
-    expect(cap?.inventoryBasis?.commitSha).toBe(COMMIT);
-    expect(cap?.inventoryBasis?.enumerationFingerprint).toBe(makeProof([coveringScope]).enumerationFingerprint);
+    expect(cap?.overallStatus).toBe('UNKNOWN');
+    expect(cap?.statusScope).toBeNull();
+    expect(cap?.inventoryBasis).toBeNull();
+    expect(cap?.derivationTrace.some((t) => t.rule === 'R4-inventory-gated-d2')).toBe(true);
   });
 
   it('T-INV-FP-1: tampered enumeration refs invalidate the proof', () => {
@@ -667,7 +674,7 @@ describe('SA-1 source freshness, consistency and governance', () => {
     expect(snap.consistencyStatus).toBe('conflicted');
   });
 
-  it('a fully attested, fresh, conflict-free snapshot is consistent', () => {
+  it('D3 gate: structurally satisfied inputs still cap at degraded-unknowns, never consistent', () => {
     const snap = aggregateSystemSnapshot(
       baseInputs({
         evidenceRecords: [evidenceRecord()],
@@ -683,8 +690,10 @@ describe('SA-1 source freshness, consistency and governance', () => {
         ],
       }),
     );
-    expect(snap.consistencyStatus).toBe('consistent');
-    expect(snap.serviceHealth.metricsMode).toBeNull();
+    expect(snap.identity.stability).toBe('attested-stable');
+    expect(snap.consistencyStatus).toBe('degraded-unknowns');
+    expect(snap.consistencyStatus).not.toBe('consistent');
+    expect(snap.unknowns.some((u) => u.reason === 'consistent-requires-approved-collector-d3')).toBe(true);
   });
 
   it('T-GOV-1: governance status follows basis and reference presence only', () => {
@@ -703,5 +712,75 @@ describe('SA-1 source freshness, consistency and governance', () => {
     expect(byId.get('plan-card-flag')).toBe('observed-runtime');
     expect(byId.get('branch-protection')).toBe('unknown');
     expect(byId.get('unreferenced-constant')).toBe('unknown');
+  });
+
+  it('T-VERIFIED-COMMIT-GATE: commit mismatch blocks VERIFIED even when the approved policy does not require match', () => {
+    const rec = evidenceRecord({
+      commitSha: OTHER_COMMIT,
+      recordedAt: '2026-12-22T12:00:00.000Z',
+      validityPolicy: { policyId: 'test-evidence-nomatch-30d', maxAgeMs: THIRTY_DAYS_MS, requireCommitMatch: false },
+    });
+    const snap = aggregateSystemSnapshot(baseInputs({ evidenceRecords: [rec] }));
+    const cap = snap.capabilities[0];
+    expect(cap?.underlyingVerdicts[0]?.freshness).toBe('fresh');
+    expect(cap?.overallStatus).toBe('UNKNOWN');
+    expect(cap?.derivationTrace.some((t) => t.rule === 'R2-commit-match-required')).toBe(true);
+  });
+
+  it('T-VERIFIED-COMMIT-GATE-FAIL: commit mismatch does not block a scoped FAILED', () => {
+    const rec = evidenceRecord({
+      verdict: 'fail',
+      commitSha: OTHER_COMMIT,
+      recordedAt: '2026-12-22T12:00:00.000Z',
+      validityPolicy: { policyId: 'test-evidence-nomatch-30d', maxAgeMs: THIRTY_DAYS_MS, requireCommitMatch: false },
+    });
+    const snap = aggregateSystemSnapshot(baseInputs({ evidenceRecords: [rec] }));
+    expect(snap.capabilities[0]?.overallStatus).toBe('FAILED');
+    expect(snap.capabilities[0]?.statusScope).toBe('scope-a');
+  });
+
+  it('T-CONF-COMMIT: contradictory verdicts at different commits are not a conflict', () => {
+    const nomatch = { policyId: 'test-evidence-nomatch-30d', maxAgeMs: THIRTY_DAYS_MS, requireCommitMatch: false };
+    const snap = aggregateSystemSnapshot(
+      baseInputs({
+        evidenceRecords: [
+          evidenceRecord({ testId: 't-pass-c1', recordedAt: '2026-12-20T12:00:00.000Z', validityPolicy: nomatch }),
+          evidenceRecord({
+            testId: 't-fail-c2',
+            verdict: 'fail',
+            commitSha: OTHER_COMMIT,
+            recordedAt: '2026-12-22T12:00:00.000Z',
+            validityPolicy: nomatch,
+          }),
+        ],
+      }),
+    );
+    const cap = snap.capabilities[0];
+    expect(snap.conflicts.some((c) => c.field === 'capability:cap.alpha')).toBe(false);
+    expect(cap?.overallStatus).toBe('FAILED');
+    expect(cap?.groupVerdicts[0]?.conflicted).toBe(false);
+  });
+
+  it('T-POL-KIND: a policy approved for another evidence kind does not approve test evidence', () => {
+    const wrongKind = {
+      registryId: 'policy-registry-fixture',
+      registryVersion: '1',
+      policies: [
+        {
+          policyId: 'hist-policy',
+          appliesToKind: 'HISTORICAL_EVIDENCE',
+          maxAgeMs: THIRTY_DAYS_MS,
+          requireCommitMatch: true,
+          policyRef: 'decision:fixture-hist',
+        },
+      ],
+    };
+    const registry: ApprovedPolicyRegistry = { ...wrongKind, registryFingerprint: computeRegistryFingerprint(wrongKind) };
+    const rec = evidenceRecord({
+      validityPolicy: { policyId: 'hist-policy', maxAgeMs: THIRTY_DAYS_MS, requireCommitMatch: true },
+    });
+    const snap = aggregateSystemSnapshot(baseInputs({ approvedPolicyRegistry: registry, evidenceRecords: [rec] }));
+    expect(snap.capabilities[0]?.overallStatus).toBe('UNKNOWN');
+    expect(snap.capabilities[0]?.underlyingVerdicts[0]?.policyStatus).toBe('declared-unapproved');
   });
 });
