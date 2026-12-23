@@ -282,8 +282,10 @@ export function computeRegistryFingerprint(registry: {
 
 /**
  * Fingerprint over the submitted enumeration (comparison fingerprint only).
- * It proves the submitted list was not altered after issuance; it does NOT
- * prove discovery completeness — that rests on the declared procedure.
+ * Compared against a trusted reference fingerprint, it helps detect content
+ * differences in the submitted list; by itself it proves neither
+ * non-tampering nor discovery completeness — completeness rests on the
+ * declared procedure.
  */
 export function computeEnumerationFingerprint(proof: {
   commitSha: string | null;
