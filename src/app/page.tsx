@@ -5,6 +5,13 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Sidebar from '@/components/Sidebar';
 import AgentChatPanel from '@/components/AgentChatPanel';
 import { guardLinesFrom } from '@/components/LoopGuardBadges';
+import {
+  approvePlan,
+  approvalMatchesPlan,
+  planFingerprint,
+  type PlanApproval,
+  type PlanStep,
+} from '@/lib/planVerifier';
 import WorkspaceStudio from '@/components/WorkspaceStudio';
 import LeaderboardView from '@/components/LeaderboardView';
 import PluginsView from '@/components/PluginsView';
@@ -217,6 +224,32 @@ function AccountWorkspace({ status, applyAuthUser }: {
   >({});
   // Per-session running state: one busy session no longer blocks the others.
   const [runningSessionIds, setRunningSessionIds] = useState<string[]>([]);
+  // المرحلة 2 (§10) — بطاقة الخطة: تُفعَّل فقط إذا أعلن الخادم العلم عبر
+  // /api/health؛ مطفأة ⟵ صفر تغيير في كل مسارات الإرسال أدناه.
+  const [planCardAvailable, setPlanCardAvailable] = useState(false);
+  const [planProposing, setPlanProposing] = useState(false);
+  const [pendingPlan, setPendingPlan] = useState<{
+    sessionId: string;
+    prompt: string;
+    steps: PlanStep[];
+    approval?: PlanApproval;
+  } | null>(null);
+  useEffect(() => {
+    let alive = true;
+    fetch('/api/health', { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (alive && (data as { checks?: { planCardEnabled?: boolean } } | null)?.checks?.planCardEnabled === true) {
+          setPlanCardAvailable(true);
+        }
+      })
+      .catch(() => {
+        // غياب المعلومة = مطفأ (السلوك القديم) — فشل صامت آمن.
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
   const [cloudSyncedIds, setCloudSyncedIds] = useState<Set<string>>(new Set());
   const [setup, setSetup] = useState<'idle' | 'preparing' | 'drive' | 'failed'>('idle');
   const [cloudRestoreNotice, setCloudRestoreNotice] = useState<string | null>(null);
@@ -741,7 +774,8 @@ function AccountWorkspace({ status, applyAuthUser }: {
   const handleSendPrompt = async (
     prompt: string,
     attachedFiles?: { name: string; content: string }[],
-    preferAlternativeProvider = false
+    preferAlternativeProvider = false,
+    opts?: { planSteps?: PlanStep[]; planApproval?: PlanApproval; skipUserAppend?: boolean }
   ) => {
     if (!activeSession) return;
     const sessionId = activeSession.id;
@@ -773,13 +807,15 @@ function AccountWorkspace({ status, applyAuthUser }: {
 
     // All workspace/message mutations go through functional updaters so edits
     // made while the agent runs are never overwritten by a stale snapshot.
-    updateSessionById(sessionId, (s) => ({
-      ...s,
-      title: s.messages.length === 0 ? prompt.slice(0, 42) : s.title,
-      updatedAt: new Date().toISOString(),
-      files: mergeAttachments(s.files, attachedFiles),
-      messages: [...s.messages, userMsg],
-    }));
+    if (!opts?.skipUserAppend) {
+      updateSessionById(sessionId, (s) => ({
+        ...s,
+        title: s.messages.length === 0 ? prompt.slice(0, 42) : s.title,
+        updatedAt: new Date().toISOString(),
+        files: mergeAttachments(s.files, attachedFiles),
+        messages: [...s.messages, userMsg],
+      }));
+    }
 
     const stageProposedUpdates = (
       rawUpdates: UpdatedFileInput[]
@@ -825,6 +861,54 @@ function AccountWorkspace({ status, applyAuthUser }: {
     }));
 
     try {
+    // المرحلة 2 (§10): وضع agent مع العلم المفعّل يمر ببطاقة خطة قبل أي
+    // تنفيذ — يُطلب اقتراح فقط ويُعرض؛ الاعتماد ينفّذ لاحقًا عبر opts.
+    // أي تعذر في الاقتراح ⟵ المسار القديم حرفيًا بلا كسر (تراجع آمن).
+    if (
+      planCardAvailable &&
+      activeSession.mode === 'agent' &&
+      !opts?.planApproval &&
+      !preferAlternativeProvider &&
+      !planProposing
+    ) {
+      setPlanProposing(true);
+      try {
+        const planRes = await fetch('/api/agent', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-expected-user': authUserId ?? '',
+          },
+          body: JSON.stringify({
+            prompt,
+            lang,
+            mode: 'agent',
+            modelId: activeSession.modelId,
+            history: priorHistory,
+            enabledConnectors: connectors.filter((c) => c.enabled).map((c) => c.slug),
+            files: turnBaseFiles,
+            apiSettings,
+            stream: false,
+            planOnly: true,
+          }),
+        });
+        if (planRes.ok) {
+          const planData = (await planRes.json().catch(() => null)) as {
+            plan?: { steps?: PlanStep[] };
+          } | null;
+          const steps = planData?.plan?.steps;
+          if (steps && steps.length > 0) {
+            setPendingPlan({ sessionId, prompt, steps });
+            return;
+          }
+        }
+      } catch {
+        // الاقتراح اختياري: أي فشل يسقط للمسار القديم أدناه.
+      } finally {
+        setPlanProposing(false);
+      }
+    }
+
       const shouldStream = activeSession.mode !== 'battle';
       if (!authUserId) return;
       const res = await fetch('/api/agent', {
@@ -846,6 +930,9 @@ function AccountWorkspace({ status, applyAuthUser }: {
           apiSettings,
           stream: shouldStream,
           ...(preferAlternativeProvider ? { preferAlternativeProvider: true } : {}),
+          ...(opts?.planApproval
+            ? { planSteps: opts.planSteps ?? [], planApproval: opts.planApproval }
+            : {}),
           // السياق فقط: القرارات السابقة، لا نصوص الآراء.
           ...(activeSession.mode === 'council' && councilDecisions.length > 0
             ? { priorDecisions: councilDecisions }
@@ -1524,7 +1611,7 @@ function AccountWorkspace({ status, applyAuthUser }: {
               updateSessionById(sessionId, (s) => ({ ...s, modelId }));
             }}
             messages={activeSession?.messages || []}
-            isRunning={activeSessionRunning}
+            isRunning={activeSessionRunning || planProposing}
             onStop={() => activeSession && handleStopSession(activeSession.id)}
             onOpenMobileMenu={() => setMobileSidebarOpen(true)}
             onOpenCommandPalette={() => {
@@ -1547,6 +1634,39 @@ function AccountWorkspace({ status, applyAuthUser }: {
             onSelectNav={setActiveNav}
             repoName={activeSession?.repo || DEFAULT_REPO}
             branchName={activeSession?.branch || DEFAULT_BRANCH}
+            planCard={
+              pendingPlan && activeSession && pendingPlan.sessionId === activeSession.id
+                ? {
+                    lang,
+                    steps: pendingPlan.steps,
+                    fingerprint: planFingerprint(pendingPlan.steps),
+                    state: !pendingPlan.approval
+                      ? 'pending'
+                      : approvalMatchesPlan(pendingPlan.approval, pendingPlan.steps)
+                        ? 'approved'
+                        : 'stale',
+                    onApprove: () => {
+                      const current = pendingPlan;
+                      if (!current || current.steps.length === 0) {
+                        setPendingPlan(null);
+                        return;
+                      }
+                      const approval = approvePlan(current.steps);
+                      setPendingPlan(null);
+                      void handleSendPrompt(current.prompt, undefined, false, {
+                        planSteps: current.steps,
+                        planApproval: approval,
+                        skipUserAppend: true,
+                      });
+                    },
+                    onCancel: () => setPendingPlan(null),
+                    onRemoveStep: (stepId: string) =>
+                      setPendingPlan((prev) =>
+                        prev ? { ...prev, steps: prev.steps.filter((s) => s.stepId !== stepId) } : prev
+                      ),
+                  }
+                : null
+            }
           />
           </div>
 

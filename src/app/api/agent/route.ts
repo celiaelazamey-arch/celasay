@@ -1,9 +1,12 @@
 import { admitAgent } from '@/lib/agentAllowance';
-import { type PlanApproval } from '@/lib/planVerifier';
+import { type PlanApproval, type PlanStep } from '@/lib/planVerifier';
 import { sunnahAnswer } from '@/lib/sunnah';
 import { checkTurn, charterNotice } from '@/lib/quranCharter';
 import { NextRequest, NextResponse } from 'next/server';
 import {
+  LOOP_MAX_STEPS,
+  LOOP_TOOLS,
+  proposePlanSteps,
   runAgentLoop,
   runBuiltinAgent,
   runCouncil,
@@ -84,6 +87,40 @@ const readPlanApproval = (body: Record<string, unknown>): PlanApproval | undefin
   const { fingerprint } = candidate as Record<string, unknown>;
   if (typeof fingerprint !== 'string' || !fingerprint) return undefined;
   return { fingerprint };
+};
+
+/**
+ * خطوات خطة معتمدة قادمة من العميل — صارمة: أي عنصر مشوّه يُسقط الخطة كلها
+ * (لا تنفيذ جزئي لخطة غير موثقة). غيابها مع اعتماد مرفق ⟵ مصفوفة فارغة
+ * تفرض رفض الحلقة بصفر خطوات؛ وغياب الاعتماد معًا ⟵ `undefined` (مسار قديم).
+ */
+const readApprovedSteps = (body: Record<string, unknown>): PlanStep[] | undefined => {
+  if (!planCardEnabledFromEnv()) return undefined;
+  const raw = body.planSteps;
+  if (!Array.isArray(raw) || raw.length === 0) {
+    return readPlanApproval(body) ? [] : undefined;
+  }
+  const validNames = new Set(LOOP_TOOLS.map((t) => t.name));
+  const steps: PlanStep[] = [];
+  for (const item of raw.slice(0, LOOP_MAX_STEPS)) {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) return [];
+    const rec = item as Record<string, unknown>;
+    const stepId = typeof rec.stepId === 'string' ? rec.stepId.slice(0, 64) : '';
+    const toolName = typeof rec.toolName === 'string' ? rec.toolName : '';
+    if (!stepId || !validNames.has(toolName)) return [];
+    const params =
+      rec.params && typeof rec.params === 'object' && !Array.isArray(rec.params)
+        ? (rec.params as Record<string, unknown>)
+        : {};
+    const dependsOn = Array.isArray(rec.dependsOn)
+      ? rec.dependsOn
+          .filter((d): d is string => typeof d === 'string')
+          .map((d) => d.slice(0, 64))
+          .slice(0, 8)
+      : [];
+    steps.push({ stepId, toolName, params, dependsOn });
+  }
+  return steps.length > 0 ? steps : [];
 };
 
 export const maxDuration = 60;
@@ -718,6 +755,7 @@ export async function POST(req: NextRequest) {
                   driveSearch,
                   planCardEnabled: planCardEnabledFromEnv(),
                   planApproval: readPlanApproval(body),
+                  approvedSteps: readApprovedSteps(body),
                   onStep: (s) =>
                     emit('status', {
                       phase: 'tool',
@@ -771,7 +809,7 @@ export async function POST(req: NextRequest) {
 
     // الذاكرة الدلالية: تُفحص قبل النموذج، ولا تُستخدم إلا لطلب بسيط خالٍ من
     // البيانات الشخصية والسياق المعقّد والبثّ (انظر isCacheEligible).
-    const cacheEligible = isCacheEligible({
+    const cacheEligibleRaw = isCacheEligible({
       mode,
       piiRedactions: piiVault.total,
       historyTurns: history.length,
@@ -782,6 +820,10 @@ export async function POST(req: NextRequest) {
       streaming: false,
       usesStatefulTools: enabledConnectors.length > 0,
     });
+    // طلب اقتراح الخطة (المرحلة 2) لا يقرأ الكاش ولا يُكتب فيه أبدًا — ردّه
+    // خطة حية لا إجابة محفوظة، وذلك فقط عند تفعيل العلم.
+    const planOnlyRequest = planCardEnabledFromEnv() && body.planOnly === true;
+    const cacheEligible = cacheEligibleRaw && !planOnlyRequest;
     const cacheEnv = cacheEligible ? resolveResponseCacheEnv() : null;
     const cacheHash = cacheEligible ? await buildPromptHash(prompt, modelId, lang) : '';
     // قياس الطبقة الدلالية: صف ثانٍ من دالة المطابقة يُرجع الموجّه المطابق كي
@@ -819,6 +861,20 @@ export async function POST(req: NextRequest) {
     let fallbackReason: string | undefined;
     if (apiSettings.provider !== 'builtin') {
       try {
+        // المرحلة 2: اقتراح خطة فقط بلا أي تنفيذ — العلم مطفأ ⟵ يُتجاهل
+        // وتسلك الطلبات مسارها القديم حرفيًا. الاقتراح الناجح يُعاد وحده؛
+        // تعذره يتراجع للمسار العادي (لا كسر عند غياب مزود).
+        if (planOnlyRequest && mode === 'agent') {
+          const proposal = await proposePlanSteps(prompt, lang, apiSettings, currentFiles, {
+            modelId,
+            signal: req.signal,
+            preferAlternativeProvider,
+            driveSearch,
+          }).catch(() => null);
+          if (proposal) {
+            return withCookies(NextResponse.json({ plan: proposal, content: '' }));
+          }
+        }
         // الوضع agent يمر عبر حلقة الأدوات؛ direct يبقى استدعاءً واحداً مباشراً.
         const externalResult =
           mode === 'agent'
@@ -830,6 +886,7 @@ export async function POST(req: NextRequest) {
                 driveSearch,
                 planCardEnabled: planCardEnabledFromEnv(),
                 planApproval: readPlanApproval(body),
+                approvedSteps: readApprovedSteps(body),
               })
             : await runExternalLLM(prompt, lang, mode, apiSettings, currentFiles, {
                 modelId,

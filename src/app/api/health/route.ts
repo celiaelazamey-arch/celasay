@@ -222,6 +222,9 @@ export async function GET(req: NextRequest) {
         dropboxConnectorConfigured: isDropboxConfigured(),
         liveLlmProviders: providers,
         battleLeaderboardSigningConfigured: isBattleReceiptConfigured(),
+        // المرحلة 2 (§10): حالة علم بطاقة الخطة — presence-only كسائر الحقول؛
+        // العميل يعرف منه أن وضع agent يمر ببطاقة اعتماد قبل التنفيذ.
+        planCardEnabled: process.env.CELASAY_PLAN_CARD?.trim().toLowerCase() === 'on',
       },
       subsystems,
     },
