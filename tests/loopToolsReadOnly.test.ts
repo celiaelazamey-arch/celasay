@@ -79,9 +79,10 @@ describe('T4 — أدوات الحلقة بلا قدرات نظامية', () => 
 
   it('كل أداة معلنة read-only في وصفها، والعدد مقيس لا مُدّعى', () => {
     const toolNames = [...source.matchAll(/^\s{4}name: '([a-z_]+)',$/gm)].map((m) => m[1]);
-    expect(toolNames.length).toBe(7);
+    expect(toolNames.length).toBe(8);
     expect(toolNames).toContain('read_file');
     expect(toolNames).toContain('inspect_tool');
+    expect(toolNames).toContain('search_drive_index');
   });
 
   it('`read_file` يقرأ من مصفوفة في الذاكرة لا من مسار', () => {

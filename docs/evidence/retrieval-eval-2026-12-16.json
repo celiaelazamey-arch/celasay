@@ -9,8 +9,8 @@
   },
   "corpus": {
     "source": "Git-tracked UTF-8 text files read from the local working tree",
-    "files": 806,
-    "sha256": "23dc909ca0cfdba4a36682f4b53b0949b1739ea8e8e31e2a9341e84c74453b27",
+    "files": 807,
+    "sha256": "b0c703c12f9949b717e99fba288480bf538f2ef7225e1bef123ea8dcf324794a",
     "ranker": "src/lib/repoRetrieval.ts::rankFiles",
     "scannedCharactersPerFile": 8000,
     "beyondPrefixSymbolLookup": "exact whole code identifiers from query/alias variants across the remaining file content",
@@ -314,10 +314,6 @@
           "score": 2
         },
         {
-          "path": "src/lib/agentEngine.ts",
-          "score": 2
-        },
-        {
           "path": "src/lib/cells/index.ts",
           "score": 2
         },
@@ -339,6 +335,10 @@
         },
         {
           "path": "src/lib/localSmallGenerative.ts",
+          "score": 2
+        },
+        {
+          "path": "src/lib/patchProposal.ts",
           "score": 2
         }
       ]

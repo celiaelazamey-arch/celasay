@@ -572,3 +572,162 @@ describe('task dossier shadow experiment', () => {
     expect(JSON.stringify(dossier)).not.toMatch(/private goal|private\.js|private content/);
   });
 });
+
+describe('search_drive_index — بحث فهرس Drive من داخل الحلقة', () => {
+  const MATCHES = [
+    {
+      driveFileId: 'drive-1',
+      name: 'ميزانية 2026.txt',
+      mimeType: 'text/plain',
+      webViewLink: 'https://drive.example/1',
+      excerpt: 'مقتطف مموّه عن الميزانية',
+      source: 'workspace-sync' as const,
+      similarity: 0.87,
+    },
+  ];
+
+  it('المسار السعيد: القدرة المحقونة من الخادم تُستدعى بالاستعلام المُصفّى وتعود المطابقات', async () => {
+    const { mock, bodies } = queueFetch([
+      () =>
+        envelope({
+          action: 'tool_call',
+          tool: 'search_drive_index',
+          args: { query: '  الميزانية  ' },
+          thinking: 'أبحث في فهرس Drive',
+        }),
+      () => envelope(finalEnv('وجدت ملف الميزانية')),
+    ]);
+    const search = vi.fn(async () => ({ available: true, matches: MATCHES }));
+
+    const result = await runAgentLoop('ابحث عن الميزانية في ملفاتي', 'ar', SETTINGS, [], {
+      driveSearch: { search },
+    });
+
+    expect(search).toHaveBeenCalledTimes(1);
+    expect(search).toHaveBeenCalledWith('الميزانية');
+    expect(bodies[1]).toContain('ميزانية 2026.txt');
+    expect(bodies[1]).toContain('مقتطف مموّه عن الميزانية');
+    expect(bodies[1]).toContain('https://drive.example/1');
+    expect(result).not.toBeNull();
+    // المحرك يسجّل كل أدوات الحلقة عدا read_file/inspect_tool تحت 'cell_tool'
+    // والاسم الحقيقي في العنوان — وهذا عقد التسجيل القائم لا استثناء.
+    expect(result!.toolCalls[0].title).toContain('search_drive_index');
+    expect(result!.toolCalls[0].status).toBe('completed');
+    expect(result!.content).toBe('وجدت ملف الميزانية');
+    expect(mock).toHaveBeenCalledTimes(2);
+  });
+
+  it('بلا قدرة محقونة: الأداة مخفية عن الفهرس واستدعاؤها unknown-tool', async () => {
+    const { bodies } = queueFetch([
+      () =>
+        envelope({
+          action: 'tool_call',
+          tool: 'search_drive_index',
+          args: { query: 'الميزانية' },
+        }),
+      () => envelope(finalEnv('الفهرس غير مهيأ')),
+    ]);
+
+    const result = await runAgentLoop('ابحث', 'ar', SETTINGS, []);
+
+    // مخفية من الطلب الأولي أصلًا — لا ضجيج ولا سجلات وهمية.
+    expect(bodies[0]).not.toContain('search_drive_index');
+    const feedback = lastFeedback(bodies[1]);
+    expect(feedback.phase).toBe('exec');
+    expect(feedback.problem).toContain('unknown-tool');
+    expect(result!.toolCalls[0].state).toBe('failed');
+  });
+
+  it('مع قدرة محقونة: الأداة ظاهرة في الفهرس الأولي', async () => {
+    const { bodies } = queueFetch([
+      () => envelope(finalEnv('جاهز للبحث')),
+    ]);
+    const search = vi.fn(async () => ({ available: true, matches: [] }));
+
+    await runAgentLoop('ابحث', 'ar', SETTINGS, [], { driveSearch: { search } });
+
+    expect(bodies[0]).toContain('search_drive_index');
+  });
+
+  it('inspect_tool لا تكشف أداة مخفية', async () => {
+    const { bodies } = queueFetch([
+      () =>
+        envelope({
+          action: 'tool_call',
+          tool: 'inspect_tool',
+          args: { name: 'search_drive_index' },
+        }),
+      () => envelope(finalEnv('لا توجد هذه الأداة')),
+    ]);
+
+    await runAgentLoop('افحص الأداة', 'ar', SETTINGS, []);
+
+    const feedback = lastFeedback(bodies[1]);
+    expect(feedback.problem).toContain('unknown-tool');
+    // الاسم يظهر في رسالة الخطأ فقط؛ قائمة الأدوات المتاحة لا تتضمنه.
+    const available = String(feedback.tool_output ?? '').split('available: ')[1] ?? '';
+    expect(available).not.toContain('search_drive_index');
+    expect(available).toContain('read_file');
+  });
+
+  it('متاح بلا مطابقة: نجاح صريح no-matches لا فشل', async () => {
+    const { bodies } = queueFetch([
+      () =>
+        envelope({
+          action: 'tool_call',
+          tool: 'search_drive_index',
+          args: { query: 'موضوع غامض' },
+        }),
+      () => envelope(finalEnv('لا توجد ملفات مطابقة')),
+    ]);
+    const search = vi.fn(async () => ({ available: true, matches: [] }));
+
+    const result = await runAgentLoop('ابحث', 'ar', SETTINGS, [], {
+      driveSearch: { search },
+    });
+
+    expect(bodies[1]).toContain('no-matches');
+    expect(result!.toolCalls[0].status).toBe('completed');
+    expect(result!.content).toBe('لا توجد ملفات مطابقة');
+  });
+
+  it('القدرة ترمي: تُعزل كفشل مغلق لا استثناء للحلقة', async () => {
+    const { bodies } = queueFetch([
+      () =>
+        envelope({
+          action: 'tool_call',
+          tool: 'search_drive_index',
+          args: { query: 'الميزانية' },
+        }),
+      () => envelope(finalEnv('تعذّر البحث الآن')),
+    ]);
+    const search = vi.fn(async () => {
+      throw new Error('rpc-down');
+    });
+
+    const result = await runAgentLoop('ابحث', 'ar', SETTINGS, [], {
+      driveSearch: { search },
+    });
+
+    const feedback = lastFeedback(bodies[1]);
+    expect(feedback.phase).toBe('exec');
+    expect(feedback.problem).toContain('drive-index-unavailable');
+    expect(result!.toolCalls[0].state).toBe('failed');
+  });
+
+  it('استعلام مفقود: missing-arg مع اسم الحقل المطلوب', async () => {
+    const { bodies } = queueFetch([
+      () =>
+        envelope({ action: 'tool_call', tool: 'search_drive_index', args: {} }),
+      () => envelope(finalEnv('أوضح لي الاستعلام')),
+    ]);
+    const search = vi.fn(async () => ({ available: true, matches: [] }));
+
+    await runAgentLoop('ابحث', 'ar', SETTINGS, [], { driveSearch: { search } });
+
+    const feedback = lastFeedback(bodies[1]);
+    expect(feedback.problem).toContain('missing-arg');
+    expect(feedback.problem).toContain('"query"');
+    expect(search).not.toHaveBeenCalled();
+  });
+});

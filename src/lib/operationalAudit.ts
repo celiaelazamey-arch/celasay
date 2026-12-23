@@ -6,7 +6,8 @@ export type AuditComponent =
   | 'linear'
   | 'dropbox'
   | 'leaderboard'
-  | 'diagnostics';
+  | 'diagnostics'
+  | 'drive-index';
 
 export type AuditAction =
   | 'connect-started'
@@ -16,9 +17,13 @@ export type AuditAction =
   | 'aggregate-read'
   | 'checks-read'
   | 'project-synced'
-  | 'drive-indexed';
+  | 'drive-indexed'
+  | 'drive-search';
 
 export type AuditOutcome = 'succeeded' | 'failed' | 'denied';
+
+/** تفصيل مغلق لنتيجة بحث الفهرس — بلا نص استعلام ولا مقتطفات ولا معرّفات. */
+export type DriveSearchAuditDetail = 'ok' | 'no-matches' | 'unavailable' | 'error';
 
 export interface OperationalAuditEvent {
   component: AuditComponent;
@@ -27,6 +32,10 @@ export interface OperationalAuditEvent {
   /** Aggregate count only; never a user, row, receipt, message, or resource id. */
   count?: number;
   truncated?: boolean;
+  /** تفصيل نتيجة بحث فهرس Drive فقط؛ يُحذف إن لم يُقدَّم. */
+  detail?: DriveSearchAuditDetail;
+  /** زمن العملية بالمللي ثانية — عدد صحيح آمن فقط؛ يُحذف إن لم يُقدَّم. */
+  durationMs?: number;
 }
 
 /**
@@ -40,6 +49,12 @@ export function operationalAudit(event: OperationalAuditEvent): void {
       typeof event.count === 'number' && Number.isSafeInteger(event.count) && event.count >= 0
         ? Math.min(event.count, 1_000_000_000)
         : undefined;
+    const durationMs =
+      typeof event.durationMs === 'number' &&
+      Number.isSafeInteger(event.durationMs) &&
+      event.durationMs >= 0
+        ? event.durationMs
+        : undefined;
     console.info(
       JSON.stringify({
         at: new Date().toISOString(),
@@ -49,6 +64,8 @@ export function operationalAudit(event: OperationalAuditEvent): void {
         outcome: event.outcome,
         ...(count !== undefined ? { count } : {}),
         ...(typeof event.truncated === 'boolean' ? { truncated: event.truncated } : {}),
+        ...(event.detail !== undefined ? { detail: event.detail } : {}),
+        ...(durationMs !== undefined ? { durationMs } : {}),
       })
     );
   } catch {
