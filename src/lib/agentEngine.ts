@@ -980,6 +980,8 @@ export interface LoopToolRunContext {
   inspected: Set<string>;
   /** بحث فهرس Drive المحقون من الخادم — اختياري؛ غيابه = فشل مغلق. */
   driveSearch?: DriveSearchCapability;
+  /** الأدوات المعروضة للنموذج في هذه الدورة — بلا قدرة لا تظهر أداة Drive أصلًا. */
+  tools: readonly LoopToolSpec[];
 }
 
 export interface LoopToolSpec {
@@ -1037,9 +1039,9 @@ export const LOOP_TOOLS: LoopToolSpec[] = [
     },
     async run(args, _files, ctx) {
       const name = typeof args.name === 'string' ? args.name.trim() : '';
-      const names = LOOP_TOOLS.map((t) => t.name).join(', ');
+      const names = ctx.tools.map((t) => t.name).join(', ');
       if (!name) return { ok: false, output: `missing-arg: name. available: ${names}` };
-      const spec = LOOP_TOOLS.find((t) => t.name === name);
+      const spec = ctx.tools.find((t) => t.name === name);
       if (!spec) return { ok: false, output: `unknown-tool: ${name}. available: ${names}` };
       // الكاش يمنع إعادة جلب المخطط نفسه — فيُغذّى النموذج بحالة موجزة بدل التكرار.
       if (ctx.inspected.has(name)) {
@@ -1338,11 +1340,12 @@ function parseLoopEnvelope(raw: string): Record<string, unknown> | null {
  */
 function buildLoopSystemInstruction(
   lang: Language,
+  tools: readonly LoopToolSpec[],
   loaded: LoopToolSpec[] = [],
   intentContract?: IntentContract
 ): string {
   const answerLang = lang === 'ar' ? 'Arabic' : 'English';
-  const catalog = LOOP_TOOLS.map((t) => `- ${t.name} — ${t.description}`).join('\n');
+  const catalog = tools.map((t) => `- ${t.name} — ${t.description}`).join('\n');
   const loadedBlock = loaded.length
     ? `\n\nTool schemas loaded in this task (use exactly these argument names):\n${loaded
         .map((t) => JSON.stringify({ tool: t.name, parameters: t.parameters }))
@@ -1382,8 +1385,8 @@ export function loopPromptBudget(lang: Language = 'en'): {
   fullSchemaChars: number;
   savedPct: number;
 } {
-  const catalogChars = buildLoopSystemInstruction(lang).length;
-  const fullSchemaChars = buildLoopSystemInstruction(lang, LOOP_TOOLS).length;
+  const catalogChars = buildLoopSystemInstruction(lang, LOOP_TOOLS).length;
+  const fullSchemaChars = buildLoopSystemInstruction(lang, LOOP_TOOLS, LOOP_TOOLS).length;
   return {
     catalogChars,
     fullSchemaChars,
@@ -1474,9 +1477,16 @@ export async function runAgentLoop(
     reason: string;
   } | null = null;
 
+  // الأدوات المعروضة للنموذج في هذه الدورة: بلا قدرة بحث محقونة من الخادم
+  // (العلم مطفأ أو البيئة غائبة) لا تظهر أداة Drive أصلًا — لا ضجيج ولا
+  // استدعاءات وهمية؛ التنفيذ نفسه يفحص القدرة أيضًا دفاعًا في العمق.
+  const activeTools = options.driveSearch
+    ? LOOP_TOOLS
+    : LOOP_TOOLS.filter((t) => t.name !== 'search_drive_index');
   // كاش التحميل الكسول — محصور في هذه الدورة، فلا يتسرّب بين الطلبات.
   const toolCtx: LoopToolRunContext = {
     inspected: new Set<string>(),
+    tools: activeTools,
     ...(options.driveSearch ? { driveSearch: options.driveSearch } : {}),
   };
   /** يعيد بناء الرسالة النظامية بمخططات الأدوات المفحوصة حتى الآن. */
@@ -1485,7 +1495,8 @@ export async function runAgentLoop(
       role: 'system',
       content: buildLoopSystemInstruction(
         lang,
-        LOOP_TOOLS.filter((t) => toolCtx.inspected.has(t.name)),
+        activeTools,
+        activeTools.filter((t) => toolCtx.inspected.has(t.name)),
         intentContract
       ),
     };
@@ -1577,7 +1588,7 @@ export async function runAgentLoop(
 
   const workspace = buildWorkspaceContext(currentFiles, prompt);
   const messages: ChatMessagePayload[] = [
-    { role: 'system', content: buildLoopSystemInstruction(lang, [], intentContract) },
+    { role: 'system', content: buildLoopSystemInstruction(lang, activeTools, [], intentContract) },
     ...sanitizeHistory(options.history),
   ];
   if (options.activeMemoryContext?.payload) {
@@ -2082,7 +2093,7 @@ export async function runAgentLoop(
     // رد النموذج يدخل السياق مهما كانت النتيجة (ليفهم ما فشل).
     messages.push({ role: 'assistant', content: raw.slice(0, MAX_TOOL_RESULT_CHARS) });
 
-    const spec = LOOP_TOOLS.find((t) => t.name === toolName);
+    const spec = activeTools.find((t) => t.name === toolName);
     const toolStarted = Date.now();
 
     // ---- Verify (1): مطابقة المعاملات للمخطط قبل التنفيذ ----
@@ -2100,7 +2111,7 @@ export async function runAgentLoop(
       failure = {
         phase: 'exec',
         problem: `unknown-tool: ${toolName}`,
-        output: `unknown-tool: ${toolName}. available: ${LOOP_TOOLS.map((t) => t.name).join(', ')}`,
+        output: `unknown-tool: ${toolName}. available: ${activeTools.map((t) => t.name).join(', ')}`,
       };
     } else {
       // فحص الخطة في الظل: يُسجَّل ولا يمنع. النتيجة تُقرأ في نهاية الحلقة.

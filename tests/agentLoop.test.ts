@@ -617,7 +617,7 @@ describe('search_drive_index — بحث فهرس Drive من داخل الحلق�
     expect(mock).toHaveBeenCalledTimes(2);
   });
 
-  it('بلا قدرة محقونة: فشل مغلق صريح drive-index-unavailable بلا شبكة', async () => {
+  it('بلا قدرة محقونة: الأداة مخفية عن الفهرس واستدعاؤها unknown-tool', async () => {
     const { bodies } = queueFetch([
       () =>
         envelope({
@@ -630,10 +630,44 @@ describe('search_drive_index — بحث فهرس Drive من داخل الحلق�
 
     const result = await runAgentLoop('ابحث', 'ar', SETTINGS, []);
 
+    // مخفية من الطلب الأولي أصلًا — لا ضجيج ولا سجلات وهمية.
+    expect(bodies[0]).not.toContain('search_drive_index');
     const feedback = lastFeedback(bodies[1]);
     expect(feedback.phase).toBe('exec');
-    expect(feedback.problem).toContain('drive-index-unavailable');
+    expect(feedback.problem).toContain('unknown-tool');
     expect(result!.toolCalls[0].state).toBe('failed');
+  });
+
+  it('مع قدرة محقونة: الأداة ظاهرة في الفهرس الأولي', async () => {
+    const { bodies } = queueFetch([
+      () => envelope(finalEnv('جاهز للبحث')),
+    ]);
+    const search = vi.fn(async () => ({ available: true, matches: [] }));
+
+    await runAgentLoop('ابحث', 'ar', SETTINGS, [], { driveSearch: { search } });
+
+    expect(bodies[0]).toContain('search_drive_index');
+  });
+
+  it('inspect_tool لا تكشف أداة مخفية', async () => {
+    const { bodies } = queueFetch([
+      () =>
+        envelope({
+          action: 'tool_call',
+          tool: 'inspect_tool',
+          args: { name: 'search_drive_index' },
+        }),
+      () => envelope(finalEnv('لا توجد هذه الأداة')),
+    ]);
+
+    await runAgentLoop('افحص الأداة', 'ar', SETTINGS, []);
+
+    const feedback = lastFeedback(bodies[1]);
+    expect(feedback.problem).toContain('unknown-tool');
+    // الاسم يظهر في رسالة الخطأ فقط؛ قائمة الأدوات المتاحة لا تتضمنه.
+    const available = String(feedback.tool_output ?? '').split('available: ')[1] ?? '';
+    expect(available).not.toContain('search_drive_index');
+    expect(available).toContain('read_file');
   });
 
   it('متاح بلا مطابقة: نجاح صريح no-matches لا فشل', async () => {
