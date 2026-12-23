@@ -395,6 +395,35 @@ export default function AgentChatPanel({
   const [showOpsMenu, setShowOpsMenu] = useState(false);
   const [opsAnchor, setOpsAnchor] = useState<{ top: number; left: number } | null>(null);
   const opsButtonRef = useRef<HTMLButtonElement>(null);
+  const [showConnectorsMenu, setShowConnectorsMenu] = useState(false);
+  const [connectorsAnchor, setConnectorsAnchor] = useState<{ bottom: number; left: number } | null>(null);
+  const connectorsButtonRef = useRef<HTMLButtonElement>(null);
+
+  // The connector shortcuts live behind one compact «الموصلات» button.
+  // The menu opens upward in a portal (the composer clips overflow), so it
+  // is anchored by distance from the viewport bottom, above its own button.
+  function toggleConnectorsMenu() {
+    if (showConnectorsMenu) {
+      setShowConnectorsMenu(false);
+      return;
+    }
+    const rect = connectorsButtonRef.current?.getBoundingClientRect();
+    if (rect) {
+      const width = 208; // w-52
+      const left = Math.min(Math.max(8, rect.left), window.innerWidth - width - 8);
+      setConnectorsAnchor({ bottom: window.innerHeight - rect.top + 6, left });
+    }
+    setShowConnectorsMenu(true);
+  }
+
+  useEffect(() => {
+    if (!showConnectorsMenu) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setShowConnectorsMenu(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [showConnectorsMenu]);
 
   // Open the runtime menu beneath its own button. Measured once per open:
   // the popover lives in a portal, outside the clipped header row.
@@ -805,49 +834,12 @@ export default function AgentChatPanel({
             </div>
 
             <div className="brand-rise brand-rise-3 mt-5 w-full text-center">
-              <p className="flex flex-wrap items-center justify-center gap-y-1 text-[11px] font-medium text-brand-silver-500">
-                <span className="font-mono uppercase tracking-[0.2em]">Celasay</span>
-                {[
-                  lang === 'ar' ? 'وكيل منفّذ' : 'Executing agent',
-                  lang === 'ar' ? 'معاينة حيّة' : 'Live preview',
-                  lang === 'ar' ? 'سحابة خاصة' : 'Private cloud',
-                ].map((item) => (
-                  <span key={item} className="inline-flex items-center">
-                    <span className="brand-spark mx-2.5 text-[6px] text-brand-red-500" aria-hidden="true" />
-                    <span>{item}</span>
-                  </span>
-                ))}
-                <span className="hidden items-center sm:inline-flex">
-                  <span className="brand-spark mx-2.5 text-[6px] text-brand-red-500" aria-hidden="true" />
-                  <span>{lang === 'ar' ? 'خمسة تطبيقات' : 'Five apps'}</span>
-                </span>
-              </p>
-              <h1 className="mx-auto mt-3 max-w-3xl text-balance font-display text-[1.5rem] font-semibold leading-[1.4] tracking-[-0.015em] text-zinc-950 dark:text-white sm:text-[1.85rem] md:text-[2.15rem] md:leading-[1.3]">
+              <h1 className="mx-auto max-w-3xl text-balance font-display text-[1.5rem] font-semibold leading-[1.4] tracking-[-0.015em] text-zinc-950 dark:text-white sm:text-[1.85rem] md:text-[2.15rem] md:leading-[1.3]">
                 {t.heroTitle}
               </h1>
-              <p className="mx-auto mt-4 max-w-2xl text-pretty text-[13.5px] leading-7 text-zinc-600 dark:text-zinc-400 md:text-[14.5px]">
+              <p className="mx-auto mt-2.5 max-w-xl text-pretty text-[13px] leading-6 text-zinc-500 dark:text-zinc-400">
                 {t.heroSubtitle}
               </p>
-            </div>
-
-            {/* Closing line: what this workspace actually runs — the loop, the
-                isolation, the apps — separated by the star from the mark. */}
-            <div
-              data-testid="hero-facts"
-              className="brand-rise brand-rise-4 mt-5 hidden w-full flex-col items-center sm:flex"
-            >
-              <ul className="flex flex-wrap items-center justify-center gap-y-1.5 text-[11px] text-zinc-500 dark:text-brand-silver-500">
-                {[
-                  lang === 'ar' ? 'خطة ← تنفيذ ← تحقّق' : 'Plan → execute → verify',
-                  lang === 'ar' ? 'تنفيذ معزول' : 'Isolated runtime',
-                  lang === 'ar' ? 'أدوات قراءة فقط' : 'Read-only tools',
-                ].map((item) => (
-                  <li key={item} className="inline-flex items-center">
-                    <span className="brand-spark mx-3 text-[5px] text-brand-silver-700" aria-hidden="true" />
-                    <span>{item}</span>
-                  </li>
-                ))}
-              </ul>
             </div>
           </div>
         ) : (
@@ -1185,26 +1177,58 @@ export default function AgentChatPanel({
                 <Plus className="h-4 w-4" />
               </button>
 
-              <div data-testid="connector-shortcuts" className="flex items-center gap-1" aria-label={lang === 'ar' ? 'اختصارات التطبيقات المتصلة' : 'Connected app shortcuts'}>
-                {shortcutConnectors.map((connector) => (
+              {shortcutConnectors.length > 0 && (
+                <div data-testid="connector-shortcuts" className="flex items-center gap-1">
                   <button
-                    key={connector.slug}
+                    ref={connectorsButtonRef}
                     type="button"
-                    onClick={onOpenConnectors}
-                    aria-label={`${connector.name} — ${lang === 'ar' ? 'فتح مركز الربط' : 'open connection center'}`}
-                    title={`${connector.name} · ${connector.connected ? (lang === 'ar' ? 'متصل' : 'connected') : (lang === 'ar' ? 'إعداد الربط' : 'set up connection')}`}
-                    className="relative inline-flex h-8 items-center gap-1 rounded-md border border-zinc-200 px-2 text-[10px] font-medium text-zinc-600 transition hover:border-zinc-300 hover:text-zinc-900 dark:border-brand-silver-800 dark:text-zinc-300 dark:hover:border-brand-silver-700 dark:hover:text-white"
+                    data-testid="connectors-menu-button"
+                    aria-haspopup="menu"
+                    aria-expanded={showConnectorsMenu}
+                    onClick={toggleConnectorsMenu}
+                    title={lang === 'ar' ? 'اختصارات التطبيقات المتصلة' : 'Connected app shortcuts'}
+                    className="relative inline-flex h-8 items-center gap-1.5 rounded-md border border-zinc-200 px-2.5 text-[11px] font-medium text-zinc-600 transition hover:border-zinc-300 hover:text-zinc-900 dark:border-brand-silver-800 dark:text-zinc-300 dark:hover:border-brand-silver-700 dark:hover:text-white"
                   >
-                    {connectorLabels[connector.slug] || connector.name}
-                    {connector.connected && (
-                      <span
-                        aria-label={lang === 'ar' ? 'متصل' : 'connected'}
-                        className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500"
-                      />
+                    <Blocks className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span>{lang === 'ar' ? 'الموصلات' : 'Connectors'}</span>
+                    {shortcutConnectors.some((connector) => connector.connected) && (
+                      <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" />
                     )}
+                    <ChevronDown className={`h-3 w-3 shrink-0 opacity-70 transition-transform ${showConnectorsMenu ? 'rotate-180' : ''}`} aria-hidden="true" />
                   </button>
-                ))}
-              </div>
+                  {showConnectorsMenu && connectorsAnchor && createPortal(
+                    <div
+                      data-testid="connectors-menu"
+                      role="menu"
+                      style={{ bottom: connectorsAnchor.bottom, left: connectorsAnchor.left, width: 208 }}
+                      className="fixed z-50 w-52 rounded-lg border border-zinc-200 bg-white p-1.5 shadow-2xl dark:border-brand-silver-800 dark:bg-[#12151c]"
+                    >
+                      {shortcutConnectors.map((connector) => (
+                        <button
+                          key={connector.slug}
+                          type="button"
+                          onClick={() => {
+                            setShowConnectorsMenu(false);
+                            onOpenConnectors();
+                          }}
+                          aria-label={`${connector.name} — ${lang === 'ar' ? 'فتح مركز الربط' : 'open connection center'}`}
+                          title={`${connector.name} · ${connector.connected ? (lang === 'ar' ? 'متصل' : 'connected') : (lang === 'ar' ? 'إعداد الربط' : 'set up connection')}`}
+                          className="flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-2 text-start text-[11px] font-medium text-zinc-700 transition hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-white/[.06]"
+                        >
+                          <span>{connectorLabels[connector.slug] || connector.name}</span>
+                          {connector.connected && (
+                            <span
+                              aria-label={lang === 'ar' ? 'متصل' : 'connected'}
+                              className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500"
+                            />
+                          )}
+                        </button>
+                      ))}
+                    </div>,
+                    document.body
+                  )}
+                </div>
+              )}
 
               <button
                 type="button"
@@ -1284,74 +1308,54 @@ export default function AgentChatPanel({
           </div>
         </form>
         {launcher && (
-          <div className="mx-auto mt-3 w-full max-w-4xl">
-            <div className="mb-1.5 flex items-center justify-between gap-3">
-              <h2 className="flex items-center gap-1.5 text-[11px] font-semibold text-zinc-600 dark:text-zinc-400">
-                <span className="brand-spark text-[6px] text-brand-red-500" aria-hidden="true" />
-                {lang === 'ar' ? 'أو ابدأ من نتيجة جاهزة' : 'Or start from a finished outcome'}
-              </h2>
-              <span className="hidden font-mono text-[10px] tracking-[0.14em] text-brand-silver-600 sm:inline" aria-hidden="true">
-                04 / PATHS
-              </span>
-            </div>
-            <div className="grid w-full grid-cols-2 gap-2 lg:grid-cols-4">
-              {t.starterChips.map((chip, idx) => {
-                const Icon = quickActionIcons[idx] ?? Sparkles;
-                // The first card opens the Research workspace instead of
-                // sending a prompt when navigation is available (production
-                // always passes onSelectNav). Its visible text and title must
-                // say so; otherwise the label reads like the other cards,
-                // which do send their prompt.
-                const opensResearchWorkspace = idx === 0 && Boolean(onSelectNav);
-                const researchWorkspaceHint =
-                  lang === 'ar'
-                    ? 'يفتح مساحة البحث الواسع المتوازي'
-                    : 'Opens the Wide Research workspace';
-                return (
-                  <button
-                    key={chip.label}
-                    type="button"
-                    data-testid="quick-action-card"
-                    onClick={() => {
-                      if (opensResearchWorkspace) {
-                        onSelectNav?.('research');
-                      } else {
-                        onSendPrompt(chip.prompt);
-                      }
-                    }}
-                    className="launcher-action-card group flex flex-col gap-1 p-2.5 text-start"
-                    title={
-                      opensResearchWorkspace
-                        ? lang === 'ar'
-                          ? 'يفتح مساحة البحث الواسع المتوازي — لا يرسل رسالة'
-                          : 'Opens the Wide Research workspace — does not send a prompt'
-                        : chip.prompt
+          <div
+            data-testid="starter-suggestions"
+            className="mx-auto mt-3 flex w-full max-w-4xl flex-wrap items-center justify-center gap-1.5"
+          >
+            {t.starterChips.map((chip, idx) => {
+              const Icon = quickActionIcons[idx] ?? Sparkles;
+              // The first pill opens the Research workspace instead of
+              // sending a prompt when navigation is available (production
+              // always passes onSelectNav). Its visible text and title must
+              // say so; otherwise the label reads like the other pills,
+              // which do send their prompt. All starter chips keep their
+              // prompts — only the heavy card chrome is gone.
+              const opensResearchWorkspace = idx === 0 && Boolean(onSelectNav);
+              const researchWorkspaceHint =
+                lang === 'ar'
+                  ? 'يفتح مساحة البحث الواسع المتوازي'
+                  : 'Opens the Wide Research workspace';
+              return (
+                <button
+                  key={chip.label}
+                  type="button"
+                  data-testid="quick-action-card"
+                  onClick={() => {
+                    if (opensResearchWorkspace) {
+                      onSelectNav?.('research');
+                    } else {
+                      onSendPrompt(chip.prompt);
                     }
-                  >
-                    <span className="flex items-center justify-between">
-                      <span className="grid h-6 w-6 place-items-center rounded border border-zinc-200 text-zinc-500 transition group-hover:border-brand-red-500/45 group-hover:text-brand-red-500 dark:border-brand-silver-800 dark:text-brand-silver-400">
-                        <Icon className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                      </span>
-                      <span className="font-mono text-[9px] text-brand-silver-600" aria-hidden="true">
-                        {String(idx + 1).padStart(2, '0')}
-                      </span>
+                  }}
+                  className="group inline-flex items-center gap-1.5 rounded-full border border-zinc-200 bg-white/70 px-3 py-1.5 text-[11.5px] font-medium text-zinc-700 transition hover:border-brand-red-500/50 hover:text-brand-red-600 dark:border-brand-silver-800 dark:bg-white/[.03] dark:text-zinc-200 dark:hover:border-brand-red-500/60 dark:hover:text-brand-red-300"
+                  title={
+                    opensResearchWorkspace
+                      ? lang === 'ar'
+                        ? 'يفتح مساحة البحث الواسع المتوازي — لا يرسل رسالة'
+                        : 'Opens the Wide Research workspace — does not send a prompt'
+                      : chip.prompt
+                  }
+                >
+                  <Icon className="h-3.5 w-3.5 shrink-0 text-zinc-400 transition group-hover:text-brand-red-500" strokeWidth={1.75} aria-hidden="true" />
+                  <span>{chip.label}</span>
+                  {opensResearchWorkspace && (
+                    <span className="text-[10px] font-normal text-zinc-500 dark:text-zinc-400">
+                      · {researchWorkspaceHint}
                     </span>
-                    <span className="block text-[11.5px] font-semibold leading-5 text-zinc-900 dark:text-zinc-100">
-                      {chip.label}
-                    </span>
-                    {opensResearchWorkspace && (
-                      <span className="block text-[10px] font-normal leading-4 text-zinc-500 dark:text-zinc-400">
-                        {researchWorkspaceHint}
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-            <p className="mt-2 flex items-center justify-center gap-1.5 text-center text-[10px] text-zinc-500 dark:text-brand-silver-600">
-              <ShieldCheck className="h-3 w-3 shrink-0 text-zinc-400 dark:text-brand-silver-600" aria-hidden="true" />
-              {lang === 'ar' ? 'لن تنفّذ Celasay إجراءً خارجياً حساساً دون موافقتك.' : 'Celasay will not perform a sensitive external action without your approval.'}
-            </p>
+                  )}
+                </button>
+              );
+            })}
           </div>
         )}
       </div>
