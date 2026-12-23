@@ -9,8 +9,8 @@
   },
   "corpus": {
     "source": "Git-tracked UTF-8 text files read from the local working tree",
-    "files": 807,
-    "sha256": "f5a4fc8e52c7e92a0eeffdc3150351d95adfb0a74b5995befae248eb45ab76a8",
+    "files": 810,
+    "sha256": "dea3464828d2f0cc53d0f834210713886198520e547fd4381ae754ee8cc85887",
     "ranker": "src/lib/repoRetrieval.ts::rankFiles",
     "scannedCharactersPerFile": 8000,
     "beyondPrefixSymbolLookup": "exact whole code identifiers from query/alias variants across the remaining file content",
@@ -649,16 +649,16 @@
       "challenge": "multi-concept-paraphrase",
       "query": "أين تُفحص خطة الأدوات في الوضع الاستشاري من دون فرض حظر على التنفيذ؟",
       "expectedPath": "src/lib/planVerifier.ts",
-      "expectedScore": 6,
-      "expectedRank": 2,
+      "expectedScore": 7,
+      "expectedRank": 1,
       "foundInTop12": true,
       "top12": [
         {
-          "path": "docs/HINDSIGHT-SHADOW-LEDGER-AR.md",
-          "score": 6
+          "path": "src/lib/planVerifier.ts",
+          "score": 7
         },
         {
-          "path": "src/lib/planVerifier.ts",
+          "path": "docs/HINDSIGHT-SHADOW-LEDGER-AR.md",
           "score": 6
         },
         {
@@ -1909,16 +1909,16 @@
       "challenge": "identifier-and-approval-semantics",
       "query": "هل planVerifier في shadow mode بيرفض critical mutations من غير approval؟",
       "expectedPath": "src/lib/planVerifier.ts",
-      "expectedScore": 6,
-      "expectedRank": 2,
+      "expectedScore": 7,
+      "expectedRank": 1,
       "foundInTop12": true,
       "top12": [
         {
-          "path": "docs/HINDSIGHT-SHADOW-LEDGER-AR.md",
-          "score": 6
+          "path": "src/lib/planVerifier.ts",
+          "score": 7
         },
         {
-          "path": "src/lib/planVerifier.ts",
+          "path": "docs/HINDSIGHT-SHADOW-LEDGER-AR.md",
           "score": 6
         },
         {

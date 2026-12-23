@@ -1,4 +1,5 @@
 import { admitAgent } from '@/lib/agentAllowance';
+import { type PlanApproval } from '@/lib/planVerifier';
 import { sunnahAnswer } from '@/lib/sunnah';
 import { checkTurn, charterNotice } from '@/lib/quranCharter';
 import { NextRequest, NextResponse } from 'next/server';
@@ -65,6 +66,25 @@ const MAX_HISTORY_CONTENT = 4_000;
 const AGENT_RATE_LIMIT = 15; // requests / minute / verified user
 const AGENT_RATE_WINDOW_MS = 60_000;
 const STREAM_FALLBACK_BUDGET_MS = 45_000;
+
+/**
+ * المرحلة 2 (§10) — بطاقة الخطة خلف علم بيئة اختباري: الافتراضي **مطفأ**
+ * (`CELASAY_PLAN_CARD=on` وحده المفعّل) فيبقى المساران الحاليان حرفيًا. عند
+ * التفعيل فقط يُقرأ توقيع اعتماد خطة من جسم الطلب (`planApproval`) ويُمرَّر
+ * للحلقة؛ البطاقة في الواجهة تعرض/تلغي اعتماد المستخدم، والتعديل يُبطل
+ * الاعتماد تلقائيًا في الظل لمطابقته بصمة النسخة الحالية.
+ */
+const planCardEnabledFromEnv = (): boolean =>
+  process.env.CELASAY_PLAN_CARD?.trim().toLowerCase() === 'on';
+
+const readPlanApproval = (body: Record<string, unknown>): PlanApproval | undefined => {
+  if (!planCardEnabledFromEnv()) return undefined;
+  const candidate = body.planApproval;
+  if (!candidate || typeof candidate !== 'object' || Array.isArray(candidate)) return undefined;
+  const { fingerprint } = candidate as Record<string, unknown>;
+  if (typeof fingerprint !== 'string' || !fingerprint) return undefined;
+  return { fingerprint };
+};
 
 export const maxDuration = 60;
 
@@ -696,6 +716,8 @@ export async function POST(req: NextRequest) {
                   signal,
                   preferAlternativeProvider,
                   driveSearch,
+                  planCardEnabled: planCardEnabledFromEnv(),
+                  planApproval: readPlanApproval(body),
                   onStep: (s) =>
                     emit('status', {
                       phase: 'tool',
@@ -806,6 +828,8 @@ export async function POST(req: NextRequest) {
                 signal: req.signal,
                 preferAlternativeProvider,
                 driveSearch,
+                planCardEnabled: planCardEnabledFromEnv(),
+                planApproval: readPlanApproval(body),
               })
             : await runExternalLLM(prompt, lang, mode, apiSettings, currentFiles, {
                 modelId,

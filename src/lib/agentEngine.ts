@@ -25,7 +25,7 @@ import {
   type WriteRecord,
 } from '@/lib/conflictGuard';
 import { inspectPlanShadow } from '@/lib/planVerifier';
-import type { PlanStep, ToolContract, ToolEffect } from '@/lib/planVerifier';
+import type { PlanApproval, PlanStep, ToolContract, ToolEffect } from '@/lib/planVerifier';
 import {
   compileShadowIntentContract,
   detectGoalAmbiguity,
@@ -1343,6 +1343,15 @@ export interface AgentLoopOptions extends ExternalLLMOptions {
   empiricalLedger?: EmpiricalRoutingLedgerSnapshot;
   /** تسجيل الملاحظات الفعلية في السجل المرحلي بالذاكرة (الافتراضي: `true`). */
   recordEmpiricalTelemetry?: boolean;
+  /**
+   * المرحلة 2 (§10) — بطاقة الخطة خلف علم: الافتراضي مطفأ فيبقى المسار القديم
+   * حرفيًا. عند التفعيل يُقارن اعتماد المستخدم الممرَّر (`planApproval`)
+   * ببصمة نسخة الخطوة الحالية في جسر الظل؛ وخطوة تتطلب اعتمادًا بلا اعتماد
+   * مطابق لا تُنفَّذ (تُسجَّل فشلًا صادقًا). لا أثر حين الإطفاء.
+   */
+  planCardEnabled?: boolean;
+  /** اعتماد مرتبط بنسخة خطة (`approvePlan`) — صالح فقط مع `planCardEnabled`. */
+  planApproval?: PlanApproval;
 }
 
 /** يفك مغلّف الحلقة بنفس تسامح المُنقّح القائم (أسوار ``` + استخراج أول كائن). */
@@ -2148,12 +2157,24 @@ export async function runAgentLoop(
       };
     } else {
       // فحص الخطة في الظل: يُسجَّل ولا يمنع. النتيجة تُقرأ في نهاية الحلقة.
-      const shadow = inspectPlanShadow(stepToPlan(toolName, args), LOOP_TOOL_CONTRACTS);
+      const shadow = inspectPlanShadow(stepToPlan(toolName, args), LOOP_TOOL_CONTRACTS, {
+        approval: options.planCardEnabled ? options.planApproval : undefined,
+      });
       for (const problem of shadow.result.problems) {
         planNotes.push(problem.code);
       }
-      const argProblem = shadow.shouldBlock ? null : validateToolArgs(spec.parameters, args);
-      if (shadow.shouldBlock) {
+      const approvalProblem = options.planCardEnabled
+        ? shadow.result.problems.find((problem) => problem.code === 'APPROVAL_REQUIRED')
+        : undefined;
+      const argProblem =
+        shadow.shouldBlock || approvalProblem ? null : validateToolArgs(spec.parameters, args);
+      if (approvalProblem) {
+        failure = {
+          phase: 'args',
+          problem: 'approval-required',
+          output: `approval-required: ${approvalProblem.detail}`,
+        };
+      } else if (shadow.shouldBlock) {
         failure = {
           phase: 'args',
           problem: 'plan-verifier-blocked',

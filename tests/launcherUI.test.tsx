@@ -6,6 +6,7 @@ import AgentChatPanel from '@/components/AgentChatPanel';
 import Sidebar from '@/components/Sidebar';
 import { INITIAL_CONNECTORS } from '@/data/arenaData';
 import type { AgentMode, ChatSession, Language } from '@/types/arena';
+import type { PlanApprovalCardProps } from '@/components/PlanApprovalCard';
 
 afterEach(() => cleanup());
 
@@ -304,4 +305,28 @@ it('voice input reports an unsupported browser without submitting a prompt', () 
   fireEvent.click(screen.getByRole('button', {name: 'Voice input'}));
   expect(screen.getByText(/Voice input is not supported/)).toBeTruthy();
   expect(onSendPrompt).not.toHaveBeenCalled();
+});
+
+describe('AgentChatPanel — بطاقة الخطة (المرحلة 2، اختيارية)', () => {
+  const planCard: PlanApprovalCardProps = {
+    lang: 'en',
+    steps: [
+      { stepId: 's1', toolName: 'read_file', params: { path: 'a.md' }, dependsOn: [] },
+    ],
+    state: 'pending',
+    onApprove: vi.fn(),
+    onCancel: vi.fn(),
+  };
+
+  it('بلا planCard: لا بطاقة — المسار الحالي حرفيًا', () => {
+    renderLauncher('en');
+    expect(screen.queryByTestId('plan-approval-card')).toBeNull();
+    expect(screen.getByTestId('prompt-dock')).toBeTruthy();
+  });
+
+  it('مع planCard: تظهر البطاقة فوق حوض الإدخال دون إزاحته', () => {
+    renderLauncher('en', { planCard });
+    expect(screen.getByTestId('plan-approval-card')).toBeTruthy();
+    expect(screen.getByTestId('prompt-dock')).toBeTruthy();
+  });
 });
