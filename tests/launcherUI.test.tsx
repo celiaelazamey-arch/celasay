@@ -167,6 +167,8 @@ describe('beginner launcher', () => {
 
   it('opens the real connection center from every app shortcut without implying all apps are connected', () => {
     const { onOpenConnectors } = renderLauncher();
+    // Shortcuts now live behind one compact «Connectors» menu button.
+    fireEvent.click(screen.getByTestId('connectors-menu-button'));
     const github = screen.getByRole('button', { name: /GitHub.*connection center/i });
     const drive = screen.getByRole('button', { name: /Google Drive.*connection center/i });
 
@@ -179,10 +181,43 @@ describe('beginner launcher', () => {
   it('shows clear connector names and a green connected indicator only when connected', () => {
     renderLauncher();
 
+    fireEvent.click(screen.getByTestId('connectors-menu-button'));
     for (const label of ['Drive', 'Gmail', 'GitHub', 'Notion']) {
       expect(screen.getByText(label)).toBeTruthy();
     }
     expect(screen.getAllByLabelText('connected')).toHaveLength(1);
+  });
+
+  it('keeps connector shortcuts collapsed behind the single connectors button until opened', () => {
+    const { onOpenConnectors } = renderLauncher('ar');
+
+    const menuButton = screen.getByTestId('connectors-menu-button');
+    expect(menuButton.textContent).toContain('الموصلات');
+    expect(menuButton.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByTestId('connectors-menu')).toBeNull();
+    expect(screen.queryByRole('button', { name: /GitHub.*فتح مركز الربط/ })).toBeNull();
+
+    fireEvent.click(menuButton);
+    expect(menuButton.getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getByTestId('connectors-menu')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: /GitHub.*فتح مركز الربط/ }));
+    expect(onOpenConnectors).toHaveBeenCalledOnce();
+    expect(screen.queryByTestId('connectors-menu')).toBeNull();
+  });
+
+  it('keeps the welcome screen calm: no hero badges, PATHS chrome, or security strip', () => {
+    renderLauncher('ar');
+
+    expect(screen.getByRole('heading', { name: 'ماذا تريد أن ننجز معاً اليوم؟' })).toBeTruthy();
+    expect(screen.queryByTestId('hero-facts')).toBeNull();
+    expect(screen.queryByText('تنفيذ معزول')).toBeNull();
+    expect(screen.queryByText('أدوات قراءة فقط')).toBeNull();
+    expect(screen.queryByText('04 / PATHS')).toBeNull();
+    expect(screen.queryByText(/لن تنفّذ Celasay إجراءً خارجياً/)).toBeNull();
+    // Starter suggestions survive as compact pills directly under the composer.
+    expect(screen.getByTestId('starter-suggestions')).toBeTruthy();
+    expect(screen.getAllByTestId('quick-action-card')).toHaveLength(4);
   });
 
   it('returns to a fresh welcome task from the project header', () => {

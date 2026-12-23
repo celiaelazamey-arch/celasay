@@ -506,8 +506,7 @@ export const UI_STRINGS = {
     signIn: 'تسجيل الدخول',
     account: 'الحساب',
     heroTitle: 'ماذا تريد أن ننجز معاً اليوم؟',
-    heroSubtitle:
-      'صف النتيجة التي تريدها بكلماتك. Celasay تخطط وتنفّذ وتتحقّق، وتفتح لك الملفات والمعاينة عند أول نتيجة — ولا شيء من تفاصيلها التقنية قبل أن تحتاجه.',
+    heroSubtitle: 'اكتب النتيجة التي تريدها بكلماتك، وCelasay تتولى الباقي.',
     composerPlaceholder:
       'اكتب ما تريد إنجازه… مثال: جهّز لي عرضاً، ابحث في موضوع، أو ابنِ موقعاً',
     send: 'إرسال',
@@ -552,8 +551,7 @@ export const UI_STRINGS = {
     signIn: 'Sign in',
     account: 'Account',
     heroTitle: 'What shall we accomplish together today?',
-    heroSubtitle:
-      'Describe the outcome in your own words. Celasay plans, executes and verifies, then opens the files and live preview at your first result — technical detail stays out of the way until you need it.',
+    heroSubtitle: 'Describe the outcome you want in your own words — Celasay handles the rest.',
     composerPlaceholder:
       'Describe what you want done… for example, prepare a deck, research a topic, or build a website',
     send: 'Send',
