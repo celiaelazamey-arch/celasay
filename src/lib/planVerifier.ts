@@ -20,10 +20,41 @@
 
 export type PermissionLevel = 'READ_ONLY' | 'WRITE_SAFE' | 'MUTATION_CRITICAL';
 
+/**
+ * أثر الأداة الفعلي (المرحلة 1 من خطة §10، 2026-12-23): ماذا يلمس الاستدعاء؟
+ * `read` محلي بلا مؤثرات، `write-workspace` تعديل داخل مساحة العمل،
+ * `external` يصل إلى خدمة/نظام خارجي. تصنيف وصفي للعقد والخطة والواجهة —
+ * لا يغيّر الصلاحية القائمة (`permission`) ولا سلوك أي أداة حالية.
+ */
+export type ToolEffect = 'read' | 'write-workspace' | 'external';
+
 export interface ToolContract {
   name: string;
   permission: PermissionLevel;
   requiredParams: string[];
+  /**
+   * تصنيف الأثر — **اختياري للتوافق الخلفي**: عقد قديم بلا هذا الحقل يُقرأ
+   * كسابق عهده (لا موافقة إضافية). أدوات الحلقة الحالية تحمل قيمته مشتقة
+   * من مواصفاتها في `LOOP_TOOLS` لا مكتوبة هنا بيد.
+   */
+  effect?: ToolEffect;
+  /**
+   * هل يحتاج استدعاء هذه الأداة موافقة مسجلة قبل التنفيذ؟ اختياري:
+   * غيابه (أو `false`) = لا موافقة إضافية فوق قاعدة `MUTATION_CRITICAL`.
+   * لا أداة حالية تضبطه `true` — تفعيله لأداة مستقبلية قرار عقد صريح.
+   */
+  requiresApproval?: boolean;
+  /** هل يمكن التراجع عن أثر الاستدعاء؟ `true` افتراضيًا للأدوات الحالية. */
+  reversible?: boolean;
+}
+
+/**
+ * هل يحتاج عقدٌ موافقةَ مسجلة قبل تنفيذ خطوته؟ قاعدة واحدة مرئية:
+ * تحوّل حرج (`MUTATION_CRITICAL`) **أو** علم موافقة صريح في العقد.
+ * العقود القديمة بلا `requiresApproval` تُقرأ `false` — السلوك السابق محفوظ.
+ */
+export function contractRequiresApproval(contract: ToolContract): boolean {
+  return contract.permission === 'MUTATION_CRITICAL' || contract.requiresApproval === true;
 }
 
 export interface PlanStep {
@@ -125,12 +156,15 @@ export function verifyPlan(
       }
     }
 
-    if (contract.permission === 'MUTATION_CRITICAL' && !grantedApprovals.has(step.stepId)) {
+    if (contractRequiresApproval(contract) && !grantedApprovals.has(step.stepId)) {
       requiresUserApproval = true;
       problems.push({
         code: 'APPROVAL_REQUIRED',
         stepId: step.stepId,
-        detail: `critical mutation "${step.toolName}" has no recorded approval`,
+        detail:
+          contract.permission === 'MUTATION_CRITICAL'
+            ? `critical mutation "${step.toolName}" has no recorded approval`
+            : `tool "${step.toolName}" requires approval before execution`,
       });
     }
 

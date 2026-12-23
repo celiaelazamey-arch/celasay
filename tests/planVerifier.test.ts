@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   verifyPlan,
   inspectPlanShadow,
+  contractRequiresApproval,
   type PlanStep,
   type ToolContract,
 } from '../src/lib/planVerifier';
@@ -142,5 +143,70 @@ describe('العقود مشتقة لا مكتوبة بيد', () => {
 
   it('أدوات الحلقة كلها قراءة فقط — الكتابة تمرّ في المغلّف النهائي', () => {
     expect(LOOP_TOOL_CONTRACTS.every((c) => c.permission === 'READ_ONLY')).toBe(true);
+  });
+});
+
+describe('المرحلة 1 (§10) — تصنيف الأثر وعلم الموافقة الاختياري في العقد', () => {
+  it('كل أداة حلقة تحمل effect معلنًا في مواصفتها ومشتقًا في عقدها', () => {
+    for (const tool of LOOP_TOOLS) {
+      const contract = LOOP_TOOL_CONTRACTS.find((c) => c.name === tool.name)!;
+      expect(tool.effect).toBeDefined();
+      expect(contract.effect).toBe(tool.effect);
+    }
+  });
+
+  it('تصنيف الأثر الحالي مُثبَّت حرفيًا: قراءة محلية للكل عدا بحث Drive الخارجي', () => {
+    const effects = Object.fromEntries(LOOP_TOOL_CONTRACTS.map((c) => [c.name, c.effect]));
+    expect(effects).toEqual({
+      inspect_tool: 'read',
+      read_file: 'read',
+      arabic_normalize: 'read',
+      arabic_intent: 'read',
+      arabic_number: 'read',
+      arabic_amount: 'read',
+      arabic_rank: 'read',
+      search_drive_index: 'external',
+    });
+  });
+
+  it('أدوات الحلقة الحالية كلها قابلة للتراجع ولا تتطلب موافقة (السلوك الافتراضي ثابت)', () => {
+    expect(LOOP_TOOL_CONTRACTS.every((c) => c.reversible === true)).toBe(true);
+    expect(LOOP_TOOL_CONTRACTS.every((c) => c.requiresApproval !== true)).toBe(true);
+    expect(LOOP_TOOL_CONTRACTS.every((c) => contractRequiresApproval(c) === false)).toBe(true);
+  });
+
+  it('requiresApproval=true على عقد READ_ONLY (اصطناعي) يفرض APPROVAL_REQUIRED بلا موافقة ممنوحة', () => {
+    const contracts: ToolContract[] = [
+      { name: 'drive.send', permission: 'READ_ONLY', requiredParams: [], effect: 'external', requiresApproval: true, reversible: false },
+    ];
+    const res = verifyPlan([step({ toolName: 'drive.send', params: {} })], contracts);
+    expect(res.valid).toBe(false);
+    expect(res.requiresUserApproval).toBe(true);
+    expect(res.problems[0].code).toBe('APPROVAL_REQUIRED');
+  });
+
+  it('ومع موافقة ممنوحة لخطوة الأداة تمر الخطة', () => {
+    const contracts: ToolContract[] = [
+      { name: 'drive.send', permission: 'READ_ONLY', requiredParams: [], effect: 'external', requiresApproval: true, reversible: false },
+    ];
+    const res = verifyPlan([step({ toolName: 'drive.send', params: {} })], contracts, new Set(['s1']));
+    expect(res.valid).toBe(true);
+    expect(res.requiresUserApproval).toBe(false);
+  });
+
+  it('عقد قديم بلا الحقول الاختيارية يتصرف كالسابق تمامًا (توافق خلفي)', () => {
+    const legacy: ToolContract[] = [
+      { name: 'read_file', permission: 'READ_ONLY', requiredParams: ['path'] },
+    ];
+    const res = verifyPlan([step()], legacy);
+    expect(res.valid).toBe(true);
+    expect(contractRequiresApproval(legacy[0])).toBe(false);
+  });
+
+  it('contractRequiresApproval: الحرج أو العلم الصريح فقط', () => {
+    expect(contractRequiresApproval({ name: 'a', permission: 'MUTATION_CRITICAL', requiredParams: [] })).toBe(true);
+    expect(contractRequiresApproval({ name: 'b', permission: 'WRITE_SAFE', requiredParams: [], requiresApproval: true })).toBe(true);
+    expect(contractRequiresApproval({ name: 'c', permission: 'WRITE_SAFE', requiredParams: [] })).toBe(false);
+    expect(contractRequiresApproval({ name: 'd', permission: 'READ_ONLY', requiredParams: [], effect: 'external' })).toBe(false);
   });
 });
