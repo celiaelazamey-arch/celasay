@@ -132,8 +132,8 @@
       "percent": 30.0
     }
   ],
-  "modules": 212,
-  "reachable": 203,
+  "modules": 213,
+  "reachable": 204,
   "unlinked": [
     "src/lib/architectureEvidence.ts",
     "src/lib/cells/arabicCell.ts",

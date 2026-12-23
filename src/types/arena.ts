@@ -1,6 +1,7 @@
 import type { EvidenceDecisionReport } from '@/lib/evidenceDecision';
 import type { IntentPlanAlignmentReport } from '@/lib/intentPlanAlignment';
 import type { TaskLifecycleReport } from '@/lib/taskLifecycle';
+import type { TaskStateRecord } from '@/lib/taskState';
 
 export type Language = 'ar' | 'en';
 
@@ -152,6 +153,8 @@ export interface ChatMessage {
   evidenceDecision?: EvidenceDecisionReport;
   /** سجل دورة المهمة — ظل تدقيقي غير منفّذ ولا يحتوي RUNNING. */
   taskLifecycle?: TaskLifecycleReport;
+  /** المرحلة 3 (§10): حالة المهمة الموحدة لهذا الدور (running…done). */
+  taskState?: TaskStateRecord;
   /**
    * أسطر الحراس الخاصة بهذه الرسالة (`⚠ …`) — لا السجل الكامل للجلسة.
    * تُخزَّن مع الرسالة كي تُعرض عندها بدل أن تُدفن في تبويب المحطة.
@@ -172,6 +175,8 @@ export interface ChatSession {
   messages: ChatMessage[];
   files: WorkspaceFile[];
   terminalLogs: string[];
+  /** المرحلة 3 (§10): حالة المهمة الموحدة الحالية القابلة للاستئناف. */
+  taskState?: TaskStateRecord;
 }
 
 export interface ConnectorToolDef {
