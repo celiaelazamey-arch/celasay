@@ -78,3 +78,27 @@ describe('PlanApprovalCard — بطاقة الخطة (المرحلة 2)', () => 
     expect(screen.getByTestId('plan-state').textContent).toContain('Awaiting approval');
   });
 });
+
+describe('PlanApprovalCard — حذف خطوة (تعديل الخطة)', () => {
+  it('يُظهر زر حذف لكل خطوة ويصعد stepId الصحيح عند النقر', () => {
+    const onRemoveStep = vi.fn();
+    render(
+      <PlanApprovalCard
+        lang="ar"
+        steps={STEPS}
+        state="pending"
+        onApprove={vi.fn()}
+        onRemoveStep={onRemoveStep}
+      />
+    );
+    const buttons = screen.getAllByTestId('plan-remove-step');
+    expect(buttons).toHaveLength(2);
+    fireEvent.click(buttons[1]);
+    expect(onRemoveStep).toHaveBeenCalledWith('s2');
+  });
+
+  it('بلا onRemoveStep: لا أزرار حذف إطلاقًا', () => {
+    render(<PlanApprovalCard lang="ar" steps={STEPS} state="pending" onApprove={vi.fn()} />);
+    expect(screen.queryByTestId('plan-remove-step')).toBeNull();
+  });
+});

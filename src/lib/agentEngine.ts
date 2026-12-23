@@ -24,7 +24,13 @@ import {
   type ReadRecord,
   type WriteRecord,
 } from '@/lib/conflictGuard';
-import { inspectPlanShadow } from '@/lib/planVerifier';
+import {
+  approvePlan,
+  approvalMatchesPlan,
+  inspectPlanShadow,
+  planFingerprint,
+  verifyPlan,
+} from '@/lib/planVerifier';
 import type { PlanApproval, PlanStep, ToolContract, ToolEffect } from '@/lib/planVerifier';
 import {
   compileShadowIntentContract,
@@ -1352,6 +1358,14 @@ export interface AgentLoopOptions extends ExternalLLMOptions {
   planCardEnabled?: boolean;
   /** اعتماد مرتبط بنسخة خطة (`approvePlan`) — صالح فقط مع `planCardEnabled`. */
   planApproval?: PlanApproval;
+  /**
+   * المرحلة 2 (§10) — خطوات خطة معتمدة للتنفيذ المباشر: عند تمريرها مع
+   * `planCardEnabled` واعتماد مطابق لبصمتها تُنفَّذ كما هي بالترتيب عبر
+   * نفس خط التحقق (ظل + مخطط معاملات) لكل خطوة، ثم يُلخّص النموذج النتائج.
+   * اعتماد غير مطابق (عُدّلت الخطة بعد اعتمادها) ⟵ صفر خطوات متنفذة ورفض
+   * صادق. بلا `planCardEnabled` تُتجاهل تمامًا (المسار التفاعلي القديم).
+   */
+  approvedSteps?: PlanStep[];
 }
 
 /** يفك مغلّف الحلقة بنفس تسامح المُنقّح القائم (أسوار ``` + استخراج أول كائن). */
@@ -1435,6 +1449,74 @@ export function loopPromptBudget(lang: Language = 'en'): {
     savedPct: Math.round((1 - catalogChars / fullSchemaChars) * 100),
   };
 }
+
+/**
+ * المرحلة 2 (§10) — اقتراح خطة بلا تنفيذ: استدعاء نموذج واحد يطلب خطوات
+ * JSON بالأدوات المتاحة، ثم تحقق ساكن (أداة موجودة + معاملات مطابقة للمخطط)
+ * عبر `verifyPlan`. الناتج يُعرض على المستخدم في بطاقة الخطة؛ التنفيذ وحده
+ * يراه الاعتماد عبر `approvedSteps`. لا أداة تُنفَّذ هنا إطلاقًا — صفر آثار
+ * جانبية عند الإلغاء لاحقًا. `null` عند غياب مزود أو تعذر التحليل أو خلو
+ * الاقتراح من خطوات صالحة (يتراجع المتصل للمسار القديم بصمت آمن).
+ */
+export async function proposePlanSteps(
+  prompt: string,
+  lang: Language,
+  apiSettings: ApiSettings,
+  currentFiles: WorkspaceFile[],
+  options: AgentLoopOptions = {}
+): Promise<{ steps: PlanStep[]; fingerprint: string; problems: string[] } | null> {
+  const available = options.driveSearch
+    ? LOOP_TOOLS
+    : LOOP_TOOLS.filter((t) => t.name !== 'search_drive_index');
+  const toolLines = available
+    .map((t) => {
+      const props = (t.parameters?.properties ?? {}) as Record<string, unknown>;
+      const keys = Object.keys(props).join(', ');
+      const desc = t.description ?? '';
+      return `- ${t.name}(${keys})${desc ? `: ${desc}` : ''}`;
+    })
+    .join('\n');
+  const instruction =
+    lang === 'ar'
+      ? `أنت مخطط مهام فقط، ولا تنفذ شيئًا الآن. اقترح خطة خطوات بالأدوات المتاحة أدناه لتنفيذ طلب المستخدم، وأعد JSON فقط بالشكل {"steps":[{"tool":"اسم الأداة","args":{...}}]} بلا أي نص آخر وبلا تنفيذ. بحد أقصى ${LOOP_MAX_STEPS} خطوات.\nالأدوات المتاحة:\n${toolLines}\n\nطلب المستخدم:\n${prompt}`
+      : `You are a planner only — execute nothing now. Propose a step plan using the tools below to fulfill the user request, and reply with JSON only: {"steps":[{"tool":"tool-name","args":{...}}] with no other text and no execution. At most ${LOOP_MAX_STEPS} steps.\nAvailable tools:\n${toolLines}\n\nUser request:\n${prompt}`;
+  const result = await runExternalLLM(instruction, lang, 'direct', apiSettings, currentFiles, {
+    modelId: options.modelId,
+    signal: options.signal,
+    preferAlternativeProvider: options.preferAlternativeProvider,
+  });
+  if (!result) return null;
+  const env = parseLoopEnvelope(result.content);
+  const rawSteps = env && Array.isArray(env.steps) ? env.steps : [];
+  const byName = new Map(available.map((t) => [t.name, t]));
+  const steps: PlanStep[] = [];
+  for (const raw of rawSteps) {
+    if (steps.length >= LOOP_MAX_STEPS) break;
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) continue;
+    const rec = raw as Record<string, unknown>;
+    const toolName = typeof rec.tool === 'string' ? rec.tool : '';
+    const spec = byName.get(toolName);
+    if (!spec) continue;
+    const args =
+      rec.args && typeof rec.args === 'object' && !Array.isArray(rec.args)
+        ? (rec.args as Record<string, unknown>)
+        : {};
+    if (validateToolArgs(spec.parameters, args)) continue;
+    steps.push({
+      stepId: `s${steps.length + 1}`,
+      toolName,
+      params: args,
+      dependsOn: [],
+    });
+  }
+  if (steps.length === 0) return null;
+  return {
+    steps,
+    fingerprint: planFingerprint(steps),
+    problems: verifyPlan(steps, LOOP_TOOL_CONTRACTS).problems.map((problem) => problem.code),
+  };
+}
+
 
 /**
  * حلقة الوكيل للوضع agent: النموذج يخطط (tool_call) ← تنفذ أدوات قراءة فقط
@@ -2081,6 +2163,92 @@ export async function runAgentLoop(
       mutationsAttempted: 0,
     };
     return res;
+  }
+
+
+  // المرحلة 2 (§10) — تنفيذ خطة معتمدة مباشرة بلا اختيار نموذج حر للخطوات:
+  // الاعتماد مرتبط ببصمة النسخة المعروضة؛ أي اختلاف ⟵ لا شيء يُنفَّذ.
+  if (options.planCardEnabled && options.approvedSteps !== undefined) {
+    const approvedSteps = options.approvedSteps;
+    if (!approvalMatchesPlan(options.planApproval, approvedSteps)) {
+      return finalize(
+        JSON.stringify({
+          action: 'final',
+          thinking:
+            lang === 'ar'
+              ? 'اعتماد غير مطابق لنسخة الخطة الحالية — إلغاء التنفيذ بصفر خطوات.'
+              : 'Approval does not match the current plan version — execution cancelled with zero steps.',
+          content:
+            lang === 'ar'
+              ? 'لم تُنفَّذ أي خطوة: الاعتماد المرفق غير مطابق لنسخة الخطة الحالية (ربما عُدّلت بعد اعتمادها). راجع الخطة واعتمد نسختها الحالية للمتابعة.'
+              : 'No step was executed: the attached approval does not match the current plan version (it may have changed after approval). Review the plan and approve its current version to continue.',
+          files: [],
+          suggestions: [],
+        })
+      );
+    }
+    const toolResults: { tool: string; ok: boolean; output: string }[] = [];
+    for (const planStep of approvedSteps.slice(0, LOOP_MAX_STEPS)) {
+      if (options.signal?.aborted) throw options.signal.reason ?? new Error('aborted');
+      const args: Record<string, unknown> = planStep.params ?? {};
+      const toolStartedAt = Date.now();
+      const spec = activeTools.find((t) => t.name === planStep.toolName);
+      // اعتماد كل خطوة مشتق من الخطة المعتمدة كلها: بصمتها وحدها لا تقبل
+      // إلا بصيغتها كما اعتُمدت — تعديل أي معامل يغيّرها فيسقط في الظل.
+      const shadow = inspectPlanShadow([planStep], LOOP_TOOL_CONTRACTS, {
+        approval: approvePlan([planStep]),
+      });
+      for (const problem of shadow.result.problems) planNotes.push(problem.code);
+      let ok = false;
+      let output: string;
+      if (!spec) {
+        output = `unknown-tool: ${planStep.toolName}. available: ${activeTools.map((t) => t.name).join(', ')}`;
+      } else {
+        const argProblem = validateToolArgs(spec.parameters, args);
+        if (argProblem) {
+          output = argProblem;
+        } else {
+          try {
+            const out = await spec.run(args, currentFiles, toolCtx);
+            toolCtx.inspected.add(spec.name);
+            ok = out.ok;
+            output = out.output.slice(0, MAX_TOOL_RESULT_CHARS);
+          } catch {
+            output = 'tool-error';
+          }
+        }
+      }
+      if (ok && planStep.toolName === 'read_file') {
+        reads.push({ path: String(args.path ?? ''), snapshot: contentFingerprint(output) });
+      }
+      recordAttempt(planStep.toolName, args, ok ? 'ok' : 'failed', output, Date.now() - toolStartedAt);
+      executed += 1;
+      toolResults.push({ tool: planStep.toolName, ok, output });
+    }
+    messages.push({
+      role: 'user',
+      content: JSON.stringify({ approved_plan_results: toolResults }),
+    });
+    try {
+      const raw = await callOnce(messages);
+      return finalize(raw);
+    } catch {
+      const summary = toolResults
+        .map((r) => `${r.tool}: ${r.ok ? '✓' : '✗'} ${r.output.slice(0, 200)}`)
+        .join('\n');
+      return finalize(
+        JSON.stringify({
+          action: 'final',
+          thinking: '',
+          content:
+            lang === 'ar'
+              ? `نتائج الخطوات المعتمدة المنفَّذة:\n${summary}`
+              : `Approved steps executed — results:\n${summary}`,
+          files: [],
+          suggestions: [],
+        })
+      );
+    }
   }
 
   while (executed < LOOP_MAX_STEPS && Date.now() < deadline) {

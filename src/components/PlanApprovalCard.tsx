@@ -21,6 +21,8 @@ export interface PlanApprovalCardProps {
   onApprove?: () => void;
   onCancel?: () => void;
   onEdit?: () => void;
+  /** حذف خطوة من الخطة المعروضة (تعديل) — وجوده يُظهر زر حذف لكل خطوة. */
+  onRemoveStep?: (stepId: string) => void;
 }
 
 export default function PlanApprovalCard({
@@ -31,6 +33,7 @@ export default function PlanApprovalCard({
   onApprove,
   onCancel,
   onEdit,
+  onRemoveStep,
 }: PlanApprovalCardProps) {
   const ar = lang === 'ar';
   const stateLabel =
@@ -75,6 +78,18 @@ export default function PlanApprovalCard({
           <li key={step.stepId} className="flex items-center gap-2">
             <span className="font-mono text-zinc-800 dark:text-zinc-200">{step.toolName}</span>
             <span className="font-mono text-[10px] text-zinc-400">{step.stepId}</span>
+            {onRemoveStep && (
+              <button
+                type="button"
+                data-testid="plan-remove-step"
+                aria-label={`${step.stepId} · ${step.toolName}`}
+                title={ar ? 'حذف الخطوة من الخطة' : 'Remove step from plan'}
+                onClick={() => onRemoveStep(step.stepId)}
+                className="rounded px-1 text-zinc-400 transition hover:text-brand-red-500"
+              >
+                ✕
+              </button>
+            )}
           </li>
         ))}
       </ol>
