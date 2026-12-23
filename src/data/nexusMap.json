@@ -6,10 +6,10 @@
     "repo": "celiaelazamey-arch/celasay",
     "productionUrl": "https://celasay.pro",
     "healthPath": "/api/health",
-    "repoFiles": 871,
-    "driveFiles": 112,
+    "repoFiles": 884,
+    "driveFiles": 113,
     "drivePresent": 79,
-    "drivePending": 33,
+    "drivePending": 34,
     "driveManifestAt": "2026-12-12"
   },
   "rule": {
@@ -18,8 +18,8 @@
     "vercelScope": "إحالة README.md إلى / فقط؛ ليست جرد نشر أو مسارات منشورة"
   },
   "counts": {
-    "github": 871,
-    "drive": 112,
+    "github": 884,
+    "drive": 113,
     "vercel": 1
   },
   "entries": [
@@ -127,6 +127,12 @@
     },
     {
       "path": ".github/workflows/env-gate-probe.yml",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": ".github/workflows/merge-gate.yml",
       "surfaces": [
         "github"
       ]
@@ -756,12 +762,22 @@
       "driveState": "present"
     },
     {
+      "path": "docs/MERGE-GATE-RUNBOOK-AR.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "097 · MERGE-GATE-RUNBOOK-AR.md",
+      "driveFolder": "celasay",
+      "driveState": "pending"
+    },
+    {
       "path": "docs/MERGE-PROTOCOL-AR.md",
       "surfaces": [
         "github",
         "drive"
       ],
-      "driveName": "097 · MERGE-PROTOCOL-AR.md",
+      "driveName": "098 · MERGE-PROTOCOL-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -771,7 +787,7 @@
         "github",
         "drive"
       ],
-      "driveName": "098 · MFA-OPERATIONS-AR.md",
+      "driveName": "099 · MFA-OPERATIONS-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -791,7 +807,7 @@
         "github",
         "drive"
       ],
-      "driveName": "099 · NEURAL-NETWORK-PYTHON-MAGIC-AR.md",
+      "driveName": "100 · NEURAL-NETWORK-PYTHON-MAGIC-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -941,7 +957,7 @@
         "github",
         "drive"
       ],
-      "driveName": "100 · QURAN-CHARTER-AR.md",
+      "driveName": "101 · QURAN-CHARTER-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -951,7 +967,7 @@
         "github",
         "drive"
       ],
-      "driveName": "101 · QURAN-SOURCES-AR.md",
+      "driveName": "102 · QURAN-SOURCES-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -961,7 +977,7 @@
         "github",
         "drive"
       ],
-      "driveName": "102 · QURAN-UNIT-EVALUATION-AR.md",
+      "driveName": "103 · QURAN-UNIT-EVALUATION-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -971,7 +987,7 @@
         "github",
         "drive"
       ],
-      "driveName": "103 · RABBANI-LAWS-CRITIQUE-AR.md",
+      "driveName": "104 · RABBANI-LAWS-CRITIQUE-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -1001,7 +1017,7 @@
         "github",
         "drive"
       ],
-      "driveName": "104 · RIGHT-TOOL-PYTHON-MAGIC-AR.md",
+      "driveName": "105 · RIGHT-TOOL-PYTHON-MAGIC-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -1081,7 +1097,7 @@
         "github",
         "drive"
       ],
-      "driveName": "105 · STATUS-INDEX.md",
+      "driveName": "106 · STATUS-INDEX.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -1101,7 +1117,7 @@
         "github",
         "drive"
       ],
-      "driveName": "106 · SUPABASE-UNIFY-KIT-AR.md",
+      "driveName": "107 · SUPABASE-UNIFY-KIT-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -1111,7 +1127,7 @@
         "github",
         "drive"
       ],
-      "driveName": "107 · TASK-DOSSIER-TRUSTED-RUNNER-DESIGN-AR.md",
+      "driveName": "108 · TASK-DOSSIER-TRUSTED-RUNNER-DESIGN-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -1121,7 +1137,7 @@
         "github",
         "drive"
       ],
-      "driveName": "108 · TENANT-ROLLOUT-AR.md",
+      "driveName": "109 · TENANT-ROLLOUT-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -1161,7 +1177,7 @@
         "github",
         "drive"
       ],
-      "driveName": "109 · VERIFICATION-REPORT-2026-12-12-AR.md",
+      "driveName": "110 · VERIFICATION-REPORT-2026-12-12-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -1171,7 +1187,7 @@
         "github",
         "drive"
       ],
-      "driveName": "110 · VERIFICATION-REPORT-2026-12-12-B-AR.md",
+      "driveName": "111 · VERIFICATION-REPORT-2026-12-12-B-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -1181,7 +1197,7 @@
         "github",
         "drive"
       ],
-      "driveName": "111 · VERIFICATION-REPORT-2026-12-17-AR.md",
+      "driveName": "112 · VERIFICATION-REPORT-2026-12-17-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -1255,7 +1271,7 @@
         "github",
         "drive"
       ],
-      "driveName": "112 · drive-index-rollout.md",
+      "driveName": "113 · drive-index-rollout.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -1633,6 +1649,12 @@
     },
     {
       "path": "public/motion-studio-demo.html",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "runbooks/pr293-merge-gate.sh",
       "surfaces": [
         "github"
       ]
@@ -3720,6 +3742,18 @@
       ]
     },
     {
+      "path": "tests/fixtures/pr-stack-manifest.invalid.json",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/fixtures/pr-stack-manifest.valid.json",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "tests/fixtures/semanticLayerBaseline.json",
       "surfaces": [
         "github"
@@ -3972,6 +4006,12 @@
       ]
     },
     {
+      "path": "tests/mergeGate.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "tests/mfaChallengeForm.test.tsx",
       "surfaces": [
         "github"
@@ -4147,6 +4187,18 @@
     },
     {
       "path": "tests/postgres-isolation.mjs",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/prStackGate.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/prStackManifest.test.ts",
       "surfaces": [
         "github"
       ]
@@ -5202,6 +5254,18 @@
       ]
     },
     {
+      "path": "tools/ghCli.mjs",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/ghGateShared.mjs",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "tools/golden/run-public.mjs",
       "surfaces": [
         "github"
@@ -5310,6 +5374,12 @@
       ]
     },
     {
+      "path": "tools/mergeGate.mjs",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "tools/nation_builder.py",
       "surfaces": [
         "github"
@@ -5407,6 +5477,18 @@
     },
     {
       "path": "tools/postDeployVerify.mjs",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/prStackGate.mjs",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/prStackManifest.mjs",
       "surfaces": [
         "github"
       ]

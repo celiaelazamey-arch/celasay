@@ -14,6 +14,12 @@
 **افتح Issue أولًا** لأي تغيير من النوعين الأولين. تغييرات `docs/` و`tests/` تُقبل
 مباشرة كـ PR.
 
+## دليل بوابة الدمج (ADR-001)
+
+انظر `docs/MERGE-GATE-RUNBOOK-AR.md` لأدوات التحقق من جاهزية الدمج fail-closed
+(`tools/prStackGate.mjs`، `tools/prStackManifest.mjs --check`، `tools/mergeGate.mjs`)
+التي تُطبّق قرار ADR-001/٣ على طابور الـ PRs قبل الدمج.
+
 ## ثانيًا: التشغيل المحلي
 
 ```bash

@@ -1,0 +1,41 @@
+name: Merge Gate (ADR-001) — DRAFT, needs owner approval
+
+# ─────────────────────────────────────────────────────────────────────────────
+# ⚠️  DRAFT — NOT YET ACTIVATED. Requires owner sign-off before it gates `main`.
+# `/.github/` is CODEOWNERS-owned by @celiaelazamey-arch (ADR-001 decision 2),
+# so this file must be approved by the owner, not merged silently.
+# ─────────────────────────────────────────────────────────────────────────────
+# Additive check: verifies the PR being merged into `main` is ADR-001 ready
+# (MERGEABLE + mergeStateStatus=CLEAN + a green push run on the head SHA).
+# It never merges, deploys, or changes settings — pure read-only verification
+# via `gh`. Paired with tools/prStackGate.mjs.
+on:
+  pull_request:
+    branches: [main]
+  # Manual re-run for an arbitrary PR (e.g. a queue member).
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: 'PR number to verify (defaults to the PR event)'
+        required: false
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 5
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        timeout-minutes: 5
+        with:
+          node-version: 24
+      - run: npm ci
+        timeout-minutes: 10
+      - name: Verify the PR under merge is ADR-001 ready
+        timeout-minutes: 10
+        run: node tools/prStackGate.mjs --pr ${{ github.event.pull_request.number || inputs.pr_number }}
