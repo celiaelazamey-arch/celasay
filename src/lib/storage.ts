@@ -10,6 +10,7 @@ import {
 import { DEFAULT_BRANCH, DEFAULT_REPO } from '@/data/arenaData';
 import { newId, languageForPath, sanitizeWorkspacePath } from '@/lib/workspace';
 import { normalizeModelId } from '@/lib/models';
+import { sanitizeTaskState } from '@/lib/taskState';
 import {
   isPurgeGenerationCurrent,
   type PurgeGeneration,
@@ -148,6 +149,8 @@ export function sanitizeMessage(raw: unknown): ChatMessage | null {
   if (raw.battleVote === 'A' || raw.battleVote === 'B' || raw.battleVote === 'tie') {
     msg.battleVote = raw.battleVote;
   }
+  const msgTaskState = sanitizeTaskState(raw.taskState);
+  if (msgTaskState) msg.taskState = msgTaskState;
   return msg;
 }
 
@@ -194,7 +197,7 @@ export function sanitizeSession(raw: unknown): ChatSession | null {
     : [];
 
   const now = new Date().toISOString();
-  return {
+  const session: ChatSession = {
     id,
     title,
     mode: MODES.includes(raw.mode as AgentMode) ? (raw.mode as AgentMode) : 'agent',
@@ -207,6 +210,9 @@ export function sanitizeSession(raw: unknown): ChatSession | null {
     files,
     terminalLogs,
   };
+  const sessionTaskState = sanitizeTaskState(raw.taskState);
+  if (sessionTaskState) session.taskState = sessionTaskState;
+  return session;
 }
 
 export function sanitizeApiSettings(raw: unknown): ApiSettings {

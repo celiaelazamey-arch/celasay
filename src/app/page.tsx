@@ -12,6 +12,7 @@ import {
   type PlanApproval,
   type PlanStep,
 } from '@/lib/planVerifier';
+import { buildTaskStateRecord, deriveTaskStatus, pendingPlanFromTaskState } from '@/lib/taskState';
 import WorkspaceStudio from '@/components/WorkspaceStudio';
 import LeaderboardView from '@/components/LeaderboardView';
 import PluginsView from '@/components/PluginsView';
@@ -234,6 +235,7 @@ function AccountWorkspace({ status, applyAuthUser }: {
     steps: PlanStep[];
     approval?: PlanApproval;
   } | null>(null);
+  const [dismissedPlanKey, setDismissedPlanKey] = useState<string | null>(null);
   useEffect(() => {
     let alive = true;
     fetch('/api/health', { cache: 'no-store' })
@@ -250,6 +252,7 @@ function AccountWorkspace({ status, applyAuthUser }: {
       alive = false;
     };
   }, []);
+
   const [cloudSyncedIds, setCloudSyncedIds] = useState<Set<string>>(new Set());
   const [setup, setSetup] = useState<'idle' | 'preparing' | 'drive' | 'failed'>('idle');
   const [cloudRestoreNotice, setCloudRestoreNotice] = useState<string | null>(null);
@@ -465,6 +468,18 @@ function AccountWorkspace({ status, applyAuthUser }: {
   }, []);
 
   const activeSession = sessions.find((s) => s.id === activeSessionId) || sessions[0];
+  // المرحلة 3 (§10): خطة معلّقة مخزنة تُعرض عند تفعيل جلستها (استئناف بعد
+  // إعادة التحميل) ما دامت لم تُرفض في هذا التصيير؛ الخطة الطازجة أولى.
+  const restoredPlan = activeSession ? pendingPlanFromTaskState(activeSession) : null;
+  const restoredPlanKey = restoredPlan
+    ? `${restoredPlan.sessionId}:${planFingerprint(restoredPlan.steps)}`
+    : null;
+  const shownPendingPlan =
+    pendingPlan && activeSession && pendingPlan.sessionId === activeSession.id
+      ? pendingPlan
+      : restoredPlan && restoredPlanKey !== dismissedPlanKey
+        ? restoredPlan
+        : null;
   const privateFiles = React.useMemo(() => checkTransfer(activeSession?.files ?? []), [activeSession?.files]);
   const activeSessionRunning = !!activeSession && runningSessionIds.includes(activeSession.id);
 
@@ -648,14 +663,47 @@ function AccountWorkspace({ status, applyAuthUser }: {
     };
   }, [hydrated, authUserId, lang]);
 
-  const updateSessionById = (
-    sessionId: string,
-    updater: (sess: ChatSession) => ChatSession
-  ) => {
-    setSessions((prev) =>
-      prev.map((s) => (s.id === sessionId ? updater(s) : s))
-    );
-  };
+  const updateSessionById = useCallback(
+    (sessionId: string, updater: (sess: ChatSession) => ChatSession) => {
+      setSessions((prev) =>
+        prev.map((s) => (s.id === sessionId ? updater(s) : s))
+      );
+    },
+    []
+  );
+
+  const wasRunningRef = useRef(new Map<string, boolean>());
+  // المرحلة 3 (§10): اشتقاق الحالة النهائية من أدلة آخر رسالة عند توقف
+  // الجلسة عن العمل — evidence-based، لا يخترع نجاحًا ولا يمس الطابور.
+  useEffect(() => {
+    for (const s of sessions) {
+      const wasRunning = wasRunningRef.current.get(s.id) ?? false;
+      const isRunningNow = runningSessionIds.includes(s.id);
+      wasRunningRef.current.set(s.id, isRunningNow);
+      if (!wasRunning || isRunningNow || s.taskState?.status !== 'running') continue;
+      const last = [...s.messages].reverse().find((m) => m.role === 'assistant');
+      const record = buildTaskStateRecord({
+        ...s.taskState,
+        status: deriveTaskStatus({ toolCalls: last?.toolCalls }),
+        verificationVerdict: last?.verification
+          ? last.verification.passed
+            ? 'passed'
+            : 'failed'
+          : undefined,
+      });
+      updateSessionById(s.id, (x) =>
+        x.taskState?.status === 'running'
+          ? {
+              ...x,
+              taskState: record,
+              messages: last
+                ? x.messages.map((m) => (m.id === last.id ? { ...m, taskState: record } : m))
+                : x.messages,
+            }
+          : x
+      );
+    }
+  }, [runningSessionIds, sessions, updateSessionById]);
 
   const handleNewSession = () => {
     const next = createFreshSession(lang);
@@ -814,6 +862,9 @@ function AccountWorkspace({ status, applyAuthUser }: {
         updatedAt: new Date().toISOString(),
         files: mergeAttachments(s.files, attachedFiles),
         messages: [...s.messages, userMsg],
+        ...(activeSession.mode === 'agent'
+          ? { taskState: buildTaskStateRecord({ status: 'running', goal: prompt }) }
+          : {}),
       }));
     }
 
@@ -899,6 +950,16 @@ function AccountWorkspace({ status, applyAuthUser }: {
           const steps = planData?.plan?.steps;
           if (steps && steps.length > 0) {
             setPendingPlan({ sessionId, prompt, steps });
+            updateSessionById(sessionId, (x) => ({
+              ...x,
+              taskState: buildTaskStateRecord({
+                status: 'awaiting-approval',
+                goal: prompt,
+                planFingerprint: planFingerprint(steps),
+                planSteps: steps,
+                approvalState: 'pending',
+              }),
+            }));
             return;
           }
         }
@@ -1635,35 +1696,81 @@ function AccountWorkspace({ status, applyAuthUser }: {
             repoName={activeSession?.repo || DEFAULT_REPO}
             branchName={activeSession?.branch || DEFAULT_BRANCH}
             planCard={
-              pendingPlan && activeSession && pendingPlan.sessionId === activeSession.id
+              shownPendingPlan
                 ? {
                     lang,
-                    steps: pendingPlan.steps,
-                    fingerprint: planFingerprint(pendingPlan.steps),
-                    state: !pendingPlan.approval
+                    steps: shownPendingPlan.steps,
+                    fingerprint: planFingerprint(shownPendingPlan.steps),
+                    state: !shownPendingPlan.approval
                       ? 'pending'
-                      : approvalMatchesPlan(pendingPlan.approval, pendingPlan.steps)
+                      : approvalMatchesPlan(shownPendingPlan.approval, shownPendingPlan.steps)
                         ? 'approved'
                         : 'stale',
                     onApprove: () => {
-                      const current = pendingPlan;
+                      const current = shownPendingPlan;
                       if (!current || current.steps.length === 0) {
                         setPendingPlan(null);
                         return;
                       }
                       const approval = approvePlan(current.steps);
                       setPendingPlan(null);
+                      updateSessionById(current.sessionId, (x) => ({
+                        ...x,
+                        taskState: buildTaskStateRecord({
+                          status: 'running',
+                          goal: current.prompt,
+                          planFingerprint: planFingerprint(current.steps),
+                          planSteps: current.steps,
+                          approvalState: 'approved',
+                          approvalFingerprint: approval.fingerprint,
+                        }),
+                      }));
                       void handleSendPrompt(current.prompt, undefined, false, {
                         planSteps: current.steps,
                         planApproval: approval,
                         skipUserAppend: true,
                       });
                     },
-                    onCancel: () => setPendingPlan(null),
-                    onRemoveStep: (stepId: string) =>
-                      setPendingPlan((prev) =>
-                        prev ? { ...prev, steps: prev.steps.filter((s) => s.stepId !== stepId) } : prev
-                      ),
+                    onCancel: () => {
+                      if (shownPendingPlan) {
+                        updateSessionById(shownPendingPlan.sessionId, (x) => ({
+                          ...x,
+                          taskState: buildTaskStateRecord({
+                            status: deriveTaskStatus({ cancelled: true }),
+                            goal: shownPendingPlan.prompt,
+                            approvalState: 'cancelled',
+                          }),
+                        }));
+                        setDismissedPlanKey(
+                          `${shownPendingPlan.sessionId}:${planFingerprint(shownPendingPlan.steps)}`
+                        );
+                      }
+                      setPendingPlan(null);
+                    },
+                    onRemoveStep: (stepId: string) => {
+                      const current = shownPendingPlan;
+                      if (!current) return;
+                      const steps = current.steps.filter((s) => s.stepId !== stepId);
+                      setPendingPlan({ ...current, steps });
+                      updateSessionById(current.sessionId, (x) => {
+                        const priorApproval = x.taskState?.approvalFingerprint;
+                        return {
+                          ...x,
+                          taskState: buildTaskStateRecord({
+                            status: 'awaiting-approval',
+                            goal: current.prompt,
+                            planFingerprint: planFingerprint(steps),
+                            planSteps: steps,
+                            approvalFingerprint: priorApproval,
+                            approvalState: !priorApproval
+                              ? 'pending'
+                              : approvalMatchesPlan({ fingerprint: priorApproval }, steps)
+                                ? 'approved'
+                                : 'stale',
+                          }),
+                        };
+                      });
+                    },
                   }
                 : null
             }
