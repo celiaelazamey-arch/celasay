@@ -51,7 +51,10 @@
     "theories:check": "python3 tools/theories_gate.py --check && python3 tools/theories_gate.py --write && git diff --exit-code docs/AI-THEORY-TO-SYSTEM-AR.md",
     "python:check": "python3 -m unittest discover -s tests -p 'test_*.py' && python3 tools/verify_real.py --static-only --no-write",
     "manus:check": "python3 tools/manus_pdf_inventory.py --pdf public/docs/manus-interface-tour-2026-12-07.pdf --out src/data/manusPdfReport.json && git diff --exit-code src/data/manusPdfReport.json",
-    "hooks:install": "node tools/installHooks.mjs"
+    "hooks:install": "node tools/installHooks.mjs",
+    "gate:pr-stack": "node tools/prStackGate.mjs --manifest docs/adr/pr-stack-manifest.json",
+    "gate:manifest": "node tools/prStackManifest.mjs docs/adr/pr-stack-manifest.json",
+    "gate:merge": "node tools/mergeGate.mjs"
   },
   "dependencies": {
     "@fontsource-variable/ibm-plex-sans": "^5.3.1",

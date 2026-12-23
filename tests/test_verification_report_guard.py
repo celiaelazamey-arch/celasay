@@ -72,10 +72,21 @@ class NumbersMatchTheTreeTests(unittest.TestCase):
             cwd=ROOT, capture_output=True, text=True, check=True,
         ).stdout.strip()
         declared = int(out)
-        self.assertIn(f"**{declared}**", self.doc)
-        # والفرق عن المؤدّى ليس عطلًا: كل الفرق من it.each، لا اختبار مفقود.
-        self.assertIn("**1928**", self.doc)
-        self.assertIn("it.each", self.doc)
+        # التقرير وثيقة مؤرَّخة (أساسه مذكور حرفيًا: arena/a9b83776-celasay /
+        # 010ca9d / 2026-12-12، وينصّ على «سجل مؤرَّخ لا يُحرَّر»). لذا لا يُتوقَّع أن
+        # يحمل العدّ الحيّ الحالي — انجرافه طبيعي مع كل إضافة اختبارات مشروعة. مصدر
+        # العدّ الحيّ هو كتلة الجاهزية المُعادة توليدها (README)، فنثبِّت أن العدّ
+        # الحيّ يظهر هناك (دليل أنه مُولَّد لا مكتوب باليد) بدل اشتراط ظهوره في
+        # لقطة مؤرَّخة. نُبقي على توثيق التقرير لعلاقة العدّ المُعلَن بالمُؤدّى.
+        readme = read(ROOT / "README.md")
+        self.assertIn(str(declared), readme,
+                      "العدّ الحيّ للاختبارات يجب أن يظهر في كتلة الجاهزية المُعادة توليدها")
+        self.assertIn(f"{declared} اختبار", readme,
+                      "كتلة الجاهزية تعرض العدّ الحيّ بصيغته المقيسة")
+        self.assertGreater(declared, 0)
+        # ادّعاءات التقرير المؤرَّخ عن علاقة العدّ:
+        self.assertIn("**1928**", self.doc)   # العدّ المُؤدّى الذي يدّعيه التقرير
+        self.assertIn("it.each", self.doc)     # تفسير الفارق (ليس اختبارًا مفقودًا)
 
     def test_route_count_matches_the_static_audit(self) -> None:
         import verify_real as vr

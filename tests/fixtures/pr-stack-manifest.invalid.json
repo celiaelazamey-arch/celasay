@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "baselineMain": "f472b4d193eb8f1f25df0e101b6ac67586dd97a3",
+  "production": {
+    "planCardEnabled": false,
+    "gates": {
+      "D1": "bogus-value",
+      "D2": "inactive-no-independent-inventory",
+      "D3": "inactive-collector-not-wired",
+      "D4": "inactive",
+      "SA1": "core-merged-inert-#291-not-wired"
+    }
+  },
+  "security": {
+    "codeScanning": {
+      "branch": "main",
+      "openAtBaseline": 6
+    }
+  },
+  "prs": {
+    "activeQueue": [283, 280],
+    "mergePolicy": "auto-merge allowed by default"
+  },
+  "artefacts": {
+    "requireOfficialGenerators": true,
+    "requirePrecommitCheck": true,
+    "regenerationLoop": "add files -> precommit -> precommit --check"
+  }
+}
