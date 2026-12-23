@@ -25,7 +25,7 @@ import {
   type WriteRecord,
 } from '@/lib/conflictGuard';
 import { inspectPlanShadow } from '@/lib/planVerifier';
-import type { PlanStep, ToolContract } from '@/lib/planVerifier';
+import type { PlanStep, ToolContract, ToolEffect } from '@/lib/planVerifier';
 import {
   compileShadowIntentContract,
   detectGoalAmbiguity,
@@ -988,6 +988,15 @@ export interface LoopToolSpec {
   name: string;
   /** سطر واحد يظهر في فهرس الأدوات الخفيف — بلا أسماء معاملات ولا مخططات. */
   description: string;
+  /**
+   * تصنيف الأثر والموافقة وقابلية التراجع (المرحلة 1، §10) — حقول اختيارية
+   * تصف العقد لا تغيّر التنفيذ: جسر الظل في الحلقة يمرّرها إلى
+   * `LOOP_TOOL_CONTRACTS` فيقرؤها `verifyPlan`، وغيابها = السلوك السابق.
+   * لا تصل إلى النموذج (الفهرس يحمل الاسم والوصف فقط).
+   */
+  effect?: ToolEffect;
+  requiresApproval?: boolean;
+  reversible?: boolean;
   /** المخطط الكامل — لا يصل النموذج إلا عبر `inspect_tool`. */
   parameters: LoopToolSchema;
   run: (
@@ -1029,6 +1038,8 @@ export const LOOP_TOOLS: LoopToolSpec[] = [
   {
     name: 'inspect_tool',
     description: 'load one tool\'s full JSON Schema (argument names) into this task\'s context',
+    effect: 'read',
+    reversible: true,
     parameters: {
       type: 'object',
       properties: {
@@ -1057,6 +1068,8 @@ export const LOOP_TOOLS: LoopToolSpec[] = [
   {
     name: 'read_file',
     description: 'read one current workspace file (read-only)',
+    effect: 'read',
+    reversible: true,
     parameters: {
       type: 'object',
       properties: {
@@ -1086,30 +1099,40 @@ export const LOOP_TOOLS: LoopToolSpec[] = [
   {
     name: 'arabic_normalize',
     description: 'normalize Arabic text (letters, diacritics, whitespace)',
+    effect: 'read',
+    reversible: true,
     parameters: textSchema('Arabic text to normalize'),
     run: (a) => runArabicCell('arabic_normalize', argText(a)),
   },
   {
     name: 'arabic_intent',
     description: 'classify the user\'s intent (build/fix/explain/…)',
+    effect: 'read',
+    reversible: true,
     parameters: textSchema('text whose intent should be classified'),
     run: (a) => runArabicCell('arabic_intent', argText(a)),
   },
   {
     name: 'arabic_number',
     description: 'convert a spoken Arabic number into digits',
+    effect: 'read',
+    reversible: true,
     parameters: textSchema('Arabic number in words'),
     run: (a) => runArabicCell('arabic_number', argText(a)),
   },
   {
     name: 'arabic_amount',
     description: 'extract the first money amount from text',
+    effect: 'read',
+    reversible: true,
     parameters: textSchema('text that may contain a money amount'),
     run: (a) => runArabicCell('arabic_amount', argText(a)),
   },
   {
     name: 'arabic_rank',
     description: 'rank items by relevance to a query',
+    effect: 'read',
+    reversible: true,
     parameters: {
       type: 'object',
       properties: {
@@ -1138,6 +1161,10 @@ export const LOOP_TOOLS: LoopToolSpec[] = [
     name: 'search_drive_index',
     description:
       'search the user\'s indexed Google Drive files by meaning (read-only, excerpts only)',
+    // يصل إلى فهرس Drive المُهيّأ بحساب المستخدم — قراءة خارجية بلا أثر كتابي،
+    // فلا موافقة إضافية (`requiresApproval` غائب = السلوك السابق).
+    effect: 'external',
+    reversible: true,
     parameters: {
       type: 'object',
       properties: {
@@ -1199,9 +1226,15 @@ export const LOOP_TOOLS: LoopToolSpec[] = [
  */
 export const LOOP_TOOL_CONTRACTS: ToolContract[] = LOOP_TOOLS.map((tool) => ({
   name: tool.name,
-  // لا أداة في الحلقة تكتب إلى التخزين أو الشبكة: العقد يوثّق ذلك صريحًا.
+  // لا أداة في الحلقة تكتب إلى التخزين: العقد يوثّق ذلك صريحًا. (تصنيف الأثر
+  // `external` لبحث Drive يصف جهة القراءة لا الكتابة — الصلاحية تبقى قراءة.)
   permission: 'READ_ONLY',
   requiredParams: [...tool.parameters.required],
+  // المرحلة 1 (§10): تصنيف الأثر والتراجع يُشتقان من المواصفة نفسها؛ وعلم
+  // الموافقة يُمرَّر فقط إن ضُبط صراحة — غيابه يحفظ سلوك العقود السابقة.
+  effect: tool.effect,
+  reversible: tool.reversible,
+  ...(tool.requiresApproval !== undefined ? { requiresApproval: tool.requiresApproval } : {}),
 }));
 
 /** يحوّل استدعاء أداة واحدًا إلى خطة من خطوة — شكل يفحصه `verifyPlan`. */
