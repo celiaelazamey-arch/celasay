@@ -1,5 +1,10 @@
-name: Merge Gate (ADR-001)
+name: Merge Gate (ADR-001) — DRAFT, needs owner approval
 
+# ─────────────────────────────────────────────────────────────────────────────
+# ⚠️  DRAFT — NOT YET ACTIVATED. Requires owner sign-off before it gates `main`.
+# `/.github/` is CODEOWNERS-owned by @celiaelazamey-arch (ADR-001 decision 2),
+# so this file must be approved by the owner, not merged silently.
+# ─────────────────────────────────────────────────────────────────────────────
 # Additive check: verifies the PR being merged into `main` is ADR-001 ready
 # (MERGEABLE + mergeStateStatus=CLEAN + a green push run on the head SHA).
 # It never merges, deploys, or changes settings — pure read-only verification
