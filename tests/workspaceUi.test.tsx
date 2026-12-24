@@ -244,12 +244,20 @@ describe('Celasay Workspace UI (Manus-grade Dark Mode + RTL First)', () => {
       expect(screen.getByTestId('wide-research-evidence-notice')).toBeDefined();
       expect(screen.getByTestId('wide-research-empty-state')).toBeDefined();
       expect(document.body.textContent || '').not.toContain('9.8');
+      const textarea = document.querySelector('textarea');
+      expect(textarea).toBeTruthy();
+      fireEvent.change(textarea as HTMLTextAreaElement, { target: { value: 'Supabase' } });
       fireEvent.click(screen.getByText('إنشاء هيكل المقارنة'));
       const evidenceTags = screen.getAllByTestId('wide-research-evidence-tag');
       expect(evidenceTags.length).toBeGreaterThan(0);
       expect(evidenceTags[0].getAttribute('data-evidence-tag')).toBe('unlinked');
       expect(screen.queryByTestId('wide-research-empty-state')).toBeNull();
       expect(document.body.textContent || '').not.toContain('⭐');
+      // Wave 2: real tree paths are offered as candidates — explicitly not evidence.
+      const candidateSources = screen.getAllByTestId('wide-research-candidate-sources');
+      expect(candidateSources.length).toBeGreaterThan(0);
+      expect(candidateSources[0].textContent).toContain('supabase/');
+      expect(candidateSources[0].textContent).toContain('ليست أدلة');
 
       const copyBtn = screen.getByText('نسخ كـ Markdown');
       expect(copyBtn).toBeDefined();

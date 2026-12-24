@@ -16,6 +16,8 @@ import {
   CLAIM_EVIDENCE_TAG_LABELS,
   type ClaimEvidenceTag,
 } from '@/lib/evidenceDecision';
+import { candidateSourcesForItem } from '@/lib/researchCandidates';
+import nexusMap from '@/data/nexusMap.json';
 
 interface WideResearchViewProps {
   lang: Language;
@@ -40,6 +42,9 @@ interface ResearchItem {
  * فالوسم الصادق هو «لا دليل مرتبط» — وسمٌ للقراءة والعرض فقط.
  */
 const ROW_EVIDENCE_TAG: ClaimEvidenceTag = 'unlinked';
+
+/** مسارات الشجرة الحقيقية من الخريطة المولّدة — أساس المرشّحات (موجة 2). */
+const REPO_PATHS: string[] = nexusMap.entries.map((entry) => entry.path);
 
 const TEMPLATES = {
   ar: [
@@ -100,6 +105,14 @@ export default function WideResearchView({
       .filter(Boolean);
   }, [rawItems]);
 
+  const candidatesByName = useMemo(() => {
+    const map = new Map<string, string[]>();
+    for (const row of results) {
+      if (!map.has(row.name)) map.set(row.name, candidateSourcesForItem(row.name, REPO_PATHS));
+    }
+    return map;
+  }, [results]);
+
   const handleStartResearch = () => {
     if (parsedItems.length === 0) return;
     setSaved(false);
@@ -129,6 +142,13 @@ export default function WideResearchView({
     md += '|---|---|---|---|---|---|\n';
     for (const r of results) {
       md += `| **${r.name}** | ${r.category || '—'} | ${r.speed || '—'} | ${r.pricing || '—'} | ${r.strengths || '—'} | ${r.score === null ? '—' : `⭐ ${r.score}/10`} |\n`;
+    }
+    const candidateLines = results
+      .map((r) => ({ name: r.name, candidates: candidateSourcesForItem(r.name, REPO_PATHS) }))
+      .filter((r) => r.candidates.length > 0)
+      .map((r) => `- ${r.name}: ${r.candidates.join(', ')}`);
+    if (candidateLines.length > 0) {
+      md += `\n${lang === 'ar' ? 'مرشّحات من شجرة المستودع (ليست أدلة):' : 'Repository-tree candidates (not evidence):'}\n${candidateLines.join('\n')}\n`;
     }
     md += `\n*${lang === 'ar' ? `وسم الدليل: صفوف هيكلية بلا بيانات مُدخلة ولا مصدر مرتبط (${CLAIM_EVIDENCE_TAG_LABELS[ROW_EVIDENCE_TAG].ar}) — تُملأ الحقول من مصادرك أنت قبل أي استنتاج` : `Evidence tag: scaffold rows with no entered data and no linked source (${CLAIM_EVIDENCE_TAG_LABELS[ROW_EVIDENCE_TAG].en}) — fill fields from your own sources before drawing any conclusion`}*\n`;
     md += `\n*${lang === 'ar' ? 'بُني هيكل المقارنة بواسطة Celasay Wide Research — بلا أي بيانات مُدخلة بعد' : 'Comparison scaffold built by Celasay Wide Research — no data entered yet'}*\n`;
@@ -347,6 +367,17 @@ export default function WideResearchView({
                           ? CLAIM_EVIDENCE_TAG_LABELS[ROW_EVIDENCE_TAG].ar
                           : CLAIM_EVIDENCE_TAG_LABELS[ROW_EVIDENCE_TAG].en}
                       </span>
+                      {(candidatesByName.get(r.name)?.length ?? 0) > 0 && (
+                        <span
+                          data-testid="wide-research-candidate-sources"
+                          className="block mt-1 text-[9px] font-mono font-normal text-zinc-500"
+                        >
+                          {lang === 'ar' ? 'مرشّحات من الشجرة (ليست أدلة): ' : 'Tree candidates (not evidence): '}
+                          <span dir="ltr" className="inline-block">
+                            {(candidatesByName.get(r.name) ?? []).join(' · ')}
+                          </span>
+                        </span>
+                      )}
                     </td>
                     <td className="py-3.5 px-4 text-zinc-400">{r.category || '—'}</td>
                     <td className="py-3.5 px-4 font-mono text-zinc-300">{r.speed || '—'}</td>
