@@ -46,6 +46,7 @@ import {
 import {
   evaluateEvidenceDecision,
   sealEvidenceInput,
+  tagClaimsFromEvidenceDecision,
   type EvidenceDecisionReport,
   type EvidenceInput,
 } from '@/lib/evidenceDecision';
@@ -1875,11 +1876,24 @@ export async function runAgentLoop(
       result.modelLabel = invokedTarget.displayName;
     }
     result.toolCalls = [...steps, ...result.toolCalls];
+    // وسم ادعاء↔مصدر (مرحلة 4): اشتقاق صرف من تقرير الدليل القائم — للعرض
+    // فقط، لا يعيد التقييم ولا يحجب؛ وأي فشل فيه يُبقي سطر الدليل كما هو.
+    let evidenceTagNote = '';
+    if (evidenceDecision) {
+      try {
+        const tagging = tagClaimsFromEvidenceDecision(evidenceDecision);
+        if (tagging.available) {
+          evidenceTagNote = ` · claim evidence tags: ${tagging.summary.supported} supported · ${tagging.summary.conflicting} conflicting · ${tagging.summary.insufficientEvidence} insufficient-evidence · ${tagging.summary.unlinked} unlinked — advisory labels, no blocking`;
+        }
+      } catch {
+        evidenceTagNote = '';
+      }
+    }
     result.terminalOutput = [
       `$ agent loop · ${executed} step(s) · trace ${traceId} · ${stateCounts.ok} ok · ${stateCounts.repaired} repaired · ${stateCounts.failed} failed`,
       `· intent alignment (shadow): ${intentAlignment.verdict} · ${intentAlignment.issues.length} finding(s) · contract hash ${intentAlignment.contractHashStable ? 'stable' : 'unverified'} · advisory — no enforcement`,
       evidenceDecision
-        ? `· evidence decision (shadow): ${evidenceDecision.verdict} · ${evidenceDecision.summary.proven}/${evidenceDecision.summary.claims} claim(s) proven · ${evidenceDecision.issues.length} finding(s) · advisory — no enforcement`
+        ? `· evidence decision (shadow): ${evidenceDecision.verdict} · ${evidenceDecision.summary.proven}/${evidenceDecision.summary.claims} claim(s) proven · ${evidenceDecision.issues.length} finding(s) · advisory — no enforcement${evidenceTagNote}`
         : '· evidence decision (shadow): unavailable — evaluator error · advisory — no enforcement',
       taskLifecycle
         ? `· task lifecycle (shadow): ${taskLifecycle.snapshot.state} · ${taskLifecycle.snapshot.events.length} event(s) · internal integrity ${taskLifecycle.audit.valid ? 'VALID' : 'INVALID'} · external anchor ${taskLifecycle.audit.externalAnchorVerified ? 'VERIFIED' : 'UNVERIFIED'} · non-executing — no RUNNING authority`

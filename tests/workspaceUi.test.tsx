@@ -239,6 +239,12 @@ describe('Celasay Workspace UI (Manus-grade Dark Mode + RTL First)', () => {
       expect(screen.getByText('البحث الواسع المتوازي (Wide Research)')).toBeDefined();
       expect(screen.getByText('مصفوفة المقارنة الموحدة:')).toBeDefined();
 
+      // Phase 4 (§10): simulated rows carry an honest read-only evidence tag.
+      expect(screen.getByTestId('wide-research-evidence-notice')).toBeDefined();
+      const evidenceTags = screen.getAllByTestId('wide-research-evidence-tag');
+      expect(evidenceTags.length).toBeGreaterThan(0);
+      expect(evidenceTags[0].getAttribute('data-evidence-tag')).toBe('unlinked');
+
       const copyBtn = screen.getByText('نسخ كـ Markdown');
       expect(copyBtn).toBeDefined();
 

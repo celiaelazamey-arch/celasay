@@ -13,6 +13,10 @@ import {
   Table,
 } from 'lucide-react';
 import type { Language, WorkspaceFile } from '@/types/arena';
+import {
+  CLAIM_EVIDENCE_TAG_LABELS,
+  type ClaimEvidenceTag,
+} from '@/lib/evidenceDecision';
 
 interface WideResearchViewProps {
   lang: Language;
@@ -29,6 +33,13 @@ interface ResearchItem {
   strengths: string;
   status: 'completed' | 'analyzing' | 'queued';
 }
+
+/**
+ * وسم الدليل للصفوف المعروضة (مرحلة 4، §10.2): هذه القائمة تجريبية المحاكاة
+ * ولا يرتبط أي صفٍّ فيها بمصدر موثّق، فالوسم الصادق الوحيد هو «لا دليل
+ * مرتبط» — وسمٌ للقراءة والعرض فقط، لا يحجب صفًّا ولا يغيّر درجة.
+ */
+const ROW_EVIDENCE_TAG: ClaimEvidenceTag = 'unlinked';
 
 const TEMPLATES = {
   ar: [
@@ -190,6 +201,7 @@ export default function WideResearchView({
     for (const r of results) {
       md += `| **${r.name}** | ${r.category} | ${r.speed} | ${r.pricing} | ${r.strengths} | ⭐ ${r.score}/10 |\n`;
     }
+    md += `\n*${lang === 'ar' ? `وسم الدليل: كل صفٍّ تجريبي بلا مصدر مرتبط (${CLAIM_EVIDENCE_TAG_LABELS[ROW_EVIDENCE_TAG].ar}) — وسم للعرض فقط، لا حجب` : `Evidence tag: every row is simulated with no linked source (${CLAIM_EVIDENCE_TAG_LABELS[ROW_EVIDENCE_TAG].en}) — display label only, nothing blocked`}*\n`;
     md += `\n*${lang === 'ar' ? 'تم التجميع والتحليل المتوازي بواسطة Celasay Wide Research' : 'Generated via Celasay Wide Research'}*\n`;
     return md;
   };
@@ -375,6 +387,15 @@ export default function WideResearchView({
             </span>
           </div>
 
+          <p
+            data-testid="wide-research-evidence-notice"
+            className="text-[11px] leading-relaxed text-zinc-400 bg-zinc-900/40 border border-[#1E232F] rounded-xl px-3.5 py-2.5"
+          >
+            {lang === 'ar'
+              ? `وسم الدليل (للقراءة فقط): صفوف هذه المصفوفة تجريبية ولا يرتبط أيٌّ منها بمصدر موثّق، لذا يحمل كل صفٍّ وسم «${CLAIM_EVIDENCE_TAG_LABELS[ROW_EVIDENCE_TAG].ar}». الوسم يعرض الحالة ولا يحجب أي محتوى.`
+              : `Evidence tag (read-only): rows in this matrix are simulated and none is bound to a verified source, so each row carries the "${CLAIM_EVIDENCE_TAG_LABELS[ROW_EVIDENCE_TAG].en}" label. The label displays state; it blocks nothing.`}
+          </p>
+
           <div className="overflow-x-auto rounded-2xl border border-[#1E232F] bg-[#12151C]">
             <table className="w-full text-start text-xs border-collapse">
               <thead>
@@ -395,11 +416,22 @@ export default function WideResearchView({
                       idx === 0 ? 'bg-emerald-500/[.03]' : ''
                     }`}
                   >
-                    <td className="py-3.5 px-4 font-semibold text-white flex items-center gap-2">
-                      {idx === 0 && (
-                        <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
-                      )}
-                      <span>{r.name}</span>
+                    <td className="py-3.5 px-4 font-semibold text-white">
+                      <span className="flex items-center gap-2">
+                        {idx === 0 && (
+                          <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
+                        )}
+                        <span>{r.name}</span>
+                      </span>
+                      <span
+                        data-testid="wide-research-evidence-tag"
+                        data-evidence-tag={ROW_EVIDENCE_TAG}
+                        className="inline-block mt-1.5 px-2 py-0.5 rounded-full text-[9px] font-medium bg-zinc-800 text-zinc-400 border border-[#2A2F3D]"
+                      >
+                        {lang === 'ar'
+                          ? CLAIM_EVIDENCE_TAG_LABELS[ROW_EVIDENCE_TAG].ar
+                          : CLAIM_EVIDENCE_TAG_LABELS[ROW_EVIDENCE_TAG].en}
+                      </span>
                     </td>
                     <td className="py-3.5 px-4 text-zinc-400">{r.category}</td>
                     <td className="py-3.5 px-4 font-mono text-zinc-300">
