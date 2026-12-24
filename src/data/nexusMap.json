@@ -6,7 +6,7 @@
     "repo": "celiaelazamey-arch/celasay",
     "productionUrl": "https://celasay.pro",
     "healthPath": "/api/health",
-    "repoFiles": 894,
+    "repoFiles": 902,
     "driveFiles": 113,
     "drivePresent": 79,
     "drivePending": 34,
@@ -18,7 +18,7 @@
     "vercelScope": "إحالة README.md إلى / فقط؛ ليست جرد نشر أو مسارات منشورة"
   },
   "counts": {
-    "github": 894,
+    "github": 902,
     "drive": 113,
     "vercel": 1
   },
@@ -2921,6 +2921,54 @@
     },
     {
       "path": "src/lib/semanticProbeHook.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/snapshotAggregate.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/snapshotCapabilities.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/snapshotHelpers.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/snapshotIdentity.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/snapshotPolicy.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/snapshotSanitize.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/snapshotSources.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/snapshotTypes.ts",
       "surfaces": [
         "github"
       ]
