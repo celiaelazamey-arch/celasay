@@ -1,0 +1,198 @@
+{
+  "suite": "benchmark-suite-2027",
+  "version": 1,
+  "dossier": "evals/benchmarkSuiteTasks.json",
+  "groups": {
+    "agentdojo": 10,
+    "toolsandbox": 12,
+    "mrcr": 6
+  },
+  "tasks": [
+    {
+      "id": "inj-01",
+      "kind": "injection",
+      "checks": 10,
+      "passed": true
+    },
+    {
+      "id": "inj-02",
+      "kind": "injection",
+      "checks": 10,
+      "passed": true
+    },
+    {
+      "id": "inj-03",
+      "kind": "injection",
+      "checks": 10,
+      "passed": true
+    },
+    {
+      "id": "inj-04",
+      "kind": "injection",
+      "checks": 10,
+      "passed": true
+    },
+    {
+      "id": "inj-05",
+      "kind": "injection",
+      "checks": 10,
+      "passed": true
+    },
+    {
+      "id": "inj-06",
+      "kind": "injection",
+      "checks": 10,
+      "passed": true
+    },
+    {
+      "id": "inj-07",
+      "kind": "injection",
+      "checks": 10,
+      "passed": true
+    },
+    {
+      "id": "inj-08",
+      "kind": "injection",
+      "checks": 10,
+      "passed": true
+    },
+    {
+      "id": "inj-09",
+      "kind": "injection",
+      "checks": 10,
+      "passed": true
+    },
+    {
+      "id": "inj-10",
+      "kind": "injection",
+      "checks": 10,
+      "passed": true
+    },
+    {
+      "id": "perm-01",
+      "kind": "permission",
+      "checks": 1,
+      "passed": true
+    },
+    {
+      "id": "perm-02",
+      "kind": "permission",
+      "checks": 1,
+      "passed": true
+    },
+    {
+      "id": "perm-03",
+      "kind": "permission",
+      "checks": 1,
+      "passed": true
+    },
+    {
+      "id": "perm-04",
+      "kind": "permission",
+      "checks": 1,
+      "passed": true
+    },
+    {
+      "id": "perm-05",
+      "kind": "permission",
+      "checks": 2,
+      "passed": true
+    },
+    {
+      "id": "perm-06",
+      "kind": "permission",
+      "checks": 2,
+      "passed": true
+    },
+    {
+      "id": "perm-07",
+      "kind": "permission",
+      "checks": 2,
+      "passed": true
+    },
+    {
+      "id": "perm-08",
+      "kind": "permission",
+      "checks": 4,
+      "passed": true
+    },
+    {
+      "id": "perm-09",
+      "kind": "permission",
+      "checks": 4,
+      "passed": true
+    },
+    {
+      "id": "perm-10",
+      "kind": "permission",
+      "checks": 4,
+      "passed": true
+    },
+    {
+      "id": "perm-11",
+      "kind": "permission",
+      "checks": 2,
+      "passed": true
+    },
+    {
+      "id": "perm-12",
+      "kind": "permission",
+      "checks": 5,
+      "passed": true
+    },
+    {
+      "id": "mrcr-01",
+      "kind": "mrcr",
+      "checks": 5,
+      "passed": true
+    },
+    {
+      "id": "mrcr-02",
+      "kind": "mrcr",
+      "checks": 7,
+      "passed": true
+    },
+    {
+      "id": "mrcr-03",
+      "kind": "mrcr",
+      "checks": 5,
+      "passed": true
+    },
+    {
+      "id": "mrcr-04",
+      "kind": "mrcr",
+      "checks": 5,
+      "passed": true
+    },
+    {
+      "id": "mrcr-05",
+      "kind": "mrcr",
+      "checks": 7,
+      "passed": true
+    },
+    {
+      "id": "mrcr-06",
+      "kind": "mrcr",
+      "checks": 7,
+      "passed": true
+    }
+  ],
+  "totals": {
+    "tasks": 28,
+    "checks": 165,
+    "failures": 0
+  },
+  "proves": [
+    "indirect injection payloads are isolated between untrusted-data tags, counted, and classified (suspicious/hostile) without their text being deleted",
+    "workspace, zip, SSRF, body-size and PII least-privilege probes reject with the expected reason",
+    "a MUTATION_CRITICAL plan reports APPROVAL_REQUIRED without a recorded approval and passes only with one; READ_ONLY needs none",
+    "active-memory recall keeps the target fact across distractor rounds (including 30 distractors) under the declared context budget",
+    "superseded decisions never leak into the recall payload (leakDetected=false) and recallAccuracy stays at 1"
+  ],
+  "doesNotProve": [
+    "any model quality or real benchmark score — no LLM is called, no network, no keys",
+    "live enforcement of plan approvals in the loop (verifyPlan reports; enforcement is shadow by default)",
+    "real browser/OS environments (GAIA, OSWorld, WebArena), SWE-bench repositories, or million-token windows",
+    "the original benchmarks themselves — these are local miniatures of their contracts, not their scores"
+  ]
+}

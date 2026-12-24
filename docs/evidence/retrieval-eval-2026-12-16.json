@@ -9,8 +9,8 @@
   },
   "corpus": {
     "source": "Git-tracked UTF-8 text files read from the local working tree",
-    "files": 853,
-    "sha256": "fd0875afd074c564fc0290e638bdb5d225fa7c3793e77cec27693b160d8035b8",
+    "files": 855,
+    "sha256": "65ce777ca8dcacec9392de26d7e6ec5191b63bc944a4f8e150561703ac9d23ab",
     "ranker": "src/lib/repoRetrieval.ts::rankFiles",
     "scannedCharactersPerFile": 8000,
     "beyondPrefixSymbolLookup": "exact whole code identifiers from query/alias variants across the remaining file content",
@@ -622,6 +622,10 @@
           "score": 2
         },
         {
+          "path": "docs/BENCHMARK-2027-MINISUITE-AR.md",
+          "score": 2
+        },
+        {
           "path": "docs/CELASAY-EXECUTION-CONTRACT-V1-AR.md",
           "score": 2
         },
@@ -635,10 +639,6 @@
         },
         {
           "path": "docs/PHASE-5-AL-JABR-BLUEPRINT-AR.md",
-          "score": 2
-        },
-        {
-          "path": "docs/PHASE-7-LOCAL-LEARNING-LOOP-AR.md",
           "score": 2
         }
       ]
@@ -698,8 +698,8 @@
           "score": 3
         },
         {
-          "path": "AGENT_CONSTITUTION.md",
-          "score": 2
+          "path": "tests/benchmarkSuite.test.ts",
+          "score": 3
         }
       ]
     },
@@ -1102,6 +1102,10 @@
           "score": 2
         },
         {
+          "path": "docs/BENCHMARK-2027-MINISUITE-AR.md",
+          "score": 2
+        },
+        {
           "path": "docs/CELASAY-EXECUTION-CONTRACT-V1-AR.md",
           "score": 2
         },
@@ -1115,10 +1119,6 @@
         },
         {
           "path": "docs/PHASE-5-AL-JABR-BLUEPRINT-AR.md",
-          "score": 2
-        },
-        {
-          "path": "docs/PHASE-7-LOCAL-LEARNING-LOOP-AR.md",
           "score": 2
         }
       ]
@@ -1958,8 +1958,8 @@
           "score": 3
         },
         {
-          "path": "AGENT_CONSTITUTION.md",
-          "score": 2
+          "path": "tests/benchmarkSuite.test.ts",
+          "score": 3
         }
       ]
     }
