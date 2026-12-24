@@ -239,11 +239,17 @@ describe('Celasay Workspace UI (Manus-grade Dark Mode + RTL First)', () => {
       expect(screen.getByText('البحث الواسع المتوازي (Wide Research)')).toBeDefined();
       expect(screen.getByText('مصفوفة المقارنة الموحدة:')).toBeDefined();
 
-      // Phase 4 (§10): simulated rows carry an honest read-only evidence tag.
+      // Phase 4 (§10): no fabricated results — an honest empty state first,
+      // then an empty scaffold (user-named rows, blank fields, unlinked tag).
       expect(screen.getByTestId('wide-research-evidence-notice')).toBeDefined();
+      expect(screen.getByTestId('wide-research-empty-state')).toBeDefined();
+      expect(document.body.textContent || '').not.toContain('9.8');
+      fireEvent.click(screen.getByText('إنشاء هيكل المقارنة'));
       const evidenceTags = screen.getAllByTestId('wide-research-evidence-tag');
       expect(evidenceTags.length).toBeGreaterThan(0);
       expect(evidenceTags[0].getAttribute('data-evidence-tag')).toBe('unlinked');
+      expect(screen.queryByTestId('wide-research-empty-state')).toBeNull();
+      expect(document.body.textContent || '').not.toContain('⭐');
 
       const copyBtn = screen.getByText('نسخ كـ Markdown');
       expect(copyBtn).toBeDefined();

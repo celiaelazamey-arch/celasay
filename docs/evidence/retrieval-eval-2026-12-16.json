@@ -9,8 +9,8 @@
   },
   "corpus": {
     "source": "Git-tracked UTF-8 text files read from the local working tree",
-    "files": 816,
-    "sha256": "665964dc02bb295bd1e3c486234f6bf55c9f6c09c47e691865ef3b78f3602eaf",
+    "files": 818,
+    "sha256": "d46e846fb0ced2662e2bfcced00b644b4d417801bdf087fef0aada9df792e289",
     "ranker": "src/lib/repoRetrieval.ts::rankFiles",
     "scannedCharactersPerFile": 8000,
     "beyondPrefixSymbolLookup": "exact whole code identifiers from query/alias variants across the remaining file content",
@@ -170,7 +170,7 @@
       "query": "كيف يرتب rankFiles ملفات مساحة العمل ويراعي سقف الأحرف عند بناء السياق؟",
       "expectedPath": "src/lib/repoRetrieval.ts",
       "expectedScore": 2,
-      "expectedRank": 4,
+      "expectedRank": 5,
       "foundInTop12": true,
       "top12": [
         {
@@ -183,6 +183,10 @@
         },
         {
           "path": "docs/EXTERNAL-REVIEW-PLAN-AR.md",
+          "score": 2
+        },
+        {
+          "path": "docs/REAL-DATA-MIGRATION-PLAN-AR.md",
           "score": 2
         },
         {
@@ -215,10 +219,6 @@
         },
         {
           "path": "docs/AI-SECRETS-2026-PLAN-AR.md",
-          "score": 0.5
-        },
-        {
-          "path": "docs/CELIA-MANUS-2027-RELEASE-READINESS-AR.md",
           "score": 0.5
         }
       ]
@@ -350,7 +350,7 @@
       "query": "ما الفرق بين المطابقة النصية الدقيقة ومطابقة الجذور الجزئية في البحث؟",
       "expectedPath": "src/lib/cells/search.ts",
       "expectedScore": 2,
-      "expectedRank": 30,
+      "expectedRank": 31,
       "foundInTop12": false,
       "top12": [
         {
@@ -371,6 +371,10 @@
         },
         {
           "path": "docs/MANUS-2027-COMPETITIVE-PLAN-AR.md",
+          "score": 2
+        },
+        {
+          "path": "docs/REAL-DATA-MIGRATION-PLAN-AR.md",
           "score": 2
         },
         {
@@ -395,10 +399,6 @@
         },
         {
           "path": "src/app/learn/neural-network/page.tsx",
-          "score": 2
-        },
-        {
-          "path": "src/app/learn/right-tool/page.tsx",
           "score": 2
         }
       ]
@@ -890,7 +890,7 @@
       "query": "لو سألت عن ملف معين، إزاي rankFiles بيختار أعلى 12 ملف للسياق؟",
       "expectedPath": "src/lib/repoRetrieval.ts",
       "expectedScore": 2,
-      "expectedRank": 4,
+      "expectedRank": 5,
       "foundInTop12": true,
       "top12": [
         {
@@ -903,6 +903,10 @@
         },
         {
           "path": "docs/EXTERNAL-REVIEW-PLAN-AR.md",
+          "score": 2
+        },
+        {
+          "path": "docs/REAL-DATA-MIGRATION-PLAN-AR.md",
           "score": 2
         },
         {
@@ -936,10 +940,6 @@
         {
           "path": "docs/VERIFICATION-REPORT-2026-12-12-B-AR.md",
           "score": 0.5833
-        },
-        {
-          "path": "AGENT_CONSTITUTION.md",
-          "score": 0.5
         }
       ]
     },
@@ -1250,7 +1250,7 @@
       "query": "How does rankFiles combine path and body scores before selecting workspace context?",
       "expectedPath": "src/lib/repoRetrieval.ts",
       "expectedScore": 2,
-      "expectedRank": 4,
+      "expectedRank": 5,
       "foundInTop12": true,
       "top12": [
         {
@@ -1263,6 +1263,10 @@
         },
         {
           "path": "docs/EXTERNAL-REVIEW-PLAN-AR.md",
+          "score": 2
+        },
+        {
+          "path": "docs/REAL-DATA-MIGRATION-PLAN-AR.md",
           "score": 2
         },
         {
@@ -1295,10 +1299,6 @@
         },
         {
           "path": "CHANGELOG.md",
-          "score": 0.5
-        },
-        {
-          "path": "docs/google-workspace-oauth-setup.md",
           "score": 0.5
         }
       ]

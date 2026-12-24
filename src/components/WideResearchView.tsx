@@ -7,7 +7,6 @@ import {
   Copy,
   FolderPlus,
   Layers,
-  Loader2,
   Play,
   Sparkles,
   Table,
@@ -27,17 +26,18 @@ interface WideResearchViewProps {
 interface ResearchItem {
   name: string;
   category: string;
-  score: number;
+  /** null = لم يُدخِل المستخدم درجة بعد — لا تُختلق درجة أبدًا. */
+  score: number | null;
   speed: string;
   pricing: string;
   strengths: string;
-  status: 'completed' | 'analyzing' | 'queued';
+  status: 'scaffold';
 }
 
 /**
- * وسم الدليل للصفوف المعروضة (مرحلة 4، §10.2): هذه القائمة تجريبية المحاكاة
- * ولا يرتبط أي صفٍّ فيها بمصدر موثّق، فالوسم الصادق الوحيد هو «لا دليل
- * مرتبط» — وسمٌ للقراءة والعرض فقط، لا يحجب صفًّا ولا يغيّر درجة.
+ * وسم الدليل للصفوف المعروضة (مرحلة 4، §10.2): الصفوف هياكل فارغة بأسماء
+ * من قائمة المستخدم نفسه، بلا أي بيانات مقارنة مُدخلة ولا مصدر مرتبط،
+ * فالوسم الصادق هو «لا دليل مرتبط» — وسمٌ للقراءة والعرض فقط.
  */
 const ROW_EVIDENCE_TAG: ClaimEvidenceTag = 'unlinked';
 
@@ -89,55 +89,7 @@ export default function WideResearchView({
   const [rawItems, setRawItems] = useState(
     'Celasay AI\nManus 2027\nClaude Engineer\nCursor Pro\nDevin AI'
   );
-  const [isSearching, setIsSearching] = useState(false);
-  const [progress, setProgress] = useState(0);
-  const [results, setResults] = useState<ResearchItem[]>([
-    {
-      name: 'Celasay AI',
-      category: lang === 'ar' ? 'وكيل ذاتي متكامل' : 'Autonomous Agent',
-      score: 9.8,
-      speed: 'Adaptive 3-Tier',
-      pricing: lang === 'ar' ? 'توجيه مقيس بـ micro-USD' : 'Metered micro-USD Routing',
-      strengths: lang === 'ar' ? 'حسم الغموض، عزل أمني، تعافي ذاتي، ذاكرة نشطة 100%' : 'Ambiguity Guard, Sandboxed, Self-healing, 100% Recall',
-      status: 'completed',
-    },
-    {
-      name: 'Manus 2027',
-      category: lang === 'ar' ? 'مشغّل متصفح وحاسوب' : 'Computer & Browser Operator',
-      score: 9.1,
-      speed: 'Moderate',
-      pricing: lang === 'ar' ? 'استهلاك مرتفع' : 'Higher Token Usage',
-      strengths: lang === 'ar' ? 'تصفح سحابي حي، تطبيقات محلية' : 'Cloud Browser, Local Studio Apps',
-      status: 'completed',
-    },
-    {
-      name: 'Claude Engineer',
-      category: lang === 'ar' ? 'مساعد تطوير استدلالي' : 'Reasoning Assistant',
-      score: 8.9,
-      speed: 'Balanced',
-      pricing: lang === 'ar' ? 'تكلفة اعتيادية' : 'Standard Pricing',
-      strengths: lang === 'ar' ? 'استدلال عميق متعدد الملفات' : 'Deep Reasoning, Multi-file edits',
-      status: 'completed',
-    },
-    {
-      name: 'Cursor Pro',
-      category: lang === 'ar' ? 'محرر برمجي مدعوم بالذكاء' : 'AI-augmented IDE',
-      score: 8.7,
-      speed: 'Fast',
-      pricing: lang === 'ar' ? 'اشتراك شهري' : 'Monthly Subscription',
-      strengths: lang === 'ar' ? 'إكمال تلقائي فوري وسياق محلي' : 'Inline autocomplete, local context',
-      status: 'completed',
-    },
-    {
-      name: 'Devin AI',
-      category: lang === 'ar' ? 'مهندس برمجيات مستقل' : 'Autonomous Software Engineer',
-      score: 8.5,
-      speed: 'Slow',
-      pricing: lang === 'ar' ? 'مرتفع جداً بالدقيقة' : 'High Per-minute Cost',
-      strengths: lang === 'ar' ? 'حل تذاكر المشاكل المفتوحة' : 'Resolving GitHub issues end-to-end',
-      status: 'completed',
-    },
-  ]);
+  const [results, setResults] = useState<ResearchItem[]>([]);
   const [copied, setCopied] = useState(false);
   const [saved, setSaved] = useState(false);
 
@@ -149,44 +101,21 @@ export default function WideResearchView({
   }, [rawItems]);
 
   const handleStartResearch = () => {
-    if (parsedItems.length === 0 || isSearching) return;
-    setIsSearching(true);
-    setProgress(15);
+    if (parsedItems.length === 0) return;
     setSaved(false);
-
-    // Initial state: queueing items
-    const initialList: ResearchItem[] = parsedItems.map((name) => ({
-      name,
-      category: lang === 'ar' ? 'جاري التحليل المتوازي...' : 'Analyzing in parallel...',
-      score: 8.5,
-      speed: 'Fast',
-      pricing: 'Optimized',
-      strengths: lang === 'ar' ? 'جاري فحص المعايير والمقارنة الحتمية...' : 'Evaluating criteria...',
-      status: 'analyzing',
-    }));
-    setResults(initialList);
-
-    // Simulated parallel batch execution
-    setTimeout(() => setProgress(50), 300);
-    setTimeout(() => setProgress(85), 600);
-    setTimeout(() => {
-      setProgress(100);
-      setIsSearching(false);
-      setResults(
-        parsedItems.map((name, idx) => ({
-          name,
-          category: idx === 0 ? (lang === 'ar' ? 'الخيار الأفضل (Leader)' : 'Top Choice') : (lang === 'ar' ? 'حل منافس' : 'Competitor'),
-          score: Math.max(7.5, Number((9.8 - idx * 0.3).toFixed(1))),
-          speed: idx === 0 ? 'Adaptive 3-Tier' : 'Standard',
-          pricing: idx === 0 ? (lang === 'ar' ? 'توجيه مقيس' : 'Metered Tiering') : (lang === 'ar' ? 'اعتيادي' : 'Standard'),
-          strengths:
-            idx === 0
-              ? lang === 'ar' ? 'حسم الغموض، عزل أمني، تعافي ذاتي، ذاكرة نشطة 100%' : 'Ambiguity Guard, Sandboxed, Self-healing, 100% Recall'
-              : lang === 'ar' ? 'تنفيذ متوازي للمهام القياسية' : 'Parallel benchmark verified',
-          status: 'completed',
-        }))
-      );
-    }, 900);
+    // هيكل صادق: صفٌّ فارغ لكل عنصر من قائمة المستخدم — بلا بحث وهمي،
+    // بلا درجات، وبلا أي نصٍّ مُختلق. تُملأ الحقول من مصادر المستخدم لاحقًا.
+    setResults(
+      parsedItems.map((name) => ({
+        name,
+        category: '',
+        score: null,
+        speed: '',
+        pricing: '',
+        strengths: '',
+        status: 'scaffold' as const,
+      }))
+    );
   };
 
   const handleApplyTemplate = (tmpl: (typeof TEMPLATES)['ar'][0]) => {
@@ -199,10 +128,10 @@ export default function WideResearchView({
     md += `| ${lang === 'ar' ? 'العنصر / المنصة' : 'Item / Platform'} | ${lang === 'ar' ? 'التصنيف' : 'Category'} | ${lang === 'ar' ? 'السرعة' : 'Speed'} | ${lang === 'ar' ? 'التكلفة والوفر' : 'Pricing & Efficiency'} | ${lang === 'ar' ? 'أبرز المزايا' : 'Key Advantages'} | ${lang === 'ar' ? 'التقييم' : 'Score'} |\n`;
     md += '|---|---|---|---|---|---|\n';
     for (const r of results) {
-      md += `| **${r.name}** | ${r.category} | ${r.speed} | ${r.pricing} | ${r.strengths} | ⭐ ${r.score}/10 |\n`;
+      md += `| **${r.name}** | ${r.category || '—'} | ${r.speed || '—'} | ${r.pricing || '—'} | ${r.strengths || '—'} | ${r.score === null ? '—' : `⭐ ${r.score}/10`} |\n`;
     }
-    md += `\n*${lang === 'ar' ? `وسم الدليل: كل صفٍّ تجريبي بلا مصدر مرتبط (${CLAIM_EVIDENCE_TAG_LABELS[ROW_EVIDENCE_TAG].ar}) — وسم للعرض فقط، لا حجب` : `Evidence tag: every row is simulated with no linked source (${CLAIM_EVIDENCE_TAG_LABELS[ROW_EVIDENCE_TAG].en}) — display label only, nothing blocked`}*\n`;
-    md += `\n*${lang === 'ar' ? 'تم التجميع والتحليل المتوازي بواسطة Celasay Wide Research' : 'Generated via Celasay Wide Research'}*\n`;
+    md += `\n*${lang === 'ar' ? `وسم الدليل: صفوف هيكلية بلا بيانات مُدخلة ولا مصدر مرتبط (${CLAIM_EVIDENCE_TAG_LABELS[ROW_EVIDENCE_TAG].ar}) — تُملأ الحقول من مصادرك أنت قبل أي استنتاج` : `Evidence tag: scaffold rows with no entered data and no linked source (${CLAIM_EVIDENCE_TAG_LABELS[ROW_EVIDENCE_TAG].en}) — fill fields from your own sources before drawing any conclusion`}*\n`;
+    md += `\n*${lang === 'ar' ? 'بُني هيكل المقارنة بواسطة Celasay Wide Research — بلا أي بيانات مُدخلة بعد' : 'Comparison scaffold built by Celasay Wide Research — no data entered yet'}*\n`;
     return md;
   };
 
@@ -257,8 +186,8 @@ export default function WideResearchView({
             </div>
             <p className="text-xs text-zinc-400 mt-0.5">
               {lang === 'ar'
-                ? 'تحليل قائمة عناصر أو منتجات في وقت واحد وتجميعها في مصفوفة مقارنة وجدول موحد (NO MIGRATION)'
-                : 'Analyze bulk entities in parallel and compile unified comparison matrix'}
+                ? 'يبني هيكل مقارنة فارغًا من قائمة العناصر التي تكتبها أنت — بلا بيانات مختلقة وبلا درجات (NO MIGRATION)'
+                : 'Builds an empty comparison scaffold from the item list you type — no invented data, no scores (NO MIGRATION)'}
             </p>
           </div>
         </div>
@@ -291,7 +220,7 @@ export default function WideResearchView({
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-zinc-300 uppercase tracking-wider flex items-center gap-2">
               <Sparkles className="w-4 h-4 text-amber-400" />
-              <span>{lang === 'ar' ? 'إعدادات البحث المتوازي' : 'Bulk Research Parameters'}</span>
+              <span>{lang === 'ar' ? 'إعدادات هيكل المقارنة' : 'Comparison Scaffold Parameters'}</span>
             </span>
 
             {/* Quick Templates */}
@@ -329,18 +258,18 @@ export default function WideResearchView({
                   {lang === 'ar' ? 'عدد العناصر المستهدفة' : 'Entity Count'}
                 </label>
                 <div className="px-3.5 py-2 rounded-xl bg-[#0B0D11] border border-[#1E232F] text-xs text-amber-400 font-mono font-semibold">
-                  {parsedItems.length} {lang === 'ar' ? 'عناصر للتحليل المتوازي' : 'items to process'}
+                  {parsedItems.length} {lang === 'ar' ? 'عناصر في القائمة' : 'items in list'}
                 </div>
               </div>
 
               <button
                 type="button"
-                disabled={isSearching || parsedItems.length === 0}
+                disabled={parsedItems.length === 0}
                 onClick={handleStartResearch}
                 className="w-full mt-2 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 disabled:opacity-50 text-white text-xs font-semibold shadow-lg shadow-amber-600/20 transition"
               >
-                {isSearching ? <Loader2 className="w-4 h-4 animate-spin" /> : <Play className="w-4 h-4 fill-white" />}
-                <span>{isSearching ? (lang === 'ar' ? 'جاري التحليل المتوازي...' : 'Analyzing in parallel...') : (lang === 'ar' ? 'بدء البحث المتوازي' : 'Execute Wide Research')}</span>
+                <Play className="w-4 h-4 fill-white" />
+                <span>{lang === 'ar' ? 'إنشاء هيكل المقارنة' : 'Build comparison scaffold'}</span>
               </button>
             </div>
 
@@ -358,21 +287,6 @@ export default function WideResearchView({
             </div>
           </div>
 
-          {/* Progress Bar */}
-          {isSearching && (
-            <div className="space-y-1.5 pt-2">
-              <div className="flex justify-between text-[11px] text-zinc-400">
-                <span>{lang === 'ar' ? 'تقدم المعالجة المتوازية عبر الطابور المحلي' : 'Processing parallel batch via local queue'}</span>
-                <span>{progress}%</span>
-              </div>
-              <div className="w-full h-1.5 rounded-full bg-zinc-800 overflow-hidden">
-                <div
-                  className="h-full bg-amber-500 transition-all duration-300"
-                  style={{ width: `${progress}%` }}
-                />
-              </div>
-            </div>
-          )}
         </div>
 
         {/* Results Matrix Table */}
@@ -383,7 +297,7 @@ export default function WideResearchView({
               <span>{lang === 'ar' ? 'مصفوفة المقارنة الموحدة:' : 'Unified Comparison Matrix:'}</span>
             </h2>
             <span className="text-xs text-zinc-500">
-              {results.length} {lang === 'ar' ? 'سجلات جاهزة' : 'records ready'}
+              {results.length} {lang === 'ar' ? 'صفوف هيكلية' : 'scaffold rows'}
             </span>
           </div>
 
@@ -392,9 +306,20 @@ export default function WideResearchView({
             className="text-[11px] leading-relaxed text-zinc-400 bg-zinc-900/40 border border-[#1E232F] rounded-xl px-3.5 py-2.5"
           >
             {lang === 'ar'
-              ? `وسم الدليل (للقراءة فقط): صفوف هذه المصفوفة تجريبية ولا يرتبط أيٌّ منها بمصدر موثّق، لذا يحمل كل صفٍّ وسم «${CLAIM_EVIDENCE_TAG_LABELS[ROW_EVIDENCE_TAG].ar}». الوسم يعرض الحالة ولا يحجب أي محتوى.`
-              : `Evidence tag (read-only): rows in this matrix are simulated and none is bound to a verified source, so each row carries the "${CLAIM_EVIDENCE_TAG_LABELS[ROW_EVIDENCE_TAG].en}" label. The label displays state; it blocks nothing.`}
+              ? `وسم الدليل (للقراءة فقط): صفوف هذه المصفوفة هياكل فارغة بأسماء قائمتك — لم تُدخَل أي بيانات مقارنة بعد، وكل صفٍّ موسوم «${CLAIM_EVIDENCE_TAG_LABELS[ROW_EVIDENCE_TAG].ar}». املأ الحقول من مصادرك قبل أي استنتاج.`
+              : `Evidence tag (read-only): rows in this matrix are empty scaffolds named from your list — no comparison data entered yet, and each row carries the "${CLAIM_EVIDENCE_TAG_LABELS[ROW_EVIDENCE_TAG].en}" label. Fill fields from your sources before drawing any conclusion.`}
           </p>
+
+          {results.length === 0 && (
+            <p
+              data-testid="wide-research-empty-state"
+              className="text-[11px] leading-relaxed text-zinc-500 border border-dashed border-[#2A2F3D] rounded-xl px-3.5 py-3"
+            >
+              {lang === 'ar'
+                ? 'لا هيكل بعد: اكتب العناصر في القائمة ثم اضغط «إنشاء هيكل المقارنة». لن تُختلق أي بيانات أو درجات — الصفوف تبدأ فارغة تمامًا وتملؤها من مصادرك أنت.'
+                : 'No scaffold yet: type the items, then press "Build comparison scaffold". No data or scores will be invented — rows start completely empty for you to fill from your own sources.'}
+            </p>
+          )}
 
           <div className="overflow-x-auto rounded-2xl border border-[#1E232F] bg-[#12151C]">
             <table className="w-full text-start text-xs border-collapse">
@@ -409,20 +334,10 @@ export default function WideResearchView({
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#1E232F]/70">
-                {results.map((r, idx) => (
-                  <tr
-                    key={r.name}
-                    className={`hover:bg-white/[.02] transition ${
-                      idx === 0 ? 'bg-emerald-500/[.03]' : ''
-                    }`}
-                  >
+                {results.map((r) => (
+                  <tr key={r.name} className="hover:bg-white/[.02] transition">
                     <td className="py-3.5 px-4 font-semibold text-white">
-                      <span className="flex items-center gap-2">
-                        {idx === 0 && (
-                          <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
-                        )}
-                        <span>{r.name}</span>
-                      </span>
+                      <span>{r.name}</span>
                       <span
                         data-testid="wide-research-evidence-tag"
                         data-evidence-tag={ROW_EVIDENCE_TAG}
@@ -433,20 +348,12 @@ export default function WideResearchView({
                           : CLAIM_EVIDENCE_TAG_LABELS[ROW_EVIDENCE_TAG].en}
                       </span>
                     </td>
-                    <td className="py-3.5 px-4 text-zinc-400">{r.category}</td>
-                    <td className="py-3.5 px-4 font-mono text-zinc-300">
-                      <span className={r.speed.includes('+') ? 'text-emerald-400 font-bold' : ''}>
-                        {r.speed}
-                      </span>
-                    </td>
-                    <td className="py-3.5 px-4 font-mono text-zinc-300">
-                      <span className={r.pricing.includes('Metered') || r.pricing.includes('مقيس') ? 'text-emerald-400 font-bold' : ''}>
-                        {r.pricing}
-                      </span>
-                    </td>
-                    <td className="py-3.5 px-4 text-zinc-400 max-w-xs">{r.strengths}</td>
+                    <td className="py-3.5 px-4 text-zinc-400">{r.category || '—'}</td>
+                    <td className="py-3.5 px-4 font-mono text-zinc-300">{r.speed || '—'}</td>
+                    <td className="py-3.5 px-4 font-mono text-zinc-300">{r.pricing || '—'}</td>
+                    <td className="py-3.5 px-4 text-zinc-400 max-w-xs">{r.strengths || '—'}</td>
                     <td className="py-3.5 px-4 font-mono font-bold text-amber-400">
-                      ⭐ {r.score}
+                      {r.score === null ? '—' : `⭐ ${r.score}`}
                     </td>
                   </tr>
                 ))}
