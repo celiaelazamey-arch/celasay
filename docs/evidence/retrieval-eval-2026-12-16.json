@@ -9,8 +9,8 @@
   },
   "corpus": {
     "source": "Git-tracked UTF-8 text files read from the local working tree",
-    "files": 826,
-    "sha256": "2db8489553e3e4bc47428912feb340d064323ce21a8f9c980567500dc6d18627",
+    "files": 829,
+    "sha256": "4193eda68cee9b90b4e732565b9380e4f1230678dbcdea40866bfbeb2888429b",
     "ranker": "src/lib/repoRetrieval.ts::rankFiles",
     "scannedCharactersPerFile": 8000,
     "beyondPrefixSymbolLookup": "exact whole code identifiers from query/alias variants across the remaining file content",
@@ -338,7 +338,7 @@
           "score": 2
         },
         {
-          "path": "src/lib/patchProposal.ts",
+          "path": "src/lib/makerChecker.ts",
           "score": 2
         }
       ]
@@ -410,9 +410,13 @@
       "query": "كيف يُرفض المستخدم غير المسجل قبل تنفيذ طلب وكيل المحادثة؟",
       "expectedPath": "src/app/api/agent/route.ts",
       "expectedScore": 7,
-      "expectedRank": 2,
+      "expectedRank": 3,
       "foundInTop12": true,
       "top12": [
+        {
+          "path": "AGENT_CONSTITUTION.md",
+          "score": 7
+        },
         {
           "path": "docs/AGENT-SYSTEM-REVIEW-2027.md",
           "score": 7
@@ -424,10 +428,6 @@
         {
           "path": "tools/agent_system_review.py",
           "score": 7
-        },
-        {
-          "path": "AGENT_CONSTITUTION.md",
-          "score": 6
         },
         {
           "path": "docs/DEPLOYMENT-AGENT-AR.md",
@@ -698,7 +698,7 @@
           "score": 3
         },
         {
-          "path": "CHANGELOG.md",
+          "path": "AGENT_CONSTITUTION.md",
           "score": 2
         }
       ]
@@ -926,6 +926,10 @@
           "score": 0.6667
         },
         {
+          "path": "AGENT_CONSTITUTION.md",
+          "score": 0.5833
+        },
+        {
           "path": "docs/AI-THEORY-TO-SYSTEM-AR.md",
           "score": 0.5833
         },
@@ -936,10 +940,6 @@
         {
           "path": "docs/VERIFICATION-REPORT-2026-12-12-B-AR.md",
           "score": 0.5833
-        },
-        {
-          "path": "AGENT_CONSTITUTION.md",
-          "score": 0.5
         }
       ]
     },
@@ -1130,9 +1130,13 @@
       "query": "مين بيرفض الطلب لو المستخدم مش عامل تسجيل دخول على /api/agent؟",
       "expectedPath": "src/app/api/agent/route.ts",
       "expectedScore": 7,
-      "expectedRank": 2,
+      "expectedRank": 3,
       "foundInTop12": true,
       "top12": [
+        {
+          "path": "AGENT_CONSTITUTION.md",
+          "score": 7
+        },
         {
           "path": "docs/AGENT-SYSTEM-REVIEW-2027.md",
           "score": 7
@@ -1144,10 +1148,6 @@
         {
           "path": "tools/agent_system_review.py",
           "score": 7
-        },
-        {
-          "path": "AGENT_CONSTITUTION.md",
-          "score": 6
         },
         {
           "path": "docs/DEPLOYMENT-AGENT-AR.md",
@@ -1798,6 +1798,10 @@
           "score": 3.4
         },
         {
+          "path": "AGENT_CONSTITUTION.md",
+          "score": 3.2
+        },
+        {
           "path": "docs/AGENT-SYSTEM-REVIEW-2027.md",
           "score": 3.2
         },
@@ -1835,10 +1839,6 @@
         },
         {
           "path": "tests/agentGuardrails.test.ts",
-          "score": 3
-        },
-        {
-          "path": "tests/agentLoop.test.ts",
           "score": 3
         }
       ]
@@ -1958,7 +1958,7 @@
           "score": 3
         },
         {
-          "path": "CHANGELOG.md",
+          "path": "AGENT_CONSTITUTION.md",
           "score": 2
         }
       ]

@@ -33,6 +33,11 @@ import {
 } from '@/lib/planVerifier';
 import type { PlanApproval, PlanStep, ToolContract, ToolEffect } from '@/lib/planVerifier';
 import {
+  reviewWithMakerChecker,
+  shouldRunMakerChecker,
+  type MakerCheckerClient,
+} from '@/lib/makerChecker';
+import {
   compileShadowIntentContract,
   detectGoalAmbiguity,
   type IntentContract,
@@ -1295,6 +1300,15 @@ export interface AgentLoopOptions extends ExternalLLMOptions {
    * صادق. بلا `planCardEnabled` تُتجاهل تمامًا (المسار التفاعلي القديم).
    */
   approvedSteps?: PlanStep[];
+  /**
+   * G2a — بوابة Maker–Checker (مدقق ثانٍ مستقل): **مفعّلة افتراضيًا**
+   * (fail-closed) لكل أداة يستوجب عقدها اعتمادًا (`contractRequiresApproval`).
+   * الإطفاء الصريح الوحيد `false` (مفتاح تشغيلي `CELASAY_MAKER_CHECKER=off`).
+   * الأدوات الحالية كلها `READ_ONLY` فلا تتأثر؛ أول أداة حرجة تُحرس تلقائيًا.
+   */
+  makerCheckerEnabled?: boolean;
+  /** عميل المدقق المحقون للاختبار؛ الافتراضي نداء نموذج مستقل عبر `callOnce`. */
+  makerChecker?: MakerCheckerClient;
 }
 
 /** يفك مغلّف الحلقة بنفس تسامح المُنقّح القائم (أسوار ``` + استخراج أول كائن). */
@@ -2047,6 +2061,34 @@ export async function runAgentLoop(
     throw lastError ?? new Error('external-llm-error');
   };
 
+  // G2a — Maker–Checker: مراجعة ثانية مستقلة قبل تنفيذ الأدوات الحرجة.
+  // العميل الافتراضي نداء نموذج بموجه نظامي خاص وعقد حكم صارم (انظر
+  // makerChecker.ts)؛ مهلة البوابة تحكم، وcallOnce يبقى بمهلاته الداخلية.
+  const makerCheckerClient: MakerCheckerClient =
+    options.makerChecker ??
+    (async ({ system, user }) =>
+      callOnce([
+        { role: 'system', content: system },
+        { role: 'user', content: user },
+      ]));
+  const enforceMakerChecker = async (
+    toolName: string,
+    args: Record<string, unknown>,
+    planFingerprintCtx?: string
+  ): Promise<string | null> => {
+    const contract = LOOP_TOOL_CONTRACTS.find((c) => c.name === toolName);
+    if (!contract || !shouldRunMakerChecker(contract, options.makerCheckerEnabled)) return null;
+    const verdict = await reviewWithMakerChecker({
+      toolName,
+      args,
+      permission: contract.permission,
+      planFingerprint: planFingerprintCtx,
+      checker: makerCheckerClient,
+      signal: options.signal,
+    });
+    return verdict.allowed ? null : verdict.reason;
+  };
+
   // حسم الغموض البشري (Gate 4):
   // الامتناع التام عن تعديل أي ملف في مساحة العمل عند رصد طلب غامض أو غير محدد،
   // وطرح سؤال استيضاحي حاسم واحد مع خيارات محددة دون استدعاء أي أداة كتابة.
@@ -2116,6 +2158,7 @@ export async function runAgentLoop(
         })
       );
     }
+    const approvedPlanFingerprint = planFingerprint(approvedSteps);
     const toolResults: { tool: string; ok: boolean; output: string }[] = [];
     for (const planStep of approvedSteps.slice(0, LOOP_MAX_STEPS)) {
       if (options.signal?.aborted) throw options.signal.reason ?? new Error('aborted');
@@ -2134,8 +2177,13 @@ export async function runAgentLoop(
         output = `unknown-tool: ${planStep.toolName}. available: ${activeTools.map((t) => t.name).join(', ')}`;
       } else {
         const argProblem = validateToolArgs(spec.parameters, args);
+        const makerCheckerBlock = argProblem
+          ? null
+          : await enforceMakerChecker(planStep.toolName, args, approvedPlanFingerprint);
         if (argProblem) {
           output = argProblem;
+        } else if (makerCheckerBlock) {
+          output = `maker-checker-blocked: ${makerCheckerBlock}`;
         } else {
           try {
             const out = await spec.run(args, currentFiles, toolCtx);
@@ -2265,6 +2313,10 @@ export async function runAgentLoop(
         : undefined;
       const argProblem =
         shadow.shouldBlock || approvalProblem ? null : validateToolArgs(spec.parameters, args);
+      const makerCheckerBlock =
+        !approvalProblem && !shadow.shouldBlock && !argProblem
+          ? await enforceMakerChecker(toolName, args)
+          : null;
       if (approvalProblem) {
         failure = {
           phase: 'args',
@@ -2279,6 +2331,12 @@ export async function runAgentLoop(
         };
       } else if (argProblem) {
         failure = { phase: 'args', problem: argProblem, output: argProblem };
+      } else if (makerCheckerBlock) {
+        failure = {
+          phase: 'args',
+          problem: 'maker-checker-blocked',
+          output: `maker-checker-blocked: ${makerCheckerBlock}`,
+        };
       } else {
         try {
           out = await spec.run(args, currentFiles, toolCtx);

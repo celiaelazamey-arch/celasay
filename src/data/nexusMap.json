@@ -6,7 +6,7 @@
     "repo": "celiaelazamey-arch/celasay",
     "productionUrl": "https://celasay.pro",
     "healthPath": "/api/health",
-    "repoFiles": 882,
+    "repoFiles": 885,
     "driveFiles": 113,
     "drivePresent": 79,
     "drivePending": 34,
@@ -18,7 +18,7 @@
     "vercelScope": "إحالة README.md إلى / فقط؛ ليست جرد نشر أو مسارات منشورة"
   },
   "counts": {
-    "github": 882,
+    "github": 885,
     "drive": 113,
     "vercel": 1
   },
@@ -2686,6 +2686,12 @@
       ]
     },
     {
+      "path": "src/lib/makerChecker.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "src/lib/manusDoc.ts",
       "surfaces": [
         "github"
@@ -3293,6 +3299,12 @@
     },
     {
       "path": "tests/agentLoopPlanCard.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/agentMakerChecker.test.ts",
       "surfaces": [
         "github"
       ]
@@ -4007,6 +4019,12 @@
     },
     {
       "path": "tests/loopToolsReadOnly.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/makerChecker.test.ts",
       "surfaces": [
         "github"
       ]

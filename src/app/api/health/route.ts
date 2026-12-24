@@ -225,6 +225,9 @@ export async function GET(req: NextRequest) {
         // المرحلة 2 (§10): حالة علم بطاقة الخطة — presence-only كسائر الحقول؛
         // العميل يعرف منه أن وضع agent يمر ببطاقة اعتماد قبل التنفيذ.
         planCardEnabled: process.env.CELASAY_PLAN_CARD?.trim().toLowerCase() === 'on',
+        // G2a: حالة بوابة Maker–Checker — presence-only كسائر الحقول.
+        makerCheckerEnabled:
+          process.env.CELASAY_MAKER_CHECKER?.trim().toLowerCase() !== 'off',
       },
       subsystems,
     },

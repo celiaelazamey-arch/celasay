@@ -756,6 +756,8 @@ export async function POST(req: NextRequest) {
                   planCardEnabled: planCardEnabledFromEnv(),
                   planApproval: readPlanApproval(body),
                   approvedSteps: readApprovedSteps(body),
+                  makerCheckerEnabled:
+                    process.env.CELASAY_MAKER_CHECKER?.trim().toLowerCase() !== 'off',
                   onStep: (s) =>
                     emit('status', {
                       phase: 'tool',
@@ -887,6 +889,8 @@ export async function POST(req: NextRequest) {
                 planCardEnabled: planCardEnabledFromEnv(),
                 planApproval: readPlanApproval(body),
                 approvedSteps: readApprovedSteps(body),
+                makerCheckerEnabled:
+                  process.env.CELASAY_MAKER_CHECKER?.trim().toLowerCase() !== 'off',
               })
             : await runExternalLLM(prompt, lang, mode, apiSettings, currentFiles, {
                 modelId,
