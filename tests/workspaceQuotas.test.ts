@@ -3,6 +3,8 @@ import {
   WORKSPACE_QUOTA_HTTP_TIMEOUT_MS,
   consumeWorkspaceQuota,
   getWorkspaceQuota,
+  releaseWorkspaceQuota,
+  reserveWorkspaceQuota,
   type WorkspaceQuota,
 } from '@/lib/workspaceQuotas';
 
@@ -342,5 +344,260 @@ describe('consumeWorkspaceQuota', () => {
         reason: 'unavailable',
       });
     }
+  });
+});
+
+const REQUEST_ID = '22222222-3333-4444-8555-666666666666';
+const OTHER_REQUEST_ID = '33333333-4444-4555-8666-777777777777';
+
+describe('reserveWorkspaceQuota (G4)', () => {
+  it('returns not-configured without calling fetch when service env is missing', async () => {
+    vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', '');
+    const fetchMock = installFetch(() => Response.json(VALID_ROW));
+    expect(
+      await reserveWorkspaceQuota({ userId: USER_ID, requestId: REQUEST_ID, amount: 5 })
+    ).toEqual({ ok: false, reason: 'not-configured' });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('returns invalid-input without calling fetch for bad userId/requestId or non-positive/unsafe amounts', async () => {
+    const fetchMock = installFetch(() => Response.json(VALID_ROW));
+    const badInputs = [
+      { userId: 'not-a-uuid', requestId: REQUEST_ID, amount: 1 },
+      { userId: USER_ID, requestId: 'not-a-uuid', amount: 1 },
+      { userId: USER_ID, requestId: '', amount: 1 },
+      { userId: USER_ID, requestId: '   ', amount: 1 },
+      { userId: USER_ID, requestId: REQUEST_ID, amount: 0 },
+      { userId: USER_ID, requestId: REQUEST_ID, amount: -2 },
+      { userId: USER_ID, requestId: REQUEST_ID, amount: 2.5 },
+      { userId: USER_ID, requestId: REQUEST_ID, amount: Number.NaN },
+      { userId: USER_ID, requestId: REQUEST_ID, amount: Number.MAX_SAFE_INTEGER + 1 },
+    ];
+    for (const input of badInputs) {
+      expect(await reserveWorkspaceQuota(input), JSON.stringify(input)).toEqual({
+        ok: false,
+        reason: 'invalid-input',
+      });
+    }
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('calls reserve_workspace_quota with exact { p_user_id, p_request_id, p_amount } and surfaces replayed flag', async () => {
+    const updated: WorkspaceQuota = { ...VALID_ROW, consumed_units: 40 };
+    const fetchMock = installFetch(async () =>
+      Response.json({ ...updated, reservation_replayed: false })
+    );
+
+    const outcome = await reserveWorkspaceQuota({
+      userId: `  ${USER_ID.toUpperCase()}  `,
+      requestId: `  ${REQUEST_ID.toUpperCase()}  `,
+      amount: 15,
+    });
+    expect(outcome).toEqual({
+      ok: true,
+      quota: updated,
+      remaining_units: 60,
+      replayed: false,
+    });
+
+    const [urlArg, initArg] = fetchMock.mock.calls[0]!;
+    expect(String(urlArg)).toBe(`${URL_BASE}/rest/v1/rpc/reserve_workspace_quota`);
+    expect(initArg?.method).toBe('POST');
+    expect(initArg?.cache).toBe('no-store');
+    expect(initArg?.redirect).toBe('error');
+    expect(initArg?.signal).toBeInstanceOf(AbortSignal);
+    expect(JSON.parse(String(initArg?.body))).toEqual({
+      p_user_id: USER_ID,
+      p_request_id: REQUEST_ID,
+      p_amount: 15,
+    });
+
+    installFetch(async () =>
+      Response.json({ ...updated, reservation_replayed: true })
+    );
+    expect(
+      await reserveWorkspaceQuota({ userId: USER_ID, requestId: REQUEST_ID, amount: 15 })
+    ).toEqual({ ok: true, quota: updated, remaining_units: 60, replayed: true });
+  });
+
+  it('maps P0010/P0011/P0013/P0014 and 22023-family to closed reasons without leaking upstream text', async () => {
+    const cases: Array<[string, string]> = [
+      ['P0010', 'quota-exceeded'],
+      ['P0011', 'quota-not-configured'],
+      ['P0013', 'reservation-mismatch'],
+      ['P0014', 'reservation-released'],
+      ['22023', 'invalid-input'],
+      ['23514', 'invalid-input'],
+      ['22P02', 'invalid-input'],
+    ];
+    for (const [code, reason] of cases) {
+      installFetch(async () =>
+        responseWithCode({ code, message: 'internal detail should not leak' }, 400)
+      );
+      const outcome = await reserveWorkspaceQuota({
+        userId: USER_ID,
+        requestId: REQUEST_ID,
+        amount: 1,
+      });
+      expect(outcome, code).toEqual({ ok: false, reason });
+      expect(JSON.stringify(outcome)).not.toContain('internal detail');
+    }
+  });
+
+  it('maps unknown codes, network/timeout, malformed payloads, missing/non-boolean flag, and mismatched user_id to unavailable', async () => {
+    for (const code of ['P0012', '42883', 'PGRST202', '42501', '22003']) {
+      installFetch(async () => responseWithCode({ code, message: 'nope' }, 404));
+      expect(
+        await reserveWorkspaceQuota({ userId: USER_ID, requestId: REQUEST_ID, amount: 1 }),
+        code
+      ).toEqual({ ok: false, reason: 'unavailable' });
+    }
+
+    installFetch(async () => {
+      throw new TypeError('fetch failed');
+    });
+    expect(
+      await reserveWorkspaceQuota({ userId: USER_ID, requestId: REQUEST_ID, amount: 1 })
+    ).toEqual({ ok: false, reason: 'unavailable' });
+
+    installFetch(async () => {
+      throw new DOMException('signal timed out', 'TimeoutError');
+    });
+    expect(
+      await reserveWorkspaceQuota({ userId: USER_ID, requestId: REQUEST_ID, amount: 1 })
+    ).toEqual({ ok: false, reason: 'unavailable' });
+
+    const badPayloads: unknown[] = [
+      null,
+      VALID_ROW, // missing reservation_replayed flag
+      { ...VALID_ROW, reservation_replayed: 'false' },
+      { ...VALID_ROW, reservation_replayed: 0 },
+      { ...VALID_ROW, reservation_replayed: true, user_id: OTHER_USER_ID },
+      { ...VALID_ROW, reservation_replayed: true, consumed_units: 101 },
+    ];
+    for (const body of badPayloads) {
+      installFetch(async () => Response.json(body));
+      expect(
+        await reserveWorkspaceQuota({ userId: USER_ID, requestId: REQUEST_ID, amount: 1 }),
+        JSON.stringify(body)
+      ).toEqual({ ok: false, reason: 'unavailable' });
+    }
+  });
+});
+
+describe('releaseWorkspaceQuota (G4)', () => {
+  it('returns not-configured/invalid-input without calling fetch for missing env or bad ids', async () => {
+    vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', '');
+    const fetchMock = installFetch(() => Response.json(VALID_ROW));
+    expect(await releaseWorkspaceQuota({ userId: USER_ID, requestId: REQUEST_ID })).toEqual({
+      ok: false,
+      reason: 'not-configured',
+    });
+
+    vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'test-service-role-key');
+    for (const input of [
+      { userId: 'bad', requestId: REQUEST_ID },
+      { userId: USER_ID, requestId: 'bad' },
+      { userId: USER_ID, requestId: '' },
+    ]) {
+      expect(await releaseWorkspaceQuota(input)).toEqual({
+        ok: false,
+        reason: 'invalid-input',
+      });
+    }
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('calls release_workspace_quota with exact { p_user_id, p_request_id } and surfaces released flag (true then false no-op)', async () => {
+    const afterRelease: WorkspaceQuota = { ...VALID_ROW, consumed_units: 10 };
+    const fetchMock = installFetch(async () =>
+      Response.json({ ...afterRelease, quota_released: true })
+    );
+
+    const outcome = await releaseWorkspaceQuota({
+      userId: `  ${USER_ID.toUpperCase()}  `,
+      requestId: `  ${REQUEST_ID.toUpperCase()}  `,
+    });
+    expect(outcome).toEqual({
+      ok: true,
+      quota: afterRelease,
+      remaining_units: 90,
+      released: true,
+    });
+
+    const [urlArg, initArg] = fetchMock.mock.calls[0]!;
+    expect(String(urlArg)).toBe(`${URL_BASE}/rest/v1/rpc/release_workspace_quota`);
+    expect(JSON.parse(String(initArg?.body))).toEqual({
+      p_user_id: USER_ID,
+      p_request_id: REQUEST_ID,
+    });
+
+    // Second release of the same key: server reports a safe no-op.
+    installFetch(async () => Response.json({ ...afterRelease, quota_released: false }));
+    expect(await releaseWorkspaceQuota({ userId: USER_ID, requestId: REQUEST_ID })).toEqual({
+      ok: true,
+      quota: afterRelease,
+      remaining_units: 90,
+      released: false,
+    });
+  });
+
+  it('maps P0011/P0012/P0013 and 22023-family to closed reasons without leaking upstream text', async () => {
+    const cases: Array<[string, string]> = [
+      ['P0011', 'quota-not-configured'],
+      ['P0012', 'reservation-not-found'],
+      ['P0013', 'reservation-mismatch'],
+      ['22023', 'invalid-input'],
+      ['23514', 'invalid-input'],
+      ['22P02', 'invalid-input'],
+    ];
+    for (const [code, reason] of cases) {
+      installFetch(async () =>
+        responseWithCode({ code, message: 'internal detail should not leak' }, 400)
+      );
+      const outcome = await releaseWorkspaceQuota({ userId: USER_ID, requestId: REQUEST_ID });
+      expect(outcome, code).toEqual({ ok: false, reason });
+      expect(JSON.stringify(outcome)).not.toContain('internal detail');
+    }
+  });
+
+  it('maps unknown codes, network/timeout, malformed payloads, missing/non-boolean flag, and mismatched user_id to unavailable', async () => {
+    for (const code of ['P0010', '42883', '42501', 'PGRST205']) {
+      installFetch(async () => responseWithCode({ code, message: 'nope' }, 404));
+      expect(
+        await releaseWorkspaceQuota({ userId: USER_ID, requestId: REQUEST_ID }),
+        code
+      ).toEqual({ ok: false, reason: 'unavailable' });
+    }
+
+    installFetch(async () => {
+      throw new DOMException('signal timed out', 'TimeoutError');
+    });
+    expect(await releaseWorkspaceQuota({ userId: USER_ID, requestId: REQUEST_ID })).toEqual({
+      ok: false,
+      reason: 'unavailable',
+    });
+
+    const badPayloads: unknown[] = [
+      null,
+      VALID_ROW, // missing quota_released flag
+      { ...VALID_ROW, quota_released: 'true' },
+      { ...VALID_ROW, quota_released: true, user_id: OTHER_USER_ID },
+    ];
+    for (const body of badPayloads) {
+      installFetch(async () => Response.json(body));
+      expect(
+        await releaseWorkspaceQuota({ userId: USER_ID, requestId: REQUEST_ID }),
+        JSON.stringify(body)
+      ).toEqual({ ok: false, reason: 'unavailable' });
+    }
+
+    // A different request id releases independently (sanity: no shared state between keys).
+    installFetch(async () =>
+      Response.json({ ...VALID_ROW, quota_released: true })
+    );
+    expect(
+      await releaseWorkspaceQuota({ userId: USER_ID, requestId: OTHER_REQUEST_ID })
+    ).toEqual({ ok: true, quota: VALID_ROW, remaining_units: 75, released: true });
   });
 });

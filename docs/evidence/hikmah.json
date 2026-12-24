@@ -132,7 +132,7 @@
       "percent": 30.0
     }
   ],
-  "modules": 217,
+  "modules": 218,
   "reachable": 207,
   "unlinked": [
     "src/lib/architectureEvidence.ts",
@@ -143,6 +143,7 @@
     "src/lib/cells/examples.ts",
     "src/lib/cells/index.ts",
     "src/lib/goldenRunner.ts",
+    "src/lib/quotaReservation.ts",
     "src/lib/systemSnapshot.ts",
     "src/lib/workspaceQuotas.ts"
   ],

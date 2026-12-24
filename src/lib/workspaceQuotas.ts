@@ -14,7 +14,12 @@ import { resolveServiceEnv } from '@/lib/supabaseServiceEnv';
  *   `20261222000000_workspace_quotas.sql`, live callers must wait until an
  *   idempotent `refund / release` contract exists so failed operations cannot
  *   permanently consume user quota.
- * - Cumulative ceiling only (no period reset, no refund RPC here).
+ * - Cumulative ceiling only (no period reset). G4 added the refund contract this
+ *   module was waiting for: `reserveWorkspaceQuota` / `releaseWorkspaceQuota` over
+ *   migration `20261224000000_workspace_quota_reservations.sql`. The contract is
+ *   ready, but live wiring is deliberately still off: no code provisions quota
+ *   rows or limits yet, and inventing that policy here could lock every user out.
+ *   Wiring is an owner decision (see docs/REVERSE-ENGINEERING-REPORT §11, G4).
  *
  * Database boundary:
  * - Reads query PostgREST on `public.workspace_quotas` with `service_role`.
@@ -54,6 +59,8 @@ export const WORKSPACE_QUOTA_HTTP_TIMEOUT_MS = 2_500;
 
 const WORKSPACE_QUOTAS_TABLE = 'workspace_quotas';
 const CONSUME_WORKSPACE_QUOTA_RPC = 'consume_workspace_quota';
+const RESERVE_WORKSPACE_QUOTA_RPC = 'reserve_workspace_quota';
+const RELEASE_WORKSPACE_QUOTA_RPC = 'release_workspace_quota';
 
 // Local copy keeps this module independent of accountEntitlements.
 const UUID_PATTERN =
@@ -92,6 +99,43 @@ export type ReadWorkspaceQuotaOutcome =
 export type ConsumeWorkspaceQuotaOutcome =
   | { ok: true; quota: WorkspaceQuota; remaining_units: number }
   | { ok: false; reason: ConsumeWorkspaceQuotaFailure };
+
+export interface ReserveWorkspaceQuotaInput {
+  userId: string;
+  /** Caller-generated idempotency key; one value per reservation attempt. */
+  requestId: string;
+  amount: number;
+}
+
+export interface ReleaseWorkspaceQuotaInput {
+  userId: string;
+  requestId: string;
+}
+
+export type ReserveWorkspaceQuotaFailure =
+  | 'not-configured'
+  | 'unavailable'
+  | 'quota-not-configured'
+  | 'quota-exceeded'
+  | 'reservation-mismatch'
+  | 'reservation-released'
+  | 'invalid-input';
+
+export type ReleaseWorkspaceQuotaFailure =
+  | 'not-configured'
+  | 'unavailable'
+  | 'quota-not-configured'
+  | 'reservation-not-found'
+  | 'reservation-mismatch'
+  | 'invalid-input';
+
+export type ReserveWorkspaceQuotaOutcome =
+  | { ok: true; quota: WorkspaceQuota; remaining_units: number; replayed: boolean }
+  | { ok: false; reason: ReserveWorkspaceQuotaFailure };
+
+export type ReleaseWorkspaceQuotaOutcome =
+  | { ok: true; quota: WorkspaceQuota; remaining_units: number; released: boolean }
+  | { ok: false; reason: ReleaseWorkspaceQuotaFailure };
 
 function normalizeUserId(value: unknown): string | null {
   if (typeof value !== 'string') return null;
@@ -197,8 +241,9 @@ export async function getWorkspaceQuota(userId: string): Promise<ReadWorkspaceQu
 /**
  * Atomically deduct `amount` units via `consume_workspace_quota(p_user_id, p_amount)`.
  *
- * Caller contract: do NOT invoke from a live user route or agent loop until
- * idempotent `refund / release` exists in Postgres.
+ * Caller contract: prefer `reserveWorkspaceQuota` + `releaseWorkspaceQuota`
+ * (see `@/lib/quotaReservation`) where a failed operation must not consume
+ * quota; this cumulative consume remains for non-refundable deductions.
  */
 export async function consumeWorkspaceQuota(
   input: ConsumeWorkspaceQuotaInput
@@ -251,4 +296,169 @@ export async function consumeWorkspaceQuota(
     return { ok: false, reason: 'unavailable' };
   }
   return toSuccessOutcome(payload);
+}
+
+function isQuotaRowWithFlag(
+  payload: unknown,
+  flag: string
+): payload is WorkspaceQuota & Record<string, unknown> {
+  if (!isWorkspaceQuota(payload)) return false;
+  return typeof (payload as unknown as Record<string, unknown>)[flag] === 'boolean';
+}
+
+/**
+ * Reserve `amount` units under a caller-supplied idempotency key.
+ *
+ * Replaying the same `{ userId, requestId, amount }` deducts once and returns
+ * `replayed: true`; reusing the key with a different user/amount fails closed
+ * (`reservation-mismatch`), and a released key can never be reserved again
+ * (`reservation-released`).
+ */
+export async function reserveWorkspaceQuota(
+  input: ReserveWorkspaceQuotaInput
+): Promise<ReserveWorkspaceQuotaOutcome> {
+  const env = resolveServiceEnv();
+  if (!env) return { ok: false, reason: 'not-configured' };
+
+  const normalizedUserId = normalizeUserId(input.userId);
+  const normalizedRequestId = normalizeUserId(input.requestId);
+  if (
+    !normalizedUserId ||
+    !normalizedRequestId ||
+    !isPositiveSafeInteger(input.amount)
+  ) {
+    return { ok: false, reason: 'invalid-input' };
+  }
+
+  let res: Response;
+  try {
+    res = await fetch(`${env.url}/rest/v1/rpc/${RESERVE_WORKSPACE_QUOTA_RPC}`, {
+      method: 'POST',
+      headers: serviceHeaders(env.serviceKey),
+      cache: 'no-store',
+      redirect: 'error',
+      signal: AbortSignal.timeout(WORKSPACE_QUOTA_HTTP_TIMEOUT_MS),
+      body: JSON.stringify({
+        p_user_id: normalizedUserId,
+        p_request_id: normalizedRequestId,
+        p_amount: input.amount,
+      }),
+    });
+  } catch {
+    return { ok: false, reason: 'unavailable' };
+  }
+
+  if (!res.ok) {
+    const payload: unknown = await res.json().catch(() => null);
+    const code = errorCodeOf(payload);
+    switch (code) {
+      case 'P0010':
+        return { ok: false, reason: 'quota-exceeded' };
+      case 'P0011':
+        return { ok: false, reason: 'quota-not-configured' };
+      case 'P0013':
+        return { ok: false, reason: 'reservation-mismatch' };
+      case 'P0014':
+        return { ok: false, reason: 'reservation-released' };
+      case '22023':
+      case '23514':
+      case '22P02':
+        return { ok: false, reason: 'invalid-input' };
+      default:
+        return { ok: false, reason: 'unavailable' };
+    }
+  }
+
+  const payload: unknown = await res.json().catch(() => null);
+  if (!isQuotaRowWithFlag(payload, 'reservation_replayed')) {
+    return { ok: false, reason: 'unavailable' };
+  }
+  if (payload.user_id.toLowerCase() !== normalizedUserId) {
+    return { ok: false, reason: 'unavailable' };
+  }
+  const quota: WorkspaceQuota = {
+    user_id: payload.user_id,
+    quota_limit: payload.quota_limit,
+    consumed_units: payload.consumed_units,
+    created_at: payload.created_at,
+    updated_at: payload.updated_at,
+  };
+  return {
+    ...toSuccessOutcome(quota),
+    replayed: payload.reservation_replayed as boolean,
+  };
+}
+
+/**
+ * Release (refund) a previous reservation exactly once.
+ *
+ * Releasing an already-released key is a safe no-op (`released: false`); an
+ * unknown key fails (`reservation-not-found`) and never credits units.
+ */
+export async function releaseWorkspaceQuota(
+  input: ReleaseWorkspaceQuotaInput
+): Promise<ReleaseWorkspaceQuotaOutcome> {
+  const env = resolveServiceEnv();
+  if (!env) return { ok: false, reason: 'not-configured' };
+
+  const normalizedUserId = normalizeUserId(input.userId);
+  const normalizedRequestId = normalizeUserId(input.requestId);
+  if (!normalizedUserId || !normalizedRequestId) {
+    return { ok: false, reason: 'invalid-input' };
+  }
+
+  let res: Response;
+  try {
+    res = await fetch(`${env.url}/rest/v1/rpc/${RELEASE_WORKSPACE_QUOTA_RPC}`, {
+      method: 'POST',
+      headers: serviceHeaders(env.serviceKey),
+      cache: 'no-store',
+      redirect: 'error',
+      signal: AbortSignal.timeout(WORKSPACE_QUOTA_HTTP_TIMEOUT_MS),
+      body: JSON.stringify({
+        p_user_id: normalizedUserId,
+        p_request_id: normalizedRequestId,
+      }),
+    });
+  } catch {
+    return { ok: false, reason: 'unavailable' };
+  }
+
+  if (!res.ok) {
+    const payload: unknown = await res.json().catch(() => null);
+    const code = errorCodeOf(payload);
+    switch (code) {
+      case 'P0011':
+        return { ok: false, reason: 'quota-not-configured' };
+      case 'P0012':
+        return { ok: false, reason: 'reservation-not-found' };
+      case 'P0013':
+        return { ok: false, reason: 'reservation-mismatch' };
+      case '22023':
+      case '23514':
+      case '22P02':
+        return { ok: false, reason: 'invalid-input' };
+      default:
+        return { ok: false, reason: 'unavailable' };
+    }
+  }
+
+  const payload: unknown = await res.json().catch(() => null);
+  if (!isQuotaRowWithFlag(payload, 'quota_released')) {
+    return { ok: false, reason: 'unavailable' };
+  }
+  if (payload.user_id.toLowerCase() !== normalizedUserId) {
+    return { ok: false, reason: 'unavailable' };
+  }
+  const quota: WorkspaceQuota = {
+    user_id: payload.user_id,
+    quota_limit: payload.quota_limit,
+    consumed_units: payload.consumed_units,
+    created_at: payload.created_at,
+    updated_at: payload.updated_at,
+  };
+  return {
+    ...toSuccessOutcome(quota),
+    released: payload.quota_released as boolean,
+  };
 }

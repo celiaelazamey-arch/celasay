@@ -8,15 +8,20 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
  * `consume_workspace_quota` on PostgreSQL (PGlite WASM engine), with NO pgvector requirement.
  *
  * Honesty boundary:
- * - Proven here: migration applies cleanly as the 22nd migration after all 21 earlier migrations;
+ * - Proven here: migration applies cleanly as the 22nd migration after all 21 earlier migrations
+ *   (and G4's reservations migration applies cleanly as the 23rd);
  *   RLS enabled with 0 policies; explicit revokes defeat hostile default privileges; invoker function
  *   with pinned search_path and EXECUTE only for service_role; atomic deductions up to the ceiling;
  *   SQLSTATE 42501 for anon/authenticated, 22023 for bad inputs, 23503 for missing FK parent, 23514 for
  *   CHECK violations, P0011 for unconfigured quota row, and P0010 for quota-exceeded with zero partial
  *   writes and lock release on both COMMIT and exception ROLLBACK; ON DELETE CASCADE from auth.users.
+ * - G4 addendum (migration 23): reserve/release ledger proven on the same engine — idempotent
+ *   reserve replay deducts once, release refunds exactly once (second release is a no-op),
+ *   unknown/mismatched keys fail (P0012/P0013), released keys are terminal (P0014).
  * - NOT claimed here: multi-connection OS-process concurrency on production Supabase (PGlite runs a
- *   single-session engine), any automatic monthly reset/window, any refund/release flow (deferred to
- *   slice 2B with an idempotency key), or live application on Supabase (not measured here).
+ *   single-session engine; parallel double-release is proven at the state-machine level plus the
+ *   advisory-lock design, not by OS-process parallelism), any automatic monthly reset/window,
+ *   or live application on Supabase (not measured here).
  */
 
 const MIGRATIONS_DIR = resolve(__dirname, '../supabase/migrations');
@@ -34,6 +39,14 @@ const USER_CHECKS_UPD = 'a1000012-0000-4000-8000-000000000012';
 const USER_CASCADE = 'a1000013-0000-4000-8000-000000000013';
 const USER_LOCK_OK = 'a1000014-0000-4000-8000-000000000014';
 const USER_LOCK_FAIL = 'a1000015-0000-4000-8000-000000000015';
+const USER_RESERVE = 'a1000017-0000-4000-8000-000000000017';
+const USER_RESERVE_OTHER = 'a1000018-0000-4000-8000-000000000018';
+const USER_RELEASE = 'a1000019-0000-4000-8000-000000000019';
+const USER_RELEASE_TWICE = 'a1000020-0000-4000-8000-000000000020';
+const USER_RELEASE_UNKNOWN = 'a1000021-0000-4000-8000-000000000021';
+const USER_CYCLE = 'a1000022-0000-4000-8000-000000000022';
+const USER_NO_QUOTA_ROW = 'a1000023-0000-4000-8000-000000000023';
+const USER_RESERVE_DENIAL = 'a1000024-0000-4000-8000-000000000024';
 const MISSING_AUTH_USER = 'ffffffff-9999-4999-8999-999999999999';
 
 const AUTH_USER_IDS = [
@@ -52,6 +65,14 @@ const AUTH_USER_IDS = [
   USER_CASCADE,
   USER_LOCK_OK,
   USER_LOCK_FAIL,
+  USER_RESERVE,
+  USER_RESERVE_OTHER,
+  USER_RELEASE,
+  USER_RELEASE_TWICE,
+  USER_RELEASE_UNKNOWN,
+  USER_CYCLE,
+  USER_NO_QUOTA_ROW,
+  USER_RESERVE_DENIAL,
 ];
 
 let db: PGlite;
@@ -159,9 +180,10 @@ afterAll(async () => {
 describe('workspace_quotas migration — inventory, RLS, grants and metadata', () => {
   it('applies cleanly as the 22nd migration after all 21 earlier migrations in filename order', () => {
     const files = migrationFiles();
-    expect(files).toHaveLength(22);
+    expect(files).toHaveLength(23);
     expect(files[20]).toBe('20261221000000_account_entitlements.sql');
     expect(files[21]).toBe('20261222000000_workspace_quotas.sql');
+    expect(files[22]).toBe('20261224000000_workspace_quota_reservations.sql');
     for (const f of files) expect(f).toMatch(/^\d{14}_[a-z0-9_]+\.sql$/);
   });
 
@@ -465,5 +487,290 @@ describe('consume_workspace_quota — accounting, error contract and invariants'
     expect(await captureCode(callConsume(USER_LOCK_FAIL, 100))).toBe('P0010');
     expect(await advisoryLockCount()).toBe(0);
     expect((await readQuota(USER_LOCK_FAIL))!.consumed_units).toBe(0);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// G4 — idempotent reserve/release contract (migration 23)
+// ---------------------------------------------------------------------------
+
+const RESERVE_SIG = 'public.reserve_workspace_quota(uuid,uuid,bigint)';
+const RELEASE_SIG = 'public.release_workspace_quota(uuid,uuid)';
+const REQ = (n: number) => `b200000${n}-0000-4000-8000-00000000000${n}`;
+
+interface ReservationRow {
+  request_id: string;
+  user_id: string;
+  amount: number;
+  state: string;
+  released_at: string | null;
+}
+
+async function callReserve(
+  userId: string | null,
+  requestId: string | null,
+  amount: number | string | null,
+  role = 'service_role'
+): Promise<Record<string, unknown>> {
+  return db.transaction(async (tx) => {
+    await tx.exec(`set local role ${role}`);
+    const result = await tx.query<{ row: Record<string, unknown> }>(
+      'select public.reserve_workspace_quota($1::uuid, $2::uuid, $3::bigint) as row',
+      [userId, requestId, amount]
+    );
+    return result.rows[0]!.row;
+  });
+}
+
+async function callRelease(
+  userId: string | null,
+  requestId: string | null,
+  role = 'service_role'
+): Promise<Record<string, unknown>> {
+  return db.transaction(async (tx) => {
+    await tx.exec(`set local role ${role}`);
+    const result = await tx.query<{ row: Record<string, unknown> }>(
+      'select public.release_workspace_quota($1::uuid, $2::uuid) as row',
+      [userId, requestId]
+    );
+    return result.rows[0]!.row;
+  });
+}
+
+async function readReservation(
+  requestId: string
+): Promise<ReservationRow | undefined> {
+  const res = await db.query<ReservationRow>(
+    'select request_id, user_id, amount::int as amount, state, released_at from public.workspace_quota_reservations where request_id = $1::uuid',
+    [requestId]
+  );
+  return res.rows[0];
+}
+
+describe('G4 migration 23 — reservations ledger inventory, RLS, grants', () => {
+  it('enables RLS on workspace_quota_reservations with zero policies and service_role-only table grants (no DELETE)', async () => {
+    const rls = await db.query<{ relrowsecurity: boolean }>(
+      "select relrowsecurity from pg_class where oid = 'public.workspace_quota_reservations'::regclass"
+    );
+    expect(rls.rows).toEqual([{ relrowsecurity: true }]);
+
+    const policies = await db.query<{ n: number }>(
+      "select count(*)::int as n from pg_policies where schemaname = 'public' and tablename = 'workspace_quota_reservations'"
+    );
+    expect(policies.rows[0]!.n).toBe(0);
+
+    const res = await db.query<{ privilege: string; ok: boolean }>(
+      `select p.privilege, has_table_privilege('service_role', 'public.workspace_quota_reservations', p.privilege) as ok
+         from unnest(array['SELECT', 'INSERT', 'UPDATE', 'DELETE']) as p(privilege)`
+    );
+    expect(Object.fromEntries(res.rows.map((r) => [r.privilege, r.ok]))).toEqual({
+      DELETE: false,
+      INSERT: true,
+      SELECT: true,
+      UPDATE: true,
+    });
+
+    for (const role of ['anon', 'authenticated']) {
+      const privs = await db.query<{ privilege: string; ok: boolean }>(
+        `select p.privilege, has_table_privilege('${role}', 'public.workspace_quota_reservations', p.privilege) as ok
+           from unnest(array['SELECT', 'INSERT', 'UPDATE', 'DELETE']) as p(privilege)`
+      );
+      for (const row of privs.rows) expect(row.ok, `${role} ${row.privilege}`).toBe(false);
+    }
+  });
+
+  it('keeps both RPCs invoker-only with pinned search_path and EXECUTE for service_role only', async () => {
+    for (const sig of [RESERVE_SIG, RELEASE_SIG]) {
+      const meta = await db.query<{
+        prosecdef: boolean;
+        proconfig: string[] | null;
+        service_exec: boolean;
+        anon_exec: boolean;
+        auth_exec: boolean;
+        public_exec: boolean;
+      }>(
+        `select p.prosecdef, p.proconfig,
+                has_function_privilege('service_role', p.oid, 'EXECUTE') as service_exec,
+                has_function_privilege('anon', p.oid, 'EXECUTE') as anon_exec,
+                has_function_privilege('authenticated', p.oid, 'EXECUTE') as auth_exec,
+                exists (
+                  select 1 from aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a
+                  where a.grantee = 0 and a.privilege_type = 'EXECUTE'
+                ) as public_exec
+           from pg_proc p
+          where p.oid = '${sig}'::regprocedure`
+      );
+      expect(meta.rows, sig).toHaveLength(1);
+      const row = meta.rows[0]!;
+      expect(row.prosecdef, sig).toBe(false);
+      expect(row.proconfig, sig).toContain('search_path=pg_catalog, public');
+      expect(row.service_exec, sig).toBe(true);
+      expect(row.anon_exec, sig).toBe(false);
+      expect(row.auth_exec, sig).toBe(false);
+      expect(row.public_exec, sig).toBe(false);
+    }
+  });
+
+  it('denies anon and authenticated on the ledger table and both RPCs (42501), with no state change', async () => {
+    await provisionQuota(USER_RESERVE_DENIAL, 50);
+    await callReserve(USER_RESERVE_DENIAL, REQ(9), 10);
+    for (const role of ['anon', 'authenticated']) {
+      expect(
+        await captureCode(callReserve(USER_RESERVE_DENIAL, REQ(8), 1, role)),
+        `${role} reserve`
+      ).toBe('42501');
+      expect(
+        await captureCode(callRelease(USER_RESERVE_DENIAL, REQ(9), role)),
+        `${role} release`
+      ).toBe('42501');
+      const tableRead = await captureCode(
+        db.transaction(async (tx) => {
+          await tx.exec(`set local role ${role}`);
+          return tx.query('select * from public.workspace_quota_reservations');
+        })
+      );
+      expect(tableRead, `${role} ledger SELECT`).toBe('42501');
+    }
+    expect((await readQuota(USER_RESERVE_DENIAL))!.consumed_units).toBe(10);
+    expect((await readReservation(REQ(9)))!.state).toBe('consumed');
+  });
+
+  it('enforces the state/released_at consistency CHECK (23514) on direct inserts', async () => {
+    const code = await captureCode(
+      db.transaction(async (tx) => {
+        await tx.exec('set local role service_role');
+        return tx.query(
+          `insert into public.workspace_quota_reservations (request_id, user_id, amount, state, released_at)
+           values ($1::uuid, $2::uuid, 5, 'released', null)`,
+          [REQ(7), USER_RESERVE]
+        );
+      })
+    );
+    expect(code).toBe('23514');
+    expect(await readReservation(REQ(7))).toBeUndefined();
+  });
+});
+
+describe('G4 reserve/release — idempotency and accounting', () => {
+  it('reserve deducts once, records a consumed ledger row, and replaying the same key deducts nothing more', async () => {
+    await provisionQuota(USER_RESERVE, 100);
+    await provisionQuota(USER_RESERVE_OTHER, 100);
+
+    const first = await callReserve(USER_RESERVE, REQ(1), 30);
+    expect(first.user_id).toBe(USER_RESERVE);
+    expect(first.consumed_units).toBe(30);
+    expect(first.reservation_replayed).toBe(false);
+
+    const ledger = (await readReservation(REQ(1)))!;
+    expect(ledger.user_id).toBe(USER_RESERVE);
+    expect(ledger.amount).toBe(30);
+    expect(ledger.state).toBe('consumed');
+    expect(ledger.released_at).toBeNull();
+
+    // Idempotent replay: same key/user/amount -> no second deduction.
+    const replay = await callReserve(USER_RESERVE, REQ(1), 30);
+    expect(replay.consumed_units).toBe(30);
+    expect(replay.reservation_replayed).toBe(true);
+    expect((await readQuota(USER_RESERVE))!.consumed_units).toBe(30);
+  });
+
+  it('reusing a request_id with a different amount or a different user raises P0013 and deducts nothing', async () => {
+    expect(await captureCode(callReserve(USER_RESERVE, REQ(1), 31))).toBe('P0013');
+    expect(await captureCode(callReserve(USER_RESERVE_OTHER, REQ(1), 30))).toBe('P0013');
+    expect((await readQuota(USER_RESERVE))!.consumed_units).toBe(30);
+    expect((await readQuota(USER_RESERVE_OTHER))!.consumed_units).toBe(0);
+  });
+
+  it('release refunds exactly once: second release is a safe no-op (quota_released=false) with no further credit', async () => {
+    await provisionQuota(USER_RELEASE, 80);
+    await callReserve(USER_RELEASE, REQ(2), 25);
+    expect((await readQuota(USER_RELEASE))!.consumed_units).toBe(25);
+
+    const released = await callRelease(USER_RELEASE, REQ(2));
+    expect(released.consumed_units).toBe(0);
+    expect(released.quota_released).toBe(true);
+    const ledger = (await readReservation(REQ(2)))!;
+    expect(ledger.state).toBe('released');
+    expect(ledger.released_at).not.toBeNull();
+
+    const again = await callRelease(USER_RELEASE, REQ(2));
+    expect(again.consumed_units).toBe(0);
+    expect(again.quota_released).toBe(false);
+    expect((await readQuota(USER_RELEASE))!.consumed_units).toBe(0);
+  });
+
+  it('sequential double-release after other consumption still cannot over-credit (consumed floor holds)', async () => {
+    await provisionQuota(USER_RELEASE_TWICE, 100);
+    await callReserve(USER_RELEASE_TWICE, REQ(3), 40);
+    await callConsume(USER_RELEASE_TWICE, 10); // unrelated cumulative deduction
+    expect((await readQuota(USER_RELEASE_TWICE))!.consumed_units).toBe(50);
+
+    expect((await callRelease(USER_RELEASE_TWICE, REQ(3))).quota_released).toBe(true);
+    expect((await readQuota(USER_RELEASE_TWICE))!.consumed_units).toBe(10);
+
+    expect((await callRelease(USER_RELEASE_TWICE, REQ(3))).quota_released).toBe(false);
+    expect((await readQuota(USER_RELEASE_TWICE))!.consumed_units).toBe(10);
+  });
+
+  it('releasing an unknown request_id raises P0012 and credits nothing', async () => {
+    await provisionQuota(USER_RELEASE_UNKNOWN, 60);
+    await callConsume(USER_RELEASE_UNKNOWN, 20);
+
+    expect(await captureCode(callRelease(USER_RELEASE_UNKNOWN, REQ(4)))).toBe('P0012');
+    expect((await readQuota(USER_RELEASE_UNKNOWN))!.consumed_units).toBe(20);
+    expect(await readReservation(REQ(4))).toBeUndefined();
+  });
+
+  it('releasing with the wrong user raises P0013 and leaves the reservation consumed', async () => {
+    expect(await captureCode(callRelease(USER_RESERVE_OTHER, REQ(1)))).toBe('P0013');
+    expect((await readReservation(REQ(1)))!.state).toBe('consumed');
+    expect((await readQuota(USER_RESERVE))!.consumed_units).toBe(30);
+  });
+
+  it('a released request_id is terminal: reserving it again raises P0014 and deducts nothing', async () => {
+    expect(await captureCode(callReserve(USER_RELEASE, REQ(2), 25))).toBe('P0014');
+    expect((await readQuota(USER_RELEASE))!.consumed_units).toBe(0);
+    expect((await readReservation(REQ(2)))!.state).toBe('released');
+  });
+
+  it('full cycle at the ceiling: reserve to limit, next reserve P0010, release frees headroom, reserve succeeds again', async () => {
+    await provisionQuota(USER_CYCLE, 10);
+    const first = await callReserve(USER_CYCLE, REQ(5), 10);
+    expect(first.consumed_units).toBe(10);
+
+    expect(await captureCode(callReserve(USER_CYCLE, REQ(6), 1))).toBe('P0010');
+    expect(await readReservation(REQ(6))).toBeUndefined();
+
+    expect((await callRelease(USER_CYCLE, REQ(5))).quota_released).toBe(true);
+    const second = await callReserve(USER_CYCLE, REQ(6), 10);
+    expect(second.consumed_units).toBe(10);
+    expect(second.reservation_replayed).toBe(false);
+    expect((await readReservation(REQ(6)))!.state).toBe('consumed');
+  });
+
+  it('raises P0011 for reserve and release when the account has no quota row', async () => {
+    // REQ(4) was never successfully reserved (unknown-key release attempts only),
+    // and P0011 is raised before any ledger write in both RPCs.
+    expect(await captureCode(callReserve(USER_NO_QUOTA_ROW, REQ(4), 1))).toBe('P0011');
+    expect(await captureCode(callRelease(USER_NO_QUOTA_ROW, REQ(4)))).toBe('P0011');
+    expect(await readReservation(REQ(4))).toBeUndefined();
+  });
+
+  it('raises 22023 on null user/request/amount for both RPCs without writing anything', async () => {
+    expect(await captureCode(callReserve(null, REQ(0), 1))).toBe('22023');
+    expect(await captureCode(callReserve(USER_RESERVE, null, 1))).toBe('22023');
+    expect(await captureCode(callReserve(USER_RESERVE, REQ(0), null))).toBe('22023');
+    expect(await captureCode(callReserve(USER_RESERVE, REQ(0), 0))).toBe('22023');
+    expect(await captureCode(callReserve(USER_RESERVE, REQ(0), -5))).toBe('22023');
+    expect(await captureCode(callRelease(null, REQ(0)))).toBe('22023');
+    expect(await captureCode(callRelease(USER_RESERVE, null))).toBe('22023');
+    expect(await readReservation(REQ(0))).toBeUndefined();
+  });
+
+  it('legacy consume_workspace_quota stays independent: cumulative deductions are not refundable by release of an unknown key', async () => {
+    // USER_RELEASE_UNKNOWN already holds 20 from the plain consume path above.
+    expect((await readQuota(USER_RELEASE_UNKNOWN))!.consumed_units).toBe(20);
+    expect(await captureCode(callRelease(USER_RELEASE_UNKNOWN, REQ(4)))).toBe('P0012');
+    expect((await readQuota(USER_RELEASE_UNKNOWN))!.consumed_units).toBe(20);
   });
 });

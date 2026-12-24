@@ -147,9 +147,9 @@ describe('system architecture map contract', () => {
     expect(viewNames).toEqual(SYSTEM_ARCHITECTURE.database.views.map((view) => view.name).sort());
     expect(viewNames).toEqual(['semantic_probe_daily']);
     expect(functionNames).toEqual(SYSTEM_ARCHITECTURE.database.functions.map((routine) => routine.name).sort());
-    expect(SYSTEM_ARCHITECTURE.database.tables).toHaveLength(11);
+    expect(SYSTEM_ARCHITECTURE.database.tables).toHaveLength(12);
     expect(SYSTEM_ARCHITECTURE.database.views).toHaveLength(1);
-    expect(SYSTEM_ARCHITECTURE.database.functions).toHaveLength(15);
+    expect(SYSTEM_ARCHITECTURE.database.functions).toHaveLength(17);
   });
 
   it('records method-specific access where a handler combines public status and protected write', () => {
