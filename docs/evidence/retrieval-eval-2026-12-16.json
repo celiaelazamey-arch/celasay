@@ -9,8 +9,8 @@
   },
   "corpus": {
     "source": "Git-tracked UTF-8 text files read from the local working tree",
-    "files": 815,
-    "sha256": "b8e22c21882efd3621c943440ff3333b6634f718c5d4155b8347635c0da25083",
+    "files": 820,
+    "sha256": "87af3b56ab953c9f2decc990eb2619bea1925b8eefef906d353d74124b37a22f",
     "ranker": "src/lib/repoRetrieval.ts::rankFiles",
     "scannedCharactersPerFile": 8000,
     "beyondPrefixSymbolLookup": "exact whole code identifiers from query/alias variants across the remaining file content",
@@ -682,6 +682,10 @@
           "score": 3
         },
         {
+          "path": "docs/REVERSE-ENGINEERING-REPORT-2026-12-24-AR.md",
+          "score": 3
+        },
+        {
           "path": "docs/VERIFICATION-REPORT-2026-12-12-AR.md",
           "score": 3
         },
@@ -695,10 +699,6 @@
         },
         {
           "path": "CHANGELOG.md",
-          "score": 2
-        },
-        {
-          "path": "docs/CELIA-ENGINEERING-LAWS-AR.md",
           "score": 2
         }
       ]
@@ -786,6 +786,10 @@
           "score": 4.5455
         },
         {
+          "path": "docs/REVERSE-ENGINEERING-REPORT-2026-12-24-AR.md",
+          "score": 3
+        },
+        {
           "path": "README.md",
           "score": 3
         },
@@ -815,10 +819,6 @@
         },
         {
           "path": "docs/CONFLICT-PLAN-AR.md",
-          "score": 2
-        },
-        {
-          "path": "docs/connector-expansion-plan.md",
           "score": 2
         }
       ]
@@ -1050,15 +1050,15 @@
           "score": 3
         },
         {
+          "path": "docs/REVERSE-ENGINEERING-REPORT-2026-12-24-AR.md",
+          "score": 3
+        },
+        {
           "path": "docs/STATE-DOSSIER-AR.md",
           "score": 3
         },
         {
           "path": "docs/VERIFICATION-REPORT-2026-12-10-AR.md",
-          "score": 3
-        },
-        {
-          "path": "README.md",
           "score": 3
         }
       ]
@@ -1470,15 +1470,15 @@
           "score": 3
         },
         {
+          "path": "docs/REVERSE-ENGINEERING-REPORT-2026-12-24-AR.md",
+          "score": 3
+        },
+        {
           "path": "docs/STATE-DOSSIER-AR.md",
           "score": 3
         },
         {
           "path": "docs/VERIFICATION-REPORT-2026-12-10-AR.md",
-          "score": 3
-        },
-        {
-          "path": "README.md",
           "score": 3
         }
       ]
@@ -1822,6 +1822,10 @@
           "score": 3
         },
         {
+          "path": "docs/REVERSE-ENGINEERING-REPORT-2026-12-24-AR.md",
+          "score": 3
+        },
+        {
           "path": "docs/STATE-DOSSIER-AR.md",
           "score": 3
         },
@@ -1835,10 +1839,6 @@
         },
         {
           "path": "tests/agentLoop.test.ts",
-          "score": 3
-        },
-        {
-          "path": "tests/authRoutesCoverage.test.ts",
           "score": 3
         }
       ]
@@ -1942,6 +1942,10 @@
           "score": 3
         },
         {
+          "path": "docs/REVERSE-ENGINEERING-REPORT-2026-12-24-AR.md",
+          "score": 3
+        },
+        {
           "path": "docs/VERIFICATION-REPORT-2026-12-12-AR.md",
           "score": 3
         },
@@ -1955,10 +1959,6 @@
         },
         {
           "path": "CHANGELOG.md",
-          "score": 2
-        },
-        {
-          "path": "docs/CELIA-ENGINEERING-LAWS-AR.md",
           "score": 2
         }
       ]
