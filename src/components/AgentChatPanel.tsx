@@ -594,6 +594,292 @@ export default function AgentChatPanel({
     },
   };
 
+  // UI-2 — Manus order in the empty state: hero title, then the task editor,
+  // then the starter chips directly beneath it. The same dock renders back at
+  // the bottom of the section the moment messages exist. One definition in
+  // two homes: test ids, labels, RTL/LTR behaviour, and focus handling are
+  // shared, so nothing can drift between the empty and conversation states.
+  const promptDock = (
+    <div className={`relative px-3 md:px-6 ${launcher ? 'brand-rise brand-rise-4 mt-6 w-full pb-3 md:pb-5' : 'z-20 shrink-0 border-t border-zinc-200 bg-white py-3 dark:border-brand-silver-800 dark:bg-[#0f0f12]'}`}>
+      {planCard && (
+        <div className="mx-auto mb-3 w-full max-w-4xl">
+          <PlanApprovalCard {...planCard} />
+        </div>
+      )}
+      <form
+        data-testid="prompt-dock"
+        onSubmit={handleSubmit}
+        className="prompt-dock mx-auto w-full max-w-4xl overflow-hidden"
+      >
+        {launcher && (
+          <div className="flex items-center justify-between gap-3 border-b border-zinc-200 px-3.5 py-2 dark:border-brand-silver-800">
+            <span className="inline-flex min-w-0 items-center gap-1.5 text-[10px] font-medium text-brand-silver-500">
+              <span className="brand-spark text-[6px] text-brand-red-500" aria-hidden="true" />
+              <span className={lang === 'ar' ? '' : 'font-mono uppercase tracking-[0.14em]'}>
+                {lang === 'ar' ? 'مهمتك' : 'Your task'}
+              </span>
+            </span>
+            <span className="inline-flex shrink-0 items-center gap-1.5 text-[10px] font-medium text-zinc-500 dark:text-brand-silver-500">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-600 dark:bg-emerald-500" />
+              {lang === 'ar' ? 'خاصة بحسابك' : 'Private to your account'}
+            </span>
+          </div>
+        )}
+        {!launcher && (
+          <div className="flex items-center justify-between gap-3 border-b border-zinc-200 px-3.5 py-2 dark:border-brand-silver-800">
+            <span className="inline-flex min-w-0 items-center gap-1.5 text-[11px] text-zinc-500 dark:text-zinc-400">
+              <FolderKanban className="h-3.5 w-3.5 shrink-0 text-brand-red-500" aria-hidden="true" />
+              <span className="max-w-[12rem] truncate font-medium text-zinc-700 dark:text-zinc-200">{repoName}</span>
+            </span>
+            <span className="inline-flex shrink-0 items-center gap-1.5 text-[10px] font-medium text-emerald-700 dark:text-emerald-400">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-600 dark:bg-emerald-500" />
+              {lang === 'ar' ? 'سحابة خاصة' : 'Private cloud'}
+            </span>
+          </div>
+        )}
+
+        {attachError && (
+          <p role="alert" className="px-4 pt-2.5 text-[11px] text-amber-600 dark:text-amber-400">
+            {attachError}
+          </p>
+        )}
+        {pendingFiles.length > 0 && (
+          <div className="flex flex-wrap gap-1.5 px-4 pt-2.5">
+            {pendingFiles.map((file, idx) => (
+              <span key={file.name} className="inline-flex items-center gap-1.5 rounded bg-brand-red-500/10 px-2.5 py-1 font-mono text-xs text-brand-red-700 dark:text-brand-red-300">
+                {file.name}
+                <button
+                  type="button"
+                  onClick={() => setPendingFiles((current) => current.filter((_, index) => index !== idx))}
+                  className="rounded px-0.5 hover:text-red-500"
+                  aria-label={lang === 'ar' ? `إزالة ${file.name}` : `Remove ${file.name}`}
+                >
+                  ×
+                </button>
+              </span>
+            ))}
+          </div>
+        )}
+
+        <textarea
+          ref={composerRef}
+          rows={launcher ? 1 : 2}
+          value={input}
+          onChange={(event) => setInput(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' && !event.shiftKey) {
+              event.preventDefault();
+              handleSubmit();
+            }
+          }}
+          aria-label={lang === 'ar' ? 'صف المهمة التي تريد إنجازها' : 'Describe the task you want completed'}
+          placeholder={t.composerPlaceholder}
+          className={`w-full resize-none bg-transparent px-4 pb-1.5 pt-2.5 text-zinc-900 placeholder:text-zinc-400 focus:outline-none dark:text-zinc-100 dark:placeholder:text-zinc-600 ${launcher ? 'text-[15px] leading-6 md:px-4 md:pt-3' : 'text-sm'}`}
+        />
+
+        <div className="flex flex-wrap items-center justify-between gap-2 px-3 pb-3">
+          <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+            <input
+              ref={fileInputRef}
+              type="file"
+              multiple
+              onChange={handleFileAttach}
+              className="hidden"
+            />
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              aria-label={lang === 'ar' ? 'إرفاق ملفات' : 'Attach files'}
+              title={lang === 'ar' ? 'إرفاق ملفات نصية للمهمة' : 'Attach text files to this task'}
+              className="grid h-8 w-8 place-items-center rounded-md border border-zinc-200 text-zinc-500 transition hover:border-zinc-300 hover:text-brand-red-500 dark:border-brand-silver-800 dark:text-zinc-400 dark:hover:border-brand-silver-700"
+            >
+              <Plus className="h-4 w-4" />
+            </button>
+
+            {shortcutConnectors.length > 0 && (
+              <div data-testid="connector-shortcuts" className="flex items-center gap-1">
+                <button
+                  ref={connectorsButtonRef}
+                  type="button"
+                  data-testid="connectors-menu-button"
+                  aria-haspopup="menu"
+                  aria-expanded={showConnectorsMenu}
+                  onClick={toggleConnectorsMenu}
+                  title={lang === 'ar' ? 'اختصارات التطبيقات المتصلة' : 'Connected app shortcuts'}
+                  className="relative inline-flex h-8 items-center gap-1.5 rounded-md border border-zinc-200 px-2.5 text-[11px] font-medium text-zinc-600 transition hover:border-zinc-300 hover:text-zinc-900 dark:border-brand-silver-800 dark:text-zinc-300 dark:hover:border-brand-silver-700 dark:hover:text-white"
+                >
+                  <Blocks className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span>{lang === 'ar' ? 'الموصلات' : 'Connectors'}</span>
+                  {shortcutConnectors.some((connector) => connector.connected) && (
+                    <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" />
+                  )}
+                  <ChevronDown className={`h-3 w-3 shrink-0 opacity-70 transition-transform ${showConnectorsMenu ? 'rotate-180' : ''}`} aria-hidden="true" />
+                </button>
+                {showConnectorsMenu && connectorsAnchor && createPortal(
+                  <div
+                    data-testid="connectors-menu"
+                    role="menu"
+                    style={{ bottom: connectorsAnchor.bottom, left: connectorsAnchor.left, width: 208 }}
+                    className="fixed z-50 w-52 rounded-lg border border-zinc-200 bg-white p-1.5 shadow-2xl dark:border-brand-silver-800 dark:bg-[#12151c]"
+                  >
+                    {shortcutConnectors.map((connector) => (
+                      <button
+                        key={connector.slug}
+                        type="button"
+                        onClick={() => {
+                          setShowConnectorsMenu(false);
+                          onOpenConnectors();
+                        }}
+                        aria-label={`${connector.name} — ${lang === 'ar' ? 'فتح مركز الربط' : 'open connection center'}`}
+                        title={`${connector.name} · ${connector.connected ? (lang === 'ar' ? 'متصل' : 'connected') : (lang === 'ar' ? 'إعداد الربط' : 'set up connection')}`}
+                        className="flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-2 text-start text-[11px] font-medium text-zinc-700 transition hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-white/[.06]"
+                      >
+                        <span>{connectorLabels[connector.slug] || connector.name}</span>
+                        {connector.connected && (
+                          <span
+                            aria-label={lang === 'ar' ? 'متصل' : 'connected'}
+                            className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500"
+                          />
+                        )}
+                      </button>
+                    ))}
+                  </div>,
+                  document.body
+                )}
+              </div>
+            )}
+
+            <button
+              type="button"
+              onClick={startVoiceInput}
+              aria-pressed={isListening}
+              aria-label={lang === 'ar' ? 'إدخال صوتي' : 'Voice input'}
+              title={lang === 'ar' ? 'تحدث لكتابة طلبك' : 'Speak to write your request'}
+              className={`grid h-8 w-8 place-items-center rounded-md border transition ${isListening ? 'border-brand-red-500/60 text-brand-red-500' : 'border-zinc-200 text-zinc-500 hover:border-zinc-300 hover:text-brand-red-500 dark:border-brand-silver-800 dark:text-zinc-400 dark:hover:border-brand-silver-700'}`}
+            >
+              {isListening ? <MicOff className="h-3.5 w-3.5" /> : <Mic className="h-3.5 w-3.5" />}
+            </button>
+          </div>
+
+          <div className="flex min-w-0 items-center gap-1.5">
+            <select
+              data-testid="mode-select"
+              value={mode}
+              onChange={(event) => onChangeMode(event.target.value as AgentMode)}
+              aria-label={lang === 'ar' ? 'اختيار أسلوب العمل' : 'Choose working mode'}
+              title={modeHelp[mode][lang]}
+              className="max-w-[9.5rem] rounded-md border border-zinc-200 bg-transparent px-2.5 py-1.5 text-[11px] font-medium text-zinc-700 outline-none transition hover:border-zinc-300 focus:border-brand-red-500/60 dark:border-brand-silver-800 dark:bg-white/[.03] dark:text-zinc-200 dark:hover:border-brand-silver-700 sm:max-w-none"
+            >
+              <option value="agent">{lang === 'ar' ? 'وكيل منفّذ' : 'Executing agent'}</option>
+              <option value="direct">{lang === 'ar' ? 'إجابة سريعة' : 'Quick answer'}</option>
+              <option value="battle">{lang === 'ar' ? 'مقارنة نموذجين' : 'Compare two models'}</option>
+              <option value="council">{lang === 'ar' ? 'مجلس الخبراء' : 'Expert council'}</option>
+            </select>
+
+            {mode === 'agent' || mode === 'direct' ? (
+              <select
+                value={selectedModelId}
+                onChange={(event) => onChangeModel(event.target.value)}
+                aria-label={lang === 'ar' ? 'اختيار المحرك' : 'Choose model'}
+                title={lang === 'ar' ? 'اتركه على تلقائي لتختار Celasay المحرك الأنسب' : 'Leave on Auto so Celasay can choose the best engine'}
+                className="hidden max-w-[9rem] rounded-md border border-zinc-200 bg-transparent px-2.5 py-1.5 text-[11px] font-medium text-zinc-600 outline-none dark:border-brand-silver-800 dark:bg-white/[.03] dark:text-zinc-300 md:block"
+              >
+                {SELECTABLE_MODELS.map((model) => (
+                  <option key={model.id} value={model.id}>{model.name}</option>
+                ))}
+              </select>
+            ) : (
+              <span className="hidden rounded-xl bg-zinc-100 px-2.5 py-1.5 text-[10px] text-zinc-500 dark:bg-white/[.05] sm:inline">
+                {mode === 'battle'
+                  ? lang === 'ar' ? 'نموذجان مستقلان' : 'Two independent models'
+                  : lang === 'ar' ? '٣ آراء · قرار واحد' : '3 views · 1 decision'}
+              </span>
+            )}
+
+            {isRunning ? (
+              <button
+                type="button"
+                onClick={onStop}
+                aria-label={lang === 'ar' ? 'إيقاف التوليد' : 'Stop generation'}
+                className="inline-flex h-9 items-center gap-1.5 rounded-md bg-zinc-800 px-3 text-xs font-medium text-white hover:bg-zinc-700 dark:bg-zinc-200 dark:text-zinc-900 dark:hover:bg-white"
+              >
+                <Square className="h-3.5 w-3.5 fill-current" />
+                <span className="hidden sm:inline">{lang === 'ar' ? 'إيقاف' : 'Stop'}</span>
+              </button>
+            ) : (
+              <button
+                type="submit"
+                disabled={!input.trim()}
+                aria-label={lang === 'ar' ? 'إرسال المهمة' : 'Send task'}
+                className={`celasay-send-button inline-flex items-center justify-center gap-1.5 text-white disabled:cursor-not-allowed ${
+                  launcher
+                    ? 'h-9 rounded-md px-3.5 text-xs font-semibold'
+                    : 'h-9 w-9'
+                }`}
+              >
+                <Send className="h-4 w-4 rtl:-scale-x-100" aria-hidden="true" />
+                {launcher && (
+                  <span className="hidden sm:inline">{lang === 'ar' ? 'إرسال' : 'Send'}</span>
+                )}
+              </button>
+            )}
+          </div>
+        </div>
+      </form>
+      {launcher && (
+        <div
+          data-testid="starter-suggestions"
+          className="mx-auto mt-3 flex w-full max-w-4xl flex-wrap items-center justify-center gap-1.5"
+        >
+          {t.starterChips.map((chip, idx) => {
+            const Icon = quickActionIcons[idx] ?? Sparkles;
+            // The first pill opens the Research workspace instead of
+            // sending a prompt when navigation is available (production
+            // always passes onSelectNav). Its visible text and title must
+            // say so; otherwise the label reads like the other pills,
+            // which do send their prompt. All starter chips keep their
+            // prompts — only the heavy card chrome is gone.
+            const opensResearchWorkspace = idx === 0 && Boolean(onSelectNav);
+            const researchWorkspaceHint =
+              lang === 'ar'
+                ? 'يفتح مساحة البحث الواسع المتوازي'
+                : 'Opens the Wide Research workspace';
+            return (
+              <button
+                key={chip.label}
+                type="button"
+                data-testid="quick-action-card"
+                onClick={() => {
+                  if (opensResearchWorkspace) {
+                    onSelectNav?.('research');
+                  } else {
+                    onSendPrompt(chip.prompt);
+                  }
+                }}
+                className="group inline-flex items-center gap-1.5 rounded-full border border-zinc-200 bg-white/70 px-3 py-1.5 text-[11.5px] font-medium text-zinc-700 transition hover:border-brand-red-500/50 hover:text-brand-red-600 dark:border-brand-silver-800 dark:bg-white/[.03] dark:text-zinc-200 dark:hover:border-brand-red-500/60 dark:hover:text-brand-red-300"
+                title={
+                  opensResearchWorkspace
+                    ? lang === 'ar'
+                      ? 'يفتح مساحة البحث الواسع المتوازي — لا يرسل رسالة'
+                      : 'Opens the Wide Research workspace — does not send a prompt'
+                    : chip.prompt
+                }
+              >
+                <Icon className="h-3.5 w-3.5 shrink-0 text-zinc-400 transition group-hover:text-brand-red-500" strokeWidth={1.75} aria-hidden="true" />
+                <span>{chip.label}</span>
+                {opensResearchWorkspace && (
+                  <span className="text-[10px] font-normal text-zinc-500 dark:text-zinc-400">
+                    · {researchWorkspaceHint}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+
   return (
     <section
       data-testid="agent-chat-panel"
@@ -837,6 +1123,11 @@ export default function AgentChatPanel({
                 {t.heroSubtitle}
               </p>
             </div>
+            {/* UI-2: the task editor sits directly beneath the hero title —
+                Manus order: title, composer, quick suggestions. The dock is
+                shared with the bottom of the section, so the moment messages
+                exist it returns to its natural place with no layout drift. */}
+            {promptDock}
           </div>
         ) : (
           <div className="max-w-3xl mx-auto space-y-6">
@@ -1081,285 +1372,10 @@ export default function AgentChatPanel({
         )}
       </div>
 
-      {/* Unified prompt dock: one calm entry point for files, apps, voice, mode, and send. */}
-      <div className={`relative z-20 shrink-0 px-3 md:px-6 ${launcher ? 'pb-3 md:pb-5' : 'border-t border-zinc-200 bg-white py-3 dark:border-brand-silver-800 dark:bg-[#0f0f12]'}`}>
-        {planCard && (
-          <div className="mx-auto mb-3 w-full max-w-4xl">
-            <PlanApprovalCard {...planCard} />
-          </div>
-        )}
-        <form
-          data-testid="prompt-dock"
-          onSubmit={handleSubmit}
-          className="prompt-dock mx-auto w-full max-w-4xl overflow-hidden"
-        >
-          {launcher && (
-            <div className="flex items-center justify-between gap-3 border-b border-zinc-200 px-3.5 py-2 dark:border-brand-silver-800">
-              <span className="inline-flex min-w-0 items-center gap-1.5 text-[10px] font-medium text-brand-silver-500">
-                <span className="brand-spark text-[6px] text-brand-red-500" aria-hidden="true" />
-                <span className={lang === 'ar' ? '' : 'font-mono uppercase tracking-[0.14em]'}>
-                  {lang === 'ar' ? 'مهمتك' : 'Your task'}
-                </span>
-              </span>
-              <span className="inline-flex shrink-0 items-center gap-1.5 text-[10px] font-medium text-zinc-500 dark:text-brand-silver-500">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-600 dark:bg-emerald-500" />
-                {lang === 'ar' ? 'خاصة بحسابك' : 'Private to your account'}
-              </span>
-            </div>
-          )}
-          {!launcher && (
-            <div className="flex items-center justify-between gap-3 border-b border-zinc-200 px-3.5 py-2 dark:border-brand-silver-800">
-              <span className="inline-flex min-w-0 items-center gap-1.5 text-[11px] text-zinc-500 dark:text-zinc-400">
-                <FolderKanban className="h-3.5 w-3.5 shrink-0 text-brand-red-500" aria-hidden="true" />
-                <span className="max-w-[12rem] truncate font-medium text-zinc-700 dark:text-zinc-200">{repoName}</span>
-              </span>
-              <span className="inline-flex shrink-0 items-center gap-1.5 text-[10px] font-medium text-emerald-700 dark:text-emerald-400">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-600 dark:bg-emerald-500" />
-                {lang === 'ar' ? 'سحابة خاصة' : 'Private cloud'}
-              </span>
-            </div>
-          )}
-
-          {attachError && (
-            <p role="alert" className="px-4 pt-2.5 text-[11px] text-amber-600 dark:text-amber-400">
-              {attachError}
-            </p>
-          )}
-          {pendingFiles.length > 0 && (
-            <div className="flex flex-wrap gap-1.5 px-4 pt-2.5">
-              {pendingFiles.map((file, idx) => (
-                <span key={file.name} className="inline-flex items-center gap-1.5 rounded bg-brand-red-500/10 px-2.5 py-1 font-mono text-xs text-brand-red-700 dark:text-brand-red-300">
-                  {file.name}
-                  <button
-                    type="button"
-                    onClick={() => setPendingFiles((current) => current.filter((_, index) => index !== idx))}
-                    className="rounded px-0.5 hover:text-red-500"
-                    aria-label={lang === 'ar' ? `إزالة ${file.name}` : `Remove ${file.name}`}
-                  >
-                    ×
-                  </button>
-                </span>
-              ))}
-            </div>
-          )}
-
-          <textarea
-            ref={composerRef}
-            rows={launcher ? 1 : 2}
-            value={input}
-            onChange={(event) => setInput(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter' && !event.shiftKey) {
-                event.preventDefault();
-                handleSubmit();
-              }
-            }}
-            aria-label={lang === 'ar' ? 'صف المهمة التي تريد إنجازها' : 'Describe the task you want completed'}
-            placeholder={t.composerPlaceholder}
-            className={`w-full resize-none bg-transparent px-4 pb-1.5 pt-2.5 text-zinc-900 placeholder:text-zinc-400 focus:outline-none dark:text-zinc-100 dark:placeholder:text-zinc-600 ${launcher ? 'text-[15px] leading-6 md:px-4 md:pt-3' : 'text-sm'}`}
-          />
-
-          <div className="flex flex-wrap items-center justify-between gap-2 px-3 pb-3">
-            <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-              <input
-                ref={fileInputRef}
-                type="file"
-                multiple
-                onChange={handleFileAttach}
-                className="hidden"
-              />
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                aria-label={lang === 'ar' ? 'إرفاق ملفات' : 'Attach files'}
-                title={lang === 'ar' ? 'إرفاق ملفات نصية للمهمة' : 'Attach text files to this task'}
-                className="grid h-8 w-8 place-items-center rounded-md border border-zinc-200 text-zinc-500 transition hover:border-zinc-300 hover:text-brand-red-500 dark:border-brand-silver-800 dark:text-zinc-400 dark:hover:border-brand-silver-700"
-              >
-                <Plus className="h-4 w-4" />
-              </button>
-
-              {shortcutConnectors.length > 0 && (
-                <div data-testid="connector-shortcuts" className="flex items-center gap-1">
-                  <button
-                    ref={connectorsButtonRef}
-                    type="button"
-                    data-testid="connectors-menu-button"
-                    aria-haspopup="menu"
-                    aria-expanded={showConnectorsMenu}
-                    onClick={toggleConnectorsMenu}
-                    title={lang === 'ar' ? 'اختصارات التطبيقات المتصلة' : 'Connected app shortcuts'}
-                    className="relative inline-flex h-8 items-center gap-1.5 rounded-md border border-zinc-200 px-2.5 text-[11px] font-medium text-zinc-600 transition hover:border-zinc-300 hover:text-zinc-900 dark:border-brand-silver-800 dark:text-zinc-300 dark:hover:border-brand-silver-700 dark:hover:text-white"
-                  >
-                    <Blocks className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                    <span>{lang === 'ar' ? 'الموصلات' : 'Connectors'}</span>
-                    {shortcutConnectors.some((connector) => connector.connected) && (
-                      <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" />
-                    )}
-                    <ChevronDown className={`h-3 w-3 shrink-0 opacity-70 transition-transform ${showConnectorsMenu ? 'rotate-180' : ''}`} aria-hidden="true" />
-                  </button>
-                  {showConnectorsMenu && connectorsAnchor && createPortal(
-                    <div
-                      data-testid="connectors-menu"
-                      role="menu"
-                      style={{ bottom: connectorsAnchor.bottom, left: connectorsAnchor.left, width: 208 }}
-                      className="fixed z-50 w-52 rounded-lg border border-zinc-200 bg-white p-1.5 shadow-2xl dark:border-brand-silver-800 dark:bg-[#12151c]"
-                    >
-                      {shortcutConnectors.map((connector) => (
-                        <button
-                          key={connector.slug}
-                          type="button"
-                          onClick={() => {
-                            setShowConnectorsMenu(false);
-                            onOpenConnectors();
-                          }}
-                          aria-label={`${connector.name} — ${lang === 'ar' ? 'فتح مركز الربط' : 'open connection center'}`}
-                          title={`${connector.name} · ${connector.connected ? (lang === 'ar' ? 'متصل' : 'connected') : (lang === 'ar' ? 'إعداد الربط' : 'set up connection')}`}
-                          className="flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-2 text-start text-[11px] font-medium text-zinc-700 transition hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-white/[.06]"
-                        >
-                          <span>{connectorLabels[connector.slug] || connector.name}</span>
-                          {connector.connected && (
-                            <span
-                              aria-label={lang === 'ar' ? 'متصل' : 'connected'}
-                              className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500"
-                            />
-                          )}
-                        </button>
-                      ))}
-                    </div>,
-                    document.body
-                  )}
-                </div>
-              )}
-
-              <button
-                type="button"
-                onClick={startVoiceInput}
-                aria-pressed={isListening}
-                aria-label={lang === 'ar' ? 'إدخال صوتي' : 'Voice input'}
-                title={lang === 'ar' ? 'تحدث لكتابة طلبك' : 'Speak to write your request'}
-                className={`grid h-8 w-8 place-items-center rounded-md border transition ${isListening ? 'border-brand-red-500/60 text-brand-red-500' : 'border-zinc-200 text-zinc-500 hover:border-zinc-300 hover:text-brand-red-500 dark:border-brand-silver-800 dark:text-zinc-400 dark:hover:border-brand-silver-700'}`}
-              >
-                {isListening ? <MicOff className="h-3.5 w-3.5" /> : <Mic className="h-3.5 w-3.5" />}
-              </button>
-            </div>
-
-            <div className="flex min-w-0 items-center gap-1.5">
-              <select
-                data-testid="mode-select"
-                value={mode}
-                onChange={(event) => onChangeMode(event.target.value as AgentMode)}
-                aria-label={lang === 'ar' ? 'اختيار أسلوب العمل' : 'Choose working mode'}
-                title={modeHelp[mode][lang]}
-                className="max-w-[9.5rem] rounded-md border border-zinc-200 bg-transparent px-2.5 py-1.5 text-[11px] font-medium text-zinc-700 outline-none transition hover:border-zinc-300 focus:border-brand-red-500/60 dark:border-brand-silver-800 dark:bg-white/[.03] dark:text-zinc-200 dark:hover:border-brand-silver-700 sm:max-w-none"
-              >
-                <option value="agent">{lang === 'ar' ? 'وكيل منفّذ' : 'Executing agent'}</option>
-                <option value="direct">{lang === 'ar' ? 'إجابة سريعة' : 'Quick answer'}</option>
-                <option value="battle">{lang === 'ar' ? 'مقارنة نموذجين' : 'Compare two models'}</option>
-                <option value="council">{lang === 'ar' ? 'مجلس الخبراء' : 'Expert council'}</option>
-              </select>
-
-              {mode === 'agent' || mode === 'direct' ? (
-                <select
-                  value={selectedModelId}
-                  onChange={(event) => onChangeModel(event.target.value)}
-                  aria-label={lang === 'ar' ? 'اختيار المحرك' : 'Choose model'}
-                  title={lang === 'ar' ? 'اتركه على تلقائي لتختار Celasay المحرك الأنسب' : 'Leave on Auto so Celasay can choose the best engine'}
-                  className="hidden max-w-[9rem] rounded-md border border-zinc-200 bg-transparent px-2.5 py-1.5 text-[11px] font-medium text-zinc-600 outline-none dark:border-brand-silver-800 dark:bg-white/[.03] dark:text-zinc-300 md:block"
-                >
-                  {SELECTABLE_MODELS.map((model) => (
-                    <option key={model.id} value={model.id}>{model.name}</option>
-                  ))}
-                </select>
-              ) : (
-                <span className="hidden rounded-xl bg-zinc-100 px-2.5 py-1.5 text-[10px] text-zinc-500 dark:bg-white/[.05] sm:inline">
-                  {mode === 'battle'
-                    ? lang === 'ar' ? 'نموذجان مستقلان' : 'Two independent models'
-                    : lang === 'ar' ? '٣ آراء · قرار واحد' : '3 views · 1 decision'}
-                </span>
-              )}
-
-              {isRunning ? (
-                <button
-                  type="button"
-                  onClick={onStop}
-                  aria-label={lang === 'ar' ? 'إيقاف التوليد' : 'Stop generation'}
-                  className="inline-flex h-9 items-center gap-1.5 rounded-md bg-zinc-800 px-3 text-xs font-medium text-white hover:bg-zinc-700 dark:bg-zinc-200 dark:text-zinc-900 dark:hover:bg-white"
-                >
-                  <Square className="h-3.5 w-3.5 fill-current" />
-                  <span className="hidden sm:inline">{lang === 'ar' ? 'إيقاف' : 'Stop'}</span>
-                </button>
-              ) : (
-                <button
-                  type="submit"
-                  disabled={!input.trim()}
-                  aria-label={lang === 'ar' ? 'إرسال المهمة' : 'Send task'}
-                  className={`celasay-send-button inline-flex items-center justify-center gap-1.5 text-white disabled:cursor-not-allowed ${
-                    launcher
-                      ? 'h-9 rounded-md px-3.5 text-xs font-semibold'
-                      : 'h-9 w-9'
-                  }`}
-                >
-                  <Send className="h-4 w-4 rtl:-scale-x-100" aria-hidden="true" />
-                  {launcher && (
-                    <span className="hidden sm:inline">{lang === 'ar' ? 'إرسال' : 'Send'}</span>
-                  )}
-                </button>
-              )}
-            </div>
-          </div>
-        </form>
-        {launcher && (
-          <div
-            data-testid="starter-suggestions"
-            className="mx-auto mt-3 flex w-full max-w-4xl flex-wrap items-center justify-center gap-1.5"
-          >
-            {t.starterChips.map((chip, idx) => {
-              const Icon = quickActionIcons[idx] ?? Sparkles;
-              // The first pill opens the Research workspace instead of
-              // sending a prompt when navigation is available (production
-              // always passes onSelectNav). Its visible text and title must
-              // say so; otherwise the label reads like the other pills,
-              // which do send their prompt. All starter chips keep their
-              // prompts — only the heavy card chrome is gone.
-              const opensResearchWorkspace = idx === 0 && Boolean(onSelectNav);
-              const researchWorkspaceHint =
-                lang === 'ar'
-                  ? 'يفتح مساحة البحث الواسع المتوازي'
-                  : 'Opens the Wide Research workspace';
-              return (
-                <button
-                  key={chip.label}
-                  type="button"
-                  data-testid="quick-action-card"
-                  onClick={() => {
-                    if (opensResearchWorkspace) {
-                      onSelectNav?.('research');
-                    } else {
-                      onSendPrompt(chip.prompt);
-                    }
-                  }}
-                  className="group inline-flex items-center gap-1.5 rounded-full border border-zinc-200 bg-white/70 px-3 py-1.5 text-[11.5px] font-medium text-zinc-700 transition hover:border-brand-red-500/50 hover:text-brand-red-600 dark:border-brand-silver-800 dark:bg-white/[.03] dark:text-zinc-200 dark:hover:border-brand-red-500/60 dark:hover:text-brand-red-300"
-                  title={
-                    opensResearchWorkspace
-                      ? lang === 'ar'
-                        ? 'يفتح مساحة البحث الواسع المتوازي — لا يرسل رسالة'
-                        : 'Opens the Wide Research workspace — does not send a prompt'
-                      : chip.prompt
-                  }
-                >
-                  <Icon className="h-3.5 w-3.5 shrink-0 text-zinc-400 transition group-hover:text-brand-red-500" strokeWidth={1.75} aria-hidden="true" />
-                  <span>{chip.label}</span>
-                  {opensResearchWorkspace && (
-                    <span className="text-[10px] font-normal text-zinc-500 dark:text-zinc-400">
-                      · {researchWorkspaceHint}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-        )}
-      </div>
+      {/* The unified prompt dock (shared `promptDock`): inside the empty
+          state it renders beneath the hero title; here it is the fixed
+          bottom dock of the conversation view. */}
+      {!launcher && promptDock}
     </section>
   );
 }
