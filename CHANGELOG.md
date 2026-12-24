@@ -15,10 +15,61 @@ not a product release.
 - This file records changes, not claims of quality: capability claims live in the README table and
   only count when they carry evidence.
 
-## [Unreleased] — after `v0.1.1` (2026-12-13 → 2026-12-17)
+## [Unreleased] — after `v0.1.1` (2026-12-13 → 2026-12-24)
 
 Merged on `main` after the `v0.1.1` tag (`e16d45f`). Not a release: the tag still points at `e16d45f`.
 
+### 2026-12-24
+- Gap closures G3–G7/G2a/G1 + Phase 1 (8 commits) — live checks G13–G14 pending human review ([#296](https://github.com/celiaelazamey-arch/celasay/pull/296), `e4375ff`)
+- feat(evidence): المرحلة 4 — وسم ادعاء↔مصدر للقراءة فقط (§10) ([#295](https://github.com/celiaelazamey-arch/celasay/pull/295), `47b2599`)
+
+### 2026-12-23
+- CI: توحيد مفتاح concurrency بين push وpull_request ([#292](https://github.com/celiaelazamey-arch/celasay/pull/292), `f472b4d`)
+- SA-1 PR-1: نواة SystemSnapshot النقية واختباراتها (v3+v4+v5) ([#291](https://github.com/celiaelazamey-arch/celasay/pull/291), `20f1e5a`)
+- المرحلة 3 (§10): حالة مهمة موحدة قابلة للاستئناف ([#290](https://github.com/celiaelazamey-arch/celasay/pull/290), `58d3611`)
+- المرحلة 2 (استكمال): حلقة بطاقة الخطة الفعلية واختبار سلوكها عند التفعيل ([#289](https://github.com/celiaelazamey-arch/celasay/pull/289), `d4d5aa4`)
+- المرحلة 2 (§10): بطاقة خطة التنفيذ واعتماد مرتبط بنسخة الخطة خلف علم مطفأ افتراضيًا ([#288](https://github.com/celiaelazamey-arch/celasay/pull/288), `f95d698`)
+- Phase 1: optional tool effect/approval contract (additive, domain A) ([#287](https://github.com/celiaelazamey-arch/celasay/pull/287), `b87d069`)
+- Phase 0: calm empty state + connectors menu + development plan §10 (domain A) ([#286](https://github.com/celiaelazamey-arch/celasay/pull/286), `20e5e01`)
+- feat(agent): search_drive_index loop tool over the Drive semantic index ([#285](https://github.com/celiaelazamey-arch/celasay/pull/285), `681136d`)
+
+### 2026-12-22
+- fix(connectors): fail-closed gates, honest modal states, unified OAuth cards ([#284](https://github.com/celiaelazamey-arch/celasay/pull/284), `1e15c9d`)
+- fix(hikmah): استبعاد مجلدات .probe-* المخفية من ماسح رسم الاعتماديات (البند 5) ([#281](https://github.com/celiaelazamey-arch/celasay/pull/281), `1483ebf`)
+- fix(test): إصلاح حزمة بايثون على main بعد دمج #278 (حارس تقسيم الوظائف) ([#279](https://github.com/celiaelazamey-arch/celasay/pull/279), `8445eb0`)
+- ci(postgres): بوابة postgres-isolation الحيّة في CI (REQUIRE_PGVECTOR=1) ([#278](https://github.com/celiaelazamey-arch/celasay/pull/278), `eebdc91`)
+- feat(quotas): add independent workspaceQuotas server client (Phase 2B, unwired) ([#276](https://github.com/celiaelazamey-arch/celasay/pull/276), `a328d5a`)
+- docs(evidence): record Phase 2A 22/22 on prod fjv (owner SQL check) + fix retrievalEval frozen report (803 files) ([#275](https://github.com/celiaelazamey-arch/celasay/pull/275), `4277327`)
+- Phase 2A: workspace_quotas (migration 22) + atomic consume_workspace_quota RPC (no HTTP route) ([#274](https://github.com/celiaelazamey-arch/celasay/pull/274), `2f336d1`)
+- docs(evidence): record fjvwinhmqrgpegcpkwwb account_entitlements verification (21/21) ([#273](https://github.com/celiaelazamey-arch/celasay/pull/273), `a5ae998`)
+
+### 2026-12-21
+- feat(security): Phase 1 account entitlements and admin boundary ([#272](https://github.com/celiaelazamey-arch/celasay/pull/272), `4e6b08a`)
+- fix(auth): harden production OAuth redirect origins + regenerate artefacts ([#269](https://github.com/celiaelazamey-arch/celasay/pull/269), `991a08b`)
+- chore(docs): regenerate STATE-DOSSIER-AR.md and retrieval-eval after #266 ([#268](https://github.com/celiaelazamey-arch/celasay/pull/268), `40076e8`)
+- chore(deps): bump the npm-updates group across 1 directory with 6 updates ([#266](https://github.com/celiaelazamey-arch/celasay/pull/266), `d629aca`)
+- fix(eval): exclude .github/workflows/ from retrieval eval corpus hash ([#267](https://github.com/celiaelazamey-arch/celasay/pull/267), `5e57338`)
+- chore(deps): bump celiaelazamey-arch/celasay/.github/workflows/env-gate-probe.yml in the actions-updates group ([#259](https://github.com/celiaelazamey-arch/celasay/pull/259), `6de6ff8`)
+- fix(agent): unblock #263 + chore(deps): fast-check 5.0.0 + fix(google-drive): metadata-scope gate (wave 0 + wave 1) ([#264](https://github.com/celiaelazamey-arch/celasay/pull/264), `e6aaac4`)
+
+### 2026-12-20
+- fix(auth): canonicalize production OAuth callback origin ([#265](https://github.com/celiaelazamey-arch/celasay/pull/265), `20e5343`)
+- fix(ops): schedule queue drain hourly with batch 5 per owner decision ([#262](https://github.com/celiaelazamey-arch/celasay/pull/262), `486ba5a`)
+- fix(security): graft #251 framing and deadline hardening onto mainline body guard ([#261](https://github.com/celiaelazamey-arch/celasay/pull/261), `d3cfcf6`)
+- fix(deps): land actions bump replica + hold typescript majors ([#258](https://github.com/celiaelazamey-arch/celasay/pull/258), `b1ed8b0`)
+- chore(deps): bump the npm-updates group with 10 updates ([#254](https://github.com/celiaelazamey-arch/celasay/pull/254), `c1a97b1`)
+- chore(deps): bump the actions-updates group with 3 updates ([#253](https://github.com/celiaelazamey-arch/celasay/pull/253), `ae7f443`)
+- feat(drive): metadata.readonly scope + probe-gated pinned folder ([#257](https://github.com/celiaelazamey-arch/celasay/pull/257), `84f5e1f`)
+- feat(drive): wire semantic index + search UI (the missing caller) ([#256](https://github.com/celiaelazamey-arch/celasay/pull/256), `d812007`)
+
+### 2026-12-19
+- docs(status): close Dec-07 corrections, live-count review doc, record drain enable ([#255](https://github.com/celiaelazamey-arch/celasay/pull/255), `c3f5b06`)
+- security: enforce actual JSON request body limits ([#252](https://github.com/celiaelazamey-arch/celasay/pull/252), `62ae93c`)
+- chore(release-evidence): unify arena/a7bb9432-celasay evidence & dossier ([#250](https://github.com/celiaelazamey-arch/celasay/pull/250), `61ba586`)
+
+### 2026-12-18
+- fix(launcher): clarify first card opens Research workspace ([#248](https://github.com/celiaelazamey-arch/celasay/pull/248), `1470105`)
+- fix(security): close 2026-12-18 audit P1 — clientKey order, offline preflight, changelog, AAL2 plan ([#247](https://github.com/celiaelazamey-arch/celasay/pull/247), `20d5bb3`)
 ### 2026-12-17
 - docs(verification): add synthetic OAuth test report 2026-12-17 ([#246](https://github.com/celiaelazamey-arch/celasay/pull/246), `a32e053`)
 - Hide workspace during session revalidation ([#245](https://github.com/celiaelazamey-arch/celasay/pull/245), `81823eb`)
@@ -298,7 +349,7 @@ First annotated tag on `main` (`0a759da`). Production served the same SHA at tag
 
 ## Provenance
 
-Generated from the GitHub API (232 merged PRs with a merge timestamp, counted 2026-12-18) and
+Generated from the GitHub API (270 merged PRs with a merge timestamp, counted 2026-12-24) and
 cross-checked against `git log` on `main`; every listed SHA resolves to a commit. Re-run
 `node tools/changelogCheck.mjs` (add `--network` to compare the row count with GitHub) to see
 whether a PR has merged without a changelog entry.
