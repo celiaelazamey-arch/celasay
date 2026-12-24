@@ -34,13 +34,10 @@ interface AutomationItem {
   active: boolean;
   prompt: string;
   /**
-   * `demo` = بذرة تصميمية، لا سجلّ تشغيل خلفها.
-   *
-   * كانت هذه البطاقات تحمل عدّاد تشغيل (14) وسطر «آخر تشغيل: اليوم، 09:00 ص» —
-   * أرقام مكتوبة بخط اليد تصف تشغيلات **لم تحدث قط**: لا جدول، ولا مهمة، ولا
-   * مصدر بيانات. وهو نفس صنف العطل الذي أوقفه فحص بصمة Drive: واجهة تُخبر
-   * بثقة عن شيء لا تعرفه. زرّ «تشغيل الآن» حقيقي (يمرّر النص إلى المحادثة)،
-   * ولذلك يبقى — وما يُزاد عليه ادعاءً يُحذف.
+   * `demo` كان وسم بذورٍ تصميمية موسومة. قرار المالك D-2 (2026-12-24، خطة
+   * البيانات الحقيقية): القائمة تبدأ فارغة — لا بذور ولا أمثلة مُدّعاة، وكل
+   * عنصرٍ يولد من إنشاء المستخدم نفسه فيُوسم `demo: false`. الحقل باقٍ في
+   * النوع لتوافق العقد، وقيمته `true` لم تعد تُنتَج في أي موضع.
    */
   demo: true | false;
 }
@@ -50,41 +47,7 @@ export default function AutomationsView({
   onBackToChat,
   onRunAutomationInChat,
 }: AutomationsViewProps) {
-  const [automations, setAutomations] = useState<AutomationItem[]>([
-    {
-      id: 'auto-1',
-      titleAr: 'تقرير الصباح وتلخيص الالتزامات اليومية',
-      titleEn: 'Daily Morning Commit & Task Digest',
-      type: 'schedule',
-      scheduleDescAr: 'يومياً عند الساعة 09:00 صباحاً',
-      scheduleDescEn: 'Every day at 09:00 AM',
-      active: true,
-      prompt: 'استرجع آخر التغييرات من GitHub وأعد ملخصاً تنفيذياً بالمهام المكتملة في ملف daily-summary.md',
-      demo: true,
-    },
-    {
-      id: 'auto-2',
-      titleAr: 'مزامنة ملفات العروض ومستندات العمل فورياً',
-      titleEn: 'Sync Work Presentations on Update',
-      type: 'trigger',
-      scheduleDescAr: 'مشغّل: عند تحديث أي ملف في Google Drive',
-      scheduleDescEn: 'Trigger: on Google Drive file change',
-      active: true,
-      prompt: 'افحص مجلد العروض التقديمية في Google Drive وحدث الفهرس المرجعي للمستندات',
-      demo: true,
-    },
-    {
-      id: 'auto-3',
-      titleAr: 'تدقيق الأمان وفحص الروابط الخارجية أسبوعياً',
-      titleEn: 'Weekly Security & SSRF Audit',
-      type: 'natural_language',
-      scheduleDescAr: 'أسبوعياً: كل يوم أحد',
-      scheduleDescEn: 'Weekly: Every Sunday',
-      active: false,
-      prompt: 'شغّل فحص الأمان الشامل للتأكد من عدم وجود مسارات مكشوفة أو مفاتيح سرية غير مشفرة',
-      demo: true,
-    },
-  ]);
+  const [automations, setAutomations] = useState<AutomationItem[]>([]);
 
   const [creatingType, setCreatingType] = useState<'schedule' | 'trigger' | 'natural_language' | null>(null);
   const [newTitle, setNewTitle] = useState('');
@@ -328,6 +291,17 @@ export default function AutomationsView({
               {automations.length} {lang === 'ar' ? 'أتمتة مسجلة محلياً (NO MIGRATION)' : 'automations registered locally'}
             </span>
           </div>
+
+          {automations.length === 0 && (
+            <p
+              data-testid="automations-empty-state"
+              className="text-[11px] leading-relaxed text-zinc-500 border border-dashed border-[#2A2F3D] rounded-xl px-3.5 py-3"
+            >
+              {lang === 'ar'
+                ? 'لا أتمتة بعد: اختر مسارًا أعلاه وأنشئ أول أتمتةٍ من عندك. لن تظهر أي أتمتةٍ لم تنشئها أنت.'
+                : 'No automations yet: pick a path above and create your first one. Nothing you did not create will appear here.'}
+            </p>
+          )}
 
           <div className="space-y-3">
             {automations.map((a) => (

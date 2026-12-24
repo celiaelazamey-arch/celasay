@@ -9,8 +9,8 @@
   },
   "corpus": {
     "source": "Git-tracked UTF-8 text files read from the local working tree",
-    "files": 815,
-    "sha256": "b8e22c21882efd3621c943440ff3333b6634f718c5d4155b8347635c0da25083",
+    "files": 821,
+    "sha256": "c573688206aa4d9498e0273cdd6302d4023db23e9c0090f0bb162fe25bb36145",
     "ranker": "src/lib/repoRetrieval.ts::rankFiles",
     "scannedCharactersPerFile": 8000,
     "beyondPrefixSymbolLookup": "exact whole code identifiers from query/alias variants across the remaining file content",
@@ -170,9 +170,13 @@
       "query": "كيف يرتب rankFiles ملفات مساحة العمل ويراعي سقف الأحرف عند بناء السياق؟",
       "expectedPath": "src/lib/repoRetrieval.ts",
       "expectedScore": 2,
-      "expectedRank": 4,
+      "expectedRank": 6,
       "foundInTop12": true,
       "top12": [
+        {
+          "path": "docs/VERIFICATION-REPORT-2026-12-12-AR.md",
+          "score": 3
+        },
         {
           "path": "src/lib/localLearningLoop.ts",
           "score": 3
@@ -186,7 +190,15 @@
           "score": 2
         },
         {
+          "path": "docs/REAL-DATA-MIGRATION-PLAN-AR.md",
+          "score": 2
+        },
+        {
           "path": "src/lib/repoRetrieval.ts",
+          "score": 2
+        },
+        {
+          "path": "src/lib/researchCandidates.ts",
           "score": 2
         },
         {
@@ -208,18 +220,6 @@
         {
           "path": "tests/responseCache.test.ts",
           "score": 0.5833
-        },
-        {
-          "path": "docs/AI-COMPREHENSION-LAYERS-AR.md",
-          "score": 0.5
-        },
-        {
-          "path": "docs/AI-SECRETS-2026-PLAN-AR.md",
-          "score": 0.5
-        },
-        {
-          "path": "docs/CELIA-MANUS-2027-RELEASE-READINESS-AR.md",
-          "score": 0.5
         }
       ]
     },
@@ -350,9 +350,13 @@
       "query": "ما الفرق بين المطابقة النصية الدقيقة ومطابقة الجذور الجزئية في البحث؟",
       "expectedPath": "src/lib/cells/search.ts",
       "expectedScore": 2,
-      "expectedRank": 30,
+      "expectedRank": 32,
       "foundInTop12": false,
       "top12": [
+        {
+          "path": "docs/VERIFICATION-REPORT-2026-12-12-AR.md",
+          "score": 3
+        },
         {
           "path": "src/lib/localLearningLoop.ts",
           "score": 3
@@ -374,6 +378,10 @@
           "score": 2
         },
         {
+          "path": "docs/REAL-DATA-MIGRATION-PLAN-AR.md",
+          "score": 2
+        },
+        {
           "path": "README.md",
           "score": 2
         },
@@ -391,14 +399,6 @@
         },
         {
           "path": "src/app/learn/legend-laws/page.tsx",
-          "score": 2
-        },
-        {
-          "path": "src/app/learn/neural-network/page.tsx",
-          "score": 2
-        },
-        {
-          "path": "src/app/learn/right-tool/page.tsx",
           "score": 2
         }
       ]
@@ -890,9 +890,13 @@
       "query": "لو سألت عن ملف معين، إزاي rankFiles بيختار أعلى 12 ملف للسياق؟",
       "expectedPath": "src/lib/repoRetrieval.ts",
       "expectedScore": 2,
-      "expectedRank": 4,
+      "expectedRank": 6,
       "foundInTop12": true,
       "top12": [
+        {
+          "path": "docs/VERIFICATION-REPORT-2026-12-12-AR.md",
+          "score": 3.1667
+        },
         {
           "path": "src/lib/localLearningLoop.ts",
           "score": 3
@@ -906,7 +910,15 @@
           "score": 2
         },
         {
+          "path": "docs/REAL-DATA-MIGRATION-PLAN-AR.md",
+          "score": 2
+        },
+        {
           "path": "src/lib/repoRetrieval.ts",
+          "score": 2
+        },
+        {
+          "path": "src/lib/researchCandidates.ts",
           "score": 2
         },
         {
@@ -928,18 +940,6 @@
         {
           "path": "docs/AI-THEORY-TO-SYSTEM-AR.md",
           "score": 0.5833
-        },
-        {
-          "path": "docs/real-verification-2026-12-06.md",
-          "score": 0.5833
-        },
-        {
-          "path": "docs/VERIFICATION-REPORT-2026-12-12-B-AR.md",
-          "score": 0.5833
-        },
-        {
-          "path": "AGENT_CONSTITUTION.md",
-          "score": 0.5
         }
       ]
     },
@@ -1250,9 +1250,13 @@
       "query": "How does rankFiles combine path and body scores before selecting workspace context?",
       "expectedPath": "src/lib/repoRetrieval.ts",
       "expectedScore": 2,
-      "expectedRank": 4,
+      "expectedRank": 6,
       "foundInTop12": true,
       "top12": [
+        {
+          "path": "docs/VERIFICATION-REPORT-2026-12-12-AR.md",
+          "score": 3
+        },
         {
           "path": "src/lib/localLearningLoop.ts",
           "score": 3
@@ -1266,7 +1270,15 @@
           "score": 2
         },
         {
+          "path": "docs/REAL-DATA-MIGRATION-PLAN-AR.md",
+          "score": 2
+        },
+        {
           "path": "src/lib/repoRetrieval.ts",
+          "score": 2
+        },
+        {
+          "path": "src/lib/researchCandidates.ts",
           "score": 2
         },
         {
@@ -1288,18 +1300,6 @@
         {
           "path": "docs/security-01-reproducible-report.md",
           "score": 0.5833
-        },
-        {
-          "path": "supabase/migrations/20261222000000_workspace_quotas.sql",
-          "score": 0.5833
-        },
-        {
-          "path": "CHANGELOG.md",
-          "score": 0.5
-        },
-        {
-          "path": "docs/google-workspace-oauth-setup.md",
-          "score": 0.5
         }
       ]
     },
@@ -1638,6 +1638,10 @@
           "score": 3
         },
         {
+          "path": "docs/VERIFICATION-REPORT-2026-12-12-AR.md",
+          "score": 3
+        },
+        {
           "path": "src/data/nexusMap.json",
           "score": 3
         },
@@ -1655,10 +1659,6 @@
         },
         {
           "path": "src/lib/semanticMemory.ts",
-          "score": 3
-        },
-        {
-          "path": "tools/agent_system_review.py",
           "score": 3
         }
       ]

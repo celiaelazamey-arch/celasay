@@ -574,3 +574,130 @@ export async function evaluateEvidenceDecision(
     },
   };
 }
+
+// ---------------------------------------------------------------------------
+// Phase 4 (§10.2): claim ↔ source tagging — read-only labels over a report.
+//
+// This layer only *derives* labels from an existing EvidenceDecisionReport.
+// It never re-evaluates evidence, never mutates the report (so downstream
+// hashes over the report stay stable), and never blocks anything:
+// `advisory: true` / `wouldBlock: false` are structural, mirroring the
+// shadow contract above. Turning the labels off = stop calling this
+// function; no data migration or behavior change is involved.
+// ---------------------------------------------------------------------------
+
+export type ClaimEvidenceTag =
+  | 'supported'
+  | 'conflicting'
+  | 'insufficient-evidence'
+  | 'unlinked';
+
+export interface ClaimEvidenceTagRecord {
+  claimId: string;
+  tag: ClaimEvidenceTag;
+  /** Evidence records linked to this claim (the claim's sources). */
+  evidenceIds: string[];
+  reasonCodes: EvidenceDecisionIssueCode[];
+}
+
+export interface ClaimEvidenceTagging {
+  schemaVersion: typeof EVIDENCE_DECISION_SCHEMA_VERSION;
+  advisory: true;
+  wouldBlock: false;
+  /** False when there was no usable report to derive labels from. */
+  available: boolean;
+  tags: ClaimEvidenceTagRecord[];
+  summary: {
+    supported: number;
+    conflicting: number;
+    insufficientEvidence: number;
+    unlinked: number;
+    total: number;
+  };
+}
+
+export const CLAIM_EVIDENCE_TAG_LABELS: Record<
+  ClaimEvidenceTag,
+  { ar: string; en: string }
+> = {
+  supported: { ar: 'مدعوم بدليل', en: 'evidence-supported' },
+  conflicting: { ar: 'دليل متعارض', en: 'conflicting evidence' },
+  'insufficient-evidence': { ar: 'دليل غير كافٍ', en: 'insufficient evidence' },
+  unlinked: { ar: 'لا دليل مرتبط', en: 'no linked evidence' },
+};
+
+const EMPTY_TAGGING_SUMMARY = {
+  supported: 0,
+  conflicting: 0,
+  insufficientEvidence: 0,
+  unlinked: 0,
+  total: 0,
+} as const;
+
+/**
+ * Derive a read-only evidence label per claim from an existing report.
+ *
+ * Precedence is deliberate: `conflicting` wins over everything else (a claim
+ * with both usable support and usable contradiction must never read as
+ * supported, even in a malformed/hand-built report), then `supported`
+ * (verdict PROVEN), then `unlinked` (no evidence linked at all), and finally
+ * `insufficient-evidence` (evidence linked but not strong enough to prove).
+ *
+ * Malformed input yields `available: false` with zeroed counts instead of
+ * throwing — a labeling layer must never break the surface it labels.
+ */
+export function tagClaimsFromEvidenceDecision(
+  report: EvidenceDecisionReport | null | undefined
+): ClaimEvidenceTagging {
+  const unavailable: ClaimEvidenceTagging = {
+    schemaVersion: EVIDENCE_DECISION_SCHEMA_VERSION,
+    advisory: true,
+    wouldBlock: false,
+    available: false,
+    tags: [],
+    summary: { ...EMPTY_TAGGING_SUMMARY },
+  };
+  if (!report || typeof report !== 'object') return unavailable;
+  const claims = (report as { claims?: unknown }).claims;
+  if (!Array.isArray(claims)) return unavailable;
+
+  const tags: ClaimEvidenceTagRecord[] = [];
+  for (const claim of claims as ClaimDecision[]) {
+    if (!claim || typeof claim !== 'object') continue;
+    const claimId = typeof claim.claimId === 'string' ? claim.claimId : '';
+    if (!claimId) continue;
+    const reasonCodes = (Array.isArray(claim.reasonCodes) ? claim.reasonCodes : []).filter(
+      (code): code is EvidenceDecisionIssueCode => typeof code === 'string'
+    );
+    const evidenceIds = (Array.isArray(claim.evidenceIds) ? claim.evidenceIds : []).filter(
+      (id): id is string => typeof id === 'string' && id.length > 0
+    );
+    const tag: ClaimEvidenceTag = reasonCodes.includes('EVIDENCE_CONFLICT')
+      ? 'conflicting'
+      : claim.verdict === 'PROVEN'
+        ? 'supported'
+        : evidenceIds.length === 0
+          ? 'unlinked'
+          : 'insufficient-evidence';
+    tags.push({ claimId, tag, evidenceIds, reasonCodes });
+  }
+
+  // An array of only-malformed claims is not an empty report: say unavailable
+  // rather than "zero claims", so consumers never read damage as emptiness.
+  if (claims.length > 0 && tags.length === 0) return unavailable;
+
+  return {
+    schemaVersion: EVIDENCE_DECISION_SCHEMA_VERSION,
+    advisory: true,
+    wouldBlock: false,
+    available: true,
+    tags,
+    summary: {
+      supported: tags.filter((t) => t.tag === 'supported').length,
+      conflicting: tags.filter((t) => t.tag === 'conflicting').length,
+      insufficientEvidence: tags.filter((t) => t.tag === 'insufficient-evidence').length,
+      unlinked: tags.filter((t) => t.tag === 'unlinked').length,
+      total: tags.length,
+    },
+  };
+}
