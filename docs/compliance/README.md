@@ -40,6 +40,7 @@ git diff --exit-code docs/evidence/retry-proof.json && echo "الدليل حتم
 | 7 | **عقد موصّلات موحّد** عبر 5 موصّلات | `src/app/api/connectors/*/status/route.ts` | `find src/app/api/connectors -name route.ts` | حالة «غير مهيأ» تُعلن في `README.md` و`docs/ONE-PAGER.md` وقت القياس؛ لا عدد ثابت هنا لأن الإعداد بيد المالك |
 | 8 | **مفاتيح المزودين من بيئة الخادم** (تُقرأ من env، لا من العميل) | `src/lib/models.ts` — دالة `serverKeyForProvider` · `AUDIT_2027` P0-3 | مراجعة الكود | `disable_signup=true` مُتحقَّق منه حيًا (2026-12-06) + تنظيف `uri_allow_list`؛ تحقق دوريًا عبر `npm run verify:owner-settings` |
 | 9 | **عتبة الكاش الدلالي مقيسة** ومعروفة الثقب: فخّان متضادان يمرّان عند 0.92، وبوابة CI تمنع أي انحدار صامت | `tools/semanticLayerProbe.mjs` · `tests/fixtures/semanticLayerBaseline.json` · `docs/SEMANTIC-CACHE-THRESHOLD-AR.md` | `npm run gate:semantic` | 42 زوجاً مكتوبة يدوياً؛ لا رسائل مستخدمين حقيقية، ولا معدل خطأ إنتاجي |
+| 10 | **حزمة معايير 2027 المصغّرة** (AgentDojo · ToolSandbox · MRCR): عزل الحقن، الصلاحيات الأدنى، الاسترجاع عبر جولات مشتتة | `evals/benchmarkSuiteTasks.json` · `tests/benchmarkSuite.test.ts` · `docs/evidence/benchmark-suite-report.json` | `npm run eval:benchmarks` | مصغّرات محلية حتمية بلا نموذج ولا شبكة: تقيس عقود النظام الدفاعية، ولا تُعدّ درجات المعايير الأصلية ولا جودة أي نموذج |
 
 ## 3. ما لا تثبته هذه الحزمة — بصراحة
 

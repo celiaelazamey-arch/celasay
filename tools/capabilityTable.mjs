@@ -71,6 +71,12 @@ export const CAPABILITIES = [
     limit: 'Measures output-contract honesty, not LLM quality; no model is called.',
   },
   {
+    capability: '2027 benchmark mini-suite (safety & retrieval: AgentDojo · ToolSandbox · MRCR)',
+    evidence: ['evals/benchmarkSuiteTasks.json', 'tests/benchmarkSuite.test.ts', 'docs/evidence/benchmark-suite-report.json'],
+    command: 'npm run eval:benchmarks',
+    limit: 'Local deterministic miniatures of three standards (28 tasks): measures defensive contracts, not benchmark scores or model quality.',
+  },
+  {
     capability: 'Golden public suite',
     evidence: ['tools/golden/run-public.mjs', 'docs/evidence/golden-public-report.json', 'tests/goldenRunner.test.ts'],
     command: 'npm run eval:golden',
