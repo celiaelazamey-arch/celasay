@@ -112,6 +112,7 @@ import {
 } from '@/lib/council';
 import type { PriorDecision } from '@/lib/council';
 import { autoAttemptTimeout, isRetryableAutoProviderError, sanitizeFallbackReason } from '@/lib/agentErrorPolicy';
+import { canonicalJson } from '@/lib/canonicalJson';
 
 // إعادة التصدير مقصودة: مسار `/api/agent` يستورد من المحرك وحده، فلا يُفتح
 // استيراد مزدوج لطبقة المجلس في مكانين يتقادمان.
@@ -119,6 +120,7 @@ export { councilSummary, sanitizePriorDecisions } from '@/lib/council';
 // إعادة تصدير مقصودة بنفس النمط أعلاه: `sanitizeFallbackReason` تستوردها
 // مسارات `/api/agent` و`/api/agent/queue/drain` من المحرك وحده، فلا يتغير أي مستورِد.
 export { isRetryableAutoProviderError, sanitizeFallbackReason };
+export { canonicalJson };
 // اسم داخلي كي لا يصطدم بـ`councilSummary` المُعاد تصديره في نطاق الوحدة.
 import { councilSummary as councilSummaryText } from '@/lib/council';
 
@@ -874,23 +876,6 @@ const MIN_FORCED_FINAL_BUDGET_MS = 8_000;
 const MAX_TOOL_RESULT_CHARS = 4_000;
 const MAX_TOOL_ARG_TEXT_CHARS = 1_000;
 const MAX_RANK_ITEMS = 20;
-
-/**
- * بصمة قانونية للمعاملات: ترتيب ثابت للمفاتيح (بشكل متكرر) حتى لا يفلت
- * النموذج من كاشف الحلقات بتبديل ترتيب الخصائص ({a:1,b:2} ≡ {b:2,a:1}).
- */
-export function canonicalJson(value: unknown): string {
-  if (value === null || value === undefined) return 'null';
-  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`;
-  if (typeof value === 'object') {
-    const rec = value as Record<string, unknown>;
-    return `{${Object.keys(rec)
-      .sort()
-      .map((k) => `${JSON.stringify(k)}:${canonicalJson(rec[k])}`)
-      .join(',')}}`;
-  }
-  return JSON.stringify(value) ?? 'null';
-}
 
 interface LoopToolResult {
   ok: boolean;

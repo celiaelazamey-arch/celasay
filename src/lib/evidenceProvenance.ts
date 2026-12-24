@@ -1,4 +1,5 @@
 import { sha256Hex } from '@/lib/executionProof';
+import { canonicalJson } from '@/lib/canonicalJson';
 import type { ClaimSourceType } from '@/lib/uncertainty';
 
 /**
@@ -107,23 +108,6 @@ export interface EvidenceProvenanceVerification {
     identityVerified: boolean;
     scopeBound: boolean;
   };
-}
-
-function canonicalize(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(canonicalize);
-  if (value && typeof value === 'object') {
-    return Object.fromEntries(
-      Object.entries(value as Record<string, unknown>)
-        .filter(([, nested]) => nested !== undefined)
-        .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
-        .map(([key, nested]) => [key, canonicalize(nested)])
-    );
-  }
-  return value;
-}
-
-function canonicalJson(value: unknown): string {
-  return JSON.stringify(canonicalize(value));
 }
 
 function bytesToBase64Url(bytes: Uint8Array): string {

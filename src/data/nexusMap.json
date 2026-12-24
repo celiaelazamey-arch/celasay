@@ -6,7 +6,7 @@
     "repo": "celiaelazamey-arch/celasay",
     "productionUrl": "https://celasay.pro",
     "healthPath": "/api/health",
-    "repoFiles": 876,
+    "repoFiles": 878,
     "driveFiles": 113,
     "drivePresent": 79,
     "drivePending": 34,
@@ -18,7 +18,7 @@
     "vercelScope": "إحالة README.md إلى / فقط؛ ليست جرد نشر أو مسارات منشورة"
   },
   "counts": {
-    "github": 876,
+    "github": 878,
     "drive": 113,
     "vercel": 1
   },
@@ -2362,6 +2362,12 @@
       ]
     },
     {
+      "path": "src/lib/canonicalJson.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "src/lib/cells/CHANGELOG.md",
       "surfaces": [
         "github"
@@ -3473,6 +3479,12 @@
     },
     {
       "path": "tests/callbackRateLimit.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/canonicalJsonParity.test.ts",
       "surfaces": [
         "github"
       ]
