@@ -215,3 +215,40 @@ describe('/api/health — إعلان حالة العلم للعميل', () => {
     expect(data.checks.planCardEnabled).toBe(false);
   });
 });
+
+describe('بطاقة الخطة — مدخلات مشوهة عند التفعيل (G3: fail-safe)', () => {
+  it('عنصر مشوّه واحد في planSteps يُسقط الخطة كلها: صفر تنفيذ وصفر نداءات مزود', async () => {
+    vi.stubEnv('CELASAY_PLAN_CARD', 'on');
+    const { bodies } = queueFetch([]);
+    const res = await post({
+      ...baseBody(),
+      planSteps: [STEPS[0], { stepId: 's2', toolName: 42, params: {} }],
+      planApproval: approvePlan(STEPS),
+    });
+    expect(res.status).toBe(200);
+    const data = (await res.json()) as { content: string; toolCalls: unknown[] };
+    expect(data.content).toContain('غير مطابق لنسخة الخطة الحالية');
+    expect(data.toolCalls).toHaveLength(0);
+    expect(bodies).toHaveLength(0);
+  });
+
+  it('أداة خارج سجل LOOP_TOOLS تُرفض عند حدّ الـRoute نفسه: صفر تنفيذ وصفر نداءات مزود', async () => {
+    // عقد الطبقات: readApprovedSteps يشترط toolName ∈ LOOP_TOOLS فيسقط
+    // الخطة كلها قبل المحرك — أشد أمانًا من مسار unknown-tool الداخلي.
+    vi.stubEnv('CELASAY_PLAN_CARD', 'on');
+    const { bodies } = queueFetch([]);
+    const ghostSteps: PlanStep[] = [
+      { stepId: 'g1', toolName: 'ghost_tool_xyz', params: {}, dependsOn: [] },
+    ];
+    const res = await post({
+      ...baseBody(),
+      planSteps: ghostSteps,
+      planApproval: approvePlan(ghostSteps),
+    });
+    expect(res.status).toBe(200);
+    const data = (await res.json()) as { content: string; toolCalls: unknown[] };
+    expect(data.content).toContain('غير مطابق لنسخة الخطة الحالية');
+    expect(data.toolCalls).toHaveLength(0);
+    expect(bodies).toHaveLength(0);
+  });
+});

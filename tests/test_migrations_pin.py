@@ -29,7 +29,7 @@ import hashlib
 import pathlib
 import unittest
 
-MIGRATIONS_SHA256 = "41ec8bdfa19d0cfe275c0fdfc6a1c3c48091fc513ff1e9eed2d1123e0bded0ec"
+MIGRATIONS_SHA256 = "d0876786ebc5157c5eb25289ca9c14ddd350daaefaf32e472c338350bb5b7613"
 MIGRATIONS_DIR = pathlib.Path("supabase/migrations")
 
 

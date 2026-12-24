@@ -6,10 +6,10 @@
     "repo": "celiaelazamey-arch/celasay",
     "productionUrl": "https://celasay.pro",
     "healthPath": "/api/health",
-    "repoFiles": 877,
-    "driveFiles": 113,
+    "repoFiles": 908,
+    "driveFiles": 114,
     "drivePresent": 79,
-    "drivePending": 34,
+    "drivePending": 35,
     "driveManifestAt": "2026-12-12"
   },
   "rule": {
@@ -18,8 +18,8 @@
     "vercelScope": "إحالة README.md إلى / فقط؛ ليست جرد نشر أو مسارات منشورة"
   },
   "counts": {
-    "github": 877,
-    "drive": 113,
+    "github": 908,
+    "drive": 114,
     "vercel": 1
   },
   "entries": [
@@ -1006,12 +1006,22 @@
       "driveState": "present"
     },
     {
+      "path": "docs/REVERSE-ENGINEERING-REPORT-2026-12-24-AR.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "105 · REVERSE-ENGINEERING-REPORT-2026-12-24-AR.md",
+      "driveFolder": "celasay",
+      "driveState": "pending"
+    },
+    {
       "path": "docs/RIGHT-TOOL-PYTHON-MAGIC-AR.md",
       "surfaces": [
         "github",
         "drive"
       ],
-      "driveName": "105 · RIGHT-TOOL-PYTHON-MAGIC-AR.md",
+      "driveName": "106 · RIGHT-TOOL-PYTHON-MAGIC-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -1091,7 +1101,7 @@
         "github",
         "drive"
       ],
-      "driveName": "106 · STATUS-INDEX.md",
+      "driveName": "107 · STATUS-INDEX.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -1111,7 +1121,7 @@
         "github",
         "drive"
       ],
-      "driveName": "107 · SUPABASE-UNIFY-KIT-AR.md",
+      "driveName": "108 · SUPABASE-UNIFY-KIT-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -1121,7 +1131,7 @@
         "github",
         "drive"
       ],
-      "driveName": "108 · TASK-DOSSIER-TRUSTED-RUNNER-DESIGN-AR.md",
+      "driveName": "109 · TASK-DOSSIER-TRUSTED-RUNNER-DESIGN-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -1131,7 +1141,7 @@
         "github",
         "drive"
       ],
-      "driveName": "109 · TENANT-ROLLOUT-AR.md",
+      "driveName": "110 · TENANT-ROLLOUT-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -1171,7 +1181,7 @@
         "github",
         "drive"
       ],
-      "driveName": "110 · VERIFICATION-REPORT-2026-12-12-AR.md",
+      "driveName": "111 · VERIFICATION-REPORT-2026-12-12-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -1181,7 +1191,7 @@
         "github",
         "drive"
       ],
-      "driveName": "111 · VERIFICATION-REPORT-2026-12-12-B-AR.md",
+      "driveName": "112 · VERIFICATION-REPORT-2026-12-12-B-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -1191,7 +1201,7 @@
         "github",
         "drive"
       ],
-      "driveName": "112 · VERIFICATION-REPORT-2026-12-17-AR.md",
+      "driveName": "113 · VERIFICATION-REPORT-2026-12-17-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -1265,7 +1275,7 @@
         "github",
         "drive"
       ],
-      "driveName": "113 · drive-index-rollout.md",
+      "driveName": "114 · drive-index-rollout.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -2290,6 +2300,12 @@
       ]
     },
     {
+      "path": "src/lib/agentErrorPolicy.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "src/lib/agentMetrics.ts",
       "surfaces": [
         "github"
@@ -2351,6 +2367,12 @@
     },
     {
       "path": "src/lib/buildIdentity.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/canonicalJson.ts",
       "surfaces": [
         "github"
       ]
@@ -2656,7 +2678,43 @@
       ]
     },
     {
+      "path": "src/lib/localAlgorithmicTurn.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/localArithmetic.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/localExemplarMemory.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/localLearningGuards.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "src/lib/localLearningLoop.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/localLearningReward.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/localLearningTypes.ts",
       "surfaces": [
         "github"
       ]
@@ -2668,7 +2726,31 @@
       ]
     },
     {
+      "path": "src/lib/localSpecialistBenchmark.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/localTaskClassification.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "src/lib/localTaskCompletionBenchmark.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/localTrainingBatch.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/makerChecker.ts",
       "surfaces": [
         "github"
       ]
@@ -2782,6 +2864,12 @@
       ]
     },
     {
+      "path": "src/lib/quotaReservation.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "src/lib/quranCharter.ts",
       "surfaces": [
         "github"
@@ -2854,6 +2942,54 @@
       ]
     },
     {
+      "path": "src/lib/snapshotAggregate.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/snapshotCapabilities.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/snapshotHelpers.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/snapshotIdentity.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/snapshotPolicy.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/snapshotSanitize.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/snapshotSources.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/snapshotTypes.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "src/lib/ssrfGuard.ts",
       "surfaces": [
         "github"
@@ -2861,6 +2997,12 @@
     },
     {
       "path": "src/lib/storage.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/structuredLog.ts",
       "surfaces": [
         "github"
       ]
@@ -3208,6 +3350,12 @@
       ]
     },
     {
+      "path": "supabase/migrations/20261224000000_workspace_quota_reservations.sql",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "tests/accountEntitlements.test.ts",
       "surfaces": [
         "github"
@@ -3244,6 +3392,12 @@
       ]
     },
     {
+      "path": "tests/agentErrorPolicy.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "tests/agentEval.test.ts",
       "surfaces": [
         "github"
@@ -3263,6 +3417,12 @@
     },
     {
       "path": "tests/agentLoopPlanCard.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/agentMakerChecker.test.ts",
       "surfaces": [
         "github"
       ]
@@ -3461,6 +3621,12 @@
     },
     {
       "path": "tests/callbackRateLimit.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/canonicalJsonParity.test.ts",
       "surfaces": [
         "github"
       ]
@@ -3982,6 +4148,12 @@
       ]
     },
     {
+      "path": "tests/makerChecker.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "tests/manusTour.test.ts",
       "surfaces": [
         "github"
@@ -4144,6 +4316,12 @@
       ]
     },
     {
+      "path": "tests/pinnedFetch.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "tests/plainJsScope.test.mjs",
       "surfaces": [
         "github"
@@ -4289,6 +4467,12 @@
     },
     {
       "path": "tests/queueStats.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/quotaReservation.test.ts",
       "surfaces": [
         "github"
       ]
@@ -4505,6 +4689,12 @@
     },
     {
       "path": "tests/ssrAuthAndCsp.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/structuredLog.test.ts",
       "surfaces": [
         "github"
       ]

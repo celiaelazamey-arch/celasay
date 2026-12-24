@@ -6,6 +6,8 @@ import {
   approvePlan,
   approvalMatchesPlan,
   planFingerprint,
+  isPlanStep,
+  sanitizePlanSteps,
   type PlanStep,
   type ToolContract,
 } from '../src/lib/planVerifier';
@@ -278,5 +280,65 @@ describe('المرحلة 2 — اعتماد مرتبط بنسخة خطة (بصم
     const res = inspectPlanShadow(steps, LOOP_TOOL_CONTRACTS, {});
     expect(res.result.valid).toBe(true);
     expect(LOOP_TOOL_CONTRACTS.every((c) => contractRequiresApproval(c) === false)).toBe(true);
+  });
+});
+
+describe('G3 — تعقيم خطوات الخطة القادمة من الشبكة (sanitizePlanSteps)', () => {
+  const valid = { stepId: 's1', toolName: 'read_file', params: { path: 'a.md' }, dependsOn: [] };
+
+  it('خطوات سليمة تمر كما هي (مع تطبيع dependsOn)', () => {
+    expect(sanitizePlanSteps([valid])).toEqual([valid]);
+    expect(
+      sanitizePlanSteps([{ stepId: 's1', toolName: 'read_file' }])
+    ).toEqual([{ stepId: 's1', toolName: 'read_file', params: {}, dependsOn: [] }]);
+    expect(
+      sanitizePlanSteps([{ ...valid, dependsOn: ['s0', 7, null, 's9'] }])
+    ).toEqual([{ ...valid, dependsOn: ['s0', 's9'] }]);
+  });
+
+  it('مصفوفة فارغة صالحة ⟵ [] (لا خطة — المتصل يفرّق بنفسه)', () => {
+    expect(sanitizePlanSteps([])).toEqual([]);
+  });
+
+  it('غير مصفوفة ⟵ null', () => {
+    for (const raw of [null, undefined, {}, 'steps', 42]) {
+      expect(sanitizePlanSteps(raw), String(raw)).toBeNull();
+    }
+  });
+
+  it('عنصر واحد مشوه يُسقط الخطة كلها ⟵ null (لا ترميم جزئي)', () => {
+    const corruptSingles: unknown[] = [
+      null,
+      'read_file',
+      [],
+      { toolName: 'read_file' }, // بلا stepId
+      { stepId: '', toolName: 'read_file' },
+      { stepId: 42, toolName: 'read_file' },
+      { stepId: 's'.repeat(65), toolName: 'read_file' }, // فوق حد 64
+      { stepId: 's1' }, // بلا toolName
+      { stepId: 's1', toolName: '' },
+      { stepId: 's1', toolName: 7 },
+      { stepId: 's1', toolName: 'read_file', params: [] },
+      { stepId: 's1', toolName: 'read_file', params: 'x' },
+      { stepId: 's1', toolName: 'read_file', dependsOn: 's0' },
+    ];
+    for (const bad of corruptSingles) {
+      expect(sanitizePlanSteps([bad]), JSON.stringify(bad)).toBeNull();
+      // وحتى مع خطوة سليمة قبلها: الكل يسقط.
+      expect(sanitizePlanSteps([valid, bad]), JSON.stringify(bad)).toBeNull();
+    }
+  });
+
+  it('isPlanStep يوافق الحكم نفسه عنصرًا عنصرًا', () => {
+    expect(isPlanStep(valid)).toBe(true);
+    expect(isPlanStep({ stepId: 's1', toolName: 'read_file' })).toBe(true);
+    expect(isPlanStep(null)).toBe(false);
+    expect(isPlanStep({ stepId: 's1', toolName: 'read_file', params: null })).toBe(false);
+  });
+
+  it('dependsOn تُقصّ إلى 8 كحدّ الخادم', () => {
+    const many = Array.from({ length: 12 }, (_, i) => `d${i}`);
+    const out = sanitizePlanSteps([{ ...valid, dependsOn: many }]);
+    expect(out?.[0].dependsOn).toEqual(many.slice(0, 8));
   });
 });

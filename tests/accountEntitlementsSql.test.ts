@@ -124,7 +124,7 @@ afterAll(async () => {
 describe('account_entitlements migration — RLS, grants and metadata', () => {
   it('applies cleanly with account_entitlements at index 20 followed by migration 22', () => {
     const files = migrationFiles();
-    expect(files).toHaveLength(22);
+    expect(files).toHaveLength(23);
     expect(files[20]).toBe('20261221000000_account_entitlements.sql');
     expect(files[21]).toBe('20261222000000_workspace_quotas.sql');
   });

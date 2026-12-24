@@ -33,6 +33,11 @@ import {
 } from '@/lib/planVerifier';
 import type { PlanApproval, PlanStep, ToolContract, ToolEffect } from '@/lib/planVerifier';
 import {
+  reviewWithMakerChecker,
+  shouldRunMakerChecker,
+  type MakerCheckerClient,
+} from '@/lib/makerChecker';
+import {
   compileShadowIntentContract,
   detectGoalAmbiguity,
   type IntentContract,
@@ -90,7 +95,7 @@ import {
   type ShadowProofStep,
   type SkippedCandidateEvidence,
 } from '@/lib/executionProof';
-import { assertPublicHttpsBaseUrl } from '@/lib/ssrfGuard';
+import { assertPublicHttpsBaseUrl, pinnedHttpsFetch } from '@/lib/ssrfGuard';
 import {
   buildChatCompletionPayload,
   postJsonCompletion,
@@ -112,10 +117,16 @@ import {
   simulatedOpinion,
 } from '@/lib/council';
 import type { PriorDecision } from '@/lib/council';
+import { autoAttemptTimeout, isRetryableAutoProviderError, sanitizeFallbackReason } from '@/lib/agentErrorPolicy';
+import { canonicalJson } from '@/lib/canonicalJson';
 
 // إعادة التصدير مقصودة: مسار `/api/agent` يستورد من المحرك وحده، فلا يُفتح
 // استيراد مزدوج لطبقة المجلس في مكانين يتقادمان.
 export { councilSummary, sanitizePriorDecisions } from '@/lib/council';
+// إعادة تصدير مقصودة بنفس النمط أعلاه: `sanitizeFallbackReason` تستوردها
+// مسارات `/api/agent` و`/api/agent/queue/drain` من المحرك وحده، فلا يتغير أي مستورِد.
+export { isRetryableAutoProviderError, sanitizeFallbackReason };
+export { canonicalJson };
 // اسم داخلي كي لا يصطدم بـ`councilSummary` المُعاد تصديره في نطاق الوحدة.
 import { councilSummary as councilSummaryText } from '@/lib/council';
 
@@ -218,66 +229,6 @@ export type AgentIntent =
 
 function uid(prefix = 'step'): string {
   return `${prefix}-${Math.random().toString(36).slice(2, 9)}`;
-}
-
-/** Maps arbitrary upstream/network errors to safe, bounded ASCII fallback codes. */
-export function sanitizeFallbackReason(err: unknown): string {
-  const msg = err instanceof Error ? err.message : '';
-  if (msg === 'llm-timeout' || /timeout/i.test(msg)) return 'upstream-timeout';
-  if (msg === 'upstream-response-too-large') return 'upstream-response-too-large';
-  if (msg === 'upstream-stream-line-too-long') return 'upstream-stream-line-too-long';
-  if (msg.startsWith('Custom baseUrl')) return 'invalid-custom-base-url';
-  // رموز الحلقة الصادقة تمر كما هي للسجل والتليمترية؛ الواجهة تعرض لغة بشرية فقط.
-  if (
-    msg === 'loop-step-cap' ||
-    msg === 'loop-budget-exceeded' ||
-    msg === 'loop-detected' ||
-    msg === 'loop-oscillation'
-  ) {
-    return msg;
-  }
-  if (/returned an empty completion|completed with no content/i.test(msg)) {
-    return 'upstream-empty-response';
-  }
-  const httpMatch = msg.match(/\bHTTP\s+(\d{3})\b/);
-  if (httpMatch) return `upstream-http-${httpMatch[1]}`;
-  if (msg === 'Upstream stream error') return 'upstream-stream-error';
-  return 'external-llm-error';
-}
-
-/**
- * Auto may cross providers only for failures that another healthy provider can
- * plausibly recover from. Authentication/permission failures, custom-endpoint
- * validation, client aborts, and local safety limits stay fail-closed.
- */
-export function isRetryableAutoProviderError(err: unknown): boolean {
-  if (err instanceof Error && (err.name === 'AbortError' || /\baborted\b/i.test(err.message))) {
-    return false;
-  }
-  const code = sanitizeFallbackReason(err);
-  const http = code.match(/^upstream-http-(\d{3})$/);
-  if (http) {
-    const status = Number(http[1]);
-    return status === 400 || status === 404 || status === 429 || status >= 500;
-  }
-  if (
-    code === 'upstream-timeout' ||
-    code === 'upstream-stream-error' ||
-    code === 'upstream-empty-response'
-  ) {
-    return true;
-  }
-  if (code !== 'external-llm-error' || !(err instanceof Error)) return false;
-  return (
-    err instanceof TypeError ||
-    /fetch failed|network|socket|econn|enotfound|dns/i.test(err.message)
-  );
-}
-
-/** Shares one request budget across candidates, reserving time for fallbacks. */
-function autoAttemptTimeout(deadline: number, candidatesLeft: number): number {
-  const remaining = Math.max(1, deadline - Date.now());
-  return Math.max(1, Math.floor(remaining / Math.max(1, candidatesLeft)));
 }
 
 export function detectIntent(prompt: string): AgentIntent {
@@ -932,23 +883,6 @@ const MAX_TOOL_RESULT_CHARS = 4_000;
 const MAX_TOOL_ARG_TEXT_CHARS = 1_000;
 const MAX_RANK_ITEMS = 20;
 
-/**
- * بصمة قانونية للمعاملات: ترتيب ثابت للمفاتيح (بشكل متكرر) حتى لا يفلت
- * النموذج من كاشف الحلقات بتبديل ترتيب الخصائص ({a:1,b:2} ≡ {b:2,a:1}).
- */
-export function canonicalJson(value: unknown): string {
-  if (value === null || value === undefined) return 'null';
-  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`;
-  if (typeof value === 'object') {
-    const rec = value as Record<string, unknown>;
-    return `{${Object.keys(rec)
-      .sort()
-      .map((k) => `${JSON.stringify(k)}:${canonicalJson(rec[k])}`)
-      .join(',')}}`;
-  }
-  return JSON.stringify(value) ?? 'null';
-}
-
 interface LoopToolResult {
   ok: boolean;
   output: string;
@@ -1367,6 +1301,15 @@ export interface AgentLoopOptions extends ExternalLLMOptions {
    * صادق. بلا `planCardEnabled` تُتجاهل تمامًا (المسار التفاعلي القديم).
    */
   approvedSteps?: PlanStep[];
+  /**
+   * G2a — بوابة Maker–Checker (مدقق ثانٍ مستقل): **مفعّلة افتراضيًا**
+   * (fail-closed) لكل أداة يستوجب عقدها اعتمادًا (`contractRequiresApproval`).
+   * الإطفاء الصريح الوحيد `false` (مفتاح تشغيلي `CELASAY_MAKER_CHECKER=off`).
+   * الأدوات الحالية كلها `READ_ONLY` فلا تتأثر؛ أول أداة حرجة تُحرس تلقائيًا.
+   */
+  makerCheckerEnabled?: boolean;
+  /** عميل المدقق المحقون للاختبار؛ الافتراضي نداء نموذج مستقل عبر `callOnce`. */
+  makerChecker?: MakerCheckerClient;
 }
 
 /** يفك مغلّف الحلقة بنفس تسامح المُنقّح القائم (أسوار ``` + استخراج أول كائن). */
@@ -2132,6 +2075,34 @@ export async function runAgentLoop(
     throw lastError ?? new Error('external-llm-error');
   };
 
+  // G2a — Maker–Checker: مراجعة ثانية مستقلة قبل تنفيذ الأدوات الحرجة.
+  // العميل الافتراضي نداء نموذج بموجه نظامي خاص وعقد حكم صارم (انظر
+  // makerChecker.ts)؛ مهلة البوابة تحكم، وcallOnce يبقى بمهلاته الداخلية.
+  const makerCheckerClient: MakerCheckerClient =
+    options.makerChecker ??
+    (async ({ system, user }) =>
+      callOnce([
+        { role: 'system', content: system },
+        { role: 'user', content: user },
+      ]));
+  const enforceMakerChecker = async (
+    toolName: string,
+    args: Record<string, unknown>,
+    planFingerprintCtx?: string
+  ): Promise<string | null> => {
+    const contract = LOOP_TOOL_CONTRACTS.find((c) => c.name === toolName);
+    if (!contract || !shouldRunMakerChecker(contract, options.makerCheckerEnabled)) return null;
+    const verdict = await reviewWithMakerChecker({
+      toolName,
+      args,
+      permission: contract.permission,
+      planFingerprint: planFingerprintCtx,
+      checker: makerCheckerClient,
+      signal: options.signal,
+    });
+    return verdict.allowed ? null : verdict.reason;
+  };
+
   // حسم الغموض البشري (Gate 4):
   // الامتناع التام عن تعديل أي ملف في مساحة العمل عند رصد طلب غامض أو غير محدد،
   // وطرح سؤال استيضاحي حاسم واحد مع خيارات محددة دون استدعاء أي أداة كتابة.
@@ -2201,6 +2172,7 @@ export async function runAgentLoop(
         })
       );
     }
+    const approvedPlanFingerprint = planFingerprint(approvedSteps);
     const toolResults: { tool: string; ok: boolean; output: string }[] = [];
     for (const planStep of approvedSteps.slice(0, LOOP_MAX_STEPS)) {
       if (options.signal?.aborted) throw options.signal.reason ?? new Error('aborted');
@@ -2219,8 +2191,13 @@ export async function runAgentLoop(
         output = `unknown-tool: ${planStep.toolName}. available: ${activeTools.map((t) => t.name).join(', ')}`;
       } else {
         const argProblem = validateToolArgs(spec.parameters, args);
+        const makerCheckerBlock = argProblem
+          ? null
+          : await enforceMakerChecker(planStep.toolName, args, approvedPlanFingerprint);
         if (argProblem) {
           output = argProblem;
+        } else if (makerCheckerBlock) {
+          output = `maker-checker-blocked: ${makerCheckerBlock}`;
         } else {
           try {
             const out = await spec.run(args, currentFiles, toolCtx);
@@ -2350,6 +2327,10 @@ export async function runAgentLoop(
         : undefined;
       const argProblem =
         shadow.shouldBlock || approvalProblem ? null : validateToolArgs(spec.parameters, args);
+      const makerCheckerBlock =
+        !approvalProblem && !shadow.shouldBlock && !argProblem
+          ? await enforceMakerChecker(toolName, args)
+          : null;
       if (approvalProblem) {
         failure = {
           phase: 'args',
@@ -2364,6 +2345,12 @@ export async function runAgentLoop(
         };
       } else if (argProblem) {
         failure = { phase: 'args', problem: argProblem, output: argProblem };
+      } else if (makerCheckerBlock) {
+        failure = {
+          phase: 'args',
+          problem: 'maker-checker-blocked',
+          output: `maker-checker-blocked: ${makerCheckerBlock}`,
+        };
       } else {
         try {
           out = await spec.run(args, currentFiles, toolCtx);
@@ -2514,7 +2501,8 @@ export async function streamExternalLLM(
     );
     let full = '';
     try {
-      const res = await fetch(`${target.baseUrl.replace(/\/+$/, '')}/chat/completions`, {
+      const doFetch = target.isCustomBaseUrl ? pinnedHttpsFetch : fetch;
+      const res = await doFetch(`${target.baseUrl.replace(/\/+$/, '')}/chat/completions`, {
         method: 'POST',
         redirect: 'error',
         headers: {

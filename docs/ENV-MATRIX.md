@@ -61,6 +61,7 @@
 | `CELASAY_PROVISIONING` | اختياري | خادم | `true` = تجربة بقائمة `CELASAY_PROVISIONING_USER_IDS` (ويُعدّ حدود الوكيل مفعّلة)؛ `open` = تجهيز تلقائي لكل حساب موثّق بعد تطابق المشروع بلا تفعيل حدود التكلفة (قرار المالك 2026-12-20)؛ غيرهما = متوقف | `src/lib/tenantPolicy.ts` |
 | `CELASAY_OWNER_ID` | لتثبيت مجلد المالك | خادم | UUID المالك وحده يستخدم المجلد المثبّت | `src/lib/googleDriveConnector.ts` |
 | `CELASAY_PLAN_CARD` | اختياري (تجربة المرحلة 2) | خادم | `on` فقط يفعّل بطاقة الخطة واعتماد النسخة في مسار الوكيل (`planApproval`)؛ غيابه أو غيره = مطفأ والمسار القديم حرفيًا | `src/app/api/agent/route.ts` |
+| `CELASAY_MAKER_CHECKER` | اختياري (مفعّل افتراضيًا، fail-closed) | خادم | `off` فقط يُعطّل بوابة Maker–Checker (مراجعة نموذج ثانٍ مستقل للعمليات الحرجة حسب العقود)؛ غيابه أو غيره = البوابة تعمل | `src/app/api/agent/route.ts` |
 | `AGENT_EXECUTION_PAUSED` | اختياري | خادم | true لإيقاف قبول تنفيذ الوكيل | `src/lib/agentAllowance.ts` |
 | `AGENT_USER_DAY_UNITS` | مع الحدين التاليين | خادم | وحدات الحساب اليومية | `src/lib/agentAllowance.ts` |
 | `AGENT_PLATFORM_DAY_UNITS` | مع الحدين الآخرين | خادم | وحدات المنصة اليومية | `src/lib/agentAllowance.ts` |

@@ -132,8 +132,8 @@
       "percent": 30.0
     }
   ],
-  "modules": 215,
-  "reachable": 205,
+  "modules": 237,
+  "reachable": 218,
   "unlinked": [
     "src/lib/architectureEvidence.ts",
     "src/lib/cells/arabicCell.ts",
@@ -143,6 +143,15 @@
     "src/lib/cells/examples.ts",
     "src/lib/cells/index.ts",
     "src/lib/goldenRunner.ts",
+    "src/lib/quotaReservation.ts",
+    "src/lib/snapshotAggregate.ts",
+    "src/lib/snapshotCapabilities.ts",
+    "src/lib/snapshotHelpers.ts",
+    "src/lib/snapshotIdentity.ts",
+    "src/lib/snapshotPolicy.ts",
+    "src/lib/snapshotSanitize.ts",
+    "src/lib/snapshotSources.ts",
+    "src/lib/snapshotTypes.ts",
     "src/lib/systemSnapshot.ts",
     "src/lib/workspaceQuotas.ts"
   ],

@@ -3,6 +3,7 @@ import { DEFAULT_REPO } from '@/data/arenaData';
 import { checkCookieSameOrigin } from '@/lib/csrfGuard';
 import { enforceRateLimit } from '@/lib/rateLimit';
 import { requireUser } from '@/lib/requireAuth';
+import { logStructuredEvent } from '@/lib/structuredLog';
 import { DEFAULT_MAX_BODY_BYTES, payloadTooLargeResponse, readJsonBodyWithLimit, requestBodyTimeoutResponse } from '@/lib/bodyGuard';
 import {
   DEPLOY_ENV,
@@ -98,18 +99,7 @@ export async function POST(req: NextRequest) {
    * قبله، فالسجل يحكي ما حدث لا ما نُوي.
    */
   const audit = (event: string, outcome: string, extra: Record<string, unknown> = {}) => {
-    try {
-      console.log(
-        JSON.stringify({
-          at: new Date().toISOString(),
-          event,
-          outcome,
-          ...extra,
-        })
-      );
-    } catch {
-      /* السجل لا يُسقط الطلب */
-    }
+    logStructuredEvent(event, outcome, extra);
   };
 
   /**

@@ -424,6 +424,7 @@ export const SYSTEM_ARCHITECTURE = {
       { name: 'drive_file_index', purposeAr: 'فهرس دلالي لملفات مجلد عمل Drive لكل مستخدم (اسم ومقتطف مموّه وتضمين)؛ لا تُنشأ إلا عند توفر pgvector، والترحيل لم يُطبَّق حيًا بعد.', sourcePath: 'supabase/migrations/20261217000000_drive_file_index.sql', requiresExtension: 'vector' },
       { name: 'account_entitlements', purposeAr: 'استحقاق خطة وحالة كل حساب بإصدار تصاعدي؛ RLS بلا سياسات وصول صفوف مباشر وكتابة عبر دالة مدير خدمية فقط؛ الترحيل محلي لم يُطبَّق حيًا بعد.', sourcePath: 'supabase/migrations/20261221000000_account_entitlements.sql' },
       { name: 'workspace_quotas', purposeAr: 'سقف تراكمي غير دوري لكل حساب بعدّاد consumed_units وبحد quota_limit مع FK مباشر إلى auth.users مستقل عن account_entitlements؛ RLS بلا سياسات ومنح service_role فقط بلا DELETE؛ الترحيل 22 طُبّق على الإنتاج fjvwinhmqrgpegcpkwwb بحسب قياس المالك في SQL Editor يوم 2026-12-22 ولم يُطبَّق على اللقطة yqzh.', sourcePath: 'supabase/migrations/20261222000000_workspace_quotas.sql' },
+      { name: 'workspace_quota_reservations', purposeAr: 'دفتر حجوزات الحصص بمفتاح تكرار request_id وحالة أحادية الاتجاه consumed←released مع released_at متسق إلزامًا؛ RLS بلا سياسات ومنح service_role فقط بلا DELETE؛ الترحيل محلي لم يُطبَّق حيًا بعد.', sourcePath: 'supabase/migrations/20261224000000_workspace_quota_reservations.sql' },
     ],
     views: [
       {
@@ -443,6 +444,7 @@ export const SYSTEM_ARCHITECTURE = {
       { from: 'auth.users.id', to: 'offline_agent_queue.user_id', onDelete: 'CASCADE / purge RPC', relationType: 'foreign-key', sourcePath: 'supabase/migrations/20261211000000_offline_queue.sql' },
       { from: 'auth.users.id', to: 'account_entitlements.user_id', onDelete: 'CASCADE', relationType: 'foreign-key', sourcePath: 'supabase/migrations/20261221000000_account_entitlements.sql' },
       { from: 'auth.users.id', to: 'workspace_quotas.user_id', onDelete: 'CASCADE', relationType: 'foreign-key', sourcePath: 'supabase/migrations/20261222000000_workspace_quotas.sql' },
+      { from: 'auth.users.id', to: 'workspace_quota_reservations.user_id', onDelete: 'CASCADE', relationType: 'foreign-key', sourcePath: 'supabase/migrations/20261224000000_workspace_quota_reservations.sql' },
       { from: 'agent_sessions.id', to: 'agent_messages.session_id', onDelete: 'CASCADE', relationType: 'foreign-key', sourcePath: 'supabase/migrations/20261203000000_init_schema.sql' },
       { from: 'agent_sessions.id', to: 'workspace_files.session_id', onDelete: 'CASCADE', relationType: 'foreign-key', sourcePath: 'supabase/migrations/20261203000000_init_schema.sql' },
     ],
@@ -461,7 +463,9 @@ export const SYSTEM_ARCHITECTURE = {
       { name: 'execute_previewed_purge', purposeAr: 'تنفيذ حذف مرتبط بمعاينة ورمز تأكيد.', sourcePath: 'supabase/migrations/20261214000000_purge_preview.sql' },
       { name: 'ensure_personal_workspace', purposeAr: 'تجهيز مساحة شخصية للمستخدم وفق عقد التفعيل.', sourcePath: 'supabase/migrations/20261215000000_personal_workspace.sql' },
       { name: 'admin_set_account_entitlement', purposeAr: 'تحديث استحقاق الحساب ذرّيًا تحت قفل pg_advisory_xact_lock مع فحص النسخة المتوقعة ومنح لـservice_role وحده؛ الترحيل محلي لم يُطبَّق حيًا بعد.', sourcePath: 'supabase/migrations/20261221000000_account_entitlements.sql' },
-      { name: 'consume_workspace_quota', purposeAr: 'خصم تراكمي ذرّي من سقف الحصة تحت قفل pg_advisory_xact_lock بفشل P0010 عند تجاوز الحصة وP0011 عند غياب صف الحصة و22023 للمدخل الفاسد؛ بلا refund أو دورات إعادة ضبط في شريحة 2A وEXECUTE لـservice_role وحده.', sourcePath: 'supabase/migrations/20261222000000_workspace_quotas.sql' },
+      { name: 'consume_workspace_quota', purposeAr: 'خصم تراكمي ذرّي من سقف الحصة تحت قفل pg_advisory_xact_lock بفشل P0010 عند تجاوز الحصة وP0011 عند غياب صف الحصة و22023 للمدخل الفاسد؛ بلا دورات إعادة ضبط في شريحة 2A — عقد الاسترداد أُضيف لاحقًا في ترحيلة G4 عبر reserve/release — وEXECUTE لـservice_role وحده.', sourcePath: 'supabase/migrations/20261222000000_workspace_quotas.sql' },
+      { name: 'reserve_workspace_quota', purposeAr: 'حجز وحدات حصة بمفتاح request_id تحت قفل advisory الحساب نفسه في consume؛ إعادة المفتاح بالمعاملات نفسها لا تخصم ثانية (reservation_replayed=true) وبمعاملات مختلفة P0013 وبمفتاح محرر P0014 وبما فوق السقف P0010؛ EXECUTE لـservice_role وحده؛ الترحيل محلي لم يُطبَّق حيًا بعد.', sourcePath: 'supabase/migrations/20261224000000_workspace_quota_reservations.sql' },
+      { name: 'release_workspace_quota', purposeAr: 'استرداد حجز واحد بدقة مرة واحدة تحت القفل نفسه؛ التحرير الثاني no-op آمن (quota_released=false) والمفتاح المجهول P0012 لا يمنح رصيدًا أبدًا ولا يُنشئ ائتمانًا؛ EXECUTE لـservice_role وحده؛ الترحيل محلي لم يُطبَّق حيًا بعد.', sourcePath: 'supabase/migrations/20261224000000_workspace_quota_reservations.sql' },
     ],
     guardAr:
       'RLS ومنح الجداول/الدوال تُفحص في قاعدة اختبار محلية بتطبيق الترحيلات. حالة PostgreSQL الحية للإنتاج تبقى Unknown إلى أن يُرفق ناتج استعلام catalog مؤرخ من المشروع الصحيح.',

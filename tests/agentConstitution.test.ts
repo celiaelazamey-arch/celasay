@@ -55,8 +55,10 @@ describe('agent constitution', () => {
     const doc = read('AGENT_CONSTITUTION.md');
     // قواعد GitHub الحية عند كتابة الدستور: موافقات بشرية = 0 وstrict معطّلة.
     expect(doc).toContain('عدد الموافقات البشرية المطلوبة = **0**');
-    // Maker–Checker غير منفّذ — ذكره إيجابًا كذبٌ يجب أن يسقط هنا.
-    expect(doc).toMatch(/Maker–Checker[\s\S]{0,60}?غير\s+منفّذ/);
+    // G2a: بوابة Maker–Checker منفّذة خلف العقود الحرجة — الحارس يفرض
+    // الصدق بالاتجاهين: إثبات وجودها، ومنع بقاء صيغة النفي القديمة.
+    expect(doc).toMatch(/Maker–Checker[\s\S]{0,60}?منفّذ/);
+    expect(doc).not.toMatch(/Maker–Checker[\s\S]{0,80}?غير\s+منفّذ/);
     // والمالك الحصري على الدمج والتطبيق والأسرار مكتوب صراحة.
     for (const exclusive of ['دمج أي PR', 'تطبيق ترحيل', 'إعدادات GitHub/Vercel']) {
       expect(doc).toContain(exclusive);
