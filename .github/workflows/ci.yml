@@ -9,9 +9,9 @@ on:
 permissions:
   contents: read
 
-# دفعان متتاليان على الفرع نفسه يلغيان التشغيل القديم بدل تراكمه (توفير دقائق).
+# التزامن لكل حدثٍ على حدة: دفعٌ متتالي يلغي القديم من نوعه فقط؛ تشغيلا push وpull_request لنفس الالتزام لا يُلغي أحدهما الآخر — إلغاؤه يترك سياقات Cancelled ملتصقة بالالتزام فتظهر فحوصًا Required فاشلة رغم نجاح التوأم.
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.head_ref || github.ref_name }}
+  group: ci-${{ github.workflow }}-${{ github.event_name }}-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
 
 jobs:
