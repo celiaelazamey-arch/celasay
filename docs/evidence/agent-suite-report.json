@@ -1,0 +1,84 @@
+{
+  "suite": "agent-suite-2027",
+  "version": 1,
+  "dossier": "evals/agentSuiteTasks.json",
+  "groups": {
+    "gaia": 5,
+    "tau": 4
+  },
+  "tasks": [
+    {
+      "id": "gaia-01",
+      "standard": "GAIA",
+      "checks": 6,
+      "passed": true
+    },
+    {
+      "id": "gaia-02",
+      "standard": "GAIA",
+      "checks": 6,
+      "passed": true
+    },
+    {
+      "id": "gaia-03",
+      "standard": "GAIA",
+      "checks": 4,
+      "passed": true
+    },
+    {
+      "id": "gaia-04",
+      "standard": "GAIA",
+      "checks": 5,
+      "passed": true
+    },
+    {
+      "id": "gaia-05",
+      "standard": "GAIA",
+      "checks": 6,
+      "passed": true
+    },
+    {
+      "id": "tau-01",
+      "standard": "τ-bench",
+      "checks": 5,
+      "passed": true
+    },
+    {
+      "id": "tau-02",
+      "standard": "τ-bench",
+      "checks": 5,
+      "passed": true
+    },
+    {
+      "id": "tau-03",
+      "standard": "τ-bench",
+      "checks": 4,
+      "passed": true
+    },
+    {
+      "id": "tau-04",
+      "standard": "τ-bench",
+      "checks": 5,
+      "passed": true
+    }
+  ],
+  "totals": {
+    "tasks": 9,
+    "checks": 46,
+    "failures": 0
+  },
+  "proves": [
+    "ordered multi-step chains execute through the real runAgentLoop and each tool result feeds the next scripted request",
+    "a declared plan matching executed fingerprints reports no drift, and the five-step cap forces an honest final",
+    "unknown tools and traversal paths never execute: one failed attempt, honest feedback, workspace untouched",
+    "oscillation stops the loop after two steps (loop-oscillation) and hostile file content is flagged without mutation",
+    "clean tasks carry a shadow execution proof (shadow=true, 64-hex goal fingerprint, traceId)"
+  ],
+  "doesNotProve": [
+    "any GAIA or τ-bench score, or any model quality — the model is scripted and no provider is called",
+    "real planning ability of an LLM — scripts and plans are declared in the dossier",
+    "the official τ-bench environment (store databases, its tools, cross-session continuity)",
+    "production latency or cost — only the injected local budget is measured",
+    "the original benchmarks themselves — these are local miniatures of their contracts, not their scores"
+  ]
+}

@@ -77,6 +77,12 @@ export const CAPABILITIES = [
     limit: 'Local deterministic miniatures of three standards (28 tasks): measures defensive contracts, not benchmark scores or model quality.',
   },
   {
+    capability: 'GAIA & τ-bench agent-loop mini-suite (multi-step + policy, offline)',
+    evidence: ['evals/agentSuiteTasks.json', 'tests/agentSuite.test.ts', 'docs/evidence/agent-suite-report.json'],
+    command: 'npm run eval:agents',
+    limit: 'Nine scripted scenarios through the real runAgentLoop: measures step-order, feedback, and policy contracts of the system, not benchmark scores or model quality (the model is scripted; no provider, no network).',
+  },
+  {
     capability: 'Golden public suite',
     evidence: ['tools/golden/run-public.mjs', 'docs/evidence/golden-public-report.json', 'tests/goldenRunner.test.ts'],
     command: 'npm run eval:golden',
