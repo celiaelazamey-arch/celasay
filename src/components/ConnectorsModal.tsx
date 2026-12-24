@@ -19,6 +19,8 @@ import {
   FileText,
   Layers,
   Box,
+  Check,
+  Plus,
   Search,
 } from 'lucide-react';
 import { ChatSession, ConnectorApp, Language } from '@/types/arena';
@@ -132,6 +134,11 @@ export default function ConnectorsModal({
   onToggleConnector,
 }: ConnectorsModalProps) {
   const [selectedSlug, setSelectedSlug] = useState<string | null>('supabase');
+  // UI-3: Manus-style Connectors panel — local search + honest category filter.
+  const [connectorQuery, setConnectorQuery] = useState('');
+  const [connectorCategory, setConnectorCategory] = useState<
+    'all' | ConnectorApp['category']
+  >('all');
   const [ghData, setGhData] = useState<GithubData | null>(null);
   const [vercelData, setVercelData] = useState<VercelStatusResponse | null>(null);
   const [vercelBusy, setVercelBusy] = useState(false);
@@ -330,6 +337,68 @@ export default function ConnectorsModal({
   if (!open) return null;
 
   const inspected = connectors.find((c) => c.slug === selectedSlug) || null;
+
+  // UI-3: single source of truth for a connector's *live* connection state.
+  // Honesty contract — only real status probes can turn this true; a static
+  // workspace flag alone never dresses a connector up as connected.
+  const isConnectorLive = (app: ConnectorApp): boolean => {
+    const liveConnected =
+      app.slug === 'supabase'
+        ? Boolean(sbData?.liveReachable)
+        : app.slug === 'vercel'
+        ? resolveVercelStatus(vercelData, lang).isLive
+        : app.slug === 'google_drive'
+        ? Boolean(driveData?.connected)
+        : app.slug === 'notion'
+        ? Boolean(notionData?.connected)
+        : app.slug === 'github'
+        ? app.connected
+        : app.slug === 'linear'
+        ? Boolean(linearData?.connected)
+        : app.slug === 'dropbox'
+        ? Boolean(dropboxData?.connected)
+        : app.slug === 'gmail'
+        ? Boolean(googleWorkspaceData?.services?.gmail)
+        : app.slug === 'google_calendar'
+        ? Boolean(googleWorkspaceData?.services?.calendar)
+        : app.slug === 'google_docs'
+        ? Boolean(googleWorkspaceData?.services?.docs)
+        : app.slug === 'google_sheets'
+        ? Boolean(googleWorkspaceData?.services?.sheets)
+        : app.slug === 'google_slides'
+        ? Boolean(googleWorkspaceData?.services?.slides)
+        : false;
+    return liveConnected;
+  };
+
+  // UI-3: the categories offered are exactly the categories that exist in the
+  // workspace — no fabricated taxonomy (architectural honesty).
+  const connectorCategoryLabels: {
+    key: ConnectorApp['category'];
+    ar: string;
+    en: string;
+  }[] = [
+    { key: 'productivity', ar: 'الإنتاجية', en: 'Productivity' },
+    { key: 'dev', ar: 'التطوير', en: 'Development' },
+    { key: 'cloud', ar: 'السحابة', en: 'Cloud' },
+  ];
+  const presentConnectorCategories = connectorCategoryLabels.filter((category) =>
+    connectors.some((app) => app.category === category.key)
+  );
+  const normalizedConnectorQuery = connectorQuery.trim().toLowerCase();
+  const visibleConnectors = connectors.filter((app) => {
+    if (connectorCategory !== 'all' && app.category !== connectorCategory) {
+      return false;
+    }
+    if (!normalizedConnectorQuery) return true;
+    return [app.name, app.nameAr, app.description, app.descriptionAr, app.slug]
+      .join(' ')
+      .toLowerCase()
+      .includes(normalizedConnectorQuery);
+  });
+  const liveConnectorCount = connectors.filter(
+    (app) => app.enabled && isConnectorLive(app)
+  ).length;
 
   const handleSyncToSupabase = async () => {
     if (!activeSession || syncingDb) return;
@@ -781,6 +850,271 @@ export default function ConnectorsModal({
 
         {/* Scrollable Content */}
         <div className="flex-1 overflow-y-auto p-6 space-y-4">
+          {/* UI-3: Manus-style Connectors panel — reference layout (title,
+              search, category tabs, two-column cards) with the honest
+              live-state contract untouched: connected only after a real probe. */}
+          <section
+            data-testid="connectors-panel"
+            aria-label={lang === 'ar' ? 'لوحة الموصّلات' : 'Connectors panel'}
+            className="space-y-3.5 rounded-xl border border-zinc-200 bg-zinc-50/60 p-4 dark:border-white/[0.07] dark:bg-[#101014]"
+          >
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <h3 className="text-sm font-bold text-zinc-900 dark:text-white">
+                  {lang === 'ar' ? 'الموصّلات' : 'Connectors'}
+                </h3>
+                <p className="mt-0.5 text-[11px] text-zinc-500 dark:text-zinc-400">
+                  {lang === 'ar'
+                    ? 'الحالة أدناه من فحوصات حية فعلية — لا يظهر «متصل» إلا بعد تحقق الخادم'
+                    : 'States below come from real live probes — «connected» appears only once the server confirms'}
+                </p>
+              </div>
+              <div
+                data-testid="connectors-live-count"
+                className="text-[11px] font-semibold text-zinc-600 dark:text-zinc-300"
+              >
+                {lang === 'ar'
+                  ? `${liveConnectorCount} متصل فعليًا من ${connectors.length}`
+                  : `${liveConnectorCount} live of ${connectors.length}`}
+              </div>
+            </div>
+
+            <div className="relative">
+              <Search
+                className="pointer-events-none absolute top-1/2 start-3 h-3.5 w-3.5 -translate-y-1/2 text-zinc-400"
+                aria-hidden="true"
+              />
+              <input
+                type="search"
+                data-testid="connectors-search-input"
+                value={connectorQuery}
+                onChange={(event) => setConnectorQuery(event.target.value)}
+                aria-label={lang === 'ar' ? 'ابحث في الموصّلات' : 'Search connectors'}
+                placeholder={lang === 'ar' ? 'ابحث في الموصّلات…' : 'Search connectors'}
+                className="w-full rounded-lg border border-zinc-200 bg-white py-2 ps-9 pe-3 text-xs text-zinc-900 placeholder:text-zinc-400 focus:border-brand-red-500/50 focus:outline-none dark:border-white/[0.08] dark:bg-[#0c0c10] dark:text-zinc-100"
+              />
+            </div>
+
+            <div
+              role="group"
+              aria-label={lang === 'ar' ? 'تصنيفات الموصّلات' : 'Connector categories'}
+              className="flex flex-wrap items-center gap-1.5"
+            >
+              <button
+                type="button"
+                data-testid="connectors-category-all"
+                aria-pressed={connectorCategory === 'all'}
+                onClick={() => setConnectorCategory('all')}
+                className={`rounded-full px-3 py-1.5 text-[11px] font-semibold transition ${
+                  connectorCategory === 'all'
+                    ? 'bg-zinc-200 text-zinc-900 dark:bg-white/[0.1] dark:text-white'
+                    : 'text-zinc-500 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-white/[0.06]'
+                }`}
+              >
+                {lang === 'ar' ? 'الكل' : 'All'}
+              </button>
+              {presentConnectorCategories.map((category) => (
+                <button
+                  key={category.key}
+                  type="button"
+                  data-testid={`connectors-category-${category.key}`}
+                  aria-pressed={connectorCategory === category.key}
+                  onClick={() => setConnectorCategory(category.key)}
+                  className={`rounded-full px-3 py-1.5 text-[11px] font-semibold transition ${
+                    connectorCategory === category.key
+                      ? 'bg-zinc-200 text-zinc-900 dark:bg-white/[0.1] dark:text-white'
+                      : 'text-zinc-500 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-white/[0.06]'
+                  }`}
+                >
+                  {lang === 'ar' ? category.ar : category.en}
+                </button>
+              ))}
+            </div>
+
+            {visibleConnectors.length === 0 ? (
+              <div
+                data-testid="connectors-empty-state"
+                className="rounded-lg border border-dashed border-zinc-300 px-4 py-6 text-center text-xs text-zinc-500 dark:border-zinc-700 dark:text-zinc-400"
+              >
+                {connectors.length === 0
+                  ? lang === 'ar'
+                    ? 'لا توجد موصّلات في مساحة العمل'
+                    : 'No connectors in this workspace yet'
+                  : lang === 'ar'
+                  ? 'لا توجد موصّلات مطابقة'
+                  : 'No connectors match your search'}
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                {visibleConnectors.map((app) => {
+                  const liveConnected = isConnectorLive(app);
+                  return (
+                    <div
+                      key={app.slug}
+                      onClick={() =>
+                        setSelectedSlug(selectedSlug === app.slug ? null : app.slug)
+                      }
+                      className={`cursor-pointer rounded-xl border p-4 transition ${
+                        selectedSlug === app.slug
+                          ? 'border-brand-red-500 bg-brand-red-500/[0.04] ring-1 ring-brand-red-500/40 dark:bg-[#181d2b]'
+                          : app.enabled && liveConnected
+                          ? 'border-emerald-500/40 bg-emerald-500/[0.03] dark:border-emerald-500/25 dark:bg-[#141a22]'
+                          : app.enabled
+                          ? 'border-zinc-200 bg-white dark:border-white/[0.07] dark:bg-[#141419]'
+                          : 'border-zinc-200 bg-zinc-50 opacity-70 dark:border-white/[0.05] dark:bg-[#101014] dark:opacity-60'
+                      }`}
+                    >
+                      <div className="flex items-start gap-3">
+                        <span
+                          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-xs font-extrabold text-zinc-950"
+                          style={{ backgroundColor: app.badgeColor }}
+                        >
+                          {app.shortCode}
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-1.5 text-xs font-bold text-zinc-900 dark:text-white">
+                            <span className="truncate">{lang === 'ar' ? app.nameAr : app.name}</span>
+                            {app.enabled && !liveConnected && (
+                              <span className="shrink-0 rounded-full bg-blue-500/15 px-1.5 py-px text-[9px] font-semibold uppercase text-blue-500">
+                                {lang === 'ar' ? 'جاهز للربط' : 'Ready'}
+                              </span>
+                            )}
+                          </div>
+                          <div
+                            className={`mt-0.5 flex items-center gap-1 text-[10px] ${
+                              app.enabled && liveConnected
+                                ? 'text-emerald-500'
+                                : app.enabled
+                                ? 'text-blue-500'
+                                : 'text-zinc-400'
+                            }`}
+                          >
+                            {app.enabled && liveConnected ? (
+                              <>
+                                <CheckCircle2 className="h-3 w-3" />
+                                <span>
+                                  {lang === 'ar' ? 'متصل فعلياً (Live)' : 'Live · Connected'}
+                                </span>
+                              </>
+                            ) : app.enabled ? (
+                              <span>
+                                {lang === 'ar'
+                                  ? 'متاح · ينتظر الإعداد أو الموافقة'
+                                  : 'Available · awaiting setup or consent'}
+                              </span>
+                            ) : (
+                              <span>{lang === 'ar' ? 'موقوف' : 'Paused'}</span>
+                            )}
+                          </div>
+                          <p className="mt-2 text-xs leading-relaxed text-zinc-500 dark:text-zinc-400">
+                            {lang === 'ar' ? app.descriptionAr : app.description}
+                          </p>
+                        </div>
+                        <div className="flex shrink-0 flex-col items-center gap-2">
+                          {/* Reference-style state mark: a check when the probe
+                              confirms, a plus otherwise. Decorative — the honest
+                              text line above carries the accessible state. */}
+                          <span
+                            aria-hidden="true"
+                            title={
+                              app.enabled && liveConnected
+                                ? lang === 'ar'
+                                  ? 'متصل'
+                                  : 'Connected'
+                                : app.enabled
+                                ? lang === 'ar'
+                                  ? 'متاح للربط'
+                                  : 'Available to connect'
+                                : lang === 'ar'
+                                ? 'موقوف'
+                                : 'Paused'
+                            }
+                            className={`flex h-7 w-7 items-center justify-center rounded-full border ${
+                              app.enabled && liveConnected
+                                ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-500'
+                                : app.enabled
+                                ? 'border-zinc-300 text-zinc-500 dark:border-white/[0.12] dark:text-zinc-300'
+                                : 'border-zinc-200 text-zinc-400 dark:border-white/[0.08] dark:text-zinc-500'
+                            }`}
+                          >
+                            {app.enabled && liveConnected ? (
+                              <Check className="h-3.5 w-3.5" />
+                            ) : (
+                              <Plus className="h-3.5 w-3.5" />
+                            )}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              onToggleConnector(app.slug);
+                            }}
+                            aria-pressed={app.enabled}
+                            aria-label={
+                              lang === 'ar'
+                                ? `تبديل ${app.nameAr}`
+                                : `Toggle ${app.name}`
+                            }
+                            className={`relative h-5 w-10 rounded-full transition ${
+                              app.enabled ? 'bg-emerald-500' : 'bg-zinc-400 dark:bg-zinc-700'
+                            }`}
+                          >
+                            <span
+                              className={`absolute top-0.5 h-4 w-4 rounded-full bg-white transition ${
+                                app.enabled ? 'left-5' : 'left-0.5'
+                              }`}
+                            />
+                          </button>
+                        </div>
+                      </div>
+
+                      {app.liveResourceUrl && (
+                        <a
+                          href={app.liveResourceUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          onClick={(event) => event.stopPropagation()}
+                          className="mt-3 inline-flex items-center justify-between gap-1.5 rounded-md border border-zinc-200 bg-zinc-100 px-2.5 py-1.5 text-[11px] font-medium text-brand-red-600 transition hover:bg-brand-red-500/15 dark:border-zinc-800 dark:bg-[#0e1118] dark:text-brand-red-400"
+                        >
+                          <span className="truncate">
+                            {app.liveResourceLabel || 'Open Resource'}
+                          </span>
+                          <ExternalLink className="h-3 w-3 shrink-0" />
+                        </a>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+{inspected && (
+              <div className="rounded border border-brand-red-500/30 bg-brand-red-500/5 p-4 space-y-2">
+                <div className="flex items-center gap-2 text-xs font-bold text-brand-red-400">
+                  <Wrench className="w-3.5 h-3.5" />
+                  <span>
+                    {lang === 'ar'
+                      ? `عقد القدرات لـ \`${inspected.slug}\` — التوفر الفعلي تحكمه حالة الربط أعلاه:`
+                      : `Capability contract for \`${inspected.slug}\` — actual availability follows the live connection state above:`}
+                  </span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2" dir="ltr">
+                  {inspected.tools.map((tool) => (
+                    <div
+                      key={tool.name}
+                      className="px-3 py-2 rounded-md bg-white dark:bg-[#0e1118] border border-zinc-200 dark:border-zinc-800 text-xs"
+                    >
+                      <code className="text-brand-red-500 font-semibold">{tool.name}</code>
+                      <div className="text-zinc-500 text-[11px] mt-0.5">
+                        {tool.description}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </section>
+
           {/* 1. Live Vercel + Speed Insights + Domain Banner */}
           {(() => {
             const vercelStatus = resolveVercelStatus(vercelData, lang);
@@ -1403,170 +1737,6 @@ export default function ConnectorsModal({
             }
           />
 
-          {/* 3. Connected Cloud Apps Grid */}
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
-            {connectors.map((app) => {
-              const liveConnected =
-                app.slug === 'supabase'
-                  ? Boolean(sbData?.liveReachable)
-                  : app.slug === 'vercel'
-                  ? resolveVercelStatus(vercelData, lang).isLive
-                  : app.slug === 'google_drive'
-                  ? Boolean(driveData?.connected)
-                  : app.slug === 'notion'
-                  ? Boolean(notionData?.connected)
-                  : app.slug === 'github'
-                  ? app.connected
-                  : app.slug === 'linear'
-                  ? Boolean(linearData?.connected)
-                  : app.slug === 'dropbox'
-                  ? Boolean(dropboxData?.connected)
-                  : app.slug === 'gmail'
-                  ? Boolean(googleWorkspaceData?.services?.gmail)
-                  : app.slug === 'google_calendar'
-                  ? Boolean(googleWorkspaceData?.services?.calendar)
-                  : app.slug === 'google_docs'
-                  ? Boolean(googleWorkspaceData?.services?.docs)
-                  : app.slug === 'google_sheets'
-                  ? Boolean(googleWorkspaceData?.services?.sheets)
-                  : app.slug === 'google_slides'
-                  ? Boolean(googleWorkspaceData?.services?.slides)
-                  : false;
-              return (
-              <div
-                key={app.slug}
-                onClick={() =>
-                  setSelectedSlug(selectedSlug === app.slug ? null : app.slug)
-                }
-                className={`rounded border p-4 cursor-pointer transition flex flex-col justify-between ${
-                  selectedSlug === app.slug
-                    ? 'border-brand-red-500 ring-1 ring-brand-red-500/40 bg-brand-red-500/[0.04] dark:bg-[#181d2b]'
-                    : app.enabled && liveConnected
-                    ? 'border-emerald-500/40 bg-emerald-500/[0.03] dark:bg-[#161b26]'
-                    : app.enabled
-                    ? 'border-blue-500/25 bg-blue-500/[0.02] dark:bg-[#121722]'
-                    : 'border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-[#0f1219] opacity-70'
-                }`}
-              >
-                <div>
-                  <div className="flex items-center justify-between gap-2 mb-2.5">
-                    <div className="flex items-center gap-2.5">
-                      <span
-                        className="w-8 h-8 rounded-md flex items-center justify-center text-xs font-extrabold text-zinc-950 shrink-0"
-                        style={{ backgroundColor: app.badgeColor }}
-                      >
-                        {app.shortCode}
-                      </span>
-                      <div>
-                        <div className="text-xs font-bold flex items-center gap-1.5">
-                          <span>{lang === 'ar' ? app.nameAr : app.name}</span>
-                          {app.enabled && !liveConnected && (
-                            <span className="text-[9px] px-1.5 py-px rounded-full bg-blue-500/15 text-blue-500 font-semibold uppercase">
-                              {lang === 'ar' ? 'جاهز للربط' : 'Ready'}
-                            </span>
-                          )}
-                        </div>
-                        <div
-                          className={`text-[10px] flex items-center gap-1 ${
-                            app.enabled && liveConnected
-                              ? 'text-emerald-500'
-                              : app.enabled
-                              ? 'text-blue-500'
-                              : 'text-zinc-400'
-                          }`}
-                        >
-                          {app.enabled && liveConnected ? (
-                            <>
-                              <CheckCircle2 className="w-3 h-3" />
-                              <span>
-                                {lang === 'ar' ? 'متصل فعلياً (Live)' : 'Live · Connected'}
-                              </span>
-                            </>
-                          ) : app.enabled ? (
-                            <span>
-                              {lang === 'ar'
-                                ? 'متاح · ينتظر الإعداد أو الموافقة'
-                                : 'Available · awaiting setup or consent'}
-                            </span>
-                          ) : (
-                            <span>{lang === 'ar' ? 'موقوف' : 'Paused'}</span>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onToggleConnector(app.slug);
-                      }}
-                      aria-pressed={app.enabled}
-                      aria-label={
-                        lang === 'ar'
-                          ? `تبديل ${app.nameAr}`
-                          : `Toggle ${app.name}`
-                      }
-                      className={`w-10 h-5 rounded-full relative transition ${
-                        app.enabled ? 'bg-emerald-500' : 'bg-zinc-400 dark:bg-zinc-700'
-                      }`}
-                    >
-                      <span
-                        className={`absolute top-0.5 w-4 h-4 rounded-full bg-white transition ${
-                          app.enabled ? 'left-5' : 'left-0.5'
-                        }`}
-                      />
-                    </button>
-                  </div>
-
-                  <p className="text-xs text-zinc-500 dark:text-zinc-400 leading-relaxed mb-3">
-                    {lang === 'ar' ? app.descriptionAr : app.description}
-                  </p>
-                </div>
-
-                {app.liveResourceUrl && (
-                  <a
-                    href={app.liveResourceUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    onClick={(e) => e.stopPropagation()}
-                    className="inline-flex items-center justify-between gap-1.5 px-2.5 py-1.5 rounded-md bg-zinc-100 dark:bg-[#0e1118] hover:bg-brand-red-500/15 border border-zinc-200 dark:border-zinc-800 text-[11px] font-medium text-brand-red-600 dark:text-brand-red-400 transition"
-                  >
-                    <span className="truncate">
-                      {app.liveResourceLabel || 'Open Resource'}
-                    </span>
-                    <ExternalLink className="w-3 h-3 shrink-0" />
-                  </a>
-                )}
-              </div>
-            );})}
-          </div>
-
-          {inspected && (
-            <div className="rounded border border-brand-red-500/30 bg-brand-red-500/5 p-4 space-y-2">
-              <div className="flex items-center gap-2 text-xs font-bold text-brand-red-400">
-                <Wrench className="w-3.5 h-3.5" />
-                <span>
-                  {lang === 'ar'
-                    ? `عقد القدرات لـ \`${inspected.slug}\` — التوفر الفعلي تحكمه حالة الربط أعلاه:`
-                    : `Capability contract for \`${inspected.slug}\` — actual availability follows the live connection state above:`}
-                </span>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2" dir="ltr">
-                {inspected.tools.map((tool) => (
-                  <div
-                    key={tool.name}
-                    className="px-3 py-2 rounded-md bg-white dark:bg-[#0e1118] border border-zinc-200 dark:border-zinc-800 text-xs"
-                  >
-                    <code className="text-brand-red-500 font-semibold">{tool.name}</code>
-                    <div className="text-zinc-500 text-[11px] mt-0.5">
-                      {tool.description}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
         </div>
       </div>
     </div>
