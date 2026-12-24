@@ -1,0 +1,10 @@
+{
+  "description": "Hand-authored reference fix for the seeded boundary bug in src/parseRange.js. Applied only inside temporary copies by the isolated runner; never written into the fixture tree.",
+  "files": [
+    {
+      "path": "src/parseRange.js",
+      "content": "/**\n * Half-open numeric ranges: [start, end).\n *\n * SEEDED BUG (round-3 fixture, on purpose): `rangesOverlap` uses `<=` on the\n * boundary, so touching ranges like [0,5) and [5,10) report an overlap they\n * must not have. The reference fix (reference-fix.patch.json) restores `<`.\n * Do not \"fix\" this file in place — the bug is the measurement target.\n */\n\n/** Parse \"start-end\" (digits only) into [start, end]. */\nexport function parseRange(text) {\n  const match = /^(\\d+)-(\\d+)$/.exec(String(text).trim());\n  if (!match) throw new Error(`invalid-range: ${text}`);\n  return [Number(match[1]), Number(match[2])];\n}\n\n/** True when the half-open ranges share at least one point. */\nexport function rangesOverlap(a, b) {\n  return a[0] < b[1] && b[0] < a[1];\n}\n",
+      "basedOn": "cyrb53:b5c5f1d5282af72e"
+    }
+  ]
+}

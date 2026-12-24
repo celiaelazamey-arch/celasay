@@ -1,0 +1,69 @@
+{
+  "suite": "swe-suite-2027",
+  "version": 1,
+  "dossier": "evals/sweSuiteTasks.json",
+  "groups": {
+    "detector": 2,
+    "patch": 5,
+    "isolation": 1
+  },
+  "tasks": [
+    {
+      "id": "swe-01",
+      "checks": 4,
+      "passed": true
+    },
+    {
+      "id": "swe-02",
+      "checks": 5,
+      "passed": true
+    },
+    {
+      "id": "swe-03",
+      "checks": 4,
+      "passed": true
+    },
+    {
+      "id": "swe-04",
+      "checks": 3,
+      "passed": true
+    },
+    {
+      "id": "swe-05",
+      "checks": 3,
+      "passed": true
+    },
+    {
+      "id": "swe-06",
+      "checks": 3,
+      "passed": true
+    },
+    {
+      "id": "swe-07",
+      "checks": 4,
+      "passed": true
+    },
+    {
+      "id": "swe-08",
+      "checks": 5,
+      "passed": true
+    }
+  ],
+  "totals": {
+    "tasks": 8,
+    "checks": 31,
+    "failures": 0
+  },
+  "proves": [
+    "the detector is honest: the seeded tree is red on FAIL_TO_PASS and the hand-authored reference fix turns it green while PASS_TO_PASS stays green",
+    "candidate patches apply structurally with production guards (fresh basedOn, explicit scope, sanitized paths, 4096-byte cap) and are never executed (executed=false)",
+    "rejections are exact (stale-basedOn / out-of-scope / invalid-path / too-large) and leave the temp tree untouched",
+    "the isolated child loads the socket blocker, drops provider keys, and the temp dir is cleaned after every run"
+  ],
+  "doesNotProve": [
+    "any SWE-bench score, resolution rate, or comparison with the official leaderboard",
+    "the behaviour of a candidate patch after application — candidate patches are never executed (decision D1)",
+    "any model quality — patches are scripted in the dossier and tests, no provider is called",
+    "container/VM-level isolation — the measured boundary is the child process, temp dir, and socket blocker"
+  ]
+}

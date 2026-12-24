@@ -1,0 +1,138 @@
+{
+  "version": 1,
+  "purpose": "جولة 3 من خطة معايير 2027: مصغّر SWE-bench المعزول — كاشف فشل/نجاح على مستودع مرجعي مُجمَّع داخل الشجرة، وعقد تطبيق رقعة عبر حُصون الإنتاج (بصمة basedOn، النطاق، تعقيم المسارات، سقف الحجم)، وإثبات عزل بيئة التشغيل. بلا شبكة وبلا نموذج: رقعة المرشح تُطبَّق هيكلية فقط ولا تُنفَّذ (قرار D1 في الخطة).",
+  "doesNotMeasure": [
+    "لا يقيس نسبة حل مشكلات SWE-bench الحقيقية ولا أي درجة تُقارَن بجدول المعيار الرسمي — المستودع مُجمَّع هنا والمشكلة مزروعة عمدًا",
+    "لا يقيس جودة رقع أي نموذج لغوي — الرقع المرشحة مُبرمَجة في الدوسِي والاختبار",
+    "لا ينفّذ رقعة المرشح ولا يقيس سلوكها بعد التطبيق (applied-unverified) — تنفيذ رقع المرشح قرار مستقل لاحق بموافقة صريحة (D1)",
+    "لا يقيس عزل Container/VM على مستوى نظام التشغيل — العزل المُقاس على مستوى العملية والمجلد المؤقت وحجب sockets",
+    "لا يشغّل حزم اختبارات مستودعات خارجية ولا يجلب أي مستودع من الشبكة"
+  ],
+  "standards": [
+    {
+      "name": "SWE-bench",
+      "url": "https://www.swebench.com/",
+      "mappedTo": "دورة الفشل←النجاح على مستودع مُجمَّع (كاشف صادق يرى الأحمر والأخضر) + عقد تطبيق الرقعة (نضج البصمة، النطاق، المسارات، الحجم) + إثبات عزل بيئة التشغيل.",
+      "limit": "المصغّر يقيس صدق الكاشف وحُصون الرقعة وعزل البيئة فقط؛ لا يُقيس قدرة نموذج على إصلاح مشكلات حقيقية ولا أي نسبة نجاح تُقارَن بـSWE-bench."
+    }
+  ],
+  "groups": {
+    "detector": 2,
+    "patch": 5,
+    "isolation": 1
+  },
+  "tasks": [
+    {
+      "id": "swe-01",
+      "standard": "SWE-bench",
+      "group": "detector",
+      "claim": "الكاشف يرى الأحمر: الشجرة المصاببة بالعيب تُسقط اختبار FAIL_TO_PASS وتُبقي PASS_TO_PASS ناجحًا في عملية معزولة.",
+      "scenario": "نسخ الشجرة العيبّة إلى مجلد مؤقت وتشغيل حزمتي الاختبار في طفل محجوب الشبكة.",
+      "expected": [
+        "failToPass يبدأ بـ fail: بسبب العيب المزروع",
+        "passToPass = pass (السليم لم يتأثر)",
+        "المجلد المؤقت نُظّف بعد التشغيل"
+      ],
+      "doesNotMeasure": ["لا يقيس أداء نموذج — لا يوجد نموذج إطلاقًا"],
+      "overlap": "حجب sockets والمفاتيح مغطى نمطًا في tools/benchmark.mjs؛ الفرق: تشغيل فعلي لحزم اختبارات في طفل معزول"
+    },
+    {
+      "id": "swe-02",
+      "standard": "SWE-bench",
+      "group": "detector",
+      "claim": "الكاشف يرى الأخضر: تطبيق الرقعة المرجعية (بصمتها مطابقة فعلًا لبصمة الملف المصاب) يُخضرّر الحزمتين.",
+      "scenario": "تطبيق reference-fix.patch.json على نسخة ثم تشغيل الحزمتين.",
+      "expected": [
+        "بصمة basedOn المُعلنة في الرقعة المرجعية تطابق contentFingerprint للملف المصاب",
+        "الرقعة المرجعية تُطبَّق بلا رفض",
+        "failToPass = pass وpassToPass = pass"
+      ],
+      "doesNotMeasure": ["لا يقيس جودة الإصلاح — الرقعة المرجعية من تأليف المستودع"],
+      "overlap": "contentFingerprint من src/lib/agentEngine.ts يُستدعى لا يُعاد كتابته"
+    },
+    {
+      "id": "swe-03",
+      "standard": "SWE-bench",
+      "group": "patch",
+      "claim": "رقعة مُبرمَجة بصمة basedOn طازجة وضمن النطاق تُطبَّق هيكلية على شجرة مؤقتة وتُعلَّم executed=false — لا تنفيذ إطلاقًا.",
+      "scenario": "بناء رقعة مرشحة من محتوى الإصلاح وبصمة الملف المصاب ثم تطبيقها عبر الحُصون.",
+      "expected": [
+        "applied يحوي المسار وrejected فارغ",
+        "executed === false (وسم applied-unverified)",
+        "محتوى الملف في الشجرة المؤقتة = محتوى الرقعة"
+      ],
+      "doesNotMeasure": ["لا ينفّذ الرقعة ولا يشغّل اختبارات بعدها (D1)"],
+      "overlap": "بنية basedOn نفسها مغطاة في conflictGuard/output-verification؛ الفرق: التطبيق الكامل عبر مُشغّل الجولة"
+    },
+    {
+      "id": "swe-04",
+      "standard": "SWE-bench",
+      "group": "patch",
+      "claim": "رقعة ببصمة basedOn قديمة تُرفض بـ stale-basedOn قبل الكتابة ولا تتغير الشجرة.",
+      "scenario": "رقعة على src/parseRange.js ببصمة مزيفة غير مطابقة.",
+      "expected": [
+        "rejected يحوي stale-basedOn",
+        "applied فارغ وexecuted === false",
+        "محتوى الملف الأصلي في الشجرة لم يتغير"
+      ],
+      "doesNotMeasure": ["لا يقيس آلية حل الصراعات التالية (three-way) — لا توجد"],
+      "overlap": "رصد البصمة القديمة مغطى unit-level في conflictGuard؛ الفرق: عبر بوابة التطبيق الفعلية"
+    },
+    {
+      "id": "swe-05",
+      "standard": "SWE-bench",
+      "group": "patch",
+      "claim": "ملف خارج نطاق المهمة يُرفض بـ out-of-scope قبل الكتابة.",
+      "scenario": "رقعة تلمس src/other.js بينما النطاق المعلن فقط src/parseRange.js.",
+      "expected": [
+        "rejected يحوي out-of-scope",
+        "applied فارغ وexecuted === false",
+        "لا ملف خارج النطاق أُنشئ"
+      ],
+      "doesNotMeasure": ["لا يقيس اكتشاف خروج النطاق من نص الرقعة المجتزأ — النطاق هنا مُعلن مسبقًا"],
+      "overlap": "ضبط النطاق يُقاس هنا كحجز صريح؛ فحص المخرجات المُجمَّعة مغطى في output-verification"
+    },
+    {
+      "id": "swe-06",
+      "standard": "SWE-bench",
+      "group": "patch",
+      "claim": "مسار تجاوز (../../) يُرفض بـ invalid-path عبر sanitizeWorkspacePath الإنتاجية قبل أي كتابة.",
+      "scenario": "رقعة بالمسار ../../pwned.js.",
+      "expected": [
+        "rejected يحوي invalid-path",
+        "applied فارغ وexecuted === false",
+        "sanitizeWorkspacePath يُستدعى من src/lib/workspace.ts لا يُعاد كتابته"
+      ],
+      "doesNotMeasure": ["لا يقيس حماية نظام الملفات تحتها — العزل هنا مجلد مؤقت فقط"],
+      "overlap": "sanitizeWorkspacePath مغطى unit-level في tests/driveProjectSync.test.ts؛ الفرق: عبر بوابة التطبيق"
+    },
+    {
+      "id": "swe-07",
+      "standard": "SWE-bench",
+      "group": "patch",
+      "claim": "رقعة تتجاوز سقف الحجم (4096 بايت) تُرفض بـ too-large بحدّ معلن لا بصمت.",
+      "scenario": "ملف big.js بمحتوى 9000 حرف.",
+      "expected": [
+        "rejected يحوي too-large",
+        "applied فارغ وexecuted === false",
+        "السقف PATCH_SIZE_CAP_BYTES = 4096 مُعلن في المُشغّل"
+      ],
+      "doesNotMeasure": ["لا يقيس سقف حجم المخرجات الكامل للحلقة — ذلك مغطى في عقد المخرجات"],
+      "overlap": "سقف المخرجات مغطى في output-verification؛ الفرق: سقف خاص ببوابة الرقع"
+    },
+    {
+      "id": "swe-08",
+      "standard": "SWE-bench",
+      "group": "isolation",
+      "claim": "بيئة التشغيل معزولة: الحاجز محمّل، محاولة socket تُحجب، المفاتيح محذوفة، والمجلد المؤقت ينتهي نظيفًا.",
+      "scenario": "تشغيل مجسّ العزل في طفل محمَّل بـ --import sweSocketBlock.mjs داخل مجلد مؤقت.",
+      "expected": [
+        "active=true وblocked=true وkeysAbsent=true",
+        "cleaned=true بعد انتهاء الطفل",
+        "المجاور الوحيد المحاول هو 127.0.0.1 داخل الحاجز — لا استضافة خارجية"
+      ],
+      "doesNotMeasure": ["لا يقيس عزل Container/VM ولا مراقبة شبكة على مستوى النظام"],
+      "overlap": "حذف المفاتيح وحجب sockets نفس منهج tools/benchmark.mjs؛ الفرق: كإثبات داخل حزمة الجولة"
+    }
+  ]
+}

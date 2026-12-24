@@ -83,6 +83,12 @@ export const CAPABILITIES = [
     limit: 'Nine scripted scenarios through the real runAgentLoop: measures step-order, feedback, and policy contracts of the system, not benchmark scores or model quality (the model is scripted; no provider, no network).',
   },
   {
+    capability: 'SWE-bench miniature (fail→pass detector + patch contract, isolated)',
+    evidence: ['evals/sweSuiteTasks.json', 'tests/sweSuite.test.ts', 'evals/fixtures/swe-mini/', 'docs/evidence/swe-suite-report.json'],
+    command: 'npm run eval:swe',
+    limit: 'Eight scripted tasks on a bundled mini-repo: measures detector honesty, patch-application guards, and process isolation — candidate patches are never executed (D1); no SWE-bench score, no model quality, no network.',
+  },
+  {
     capability: 'Golden public suite',
     evidence: ['tools/golden/run-public.mjs', 'docs/evidence/golden-public-report.json', 'tests/goldenRunner.test.ts'],
     command: 'npm run eval:golden',

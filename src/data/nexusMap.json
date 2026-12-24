@@ -6,10 +6,10 @@
     "repo": "celiaelazamey-arch/celasay",
     "productionUrl": "https://celasay.pro",
     "healthPath": "/api/health",
-    "repoFiles": 917,
-    "driveFiles": 116,
+    "repoFiles": 930,
+    "driveFiles": 117,
     "drivePresent": 79,
-    "drivePending": 37,
+    "drivePending": 38,
     "driveManifestAt": "2026-12-12"
   },
   "rule": {
@@ -18,8 +18,8 @@
     "vercelScope": "إحالة README.md إلى / فقط؛ ليست جرد نشر أو مسارات منشورة"
   },
   "counts": {
-    "github": 917,
-    "drive": 116,
+    "github": 930,
+    "drive": 117,
     "vercel": 1
   },
   "entries": [
@@ -1146,12 +1146,22 @@
       "driveState": "pending"
     },
     {
+      "path": "docs/SWE-BENCHMARK-2027-PLAN-AR.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "111 · SWE-BENCHMARK-2027-PLAN-AR.md",
+      "driveFolder": "celasay",
+      "driveState": "pending"
+    },
+    {
       "path": "docs/TASK-DOSSIER-TRUSTED-RUNNER-DESIGN-AR.md",
       "surfaces": [
         "github",
         "drive"
       ],
-      "driveName": "111 · TASK-DOSSIER-TRUSTED-RUNNER-DESIGN-AR.md",
+      "driveName": "112 · TASK-DOSSIER-TRUSTED-RUNNER-DESIGN-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -1161,7 +1171,7 @@
         "github",
         "drive"
       ],
-      "driveName": "112 · TENANT-ROLLOUT-AR.md",
+      "driveName": "113 · TENANT-ROLLOUT-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -1201,7 +1211,7 @@
         "github",
         "drive"
       ],
-      "driveName": "113 · VERIFICATION-REPORT-2026-12-12-AR.md",
+      "driveName": "114 · VERIFICATION-REPORT-2026-12-12-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -1211,7 +1221,7 @@
         "github",
         "drive"
       ],
-      "driveName": "114 · VERIFICATION-REPORT-2026-12-12-B-AR.md",
+      "driveName": "115 · VERIFICATION-REPORT-2026-12-12-B-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -1221,7 +1231,7 @@
         "github",
         "drive"
       ],
-      "driveName": "115 · VERIFICATION-REPORT-2026-12-17-AR.md",
+      "driveName": "116 · VERIFICATION-REPORT-2026-12-17-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -1295,7 +1305,7 @@
         "github",
         "drive"
       ],
-      "driveName": "116 · drive-index-rollout.md",
+      "driveName": "117 · drive-index-rollout.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -1461,6 +1471,12 @@
     },
     {
       "path": "docs/evidence/surahquran-capture-2026-12-13.md",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "docs/evidence/swe-suite-report.json",
       "surfaces": [
         "github"
       ]
@@ -1636,7 +1652,55 @@
       ]
     },
     {
+      "path": "evals/fixtures/swe-mini/package.json",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "evals/fixtures/swe-mini/reference-fix.patch.json",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "evals/fixtures/swe-mini/src/parseRange.js",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "evals/fixtures/swe-mini/test/fail_to_pass.test.js",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "evals/fixtures/swe-mini/test/isolation_probe.mjs",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "evals/fixtures/swe-mini/test/pass_to_pass.test.js",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "evals/fixtures/swe-mini/test/run_all.mjs",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "evals/retrievalTasks.json",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "evals/sweSuiteTasks.json",
       "surfaces": [
         "github"
       ]
@@ -4798,6 +4862,12 @@
       ]
     },
     {
+      "path": "tests/sweSuite.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "tests/syncSameOrigin.test.ts",
       "surfaces": [
         "github"
@@ -5909,6 +5979,18 @@
     },
     {
       "path": "tools/surahquran_engine.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/sweFixtureRunner.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/sweSocketBlock.mjs",
       "surfaces": [
         "github"
       ]

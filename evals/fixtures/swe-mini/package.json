@@ -1,0 +1,7 @@
+{
+  "name": "swe-mini-fixture",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "Bundled mini-repo for the round-3 SWE-bench miniature: one seeded bug, one FAIL_TO_PASS test, one PASS_TO_PASS suite, one hand-authored reference fix. No dependencies, no network."
+}
