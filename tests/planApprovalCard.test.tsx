@@ -102,3 +102,43 @@ describe('PlanApprovalCard — حذف خطوة (تعديل الخطة)', () => {
     expect(screen.queryByTestId('plan-remove-step')).toBeNull();
   });
 });
+
+describe('PlanApprovalCard — عرض دفاعي ضد مدخلات مشوهة (G3)', () => {
+  it('خطوات فارغة: حالة «لا خطوات» مصرّح بها بلا انهيار', () => {
+    render(<PlanApprovalCard lang="ar" steps={[]} state="pending" />);
+    expect(screen.getByTestId('plan-empty-steps').textContent).toContain('لا خطوات');
+    expect(screen.getByTestId('plan-approval-card')).toBeTruthy();
+  });
+
+  it('خطوات مشوهة وقت-التشغيل (null/عدمية الحقول): تُصفَّى ولا تنهار البطاقة', () => {
+    const garbage = [null, undefined, 42, { stepId: 1 }, { toolName: 'read_file' }, { stepId: '', toolName: 'x' }] as unknown as PlanStep[];
+    expect(() =>
+      render(<PlanApprovalCard lang="en" steps={garbage} state="pending" />)
+    ).not.toThrow();
+    expect(screen.getByTestId('plan-empty-steps')).toBeTruthy();
+  });
+
+  it('مزيج سليم ومشوه: يُعرض السليم فقط', () => {
+    const mixed = [
+      STEPS[0],
+      null,
+      { stepId: 'x' },
+    ] as unknown as PlanStep[];
+    render(<PlanApprovalCard lang="en" steps={mixed} state="pending" />);
+    expect(screen.getByText('read_file')).toBeTruthy();
+    expect(screen.queryByTestId('plan-empty-steps')).toBeNull();
+  });
+
+  it('steps ليست مصفوفة أصلًا (undefined عبر cast): لا انهيار', () => {
+    expect(() =>
+      render(
+        <PlanApprovalCard
+          lang="ar"
+          steps={undefined as unknown as PlanStep[]}
+          state="stale"
+        />
+      )
+    ).not.toThrow();
+    expect(screen.getByTestId('plan-empty-steps')).toBeTruthy();
+  });
+});

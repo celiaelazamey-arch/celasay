@@ -129,6 +129,58 @@ export interface PlanStep {
   dependsOn: string[];
 }
 
+/**
+ * G3 — حارس شكل وقت-تشغيل لخطوة خطة قادمة من الشبكة. صارم بالمعنى نفسه الذي
+ * يطبقه `readApprovedSteps` في `api/agent/route.ts` على الاتجاه المعاكس:
+ * أي عنصر مشوّه يُسقط الخطة كلها (لا ترميم جزئي لخطة غير موثقة).
+ * عضوية الأداة (`toolName` ∈ LOOP_TOOLS) تبقى مسؤولية الخادم وحده؛ هذا
+ * الحارس شكلي: معرف غير فارغ (≤64 حرفًا كحدّ الخادم)، أداة غير فارغة،
+ * معاملات كائن (أو غائبة ⟵ `{}`)، وتبعيات مصفوفة (أو غائبة ⟵ `[]`).
+ */
+export function isPlanStep(value: unknown): value is PlanStep {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const rec = value as Record<string, unknown>;
+  const paramsOk =
+    rec.params === undefined ||
+    (typeof rec.params === 'object' && rec.params !== null && !Array.isArray(rec.params));
+  const dependsOk = rec.dependsOn === undefined || Array.isArray(rec.dependsOn);
+  return (
+    typeof rec.stepId === 'string' &&
+    rec.stepId.length > 0 &&
+    rec.stepId.length <= 64 &&
+    typeof rec.toolName === 'string' &&
+    rec.toolName.length > 0 &&
+    paramsOk &&
+    dependsOk
+  );
+}
+
+/**
+ * يُعقّم مصفوفة خطوات خام قادمة من شبكة (رد اقتراح الخطة) إلى `PlanStep[]`
+ * موثوقة الشكل، أو `null` إن فسد أي عنصر أو لم تكن مصفوفة أصلًا.
+ * مصفوفة فارغة صالحة ⟵ `[]` (المتصل يميّز «لا خطة» بنفسه). مدخلات
+ * `dependsOn` غير النصية تُصفَّى وتُقصّ كما في الخادم (≤8، ≤64 حرفًا).
+ */
+export function sanitizePlanSteps(raw: unknown): PlanStep[] | null {
+  if (!Array.isArray(raw)) return null;
+  const steps: PlanStep[] = [];
+  for (const item of raw) {
+    if (!isPlanStep(item)) return null;
+    steps.push({
+      stepId: item.stepId,
+      toolName: item.toolName,
+      params: item.params ?? {},
+      dependsOn: Array.isArray(item.dependsOn)
+        ? item.dependsOn
+            .filter((d): d is string => typeof d === 'string')
+            .map((d) => d.slice(0, 64))
+            .slice(0, 8)
+        : [],
+    });
+  }
+  return steps;
+}
+
 export type PlanProblemCode =
   | 'DAG_ORDER_ERROR'
   | 'UNKNOWN_TOOL'

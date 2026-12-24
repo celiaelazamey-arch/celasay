@@ -36,6 +36,17 @@ export default function PlanApprovalCard({
   onRemoveStep,
 }: PlanApprovalCardProps) {
   const ar = lang === 'ar';
+  // G3 — عرض دفاعي: أي مُدخل مشوه وقت-التشغيل (من شبكة/حالة) يُصفَّى هنا
+  // فلا تنهار البطاقة أبدًا؛ القائمة الفارغة بعدها حالة مصرّح بها لا خطأ.
+  const safeSteps = (Array.isArray(steps) ? steps : []).filter(
+    (s): s is PlanStep =>
+      !!s &&
+      typeof s === 'object' &&
+      typeof s.stepId === 'string' &&
+      s.stepId.length > 0 &&
+      typeof s.toolName === 'string' &&
+      s.toolName.length > 0
+  );
   const stateLabel =
     state === 'approved'
       ? ar
@@ -73,8 +84,14 @@ export default function PlanApprovalCard({
         </span>
       </div>
 
+      {safeSteps.length === 0 && (
+        <p data-testid="plan-empty-steps" className="text-zinc-500 dark:text-zinc-400">
+          {ar ? 'لا خطوات معروضة في هذه الخطة.' : 'No steps in this plan.'}
+        </p>
+      )}
+
       <ol className="space-y-1">
-        {steps.map((step) => (
+        {safeSteps.map((step) => (
           <li key={step.stepId} className="flex items-center gap-2">
             <span className="font-mono text-zinc-800 dark:text-zinc-200">{step.toolName}</span>
             <span className="font-mono text-[10px] text-zinc-400">{step.stepId}</span>

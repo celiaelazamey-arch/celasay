@@ -9,6 +9,7 @@ import {
   approvePlan,
   approvalMatchesPlan,
   planFingerprint,
+  sanitizePlanSteps,
   type PlanApproval,
   type PlanStep,
 } from '@/lib/planVerifier';
@@ -947,7 +948,9 @@ function AccountWorkspace({ status, applyAuthUser }: {
           const planData = (await planRes.json().catch(() => null)) as {
             plan?: { steps?: PlanStep[] };
           } | null;
-          const steps = planData?.plan?.steps;
+          // تعقيم صارم قبل أي عرض/بصمة: خطوات الشبكة غير الموثقة الشكل
+          // تُرفض كلها وتسقط للمسار القديم (G3) — لا بطاقة مشوهة أبدًا.
+          const steps = sanitizePlanSteps(planData?.plan?.steps);
           if (steps && steps.length > 0) {
             setPendingPlan({ sessionId, prompt, steps });
             updateSessionById(sessionId, (x) => ({
