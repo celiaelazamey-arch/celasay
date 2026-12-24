@@ -614,18 +614,16 @@ export default function AgentChatPanel({
               <Menu className="w-4 h-4" />
             </button>
           )}
-          <span className="inline-flex min-w-0 max-w-full shrink items-center gap-1.5 px-2.5 py-1 rounded-lg bg-zinc-100 dark:bg-zinc-800/90 text-xs font-medium">
-            <GitBranch className="w-3.5 h-3.5 shrink-0 text-emerald-500" />
-            <span className="min-w-0 truncate font-mono">{repoName}</span>
-            {!launcher && (
-              <>
-                <span className="text-zinc-400">·</span>
-                <span className="text-brand-red-600 dark:text-brand-red-400 font-mono truncate max-w-[140px]">
-                  {branchName}
-                </span>
-              </>
-            )}
-          </span>
+          {!launcher && (
+            <span className="inline-flex min-w-0 max-w-full shrink items-center gap-1.5 px-2.5 py-1 rounded-lg bg-zinc-100 dark:bg-zinc-800/90 text-xs font-medium">
+              <GitBranch className="w-3.5 h-3.5 shrink-0 text-emerald-500" />
+              <span className="min-w-0 truncate font-mono">{repoName}</span>
+              <span className="text-zinc-400">·</span>
+              <span className="text-brand-red-600 dark:text-brand-red-400 font-mono truncate max-w-[140px]">
+                {branchName}
+              </span>
+            </span>
+          )}
           <button
             type="button"
             data-testid="header-new-task"
@@ -805,7 +803,7 @@ export default function AgentChatPanel({
         {launcher ? (
           <div
             data-testid="launcher-home"
-            className="launcher-home relative z-10 mx-auto flex min-h-full w-full max-w-[88rem] flex-col items-center"
+            className="launcher-home relative z-10 mx-auto flex min-h-full w-full max-w-[88rem] flex-col items-center justify-center pb-10"
           >
             {/* Hero lockup. The mark is the anchor; the rule below it is the
                 orbit fragment taken from the mark itself, not a divider. */}
@@ -817,7 +815,7 @@ export default function AgentChatPanel({
                 black contributes nothing, the silver and red stay exact. The
                 file itself is untouched.
               */}
-              <div className="brand-bleed-mark relative w-[15rem] sm:w-[19rem] md:w-[23rem] lg:w-[25rem]">
+              <div className="brand-bleed-mark relative w-[8.5rem] sm:w-[10rem] md:w-[11rem]">
                 <span className="brand-bleed-halo" aria-hidden="true" />
                 <Image
                   src="/celasay-logo.webp"
@@ -831,17 +829,8 @@ export default function AgentChatPanel({
               </div>
             </div>
 
-            {/* Orbit rail: the mark's own ellipse, straightened into a rule. The
-                red segment drifts along it once every 40s — a hint of the orbit,
-                never a spinner. Stops under reduced motion (CSS guard). */}
-            <div className="brand-rise brand-rise-2 mt-5 flex w-full max-w-[58rem] items-center gap-3">
-              <span className="brand-spark text-[7px] text-brand-red-500" aria-hidden="true" />
-              <span className="brand-orbit-rule brand-orbit-rule--live flex-1" aria-hidden="true" />
-              <span className="brand-spark text-[7px] text-brand-red-500" aria-hidden="true" />
-            </div>
-
-            <div className="brand-rise brand-rise-3 mt-5 w-full text-center">
-              <h1 className="mx-auto max-w-3xl text-balance font-display text-[1.5rem] font-semibold leading-[1.4] tracking-[-0.015em] text-zinc-950 dark:text-white sm:text-[1.85rem] md:text-[2.15rem] md:leading-[1.3]">
+            <div className="brand-rise brand-rise-3 mt-4 w-full text-center">
+              <h1 className="mx-auto max-w-3xl text-balance font-display text-[1.35rem] font-semibold leading-[1.35] tracking-[-0.015em] text-zinc-950 dark:text-white sm:text-[1.6rem] md:text-[1.85rem] md:leading-[1.25]">
                 {t.heroTitle}
               </h1>
               <p className="mx-auto mt-2.5 max-w-xl text-pretty text-[13px] leading-6 text-zinc-500 dark:text-zinc-400">

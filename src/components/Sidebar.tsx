@@ -112,7 +112,6 @@ export default function Sidebar({
     () => sessions.filter((session) => session.title.toLowerCase().includes(searchQuery.toLowerCase())),
     [searchQuery, sessions]
   );
-  const activeSession = sessions.find((session) => session.id === activeSessionId) ?? sessions[0];
 
   const closeMobile = () => onCloseMobile?.();
   const selectChat = () => {
@@ -203,7 +202,7 @@ export default function Sidebar({
         </div>
 
         <div className="flex-1 overflow-y-auto px-2 pb-3">
-          <nav className="space-y-5">
+          <nav className="space-y-4">
             <section aria-labelledby="workspace-nav-heading">
               {expanded && (
                 <h2 id="workspace-nav-heading" className="px-2.5 pb-1.5 text-[10px] font-semibold uppercase tracking-[.16em] text-zinc-400 dark:text-brand-silver-600">
@@ -219,7 +218,7 @@ export default function Sidebar({
                     closeMobile();
                   }}
                   aria-label={lang === 'ar' ? 'المكتبة والملفات' : 'Library and files'}
-                  className={`group flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-sm transition ${
+                  className={`group flex w-full items-center gap-3 rounded-md px-3 py-1.5 text-sm transition ${
                     activeNav === 'library'
                       ? 'bg-zinc-100 font-semibold text-zinc-950 dark:bg-white/[.06] dark:text-white'
                       : 'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-white/[.055] dark:hover:text-white'
@@ -236,7 +235,7 @@ export default function Sidebar({
                     closeMobile();
                   }}
                   aria-label={lang === 'ar' ? 'الموصلات والمهارات' : 'Connectors and skills'}
-                  className={`group flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-sm transition ${
+                  className={`group flex w-full items-center gap-3 rounded-md px-3 py-1.5 text-sm transition ${
                     activeNav === 'plugins'
                       ? 'bg-zinc-100 font-semibold text-zinc-950 dark:bg-white/[.06] dark:text-white'
                       : 'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-white/[.055] dark:hover:text-white'
@@ -246,10 +245,7 @@ export default function Sidebar({
                   {expanded && (
                     <>
                       <span className="flex-1 text-start">{lang === 'ar' ? 'الموصلات والمهارات' : 'Connectors & skills'}</span>
-                      <span className="inline-flex items-center gap-1.5 rounded bg-zinc-100 px-2 py-0.5 font-mono text-[10px] font-medium text-zinc-500 dark:bg-white/[.06] dark:text-brand-silver-400">
-                        {enabledConnectorsCount > 0 && <span className="live-pulse-dot" />}
-                        <span>{enabledConnectorsCount}</span>
-                      </span>
+                      <span className="ms-auto text-[11px] font-medium text-zinc-400 dark:text-zinc-500">{enabledConnectorsCount}</span>
                     </>
                   )}
                 </button>
@@ -260,7 +256,7 @@ export default function Sidebar({
                     closeMobile();
                   }}
                   aria-label={lang === 'ar' ? 'الأتمتة والمهام المجدولة' : 'Automations'}
-                  className={`group flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-sm transition ${
+                  className={`group flex w-full items-center gap-3 rounded-md px-3 py-1.5 text-sm transition ${
                     activeNav === 'automations'
                       ? 'bg-zinc-100 font-semibold text-zinc-950 dark:bg-white/[.06] dark:text-white'
                       : 'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-white/[.055] dark:hover:text-white'
@@ -276,7 +272,7 @@ export default function Sidebar({
                     closeMobile();
                   }}
                   aria-label={lang === 'ar' ? 'بيئات التنفيذ المعزولة' : 'Sandboxed computers'}
-                  className={`group flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-sm transition ${
+                  className={`group flex w-full items-center gap-3 rounded-md px-3 py-1.5 text-sm transition ${
                     activeNav === 'sandboxes'
                       ? 'bg-zinc-100 font-semibold text-zinc-950 dark:bg-white/[.06] dark:text-white'
                       : 'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-white/[.055] dark:hover:text-white'
@@ -286,7 +282,6 @@ export default function Sidebar({
                   {expanded && (
                     <>
                       <span className="flex-1 text-start">{lang === 'ar' ? 'البيئات المعزولة الآمنة' : 'Sandboxed Computers'}</span>
-                      <span className="live-pulse-dot ms-auto" title={lang === 'ar' ? 'الحاوية نشطة ومعزولة' : 'Container active and isolated'} />
                     </>
                   )}
                 </button>
@@ -297,7 +292,7 @@ export default function Sidebar({
                     selectChat();
                   }}
                   aria-label={lang === 'ar' ? 'المشاريع' : 'Projects'}
-                  className="group flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-sm text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-white/[.055] dark:hover:text-white"
+                  className="group flex w-full items-center gap-3 rounded-md px-3 py-1.5 text-sm text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-white/[.055] dark:hover:text-white"
                 >
                   <FolderKanban className="h-4 w-4 shrink-0 text-zinc-400 group-hover:text-brand-red-500" />
                   {expanded && <span>{lang === 'ar' ? 'المشاريع' : 'Projects'}</span>}
@@ -306,7 +301,7 @@ export default function Sidebar({
                   href="/learn"
                   onClick={closeMobile}
                   aria-label={lang === 'ar' ? 'مسارات التعلم' : 'Learning paths'}
-                  className="group flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-sm text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-white/[.055] dark:hover:text-white"
+                  className="group flex w-full items-center gap-3 rounded-md px-3 py-1.5 text-sm text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-white/[.055] dark:hover:text-white"
                 >
                   <GraduationCap className="h-4 w-4 shrink-0 text-zinc-400 group-hover:text-brand-red-500" />
                   {expanded && <span>{lang === 'ar' ? 'مسارات التعلم' : 'Learning paths'}</span>}
@@ -315,28 +310,12 @@ export default function Sidebar({
                   href="/manus-tour"
                   onClick={closeMobile}
                   aria-label={lang === 'ar' ? 'جولة مانوس' : 'Manus tour'}
-                  className="group flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-sm text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-white/[.055] dark:hover:text-white"
+                  className="group flex w-full items-center gap-3 rounded-md px-3 py-1.5 text-sm text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-white/[.055] dark:hover:text-white"
                 >
                   <Compass className="h-4 w-4 shrink-0 text-zinc-400 group-hover:text-brand-red-500" />
                   {expanded && <span>{lang === 'ar' ? 'جولة مانوس' : 'Manus tour'}</span>}
                 </Link>
               </div>
-              {expanded && activeSession && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    onOpenWorkspace();
-                    selectChat();
-                  }}
-                  className="mx-2 mt-2 flex w-[calc(100%-1rem)] items-center gap-2 rounded-xl border border-zinc-200 bg-zinc-50/80 px-3 py-2 text-start dark:border-white/[.07] dark:bg-white/[.025]"
-                >
-                  <span className="grid h-7 w-7 place-items-center rounded bg-brand-red-500/10 font-mono text-[11px] font-semibold text-brand-red-500">C</span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[11px] font-semibold text-zinc-700 dark:text-zinc-300">{activeSession.repo}</span>
-                    <span className="block truncate text-[9px] text-zinc-400">{activeSession.branch}</span>
-                  </span>
-                </button>
-              )}
             </section>
 
             {expanded && (
@@ -360,7 +339,6 @@ export default function Sidebar({
                   >
                     <Layers className="h-3.5 w-3.5 shrink-0 text-brand-red-500" />
                     <span className="flex-1">{lang === 'ar' ? 'البحث الواسع المتوازي' : 'Wide Parallel Research'}</span>
-                    <span className="live-pulse-dot" />
                   </button>
                   {exploreItems[lang].map((item) => {
                     const Icon = item.icon;
