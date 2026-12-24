@@ -9,8 +9,8 @@
   },
   "corpus": {
     "source": "Git-tracked UTF-8 text files read from the local working tree",
-    "files": 855,
-    "sha256": "65ce777ca8dcacec9392de26d7e6ec5191b63bc944a4f8e150561703ac9d23ab",
+    "files": 857,
+    "sha256": "5185b1afff5d2c3dd1453cec786cb6071de84f6ccad678fb65dc0f0ae530c07a",
     "ranker": "src/lib/repoRetrieval.ts::rankFiles",
     "scannedCharactersPerFile": 8000,
     "beyondPrefixSymbolLookup": "exact whole code identifiers from query/alias variants across the remaining file content",
@@ -430,6 +430,10 @@
           "score": 7
         },
         {
+          "path": "docs/AGENT-BENCHMARK-2027-AR.md",
+          "score": 6
+        },
+        {
           "path": "docs/DEPLOYMENT-AGENT-AR.md",
           "score": 6
         },
@@ -455,10 +459,6 @@
         },
         {
           "path": "src/app/api/auth/session/route.ts",
-          "score": 6
-        },
-        {
-          "path": "src/app/api/auth/signin/route.ts",
           "score": 6
         }
       ]
@@ -1150,6 +1150,10 @@
           "score": 7
         },
         {
+          "path": "docs/AGENT-BENCHMARK-2027-AR.md",
+          "score": 6
+        },
+        {
           "path": "docs/DEPLOYMENT-AGENT-AR.md",
           "score": 6
         },
@@ -1175,10 +1179,6 @@
         },
         {
           "path": "src/app/api/auth/session/route.ts",
-          "score": 6
-        },
-        {
-          "path": "src/app/api/auth/signin/route.ts",
           "score": 6
         }
       ]

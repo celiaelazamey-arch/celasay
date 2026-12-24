@@ -41,6 +41,7 @@ git diff --exit-code docs/evidence/retry-proof.json && echo "الدليل حتم
 | 8 | **مفاتيح المزودين من بيئة الخادم** (تُقرأ من env، لا من العميل) | `src/lib/models.ts` — دالة `serverKeyForProvider` · `AUDIT_2027` P0-3 | مراجعة الكود | `disable_signup=true` مُتحقَّق منه حيًا (2026-12-06) + تنظيف `uri_allow_list`؛ تحقق دوريًا عبر `npm run verify:owner-settings` |
 | 9 | **عتبة الكاش الدلالي مقيسة** ومعروفة الثقب: فخّان متضادان يمرّان عند 0.92، وبوابة CI تمنع أي انحدار صامت | `tools/semanticLayerProbe.mjs` · `tests/fixtures/semanticLayerBaseline.json` · `docs/SEMANTIC-CACHE-THRESHOLD-AR.md` | `npm run gate:semantic` | 42 زوجاً مكتوبة يدوياً؛ لا رسائل مستخدمين حقيقية، ولا معدل خطأ إنتاجي |
 | 10 | **حزمة معايير 2027 المصغّرة** (AgentDojo · ToolSandbox · MRCR): عزل الحقن، الصلاحيات الأدنى، الاسترجاع عبر جولات مشتتة | `evals/benchmarkSuiteTasks.json` · `tests/benchmarkSuite.test.ts` · `docs/evidence/benchmark-suite-report.json` | `npm run eval:benchmarks` | مصغّرات محلية حتمية بلا نموذج ولا شبكة: تقيس عقود النظام الدفاعية، ولا تُعدّ درجات المعايير الأصلية ولا جودة أي نموذج |
+| 11 | **مصغّرات GAIA وτ-bench على حلقة الوكيل**: ترتيب خطوات متعدد، تغذية النتائج، خطة بلا انحراف، منع الأدوات والمسارات، كاشف التذبذب، ووسم الحقن | `evals/agentSuiteTasks.json` · `tests/agentSuite.test.ts` · `docs/evidence/agent-suite-report.json` | `npm run eval:agents` | تسع مهام بسكربت مُبرمَج عبر `runAgentLoop` الحقيقية: تقيس عقود النظام أثناء المهمة، ولا تُعدّ درجات GAIA/τ-bench ولا جودة أي نموذج |
 
 ## 3. ما لا تثبته هذه الحزمة — بصراحة
 
