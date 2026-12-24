@@ -9,8 +9,8 @@
   },
   "corpus": {
     "source": "Git-tracked UTF-8 text files read from the local working tree",
-    "files": 829,
-    "sha256": "4193eda68cee9b90b4e732565b9380e4f1230678dbcdea40866bfbeb2888429b",
+    "files": 838,
+    "sha256": "6adb5df6175909420ca15b304920a361773a7c03e0f5447b32d2cab4b6068d40",
     "ranker": "src/lib/repoRetrieval.ts::rankFiles",
     "scannedCharactersPerFile": 8000,
     "beyondPrefixSymbolLookup": "exact whole code identifiers from query/alias variants across the remaining file content",
@@ -174,15 +174,15 @@
       "foundInTop12": true,
       "top12": [
         {
-          "path": "src/lib/localLearningLoop.ts",
-          "score": 3
-        },
-        {
           "path": "src/lib/localSmallGenerative.ts",
           "score": 3
         },
         {
           "path": "docs/EXTERNAL-REVIEW-PLAN-AR.md",
+          "score": 2
+        },
+        {
+          "path": "src/lib/localAlgorithmicTurn.ts",
           "score": 2
         },
         {
@@ -270,16 +270,16 @@
           "score": 3
         },
         {
-          "path": "src/lib/localLearningLoop.ts",
-          "score": 3
-        },
-        {
           "path": "src/lib/localSmallGenerative.ts",
           "score": 3
         },
         {
           "path": "tools/nexus_check.py",
           "score": 3
+        },
+        {
+          "path": "CONTRIBUTING.md",
+          "score": 2
         }
       ]
     },
@@ -338,7 +338,7 @@
           "score": 2
         },
         {
-          "path": "src/lib/makerChecker.ts",
+          "path": "src/lib/localTrainingBatch.ts",
           "score": 2
         }
       ]
@@ -350,13 +350,9 @@
       "query": "ما الفرق بين المطابقة النصية الدقيقة ومطابقة الجذور الجزئية في البحث؟",
       "expectedPath": "src/lib/cells/search.ts",
       "expectedScore": 2,
-      "expectedRank": 30,
+      "expectedRank": 29,
       "foundInTop12": false,
       "top12": [
-        {
-          "path": "src/lib/localLearningLoop.ts",
-          "score": 3
-        },
         {
           "path": "src/lib/localSmallGenerative.ts",
           "score": 3
@@ -399,6 +395,10 @@
         },
         {
           "path": "src/app/learn/right-tool/page.tsx",
+          "score": 2
+        },
+        {
+          "path": "src/app/legends/page.tsx",
           "score": 2
         }
       ]
@@ -614,10 +614,6 @@
           "score": 3
         },
         {
-          "path": "src/lib/localLearningLoop.ts",
-          "score": 3
-        },
-        {
           "path": "tests/localLearningLoop.test.ts",
           "score": 3
         },
@@ -639,6 +635,10 @@
         },
         {
           "path": "docs/PHASE-7-LOCAL-LEARNING-LOOP-AR.md",
+          "score": 2
+        },
+        {
+          "path": "docs/PURGE-CONTROLLED-OPS-AR.md",
           "score": 2
         }
       ]
@@ -894,15 +894,15 @@
       "foundInTop12": true,
       "top12": [
         {
-          "path": "src/lib/localLearningLoop.ts",
-          "score": 3
-        },
-        {
           "path": "src/lib/localSmallGenerative.ts",
           "score": 3
         },
         {
           "path": "docs/EXTERNAL-REVIEW-PLAN-AR.md",
+          "score": 2
+        },
+        {
+          "path": "src/lib/localAlgorithmicTurn.ts",
           "score": 2
         },
         {
@@ -990,16 +990,16 @@
           "score": 3
         },
         {
-          "path": "src/lib/localLearningLoop.ts",
-          "score": 3
-        },
-        {
           "path": "src/lib/localSmallGenerative.ts",
           "score": 3
         },
         {
           "path": "tools/nexus_check.py",
           "score": 3
+        },
+        {
+          "path": "CONTRIBUTING.md",
+          "score": 2
         }
       ]
     },
@@ -1094,10 +1094,6 @@
           "score": 3
         },
         {
-          "path": "src/lib/localLearningLoop.ts",
-          "score": 3
-        },
-        {
           "path": "tests/localLearningLoop.test.ts",
           "score": 3
         },
@@ -1119,6 +1115,10 @@
         },
         {
           "path": "docs/PHASE-7-LOCAL-LEARNING-LOOP-AR.md",
+          "score": 2
+        },
+        {
+          "path": "docs/PURGE-CONTROLLED-OPS-AR.md",
           "score": 2
         }
       ]
@@ -1254,15 +1254,15 @@
       "foundInTop12": true,
       "top12": [
         {
-          "path": "src/lib/localLearningLoop.ts",
-          "score": 3
-        },
-        {
           "path": "src/lib/localSmallGenerative.ts",
           "score": 3
         },
         {
           "path": "docs/EXTERNAL-REVIEW-PLAN-AR.md",
+          "score": 2
+        },
+        {
+          "path": "src/lib/localAlgorithmicTurn.ts",
           "score": 2
         },
         {
@@ -1350,16 +1350,16 @@
           "score": 3
         },
         {
-          "path": "src/lib/localLearningLoop.ts",
-          "score": 3
-        },
-        {
           "path": "src/lib/localSmallGenerative.ts",
           "score": 3
         },
         {
           "path": "tools/nexus_check.py",
           "score": 3
+        },
+        {
+          "path": "tests/test_arabic_normalizer.py",
+          "score": 2.3333
         }
       ]
     },
@@ -1646,10 +1646,6 @@
           "score": 3
         },
         {
-          "path": "src/lib/localLearningLoop.ts",
-          "score": 3
-        },
-        {
           "path": "src/lib/localSmallGenerative.ts",
           "score": 3
         },
@@ -1660,6 +1656,10 @@
         {
           "path": "tools/agent_system_review.py",
           "score": 3
+        },
+        {
+          "path": "docs/AGENT-SYSTEM-REVIEW-2027.md",
+          "score": 2
         }
       ]
     },

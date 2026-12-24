@@ -6,7 +6,7 @@
     "repo": "celiaelazamey-arch/celasay",
     "productionUrl": "https://celasay.pro",
     "healthPath": "/api/health",
-    "repoFiles": 885,
+    "repoFiles": 894,
     "driveFiles": 113,
     "drivePresent": 79,
     "drivePending": 34,
@@ -18,7 +18,7 @@
     "vercelScope": "إحالة README.md إلى / فقط؛ ليست جرد نشر أو مسارات منشورة"
   },
   "counts": {
-    "github": 885,
+    "github": 894,
     "drive": 113,
     "vercel": 1
   },
@@ -2668,7 +2668,43 @@
       ]
     },
     {
+      "path": "src/lib/localAlgorithmicTurn.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/localArithmetic.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/localExemplarMemory.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/localLearningGuards.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "src/lib/localLearningLoop.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/localLearningReward.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/localLearningTypes.ts",
       "surfaces": [
         "github"
       ]
@@ -2680,7 +2716,25 @@
       ]
     },
     {
+      "path": "src/lib/localSpecialistBenchmark.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/localTaskClassification.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "src/lib/localTaskCompletionBenchmark.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/localTrainingBatch.ts",
       "surfaces": [
         "github"
       ]
