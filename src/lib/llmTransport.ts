@@ -1,6 +1,7 @@
 import type { ApiSettings } from '@/types/arena';
 import type { ResolvedRequestTarget } from '@/lib/models';
 import { readResponseTextWithLimit } from '@/lib/boundedResponse';
+import { pinnedHttpsFetch } from '@/lib/ssrfGuard';
 
 /**
  * النقل الصادر نحو مزوّدي النماذج — قناة واحدة للمسارين (الدور الواحد وحلقة
@@ -125,8 +126,11 @@ export async function postJsonCompletion(
   onUsage?: (usage: UpstreamTokenUsage | null) => void
 ): Promise<string> {
   const endpoint = `${target.baseUrl.replace(/\/+$/, '')}/chat/completions`;
+  // Custom base URLs get the IP-pinned transport (resolve-once + validate +
+  // pin via custom lookup; TOCTOU closed). Fixed provider hosts keep fetch.
+  const doFetch = target.isCustomBaseUrl ? pinnedHttpsFetch : fetch;
   const sendCompletion = (useJsonMode: boolean, compatibilityMode = false) =>
-    fetch(endpoint, {
+    doFetch(endpoint, {
       method: 'POST',
       redirect: 'error',
       headers: {

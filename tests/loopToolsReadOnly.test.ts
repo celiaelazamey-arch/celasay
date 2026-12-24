@@ -62,9 +62,10 @@ describe('T4 — أدوات الحلقة بلا قدرات نظامية', () => 
     // «صفر شبكة» ادعاء خاطئ: المحرك **يجب** أن يتصل بالمزوّد. الحدّ الصحيح
     // الذي يمكن الدفاع عنه: لا أداة في الحلقة تملك شبكة، والخروج الوحيد هو
     // مسار النموذج، وقاعدته مُتحقَّق منها عبر assertPublicHttpsBaseUrl.
-    const fetches = [...source.matchAll(/\bfetch\(/g)].length;
+    const fetches = [...source.matchAll(/\b(?:fetch|doFetch)\(/g)].length;
     expect(fetches).toBe(1);
     expect(source).toContain('assertPublicHttpsBaseUrl');
+    expect(source).toContain('pinnedHttpsFetch');
     expect(source).toContain('/chat/completions');
     // الحاجز الفعلي: لو أُضيف جلب داخل أداة لظهر fetch ثانٍ وسقط الشرط أعلاه.
     // عدد `run(` كُتب بـ`5` مسافات في بعض الأدوات، فقياسه بعدّ المنسّقات هشّ —

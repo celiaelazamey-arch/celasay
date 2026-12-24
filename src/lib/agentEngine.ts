@@ -89,7 +89,7 @@ import {
   type ShadowProofStep,
   type SkippedCandidateEvidence,
 } from '@/lib/executionProof';
-import { assertPublicHttpsBaseUrl } from '@/lib/ssrfGuard';
+import { assertPublicHttpsBaseUrl, pinnedHttpsFetch } from '@/lib/ssrfGuard';
 import {
   buildChatCompletionPayload,
   postJsonCompletion,
@@ -2429,7 +2429,8 @@ export async function streamExternalLLM(
     );
     let full = '';
     try {
-      const res = await fetch(`${target.baseUrl.replace(/\/+$/, '')}/chat/completions`, {
+      const doFetch = target.isCustomBaseUrl ? pinnedHttpsFetch : fetch;
+      const res = await doFetch(`${target.baseUrl.replace(/\/+$/, '')}/chat/completions`, {
         method: 'POST',
         redirect: 'error',
         headers: {
