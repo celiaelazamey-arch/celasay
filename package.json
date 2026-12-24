@@ -23,6 +23,7 @@
     "eval:golden": "node tools/golden/run-public.mjs",
     "eval:benchmarks": "BENCHMARK_SUITE_WRITE=1 vitest run tests/benchmarkSuite.test.ts",
     "eval:agents": "AGENT_SUITE_REPORT_WRITE=1 vitest run tests/agentSuite.test.ts",
+    "eval:swe": "SWE_SUITE_REPORT_WRITE=1 vitest run tests/sweSuite.test.ts",
     "benchmark": "node tools/benchmark.mjs",
     "evidence:architecture": "node tools/architectureEvidence.mjs",
     "triage:branches": "node tools/branchTriage.mjs",

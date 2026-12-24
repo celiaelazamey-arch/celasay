@@ -116,7 +116,7 @@ docs/evidence/benchmark-suite-report.json   ← الأدلة: لكل مهمة ع
 | الجولة | المجال | المعيار المرجعي | ما يحتاجه من بنية | نقطة البداية القائمة |
 |---|---|---|---|---|
 | 2 | الوكلاء المستقلون | GAIA · tau-bench | محاكي أدوات حتمي (files/web/API وهمية) + تقييم التخطيط متعدد الخطوات | ✅ **منفَّذة** (2026-12-24): `evals/agentSuiteTasks.json` + `tests/agentSuite.test.ts` + `docs/AGENT-BENCHMARK-2027-AR.md` — تسع مهام على `runAgentLoop` الحقيقية بسكربت مُبرمَج (الأدوات حقيقية، النموذج مُحاكى) |
-| 3 | هندسة البرمجيات | SWE-bench (معزول) | بيئة تشغيل اختبارات معزولة + مستودعات مرجعية مجمّعة | `npm run benchmark` + بوابة الانحدار في CI |
+| 3 | هندسة البرمجيات | SWE-bench (معزول) | بيئة تشغيل اختبارات معزولة + مستودعات مرجعية مجمّعة | ✅ **منفَّذة** (2026-12-24): `evals/sweSuiteTasks.json` + `tests/sweSuite.test.ts` + `evals/fixtures/swe-mini/` + `docs/SWE-BENCHMARK-2027-PLAN-AR.md` — كاشف فشل←نجاح وعقد رقعة بلا تنفيذ (D1) على مستودع مُجمَّع |
 | 4 | الاستدلال العميقي | HLE · GPQA · ARC-AGI | **نموذج حقيقي + مفاتيح + تكلفة** — قرار مالك وحده (الفوترة والخصوصية) | لا يوجد — يبدأ بقرار مالي |
 | 5 | توسعة الاسترجاع | RULER الكامل · FRAMES | نوافذ سياق طويلة + مصادر خارجية موثقة في سجل المصادر | `semanticMemory` + `repoRetrieval` + `docs/EXTERNAL-SOURCE-REGISTER-AR.md` |
 

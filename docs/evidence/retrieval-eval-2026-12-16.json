@@ -9,8 +9,8 @@
   },
   "corpus": {
     "source": "Git-tracked UTF-8 text files read from the local working tree",
-    "files": 857,
-    "sha256": "da1db2ef198b1e9596d63270d8fcc0db0d36bf5304801457b08649057b052432",
+    "files": 861,
+    "sha256": "71818ea0c693d613e06969feb2d83bbc3ec9a5d781a0f2cd9caca6bd344a5d9c",
     "ranker": "src/lib/repoRetrieval.ts::rankFiles",
     "scannedCharactersPerFile": 8000,
     "beyondPrefixSymbolLookup": "exact whole code identifiers from query/alias variants across the remaining file content",
@@ -1626,6 +1626,10 @@
           "score": 3
         },
         {
+          "path": "docs/BENCHMARK-2027-MINISUITE-AR.md",
+          "score": 3
+        },
+        {
           "path": "docs/CELIA-OS-2027-GAP-AUDIT-AR.md",
           "score": 3
         },
@@ -1655,10 +1659,6 @@
         },
         {
           "path": "src/lib/semanticMemory.ts",
-          "score": 3
-        },
-        {
-          "path": "tools/agent_system_review.py",
           "score": 3
         }
       ]
