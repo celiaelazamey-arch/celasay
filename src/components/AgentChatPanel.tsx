@@ -78,6 +78,16 @@ interface AgentChatPanelProps {
    * اليوم) لا يغيّر أي شيء في المسار الحالي، ولا يرسم البطاقة إطلاقًا.
    */
   planCard?: PlanApprovalCardProps | null;
+  /**
+   * D3 — شريط عدّادات حقيقي فوق الشات: زمن آخر دورة (قياس جداري فعلي من
+   * العميل) وأسماء المزوّدين ومصدر المقاييس — من /api/health فقط، بلا أسرار
+   * وبلا أرقام مُختلقة. الغياب = لا شريط.
+   */
+  telemetry?: {
+    lastTurnMs?: number | null;
+    providers: string[];
+    metricsSource: 'redis' | 'memory' | null;
+  } | null;
 }
 
 function FormattedMarkdown({ text }: { text: string }) {
@@ -391,6 +401,7 @@ export default function AgentChatPanel({
   repoName,
   branchName,
   planCard,
+  telemetry = null,
 }: AgentChatPanelProps) {
   const t = UI_STRINGS[lang];
   const [input, setInput] = useState('');
@@ -1075,6 +1086,29 @@ export default function AgentChatPanel({
           </button>
         </div>
       </header>
+
+      {telemetry && (
+        <div
+          data-testid="turn-telemetry-strip"
+          className="shrink-0 border-b border-zinc-200 dark:border-brand-silver-800 bg-zinc-50 dark:bg-[#0f0f12] px-4 md:px-5 py-1.5 flex items-center gap-4 text-[11px] text-zinc-600 dark:text-zinc-400 overflow-x-auto"
+        >
+          <span data-testid="telemetry-latency" className="font-mono whitespace-nowrap" dir="ltr">
+            {telemetry.lastTurnMs != null && Number.isFinite(telemetry.lastTurnMs)
+              ? `⏱ ${Math.round(telemetry.lastTurnMs)}ms`
+              : '⏱ —'}
+          </span>
+          <span data-testid="telemetry-providers" className="whitespace-nowrap">
+            {lang === 'ar' ? 'المزوّدون: ' : 'Providers: '}
+            <span dir="ltr">
+              {telemetry.providers.length > 0 ? telemetry.providers.join(' · ') : '—'}
+            </span>
+          </span>
+          <span data-testid="telemetry-cache" className="whitespace-nowrap" dir="ltr">
+            {lang === 'ar' ? 'المقاييس: ' : 'Metrics: '}
+            {telemetry.metricsSource ?? '—'}
+          </span>
+        </div>
+      )}
 
       {/* Main Scrollable Stream */}
       <div

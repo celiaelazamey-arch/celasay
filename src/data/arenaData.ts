@@ -518,6 +518,7 @@ export const UI_STRINGS = {
     tabCode: 'الملفات والكود',
     tabDiff: 'مزامنة GitHub',
     tabTerminal: 'الطرفية',
+    tabTrace: 'الخط الزمني',
     starterChips: [
       {
         label: 'البحث الواسع المتوازي',
@@ -563,6 +564,7 @@ export const UI_STRINGS = {
     tabCode: 'Code & Files',
     tabDiff: 'GitHub Sync',
     tabTerminal: 'Terminal',
+    tabTrace: 'Timeline',
     starterChips: [
       {
         label: 'Wide Parallel Research',

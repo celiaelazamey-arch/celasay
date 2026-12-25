@@ -18,7 +18,7 @@ export type NavSection =
   | 'sandboxes'
   | 'research';
 
-export type WorkspaceTab = 'preview' | 'code' | 'diff' | 'terminal';
+export type WorkspaceTab = 'preview' | 'code' | 'diff' | 'terminal' | 'trace';
 
 export interface WorkspaceFile {
   path: string;
@@ -136,6 +136,8 @@ export interface ChatMessage {
   modelLabel?: string;
   /** true = produced by the built-in demo engine (simulated tool calls). */
   simulated?: boolean;
+  /** معرّف تتبّع الجولة القادم من /api/agent — يُعرض في تبويب الخط الزمني. */
+  traceId?: string;
   /** A live provider failed before the built-in preview was used. Never stores raw error codes. */
   liveFallback?: boolean;
   suggestions?: string[];
@@ -177,6 +179,8 @@ export interface ChatSession {
   terminalLogs: string[];
   /** المرحلة 3 (§10): حالة المهمة الموحدة الحالية القابلة للاستئناف. */
   taskState?: TaskStateRecord;
+  /** سجلّ الرقع المطبَّقة — تُعلَّم applied-unverified: مُطبَّقة بلا تشغيل اختبارات. */
+  appliedPatches?: { at: string; files: number }[];
 }
 
 export interface ConnectorToolDef {

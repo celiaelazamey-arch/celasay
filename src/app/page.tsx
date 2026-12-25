@@ -26,7 +26,9 @@ import SettingsModal from '@/components/SettingsModal';
 import AuthModal from '@/components/AuthModal';
 import { parseUrlAuthError } from '@/lib/authMessages';
 import { connectorErrorMessage } from '@/lib/connectorMessages';
-import { Loader2, MessageSquare, Eye, Search, X, Plus, Globe2, Blocks, Settings2, Trophy } from 'lucide-react';
+import { Loader2, MessageSquare, Eye, Search, X } from 'lucide-react';
+import { buildCommandDeckActions, formatHealthLogLine } from '@/lib/commandDeck';
+import { buildTraceTimeline } from '@/lib/traceTimeline';
 import {
   fetchCookieAuthSession,
   scrubLegacyAuthStorage,
@@ -237,13 +239,35 @@ function AccountWorkspace({ status, applyAuthUser }: {
     approval?: PlanApproval;
   } | null>(null);
   const [dismissedPlanKey, setDismissedPlanKey] = useState<string | null>(null);
+  // D3 — قياس حقيقي جداري لزمن آخر دورة (من الإرسال حتى وصول الرد).
+  const [lastTurnMs, setLastTurnMs] = useState<number | null>(null);
+  // D3 — حقائق من /api/health العامة: أسماء المزوّدين ومصدر المقاييس فقط.
+  const [healthTelemetry, setHealthTelemetry] = useState<{
+    providers: string[];
+    metricsSource: 'redis' | 'memory' | null;
+  }>({ providers: [], metricsSource: null });
   useEffect(() => {
     let alive = true;
     fetch('/api/health', { cache: 'no-store' })
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
-        if (alive && (data as { checks?: { planCardEnabled?: boolean } } | null)?.checks?.planCardEnabled === true) {
+        const body = data as {
+          checks?: { planCardEnabled?: boolean; liveLlmProviders?: unknown };
+          subsystems?: { metrics?: unknown };
+        } | null;
+        if (alive && body?.checks?.planCardEnabled === true) {
           setPlanCardAvailable(true);
+        }
+        if (alive) {
+          setHealthTelemetry({
+            providers: Array.isArray(body?.checks?.liveLlmProviders)
+              ? body.checks.liveLlmProviders.filter((name): name is string => typeof name === 'string')
+              : [],
+            metricsSource:
+              body?.subsystems?.metrics === 'redis' || body?.subsystems?.metrics === 'memory'
+                ? body.subsystems.metrics
+                : null,
+          });
         }
       })
       .catch(() => {
@@ -775,6 +799,11 @@ function AccountWorkspace({ status, applyAuthUser }: {
         updatedAt: new Date().toISOString(),
         files: verified.files,
         terminalLogs: [...s.terminalLogs, ...verified.auditLines],
+        // مُطبَّق بلا تشغيل اختبارات — تسمية applied-unverified الصادقة.
+        appliedPatches: [
+          ...(s.appliedPatches ?? []),
+          { at: new Date().toISOString(), files: patch.entries.length },
+        ],
       };
     });
     setPendingPatches((prev) => {
@@ -975,6 +1004,7 @@ function AccountWorkspace({ status, applyAuthUser }: {
 
       const shouldStream = activeSession.mode !== 'battle';
       if (!authUserId) return;
+      const turnStartedAt = Date.now();
       const res = await fetch('/api/agent', {
         method: 'POST',
         headers: {
@@ -1168,6 +1198,7 @@ function AccountWorkspace({ status, applyAuthUser }: {
       }
 
       data = await res.json();
+      setLastTurnMs(Date.now() - turnStartedAt);
       const updatedFiles: UpdatedFileInput[] = Array.isArray(data.updatedFiles)
         ? (data.updatedFiles as UpdatedFileInput[])
         : [];
@@ -1181,6 +1212,7 @@ function AccountWorkspace({ status, applyAuthUser }: {
         thinkingDurationMs: data.thinkingDurationMs as number | undefined,
         toolCalls: data.toolCalls as ChatMessage['toolCalls'],
         modelLabel: data.modelLabel as string | undefined,
+        traceId: typeof data.traceId === 'string' ? data.traceId : undefined,
         simulated: data.source === 'sunnah-register' ? undefined : data.simulated !== false,
         liveFallback:
           typeof data.fallbackReason === 'string' &&
@@ -1418,38 +1450,41 @@ function AccountWorkspace({ status, applyAuthUser }: {
     }));
   };
 
-  const commandActions = [
-    {
-      label: lang === 'ar' ? 'جلسة وكيل جديدة' : 'New agent session',
-      shortcut: '⌘ ↵',
-      icon: Plus,
-      run: () => { handleNewSession(); setActiveNav('chat'); },
+  // فحص الصحة من الـ palette: استجابة حقيقية تُضاف كسطر سجلّ في الطرفية.
+  const runHealthCheckFromPalette = async () => {
+    setWorkspaceOpen(true);
+    setWorkspaceTab('terminal');
+    if (window.innerWidth < 1024) setMobileView('studio');
+    let line: string;
+    try {
+      const res = await fetch('/api/health', { cache: 'no-store' });
+      line = formatHealthLogLine(res.ok ? await res.json() : null);
+      if (!res.ok) line = `✗ health: HTTP ${res.status}`;
+    } catch {
+      line = '✗ health: تعذّر الوصول / unreachable';
+    }
+    if (activeSession) {
+      updateSessionById(activeSession.id, (sess) => ({
+        ...sess,
+        terminalLogs: [...sess.terminalLogs, line],
+      }));
+    }
+  };
+
+  const commandActions = buildCommandDeckActions({
+    lang,
+    onNewSession: () => { handleNewSession(); setActiveNav('chat'); },
+    onOpenLeaderboard: () => setActiveNav('leaderboard'),
+    onOpenConnectors: () => setConnectorsModalOpen(true),
+    onOpenSettings: () => setSettingsModalOpen(true),
+    onToggleLanguage: () => setLang((value) => value === 'ar' ? 'en' : 'ar'),
+    onOpenDiagnosticsConsole: () => {
+      setWorkspaceOpen(true);
+      setWorkspaceTab('terminal');
+      if (window.innerWidth < 1024) setMobileView('studio');
     },
-    {
-      label: lang === 'ar' ? 'التبديل إلى لوحة النماذج' : 'Open model leaderboard',
-      shortcut: '01',
-      icon: Trophy,
-      run: () => setActiveNav('leaderboard'),
-    },
-    {
-      label: lang === 'ar' ? 'التطبيقات المتصلة' : 'Connected apps',
-      shortcut: '02',
-      icon: Blocks,
-      run: () => setConnectorsModalOpen(true),
-    },
-    {
-      label: lang === 'ar' ? 'إعدادات المزود والمفاتيح' : 'Provider and API settings',
-      shortcut: '03',
-      icon: Settings2,
-      run: () => setSettingsModalOpen(true),
-    },
-    {
-      label: lang === 'ar' ? 'تغيير لغة الواجهة' : 'Switch interface language',
-      shortcut: '04',
-      icon: Globe2,
-      run: () => setLang((value) => value === 'ar' ? 'en' : 'ar'),
-    },
-  ];
+    onRunHealthCheck: () => { void runHealthCheckFromPalette(); },
+  });
   const matchingCommands = commandActions.filter((item) =>
     item.label.toLocaleLowerCase().includes(commandQuery.toLocaleLowerCase())
   );
@@ -1698,6 +1733,7 @@ function AccountWorkspace({ status, applyAuthUser }: {
             onSelectNav={setActiveNav}
             repoName={activeSession?.repo || DEFAULT_REPO}
             branchName={activeSession?.branch || DEFAULT_BRANCH}
+            telemetry={{ lastTurnMs, providers: healthTelemetry.providers, metricsSource: healthTelemetry.metricsSource }}
             planCard={
               shownPendingPlan
                 ? {
@@ -1785,6 +1821,7 @@ function AccountWorkspace({ status, applyAuthUser }: {
             <WorkspaceStudio
               lang={lang}
               activeTab={workspaceTab}
+              timeline={buildTraceTimeline(activeSession)}
               onSelectTab={setWorkspaceTab}
               files={activeSession.files}
               selectedFilePath={selectedFilePath}

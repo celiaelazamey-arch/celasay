@@ -20,6 +20,7 @@ import {
   AlertTriangle,
   GitCommit,
   FolderOpen,
+  Activity,
 } from 'lucide-react';
 import { Language, WorkspaceFile, WorkspaceTab } from '@/types/arena';
 import { UI_STRINGS } from '@/data/arenaData';
@@ -38,6 +39,7 @@ import {
   type DiffRow,
 } from '@/lib/diffEngine';
 import type { PendingWorkspacePatch } from '@/lib/patchProposal';
+import type { TraceEntry } from '@/lib/traceTimeline';
 
 function renderAtomicRowLines(row: DiffRow): { prefix: '-' | '+' | ' '; text: string; tone: string }[] {
   if (row.kind === 'equal') {
@@ -140,6 +142,8 @@ interface WorkspaceStudioProps {
   patchConflictError?: string | null;
   onApplyPendingPatch?: () => void;
   onRejectPendingPatch?: () => void;
+  /** الخط الزمني للتنفيذ (تبويب Timeline/Trace) — مبني من رسائل الجولة وسجلّ الرقع. */
+  timeline?: TraceEntry[];
 }
 
 export default function WorkspaceStudio({
@@ -160,6 +164,7 @@ export default function WorkspaceStudio({
   patchConflictError = null,
   onApplyPendingPatch,
   onRejectPendingPatch,
+  timeline = [],
 }: WorkspaceStudioProps) {
   const t = UI_STRINGS[lang];
   const [viewport, setViewport] = useState<'desktop' | 'tablet' | 'mobile'>('desktop');
@@ -339,6 +344,18 @@ export default function WorkspaceStudio({
                 </span>
               )
             )}
+          </button>
+
+          <button
+            onClick={() => onSelectTab('trace')}
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition ${
+              activeTab === 'trace'
+                ? 'bg-brand-red-500 text-white'
+                : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-200/70 dark:hover:bg-zinc-800'
+            }`}
+          >
+            <Activity className="w-3.5 h-3.5" />
+            <span>{t.tabTrace}</span>
           </button>
 
           <button
@@ -887,6 +904,73 @@ export default function WorkspaceStudio({
       )}
 
       {/* TAB 4: INTERACTIVE TERMINAL */}
+      {activeTab === 'trace' && (
+        <div
+          data-testid="trace-timeline"
+          className="flex-1 overflow-y-auto p-4 space-y-2"
+          dir={lang === 'ar' ? 'rtl' : 'ltr'}
+        >
+          {timeline.length === 0 ? (
+            <p className="text-xs text-zinc-500">
+              {lang === 'ar'
+                ? 'لا أحداث بعد — أرسل مهمة لعرض الخط الزمني للتنفيذ.'
+                : 'No events yet — run a task to see the execution timeline.'}
+            </p>
+          ) : (
+            timeline.map((entry) => (
+              <div
+                key={entry.id}
+                data-testid={`trace-entry-${entry.status}`}
+                className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-[#11141c] px-3 py-2 text-xs space-y-1"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span
+                    className={`px-1.5 py-0.5 rounded-full font-semibold ${
+                      entry.status === 'simulated'
+                        ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
+                        : entry.status === 'executed'
+                          ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+                          : 'bg-violet-500/15 text-violet-600 dark:text-violet-400'
+                    }`}
+                  >
+                    {entry.status === 'simulated'
+                      ? lang === 'ar' ? 'محاكاة' : 'Simulated'
+                      : entry.status === 'executed'
+                        ? lang === 'ar' ? 'منفَّذ' : 'Executed'
+                        : lang === 'ar' ? 'مُطبَّق — بلا تحقق' : 'Applied — unverified'}
+                  </span>
+                  <span className="text-zinc-500 font-mono" dir="ltr">
+                    {entry.at.slice(11, 19)}
+                  </span>
+                </div>
+                <div className="text-zinc-600 dark:text-zinc-400" dir="ltr">
+                  {entry.status === 'applied-unverified'
+                    ? lang === 'ar'
+                      ? `${entry.files ?? 0} ملفًا بعد تطبيق الرقعة — الاختبارات لم تُشغَّل`
+                      : `${entry.files ?? 0} file(s) after patch apply — tests were not run`
+                    : [
+                        entry.detail,
+                        entry.tools !== undefined
+                          ? lang === 'ar'
+                            ? `${entry.tools} خطوة أدوات${entry.toolMs !== undefined ? ` · ${entry.toolMs}ms` : ''}`
+                            : `${entry.tools} tool step(s)${entry.toolMs !== undefined ? ` · ${entry.toolMs}ms` : ''}`
+                          : null,
+                        entry.taskState ?? null,
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
+                </div>
+                {entry.traceId ? (
+                  <div className="text-[10px] text-zinc-500 font-mono" dir="ltr" data-testid="entry-trace">
+                    trace {entry.traceId.slice(0, 8)}
+                  </div>
+                ) : null}
+              </div>
+            ))
+          )}
+        </div>
+      )}
+
       {activeTab === 'terminal' && (
         <div className="flex-1 flex flex-col bg-[#080a0f] text-zinc-200 font-mono text-xs p-4" dir="ltr">
           <div className="flex-1 overflow-y-auto space-y-1.5">
