@@ -85,3 +85,29 @@ export function checkCookieSameOrigin(
 ): { ok: true } | { ok: false; reason: CsrfRejection } {
   return checkSameOrigin(req, { cookieSession: hasSupabaseAuthCookie(req) });
 }
+
+/**
+ * حارس **دخول-انتحال (login CSRF)** لمساري `/api/auth/signin` و`/api/auth/signup`.
+ *
+ * الفرق عن `checkCookieSameOrigin` مقصود، وكل فرع له سبب مقيس:
+ *
+ * 1. هذان المساران **يُنشئان** جلسة، فلا كوكي جلسة على الطلب ليفحصها الحارس
+ *    العادي — ولذلك مرّ طلب من أصل أجنبي بلا اعتراض (القياس في
+ *    `tests/loginCsrf.test.ts`: أصل `https://evil.example` كان يعيد 200 ويضع
+ *    `Set-Cookie`). الأثر ليس تجميليًا: صفحة المهاجم تُدخل الضحية في **حساب
+ *    المهاجم**، فتُكتب محادثات الضحية ومشاريعه وربط موصّلاته في مساحة المهاجم.
+ * 2. `Origin: null` يُرفض هنا ولو لم يوجد كوكي جلسة: الطلب من سياق معزول
+ *    (iframe بـsandbox أو مستند `data:`) لا يمكن مطابقته ولا الثقة به، وهو
+ *    أصل «مجهول» لا «غائب». قبوله يعني السماح بإدخال قسري من صفحة أجنبية.
+ * 3. غياب `Origin` و`Referer` معًا **يبقى مسموحًا**: عميل برمجي (curl، اختبار،
+ *    تطبيق سطح مكتب) لا يرسل أصلًا ولا خطر انتحال فيه، وهذا هو نفس العقد
+ *    المكتوب أعلى الملف — وإلا انكسر كل عميل غير متصفح.
+ */
+export function checkLoginOrigin(
+  req: NextRequest
+): { ok: true } | { ok: false; reason: CsrfRejection } {
+  if (req.headers.get('origin') === 'null') {
+    return { ok: false, reason: 'origin-null-with-cookie-session' };
+  }
+  return checkSameOrigin(req, { cookieSession: false });
+}
