@@ -24,6 +24,7 @@
     "eval:benchmarks": "BENCHMARK_SUITE_WRITE=1 vitest run tests/benchmarkSuite.test.ts",
     "eval:agents": "AGENT_SUITE_REPORT_WRITE=1 vitest run tests/agentSuite.test.ts",
     "eval:swe": "SWE_SUITE_REPORT_WRITE=1 vitest run tests/sweSuite.test.ts",
+    "eval:ruler-frames": "RULER_FRAMES_REPORT_WRITE=1 vitest run tests/rulerFramesSuite.test.ts",
     "benchmark": "node tools/benchmark.mjs",
     "evidence:architecture": "node tools/architectureEvidence.mjs",
     "triage:branches": "node tools/branchTriage.mjs",

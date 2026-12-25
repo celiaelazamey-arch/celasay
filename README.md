@@ -56,16 +56,16 @@ Stack: **Next.js 16.5 (Turbopack) · React 19.3 · TypeScript 6.0 (strict) · Ta
 
 | | Signal | Measured | Evidence |
 |---|---|---|---|
-| ✅ | اختبارات معلنة (ثابتة بلا حلقات) | 2581 / 250 | `235 ملفات في tests/` |
+| ✅ | اختبارات معلنة (ثابتة بلا حلقات) | 2589 / 250 | `236 ملفات في tests/` |
 | ✅ | مسارات API محمية بـ requireUser | 100% | `35/35 مسار (+7 سطح مصادقة مستثنى صراحةً)` |
 | ✅ | بوابات CI مفعّلة | 12 / 12 | `.github/workflows/ci.yml` |
 | ✅ | actions مثبّتة بـ SHA | 100% | `27/27 مرجع في 9 ملف` |
 | ✅ | موصّلات بعقد status موحّد | 5 / 5 | `src/app/api/connectors/*/status/route.ts` |
 | ✅ | حدود موثقة صراحة | 3 / 1 | `docs/real-verification-2026-12-05.md §9` |
-| ✅ | مستندات + SECURITY + CONTRIBUTING | 132 / 10 | `docs/*.md + SECURITY.md + CONTRIBUTING.md` |
+| ✅ | مستندات + SECURITY + CONTRIBUTING | 133 / 10 | `docs/*.md + SECURITY.md + CONTRIBUTING.md` |
 | ✅ | مكوّنات تحمل وسوم صدق صريحة | 2 / 1 | `src/components/*.tsx` |
 
-> 2581 اختباراً في 235 ملفاً — **معلنة** لا منفَّذة؛ العدد المنفَّذ يطبعه Vitest.
+> 2589 اختباراً في 236 ملفاً — **معلنة** لا منفَّذة؛ العدد المنفَّذ يطبعه Vitest.
 
 <!-- readiness:end -->
 
@@ -280,6 +280,7 @@ npm run eval:golden   # حزمة Golden Runner العامة (36 حالة حتم�
 npm run eval:benchmarks # معايير 2027 المصغّرة — أمان واسترجاع (28 مهمة · 165 تحققًا · بلا نموذج وبلا شبكة): docs/evidence/benchmark-suite-report.json
 npm run eval:agents     # مصغّرات GAIA وτ-bench على حلقة الوكيل (9 مهام · 46 تحققًا · سكربت مُبرمَج بلا مزود): docs/evidence/agent-suite-report.json
 npm run eval:swe        # مصغّر SWE-bench المعزول (8 مهام · 31 تحققًا · كاشف فشل←نجاح + عقد رقعة بلا تنفيذ): docs/evidence/swe-suite-report.json
+npm run eval:ruler-frames  # مصغّرا RULER وFRAMES (10 مهام · 41 فحصًا · إبرة داخل ميزانية معلنة وسيج نافذة وسلسلة خطوتين واتحاد مصادر): docs/evidence/ruler-frames-report.json
 npm run verify:python # مسح بايثون الثابت والأمني السريع (بلا اعتماديات، قراءة فقط)
 npm run deploy:plan   # وكيل نشر Vercel الحتمي ببايثون القياسية (plan/status/deploy): docs/DEPLOYMENT-AGENT-AR.md
 npm run probe:layers  # قياس طبقات الفهم الحتمية (L1–L5) على نص عربي حقيقي: docs/AI-COMPREHENSION-LAYERS-AR.md

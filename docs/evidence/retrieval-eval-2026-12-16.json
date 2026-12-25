@@ -9,8 +9,8 @@
   },
   "corpus": {
     "source": "Git-tracked UTF-8 text files read from the local working tree",
-    "files": 861,
-    "sha256": "71818ea0c693d613e06969feb2d83bbc3ec9a5d781a0f2cd9caca6bd344a5d9c",
+    "files": 863,
+    "sha256": "996979f414f1d523b5e3b20a09dcc79256db12195bce85c0ae2038fa18c4769f",
     "ranker": "src/lib/repoRetrieval.ts::rankFiles",
     "scannedCharactersPerFile": 8000,
     "beyondPrefixSymbolLookup": "exact whole code identifiers from query/alias variants across the remaining file content",
@@ -170,7 +170,7 @@
       "query": "كيف يرتب rankFiles ملفات مساحة العمل ويراعي سقف الأحرف عند بناء السياق؟",
       "expectedPath": "src/lib/repoRetrieval.ts",
       "expectedScore": 2,
-      "expectedRank": 6,
+      "expectedRank": 7,
       "foundInTop12": true,
       "top12": [
         {
@@ -187,6 +187,10 @@
         },
         {
           "path": "docs/REAL-DATA-MIGRATION-PLAN-AR.md",
+          "score": 2
+        },
+        {
+          "path": "docs/RULER-FRAMES-2027-PLAN-AR.md",
           "score": 2
         },
         {
@@ -214,12 +218,8 @@
           "score": 2
         },
         {
-          "path": "docs/QURAN-CHARTER-AR.md",
-          "score": 0.5833
-        },
-        {
-          "path": "tests/responseCache.test.ts",
-          "score": 0.5833
+          "path": "tests/rulerFramesSuite.test.ts",
+          "score": 2
         }
       ]
     },
@@ -350,7 +350,7 @@
       "query": "ما الفرق بين المطابقة النصية الدقيقة ومطابقة الجذور الجزئية في البحث؟",
       "expectedPath": "src/lib/cells/search.ts",
       "expectedScore": 2,
-      "expectedRank": 31,
+      "expectedRank": 32,
       "foundInTop12": false,
       "top12": [
         {
@@ -378,6 +378,10 @@
           "score": 2
         },
         {
+          "path": "docs/RULER-FRAMES-2027-PLAN-AR.md",
+          "score": 2
+        },
+        {
           "path": "README.md",
           "score": 2
         },
@@ -395,10 +399,6 @@
         },
         {
           "path": "src/app/learn/legend-laws/page.tsx",
-          "score": 2
-        },
-        {
-          "path": "src/app/learn/neural-network/page.tsx",
           "score": 2
         }
       ]
@@ -890,7 +890,7 @@
       "query": "لو سألت عن ملف معين، إزاي rankFiles بيختار أعلى 12 ملف للسياق؟",
       "expectedPath": "src/lib/repoRetrieval.ts",
       "expectedScore": 2,
-      "expectedRank": 6,
+      "expectedRank": 7,
       "foundInTop12": true,
       "top12": [
         {
@@ -907,6 +907,10 @@
         },
         {
           "path": "docs/REAL-DATA-MIGRATION-PLAN-AR.md",
+          "score": 2
+        },
+        {
+          "path": "docs/RULER-FRAMES-2027-PLAN-AR.md",
           "score": 2
         },
         {
@@ -934,12 +938,8 @@
           "score": 2
         },
         {
-          "path": "docs/SEMANTIC-CACHE-THRESHOLD-AR.md",
-          "score": 0.6667
-        },
-        {
-          "path": "AGENT_CONSTITUTION.md",
-          "score": 0.5833
+          "path": "tests/rulerFramesSuite.test.ts",
+          "score": 2
         }
       ]
     },
@@ -1250,7 +1250,7 @@
       "query": "How does rankFiles combine path and body scores before selecting workspace context?",
       "expectedPath": "src/lib/repoRetrieval.ts",
       "expectedScore": 2,
-      "expectedRank": 6,
+      "expectedRank": 7,
       "foundInTop12": true,
       "top12": [
         {
@@ -1267,6 +1267,10 @@
         },
         {
           "path": "docs/REAL-DATA-MIGRATION-PLAN-AR.md",
+          "score": 2
+        },
+        {
+          "path": "docs/RULER-FRAMES-2027-PLAN-AR.md",
           "score": 2
         },
         {
@@ -1294,12 +1298,8 @@
           "score": 2
         },
         {
-          "path": "e2e/security-and-gate.spec.ts",
-          "score": 0.6667
-        },
-        {
-          "path": "docs/security-01-reproducible-report.md",
-          "score": 0.5833
+          "path": "tests/rulerFramesSuite.test.ts",
+          "score": 2
         }
       ]
     },
@@ -1626,10 +1626,6 @@
           "score": 3
         },
         {
-          "path": "docs/BENCHMARK-2027-MINISUITE-AR.md",
-          "score": 3
-        },
-        {
           "path": "docs/CELIA-OS-2027-GAP-AUDIT-AR.md",
           "score": 3
         },
@@ -1659,6 +1655,10 @@
         },
         {
           "path": "src/lib/semanticMemory.ts",
+          "score": 3
+        },
+        {
+          "path": "tests/rulerFramesSuite.test.ts",
           "score": 3
         }
       ]
