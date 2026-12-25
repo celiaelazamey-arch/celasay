@@ -6,7 +6,7 @@
     "repo": "celiaelazamey-arch/celasay",
     "productionUrl": "https://celasay.pro",
     "healthPath": "/api/health",
-    "repoFiles": 937,
+    "repoFiles": 940,
     "driveFiles": 118,
     "drivePresent": 79,
     "drivePending": 39,
@@ -18,7 +18,7 @@
     "vercelScope": "إحالة README.md إلى / فقط؛ ليست جرد نشر أو مسارات منشورة"
   },
   "counts": {
-    "github": 937,
+    "github": 940,
     "drive": 118,
     "vercel": 1
   },
@@ -2256,6 +2256,12 @@
       ]
     },
     {
+      "path": "src/components/SecondaryPageShell.tsx",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "src/components/SettingsModal.tsx",
       "surfaces": [
         "github"
@@ -4470,6 +4476,12 @@
       ]
     },
     {
+      "path": "tests/phase2Ui.test.tsx",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "tests/phase5Architecture.test.ts",
       "surfaces": [
         "github"
@@ -4759,6 +4771,12 @@
     },
     {
       "path": "tests/saltLabsRegression.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/secondaryPagesUi.test.tsx",
       "surfaces": [
         "github"
       ]

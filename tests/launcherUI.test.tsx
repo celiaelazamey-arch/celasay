@@ -277,8 +277,14 @@ describe('beginner launcher', () => {
 });
 
 describe('responsive launcher sidebar', () => {
-  it('keeps New Task prominent and routes library, connectors, and quick exploration', () => {
-    const { onNewSession, onOpenConnectors, onOpenWorkspace, onStartTemplate } = renderSidebar();
+  it('keeps navigation and session controls prominent and semantically separate', () => {
+    const onSelectSession = vi.fn();
+    const onDeleteSession = vi.fn();
+    const { onNewSession, onOpenConnectors, onOpenWorkspace, onStartTemplate } = renderSidebar('en', {
+      sessions: [session, { ...session, id: 'session-2', title: 'Second task' }],
+      onSelectSession,
+      onDeleteSession,
+    });
 
     fireEvent.click(screen.getByRole('button', { name: 'New Task' }));
     fireEvent.click(screen.getByRole('button', { name: 'Library and files' }));
@@ -289,6 +295,17 @@ describe('responsive launcher sidebar', () => {
     expect(onOpenWorkspace).toHaveBeenCalledOnce();
     expect(onOpenConnectors).toHaveBeenCalledOnce();
     expect(onStartTemplate).toHaveBeenCalledWith(expect.stringContaining('build'));
+
+    const selectSession = screen.getByRole('button', { name: 'Launch plan' });
+    const deleteSession = screen.getByRole('button', { name: 'Delete Launch plan' });
+    expect(selectSession.tagName).toBe('BUTTON');
+    expect(deleteSession.tagName).toBe('BUTTON');
+    expect(selectSession.contains(deleteSession)).toBe(false);
+    fireEvent.click(selectSession);
+    fireEvent.click(deleteSession);
+    expect(onSelectSession).toHaveBeenCalledWith(session.id);
+    expect(onDeleteSession).toHaveBeenCalledWith(session.id);
+    expect(onSelectSession).toHaveBeenCalledTimes(1);
   });
 
   it('provides a mobile overlay and a direct accessible close control', () => {

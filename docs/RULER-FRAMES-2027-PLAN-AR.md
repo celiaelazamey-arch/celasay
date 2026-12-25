@@ -33,7 +33,7 @@
 
 كل مهمة تحمل `doesNotMeasure` و`overlap` في الدوسِي (التغطية القائمة:
 `tests/repoRetrieval.test.ts` للوحدات، `tests/retrievalEval.test.ts` لكوربوس
-الشجرة الحقيقي 861 ملفًا، `tests/crossProjectIsolation.test.ts` لعزل
+الشجرة الحقيقي 869 ملفًا، `tests/crossProjectIsolation.test.ts` لعزل
 الميزانية، `tests/benchmarkSuite.test.ts` مجموعة MRCR للسياقات الصغيرة ≤400
 حرف — **الجولة تضيف السيناريوهات الطويلة والمتعددة المصادر كمهام معلنة**).
 
@@ -65,7 +65,7 @@
 
 نفس البطارقة: capabilityTable (صف 18) · README (صف قدرة + سطر أمر) ·
 compliance (صف 13) · KNOWN-LIMITS (قسم الجولة 4) · عدّادات مولَّدة
-(**2589** إعلانًا في **236** ملفًا — يُعاد اشتقاقها لا تُكتب يدويًا) ·
+(**2615** إعلانًا في **239** ملفًا — يُعاد اشتقاقها لا تُكتب يدويًا) ·
 تقرير الاسترجاع بعد التتبّع · dossier الدولة · بوابات ship العشر · CI · PR
 بمراجعة.
 

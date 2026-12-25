@@ -1,5 +1,5 @@
 import React from 'react';
-import Link from 'next/link';
+import SecondaryPageShell from '@/components/SecondaryPageShell';
 import {
   surahquran,
   totals,
@@ -180,15 +180,9 @@ function SurahTable() {
 export function QuranIndexView({ today }: { today: string }) {
   const t = totals();
   return (
-    <main
-      dir="rtl"
-      className="min-h-screen bg-zinc-50 dark:bg-[#0b0d12] text-zinc-900 dark:text-zinc-100 p-6 md:p-12"
-    >
-      <div className="max-w-4xl mx-auto space-y-8">
+    <SecondaryPageShell current="quran">
+      <div className="space-y-8">
         <header className="space-y-3">
-          <Link href="/system" className="text-xs text-brand-red-500 hover:underline">
-            ← حالة الحراس
-          </Link>
           <h1 className="text-2xl md:text-3xl font-black tracking-tight">
             فهرس القرآن · جسر surahquran.com
           </h1>
@@ -259,7 +253,7 @@ export function QuranIndexView({ today }: { today: string }) {
           </p>
         </footer>
       </div>
-    </main>
+    </SecondaryPageShell>
   );
 }
 

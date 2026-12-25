@@ -152,6 +152,16 @@ export const CAPABILITIES = [
     command: 'npm test',
     limit: 'Not an audit, a pentest, or legal advice.',
   },
+  {
+    capability: 'RULER & FRAMES local retrieval mini-suite (10 tasks, offline)',
+    evidence: [
+      'evals/rulerFramesTasks.json',
+      'tests/rulerFramesSuite.test.ts',
+      'docs/evidence/ruler-frames-report.json',
+    ],
+    command: 'npm run eval:ruler-frames',
+    limit: 'Local deterministic miniatures (6 RULER + 4 FRAMES) using character budgets and local sources only; no official scores, million-token windows, external sources, model quality, or production retrieval quality.',
+  },
 ];
 
 const exists = (rel) => existsSync(join(ROOT, rel));

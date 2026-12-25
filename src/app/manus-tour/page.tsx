@@ -1,10 +1,9 @@
 'use client';
 
 import React, { useCallback, useMemo, useRef, useState } from 'react';
-import Link from 'next/link';
+import SecondaryPageShell from '@/components/SecondaryPageShell';
 import {
   ArrowLeft,
-  ArrowRight,
   CheckCircle2,
   ChevronDown,
   CircleHelp,
@@ -312,27 +311,20 @@ export default function ManusTourPage() {
   );
 
   return (
-    // القالب الجذري يقفل تمرير <body> لتطبيق المساحة؛ صفحة التوثيق الطويلة
-    // تحتاج سطح تمرير خاصاً بها، وإلا قُصّ نصفها بلا شريط تمرير.
-    <main
-      dir="rtl"
-      lang="ar"
-      className="h-dvh overflow-y-auto overflow-x-hidden bg-arena-bg text-slate-200"
+    <SecondaryPageShell
+      current="manus-tour"
+      variant="dark"
+      width="xl"
+      contentClassName="px-4 py-10 sm:px-6 lg:py-14"
     >
-      <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:py-14">
-        <nav className="mb-8 flex flex-wrap items-center justify-between gap-3">
-          <Link
-            href="/"
-            className="inline-flex items-center gap-2 text-sm text-slate-400 transition hover:text-white"
-          >
-            <ArrowRight size={15} aria-hidden /> مساحة العمل
-          </Link>
-          <div className="flex items-center gap-2 font-mono text-[11px] text-slate-500">
+      <div>
+        <nav aria-label="روابط المستند" className="mb-8 flex flex-wrap items-center gap-3">
+          <div className="flex min-w-0 flex-wrap items-center gap-2 font-mono text-[11px] text-slate-500">
             <span className="rounded-md border border-arena-border bg-arena-surface px-2 py-1">Manus</span>
             <span>/</span>
             <span>2026-12-07</span>
             <span>/</span>
-            <span>{SOURCE_PDF.split('/').pop()}</span>
+            <span className="min-w-0 break-all">{SOURCE_PDF.split('/').pop()}</span>
           </div>
         </nav>
 
@@ -785,7 +777,7 @@ export default function ManusTourPage() {
           </p>
         </footer>
       </div>
-    </main>
+    </SecondaryPageShell>
   );
 }
 

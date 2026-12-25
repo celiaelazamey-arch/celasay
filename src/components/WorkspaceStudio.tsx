@@ -175,7 +175,11 @@ export default function WorkspaceStudio({
   const [commitMsg, setCommitMsg] = useState('');
   const [committedToast, setCommittedToast] = useState(false);
   const [termInput, setTermInput] = useState('');
-  const [githubInfo, setGithubInfo] = useState<GithubSyncInfo | null>(null);
+  const [githubResult, setGithubResult] = useState<{
+    repoName: string;
+    info: GithubSyncInfo | null;
+    error: boolean;
+  } | null>(null);
   const previewIframeRef = useRef<HTMLIFrameElement | null>(null);
 
   useEffect(() => {
@@ -183,16 +187,26 @@ export default function WorkspaceStudio({
     void (async () => {
       try {
         const res = await fetch(`/api/github?repo=${encodeURIComponent(repoName)}`);
-        const data = await res.json();
-        if (!cancelled) setGithubInfo(data);
+        const data = (await res.json()) as GithubSyncInfo;
+        if (!cancelled) {
+          setGithubResult({
+            repoName,
+            info: data,
+            error: !res.ok || data.synced === false,
+          });
+        }
       } catch {
-        // GitHub info is optional; the studio works without it.
+        if (!cancelled) setGithubResult({ repoName, info: null, error: true });
       }
     })();
     return () => {
       cancelled = true;
     };
   }, [repoName]);
+
+  const githubLoading = githubResult?.repoName !== repoName;
+  const githubInfo = githubLoading ? null : githubResult?.info ?? null;
+  const githubError = !githubLoading && githubResult?.error === true;
 
   const bundledSrcDoc = useMemo(() => bundlePreviewHtml(files, { errorGuard: true }), [files]);
 
@@ -246,6 +260,7 @@ export default function WorkspaceStudio({
       pendingPatch.jabr.ok &&
       !patchConflictError
   );
+  const githubUnavailable = githubError || githubInfo?.synced === false;
 
   const handleOpenExternalPreview = () => {
     // NEVER open a same-origin Blob/data URL: untrusted LLM JS would inherit
@@ -294,13 +309,23 @@ export default function WorkspaceStudio({
   };
 
   return (
-    <aside className="w-full h-full flex-1 min-h-0 flex flex-col border-s border-zinc-200 dark:border-zinc-800/90 bg-white dark:bg-[#0e1016] text-zinc-900 dark:text-zinc-100">
+    <aside
+      id="workspace-studio"
+      aria-label={lang === 'ar' ? 'استوديو مساحة العمل' : 'Workspace studio'}
+      className="w-full h-full flex-1 min-h-0 flex flex-col border-s border-zinc-200 dark:border-zinc-800/90 bg-white dark:bg-[#0e1016] text-zinc-900 dark:text-zinc-100"
+    >
       {/* Studio Top Tabs */}
       <div className="h-14 px-3 border-b border-zinc-200 dark:border-zinc-800/80 flex items-center justify-between gap-2 bg-zinc-50/80 dark:bg-[#11141c]">
-        <div className="flex items-center gap-1 overflow-x-auto">
+        <div
+          role="group"
+          aria-label={lang === 'ar' ? 'أدوات مساحة العمل' : 'Workspace tools'}
+          className="flex min-w-0 items-center gap-1 overflow-x-auto"
+        >
           <button
+            type="button"
+            aria-pressed={activeTab === 'preview'}
             onClick={() => onSelectTab('preview')}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition ${
+            className={`flex shrink-0 items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition ${
               activeTab === 'preview'
                 ? 'bg-brand-red-500 text-white'
                 : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-200/70 dark:hover:bg-zinc-800'
@@ -311,8 +336,10 @@ export default function WorkspaceStudio({
           </button>
 
           <button
+            type="button"
+            aria-pressed={activeTab === 'code'}
             onClick={() => onSelectTab('code')}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition ${
+            className={`flex shrink-0 items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition ${
               activeTab === 'code'
                 ? 'bg-brand-red-500 text-white'
                 : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-200/70 dark:hover:bg-zinc-800'
@@ -324,8 +351,10 @@ export default function WorkspaceStudio({
           </button>
 
           <button
+            type="button"
+            aria-pressed={activeTab === 'diff'}
             onClick={() => onSelectTab('diff')}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition ${
+            className={`flex shrink-0 items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition ${
               activeTab === 'diff'
                 ? 'bg-brand-red-500 text-white'
                 : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-200/70 dark:hover:bg-zinc-800'
@@ -347,8 +376,10 @@ export default function WorkspaceStudio({
           </button>
 
           <button
+            type="button"
+            aria-pressed={activeTab === 'trace'}
             onClick={() => onSelectTab('trace')}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition ${
+            className={`flex shrink-0 items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition ${
               activeTab === 'trace'
                 ? 'bg-brand-red-500 text-white'
                 : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-200/70 dark:hover:bg-zinc-800'
@@ -359,8 +390,10 @@ export default function WorkspaceStudio({
           </button>
 
           <button
+            type="button"
+            aria-pressed={activeTab === 'terminal'}
             onClick={() => onSelectTab('terminal')}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition ${
+            className={`flex shrink-0 items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition ${
               activeTab === 'terminal'
                 ? 'bg-brand-red-500 text-white'
                 : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-200/70 dark:hover:bg-zinc-800'
@@ -373,6 +406,8 @@ export default function WorkspaceStudio({
 
         <div className="flex items-center gap-1">
           <button
+            type="button"
+            aria-label={lang === 'ar' ? 'تصدير المشروع كملف ZIP' : 'Export Workspace as ZIP'}
             onClick={handleExportZip}
             className="p-2 rounded-lg text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white hover:bg-zinc-200/60 dark:hover:bg-zinc-800 transition"
             title={lang === 'ar' ? 'تصدير المشروع كملف ZIP' : 'Export Workspace as ZIP'}
@@ -380,9 +415,11 @@ export default function WorkspaceStudio({
             <Archive className="w-4 h-4" />
           </button>
           <button
+            type="button"
+            aria-label={lang === 'ar' ? 'تحميل تطبيق HTML مستقل' : 'Download Standalone HTML App'}
             onClick={handleDownloadBundle}
             className="p-2 rounded-lg text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white hover:bg-zinc-200/60 dark:hover:bg-zinc-800 transition"
-            title="Download Standalone HTML App"
+            title={lang === 'ar' ? 'تحميل تطبيق HTML مستقل' : 'Download Standalone HTML App'}
           >
             <Download className="w-4 h-4" />
           </button>
@@ -431,9 +468,12 @@ export default function WorkspaceStudio({
       {activeTab === 'preview' && (
         <div className="flex-1 flex flex-col min-h-0 bg-zinc-100 dark:bg-[#090b10]">
           {/* Browser Address & Viewport Bar */}
-          <div className="px-3 py-1.5 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-end gap-2 bg-white dark:bg-[#12151e]">
+          <div className="px-3 py-1.5 border-b border-zinc-200 dark:border-zinc-800 flex flex-wrap items-center justify-end gap-2 bg-white dark:bg-[#12151e]">
             <div className="flex items-center gap-1 shrink-0">
               <button
+                type="button"
+                aria-pressed={viewport === 'desktop'}
+                aria-label={lang === 'ar' ? 'عرض سطح المكتب' : 'Desktop View'}
                 onClick={() => setViewport('desktop')}
                 className={`p-1.5 rounded-lg ${
                   viewport === 'desktop'
@@ -445,6 +485,9 @@ export default function WorkspaceStudio({
                 <Monitor className="w-3.5 h-3.5" />
               </button>
               <button
+                type="button"
+                aria-pressed={viewport === 'tablet'}
+                aria-label={lang === 'ar' ? 'عرض اللوح' : 'Tablet View'}
                 onClick={() => setViewport('tablet')}
                 className={`p-1.5 rounded-lg ${
                   viewport === 'tablet'
@@ -456,6 +499,9 @@ export default function WorkspaceStudio({
                 <Tablet className="w-3.5 h-3.5" />
               </button>
               <button
+                type="button"
+                aria-pressed={viewport === 'mobile'}
+                aria-label={lang === 'ar' ? 'عرض الهاتف' : 'Mobile View'}
                 onClick={() => setViewport('mobile')}
                 className={`p-1.5 rounded-lg ${
                   viewport === 'mobile'
@@ -467,16 +513,20 @@ export default function WorkspaceStudio({
                 <Smartphone className="w-3.5 h-3.5" />
               </button>
               <button
+                type="button"
+                aria-label={lang === 'ar' ? 'إعادة تحميل المعاينة' : 'Reload preview'}
                 onClick={() => setPreviewKey((k) => k + 1)}
                 className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-900 dark:hover:text-white"
-                title="Reload Preview"
+                title={lang === 'ar' ? 'إعادة تحميل المعاينة' : 'Reload preview'}
               >
                 <RefreshCw className="w-3.5 h-3.5" />
               </button>
               <button
+                type="button"
+                aria-label={lang === 'ar' ? 'فتح المعاينة في تبويب جديد' : 'Open preview in a new tab'}
                 onClick={handleOpenExternalPreview}
                 className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-900 dark:hover:text-white"
-                title="Open in New Tab"
+                title={lang === 'ar' ? 'فتح المعاينة في تبويب جديد' : 'Open preview in a new tab'}
               >
                 <ExternalLink className="w-3.5 h-3.5" />
               </button>
@@ -497,7 +547,7 @@ export default function WorkspaceStudio({
               <iframe
                 ref={previewIframeRef}
                 key={previewKey}
-                title="Workspace Live Preview"
+                title={lang === 'ar' ? 'معاينة مساحة العمل الحية' : 'Workspace Live Preview'}
                 src="/preview-tab?embed=1"
                 referrerPolicy="no-referrer"
                 onLoad={sendPreviewToEmbed}
@@ -510,18 +560,21 @@ export default function WorkspaceStudio({
 
       {/* TAB 2: CODE & FILE EXPLORER */}
       {activeTab === 'code' && (
-        <div className="flex-1 flex min-h-0" dir="ltr">
+        <div className="flex-1 flex flex-col sm:flex-row min-h-0" dir="ltr">
           {/* File Tree */}
-          <div className="w-48 border-r border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-[#11141c] flex flex-col">
+          <div className="w-full sm:w-48 max-h-56 sm:max-h-none border-b sm:border-b-0 sm:border-r border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-[#11141c] flex flex-col">
             <div className="px-3 py-2 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between text-xs font-semibold text-zinc-500">
-              <span className="flex items-center gap-1.5">
-                <FolderOpen className="w-3.5 h-3.5 text-brand-red-500" />
-                FILES
+              <span className="flex items-center gap-1.5" dir={lang === 'ar' ? 'rtl' : 'ltr'}>
+                <FolderOpen className="w-3.5 h-3.5 text-brand-red-500" aria-hidden="true" />
+                {lang === 'ar' ? 'الملفات' : 'FILES'}
               </span>
               <button
+                type="button"
+                aria-label={lang === 'ar' ? 'إنشاء ملف جديد' : 'New file'}
+                aria-expanded={addingFile}
                 onClick={() => setAddingFile(!addingFile)}
                 className="p-1 rounded hover:bg-zinc-200 dark:hover:bg-zinc-800 text-zinc-600 dark:text-zinc-300"
-                title="New File"
+                title={lang === 'ar' ? 'إنشاء ملف جديد' : 'New file'}
               >
                 <Plus className="w-3.5 h-3.5" />
               </button>
@@ -552,11 +605,19 @@ export default function WorkspaceStudio({
                   value={newFileName}
                   onChange={(e) => setNewFileName(e.target.value)}
                   placeholder="notes.md"
+                  aria-label={lang === 'ar' ? 'اسم الملف الجديد' : 'New file name'}
                   aria-invalid={Boolean(fileError)}
+                  aria-describedby={fileError ? 'new-file-error' : undefined}
                   className="w-full px-2 py-1 text-xs rounded bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 focus:outline-none"
                 />
+                <button
+                  type="submit"
+                  className="w-full rounded-lg border border-brand-red-500/40 px-2 py-1.5 text-xs font-semibold text-brand-red-600 transition hover:bg-brand-red-500/10 dark:text-brand-red-300"
+                >
+                  {lang === 'ar' ? 'إنشاء الملف' : 'Create file'}
+                </button>
                 {fileError && (
-                  <p role="alert" className="text-[10px] text-red-500 leading-snug">
+                  <p id="new-file-error" role="alert" className="text-[10px] text-red-500 leading-snug">
                     {fileError}
                   </p>
                 )}
@@ -570,6 +631,8 @@ export default function WorkspaceStudio({
                 return (
                   <button
                     key={file.path}
+                    type="button"
+                    aria-pressed={selected}
                     onClick={() => onSelectFile(file.path)}
                     className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs font-mono transition ${
                       selected
@@ -577,7 +640,7 @@ export default function WorkspaceStudio({
                         : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-200/60 dark:hover:bg-zinc-800/60'
                     }`}
                   >
-                    <span className="truncate">{file.path}</span>
+                    <span className="truncate" dir="ltr">{file.path}</span>
                     {isModified && (
                       <span className="w-2 h-2 rounded-full bg-amber-400 shrink-0" />
                     )}
@@ -589,6 +652,25 @@ export default function WorkspaceStudio({
 
           {/* Code Editor */}
           <div className="flex-1 flex flex-col min-w-0 bg-[#0b0d13] text-zinc-100">
+            {files.length === 0 && (
+              <div
+                data-testid="code-empty-state"
+                dir={lang === 'ar' ? 'rtl' : 'ltr'}
+                className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center"
+              >
+                <FolderOpen className="h-6 w-6 text-brand-red-500" aria-hidden="true" />
+                <p className="text-xs text-zinc-400">
+                  {lang === 'ar' ? 'لا توجد ملفات في مساحة العمل بعد.' : 'No files in this workspace yet.'}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setAddingFile(true)}
+                  className="rounded-lg border border-brand-red-500/40 px-3 py-1.5 text-xs font-semibold text-brand-red-300 transition hover:bg-brand-red-500/10"
+                >
+                  {lang === 'ar' ? 'إنشاء أول ملف' : 'Create the first file'}
+                </button>
+              </div>
+            )}
             {activeFile && (
               <>
                 <div className="px-4 py-2 border-b border-zinc-800 flex items-center justify-between text-xs font-mono text-zinc-400 bg-[#10131c]">
@@ -610,6 +692,8 @@ export default function WorkspaceStudio({
                 )}
                 <textarea
                   spellCheck={false}
+                  dir="ltr"
+                  aria-label={lang === 'ar' ? `محتوى ${activeFile.path}` : `Content of ${activeFile.path}`}
                   value={activeFile.content}
                   onChange={(e) =>
                     onUpdateFileContent(activeFile.path, e.target.value)
@@ -770,15 +854,24 @@ export default function WorkspaceStudio({
           )}
 
           {/* Live GitHub Repo Card */}
-          <div className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-[#131620] p-4 space-y-3">
+          <div
+            data-testid="github-repo-card"
+            aria-busy={githubLoading}
+            className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-[#131620] p-4 space-y-3"
+          >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <div className={`text-xs font-semibold ${githubInfo && githubInfo.synced === false ? 'text-amber-500' : 'text-emerald-500'}`}>
-                  {githubInfo && githubInfo.synced === false
-                    ? lang === 'ar'
-                      ? '● GitHub API غير متاح حالياً'
-                      : '● GitHub API currently unreachable'
-                    : '● GitHub + ▲ Vercel Cloud Pipeline'}
+                <div
+                  data-testid="github-status"
+                  role={githubLoading ? 'status' : undefined}
+                  aria-live={githubLoading ? 'polite' : undefined}
+                  className={`text-xs font-semibold ${githubLoading ? 'text-zinc-500' : githubUnavailable ? 'text-amber-500' : 'text-emerald-500'}`}
+                >
+                  {githubLoading
+                    ? lang === 'ar' ? '● جارٍ التحقق من حالة GitHub…' : '● Checking GitHub status…'
+                    : githubUnavailable
+                      ? lang === 'ar' ? '● GitHub غير متاح حالياً' : '● GitHub currently unavailable'
+                      : lang === 'ar' ? '● مستودع GitHub' : '● GitHub repository'}
                 </div>
                 <a
                   href={githubInfo?.htmlUrl || `https://github.com/${repoName}`}
@@ -791,7 +884,7 @@ export default function WorkspaceStudio({
               </div>
               <div className="flex items-center gap-2">
                 <span className="text-xs font-mono px-2.5 py-1 rounded-lg bg-brand-red-500/12 text-brand-red-400">
-                  {githubInfo?.defaultBranch || 'main'}
+                  {githubInfo?.defaultBranch ?? '—'}
                 </span>
                 {(() => {
                   const vercelAction = getVercelRepoAction(repoName, lang);
@@ -809,15 +902,19 @@ export default function WorkspaceStudio({
               </div>
             </div>
 
-            {githubInfo && githubInfo.synced === false && (
-              <div className="text-[11px] text-amber-600 dark:text-amber-400 bg-amber-500/10 border border-amber-500/25 rounded-lg px-3 py-2">
+            {githubUnavailable && !githubLoading && (
+              <div
+                data-testid="github-error"
+                role="alert"
+                className="text-[11px] text-amber-600 dark:text-amber-400 bg-amber-500/10 border border-amber-500/25 rounded-lg px-3 py-2"
+              >
                 {lang === 'ar'
-                  ? `تعذّر جلب commits من GitHub API (${githubInfo.error || 'network-error'}). سيُعاد المحاولة تلقائياً.`
-                  : `Could not fetch commits from the GitHub API (${githubInfo.error || 'network-error'}). Will retry automatically.`}
+                  ? 'تعذّر جلب بيانات مستودع GitHub. يمكن استخدام الاستوديو المحلي بدونها.'
+                  : 'Could not fetch GitHub repository data. Local workspace features remain available.'}
               </div>
             )}
 
-            {githubInfo?.commits && githubInfo.commits.length > 0 && (
+            {!githubUnavailable && githubInfo?.commits && githubInfo.commits.length > 0 && (
               <div className="space-y-1.5 pt-2 border-t border-zinc-200 dark:border-zinc-800">
                 <div className="text-[11px] font-semibold text-zinc-400">
                   {lang === 'ar' ? 'أحدث التعديلات على GitHub:' : 'Recent Repository Commits:'}
@@ -907,11 +1004,11 @@ export default function WorkspaceStudio({
       {activeTab === 'trace' && (
         <div
           data-testid="trace-timeline"
-          className="flex-1 overflow-y-auto p-4 space-y-2"
+          className="flex-1 overflow-y-auto p-3 sm:p-4 space-y-2"
           dir={lang === 'ar' ? 'rtl' : 'ltr'}
         >
           {timeline.length === 0 ? (
-            <p className="text-xs text-zinc-500">
+            <p role="status" className="text-xs text-zinc-500">
               {lang === 'ar'
                 ? 'لا أحداث بعد — أرسل مهمة لعرض الخط الزمني للتنفيذ.'
                 : 'No events yet — run a task to see the execution timeline.'}
@@ -923,7 +1020,7 @@ export default function WorkspaceStudio({
                 data-testid={`trace-entry-${entry.status}`}
                 className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-[#11141c] px-3 py-2 text-xs space-y-1"
               >
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <span
                     className={`px-1.5 py-0.5 rounded-full font-semibold ${
                       entry.status === 'simulated'
@@ -939,11 +1036,11 @@ export default function WorkspaceStudio({
                         ? lang === 'ar' ? 'منفَّذ' : 'Executed'
                         : lang === 'ar' ? 'مُطبَّق — بلا تحقق' : 'Applied — unverified'}
                   </span>
-                  <span className="text-zinc-500 font-mono" dir="ltr">
+                  <span className="text-zinc-500 font-mono shrink-0" dir="ltr">
                     {entry.at.slice(11, 19)}
                   </span>
                 </div>
-                <div className="text-zinc-600 dark:text-zinc-400" dir="ltr">
+                <div className="text-zinc-600 dark:text-zinc-400 break-words" dir={lang === 'ar' ? 'rtl' : 'ltr'}>
                   {entry.status === 'applied-unverified'
                     ? lang === 'ar'
                       ? `${entry.files ?? 0} ملفًا بعد تطبيق الرقعة — الاختبارات لم تُشغَّل`
@@ -973,12 +1070,18 @@ export default function WorkspaceStudio({
 
       {activeTab === 'terminal' && (
         <div className="flex-1 flex flex-col bg-[#080a0f] text-zinc-200 font-mono text-xs p-4" dir="ltr">
-          <div className="flex-1 overflow-y-auto space-y-1.5">
+          <div
+            role="log"
+            aria-label={lang === 'ar' ? 'سجل الطرفية' : 'Terminal log'}
+            className="flex-1 overflow-y-auto space-y-1.5"
+          >
             <div className="text-emerald-400">
               celasay@workspace-sandbox:~/celasay ({branchName})$
             </div>
             <div className="text-zinc-500">
-              Live read-only diagnostics — Type &apos;help&apos;, &apos;ls&apos;, &apos;git status&apos;, &apos;git log&apos;, &apos;checks&apos;, &apos;health&apos;, &apos;cat README.md&apos;, or &apos;clear&apos;. No shell execution.
+              {lang === 'ar'
+                ? 'تشخيص للقراءة فقط — اكتب help أو ls أو git status أو git log أو checks أو health أو cat README.md أو clear. لا يوجد تنفيذ أوامر.'
+                : 'Live read-only diagnostics — Type &apos;help&apos;, &apos;ls&apos;, &apos;git status&apos;, &apos;git log&apos;, &apos;checks&apos;, &apos;health&apos;, &apos;cat README.md&apos;, or &apos;clear&apos;. No shell execution.'}
             </div>
             {terminalLogs.map((line, i) => (
               <div
@@ -1008,10 +1111,18 @@ export default function WorkspaceStudio({
             <span className="text-emerald-400 font-bold">$</span>
             <input
               value={termInput}
+              aria-label={lang === 'ar' ? 'أمر الطرفية' : 'Terminal command'}
               onChange={(e) => setTermInput(e.target.value)}
               placeholder="git status"
-              className="flex-1 bg-transparent focus:outline-none text-zinc-100"
+              className="min-w-0 flex-1 bg-transparent focus:outline-none text-zinc-100"
             />
+            <button
+              type="submit"
+              aria-label={lang === 'ar' ? 'إرسال أمر التشخيص' : 'Send diagnostic command'}
+              className="shrink-0 rounded-md border border-zinc-700 px-2 py-1 text-[11px] text-zinc-200 transition hover:bg-zinc-800"
+            >
+              {lang === 'ar' ? 'إرسال' : 'Run'}
+            </button>
           </form>
         </div>
       )}

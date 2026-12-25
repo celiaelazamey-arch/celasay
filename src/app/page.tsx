@@ -29,6 +29,7 @@ import { connectorErrorMessage } from '@/lib/connectorMessages';
 import { Loader2, MessageSquare, Eye, Search, X } from 'lucide-react';
 import { buildCommandDeckActions, formatHealthLogLine } from '@/lib/commandDeck';
 import { buildTraceTimeline } from '@/lib/traceTimeline';
+import { trapDialogFocus } from '@/lib/focusTrap';
 import {
   fetchCookieAuthSession,
   scrubLegacyAuthStorage,
@@ -291,6 +292,9 @@ function AccountWorkspace({ status, applyAuthUser }: {
   const restoredUserRef = useRef<string | null>(null);
   const latestPersistRef = useRef<Parameters<typeof savePersistedState>[0] | null>(null);
   const purgeGenerationRef = useRef<PurgeGeneration | null>(null);
+  const commandPaletteRef = useRef<HTMLElement>(null);
+  const commandInputRef = useRef<HTMLInputElement>(null);
+  const commandReturnFocusRef = useRef<HTMLElement | null>(null);
 
   const sessionsRef = useRef(sessions);
   useEffect(() => {
@@ -482,15 +486,30 @@ function AccountWorkspace({ status, applyAuthUser }: {
     const onShortcut = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault();
-        setCommandOpen((open) => !open);
-        setCommandQuery('');
-      } else if (event.key === 'Escape') {
-        setCommandOpen(false);
+        if (!commandOpen) {
+          commandReturnFocusRef.current = document.activeElement as HTMLElement | null;
+          setCommandQuery('');
+        }
+        setCommandOpen(!commandOpen);
       }
     };
     window.addEventListener('keydown', onShortcut);
     return () => window.removeEventListener('keydown', onShortcut);
-  }, []);
+  }, [commandOpen]);
+
+  useEffect(() => {
+    if (!commandOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      trapDialogFocus(commandPaletteRef.current, event, () => setCommandOpen(false));
+    };
+    commandInputRef.current?.focus();
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      commandReturnFocusRef.current?.focus?.();
+      commandReturnFocusRef.current = null;
+    };
+  }, [commandOpen]);
 
   const activeSession = sessions.find((s) => s.id === activeSessionId) || sessions[0];
   // المرحلة 3 (§10): خطة معلّقة مخزنة تُعرض عند تفعيل جلستها (استئناف بعد
@@ -1532,6 +1551,7 @@ function AccountWorkspace({ status, applyAuthUser }: {
 
   return (
     <div
+      lang={lang}
       dir={lang === 'ar' ? 'rtl' : 'ltr'}
       className="celasay-app h-dvh w-screen flex overflow-hidden bg-zinc-50 dark:bg-[#0c0e13]"
     >
@@ -1656,10 +1676,15 @@ function AccountWorkspace({ status, applyAuthUser }: {
           )}
           {workspaceOpen && (
             <div className="lg:hidden shrink-0 h-11 px-3 border-b border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#101217] flex items-center justify-between gap-2">
-              <div className="inline-flex rounded-xl bg-zinc-100 dark:bg-zinc-800/90 p-0.5 text-xs w-full">
+              <div
+                role="group"
+                aria-label={lang === 'ar' ? 'تبديل عرض المحادثة والاستوديو' : 'Switch between chat and studio'}
+                className="inline-flex rounded-xl bg-zinc-100 dark:bg-zinc-800/90 p-0.5 text-xs w-full"
+              >
                 <button
                   type="button"
                   onClick={() => setMobileView('chat')}
+                  aria-pressed={mobileView === 'chat'}
                   className={`flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg font-semibold transition ${mobileView === 'chat' ? 'bg-white dark:bg-zinc-950 text-brand-red-600 dark:text-brand-red-400 shadow-sm' : 'text-zinc-500'}`}
                 >
                   <MessageSquare className="w-3.5 h-3.5" />
@@ -1668,6 +1693,7 @@ function AccountWorkspace({ status, applyAuthUser }: {
                 <button
                   type="button"
                   onClick={() => setMobileView('studio')}
+                  aria-pressed={mobileView === 'studio'}
                   className={`flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg font-semibold transition ${mobileView === 'studio' ? 'bg-white dark:bg-zinc-950 text-brand-red-600 dark:text-brand-red-400 shadow-sm' : 'text-zinc-500'}`}
                 >
                   <Eye className="w-3.5 h-3.5" />
@@ -1687,7 +1713,7 @@ function AccountWorkspace({ status, applyAuthUser }: {
                 type="button"
                 onClick={() => setStorageWarning(null)}
                 className="ms-2 font-bold"
-                aria-label="dismiss"
+                aria-label={lang === 'ar' ? 'إغلاق التنبيه' : 'Dismiss warning'}
               >
                 ×
               </button>
@@ -1714,6 +1740,7 @@ function AccountWorkspace({ status, applyAuthUser }: {
             onStop={() => activeSession && handleStopSession(activeSession.id)}
             onOpenMobileMenu={() => setMobileSidebarOpen(true)}
             onOpenCommandPalette={() => {
+              commandReturnFocusRef.current = document.activeElement as HTMLElement | null;
               setCommandQuery('');
               setCommandOpen(true);
             }}
@@ -1886,10 +1913,25 @@ function AccountWorkspace({ status, applyAuthUser }: {
 
       {commandOpen && (
         <div className="fixed inset-0 z-[70] flex items-start justify-center bg-black/75 px-4 pt-[12vh]" onMouseDown={(event) => { if (event.target === event.currentTarget) setCommandOpen(false); }}>
-          <section role="dialog" aria-modal="true" aria-label={lang === 'ar' ? 'لوحة الأوامر' : 'Command palette'} className="celasay-command w-full max-w-xl overflow-hidden rounded-lg border border-white/10 shadow-2xl">
+          <section
+            ref={commandPaletteRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label={lang === 'ar' ? 'لوحة الأوامر' : 'Command palette'}
+            tabIndex={-1}
+            className="celasay-command w-full max-w-xl overflow-hidden rounded-lg border border-white/10 shadow-2xl focus:outline-none"
+          >
             <div className="flex items-center gap-3 border-b border-white/10 px-4 py-4">
               <Search className="h-4 w-4 text-brand-red-300" />
-              <input autoFocus value={commandQuery} onChange={(event) => setCommandQuery(event.target.value)} placeholder={lang === 'ar' ? 'ابحث عن أمر أو مساحة عمل…' : 'Search commands and workspace…'} className="min-w-0 flex-1 bg-transparent text-sm text-white outline-none placeholder:text-zinc-500" />
+              <input
+                ref={commandInputRef}
+                autoFocus
+                value={commandQuery}
+                onChange={(event) => setCommandQuery(event.target.value)}
+                aria-label={lang === 'ar' ? 'ابحث في لوحة الأوامر' : 'Search commands'}
+                placeholder={lang === 'ar' ? 'ابحث عن أمر أو مساحة عمل…' : 'Search commands and workspace…'}
+                className="min-w-0 flex-1 bg-transparent text-sm text-white outline-none placeholder:text-zinc-500"
+              />
               <button type="button" onClick={() => setCommandOpen(false)} aria-label={lang === 'ar' ? 'إغلاق' : 'Close'} className="rounded-lg p-1.5 text-zinc-400 hover:bg-white/10"><X className="h-4 w-4" /></button>
             </div>
             <div className="max-h-[55vh] overflow-y-auto p-2">

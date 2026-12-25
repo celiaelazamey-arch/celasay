@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useRef, useState, useEffect } from 'react';
+import React, { useRef, useState, useEffect, useId } from 'react';
 import { createPortal } from 'react-dom';
 import Image from 'next/image';
 import {
@@ -90,6 +90,20 @@ interface AgentChatPanelProps {
   } | null;
 }
 
+
+type SpeechResultEvent = { results: ArrayLike<{ 0: { transcript: string } }> };
+type SpeechRecognitionLike = {
+  lang: string;
+  interimResults: boolean;
+  maxAlternatives: number;
+  start: () => void;
+  stop?: () => void;
+  onresult: ((event: SpeechResultEvent) => void) | null;
+  onerror: (() => void) | null;
+  onend: (() => void) | null;
+};
+type SpeechRecognitionConstructor = new () => SpeechRecognitionLike;
+
 function FormattedMarkdown({ text }: { text: string }) {
   const lines = text.split('\n');
   return (
@@ -153,9 +167,11 @@ function renderInline(str: string): React.ReactNode {
 function ToolCallItem({
   step,
   onFocusFile,
+  lang,
 }: {
   step: ToolCallStep;
   onFocusFile: (path: string) => void;
+  lang: Language;
 }) {
   const [expanded, setExpanded] = useState(false);
   const isFileTool = step.tool === 'write_file' || step.tool === 'read_file' || step.tool === 'edit_file';
@@ -164,11 +180,13 @@ function ToolCallItem({
 
   return (
     <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/90 dark:bg-[#141720] overflow-hidden text-xs">
-      <div
-        onClick={() => setExpanded(!expanded)}
-        className="px-3 py-2 flex items-center justify-between gap-2 cursor-pointer hover:bg-zinc-100 dark:hover:bg-zinc-800/50 transition"
-      >
-        <div className="flex items-center gap-2 truncate">
+      <div className="px-3 py-2 flex items-center gap-2 hover:bg-zinc-100 dark:hover:bg-zinc-800/50 transition">
+        <button
+          type="button"
+          onClick={() => setExpanded(!expanded)}
+          aria-expanded={expanded}
+          className="flex min-w-0 flex-1 items-center gap-2 text-start"
+        >
           {isFileTool ? (
             <FileCode2 className="w-3.5 h-3.5 text-brand-red-500 shrink-0" />
           ) : isConnector ? (
@@ -179,33 +197,28 @@ function ToolCallItem({
           <span className="font-mono text-zinc-700 dark:text-zinc-200 truncate">
             {step.title}
           </span>
-        </div>
-
-        <div className="flex items-center gap-2 shrink-0">
-          {step.fileTarget && (
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                onFocusFile(step.fileTarget!);
-              }}
-              className="px-2 py-0.5 rounded-md bg-brand-red-500/12 text-brand-red-600 dark:text-brand-red-300 hover:bg-brand-red-500/25 font-medium"
-            >
-              Open
-            </button>
-          )}
-          <span className="text-[11px] text-zinc-400">{step.durationMs}ms</span>
-          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
+          <span className="text-[11px] text-zinc-400 shrink-0">{step.durationMs}ms</span>
+          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
           {expanded ? (
-            <ChevronDown className="w-3.5 h-3.5 text-zinc-400" />
+            <ChevronDown className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
           ) : (
-            <ChevronRight className="w-3.5 h-3.5 text-zinc-400" />
+            <ChevronRight className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
           )}
-        </div>
+        </button>
+        {step.fileTarget && (
+          <button
+            type="button"
+            onClick={() => onFocusFile(step.fileTarget!)}
+            aria-label={lang === 'ar' ? `فتح ${step.fileTarget} في الاستوديو` : `Open ${step.fileTarget} in Workspace Studio`}
+            className="px-2 py-0.5 rounded-md bg-brand-red-500/12 text-brand-red-600 dark:text-brand-red-300 hover:bg-brand-red-500/25 font-medium shrink-0"
+          >
+            {lang === 'ar' ? 'فتح' : 'Open'}
+          </button>
+        )}
       </div>
 
       {expanded && (
-        <div className="px-3 py-2.5 border-t border-zinc-200 dark:border-zinc-800 bg-zinc-100/70 dark:bg-[#0d0f15] font-mono text-[11px] space-y-1.5" dir="ltr">
+        <div className="px-3 py-2.5 border-t border-zinc-200 dark:border-zinc-800 bg-zinc-100/70 dark:bg-[#0d0f15] font-mono text-[11px] space-y-1.5 overflow-x-auto" dir="ltr">
           <div className="text-zinc-400">Input: {step.input}</div>
           <div className="text-emerald-600 dark:text-emerald-400">Output: {step.output}</div>
         </div>
@@ -251,7 +264,7 @@ function ToolCallGroup({
       {open && (
         <div className="p-1.5 space-y-1.5 bg-zinc-50/70 dark:bg-[#10131b]">
           {steps.map((step) => (
-            <ToolCallItem key={step.id} step={step} onFocusFile={onFocusFile} />
+            <ToolCallItem key={step.id} step={step} onFocusFile={onFocusFile} lang={lang} />
           ))}
         </div>
       )}
@@ -266,22 +279,6 @@ function LiveExecutionStepper({
   lang: Language;
   onStop: () => void;
 }) {
-  const [elapsed, setElapsed] = useState(0.8);
-  const [activeStep, setActiveStep] = useState(1);
-
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setElapsed((prev) => {
-        const next = Number((prev + 0.3).toFixed(1));
-        if (next >= 1.5 && next < 3.2) setActiveStep(2);
-        else if (next >= 3.2 && next < 5.0) setActiveStep(3);
-        else if (next >= 5.0) setActiveStep(4);
-        return next;
-      });
-    }, 300);
-    return () => clearInterval(timer);
-  }, []);
-
   const steps = [
     {
       num: 1,
@@ -308,70 +305,50 @@ function LiveExecutionStepper({
   return (
     <div
       data-testid="live-execution-stepper"
+      aria-busy="true"
       className="rounded-2xl border border-brand-red-500/25 bg-white/80 dark:bg-[#11131a]/90 backdrop-blur-md p-4 text-xs shadow-xl space-y-3.5 transition-all animate-in fade-in duration-300"
     >
-      <div className="flex items-center justify-between gap-2 border-b border-zinc-200/60 dark:border-white/[.07] pb-2.5">
-        <div className="flex items-center gap-2 font-semibold text-zinc-900 dark:text-zinc-100">
-          <span className="live-pulse-dot shrink-0" />
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200/60 dark:border-white/[.07] pb-2.5">
+        <div className="flex min-w-0 items-center gap-2 font-semibold text-zinc-900 dark:text-zinc-100">
+          <span className="live-pulse-dot shrink-0" aria-hidden="true" />
           <span className="text-sm">
             {lang === 'ar'
-              ? 'الوكيل ينفّذ المهمة بتوجيه تكيفي...'
-              : 'Agent actively executing task...'}
+              ? 'الوكيل ينفّذ المهمة...'
+              : 'Agent is executing task...'}
           </span>
         </div>
-        <div className="flex items-center gap-2">
-          <span className="px-2 py-0.5 rounded-full bg-brand-red-500/10 text-brand-red-600 dark:text-brand-red-400 font-mono text-[11px] font-bold">
-            {elapsed.toFixed(1)}s
-          </span>
-          <button
-            type="button"
-            onClick={onStop}
-            aria-label={lang === 'ar' ? 'إيقاف التنفيذ' : 'Stop execution'}
-            className="px-2 py-0.5 rounded-lg border border-brand-red-500/30 text-brand-red-600 dark:text-brand-red-400 text-[10px] hover:bg-brand-red-500/10 transition"
-          >
-            {lang === 'ar' ? 'إيقاف' : 'Stop'}
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={onStop}
+          aria-label={lang === 'ar' ? 'إيقاف التنفيذ' : 'Stop execution'}
+          className="px-2 py-0.5 rounded-lg border border-brand-red-500/30 text-brand-red-600 dark:text-brand-red-400 text-[10px] hover:bg-brand-red-500/10 transition"
+        >
+          {lang === 'ar' ? 'إيقاف' : 'Stop'}
+        </button>
       </div>
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
-        {steps.map((st) => {
-          const isDone = activeStep > st.num;
-          const isCurrent = activeStep === st.num;
-          return (
-            <div
-              key={st.num}
-              className={`rounded-xl p-2.5 transition border ${
-                isCurrent
-                  ? 'bg-brand-red-500/10 border-brand-red-500/40 text-brand-red-600 dark:text-brand-red-300 shadow-sm'
-                  : isDone
-                  ? 'bg-emerald-500/[.07] border-emerald-500/25 text-emerald-700 dark:text-emerald-300'
-                  : 'bg-zinc-50 dark:bg-white/[.02] border-zinc-200/50 dark:border-white/[.05] text-zinc-400 dark:text-zinc-500'
-              }`}
-            >
-              <div className="flex items-center gap-1.5 mb-1 font-semibold text-[11px]">
-                {isDone ? (
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-                ) : isCurrent ? (
-                  <Loader2 className="w-3.5 h-3.5 text-brand-red-500 animate-spin shrink-0" />
-                ) : (
-                  <span className="w-3.5 h-3.5 rounded-full border border-current grid place-items-center text-[9px] shrink-0">
-                    {st.num}
-                  </span>
-                )}
-                <span className="truncate">{st.title}</span>
-              </div>
-              <p className="text-[10px] text-zinc-500 dark:text-zinc-400 truncate">{st.sub}</p>
+        {steps.map((st) => (
+          <div
+            key={st.num}
+            className="rounded-xl p-2.5 border bg-zinc-50 dark:bg-white/[.02] border-zinc-200/50 dark:border-white/[.05] text-zinc-500 dark:text-zinc-400"
+          >
+            <div className="flex items-center gap-1.5 mb-1 font-semibold text-[11px]">
+              <span className="w-3.5 h-3.5 rounded-full border border-current grid place-items-center text-[9px] shrink-0">
+                {st.num}
+              </span>
+              <span className="truncate">{st.title}</span>
             </div>
-          );
-        })}
+            <p className="text-[10px] text-zinc-500 dark:text-zinc-400 truncate">{st.sub}</p>
+          </div>
+        ))}
       </div>
       <div className="flex items-center gap-2 pt-1 text-[11px] text-zinc-500 dark:text-zinc-400">
-        <Loader2 className="w-3 h-3 text-brand-red-500 animate-spin shrink-0" />
-        <span className="truncate">
+        <Loader2 className="w-3 h-3 text-brand-red-500 animate-spin shrink-0" aria-hidden="true" />
+        <span>
           {lang === 'ar'
-            ? 'جاري فحص السياق وتطبيق درع الأمان وتشغيل الأدوات المعزولة...'
-            : 'Evaluating context, applying security shield, and streaming live preview...'}
+            ? 'جارٍ فحص السياق وتشغيل الأدوات؛ تظهر النتائج عند وصولها.'
+            : 'Checking context and running tools; results will appear when received.'}
         </span>
       </div>
     </div>
@@ -527,18 +504,31 @@ export default function AgentChatPanel({
     e.target.value = '';
   };
 
+  const voiceStatusId = useId();
+  const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
+
+  const stopVoiceInput = () => {
+    const recognition = recognitionRef.current;
+    recognitionRef.current = null;
+    if (recognition) {
+      recognition.onresult = null;
+      recognition.onerror = null;
+      recognition.onend = null;
+      try {
+        recognition.stop?.();
+      } catch {
+        // The browser may already have ended recognition.
+      }
+    }
+    setIsListening(false);
+  };
+
   const startVoiceInput = () => {
-    type SpeechResultEvent = { results: ArrayLike<{ 0: { transcript: string } }> };
-    type SpeechRecognitionLike = {
-      lang: string;
-      interimResults: boolean;
-      maxAlternatives: number;
-      start: () => void;
-      onresult: ((event: SpeechResultEvent) => void) | null;
-      onerror: (() => void) | null;
-      onend: (() => void) | null;
-    };
-    type SpeechRecognitionConstructor = new () => SpeechRecognitionLike;
+    if (isListening) {
+      stopVoiceInput();
+      return;
+    }
+    if (recognitionRef.current) return;
     const speechWindow = window as typeof window & {
       SpeechRecognition?: SpeechRecognitionConstructor;
       webkitSpeechRecognition?: SpeechRecognitionConstructor;
@@ -554,6 +544,7 @@ export default function AgentChatPanel({
     }
 
     const recognition = new Recognition();
+    recognitionRef.current = recognition;
     recognition.lang = lang === 'ar' ? 'ar-EG' : 'en-US';
     recognition.interimResults = false;
     recognition.maxAlternatives = 1;
@@ -562,17 +553,49 @@ export default function AgentChatPanel({
       if (transcript) setInput((current) => `${current}${current ? ' ' : ''}${transcript}`);
     };
     recognition.onerror = () => {
+      if (recognitionRef.current === recognition) recognitionRef.current = null;
+      setIsListening(false);
       setAttachError(
         lang === 'ar'
           ? 'تعذّر التقاط الصوت. تحقق من إذن الميكروفون وحاول مرة أخرى.'
           : 'Could not capture voice input. Check microphone permission and try again.'
       );
     };
-    recognition.onend = () => setIsListening(false);
+    recognition.onend = () => {
+      if (recognitionRef.current === recognition) recognitionRef.current = null;
+      setIsListening(false);
+    };
     setAttachError(null);
     setIsListening(true);
-    recognition.start();
+    try {
+      recognition.start();
+    } catch {
+      if (recognitionRef.current === recognition) recognitionRef.current = null;
+      setIsListening(false);
+      setAttachError(
+        lang === 'ar'
+          ? 'تعذّر بدء الإدخال الصوتي. حاول مرة أخرى.'
+          : 'Could not start voice input. Please try again.'
+      );
+    }
   };
+
+  useEffect(() => {
+    return () => {
+      const recognition = recognitionRef.current;
+      recognitionRef.current = null;
+      if (recognition) {
+        recognition.onresult = null;
+        recognition.onerror = null;
+        recognition.onend = null;
+        try {
+          recognition.stop?.();
+        } catch {
+          // Recognition is already stopping or unavailable.
+        }
+      }
+    };
+  }, []);
 
   const launcher = messages.length === 0;
   const quickActionIcons = [Layers, SearchCheck, Globe2, Workflow];
@@ -764,12 +787,22 @@ export default function AgentChatPanel({
               type="button"
               onClick={startVoiceInput}
               aria-pressed={isListening}
-              aria-label={lang === 'ar' ? 'إدخال صوتي' : 'Voice input'}
-              title={lang === 'ar' ? 'تحدث لكتابة طلبك' : 'Speak to write your request'}
+              aria-describedby={voiceStatusId}
+              aria-label={isListening
+                ? lang === 'ar' ? 'إيقاف الإدخال الصوتي' : 'Stop voice input'
+                : lang === 'ar' ? 'إدخال صوتي' : 'Voice input'}
+              title={isListening
+                ? lang === 'ar' ? 'إيقاف الاستماع' : 'Stop listening'
+                : lang === 'ar' ? 'تحدث لكتابة طلبك' : 'Speak to write your request'}
               className={`grid h-8 w-8 place-items-center rounded-md border transition ${isListening ? 'border-brand-red-500/60 text-brand-red-500' : 'border-zinc-200 text-zinc-500 hover:border-zinc-300 hover:text-brand-red-500 dark:border-brand-silver-800 dark:text-zinc-400 dark:hover:border-brand-silver-700'}`}
             >
               {isListening ? <MicOff className="h-3.5 w-3.5" /> : <Mic className="h-3.5 w-3.5" />}
             </button>
+            <span id={voiceStatusId} role="status" aria-live="polite" aria-atomic="true" className="sr-only">
+              {isListening
+                ? lang === 'ar' ? 'جارٍ الاستماع لإدائك الصوتي' : 'Listening to your voice input'
+                : ''}
+            </span>
           </div>
 
           <div className="flex min-w-0 items-center gap-1.5">
@@ -840,6 +873,8 @@ export default function AgentChatPanel({
       {launcher && (
         <div
           data-testid="starter-suggestions"
+          role="group"
+          aria-label={lang === 'ar' ? 'اقتراحات لبدء مهمة' : 'Suggestions to start a task'}
           className="mx-auto mt-3 flex w-full max-w-4xl flex-wrap items-center justify-center gap-1.5"
         >
           {t.starterChips.map((chip, idx) => {
@@ -1019,6 +1054,7 @@ export default function AgentChatPanel({
               <button
                 type="button"
                 onClick={() => setShowRoutingModal(false)}
+                aria-label={lang === 'ar' ? 'إغلاق تفاصيل التوجيه' : 'Close routing details'}
                 className="text-zinc-400 hover:text-zinc-700 dark:hover:text-white"
               >
                 ✕
@@ -1062,19 +1098,26 @@ export default function AgentChatPanel({
               type="button"
               onClick={onOpenCommandPalette}
               aria-label={lang === 'ar' ? 'فتح الأوامر السريعة' : 'Open quick commands'}
-              className="hidden sm:inline-flex items-center gap-2 rounded-md border border-zinc-200 bg-transparent px-3 py-1.5 text-[11px] text-zinc-500 transition hover:border-zinc-300 hover:text-zinc-900 dark:border-brand-silver-800 dark:text-zinc-400 dark:hover:border-brand-silver-700 dark:hover:text-white"
+              className="inline-flex items-center gap-2 rounded-md border border-zinc-200 bg-transparent px-2 py-1.5 text-[11px] text-zinc-500 transition hover:border-zinc-300 hover:text-zinc-900 dark:border-brand-silver-800 dark:text-zinc-400 dark:hover:border-brand-silver-700 sm:px-3"
             >
               <Command className="h-3.5 w-3.5" />
-              <span>{lang === 'ar' ? 'أوامر سريعة' : 'Quick commands'}</span>
-              <kbd className="text-[9px] opacity-60">⌘ K</kbd>
+              <span className="hidden sm:inline">{lang === 'ar' ? 'أوامر سريعة' : 'Quick commands'}</span>
+              <kbd className="hidden text-[9px] opacity-60 sm:inline">⌘ K</kbd>
             </button>
           )}
           <button
             type="button"
             data-testid="workspace-toggle"
             onClick={onToggleWorkspace}
-            aria-label={lang === 'ar' ? 'إظهار الملفات والمعاينة والأدوات المتقدمة' : 'Show files, preview, and advanced tools'}
-            title={lang === 'ar' ? 'إظهار الملفات والمعاينة والأدوات المتقدمة' : 'Show files, preview, and advanced tools'}
+            aria-expanded={workspaceOpen}
+            aria-controls={workspaceOpen ? 'workspace-studio' : undefined}
+            aria-pressed={workspaceOpen}
+            aria-label={workspaceOpen
+              ? lang === 'ar' ? 'إخفاء الملفات والمعاينة والأدوات المتقدمة' : 'Hide files, preview, and advanced tools'
+              : lang === 'ar' ? 'إظهار الملفات والمعاينة والأدوات المتقدمة' : 'Show files, preview, and advanced tools'}
+            title={workspaceOpen
+              ? lang === 'ar' ? 'إخفاء الاستوديو' : 'Hide workspace'
+              : lang === 'ar' ? 'إظهار الملفات والمعاينة والأدوات المتقدمة' : 'Show files, preview, and advanced tools'}
             className={`flex items-center gap-2 px-3 py-1.5 rounded-md text-xs font-medium border transition ${
               workspaceOpen
                 ? 'border-brand-red-500/50 text-brand-red-600 dark:text-brand-red-400'
@@ -1087,10 +1130,25 @@ export default function AgentChatPanel({
         </div>
       </header>
 
+      {isRunning && (
+        <span
+          data-testid="execution-status"
+          role="status"
+          aria-live="polite"
+          className="sr-only"
+        >
+          {lang === 'ar'
+            ? 'الوكيل يعمل الآن؛ لا يوجد تقدم مؤكد بعد.'
+            : 'The agent is running; no confirmed progress yet.'}
+        </span>
+      )}
+
       {telemetry && (
         <div
           data-testid="turn-telemetry-strip"
-          className="shrink-0 border-b border-zinc-200 dark:border-brand-silver-800 bg-zinc-50 dark:bg-[#0f0f12] px-4 md:px-5 py-1.5 flex items-center gap-4 text-[11px] text-zinc-600 dark:text-zinc-400 overflow-x-auto"
+          aria-label={lang === 'ar' ? 'قياسات الدورة الأخيرة' : 'Latest turn telemetry'}
+          aria-live="polite"
+          className="shrink-0 border-b border-zinc-200 dark:border-brand-silver-800 bg-zinc-50 dark:bg-[#0f0f12] px-4 md:px-5 py-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-zinc-600 dark:text-zinc-400 overflow-x-auto"
         >
           <span data-testid="telemetry-latency" className="font-mono whitespace-nowrap" dir="ltr">
             {telemetry.lastTurnMs != null && Number.isFinite(telemetry.lastTurnMs)
@@ -1113,6 +1171,9 @@ export default function AgentChatPanel({
       {/* Main Scrollable Stream */}
       <div
         ref={scrollRef}
+        aria-busy={isRunning}
+        role={launcher ? undefined : 'log'}
+        aria-label={lang === 'ar' ? 'رسائل المحادثة' : 'Conversation messages'}
         onScroll={() => {
           const el = scrollRef.current;
           if (!el) return;
@@ -1245,6 +1306,8 @@ export default function AgentChatPanel({
 
                     {msg.thinking && (
                       <button
+                        type="button"
+                        aria-expanded={showThinking}
                         onClick={() =>
                           setOpenThinkingIds((prev) => ({
                             ...prev,
@@ -1287,7 +1350,7 @@ export default function AgentChatPanel({
                   <FormattedMarkdown text={msg.content} />
 
                   {msg.liveFallback && (
-                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-500/25 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-700 dark:text-amber-300">
+                    <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-500/25 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-700 dark:text-amber-300">
                       <span>
                         {lang === 'ar'
                           ? 'تعذّر الاتصال الآن، لذا نعرض معاينة آمنة.'

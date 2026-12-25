@@ -1,5 +1,6 @@
 import React from 'react';
 import Link from 'next/link';
+import SecondaryPageShell from '@/components/SecondaryPageShell';
 import { aiHistory, totals as aiHistoryTotals } from '@/lib/aiHistory';
 import { neuralNetwork, totals as neuralTotals } from '@/lib/neuralNetwork';
 import { legendLaws, totals as legendTotals } from '@/lib/legendLaws';
@@ -128,15 +129,9 @@ export default function LearnHubPage() {
   const totalLabs = paths.reduce((sum, p) => sum + p.labs, 0);
 
   return (
-    <main
-      dir="rtl"
-      className="min-h-screen bg-zinc-50 dark:bg-[#0b0d12] text-zinc-900 dark:text-zinc-100 p-6 md:p-12"
-    >
-      <div className="max-w-4xl mx-auto space-y-8">
+    <SecondaryPageShell current="learn">
+      <div className="space-y-8">
         <header className="space-y-3">
-          <Link href="/system" className="text-xs text-brand-red-500 hover:underline">
-            ← حالة النظام والبوابات في /system
-          </Link>
           <h1 className="text-2xl md:text-3xl font-black tracking-tight">
             سحر بايثون · نظام التعلم الموحّد
           </h1>
@@ -245,6 +240,6 @@ export default function LearnHubPage() {
           </p>
         </footer>
       </div>
-    </main>
+    </SecondaryPageShell>
   );
 }

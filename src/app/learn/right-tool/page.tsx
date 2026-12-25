@@ -1,5 +1,6 @@
 import React from 'react';
 import Link from 'next/link';
+import SecondaryPageShell from '@/components/SecondaryPageShell';
 import { rightTool, chaptersByRank, totals, type RightToolChapter } from '@/lib/rightTool';
 
 /**
@@ -90,11 +91,8 @@ const LEARNING_PATH = [
 export default function RightToolPage() {
   const t = totals();
   return (
-    <main
-      dir="rtl"
-      className="min-h-screen bg-zinc-50 dark:bg-[#0b0d12] text-zinc-900 dark:text-zinc-100 p-6 md:p-12"
-    >
-      <div className="max-w-4xl mx-auto space-y-8">
+    <SecondaryPageShell current="learn" currentPath="/learn/right-tool">
+      <div className="space-y-8">
         <header className="space-y-3">
           <Link href="/learn/ai-roadmap" className="text-xs text-brand-red-500 hover:underline">
             ← المسار السابق: خريطة الطريق إلى مهندس ذكاء اصطناعي
@@ -192,6 +190,6 @@ export default function RightToolPage() {
           </p>
         </footer>
       </div>
-    </main>
+    </SecondaryPageShell>
   );
 }

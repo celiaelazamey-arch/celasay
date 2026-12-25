@@ -645,7 +645,7 @@ describe('page.tsx — navigation and modals', () => {
     expect(screen.queryByTestId('chat')).toBeNull();
   });
 
-  it('creates a new session from the sidebar', async () => {
+  it('creates a new session and preserves command-palette keyboard focus', async () => {
     signedIn();
     stubFetch({'/api/supabase': () => Response.json({ sessions: [] })});
     await renderApp();
@@ -656,5 +656,14 @@ describe('page.tsx — navigation and modals', () => {
     await waitFor(() =>
       expect((childProps.sidebar!.sessions as unknown[]).length).toBe(before + 1)
     );
+
+    const trigger = screen.getByLabelText('send');
+    trigger.focus();
+    fireEvent.keyDown(window, { key: 'k', ctrlKey: true });
+    const input = await screen.findByRole('textbox', { name: 'ابحث في لوحة الأوامر' });
+    expect(document.activeElement).toBe(input);
+    fireEvent.keyDown(window, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'لوحة الأوامر' })).toBeNull());
+    expect(document.activeElement).toBe(trigger);
   });
 });

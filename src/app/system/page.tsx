@@ -14,6 +14,7 @@ import React from 'react';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import Link from 'next/link';
+import SecondaryPageShell from '@/components/SecondaryPageShell';
 import { ShieldCheck, ShieldAlert, GitBranch, FlaskConical, BookOpen, Award } from 'lucide-react';
 
 /**
@@ -898,15 +899,9 @@ export default function SystemPage() {
   const evalPassed = evalTasks.filter((t) => t.passed).length;
 
   return (
-    <main
-      dir="rtl"
-      className="min-h-screen bg-zinc-50 dark:bg-arena-bg text-zinc-900 dark:text-zinc-100 p-6 md:p-12"
-    >
-      <div className="max-w-4xl mx-auto space-y-8">
+    <SecondaryPageShell current="system">
+      <div className="space-y-8">
         <header className="space-y-3">
-          <Link href="/" className="text-xs text-brand-red-500 hover:underline">
-            ← العودة إلى الواجهة
-          </Link>
           <h1 className="text-2xl md:text-3xl font-black tracking-tight">
             حالة الحراس — أدلة مقيسة
           </h1>
@@ -1092,6 +1087,6 @@ export default function SystemPage() {
           يتقادم. صفر خطأ غير مُعلَن؛ الصياغة الدقيقة: «صفر انحدار مكتشَف» ضمن هذه الأدلة.
         </footer>
       </div>
-    </main>
+    </SecondaryPageShell>
   );
 }
