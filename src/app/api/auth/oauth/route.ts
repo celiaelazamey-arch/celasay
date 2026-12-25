@@ -12,6 +12,7 @@ function redirectNoStore(target: URL | string): NextResponse {
 }
 
 export async function GET(req: NextRequest) {
+  const appOrigin = getAuthRedirectOrigin(req);
   const limit = await enforceRateLimit(`auth-oauth:${clientKey(req)}`, 30, 60_000);
   if (!limit.ok) {
     return NextResponse.json(
@@ -26,7 +27,7 @@ export async function GET(req: NextRequest) {
   const providerParam = req.nextUrl.searchParams.get('provider') || '';
   if (!OAUTH_PROVIDERS.includes(providerParam as OAuthProvider)) {
     return redirectNoStore(
-      new URL(`/?auth_error=${encodeURIComponent('Unsupported OAuth provider')}`, req.url)
+      new URL(`/?auth_error=${encodeURIComponent('Unsupported OAuth provider')}`, appOrigin)
     );
   }
 
@@ -35,7 +36,7 @@ export async function GET(req: NextRequest) {
   const { configured } = getPublicSupabaseConfig();
   if (!configured) {
     return redirectNoStore(
-      new URL(`/?auth_error=${encodeURIComponent('Supabase auth is not configured')}`, req.url)
+      new URL(`/?auth_error=${encodeURIComponent('Supabase auth is not configured')}`, appOrigin)
     );
   }
 
@@ -44,7 +45,7 @@ export async function GET(req: NextRequest) {
     const { data, error } = await supabase.auth.signInWithOAuth({
       provider: providerParam as OAuthProvider,
       options: {
-        redirectTo: `${getAuthRedirectOrigin(req)}/api/auth/callback`,
+        redirectTo: `${appOrigin}/api/auth/callback`,
         skipBrowserRedirect: true,
       },
     });
@@ -52,14 +53,14 @@ export async function GET(req: NextRequest) {
       return redirectNoStore(
         new URL(
           `/?auth_error=${encodeURIComponent(error?.message || 'OAuth initiation failed')}`,
-          req.url
+          appOrigin
         )
       );
     }
     return applyCookies(redirectNoStore(data.url));
   } catch {
     return redirectNoStore(
-      new URL(`/?auth_error=${encodeURIComponent('OAuth initiation failed')}`, req.url)
+      new URL(`/?auth_error=${encodeURIComponent('OAuth initiation failed')}`, appOrigin)
     );
   }
 }

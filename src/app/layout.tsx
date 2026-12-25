@@ -49,7 +49,8 @@ export default async function RootLayout({
   await connection();
   return (
     <html lang="ar" dir="rtl" className="dark" suppressHydrationWarning>
-      <body className="antialiased overflow-hidden">
+      {/* Keep the app shell viewport-bound, while allowing public pages to scroll. */}
+      <body className="antialiased min-h-dvh overflow-x-clip">
         {children}
         <SpeedInsights />
       </body>

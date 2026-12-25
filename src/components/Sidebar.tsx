@@ -124,13 +124,15 @@ export default function Sidebar({
       {mobileOpen && (
         <button
           type="button"
-          aria-label={lang === 'ar' ? 'إغلاق القائمة' : 'Close navigation'}
+          tabIndex={-1}
+          aria-hidden="true"
           onClick={closeMobile}
           className="fixed inset-0 z-40 bg-black/55 backdrop-blur-[2px] lg:hidden"
         />
       )}
 
       <aside
+        id="main-sidebar"
         data-testid="sidebar"
         aria-label={lang === 'ar' ? 'التنقل الرئيسي' : 'Main navigation'}
         className={`fixed inset-y-0 start-0 z-50 flex w-[18.5rem] shrink-0 select-none flex-col border-e text-zinc-900 transition-transform duration-200 dark:text-zinc-100 lg:static lg:z-auto lg:translate-x-0 lg:transition-[width] rtl:lg:translate-x-0 ${
@@ -173,10 +175,17 @@ export default function Sidebar({
           <button
             type="button"
             onClick={() => {
-              if (typeof window !== 'undefined' && window.innerWidth < 1024) closeMobile();
+              if (mobileOpen || (typeof window !== 'undefined' && window.innerWidth < 1024)) closeMobile();
               else onToggleCollapse();
             }}
-            aria-label={lang === 'ar' ? 'طي الشريط الجانبي' : 'Toggle sidebar'}
+            aria-label={
+              mobileOpen
+                ? lang === 'ar' ? 'إغلاق القائمة' : 'Close navigation'
+                : collapsed
+                  ? lang === 'ar' ? 'فتح الشريط الجانبي' : 'Open sidebar'
+                  : lang === 'ar' ? 'طي الشريط الجانبي' : 'Collapse sidebar'
+            }
+            aria-controls="main-sidebar"
             className="grid h-8 w-8 shrink-0 place-items-center rounded-md text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-950 dark:text-brand-silver-500 dark:hover:bg-white/[.06] dark:hover:text-white"
           >
             <span className="hidden lg:inline-flex">
@@ -203,7 +212,10 @@ export default function Sidebar({
 
         <div className="flex-1 overflow-y-auto px-2 pb-3">
           <nav className="space-y-4">
-            <section aria-labelledby="workspace-nav-heading">
+            <section
+              aria-labelledby={expanded ? 'workspace-nav-heading' : undefined}
+              aria-label={expanded ? undefined : lang === 'ar' ? 'مساحتك' : 'Your space'}
+            >
               {expanded && (
                 <h2 id="workspace-nav-heading" className="px-2.5 pb-1.5 text-[10px] font-semibold uppercase tracking-[.16em] text-zinc-400 dark:text-brand-silver-600">
                   {lang === 'ar' ? 'مساحتك' : 'Your space'}
@@ -361,11 +373,16 @@ export default function Sidebar({
               </section>
             )}
 
-            <section aria-labelledby="tasks-heading">
+            <section
+              aria-labelledby={expanded ? 'tasks-heading' : undefined}
+              aria-label={expanded ? undefined : lang === 'ar' ? 'المهام السابقة' : 'Previous tasks'}
+            >
               <button
                 type="button"
                 onClick={() => setHistoryOpen((open) => !open)}
-                aria-expanded={historyOpen}
+                aria-expanded={expanded && historyOpen}
+                aria-controls={expanded && historyOpen ? 'session-history' : undefined}
+                aria-label={lang === 'ar' ? 'المهام السابقة' : 'Previous tasks'}
                 className={`flex w-full items-center rounded-md px-3 py-2 text-xs font-medium text-zinc-500 hover:bg-zinc-100 dark:text-zinc-500 dark:hover:bg-white/[.05] ${expanded ? 'justify-between' : 'justify-center'}`}
               >
                 <span className="flex items-center gap-2.5">
@@ -376,7 +393,7 @@ export default function Sidebar({
               </button>
 
               {expanded && historyOpen && (
-                <div className="mt-1">
+                <div id="session-history" className="mt-1">
                   <label className="relative mb-1.5 block px-1">
                     <Search className="pointer-events-none absolute start-3 top-2.5 h-3.5 w-3.5 text-zinc-400" />
                     <input
@@ -394,35 +411,29 @@ export default function Sidebar({
                       return (
                         <div
                           key={session.id}
-                          role="button"
-                          tabIndex={0}
-                          onClick={() => {
-                            onSelectSession(session.id);
-                            selectChat();
-                          }}
-                          onKeyDown={(event) => {
-                            if (event.key === 'Enter' || event.key === ' ') {
-                              event.preventDefault();
+                          className={`group flex items-center rounded-md text-xs transition ${active ? 'bg-zinc-100 font-semibold text-zinc-950 dark:bg-white/[.06] dark:text-white' : 'text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-500 dark:hover:bg-white/[.045] dark:hover:text-zinc-200'}`}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => {
                               onSelectSession(session.id);
                               selectChat();
-                            }
-                          }}
-                          className={`group flex cursor-pointer items-center gap-2 rounded-md px-3 py-2 text-xs transition ${active ? 'bg-zinc-100 font-semibold text-zinc-950 dark:bg-white/[.06] dark:text-white' : 'text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-500 dark:hover:bg-white/[.045] dark:hover:text-zinc-200'}`}
-                        >
-                          <MessageSquare className="h-3.5 w-3.5 shrink-0 opacity-70" />
-                          <span className="min-w-0 flex-1 truncate">{session.title}</span>
-                          {cloudSyncedIds?.has(session.id) && <Cloud className="h-3 w-3 shrink-0 text-emerald-500" aria-label={lang === 'ar' ? 'متزامنة سحابياً' : 'Cloud synced'} />}
+                            }}
+                            aria-current={active ? 'page' : undefined}
+                            className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-md px-3 py-2 text-start"
+                          >
+                            <MessageSquare className="h-3.5 w-3.5 shrink-0 opacity-70" aria-hidden="true" />
+                            <span className="min-w-0 flex-1 truncate">{session.title}</span>
+                            {cloudSyncedIds?.has(session.id) && <Cloud className="h-3 w-3 shrink-0 text-emerald-500" aria-label={lang === 'ar' ? 'متزامنة سحابياً' : 'Cloud synced'} />}
+                          </button>
                           {sessions.length > 1 && (
                             <button
                               type="button"
-                              onClick={(event) => {
-                                event.stopPropagation();
-                                onDeleteSession(session.id);
-                              }}
+                              onClick={() => onDeleteSession(session.id)}
                               aria-label={lang === 'ar' ? ['حذف', session.title].join(' ') : ['Delete', session.title].join(' ')}
-                              className="rounded p-1 opacity-100 hover:bg-red-500/10 hover:text-red-500 lg:opacity-0 lg:group-hover:opacity-100 lg:focus-visible:opacity-100"
+                              className="me-2 rounded p-1 opacity-100 hover:bg-red-500/10 hover:text-red-500 lg:opacity-0 lg:group-hover:opacity-100 lg:focus-visible:opacity-100"
                             >
-                              <Trash2 className="h-3 w-3" />
+                              <Trash2 className="h-3 w-3" aria-hidden="true" />
                             </button>
                           )}
                         </div>

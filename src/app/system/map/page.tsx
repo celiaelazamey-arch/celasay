@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import SecondaryPageShell from '@/components/SecondaryPageShell';
 import {
   Activity,
   ArrowLeft,
@@ -21,7 +22,14 @@ import {
   ShieldCheck,
   Workflow,
 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+} from 'react';
 import type {
   ArchitectureEvidenceRecord,
   ArchitectureEvidenceState,
@@ -732,6 +740,28 @@ export default function SystemMapPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<LoadError | null>(null);
   const [activeView, setActiveView] = useState<ViewId>('overview');
+  const tabRefs = useRef<Partial<Record<ViewId, HTMLButtonElement | null>>>({});
+
+  const selectTab = (id: ViewId, moveFocus = false) => {
+    setActiveView(id);
+    if (moveFocus) tabRefs.current[id]?.focus();
+  };
+
+  const onTabListKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const currentIndex = VIEWS.findIndex((view) => view.id === activeView);
+    let nextIndex: number | null = null;
+
+    // The tab list is RTL: Left moves forward and Right moves back.
+    if (event.key === 'ArrowLeft') nextIndex = (currentIndex + 1) % VIEWS.length;
+    if (event.key === 'ArrowRight') nextIndex = (currentIndex - 1 + VIEWS.length) % VIEWS.length;
+    if (event.key === 'Home') nextIndex = 0;
+    if (event.key === 'End') nextIndex = VIEWS.length - 1;
+    if (nextIndex === null) return;
+
+    event.preventDefault();
+    const nextView = VIEWS[nextIndex];
+    selectTab(nextView.id, true);
+  };
 
   const loadMap = useCallback(async () => {
     setLoading(true);
@@ -765,15 +795,9 @@ export default function SystemMapPage() {
   };
 
   return (
-    <main dir="rtl" className="min-h-screen bg-zinc-50 p-4 text-zinc-900 dark:bg-arena-bg dark:text-zinc-100 sm:p-6 lg:p-10">
-      <div className="mx-auto max-w-7xl space-y-6">
+    <SecondaryPageShell current="system" currentPath="/system/map" width="2xl">
+      <div className="space-y-6">
         <header className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <Link href="/" className="inline-flex items-center gap-2 text-xs text-brand-red-500 hover:underline">
-              <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" /> العودة إلى مساحة العمل
-            </Link>
-            <Link href="/system" className="text-xs text-zinc-500 hover:underline dark:text-zinc-400">أدلة القياس والنظام</Link>
-          </div>
           <div className="flex flex-col justify-between gap-4 border-b border-zinc-200 pb-5 dark:border-zinc-800 md:flex-row md:items-end">
             <div className="space-y-2">
               <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
@@ -793,20 +817,47 @@ export default function SystemMapPage() {
           </div>
         </header>
 
-        <section aria-label="التنقل في الخريطة" className="sticky top-0 z-10 -mx-1 overflow-x-auto rounded-xl border border-zinc-200 bg-zinc-50/95 p-1 backdrop-blur dark:border-zinc-800 dark:bg-arena-bg/95">
-          <div role="tablist" aria-label="أقسام خريطة النظام" className="flex min-w-max gap-1">
-            {VIEWS.map(({ id, title, icon: Icon }) => (
-              <button key={id} type="button" role="tab" aria-selected={activeView === id} onClick={() => setActiveView(id)} className={`inline-flex items-center gap-2 rounded-lg px-3 py-2.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 ${activeView === id ? 'bg-white text-zinc-900 shadow-sm dark:bg-arena-surface dark:text-white' : 'text-zinc-500 hover:bg-white/70 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-white/5 dark:hover:text-white'}`}>
-                <Icon className="h-4 w-4" aria-hidden="true" />{title}
-              </button>
-            ))}
-          </div>
-        </section>
+        {data ? (
+          <section aria-label="التنقل في الخريطة" className="sticky top-0 z-10 -mx-1 overflow-x-auto rounded-xl border border-zinc-200 bg-zinc-50/95 p-1 backdrop-blur dark:border-zinc-800 dark:bg-arena-bg/95">
+            <div
+              role="tablist"
+              aria-label="أقسام خريطة النظام"
+              dir="rtl"
+              onKeyDown={onTabListKeyDown}
+              className="flex min-w-max gap-1"
+            >
+              {VIEWS.map(({ id, title, icon: Icon }) => (
+                <button
+                  key={id}
+                  ref={(node) => {
+                    tabRefs.current[id] = node;
+                  }}
+                  id={`system-map-tab-${id}`}
+                  type="button"
+                  role="tab"
+                  aria-selected={activeView === id}
+                  aria-controls="system-map-panel"
+                  tabIndex={activeView === id ? 0 : -1}
+                  onClick={() => selectTab(id)}
+                  className={`inline-flex items-center gap-2 rounded-lg px-3 py-2.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 ${activeView === id ? 'bg-white text-zinc-900 shadow-sm dark:bg-arena-surface dark:text-white' : 'text-zinc-500 hover:bg-white/70 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-white/5 dark:hover:text-white'}`}
+                >
+                  <Icon className="h-4 w-4" aria-hidden="true" />{title}
+                </button>
+              ))}
+            </div>
+          </section>
+        ) : null}
 
         {loading && !data ? <LoadingView /> : error && !data ? <ErrorView error={error} retry={() => void loadMap()} /> : data ? (
           <>
             {error && <div role="status" className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-2 text-xs text-amber-800 dark:text-amber-200">تعذّر التحديث؛ نعرض آخر خريطة محمّلة.</div>}
-            <div role="tabpanel" key={activeView}>
+            <div
+              role="tabpanel"
+              id="system-map-panel"
+              aria-labelledby={`system-map-tab-${activeView}`}
+              key={activeView}
+              tabIndex={0}
+            >
               {renderTab()}
             </div>
             <footer className={`${CARD} space-y-3`}>
@@ -832,6 +883,6 @@ export default function SystemMapPage() {
           </>
         ) : null}
       </div>
-    </main>
+    </SecondaryPageShell>
   );
 }

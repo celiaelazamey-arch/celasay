@@ -144,6 +144,7 @@ describe('/system/map — REST architecture explorer', () => {
     expect(await screen.findByRole('alert')).toBeTruthy();
     expect(screen.getByText('تسجيل الدخول مطلوب')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'الذهاب لتسجيل الدخول' }).getAttribute('href')).toBe('/');
+    expect(screen.queryByRole('tablist')).toBeNull();
     expect(screen.queryByRole('heading', { name: 'فهرس كامل لمسارات الشجرة' })).toBeNull();
   });
 
@@ -167,5 +168,40 @@ describe('/system/map — REST architecture explorer', () => {
     fireEvent.click(screen.getByRole('button', { name: 'أعد المحاولة' }));
     expect(await screen.findByRole('alert')).toBeTruthy();
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+  });
+});
+
+describe('/system/map — keyboard tabs', () => {
+  it('supports RTL arrows, Home and End while keeping focus on the selected tab', async () => {
+    installFetch(async () => Response.json(payload));
+    render(<SystemMapPage />);
+    await screen.findByRole('heading', { name: 'من الواجهة إلى الخدمات والبيانات' });
+
+    const tabList = screen.getByRole('tablist', { name: 'أقسام خريطة النظام' });
+    const overview = screen.getByRole('tab', { name: 'المشهد العام' });
+    const api = screen.getByRole('tab', { name: 'REST API' });
+    expect(overview.getAttribute('tabindex')).toBe('0');
+    expect(api.getAttribute('tabindex')).toBe('-1');
+
+    overview.focus();
+    fireEvent.keyDown(tabList, { key: 'ArrowLeft' });
+    expect(api.getAttribute('aria-selected')).toBe('true');
+    expect(document.activeElement).toBe(api);
+    expect(screen.getByRole('tabpanel').getAttribute('aria-labelledby')).toBe(
+      'system-map-tab-api',
+    );
+
+    fireEvent.keyDown(tabList, { key: 'End' });
+    const evidence = screen.getByRole('tab', { name: 'الأدلة والتحقق' });
+    expect(evidence.getAttribute('aria-selected')).toBe('true');
+    expect(document.activeElement).toBe(evidence);
+
+    fireEvent.keyDown(tabList, { key: 'Home' });
+    expect(overview.getAttribute('aria-selected')).toBe('true');
+    expect(document.activeElement).toBe(overview);
+
+    fireEvent.keyDown(tabList, { key: 'ArrowRight' });
+    expect(evidence.getAttribute('aria-selected')).toBe('true');
+    expect(document.activeElement).toBe(evidence);
   });
 });

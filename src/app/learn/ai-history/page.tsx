@@ -1,5 +1,6 @@
 import React from 'react';
 import Link from 'next/link';
+import SecondaryPageShell from '@/components/SecondaryPageShell';
 import { aiHistory, erasByRank, totals, type AiHistoryEra } from '@/lib/aiHistory';
 
 /**
@@ -99,15 +100,9 @@ const SECRETS = [
 export default function AiHistoryPage() {
   const t = totals();
   return (
-    <main
-      dir="rtl"
-      className="min-h-screen bg-zinc-50 dark:bg-[#0b0d12] text-zinc-900 dark:text-zinc-100 p-6 md:p-12"
-    >
-      <div className="max-w-4xl mx-auto space-y-8">
+    <SecondaryPageShell current="learn" currentPath="/learn/ai-history">
+      <div className="space-y-8">
         <header className="space-y-3">
-          <Link href="/system" className="text-xs text-brand-red-500 hover:underline">
-            ← حالة الحراس
-          </Link>
           <h1 className="text-2xl md:text-3xl font-black tracking-tight">
             سحر بايثون · كيف بدأ الذكاء الاصطناعي؟
           </h1>
@@ -203,6 +198,6 @@ export default function AiHistoryPage() {
           </p>
         </footer>
       </div>
-    </main>
+    </SecondaryPageShell>
   );
 }

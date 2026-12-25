@@ -1,5 +1,6 @@
 import React from 'react';
 import Link from 'next/link';
+import SecondaryPageShell from '@/components/SecondaryPageShell';
 import { legendLaws, chaptersByRank, totals, type LegendLawChapter } from '@/lib/legendLaws';
 
 /**
@@ -89,11 +90,8 @@ const LEARNING_PATH = [
 export default function LegendLawsPage() {
   const t = totals();
   return (
-    <main
-      dir="rtl"
-      className="min-h-screen bg-zinc-50 dark:bg-[#0b0d12] text-zinc-900 dark:text-zinc-100 p-6 md:p-12"
-    >
-      <div className="max-w-4xl mx-auto space-y-8">
+    <SecondaryPageShell current="learn" currentPath="/learn/legend-laws">
+      <div className="space-y-8">
         <header className="space-y-3">
           <Link href="/learn/neural-network" className="text-xs text-brand-red-500 hover:underline">
             ← المسار السابق: داخل الشبكة العصبية
@@ -186,6 +184,6 @@ export default function LegendLawsPage() {
           </p>
         </footer>
       </div>
-    </main>
+    </SecondaryPageShell>
   );
 }

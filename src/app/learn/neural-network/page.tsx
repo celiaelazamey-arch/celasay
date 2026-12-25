@@ -1,5 +1,6 @@
 import React from 'react';
 import Link from 'next/link';
+import SecondaryPageShell from '@/components/SecondaryPageShell';
 import { neuralNetwork, chaptersByRank, totals, type NeuralChapter } from '@/lib/neuralNetwork';
 
 /**
@@ -88,11 +89,8 @@ const LEARNING_PATH = [
 export default function NeuralNetworkPage() {
   const t = totals();
   return (
-    <main
-      dir="rtl"
-      className="min-h-screen bg-zinc-50 dark:bg-[#0b0d12] text-zinc-900 dark:text-zinc-100 p-6 md:p-12"
-    >
-      <div className="max-w-4xl mx-auto space-y-8">
+    <SecondaryPageShell current="learn" currentPath="/learn/neural-network">
+      <div className="space-y-8">
         <header className="space-y-3">
           <Link href="/learn/ai-history" className="text-xs text-brand-red-500 hover:underline">
             ← المسار التمهيدي: كيف بدأ الذكاء الاصطناعي؟
@@ -186,6 +184,6 @@ export default function NeuralNetworkPage() {
           </p>
         </footer>
       </div>
-    </main>
+    </SecondaryPageShell>
   );
 }
