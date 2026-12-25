@@ -176,10 +176,19 @@ describe('@supabase/ssr HttpOnly cookie auth routes', () => {
     );
   });
 
-  it('GET /api/auth/oauth rejects unsupported providers', async () => {
-    const res = await oauthGet(new NextRequest('https://celasay.vercel.app/api/auth/oauth?provider=evil'));
+  it('GET /api/auth/oauth rejects unsupported providers with a safe redirect origin', async () => {
+    vi.stubEnv('VERCEL_ENV', 'preview');
+    vi.stubEnv('NEXT_PUBLIC_SITE_URL', 'https://celasay.vercel.app');
+    const res = await oauthGet(
+      new NextRequest(
+        'http://lohttps//celasay.vercel.appcalhost:3000/api/auth/oauth?provider=evil',
+        { headers: { 'x-forwarded-for': '10.200.0.1' } }
+      )
+    );
     expect(res.status).toBe(307);
-    expect(res.headers.get('location')).toContain('auth_error=Unsupported');
+    const location = new URL(res.headers.get('location')!);
+    expect(location.origin).toBe('https://celasay.vercel.app');
+    expect(location.searchParams.get('auth_error')).toBe('Unsupported OAuth provider');
   });
 
   it('GET /api/auth/callback surfaces provider errors and handles missing code safely', async () => {
