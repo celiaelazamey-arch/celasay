@@ -1,0 +1,78 @@
+{
+  "suite": "ruler-frames-2027",
+  "version": 1,
+  "dossier": "evals/rulerFramesTasks.json",
+  "groups": {
+    "ruler": 6,
+    "frames": 4
+  },
+  "tasks": [
+    {
+      "id": "ruler-01",
+      "checks": 6,
+      "passed": true
+    },
+    {
+      "id": "ruler-02",
+      "checks": 6,
+      "passed": true
+    },
+    {
+      "id": "ruler-03",
+      "checks": 6,
+      "passed": true
+    },
+    {
+      "id": "ruler-04",
+      "checks": 4,
+      "passed": true
+    },
+    {
+      "id": "ruler-05",
+      "checks": 3,
+      "passed": true
+    },
+    {
+      "id": "ruler-06",
+      "checks": 6,
+      "passed": true
+    },
+    {
+      "id": "frames-01",
+      "checks": 2,
+      "passed": true
+    },
+    {
+      "id": "frames-02",
+      "checks": 3,
+      "passed": true
+    },
+    {
+      "id": "frames-03",
+      "checks": 2,
+      "passed": true
+    },
+    {
+      "id": "frames-04",
+      "checks": 3,
+      "passed": true
+    }
+  ],
+  "totals": {
+    "tasks": 10,
+    "checks": 41,
+    "failures": 0
+  },
+  "proves": [
+    "needles planted in declared 8/32/128KB synthetic haystacks head the real retrieval results inside the declared budget",
+    "a two-hop chain (ZULU → 42) and a seven-marker aggregation survive budgeted retrieval with exact counts",
+    "the scan window is bracketed honestly: prose outside is unfound, a symbol outside is found via tail search",
+    "FRAMES-style local sources: two-source union, declared incompleteness under maxFiles=2, exact citation sets, decoys never outrank required sources"
+  ],
+  "doesNotProve": [
+    "any RULER or FRAMES score, or model behaviour on long contexts — no model is called and sizes are characters, not tokens",
+    "the official FRAMES dataset or any external source — sources are local fixtures (D4), the external-source register is untouched",
+    "production latency or embedding quality — only the deterministic ranking of the same inputs is measured",
+    "the original benchmarks themselves — these are local miniatures of their contracts, not their scores"
+  ]
+}
