@@ -6,7 +6,7 @@
     "repo": "celiaelazamey-arch/celasay",
     "productionUrl": "https://celasay.pro",
     "healthPath": "/api/health",
-    "repoFiles": 956,
+    "repoFiles": 958,
     "driveFiles": 122,
     "drivePresent": 79,
     "drivePending": 43,
@@ -18,7 +18,7 @@
     "vercelScope": "إحالة README.md إلى / فقط؛ ليست جرد نشر أو مسارات منشورة"
   },
   "counts": {
-    "github": 956,
+    "github": 958,
     "drive": 122,
     "vercel": 1
   },
@@ -4972,6 +4972,12 @@
       ]
     },
     {
+      "path": "tests/stage1Probe.test.mjs",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "tests/structuredLog.test.ts",
       "surfaces": [
         "github"
@@ -6149,6 +6155,12 @@
     },
     {
       "path": "tools/solve_lock2_ecm.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/stage1Probe.mjs",
       "surfaces": [
         "github"
       ]
