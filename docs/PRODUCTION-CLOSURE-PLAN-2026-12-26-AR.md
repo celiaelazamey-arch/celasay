@@ -219,6 +219,7 @@
 | الأداة القياسية للقطات المصادر | `tools/official_sources_probe.py` | `python3 tools/official_sources_probe.py > /tmp/sources.json` | 22 حزمة npm · 17 مستودعًا · 6 رزم بايثون · 3 عمليات بحث (منها 3 استعلامات **404** موثّقة) |
 | الحارس | `tests/officialSources.test.ts` | `npx vitest run tests/officialSources.test.ts` | **24** تصريحًا · كلها ناجحة — منها **9** حالات **فشل مقصود** (ترخيص مقيد، deprecated، صفّ غائب، فجوة غير معرّفة، عدّاد كاذب، تقادم، معرّف مكرر، قياس غائب، ومعرّف مركّب في مسار سجلّ npm) |
 | التوصيل | `tools/precommit.mjs` (CHECKS) · `.github/workflows/ci.yml` · `tools/gate.mjs` · `package.json` (`gate:sources`) | `npm run artefacts:check` | current · المصنوعات المتولّدة أُعيد توليدها (خريطة nexus · لوحة الاستقلال · الدوسيه) |
+| البوابة حيّة في CI (لا محليًا فقط) | خطوة 15 في `verify (24)` | `gh api …/actions/jobs/160700664275 --jq '.steps[].name'` | `Official sources ledger matches the plan` **شُغّلت** على الالتزام `2ac4bbc` · `verify (24/26)` + `e2e` + `test:postgres` + `analyze` + CodeQL = **نجاح** على PR #322 (قياس 2026-12-26) |
 
 **ستّ ملاحظات صدق لا تُخفى في هذا السجلّ:**
 
