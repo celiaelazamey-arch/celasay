@@ -19,19 +19,20 @@ import {
 const NOW = Date.parse('2026-12-26T12:00:00Z');
 
 describe('PCP catalog honesty', () => {
-  it('grants only available read modules (phases 1–2; later phases stay shut)', () => {
+  it('grants only available modules of phases 1–2 (agent.ask is the one quota-bound write)', () => {
     for (const id of grantableModuleIds()) {
       const mod = getPcpModule(id)!;
       expect(mod.available, id).toBe(true);
-      expect(mod.kind, id).toBe('read');
       expect(mod.phase, id).toBeLessThanOrEqual(2);
+      // الاستثناء الوحيد المقصود: agent.ask يكتب أثرًا واحدًا محكومًا بالحصة (لا أدوات).
+      if (id !== 'agent.ask') expect(mod.kind, id).toBe('read');
     }
     expect(grantableModuleIds()).toContain('core.read');
     // المرحلة 2 (2026-12-26): قراءات الموصلات + الجلسات أصبحت قابلة للمنح.
     expect(grantableModuleIds()).toContain('github.repo.read');
     expect(grantableModuleIds()).toContain('workspace.sessions.read');
+    expect(grantableModuleIds()).toContain('agent.ask');
     expect(grantableModuleIds()).not.toContain('core.write');
-    expect(grantableModuleIds()).not.toContain('agent.ask');
   });
 
   it('keeps every owner-exclusive operation outside the grantable set forever', () => {
@@ -42,7 +43,7 @@ describe('PCP catalog honesty', () => {
     }
     // future modules are spelled out, not silently absent
     expect(getPcpModule('core.write')?.phase).toBe(3);
-    expect(getPcpModule('agent.ask')?.available).toBe(false);
+    expect(getPcpModule('agent.ask')?.available).toBe(true); // delivered quota-bound in phase 2 extension
     expect(PCP_MODULES.some((m) => m.phase === 4)).toBe(true);
   });
 
