@@ -164,11 +164,21 @@ export function classifyDrift(entry, live) {
   return { kind: 'same', message: `${entry.id}: مطابق`, blocking: false };
 }
 
+/**
+ * مسار الحزمة في سجلّ npm.
+ *
+ * `replace('@', …)` و`replace('/', …)` يستبدلان **أول** occurrence فقط — وهو خطأ
+ * صامت لأي اسم مركّب (`@scope/a/b`) ولأي اسم يتكرّر فيه الحرف. CodeQL رفعها
+ * High على هذا السطر بالضبط، فاستُبدلت بترميز كامل واحد يُثبَّت في اختبار.
+ */
+export function registryPath(name) {
+  return `https://registry.npmjs.org/${encodeURIComponent(name)}`;
+}
+
 /** قياس حيّ لحزمة npm من سجلّ npm الرسمي. */
 async function probeNpm(name) {
   try {
-    const scoped = name.replace('@', '%40').replace('/', '%2f');
-    const res = await fetch(`https://registry.npmjs.org/${scoped}`, {
+    const res = await fetch(registryPath(name), {
       headers: { 'user-agent': 'celasay-official-sources/1' },
       signal: AbortSignal.timeout(20_000),
     });

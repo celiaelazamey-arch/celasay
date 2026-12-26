@@ -18,7 +18,7 @@ const ROOT = path.resolve(import.meta.dirname, '..');
 const LEDGER_FILE = 'docs/evidence/official-sources-2026-12-26.json';
 const DOC_FILE = 'docs/PRODUCTION-CLOSURE-PLAN-2026-12-26-AR.md';
 
-const { evaluateLedger, classifyDrift } = await import('../tools/officialSources.mjs');
+const { evaluateLedger, classifyDrift, registryPath } = await import('../tools/officialSources.mjs');
 
 const read = (rel: string) => readFileSync(path.join(ROOT, rel), 'utf8');
 
@@ -177,6 +177,29 @@ describe('بوابة سجلّ المصادر الرسمية تفشل حين يج
       today: new Date('2026-12-26T12:00:00Z'),
     });
     expect(failures.join(' ')).toMatch(/needs a live reading/);
+  });
+});
+
+describe('مسار سجلّ npm: لا استبدال لأول occurrence فقط', () => {
+  // السبب الحقيقي: `name.replace('@','%40').replace('/','%2f')` كان يمرّ في الاختبار
+  // الاسمي لكنه يكسر الأسماء المركّبة، ورفعتها CodeQL High على هذا الطلب نفسه.
+  it('اسم_scope واحد وحرف واحد: سليم', () => {
+    expect(registryPath('jose')).toBe('https://registry.npmjs.org/jose');
+    expect(registryPath('@modelcontextprotocol/sdk')).toBe(
+      'https://registry.npmjs.org/%40modelcontextprotocol%2Fsdk',
+    );
+  });
+
+  it('اسم مركّب فيه فاصلان — الاستبدال الأول وحده كان يترك بقية الفواصل', () => {
+    expect(registryPath('@scope/pkg/deep')).toBe('https://registry.npmjs.org/%40scope%2Fpkg%2Fdeep');
+  });
+
+  it('لا تُترك حرفًا غير مرمّز يكسر مسار الطلب', () => {
+    for (const name of ['@a/b', '@a/b/c', 'pkg?v=1', 'p#q']) {
+      const url = registryPath(name);
+      expect(url.startsWith('https://registry.npmjs.org/')).toBe(true);
+      expect(new URL(url).pathname).toBe('/' + encodeURIComponent(name));
+    }
   });
 });
 
