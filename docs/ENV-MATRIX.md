@@ -327,10 +327,11 @@ https://fjvwinhmqrgpegcpkwwb.supabase.co/auth/v1/callback
 
 1. تأكيد وجود `workspace_quotas` و`workspace_quota_reservations` و`quota_policy` و`ensure_workspace_quota`
    على مشروع الإنتاج `fjvwinhmqrgpegcpkwwb` (الموصل لا يراه: 403 — التنفيذ من لوحة التحكم).
-2. اختيار السقف وكتابته صفًّا واحدًا: `insert into public.quota_policy (id, default_limit) values (true, N)`
+2. اختيار السقف وكتابته صفًّا واحدًا: `insert into public.quota_policy (id, default_limit) values (true, 50)` — **قرار المالك 2026-12-26: ٥٠ وحدة** (الوحدة = نداء وكيل واحد)؛ رفعه لاحقًا `update public.quota_policy set default_limit = N, updated_at = now() where id` بلا ترحيل ولا نشر
    — بلا هذا الصفّ يبقى `ensure_workspace_quota` على `P0011` والفرض فشلًا مغلقًا للجميع.
 3. (اختياري) بذر الحسابات القائمة: `select public.ensure_workspace_quota(id) from auth.users;`
 4. `AGENT_QUOTA_ENFORCEMENT=1` في Vercel Production ثم إعادة نشر.
 5. قياس: نداء وكيل واحد ⇒ ٢٠٠ وخصم واحد؛ نداء فاشل ⇒ استرداد؛ حساب بلا صفّ ⇒ ٥٠٣ (لا ٢٠٠ بلا سقف).
+6. تحقّق مسبق/لاحق كامل بقراءة فقط: `supabase/checks/PROD-QUOTA-VERIFY-2026-12-26.sql` (سبعة استعلامات: الترحيلات · الكائنات · RLS · الصلاحيات · تنفيذ الدالة · حالة السياسة · عدد الحسابات بلا صفّ حصة).
 
 **ترتيب غير قابل للعكس:** الخطوة 2 قبل 4. عكسُهما يجعل الوكيل معطّلًا لكل من لا صفّ له.
