@@ -89,7 +89,7 @@ export const SYSTEM_ARCHITECTURE = {
       technology: 'Agent Engine · Adaptive Router · Tool Contracts',
       summaryAr:
         'توجيه وتنفيذ bounded للوكيل، المقارنة، المجلس، الأدوات، والتحقق من المخرجات قبل إعادتها.',
-      sourcePaths: ['src/lib/agentEngine.ts', 'src/lib/adaptiveRouter.ts', 'src/lib/toolGuard.ts'],
+      sourcePaths: ['src/lib/agentEngine.ts', 'src/lib/adaptiveRouter.ts', 'src/lib/toolGuard.ts', 'src/lib/contextBuilder.ts'],
     },
     {
       id: 'state',

@@ -9,8 +9,8 @@
   },
   "corpus": {
     "source": "Git-tracked UTF-8 text files read from the local working tree",
-    "files": 902,
-    "sha256": "36ec02319cfc1482c9a1a7027d981b3771df298830c8229596c6843c8e5beb2c",
+    "files": 904,
+    "sha256": "0dd642a12f6dfda0276a6a04561a9995fb405d214a8ec37eb6b20d7b8c1cc76a",
     "ranker": "src/lib/repoRetrieval.ts::rankFiles",
     "scannedCharactersPerFile": 8000,
     "beyondPrefixSymbolLookup": "exact whole code identifiers from query/alias variants across the remaining file content",
@@ -1750,11 +1750,11 @@
           "score": 2
         },
         {
-          "path": "src/app/api/agent/route.ts",
+          "path": "src/app/page.tsx",
           "score": 2
         },
         {
-          "path": "src/app/page.tsx",
+          "path": "src/lib/contextBuilder.ts",
           "score": 2
         },
         {
