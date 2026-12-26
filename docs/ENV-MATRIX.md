@@ -133,8 +133,9 @@
 | `PURGE_OPS_ENABLED` | اختياري | Vercel Production | القيمة `true` وحدها تفتح مسار المحو الفعلي؛ الترحيل `20261214000000_purge_preview.sql` يبقى غير مستخدم | `src/lib/purgeControl.ts` |
 | `PURGE_OPS_STORE` | اختياري | Vercel Production | مخزن استهلاك العمليات المشترك؛ غيابه ⇒ الرفض الافتراضي (لا محو بلا مخزن) | `src/lib/purgeControl.ts` |
 | `DRIVE_INDEX_ENABLED` | اختياري | Vercel Production | القيمتان `1` و`true` وحدها تُفعّلان أداة `search_drive_index` للوكيل؛ غيابه ⇒ الأداة فاشلة مغلقة بلا نشر ولا لمس قاعدة البيانات (إطفاء العلم = التراجع) | `src/lib/driveIndex.ts` |
+| `FF_CONTEXT_ENGINE_V2` | اختياري (**مطفأ افتراضيًا**) | Vercel Production (عند التفعيل فقط) | `1`/`true`/`on`/`yes` وحدها تُفعّل باني السياق بالطبقات في مسار الوكيل (`buildAgentSystemPrompt` داخل `runAgentLoop`)؛ غيابه أو أي قيمة أخرى = الموجّه القديم بايتًا ببايت (مثبت في `tests/contextEngineV2.test.ts` عبر جسم الطلب المرسل للمزوّد). التفعيل بسعة كافية لا يغيّر شيئًا، وتحت الضغط يُقتطع كتالوج الأدوات وحده، وإن أُسقط كاملًا يعود المسار القديم (`fallback-crippled-context`) | `src/lib/contextBuilder.ts` · `src/lib/agentEngine.ts` |
 
-القاعدة في الأربعة: **الميزة لا تُشغَّل بالغياب** — تُشغَّل بقيمة صريحة، وهذا قرار أمان لا إهمال.
+القاعدة في الخمسة: **الميزة لا تُشغَّل بالغياب** — تُشغَّل بقيمة صريحة، وهذا قرار أمان لا إهمال.
 
 ---
 

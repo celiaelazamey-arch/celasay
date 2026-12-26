@@ -1,0 +1,36 @@
+{
+  "formatVersion": 1,
+  "measuredOn": "2026-12-26",
+  "scope": "prompt-side only: deterministic token estimate (codepoints/4) of what is sent to the provider, plus local prompt-assembly latency; provider latency is NOT measured (no keys)",
+  "method": {
+    "corpus": 12,
+    "modelContextTokens": 8192,
+    "estimator": "src/lib/contextBuilder.ts::estimateTokens (codepoints / 4, ceil)",
+    "systemPromptBuilder": "src/lib/agentEngine.ts::buildAgentSystemPrompt",
+    "flag": "FF_CONTEXT_ENGINE_V2",
+    "stressBudget": "frozen + intent-contract tokens + 30 (declared evidence cap, not a real model ceiling)",
+    "modelCeilingCheck": "modelContextTokens=8192 ⇒ budget stays above the prompt ⇒ delta 0",
+    "latencyRuns": 300,
+    "latencyExcludedFromArtifact": "timing is not deterministic; printed to stdout only"
+  },
+  "tokensPerRequest": {
+    "legacy": {
+      "mean": 1239.5,
+      "max": 1246
+    },
+    "v2Roomy": {
+      "mean": 1239.5,
+      "max": 1246
+    },
+    "v2Capped": {
+      "mean": 1100.83,
+      "max": 1108
+    },
+    "savingsUnderCappedBudgetPct": 11.19,
+    "deltaRoomyPct": 0
+  },
+  "deterministicNotes": [
+    "v2-mode",
+    "truncated-to-budget:mcp_tool_schemas"
+  ]
+}

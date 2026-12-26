@@ -82,6 +82,14 @@ export const GENERATORS = [
   // puts the same check inside the hook, `[3/4]` of the ship and CI's
   // "artefacts are current" step — one generator, one source of truth.
   { label: 'hikmah snapshot', cmd: ['python3', 'tools/hikmah/audit.py', '--write'], watch: ['docs/evidence/hikmah.json'] },
+  // P1-B: قياس Delta السياق (توكنات/طلب + زمن بناء الموجّه). حتمي بلا شبكة
+  // وبلا وقت مخزَّن، ويسبق تقرير الاسترجاع لأنه لا يقرأ منه شيئًا.
+  {
+    label: 'context delta report',
+    cmd: ['npx', 'vitest', 'run', 'tests/contextDelta.test.ts'],
+    env: { CONTEXT_DELTA_WRITE: '1' },
+    watch: ['docs/evidence/context-delta.json'],
+  },
   // تقرير eval الاسترجاع يقارن نتائجه ببصمات المستندات، فأي تعديل على `docs/`
   // أو `src/` يُبطله — وقد أسقط `verify` مرتين في جلسة واحدة لأنه كان يُولَّد
   // يدويًا بترتيب يسبق المولّدات الأخرى. موضعه آخر القائمة عن قصد: بعد أن
