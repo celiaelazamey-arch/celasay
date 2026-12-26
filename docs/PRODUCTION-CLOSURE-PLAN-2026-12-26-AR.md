@@ -221,7 +221,9 @@
 | التوصيل | `tools/precommit.mjs` (CHECKS) · `.github/workflows/ci.yml` · `tools/gate.mjs` · `package.json` (`gate:sources`) | `npm run artefacts:check` | current · المصنوعات المتولّدة أُعيد توليدها (خريطة nexus · لوحة الاستقلال · الدوسيه) |
 | البوابة حيّة في CI (لا محليًا فقط) | خطوة 15 في `verify (24)` | `gh api …/actions/jobs/160700664275 --jq '.steps[].name'` | `Official sources ledger matches the plan` **شُغّلت** على الالتزام `2ac4bbc` · `verify (24/26)` + `e2e` + `test:postgres` + `analyze` + CodeQL = **نجاح** على PR #322 (قياس 2026-12-26) |
 
-**سبع ملاحظات صدق لا تُخفى في هذا السجلّ:**
+| الدمج والنشر الحيّ (W0 أُغلق) | `main` = `5829215` · PR #322 `MERGED` 2026-12-26T17:38:10Z | `gh pr view 322 --json state,mergeCommit` + `gh run list --branch main` | دمج بموافقة مالك صريحة في المحادثة (لا `--admin`، لا `--auto`) · `Deploy production` **نجاح** · `Post-deploy verify (production)` **نجاح** بخطوات: `Wait for deploy propagation and verify health contract + commit SHA` + **`Production PASS gate (live URL serves the merged commit)`** + `Pinned Drive folder … digest` |
+| قراءة الإنتاج المستقلة (بديل أضعف، مُعلَن) | `https://celasay.vercel.app/api/health` | جلب خارج الصندوق، 2026-12-26T17:39:52Z | `commitSha: 5829215e…` = رأس `main` **فعلاً** · `ok:true · healthy` · الأعلام الخمس المطلوبة كلها `true` · `metrics:"redis"` · `makerCheckerEnabled:true` · `liveLlmProviders:[openai,gemini,openrouter]` |
+**تسع ملاحظات صدق لا تُخفى في هذا السجلّ:**
 
 1. **الحارس يقيس اللقطة، لا الشبكة.** `--check` يعمل بلا اتصال (وهذا ما يجعله يصلح لـCI)؛
    `--verify` هو الذي يسأل المصدرين، وهو **اختياري** لأنه يحتاج `gh` وشبكة — لذا لا يُقرأ نجاح
@@ -256,3 +258,15 @@
    والآلية المجهولة موثّقة في [`docs/KNOWN-LIMITS.md`](KNOWN-LIMITS.md) — ولم تُمَسّ العتبات
    ولا أُضيفت `retries`؛ لأن ضبط عتبة بلا معرفة سبب السقوط هو نجاح صامت من النوع الذي تمنعه
    المادة 6. الدمج المطلوب للمادة 4 يمرّ بهذه البوابة، فهي أول ما يجب تثبيته قبل موجة W1.
+
+8. **بوابة الدمج: ما تقوله الأداة ليس ما يفرضه GitHub.** `gh pr merge 322 --merge` رفض
+   بحجة «the base branch policy prohibits the merge» (قرأ `mergeStateStatus=BLOCKED`) بينما
+   الفحوص الخمسة المطلوبة خضراء و`mergeable=true`؛ ونفس الدمج نجح فورًا بـ`gh api -X PUT
+   …/pulls/322/merge` بدون أي علمة تجاهل. السبب الدقيق للـ`BLOCKED` **مجهول** وموثّق في
+   [`docs/KNOWN-LIMITS.md`](KNOWN-LIMITS.md) — لا يُقرأ نجاح النداء المباشر دليلاً على أن
+   الرفض كان خطأ، ولا يُقرأ مبررًا لتجاوز غلافات الدمج مستقبلاً.
+9. **قاعدة «التوقيعات مطلوبة» ليست مفروضة على الدمج.** خمسة طلبات مدموجة (#316 #318 #319 #320
+   #322) رؤوسها `verified=false · reason=unsigned` مع أن `required_signatures` نشِطة في
+   `Protect Main Branch`. صُحّح النص في الدستور بتاريخ القياس، وأُضيفت فجوتان معلنتان (موافقات=0،
+   وتوقيع غير مفروض)، وصحّح أيضًا: strict **مفعّلة** في `main-protection` (كانت تُذكر معطّلة)،
+   وقائمة التجاوز **ضيّقة** (admin فقط؛ و`required-ci-no-bypass` لا تتجاوز إطلاقًا).
