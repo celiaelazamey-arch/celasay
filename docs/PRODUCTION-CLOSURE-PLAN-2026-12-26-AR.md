@@ -223,7 +223,8 @@
 
 | الدمج والنشر الحيّ (W0 أُغلق) | `main` = `5829215` · PR #322 `MERGED` 2026-12-26T17:38:10Z | `gh pr view 322 --json state,mergeCommit` + `gh run list --branch main` | دمج بموافقة مالك صريحة في المحادثة (لا `--admin`، لا `--auto`) · `Deploy production` **نجاح** · `Post-deploy verify (production)` **نجاح** بخطوات: `Wait for deploy propagation and verify health contract + commit SHA` + **`Production PASS gate (live URL serves the merged commit)`** + `Pinned Drive folder … digest` |
 | قراءة الإنتاج المستقلة (بديل أضعف، مُعلَن) | `https://celasay.vercel.app/api/health` | جلب خارج الصندوق، 2026-12-26T17:39:52Z | `commitSha: 5829215e…` = رأس `main` **فعلاً** · `ok:true · healthy` · الأعلام الخمس المطلوبة كلها `true` · `metrics:"redis"` · `makerCheckerEnabled:true` · `liveLlmProviders:[openai,gemini,openrouter]` |
-**عشر ملاحظات صدق لا تُخفى في هذا السجلّ:**
+**إحدى عشرة ملاحظة صدق لا تُخفى في هذا السجلّ:**
+| دمج #323 وفرض التوقيع مقاسًا | `main` = `8fd79cd` · PR #323 `MERGED` 2026-12-26T18:39:42Z · `tools/ownerSettingsCheck.mjs` · `tests/ownerSettingsVerdict.test.ts` | `npm run verify:owner-settings` | البند الجديد **[FAIL] Commit signing enforced on main — rule active but NOT enforced: 5/5 merged PR heads unsigned (#323 #322 #320 #319 #318)** — FAIL عمدي حتى يوقّع المالك؛ و6 تصريحات نقية تمنع قراءة الخضرة بلا قياس |
 
 1. **الحارس يقيس اللقطة، لا الشبكة.** `--check` يعمل بلا اتصال (وهذا ما يجعله يصلح لـCI)؛
    `--verify` هو الذي يسأل المصدرين، وهو **اختياري** لأنه يحتاج `gh` وشبكة — لذا لا يُقرأ نجاح
@@ -279,3 +280,10 @@
     `RepositoryRole 5`). أي أن بوابة التوقيع لا تُفرض اليوم، وأن كل ما على `main` — ومنه ما
     يُنشر — يدخل بلا إثبات مصدر موقَّع. الإغلاق قرار مالك: مفتاح توقيع مسجَّل ودفع موقَّع،
     أو إقرار صريح أن القاعدة تشريفية فتُكتب كذلك في الدستور (لا تُترك ادّعاءً أوسع من الواقع).
+
+11. **بوابة التوقيع انتقلت من «ادّعاء» إلى «فشل مقيس» — وهذا هو الفرق.** بعد قرار المالك
+    (2026-12-26: فرض التوقيع) صار البند يُقاس بـ`npm run verify:owner-settings` لا يُروى في
+    الدستور: اليوم `FAIL` حرفيًا لأن خمسة رؤوس مدموجة `unsigned`. **حدّ البند:** الوكيل لا يستطيع
+    إثبات أن التوقيع هو ما كان يمنع الدمج — الصندوق بلا `gpg` وبلا `~/.ssh`، والتوكن يُرفض بـ`403`
+    على `user/keys` و`user/gpg_keys`؛ وأي توقيع يولّده الوكيل يبقى `unverified` ما لم تسجّله المالك.
+    لذا الإثبات موقوف عند خطوة المالك 1 في `docs/OWNER-SETTINGS.md` §12، ولا يُدّعى نجاح قبله.

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 // ملف .mjs: الاستيراد من مسار نسبي، والنوع مستنتَج تلقائياً.
 import {
   discriminate,
+  evaluateCommitSigning,
   evaluateProductionEnvironment,
   summarize,
 } from '../tools/ownerSettingsCheck.mjs';
@@ -183,5 +184,60 @@ describe('discriminate — ثلاثة نتائج للقراءة كما للسي�
     ]);
     expect(v.code).toBe(2);
     expect(v.line).toContain('could not be read');
+  });
+});
+
+describe('evaluateCommitSigning — القاعدة الموجودة ≠ الفرض الحاصل (قرار مالك 2026-12-26)', () => {
+  const ACTIVE = [{ enforcement: 'active', rules: [{ type: 'required_signatures' }] }];
+  const PR_HEADS = [
+    { pr: 323, verified: false, reason: 'unsigned' },
+    { pr: 322, verified: false, reason: 'unsigned' },
+  ];
+
+  it('قاعدة نشطة + رؤوس غير موقّعة ⟵ FAIL مقيس، لا UNVERIFIED', () => {
+    const v = evaluateCommitSigning(ACTIVE, PR_HEADS);
+    expect(v.pass).toBe(false);
+    expect(v.detail).toMatch(/NOT enforced: 2\/2 merged PR heads unsigned/);
+    expect(v.detail).toMatch(/#323\(unsigned\)/);
+  });
+
+  it('لا قاعدة نشطة ⟵ FAIL باسم السبب الصحيح (لا يُخلط مع «غير موقّعة»)', () => {
+    const v = evaluateCommitSigning([{ enforcement: 'disabled', rules: [{ type: 'deletion' }] }], PR_HEADS);
+    expect(v.pass).toBe(false);
+    expect(v.detail).toMatch(/no ACTIVE ruleset/i);
+  });
+
+  it('القواعد غير مقروءة ⟵ UNVERIFIED، لا نجاح ولا فشل', () => {
+    const v = evaluateCommitSigning(null, PR_HEADS);
+    expect(v.pass).toBe(null);
+    expect(v.detail).toMatch(/not measured/);
+  });
+
+  it('قاعدة نشطة لكن صفر رأس مقيس ⟵ لا حكم (لم تُقرأ الأدلة)', () => {
+    const v = evaluateCommitSigning(ACTIVE, []);
+    expect(v.pass).toBe(null);
+    expect(v.detail).toMatch(/0 merged PR heads/);
+  });
+
+  it('قاعدة نشطة وكل الرؤوس موقّعة ⟵ PASS، وهو مخرج القرار لا أمله', () => {
+    const v = evaluateCommitSigning(ACTIVE, [{ pr: 400, verified: true }]);
+    expect(v.pass).toBe(true);
+    expect(v.detail).toMatch(/enforced on the last 1 merged PR heads/);
+  });
+
+  it('الحارس يفشل عمديًا على الشجرة الحيّة اليوم: خمسة رؤوس مدموجة بلا توقيع', () => {
+    // هذا التصريح لا يمدّ الأداة، بل يمنع أن تُقرأ خضرة البوابة التالية دليلَ توقيع:
+    // لو صار المقيس «موقّع» بلا مفتاح مسجّل على الحساب، فالدليل مكسور لا محسّن.
+    const live = evaluateCommitSigning(ACTIVE, [
+      { pr: 323, verified: false, reason: 'unsigned' },
+      { pr: 322, verified: false, reason: 'unsigned' },
+      { pr: 320, verified: false, reason: 'unsigned' },
+      { pr: 319, verified: false, reason: 'unsigned' },
+      { pr: 318, verified: false, reason: 'unsigned' },
+    ]);
+    expect(live.pass).toBe(false);
+    expect(live.detail).toMatch(/5\/5/);
+    // ويُقرأ عبر summarize كأنه إعداد مالك ناقص: رمز الخروج 1 لا 2.
+    expect(summarize([live, { name: 'a', pass: true, detail: '', fix: '' }]).code).toBe(1);
   });
 });
