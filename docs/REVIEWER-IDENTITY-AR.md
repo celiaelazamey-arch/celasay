@@ -21,11 +21,13 @@
 
 **الاستنتاج:** العائق ليس الكود ولا الفحوص، بل **هوية ثانية تُوافق**. وهذا خلل تصميم في قاعدة الحماية، لا خطأ في التنفيذ.
 
-> **الحالة الآن (2026-12-26):** المالك ألغى شرط المراجع، فعُدِّل العلم
-> `require_extra_approval_for_unattributed_changes` إلى `false` في مجموعتَي
-> `main-protection` و`Protect Main Branch`. اللقطة الكاملة قبل التعديل محفوظة
-> في `docs/evidence/ruleset-backup-2026-12-26.json`، والتراجع بأمر واحد.
-> والأثر على بقية الحمايات مذكور في §3 و`SECURITY.md`. 
+> **الحالة الآن (2026-12-26):** المالك أصدر قرار الإلغاء، و**التطبيق محجوب لا منفَّذ**:
+> التوكن المتاح لهذه الجلسة بلا صلاحية إدارة، فرفض GitHub التعديل:
+> `gh api -X PUT .../rulesets/28863637 → 403 Resource not accessible by integration`
+> (وفحوى `X-Oauth-Scopes:` فارغ ⇒ توكن محدَّد الصلاحيات). العلم لا يزال `true`،
+> والطلب #310 لا يزال `BLOCKED`. الخطوات المتبقية (نقرتان في الواجهة، أو توكن
+> بصلاحية `Administration: write`) في §3أ. واللقطة قبل التعديل جاهزة في
+> `docs/evidence/ruleset-backup-2026-12-26.json`.
 
 **كيف تقيس بنفسك قبل وبعد أي خطوة:**
 
@@ -78,9 +80,38 @@ npm run merge:check -- --pr 310
 
 ---
 
-## 3) الخيار ب — تعديل القاعدة **(نُفِّذ بقرار المالك، 2026-12-26)**
+## 3) الخيار ب — تعديل القاعدة **(قرار المالك صادر · التطبيق محجوب بصلاحية)**
 
-**ما غُيِّر بالضبط:** علم واحد فقط `require_extra_approval_for_unattributed_changes: true → false` في مجموعتَي `main-protection` (28863637) و`Protect Main Branch` (29571261). **لم تُحذف قاعدة `pull_request`**، ولم يُمسّ `required-ci-no-bypass` (30222144).
+### أ) ما تبقّى بالضبط (دقيقتان)
+
+**الطريق الأول — الواجهة (الأسرع، بلا توكن جديد):** لكل مجموعة من المجموعتين:
+
+1. افتح `https://github.com/celiaelazamey-arch/celasay/settings/rules/28863637`
+   (ثم نفس المسار بالمعرّف `29571261`).
+2. **Edit** ← أزِل علامة ☑ **Require extra approval for unattributed changes** ← **Save changes**.
+
+**الطريق الثاني — توكن بصلاحية إدارة:** توكن محدَّد الصلاحيات يمنح
+`Administration: write` على هذا المستودع، ثم الأمران أدناه بعينهما.
+
+```
+gh api -X PUT repos/celiaelazamey-arch/celasay/rulesets/28863637 \
+  --input <(jq '.rulesets["28863637"]' docs/evidence/ruleset-backup-2026-12-26.json)
+```
+
+**لا** تستخدم أمر التراجع أعلاه كما هو: هو يعيد `rules` من اللقطة، واللقطة تحمل
+العلم `true`. الصواب: نفس الأمر مع `--input` لملف مُعدَّل فيه العلم `false`.
+
+**التحقق من النتيجة بأمر واحد:** `npm run merge:check -- --pr 310` — يجب أن ينتقل
+الحكم من `blocked:approval-self` إلى `ready` (أو `blocked:checks-pending` حتى
+تنتهي الفحوص)، ثم `gh pr merge 310 --merge` بلا `--admin`.
+
+### ب) ما سيُغيَّر بالضبط عند التطبيق
+
+علم واحد فقط `require_extra_approval_for_unattributed_changes: true → false` في مجموعتَي `main-protection` (28863637) و`Protect Main Branch` (29571261). **لن تُحذف قاعدة `pull_request`**، ولن يُمسّ `required-ci-no-bypass` (30222144).
+
+**ما آل إليه المحاولة الأولى (مُسجَّل):** `gh api -X PUT` على المجموعتين ←
+`403 Resource not accessible by integration`. أي أن العائق ليس القرار ولا الكود،
+بل نطاق التوكن — وهذا حدّ يُميِّزه القياس لا التخمين.
 
 **اللقطة والتراجع:** `docs/evidence/ruleset-backup-2026-12-26.json` يحمل تعريف المجموعات الثلاث كاملًا قبل التعديل. التراجع = إعادة رفع `rules` من الملف إلى نفس المعرّف:
 
@@ -116,6 +147,6 @@ gh api -X PUT repos/celiaelazamey-arch/celasay/rulesets/29571261   --input <(jq 
 
 | التاريخ | القرار | الدليل |
 |---|---|---|
-| 2026-12-26 | الخيار (ب): إلغاء شرط المراجع الإضافي — بقرار المالك الصريح «الغي شرط المراجع» | `gh api .../rulesets/28863637` و`/29571261` → العلم `false` · اللقطة: `docs/evidence/ruleset-backup-2026-12-26.json` · `required-ci-no-bypass` بلا تغيير |
+| 2026-12-26 | الخيار (ب): إلغاء شرط المراجع الإضافي — بقرار المالك الصريح «الغي شرط المراجع» | **القرار موثَّق · التنفيذ معلَّق:** `PUT rulesets/{28863637,29571261}` → `403 Resource not accessible by integration` (توكن بلا `Administration: write`). اللقطة جاهزة، والخطوتان في §3أ |
 
 > يُملأ هذا الجدول بالصفّ الأول عند تنفيذ أي خيار — مع مخرَج `npm run merge:check` قبل وبعد.

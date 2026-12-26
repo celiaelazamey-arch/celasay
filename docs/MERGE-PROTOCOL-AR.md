@@ -175,8 +175,11 @@ gh pr review 309 --approve  → Can not approve your own pull request
 لكل دمج. **النسبة تُصلح السجل، ولا تفتح الباب.**
 
 **الحلّ الذي اختاره المالك (2026-12-26):** إلغاء العلم نفسه —
-`require_extra_approval_for_unattributed_changes` صار `false` في
-`main-protection` و`Protect Main Branch`. الفحوص الإلزامية الخمس بقيت بلا
+`require_extra_approval_for_unattributed_changes` إلى `false` في
+`main-protection` و`Protect Main Branch`. **القرار صادر والتطبيق معلَّق:**
+`PUT /rulesets/*` ردّ `403 Resource not accessible by integration` (التوكن بلا
+`Administration: write`)، والعلم لا يزال `true`. الخطوتان في
+`docs/REVIEWER-IDENTITY-AR.md` §3أ. الفحوص الإلزامية الخمس بقيت بلا
 متجاوز (`required-ci-no-bypass`)، واللقطة والتراجع في
 `docs/evidence/ruleset-backup-2026-12-26.json` و`docs/REVIEWER-IDENTITY-AR.md` §3.
 ومن تاريخه، **دمج بلا `--admin` هو المسار الطبيعي**، و`--admin` يعود استثناءً
@@ -187,7 +190,7 @@ gh pr review 309 --approve  → Can not approve your own pull request
 | التاريخ | الطلب | السبب | القرار |
 |---|---|---|---|
 | 2026-12-26 | #309 | القاعدة تطلب موافقة هوية غير مؤلّف الطلب، و`gh pr review --approve` يردّ «Can not approve your own pull request»؛ والنشر للإنتاج لا يحدث إلا من `main`، والمطلوب إيصال التحديث إلى `celasay.vercel.app` | تجاوز واحد بطلب المالك الصريح، مسجَّل في تعليق PR #309 وفي هذا الجدول |
-| 2026-12-26 | #310 | بعد إلغاء شرط المراجع صار الدمج ممكنًا بلا تجاوز — **لم يُستخدم `--admin`** | `npm run merge:check` → `ready`، ثم `gh pr merge 310 --merge` |
+| 2026-12-26 | #310 | بعد إلغاء شرط المراجع صار الدمج ممكنًا بلا تجاوز: `npm run merge:check` → `ready`، ثم `gh pr merge 310 --merge` | `gh api -X PUT rulesets/{28863637,29571261}` ← **403**؛ التطبيق مؤجَّل حتى §3أ |
 
 **قاعدة الجدول:** كل تجاوز يُسجَّل بصفّ — أو لا يُحتسب إنجازًا. ولم يُعدَّل أي
 إعداد حماية لهذا التجاوز.
