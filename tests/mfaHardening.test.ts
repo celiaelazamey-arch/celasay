@@ -125,10 +125,14 @@ describe('AAL2 enforcement on the cookie path (the one the browser takes)', () =
 });
 
 // ---------------------------------------------------------------------------
-// 2. تجاوزات shouldEnforceAal2 — عبر requireUser نفسه، لا عبر الدالة وحدها
+// 2. لا إعفاءات: المسار الكاتب والمشرف يطلبان AAL2 عبر requireUser نفسه
+//
+// كان هنا استثناء staging يعفي هوية `ADMIN_USER_IDS` من العامل الثاني، ويعفي
+// `/api/vercel` للجميع. أُزيل يوم 2026-12-25 (docs/MFA-OPERATIONS-AR.md).
+// هذه الحالات كانت تمرّ قبل الإزالة، وصارت تفشل بـ403 — وهذا هو الإثبات.
 // ---------------------------------------------------------------------------
-describe('AAL2 exemptions are exercised through requireUser, not only as a pure function', () => {
-  it('leaves /api/health reachable at AAL1', async () => {
+describe('AAL2 has no identity or write-path exemptions (removed 2026-12-25)', () => {
+  it('still leaves the read-only health surface reachable at AAL1', async () => {
     mockRouteClient({
       getUser: vi.fn(async () => ({ data: { user: { id: 'u-123', email: 'o@e.com', factors: [VERIFIED_FACTOR] } }, error: null })),
       getSession: vi.fn(async () => ({ data: { session: { access_token: jwt('aal1') } }, error: null })),
@@ -137,23 +141,46 @@ describe('AAL2 exemptions are exercised through requireUser, not only as a pure 
     expect(res.ok).toBe(true);
   });
 
-  it('leaves /api/vercel reachable at AAL1 for the same user', async () => {
+  it('rejects AAL1 on the deploy surface (/api/vercel) — a write path', async () => {
     mockRouteClient({
       getUser: vi.fn(async () => ({ data: { user: { id: 'u-123', email: 'o@e.com', factors: [VERIFIED_FACTOR] } }, error: null })),
       getSession: vi.fn(async () => ({ data: { session: { access_token: jwt('aal1') } }, error: null })),
     });
     const res = await requireUser(cookieRequest('/api/vercel'));
-    expect(res.ok).toBe(true);
+    expect(res.ok).toBe(false);
+    if (!res.ok) {
+      expect(res.response.status).toBe(403);
+      expect((await res.response.json()).error).toBe('mfa-required');
+    }
   });
 
-  it('leaves an ADMIN_USER_IDS identity reachable at AAL1', async () => {
+  it('rejects AAL1 for an ADMIN_USER_IDS identity — an env var is not a second factor', async () => {
     vi.stubEnv('ADMIN_USER_IDS', 'u-123');
-    mockRouteClient({
-      getUser: vi.fn(async () => ({ data: { user: { id: 'u-123', email: 'o@e.com', factors: [VERIFIED_FACTOR] } }, error: null })),
-      getSession: vi.fn(async () => ({ data: { session: { access_token: jwt('aal1') } }, error: null })),
-    });
-    const res = await requireUser(cookieRequest('/api/agent'));
-    expect(res.ok).toBe(true);
+    try {
+      mockRouteClient({
+        getUser: vi.fn(async () => ({ data: { user: { id: 'u-123', email: 'o@e.com', factors: [VERIFIED_FACTOR] } }, error: null })),
+        getSession: vi.fn(async () => ({ data: { session: { access_token: jwt('aal1') } }, error: null })),
+      });
+      const res = await requireUser(cookieRequest('/api/agent'));
+      expect(res.ok).toBe(false);
+      if (!res.ok) expect(res.response.status).toBe(403);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it('lets the same admin identity through once the session is AAL2', async () => {
+    vi.stubEnv('ADMIN_USER_IDS', 'u-123');
+    try {
+      mockRouteClient({
+        getUser: vi.fn(async () => ({ data: { user: { id: 'u-123', email: 'o@e.com', factors: [VERIFIED_FACTOR] } }, error: null })),
+        getSession: vi.fn(async () => ({ data: { session: { access_token: jwt('aal2') } }, error: null })),
+      });
+      const res = await requireUser(cookieRequest('/api/agent'));
+      expect(res.ok).toBe(true);
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 });
 

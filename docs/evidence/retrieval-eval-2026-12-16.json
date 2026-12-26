@@ -10,7 +10,7 @@
   "corpus": {
     "source": "Git-tracked UTF-8 text files read from the local working tree",
     "files": 871,
-    "sha256": "8b88193b013f91c7d0caf20577d1de9430928efcfd9affc7b97bde1108a81abf",
+    "sha256": "498c40417cd9b7590b2eb35353e611eea855fde15ea42a64a0dfa9e426af5589",
     "ranker": "src/lib/repoRetrieval.ts::rankFiles",
     "scannedCharactersPerFile": 8000,
     "beyondPrefixSymbolLookup": "exact whole code identifiers from query/alias variants across the remaining file content",
@@ -1822,10 +1822,6 @@
           "score": 3
         },
         {
-          "path": "docs/MFA-OPERATIONS-AR.md",
-          "score": 3
-        },
-        {
           "path": "docs/RABBANI-LAWS-CRITIQUE-AR.md",
           "score": 3
         },
@@ -1835,6 +1831,10 @@
         },
         {
           "path": "docs/STATE-DOSSIER-AR.md",
+          "score": 3
+        },
+        {
+          "path": "docs/VERIFICATION-REPORT-2026-12-12-AR.md",
           "score": 3
         },
         {

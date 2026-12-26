@@ -6,15 +6,33 @@ export function requiresAal2(currentLevel: AuthenticatorLevel, hasVerifiedFactor
 }
 
 /**
- * TEMPORARY STAGING EXCEPTION: admin identities and management endpoints keep
- * their existing AAL1 policy only until real TOTP + recovery-code verification
- * passes in a non-production Supabase project. Remove both exemptions together
- * in a separate change after that evidence is recorded; never leave only one.
+ * سياسة AAL2 — **بلا إعفاء هويات** (أُزيل استثناء staging في 2026-12-25).
+ *
+ * ما كان: استثناء واحد يعفي هويات `ADMIN_USER_IDS` من العامل الثاني على كل
+ * المسارات، ويعفي `/api/vercel` للجميع. القياس الذي أوجب الإزالة: أعلى حساب
+ * صلاحية وأخطر مسار كتابة (النشر) كانا يُكتفيان بكلمة المرور وحدها — أي أن
+ * العامل الثاني كان محذوفًا بالضبط عند النقطة التي يحتاجها أكثر، ومَن سرق
+ * كلمة مرور المالك لا يحتاج رمز TOTP للوصول إلى مسار النشر.
+ *
+ * ما بقي معفى — **مبرر دائم مكتوب** لا مؤقت، ومثبَّت في `SECURITY.md`:
+ * `/api/health` و`/api/health/subsystems`. كلاهما **قراءة فقط**، وهما السطحان
+ * اللذان يحتاجهما المشغّل حين تكون MFA نفسها هي المعطوبة (قرار: هل العطل في
+ * العامل الثاني أم في الخدمة؟). لا كتابة ولا بيانات مستخدم فيهما؛ تفاصيل
+ * التقرير محصورة بمشرف عبر `ADMIN_USER_IDS` **داخل المسار نفسه**، لا بهذا
+ * الحارس. ولذلك لا تعود الدالة تقرأ الهوية إطلاقًا: السياسة صارت خاصة
+ * بالمسار وحده، والقاعدة أضيق من أي قائمة أسماء.
+ *
+ * باب الطوارئ لم يُمَس: `MFA_FEATURE_DISABLED=1` أو مفتاح Upstash
+ * (`celasay:mfa:disabled` بـTTL ≤ ساعتين) يعطّل الفرض كله بلا نشر جديد،
+ * فالمشرف الذي فقد جهازه يعود إلى AAL1 مؤقتًا بلا تدخّل خارجي.
  */
-export function shouldEnforceAal2(userId: string, pathname: string): boolean {
-  const admins = (process.env.ADMIN_USER_IDS || '').split(',').map((id) => id.trim()).filter(Boolean);
-  if (admins.includes(userId)) return false;
-  return !['/api/vercel', '/api/health', '/api/health/subsystems'].includes(pathname);
+const READ_ONLY_EXEMPT_PATHS: ReadonlySet<string> = new Set([
+  '/api/health',
+  '/api/health/subsystems',
+]);
+
+export function shouldEnforceAal2(pathname: string): boolean {
+  return !READ_ONLY_EXEMPT_PATHS.has(pathname);
 }
 
 export function aalFromAccessToken(token: string | null | undefined): AuthenticatorLevel {
