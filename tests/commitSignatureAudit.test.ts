@@ -81,13 +81,14 @@ const MERGE_UNSIGNED = [
   'دمج بلا توقيع التزام (mergetag ليس توقيعًا)',
 ].join('\n');
 
-const record = (sha, raw) => ({ sha, ...inspectCommitObject(raw) });
+const record = (sha: string, raw: string) => ({ sha, ...inspectCommitObject(raw) });
 
 describe('splitCommitObject — فاصل الترويسات والرسالة', () => {
   it('يجمع أسطر التوقيع المتعددة داخل الترويسة ولا يخلطها بالرسالة', () => {
     const { headers, message } = splitCommitObject(SIGNED_PGP);
-    const sig = headers.find((h) => h.key === 'gpgsig');
+    const sig = headers.find((h: { key: string }) => h.key === 'gpgsig');
     expect(sig).toBeDefined();
+    if (!sig) throw new Error('gpgsig header must exist in a signed commit');
     expect(sig.continuation).toHaveLength(4);
     expect(sig.continuation[0]).toBe('');
     expect(sig.continuation.at(-1)).toContain('END PGP SIGNATURE');
