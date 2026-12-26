@@ -8,6 +8,35 @@
 
 > آخر تحديث: 2026-12-10 · الفرع `arena/88f9f874-celasay`
 
+## 0‑أ) الحالة الموثّقة مقابل حالة العمل (قياس 2026-12-26)
+
+**العدّاد المقيس:** هذا المستند يقول «مُوثَّق» عن **١٩** اسمًا و«مطلوب/اختياري» عن **٢٨**، ولا يثبت أن
+**واحدًا** منها مثبّت على Vercel. لكن حالة التشغيل نفسها صارت **مقيسة من الخارج** لعدد من البنود:
+`/api/health` يكشفها، وقياسها بتاريخ 2026-12-26 هو المرجع هنا (نسخة `main` عند
+`a1ccc9e05260b81e5faef0a3e14758656ce1d8b8`).
+
+| البند | الحالة | كيف عُرِفت |
+|---|---|---|
+| `NEXT_PUBLIC_SUPABASE_URL` | 🟢 مثبّت | `supabaseSyncConfigured=true` في `/api/health` |
+| `SUPABASE_SERVICE_ROLE_KEY` | 🟢 مثبّت | نفس العلامة + شرط `serviceKey` في `notionConnector.ts:53` |
+| `UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN` (أو `KV_REST_API_*`) | 🟢 مثبّت | `distributedRateLimit=true` عبر `isRedisConfigured(env)` في `src/lib/rateLimit.ts:50-54`، و`subsystems.metrics: "redis"` — **وليس `REDIS_URL`**: هذا الاسم لا يقرأه كود إطلاقًا (أسقطه حارس `tests/envMatrix.test.ts` عند أول مسودة لهذا الجدول، وهو الدليل الحيّ على جدواه)
+| `VERCEL_TOKEN` | 🟢 مثبّت | `vercelApiConfigured=true` (`route.ts:208` يقارن به) |
+| مفاتيح Google Drive | 🟢 مثبّت | `googleDriveConnectorConfigured=true` + `googleDrivePinnedFolderDigest="53c02e3ac03c"` |
+| Google Workspace | 🟢 مثبّت | `googleWorkspaceConnectorConfigured=true` |
+| GitHub | 🟢 مثبّت | `githubConnectorConfigured=true` |
+| `CELASAY_MAKER_CHECKER` | 🟢 على الوضع الآمن | `makerCheckerEnabled=true` (`route.ts:229`: يعمل ما لم يُكتب `off`) |
+| `NOTION_*` · `LINEAR_*` · `DROPBOX_*` | ⚪ **لم تُقس** | العلامات الثلاث `false` — لا يفرّق بين «غير مثبّت» و«مثبّت ولم يكتمل الربط» |
+| `BATTLE_VOTE_SECRET` | ⚪ لم تُقس | `battleLeaderboardSigningConfigured=false` (≥ 32 حرفًا، `battleReceipt.ts:24-26`) |
+| `CELASAY_PLAN_CARD` | ⚪ لم تُقس | `planCardEnabled=false` — **والقيمة الوحيدة المقبولة هي `on`** (`route.ts:227`)، فكتابة `true` لا تفعّله |
+| `TOKEN_ENCRYPTION_KEY` | 🟢 مثبّت بالاستنتاج | لا يكشفه `/api/health`، لكن سطر Drive أعلاه لا يتحقق بدونه (`googleDriveConnector.ts:115`) |
+
+العدد المقيس من جدول §0‑أ: **9 موثَّقة + 3 لم تُقس** (الصفّ الأخير موثَّت بالاستنتاج لا بالكشف المباشر).
+
+**الفائدة العملية للمالك:** بما أن الشرط المشترك للموصّلات الثلاثة (`clientId && clientSecret &&
+serviceKey && isTokenEncryptionConfigured()`) مقطوع نصفه — فإن `SUPABASE_SERVICE_ROLE_KEY` و
+`TOKEN_ENCRYPTION_KEY` موجودان فعلًا — فالناقص هو **أزواج client id/secret نفسها فقط**، لا بنية تحتية.
+
+
 ---
 
 ## 0) الخلاصة التنفيذية (لغير المبرمجين)
@@ -22,7 +51,7 @@
 
 **الأولوية القصوى الآن — بعد القياس (§12):**
 - `SUPABASE_SERVICE_ROLE_KEY`: **مُثبت الوجود في Production** (`supabaseSyncConfigured=true`) ⇒ لا عمل مطلوبًا عليه.
-- `TOKEN_ENCRYPTION_KEY`: **لم يُقس** (لا يكشفه `/api/health`) — يبقى بند التحقق الأول لأنه يقرّر سلامة كل مسار موصّل.
+- `TOKEN_ENCRYPTION_KEY`: **مُثبت الوجود في Production بالقياس غير المباشر، لا بالكشف** — `/api/health` لا يفشيه، لكن `googleDriveConnectorConfigured=true` لا يتحقق إلا به: `src/lib/googleDriveConnector.ts:115` تشترط `clientId && clientSecret && serviceKey && isTokenEncryptionConfigured()`، و`src/lib/tokenEncryption.ts:174-176` تشترط طولًا ≥ 16. وبما أن Notion/Linear/Dropbox/GitHub تشترط نفس الشرط (`notionConnector.ts:53`، `connectors/linear.ts:58`، `connectors/dropbox.ts:58`، `connectors/github.ts:44`) فالعامل المشترك المفقود ليس مفتاح التشفير بل **أزواج client id/secret نفسها**: `NOTION_CLIENT_ID|SECRET`، `LINEAR_CLIENT_ID|SECRET`، `DROPBOX_CLIENT_ID|SECRET` (القياس من `src/`؛ و`BATTLE_VOTE_SECRET` ≥ 32 حرفًا، و`CELASAY_PLAN_CARD=on` حرفيًا). الحارس في `tests/envMatrixProductionDefaults.test.ts` يربط نصّ هذه السلسلة بالشيفرة.
 - **Preview**: ما زال بلا تهيئة مؤكَّدة، وهو ما يفسّر عجز روابط المعاينة عن تسجيل الدخول.
 
 **تصنيف الأثر — مهم:** تأكّد غياب أحدهما عن **Production** فهذا **عطل خدمة لا ميزة معطّلة**:
