@@ -118,6 +118,17 @@ export interface BuildContextInput extends ContextBudget {
   layers: ContextLayer[];
   /** تجاوز العلم صراحةً (للاختبارات والنداء من مسار يحمل قراره). */
   enabled?: boolean;
+  /**
+   * فاصل الطبقات في الموجّه النهائي. الافتراضي `LAYER_SEPARATOR`.
+   * `''` لمن يبني طبقاتٍ تحمل فواصلها بنفسها (مسار `/api/agent`) كي يكون
+   * الناتج مطابقًا حرفيًا للقديم عند سعة كافية.
+   */
+  separator?: string;
+  /**
+   * `true` ⇒ يُرسَل بالترتيب الذي وصلت به الطبقات، والأولوية تحكم **الاقتطاع
+   * وحده**. الافتراضي `false` (يُرسَل بترتيب الأولوية).
+   */
+  preserveOrder?: boolean;
 }
 
 /** فصل الطبقات في الموجّه النهائي — ثابت واحد كي لا يختلف مساران. */
@@ -195,7 +206,11 @@ function normalizeBudget(value: number): number {
  * المسار القديم: لا اقتطاع، لا إعادة ترتيب، لا أثر للميزانية على المحتوى.
  * `budget` تُنسخ إلى النتيجة للقراءة فقط، و`notes` تُعلن الوضع.
  */
-function buildLegacy(layers: ContextLayer[], budgetTokens: number): BuiltContext {
+function buildLegacy(
+  layers: ContextLayer[],
+  budgetTokens: number,
+  separator: string
+): BuiltContext {
   const built: BuiltLayer[] = layers.map((layer) => {
     const tokens = estimateTokens(layer.content);
     return {
@@ -211,7 +226,7 @@ function buildLegacy(layers: ContextLayer[], budgetTokens: number): BuiltContext
   const used = built.reduce((sum, l) => sum + l.tokens, 0);
   return {
     mode: 'legacy',
-    prompt: built.map((l) => l.content).join(LAYER_SEPARATOR),
+    prompt: built.map((l) => l.content).join(separator),
     layers: built,
     tokens: { budget: budgetTokens, frozen: 0, used, estimatedBefore: used, estimatedAfter: used },
     notes: ['legacy-mode'],
@@ -222,72 +237,86 @@ function buildLegacy(layers: ContextLayer[], budgetTokens: number): BuiltContext
  * المسار v2: ثابت أولًا بلا اقتطاع، ثم متغيّر بالأولوية حتى نفاد الميزانية.
  * نقي وحتمي: نفس المدخلات ⇒ نفس المخرجات، بلا وقت ولا عشوائية.
  */
-function buildV2(layers: ContextLayer[], rawBudget: number): BuiltContext {
+function buildV2(
+  layers: ContextLayer[],
+  rawBudget: number,
+  separator: string,
+  preserveOrder: boolean
+): BuiltContext {
   const notes: string[] = ['v2-mode'];
   if (!Number.isFinite(rawBudget) || rawBudget < 0) notes.push('invalid-budget-treated-as-zero');
   const budget = normalizeBudget(rawBudget);
 
-  const frozenLayers = layers.filter((l) => isFrozen(String(l.id)));
-  const variableLayers = layers
-    .map((layer, index) => ({ layer, index }))
+  const indexed = layers.map((layer, index) => ({ layer, index }));
+  const frozenEntries = indexed.filter((entry) => isFrozen(String(entry.layer.id)));
+  const variableEntries = indexed
     .filter((entry) => !isFrozen(String(entry.layer.id)))
     .sort((a, b) => {
-      const rankDiff = variableRank(String(a.layer.id)) - variableRank(String(b.layer.id));
+      const rankDiff =
+        variableRank(String(a.layer.id)) - variableRank(String(b.layer.id));
       return rankDiff !== 0 ? rankDiff : a.index - b.index;
-    })
-    .map((entry) => entry.layer);
+    });
 
-  for (const layer of variableLayers) {
+  for (const { layer } of variableEntries) {
     if (variableRank(String(layer.id)) === VARIABLE_PRIORITY.length) {
       notes.push(`unknown-layer-treated-as-variable:${String(layer.id).slice(0, 40)}`);
     }
   }
 
-  const built: BuiltLayer[] = [];
+  const decided: { index: number; layer: BuiltLayer }[] = [];
   let frozenUsed = 0;
-  for (const layer of frozenLayers) {
+  for (const { layer, index } of frozenEntries) {
     const tokens = estimateTokens(layer.content);
     frozenUsed += tokens;
-    built.push({
-      id: String(layer.id),
-      content: layer.content,
-      tokens,
-      originalTokens: tokens,
-      truncated: false,
-      dropped: false,
-      kind: 'frozen',
+    decided.push({
+      index,
+      layer: {
+        id: String(layer.id),
+        content: layer.content,
+        tokens,
+        originalTokens: tokens,
+        truncated: false,
+        dropped: false,
+        kind: 'frozen',
+      },
     });
   }
   if (frozenUsed > budget) notes.push('frozen-over-budget');
 
   let remaining = budget - frozenUsed;
-  for (const layer of variableLayers) {
+  for (const { layer, index } of variableEntries) {
     const id = String(layer.id);
     const originalTokens = estimateTokens(layer.content);
     const keep = TRUNCATION_KEEP[id as ContextLayerId] ?? 'head';
     if (remaining <= 0) {
       notes.push(`dropped-no-budget:${id.slice(0, 40)}`);
-      built.push({
-        id,
-        content: '',
-        tokens: 0,
-        originalTokens,
-        truncated: false,
-        dropped: true,
-        kind: 'variable',
+      decided.push({
+        index,
+        layer: {
+          id,
+          content: '',
+          tokens: 0,
+          originalTokens,
+          truncated: false,
+          dropped: true,
+          kind: 'variable',
+        },
       });
       continue;
     }
     if (originalTokens <= remaining) {
       remaining -= originalTokens;
-      built.push({
-        id,
-        content: layer.content,
-        tokens: originalTokens,
-        originalTokens,
-        truncated: false,
-        dropped: false,
-        kind: 'variable',
+      decided.push({
+        index,
+        layer: {
+          id,
+          content: layer.content,
+          tokens: originalTokens,
+          originalTokens,
+          truncated: false,
+          dropped: false,
+          kind: 'variable',
+        },
       });
       continue;
     }
@@ -295,23 +324,33 @@ function buildV2(layers: ContextLayer[], rawBudget: number): BuiltContext {
     const tokens = estimateTokens(content);
     remaining -= tokens;
     notes.push(`truncated-to-budget:${id.slice(0, 40)}`);
-    built.push({
-      id,
-      content,
-      tokens,
-      originalTokens,
-      truncated: true,
-      dropped: content.length === 0,
-      kind: 'variable',
+    decided.push({
+      index,
+      layer: {
+        id,
+        content,
+        tokens,
+        originalTokens,
+        truncated: true,
+        dropped: content.length === 0,
+        kind: 'variable',
+      },
     });
   }
+
+  // الترتيب: افتراضيًا قرار الباني (الثابت ثم المتغيّر بالأولوية)؛
+  // و`preserveOrder` يُبقي ترتيب الوصول كي يظل الموجّه مطابقًا للقديم.
+  const ordered = preserveOrder
+    ? [...decided].sort((a, b) => a.index - b.index)
+    : decided;
+  const built: BuiltLayer[] = ordered.map((entry) => entry.layer);
 
   const emitted = built.filter((l) => !l.dropped);
   const before = built.reduce((sum, l) => sum + l.originalTokens, 0);
   const used = emitted.reduce((sum, l) => sum + l.tokens, 0);
   return {
     mode: 'v2',
-    prompt: emitted.map((l) => l.content).join(LAYER_SEPARATOR),
+    prompt: emitted.map((l) => l.content).join(separator),
     layers: built,
     tokens: { budget, frozen: frozenUsed, used, estimatedBefore: before, estimatedAfter: used },
     notes,
@@ -326,5 +365,9 @@ export function buildContext(input: BuildContextInput): BuiltContext {
   const layers = Array.isArray(input?.layers) ? input.layers : [];
   const budget = Number(input?.budgetTokens);
   const enabled = input?.enabled ?? isContextEngineV2Enabled();
-  return enabled ? buildV2(layers, budget) : buildLegacy(layers, Number.isFinite(budget) ? budget : 0);
+  const separator = typeof input?.separator === 'string' ? input.separator : LAYER_SEPARATOR;
+  const preserveOrder = input?.preserveOrder === true;
+  return enabled
+    ? buildV2(layers, budget, separator, preserveOrder)
+    : buildLegacy(layers, Number.isFinite(budget) ? budget : 0, separator);
 }

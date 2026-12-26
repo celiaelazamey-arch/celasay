@@ -9,8 +9,8 @@
   },
   "corpus": {
     "source": "Git-tracked UTF-8 text files read from the local working tree",
-    "files": 896,
-    "sha256": "79547aa3e3c34503ca33e27609c24b74767631644cca5f6d77ccb13bef7a5863",
+    "files": 898,
+    "sha256": "a8bd48a952e2bd9eb95342eae7cecfebc04b107d95a3f25eb2a8974ef9f51bcf",
     "ranker": "src/lib/repoRetrieval.ts::rankFiles",
     "scannedCharactersPerFile": 8000,
     "beyondPrefixSymbolLookup": "exact whole code identifiers from query/alias variants across the remaining file content",
@@ -614,6 +614,10 @@
           "score": 3
         },
         {
+          "path": "src/lib/agentEngine.ts",
+          "score": 3
+        },
+        {
           "path": "tests/localLearningLoop.test.ts",
           "score": 3
         },
@@ -635,10 +639,6 @@
         },
         {
           "path": "docs/CELIA-GOLDEN-RUNNER-DESIGN-AR.md",
-          "score": 2
-        },
-        {
-          "path": "docs/LAZY-MILLIONAIRE-EXECUTION-PLAN-AR.md",
           "score": 2
         }
       ]
@@ -1094,6 +1094,10 @@
           "score": 3
         },
         {
+          "path": "src/lib/agentEngine.ts",
+          "score": 3
+        },
+        {
           "path": "tests/localLearningLoop.test.ts",
           "score": 3
         },
@@ -1115,10 +1119,6 @@
         },
         {
           "path": "docs/CELIA-GOLDEN-RUNNER-DESIGN-AR.md",
-          "score": 2
-        },
-        {
-          "path": "docs/LAZY-MILLIONAIRE-EXECUTION-PLAN-AR.md",
           "score": 2
         }
       ]

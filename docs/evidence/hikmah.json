@@ -133,7 +133,7 @@
     }
   ],
   "modules": 244,
-  "reachable": 225,
+  "reachable": 226,
   "unlinked": [
     "src/lib/architectureEvidence.ts",
     "src/lib/cells/arabicCell.ts",
@@ -142,7 +142,6 @@
     "src/lib/cells/evals/golden.ts",
     "src/lib/cells/examples.ts",
     "src/lib/cells/index.ts",
-    "src/lib/contextBuilder.ts",
     "src/lib/goldenRunner.ts",
     "src/lib/quotaReservation.ts",
     "src/lib/snapshotAggregate.ts",
