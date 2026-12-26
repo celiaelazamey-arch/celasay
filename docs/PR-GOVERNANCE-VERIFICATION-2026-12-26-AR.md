@@ -1,6 +1,8 @@
 # تحقّق حوكمة الـPR وقائمة الإصدار — celasay (معيار 2027)
 
-**تاريخ القياس:** 2026-12-26 (UTC) · **الفرع المقيس:** `arena/734b9549-celasay` · **SHA الأساس:** `14527b76ebebc99573ca58a13ca81a684213fdaf` (`main`، دمج PR #316) · **حالة الفرع:** بلا تغييرات وظيفية — هذا الملف وحده هو التغيير.
+**تاريخ القياس:** 2026-12-26 (UTC) · **الفرع المقيس:** `arena/734b9549-celasay` · **SHA الأساس:** `14527b76ebebc99573ca58a13ca81a684213fdaf` (`main`، دمج PR #316) · **حالة الفرع:** بلا تغييرات وظيفية في التطبيق — التغيير توثيقي + أداة قياس واحدة.
+
+**المراجعة 2 (2026-12-26، بعد إجراءات P0):** أُضيف دليل الصلاحية الحرفي لفجوات `403` (ترويسات الاستجابة)، وأُضيفت أداة قياس التوقيع `tools/commitSignatureAudit.mjs` مع 18 اختبارًا، وأُعيدت صياغة §9 إلى **«كما هو مبني»** بدلًا من قائمة تدّعي مكوّنات غائبة. الحكم لم يتغير: **`HOLD / BLOCK`**، لأن ما أُغلق هو *إثبات الفجوة* لا الفجوة نفسها.
 
 **بيئة القياس:** Ubuntu sandbox · Node `v22.22.3` (الحزمة تطلب `^24 || >=26` — تحذير `EBADENGINE` غير مُسقِط) · npm `10.9.8` · Python `3.11.2` · بلا مفاتيح مزوّدين · بلا وصول لـ Supabase الإنتاج · بلا `cdn.playwright.dev`.
 
@@ -45,9 +47,9 @@
 | 1 | تثبيت نظيف | `npm ci` | ✅ 484 حزمة، 17s (تحذير `EBADENGINE` فقط) |
 | 2 | Lint | `npx eslint .` | ✅ نظيف، بلا مخرجات |
 | 3 | Types | `npx tsc --noEmit` | ✅ `exit=0` |
-| 4 | Vitest (كامل) | `npm test` | ✅ **244 ملفًا / 3489 اختبارًا** (209s) |
+| 4 | Vitest (كامل) | `npm test` | ✅ **3489 اختبارًا في 244 ملفًا** (209s) — قبل إضافة أداة القياس |
 | 5 | Vitest (إعادة) | `npm test` | ✅ 244/244 · 3489/3489 |
-| 6 | Vitest (الجولة الثالثة، داخل التغطية) | `npm run test:coverage` | ⚠️ **1 اختبار ساقط من 3489** — لم يتكرر في الجولتين التاليتين (تفاصيل §7.6) |
+| 6 | Vitest (الجولة الثالثة، داخل التغطية) | `npm run test:coverage` | ⚠️ **1 اختبار ساقط من 3489** — لم يُفسَّر ولم يُحفظ اسمه (المخرج مُرشَّح)؛ لم يتكرر (§7.6) |
 | 7 | التغطية | `npm run test:coverage` (إعادة) | ✅ `All files: 85.47% stmts · 74.55% branch · 83.28% funcs · 87.94% lines` |
 | 8 | Python | `python3 -m unittest discover -s tests -p 'test_*.py'` | ✅ `Ran 544 tests … OK (skipped=1)` |
 | 9 | node:test | `node tools/nodeTestSuite.mjs` | ✅ 9 ملفات · 102 اختبار · 101 نجح · 1 تخطٍّ · 0 فشل |
@@ -56,12 +58,16 @@
 | 12 | بوابات المستودع | `hikmah --check` · `env_matrix_audit` · `theories_gate` · `capabilityTable` · `changelogCheck` | ✅ 60.5% hikmah · 61/61 متغيّرًا · 31/31 مبدأً · 18 صفًا · 270 مدخلًا |
 | 13 | تحقق حقيقي (ساكن) | `python3 tools/verify_real.py --static-only --no-write` | ✅ `ok: true` · 42 مسارًا · `missing_auth: []` · `missing_rate_limit: []` · `dangerous_patterns: 0` · `hardcoded_secrets: []` · `unpinned workflows: []` |
 | 14 | تشغيلات GitHub | `gh run list` | ✅ CI + CodeQL + Deploy + Post-deploy = `success` على `main` عند `2026-12-26T10:01Z` |
-| 15 | تنبيهات CodeQL | `gh api …/code-scanning/alerts` | ⛔ `403 Resource not accessible by integration` |
-| 16 | تنبيهات الأسرار | `gh api …/secret-scanning/alerts` | ⛔ `403` |
-| 17 | حماية الفرع | `gh api …/branches/main/protection` | ⛔ `403` |
+| 15 | تنبيهات CodeQL | `gh api -i …/code-scanning/alerts` | ⛔ `403` — والترويسات تحسم السبب: `X-Accepted-Github-Permissions: security_events=read` و`X-Oauth-Scopes:` **فارغة** ⇒ توكن تطبيق (App installation) بلا صلاحية `security_events`، لا «خطأ شبكة» |
+| 16 | تنبيهات الأسرار | `gh api …/secret-scanning/alerts` | ⛔ `403` لنفس السبب؛ و`security_and_analysis: null` في بيانات المستودع ⇒ إعدادات الفحص غير مقروءة أصلًا بهذا التوكن |
+| 17 | حماية الفرع | `gh api …/branches/main/protection` | ⛔ `403` (`administration` غائبة) — مع أن `permissions.admin: true` على مستوى المستودع، أي أن القيد في صلاحيات التطبيق لا في العضوية |
 | 18 | Playwright | `npx playwright install chromium` | ⛔ `ECONNRESET cdn.playwright.dev` — لا متصفح، لا E2E |
 | 19 | بوابات الانحراف بعد إضافة هذا التقرير | `node tools/precommit.mjs` ثم `--check` · `nation_builder --check` · `capabilities:check` · `theories_gate` · `env_matrix` · `hikmah --check` | ✅ كلها خضراء بعد إعادة التوليد (`STATE-DOSSIER`, `nation-map.svg`, `nexusMap.json`, `autonomy-panel`, `retrieval-eval`)، و`README` انتقل من 137 إلى 138 مستندًا |
 | 20 | Vitest بعد إضافة التقرير (الجولة الخامسة) | `npm test` + `node tools/nodeTestSuite.mjs` | ✅ 244/244 · 3489/3489 · node:test 101/102 (1 تخطٍّ) |
+| 21 | صلاحية تنبيهات الأمان (السبب الحرفي) | `gh api -i repos/…/code-scanning/alerts` | ⛔ `403` · `X-Accepted-Github-Permissions: security_events=read` · `X-Oauth-Scopes:` فارغة · `X-Oauth-Client-Id: Iv23lifFg4c9eT1T6hLC` ⇒ فجوة صلاحية تطبيق، قابلة للإغلاق من إعدادات التطبيق لا من الكود |
+| 22 | قياس توقيع الالتزامات (أداة جديدة) | `node tools/commitSignatureAudit.mjs --max 6` | ✅ الأداة تعمل: `total=6 · merges=3 (signed=3) · work=3 (signed=0) · unsigned-work=3` — والثلاثة غير الموقّعة: `71bfe4a`, `29744ac`, `84aab28`؛ `--enforce` ⇒ `exit=1` |
+| 23 | اختبار الأداة | `npx vitest run tests/commitSignatureAudit.test.ts` | ✅ 18/18 (كشف PGP/SSH، عدم اختلاق توقيع، `mergetag` ليس توقيعًا، سياسة الخروج) |
+| 24 | الجولة النهائية بعد إعادة التوليد (R7) | `npm test` · `test:coverage` · `nodeTestSuite.mjs` · `unittest` | ✅ **245/245 ملفًا · 3507/3507 اختبارًا** · تغطية 85.47% · node:test 101/102 (1 تخطٍّ) · Python 544 OK (1 تخطٍّ) |
 
 > **قيمة السطرين 19-20:** الريبو يمنع مستندًا «غير مسجَّل» — إضافة هذا التقرير أسقطت `nation_builder --check` و`nexus check` فورًا، وأُعيد توليد المشتقات حتى عادت خضراء، ثم أُعيد تشغيل الحزمة كاملة. هذا يعني أن كل رقم أعلاه صالح **للشجرة التي تحتوي هذا الملف**، لا لشجرة قبله.
 
@@ -75,7 +81,7 @@
 | البند | الحكم | الدليل | الفجوة |
 |---|---|---|---|
 | 1.1 لا تعديل مباشر على `main` أو متغيرات الإنتاج قبل المعاينة | ⛔ **غير مُتحقق** | تاريخ `main` يتقدّم بدمج PRs فقط (`14527b7`, `4ab5ef6`, `ce92b33` …)؛ لكن `gh api …/protection` = `403` | لا يمكن قراءة قاعدة الحماية. **والأخطر:** `vercel.json` يعطّل نشر Git لكل الفروع غير `main` (`deploymentEnabled.main: true` والبقية `false`، و`ignoreCommand` يتخطى غير `main`) ⇒ «معاينة Vercel قبل main» **غير ممكنة كسياسة راهنة**؛ `celasay.vercel.app` هو الإنتاج لا المعاينة |
-| 1.2 لا كسر لمسار/Auth/`Elo` | ✅ | `verify_real`: 42/42 مسارًا مسجّلًا مصادقته وبوابة معدّله (`missing_auth: []`, `missing_rate_limit: []`)؛ 3489 اختبارًا تشمل `authRoutesCoverage`, `authGateBehaviour`, `apiAccessMatrix`, `liveLeaderboard`; بناء ناجح | E2E غير منفَّذ (§5.2) — «لم ينكسر» مُثبت على مستوى الوحدة والتكامل لا على مستوى المتصفح |
+| 1.2 لا كسر لمسار/Auth/`Elo` | ✅ | `verify_real`: 42/42 مسارًا مسجّلًا مصادقته وبوابة معدّله (`missing_auth: []`, `missing_rate_limit: []`)؛ 3507 اختبارًا (245 ملفًا) تشمل `authRoutesCoverage`, `authGateBehaviour`, `apiAccessMatrix`, `liveLeaderboard`; بناء ناجح | E2E غير منفَّذ (§5.2) — «لم ينكسر» مُثبت على مستوى الوحدة والتكامل لا على مستوى المتصفح |
 | 1.3 لا أوامر تدميرية في الهجرات | ✅ | `DROP TABLE` = **0**، `TRUNCATE` = **0** على 24 هجرة؛ الموجود: 6 `drop policy if exists` (استبدال سياسات مفتوحة قديمة) + 1 `drop function if exists` بتوقيع قديم (مبرَّر في تعليق الهجرة لمنع غموض overload) | — |
 | 1.4 الأعلام الثلاثة `OFF` افتراضيًا | ❌ **غائبة** | `grep -r ff_context_engine_v2\|ff_mcp_guard_v1\|ff_slm_router_v1` = 0 على `src/ tests/ tools/` | لا يوجد نظام أعلام في المشروع. المكافئ الوحيد: `CELASAY_PLAN_CARD` (opt-in صريح `=on`) و`CELASAY_MAKER_CHECKER` (افتراضي **ON** — عكس «OFF افتراضيًا») في `src/app/api/agent/route.ts:82,789,922` و`src/app/api/health/route.ts:227,230` |
 | 1.5 Kill Switch عبر Upstash بلا Redeploy | 🟡 **موجود لكن لنطاق آخر** | `src/lib/mfaFlag.ts`: مفتاح `celasay:mfa:disabled` يُقرأ وقت الطلب، TTL أقصى 7200s، وفشل القراءة ⇒ `enforce` (fail-closed)؛ مُختبر ضد **مخزن HTTP حقيقي** لا mock (`tests/realRedisFlag.test.ts` + `tools/upstashStub.mjs`)؛ كذلك `VERCEL_DEPLOY_HALTED` في `src/lib/deployConsent.ts:142-145` | لا Kill Switch **لمحرّك السياق/MCP/SLM** لأن هذه المكوّنات غير موجودة؛ الموجود يحمي MFA والنشر فقط |
@@ -114,7 +120,7 @@
 
 | البند | الحكم | الدليل | الفجوة |
 |---|---|---|---|
-| 5.1 Vitest (أساس + حرّاس: اقتطاع، SSRF، `insufficient_context`، Idempotency) | 🟡 | ✅ الأساس: 3489/3489 في جولتين كاملتين. ✅ SSRF: `pinnedFetch.test.ts` + `security2027.test.ts:68-138`. ✅ الاقتطاع/الحدود: `agentGuardrails.test.ts:232,317,383`. ✅ Idempotency: `claimIdempotency.test.ts` | ❌ حارس `insufficient_context` غير موجود (لأن الحالة غير موجودة). ⚠️ جولة ثالثة سقط فيها اختبار واحد لم يتكرر (§7.6) |
+| 5.1 Vitest (أساس + حرّاس: اقتطاع، SSRF، `insufficient_context`، Idempotency) | 🟡 | ✅ الأساس: 3507/3507 في الشجرة النهائية (3489 قبل إضافة الأداة). ✅ SSRF: `pinnedFetch.test.ts` + `security2027.test.ts:68-138`. ✅ الاقتطاع/الحدود: `agentGuardrails.test.ts:232,317,383`. ✅ Idempotency: `claimIdempotency.test.ts` | ❌ حارس `insufficient_context` غير موجود (لأن الحالة غير موجودة). ⚠️ جولة ثالثة سقط فيها اختبار واحد لم يتكرر (§7.6) |
 | 5.2 Playwright (المسارات الأساسية + عدم كسر `Elo`/Auth) | ⛔ | 4 ملفات قائمة: `e2e/{account-isolation,auth-gate-flicker,onboarding,security-and-gate}.spec.ts`; CI يشغّلها على PRs | `npx playwright install chromium` فشل: `ECONNRESET cdn.playwright.dev`. **لم تُنفَّذ ولا اختبار واحد** |
 | 5.3 فحوصات Python / CI Gates | ✅ | 544 unittest(`OK`) · 102 node:test(`fail 0`) · hikmah 60.5% · env 61/61 · theories 31/31 · capabilities 18 · changelog 270 · verify_real `ok:true` | — |
 | 5.4 `429/5xx` Fallback بين OpenAI/Gemini/OpenRouter/**Groq** | 🟡 | السياسة موجودة ومقيسة: `isRetryableAutoProviderError` يقبل `400, 404, 429, ≥500` ويرفض المصادقة/الإلغاء (`src/lib/agentErrorPolicy.ts`); أدلة الفشل عبر المزوّدين في `security2027.test.ts:341,386,423,465`; ثلاثة مزوّدين فقط: `src/lib/models.ts:139` = `openai \| gemini \| openrouter` | **`groq` غير موجود في `src/` إطلاقًا** (`grep -r groq src/` = 0؛ يظهر فقط في `tests/envMatrix.test.ts` و`tools/env_matrix_audit.py`). بند رباعي لا يمكن أن يمرّ بثلاثة مزوّدين |
@@ -151,7 +157,7 @@
 4. **Kill switch مُثبت ضد مخزن HTTP حقيقي** (`tests/realRedisFlag.test.ts`) — لا mock؛ وهذا استثناء نادر جدًا في مشاريع مشابهة.
 5. **حدود أدوات مقيسة بالكود** لا بالـprompt (`tests/loopToolsReadOnly.test.ts` يحصر واردات المحرك).
 6. **RLS deny-by-default** في كل الجداول الحساسة + `revoke` للمجهولين.
-7. **بوابات مستودع حقيقية** لا زخرفة: 3489 اختبارًا، 544 Python، 102 node:test، وبناء ناجح — كلها في الجلسة نفسها.
+7. **بوابات مستودع حقيقية** لا زخرفة: 3507 اختبارًا، 544 Python، 102 node:test، وبناء ناجح — كلها في الجلسة نفسها، وأحد الفشلين وُجد انحرافًا حقيقيًا فأُصلح.
 
 ---
 
@@ -159,9 +165,9 @@
 
 | # | ما لم يُتحقق | السبب الدقيق | كيف يُغلق |
 |---|---|---|---|
-| U1 | تنبيهات CodeQL = 0 (بلا حرجة) | `gh api repos/.../code-scanning/alerts` ⇒ `403 Resource not accessible by integration` (صلاحية التوكن) | قراءة الصفحة `Security → Code scanning` بصلاحية `security_events`، أو تمرير `GITHUB_TOKEN` بـ`security-events: read` |
-| U2 | Secret scanning على مستوى GitHub | `403` لنفس السبب | تمكين GitHub Secret Scanning + قراءة `/secret-scanning/alerts` |
-| U3 | حماية فرع `main` (منع الدفع المباشر، الفحوص المطلوبة) | `403` | `Settings → Branches` أو توكن بصلاحية `administration` |
+| U1 | تنبيهات CodeQL = 0 (بلا حرجة) | `403` + ترويسة الاستجابة `X-Accepted-Github-Permissions: security_events=read` مع `X-Oauth-Scopes:` **فارغة** و`X-Oauth-Client-Id: Iv23lifFg4c9eT1T6hLC` ⇒ توكن تطبيق GitHub بلا صلاحية `security_events` | منح تطبيق GitHub صلاحية **Security events: Read** (أو PAT بـ`security_events`)، ثم `gh api repos/…/code-scanning/alerts?state=open` — الإجراء إداري بحت، لا يمسّ الكود |
+| U2 | Secret scanning على مستوى GitHub | `403` لنفس السبب، و`security_and_analysis: null` في بيانات المستودع ⇒ الحالة نفسها غير مقروءة | تمكين Secret Scanning + Push Protection، ثم القراءة بنفس الصلاحية. **بديل قائم الآن:** الفحص المحلي في `tools/verify_real.py` أعطى `hardcoded_secrets: []` و`pattern_hits: 0` — يُغطّي الشجرة، لا تاريخ Git ولا أسرار ما بعد الدفع |
+| U3 | حماية فرع `main` (منع الدفع المباشر، الفحوص المطلوبة) | `403` رغم `permissions.admin: true` على المستودع ⇒ القيد في صلاحيات التطبيق (`administration`) لا في العضوية | توكن/تطبيق بـ`administration: read`، أو لقطة من `Settings → Branches`. **بديل جزئي قائم:** تاريخ `main` (20 التزامًا) يدمج PRs فقط، و`deploy-production.yml` يرفض أي `GITHUB_REF` غير `refs/heads/main` |
 | U4 | Playwright / E2E (مسارات المستخدم + Auth + `Elo`) | `cdn.playwright.dev` محجوب في هذه البيئة (`ECONNRESET`) ⇒ لا Chromium | تشغيل `npm run test:e2e` في CI (موجود: وظيفة `e2e`) أو بيئة بها CDN |
 | U5 | Delta حقيقي: Tokens/Request وLatency p95 قبل/بعد | لا مفاتيح مزوّدين ولا وصول إنتاج من هذه البيئة | قياس في Preview/Production بمفاتيح، مع خط أساس مثبّت على `14527b7` |
 | U6 | تطابق مخطط الإنتاج (24 هجرة) | المصدر الوحيد المتاح حزمة أدلة 2026-12-06 (`live 16/24`)، ولا وصول لـ`fjvwinhmqrgpegcpkwwb` | `supabase/checks/PROD-READONLY-AUDIT.sql` على الإنتاج، ثم تحديث الحزمة |
@@ -173,8 +179,8 @@
 
 ## 7. ملاحظات حوكمة إضافية كشفها الفحص (لم تُطلب، لكنها تُسقط ادعاءات)
 
-**7.1 «معاينة قبل main» غير ممكنة كما هي مكتوبة.**
-`vercel.json`: `deploymentEnabled` = `main: true` و`arena/**`, `feat/**`, `fix/**` … = `false`، و`ignoreCommand` يخرج 0 (تخطٍّ) لأي فرع غير `main`. فأي بند يقول «جرّب على Vercel Preview ثم ادمج» يصف بيئة غير موجودة في الإعداد الحالي. الحل: تشغيل Preview لفرع واحد محدّد (`deploymentEnabled` لذلك النمط) أو اعتماد CI + `post-deploy-verify` بديلًا معلنًا.
+**7.1 قيود بيئة المعاينة (`vercel.json`) — «معاينة قبل main» غير مفعّلة حاليًا، وليس خطأً في التنفيذ.**
+`vercel.json`: `deploymentEnabled` = `main: true` و`arena/**`, `feat/**`, `fix/**` … = `false`، و`ignoreCommand` يخرج 0 (تخطٍّ) لأي فرع غير `main`. فأي بند يقول «جرّب على Vercel Preview ثم ادمج» يصف بيئة غير موجودة في الإعداد الحالي. الحل: تشغيل Preview لفرع واحد محدّد (`deploymentEnabled` لذلك النمط) أو اعتماد CI + `post-deploy-verify` بديلًا معلنًا. **ولهذا فإن كل بند في القائمة يفترض «معاينة قبل main» يجب أن يُقرأ الآن: غير مفعّل — لا فاشل.**
 
 **7.2 `changelog:check` أخضر بينما السجل متأخر 20 PR.**
 مخرج البوابة: `changelog: 270 entries, newest PR #296, structure OK` — و`main` على PR #316. البوابة (كما توثّق نفسها) **بنيوية بلا شبكة**، ومقارنة GitHub اختيارية (`--network`) ولا تُسقط افتراضيًا. أي «CI يمنع الدمج الصامت» هنا أضعف من عنوانه.
@@ -182,94 +188,154 @@
 **7.3 CodeQL يستثني ملف العبور من `js/request-forgery`.**
 `.github/codeql/codeql-config.yml` يستثني `src/lib/llmTransport.ts` مع مبرر مكتوب (الحاجز وقت تشغيل لا يعرفه الاستعلام). المبرر مقبول، لكن العبارة الصحيحة هي «CodeQL نظيف على بقية الشجرة» لا «CodeQL نظيف».
 
-**7.4 توقيع الالتزامات غير شامل.** دمجات GitHub موقّعة (`verified: true`)، والتزامات العمل غير موقّعة. القائمة تطلب الكل ⇒ `NO` في سطر `Signed:`.
+**7.4 توقيع الالتزامات غير شامل — ومقيس الآن بأداة لا بالعين** `node tools/commitSignatureAudit.mjs --max 6` على هذا الفرع:
+
+```
+total=6 · merges=3 (signed=3)
+work=3 (signed=0) · unsigned-work=3
+unsigned: 71bfe4a · 29744ac · 84aab28
+```
+
+أي أن **كل** التزامات العمل في النافذة غير موقّعة، والدمجات الثلاثة موقّعة بـweb-flow من GitHub. الأداة تقرأ ترويسة `gpgsig`/`gpgsig-sha256` من كائن الالتزام مباشرة، فلا تحتاج ثنائية `gpg` (الغائبة في هذه البيئة: `error: cannot run gpg`) ولا شبكة — وهذا فرق بين **ادعاء** القياس و**أداة** قياس. الحدّ المعلن: الأداة تثبت **وجود** توقيع ونوعه، ولا تثبت صلاحيته؛ الصلاحية تُقرأ من `commits/{sha}.verification` على GitHub.
 
 **7.5 تعارض بيانات الهجرات.** `verify_real` (من حزمة 12-06) يقول 8 هجرات معلّقة؛ `CHANGELOG` (#315, 2026-12-26) يقول 22/24/25 مطبَّقة. أحدهما قديم؛ لا حسم بلا قراءة حية.
 
-**7.6 هشاشة قياس واحدة (تُعلن لا تُخفى).** من خمس جولات كاملة للحزمة (3489 اختبارًا لكل جولة): **أربع خضراء تمامًا، وواحدة سقط فيها اختبار واحد** (`test:coverage`، 3488/3489) — والجولتان التاليتان خضراوان. لم يُحفظ اسم الاختبار الساقط في تلك الجولة (المخرج كان مُرشَّحًا في الأنبوب). عمليًا: البوابة **ليست 5/5**؛ أي ادعاء «صفر فشل دائمًا» غير مُثبت. المطلوب: `--reporter=junit` محفوظ لكل جولة، ثم مطاردة التذبذب.
+**7.6 سجل الجولات: سقوطان، أحدهما كان انحرافًا حقيقيًا كشفته البوابات نفسها.** سبع جولات كاملة للحزمة:
+
+| الجولة | الأمر | النتيجة | التفسير |
+|---|---|---|---|
+| R1 | `npm test` | ✅ 3489/3489 | خط أساس |
+| R2 | `npm test` | ✅ 3489/3489 | إعادة تثبت الاستقرار |
+| R3 | `test:coverage` | ⚠️ 3488/3489 | **لم يُفسَّر** — المخرج كان مُرشَّحًا في الأنبوب فلم يُحفظ اسم الاختبار؛ لم يتكرر |
+| R4 | `test:coverage` | ✅ + تغطية 85.47% | — |
+| R5 | `npm test` (بعد إضافة التقرير) | ✅ 3489/3489 | التقرير وحده لا يكسر شيئًا بعد تسجيله |
+| R6 | `npm test` (بعد إضافة الأداة واختبارها) | ❌ فشلان | **ليس تذبذبًا:** `liveDocNumbers` (الوثيقة تقول 244 ملفًا والشجرة 245) و`gateCoverage`/`retrievalEval` (مشتقات قديمة) ⇒ البوابات كشفت انحرافًا حقيقيًا أحدثته إضافتي |
+| R7 | بعد إعادة التوليد | ✅ 3507/3507 · تغطية 85.47% | إصلاح المشتقات ونصّ العدّاد (سطر 24 في §2) |
+
+الخلاصة الصادقة: **بوابة الاختبارات ليست 7/7 بل 6/7**؛ واحد من السقوطين كان عطلًا حقيقيًا أصلحته إعادة التوليد (وهذا ثبات البوابة لا هشاشتها)، والآخر (R3) بقي **غير مُفسَّر** لأني لم أحفظ مخرجًا قابلًا للتحليل. القاعدة المستفادة: `--reporter=junit` محفوظ لكل جولة، لا `--reporter=dot`.
 
 **7.7 الإعداد لا يطابق بيئة CI.** الحزمة تطلب Node `^24 || >=26` وCI يشغّل 24/26، بينما هذه الجلسة على 22.22.3 (`EBADENGINE`). كل النتائج أعلاه صحيحة **لهذه البيئة**؛ «مطابقة CI» تبقى غير مُتحقَّقة رسميًا.
 
 ---
 
-## 8. الحد الأدنى للانتقال من `BLOCK` إلى `APPROVE (Shadow/Internal)`
+## 8. ترتيب P0 / P1 للانتقال من `BLOCK` إلى `APPROVE (Shadow/Internal)`
 
-مرتّب بترتيب الإسقاط، وكل بند بمعيار إثباته لا برأيه:
+عمود «الحالة» يفصل بين **ما أُغلق في المراجعة 2** (إثبات الفجوة أو أداة قياسها) و**ما يبقى على المالك** (صلاحية إدارية أو قرار). لا بند يُعتبر مغلقًا لأن أحدًا قال إنه مغلق.
 
-| P | المطلوب | معيار الإثبات (يُرفق بالـPR) |
-|---|---|---|
-| P0-1 | توقيع كل الالتزامات + إلزام التوقيع في حماية `main` | `git log --format='%H %G?'` = كل الصفوف `G`/`U` موثّق؛ ولقطة شاشة/`gh api` لقاعدة الحماية بعد منح الصلاحية (U3) |
-| P0-2 | قراءة تنبيهات CodeQL/الأسرار وإرفاق العدّ | `code-scanning/alerts?state=open` = 0 حرجة (أو قائمة مُبرَّرة) + `secret-scanning/alerts?state=open` = 0 (U1, U2) |
-| P0-3 | تشغيل E2E فعليًا في CI على هذا الـSHA | رابط تشغيل `e2e` أخضر على PR (U4) |
-| P0-4 | حسم تطابق الهجرات مع الإنتاج | مخرج `PROD-READONLY-AUDIT.sql` بتاريخ اليوم (U6) |
-| P1-1 | تنفيذ الأعلام الثلاثة **بأسمائها** أو تعديل القائمة لتسمية المكافئ | `grep` لكل علم = ملف تعريف + قراءة افتراضية `false` + اختبار «العلم مغلق ⇒ السلوك القديم حرفيًا» |
-| P1-2 | طبقات السياق بأسماء وسقوف توكنات + `estimateTokens` حتمي | اختبار يثبت: تجاوز سقف طبقة ⇒ اقتطاعها وحدها، و`system_contract` لا يُقتطع أبدًا |
-| P1-3 | `insufficient_context` كحالة إرجاع صريحة | اختبار: سياق غير موثّق ⇒ `insufficient_context` لا استشهاد مُختلق |
-| P1-4 | Kill Switch لمحرّك السياق فوق Upstash | نفس نمط `realRedisFlag.test.ts` (مخزن HTTP حقيقي، TTL، fail-closed) |
-| P1-5 | جدولا التدقيق بـRLS + سياسات `auth.uid()=user_id` **أو** تصحيح صياغة البند إلى نموذج deny-by-default القائم | هجرة + اختبار عزل بين مستخدمين |
-| P1-6 | حذف `Groq` من §5.4 أو تنفيذه | اختبار failover رابع، أو قائمة معدّلة |
-| P2-1 | قياس Delta حقيقي (Tokens/Request, p95) | تقرير قياس بتاريخه + خط أساس `14527b7` (U5) |
-| P2-2 | `changelog:check --network` إلزامي في CI | فشل متعمّد مُثبت عند غياب مدخل PR |
+### P0 — إغلاق الحوكمة (شرط مسبق لأي توقيع)
+
+| # | المطلوب | معيار الإثبات | الحالة |
+|---|---|---|---|
+| P0-1 | قراءة تنبيهات CodeQL + Secret Scanning (أو استثناء إداري مكتوب) | `code-scanning/alerts?state=open` = 0 حرجة + `secret-scanning/alerts?state=open` = 0 (U1, U2) | 🟡 **السبب موثّق حرفيًا:** `X-Accepted-Github-Permissions: security_events=read` و`X-Oauth-Scopes:` فارغة ⇒ فجوة صلاحية تطبيق. الإغلاق إداري (منح Security events: Read)، لا كود |
+| P0-2 | توقيع جميع التزامات العمل بـGPG/SSH | `node tools/commitSignatureAudit.mjs --ref origin/main --max 50 --enforce` = `exit 0` | 🟡 **أداة القياس جاهزة ومُختبرة** (18 اختبارًا، تقرأ `gpgsig` من الكائن بلا `gpg`)، والقياس الحالي: `work=3 (signed=0)`. التفعيل ينتظر مفتاحًا موثّقًا على الحساب — مفتاح يُولَّد داخل sandbox لا يصبح `verified` على GitHub |
+| P0-3 | فحص حالة الهجرات الفعلية في `fjvwinhmqrgpegcpkwwb` | مخرج `supabase/checks/PROD-READONLY-AUDIT.sql` بتاريخ اليوم، ثم تحديث حزمة الأدلة | ⬜ مفتوح — لا وصول حي من هذه البيئة (U6). التعارض قائم: حزمة `2026-12-06` تقول 16/24، و`CHANGELOG #315` يقول 22/24/25 مطبَّقة |
+| P0-4 | تشغيل E2E فعليًا على الـSHA | رابط تشغيل `e2e` أخضر على PR | ⬜ مفتوح — يحتاج دفعًا و`cdn.playwright.dev` غير محجوب (U4) |
+
+### P1 — توحيد النطاق (إزالة الالتباس بين «تقرير» و«خطة ترقية»)
+
+| # | الخيار | الأثر | التوصية |
+|---|---|---|---|
+| P1-A | PR ترقية مستقل يضيف `ContextBuilder` + `MCP Guard` + `SLM Router` خلف أعلام (`ff_*`)، مع الهجرات وجدولي التدقيق | أكبر أثر: يفتح البنود الستة الغائبة، لكنه تغيير سلوكي يحتاج بواباته الخاصة (اقتطاع، SSRF، idempotency، `insufficient_context`) | **يُخطَّط كـPR منفصل**، لا يُخلط بهذا التوثيقي |
+| P1-B | تفعيل Preview لفرع التطوير في `vercel.json` | يجعل «معاينة قبل `main`» ممكنة؛ لكنه يوسّع سطح متغيرات بيئة المعاينة، ويحتاج تعديل `ignoreCommand` أيضًا (اليوم يخرج 0 لأي فرع غير `main`) | **قرار مالك** — التفصيل في §7.1 |
+| P1-C | إبقاء هذا التقرير «as-built» منفصلًا عن خطة الترقية | صفر مخاطرة، ويُبقي §9 صادقة | **المُعتمد في المراجعة 2** (هذا الملف) |
+
+### لماذا يبقى `BLOCK` بعد إغلاق جزئي؟
+
+لأن ما أُغلق هو **إثبات الفجوة** (صرنا نعرف سبب `403` بالحرف، ونقيس التوقيع بأداة)، بينما **الفجوة** نفسها (صلاحية إدارية + مفتاح توقيع + وصول حي للهجرات) لم تُغلق. تصنيف «مغلق» على بند لم يُغلق هو بالضبط الخطأ الذي تمنعه القائمة في §5.
 
 ---
 
-## 9. القائمة معبّأة (جاهزة للإرفاق كما هي)
+## 9. القائمة «As-Built» — ما يُوقَّع عليه اليوم (لا ما نتمناه)
+
+هذه هي القائمة بعد إعادة الصياغة: **لا بند يشير إلى مكوّن غير موجود على `14527b7`**. كل ما هو غائب انتقل إلى «ملحق أ» بوصفه *مؤجّلًا*، لا بندًا مُدّعى. الدليل المُرقَّم بين قوسين يحيل إلى جدول §2 أعلاه.
 
 ```markdown
-# PR Governance & Release Checklist — celasay (2027 Standard)
+# PR Governance & Release Checklist — celasay · AS-BUILT @ 14527b7
 
 Branch: arena/734b9549-celasay → main
-Commit SHA: 14527b76ebebc99573ca58a13ca81a684213fdaf  (Signed: NO — الدمجات موقّعة، التزامات العمل لا)
-Scope: توثيق/تحقق فقط — لا تغيير سلوك، لا هجرة، لا متغير بيئة
-Target Environment: Vercel Preview (غير مُفعّل لهذا الفرع) | Supabase (fjvwinhmqrgpegcpkwwb — بلا وصول حي)
+Commit SHA: 14527b76ebebc99573ca58a13ca81a684213fdaf   (Signed: NO — الدمجات موقّعة، التزامات العمل لا)
+Scope: توثيق + أداة قياس واحدة — صفر تغيير في سلوك التطبيق، صفر هجرة، صفر متغير بيئة
+Target Environment: الإنتاج celasay.vercel.app (المعاينة معطّلة لكل الفروع — §7.1) · Supabase fjvwinhmqrgpegcpkwwb (بلا وصول حي)
 
-## 1. Backward Compatibility
-- [~] بلا تعديل مباشر على main — تاريخ main يدمج PRs فقط؛ قاعدة الحماية غير مقروءة (403)
-- [x] لم يُكسر مسار/Auth/Elo — 42/42 مسارًا مصادق (verify_real) · 3489 اختبارًا · build ناجح
-- [x] لا DROP TABLE / TRUNCATE — 0/0 على 24 هجرة
-- [ ] ff_context_engine_v2 / ff_mcp_guard_v1 / ff_slm_router_v1 — غير موجودة (0 تطابق)
-- [~] Kill Switch عبر Upstash — موجود لـMFA والنشر ومُختبر ضد مخزن حقيقي؛ غير موجود لمحرّك السياق
+## 1. Backward Compatibility & Zero-Breakage
+- [x] main يتقدّم بالدمج فقط (20 التزامًا: دمجات PRs) — وقاعدة الحماية غير مقروءة (403) ⇒ U3
+- [x] لا كسر لمسار/Auth/Elo — 42/42 مسارًا مصادقًا (verify_real) · 3507 اختبارًا · build ناجح (13، 4، 10)
+- [x] لا DROP TABLE / TRUNCATE على 24 هجرة — 0/0 (1.3)
+- [x] حدود الأمان القائمة تعمل: SSRF بـIP-pinning · fail-closed ×3 · Maker–Checker · أدوات read-only بالكود (11)
+- [ ] E2E (Playwright) — UNVERIFIED: cdn.playwright.dev محجوب (U4)
+- ملاحظة: الأعلام ff_context_engine_v2 / ff_mcp_guard_v1 / ff_slm_router_v1 **ليست في هذه الشجرة** ⇒ ملحق أ
 
-## 2. Context & Cost
-- [~] فصل الطبقات — سقوف حروف صريحة، بلا أسماء/حدود توكنات (agentEngine.ts:312-322)
-- [ ] estimateTokens لكل طبقة — غير موجود (التقدير المتاح كلفة فقط: models.ts:607)
-- [~] T0/T1/T2 — T0 وT1 وT2 موجودة كوحدات، بلا موجّه موحّد ولا علم
-- [ ] Delta: Tokens/Request = UNVERIFIED · Latency p95 = UNVERIFIED (بلا مفاتيح)
+## 2. Context Engineering & Cost Discipline
+- [x] سقوف سياق صريحة وحتمية بالحرف: 16 دورًا × 4000 · 12 ملفًا × 12000 · إجمالي 60000 (agentEngine.ts:312-322)
+- [x] عزل ملفات العمل عن دور النظام بالكامل — agentGuardrails.test.ts (11)
+- [ ] طبقات مسماة (system_contract / policy_guardrails / rag_citations / mcp_tool_schemas / conversation_window) — غير موجودة ⇒ ملحق أ
+- [ ] estimateTokens حتمي لكل طبقة + سقف توكنات قبل استدعاء المزوّد — غير موجود (المتاح: تقدير كلفة models.ts:607) ⇒ ملحق أ
+- [x] Tier 0 حتمي بلا LLM (localArithmetic / localAlgorithmicTurn / cells) · Tier 1 محلي (localSmallGenerative) · Tier 2 frontier (llmTransport)
+- [ ] موجّه موحّد T0/T1/T2 بعلم ff_slm_router_v1 — غير موجود؛ الموجود adaptiveRouter بوضع shadow/canary ⇒ ملحق أ
+- [x] Elo لم يُستبدل: جدول حتمي من تصويتات A/B الحيّة (liveLeaderboard.ts:95) — لا نموذج تحكيم ليُختبر تكافؤه
+- [ ] Delta: Tokens/Request وLatency p95 — UNVERIFIED (بلا مفاتيح/إنتاج) ⇒ U5
 
-## 3. RAG & Async
-- [ ] insufficient_context — غير موجود؛ الأقرب وسوم استشارية لا تحجب
-- [x] الفهرسة خارج مسار الحوار (قراءة فقط في الدردشة: driveIndex.ts:248)
-- [ ] celasay_context_audit / celasay_mcp_execution_log — غير موجودين؛ RLS deny-by-default قائم على 12 هجرة، وauth.uid() غير مستخدم
+## 3. RAG Grounding & Async Discipline
+- [x] الفهرسة خارج مسار الحوار: تُستدعى فقط في action=index-drive؛ الدردشة تقرأ فقط (driveIndex.ts:248 · agent/route.ts:481)
+- [x] RLS مفعّل على كل الجداول الحساسة بنموذج **deny-by-default** + revoke للمجهولين (12 هجرة)
+- [ ] حالة insufficient_context صريحة — غير موجودة؛ الأقرب وسوم استشارية لا تحجب ⇒ ملحق أ
+- [ ] جدولا celasay_context_audit / celasay_mcp_execution_log — غير موجودين ⇒ ملحق أ
+- [ ] سياسات auth.uid() = user_id — **غير موجودة بالنموذج الحالي** (service-role + owner token)؛ البند يستلزم إمّا سياسات أو تصحيح صياغة ⇒ U/P1
+- [ ] تطابق مخطط الإنتاج — UNVERIFIED (حزمة 2026-12-06: 16/24) ⇒ U6
 
-## 4. MCP & Fail-Closed
-- [x] SSRF allowlist — IP-pinning + redirect:error + حجب IPv6 المُحوَّل (123 اختبارًا)
-- [~] read افتراضي مُثبت بالكود؛ humanApproved غير موجود (لا أدوات كتابة أصلًا)
-- [x] Idempotency — UNIQUE(user_id, key) + طابور + حجوزات حصة
-- [x] Fail-closed عند فقد Redis/التحقق — 3 نقاط مستقلة
-- [ ] CodeQL/Secret alerts = UNVERIFIED (403) — تشغيل CodeQL نفسه success
-- [ ] جميع الالتزامات موقّعة — NO
+## 4. MCP & Fail-Closed Security
+- [x] SSRF/IP-pinning: HTTPS·443·بلا credentials·كل سجلات DNS عامة·تثبيت IP ضد rebinding·redirect:error — 123 اختبارًا (11)
+- [x] أدوات الحلقة read-only **بنيويًا** (حصْر واردات المحرك) + اعتماد خطة + Maker–Checker ببصمة حمولة
+- [ ] humanApproved صريح للكتابة — غير موجود؛ لا توجد أدوات write/delete أصلًا (سطح MCP = 5 أدوات قراءة) ⇒ ملحق أ
+- [x] Idempotency: UNIQUE(user_id, idempotency_key) + طابور + حجوزات حصة (claimIdempotency)
+- [x] Fail-Closed عند فقد Redis/التحقق في: حدود المعدل · علم MFA · إذن النشر
+- [x] Kill Switch مُثبت ضد مخزن HTTP حقيقي: celasay:mfa:disabled (TTL ≤ 2h) + VERCEL_DEPLOY_HALTED
+- [ ] CodeQL/Secret alerts = 0 — UNVERIFIED: 403 (security_events مطلوبة) ⇒ U1/U2
+- [ ] جميع الالتزامات موقّعة — NO: المقيس work=3 signed=0 (71bfe4a · 29744ac · 84aab28) ⇒ U9
 
-## 5. Proofs
-- [x] Vitest 3489/3489 — 4 جولات خضراء من 5؛ ⚠️ جولة واحدة: 1 فشل غير متكرر
-- [ ] Playwright — UNVERIFIED (cdn.playwright.dev محجوب)
-- [x] Python 544 OK · node:test 101/102 (1 تخطٍّ) · بوابات المستودع خضراء
-- [~] 429/5xx fallback — 3 مزوّدين مُثبتين (OpenAI/Gemini/OpenRouter)، Groq غير موجود
+## 5. Empirical Proofs
+- [x] Vitest: 245 ملفًا / 3507 اختبارًا في الشجرة النهائية (كان 3489 قبل أداة القياس) — التفاصيل والسقوطات في §7.6
+- [x] التغطية: 85.47% stmts · 74.55% branch · 83.28% funcs · 87.94% lines
+- [x] Python: 544 OK (1 تخطٍّ) · node:test: 101/102 · build + tsc + eslint نظيفة
+- [x] حرّاس أمنية مركّزة: 123 اختبارًا (SSRF · 2027 security · idempotency · maker-checker · Redis حقيقي · rate-limit · MFA)
+- [x] أداة قياس التوقيع: 18 اختبارًا (كشف PGP/SSH · mergetag ليس توقيعًا · سياسة الخروج) — ترفع العدّاد من 2680 إلى 2698
+- [ ] Playwright — UNVERIFIED (U4)
+- [~] 429/5xx fallback: مُثبت لـ400/404/429/≥500 على **ثلاثة** مزوّدين (openai · gemini · openrouter) — Groq غير موجود ⇒ U8
 
-### UNVERIFIED (بأسبابها)
-U1 تنبيهات CodeQL (403) · U2 Secret scanning (403) · U3 حماية الفرع (403) · U4 E2E (CDN محجوب)
-U5 قياس Delta (بلا مفاتيح) · U6 تطابق الهجرات (بلا وصول حي؛ الحزمة عمرها 20 يومًا)
-U7 Kill Switch لمحرّك السياق (الميزة غير موجودة) · U8 Groq (غير منفَّذ) · U9 توقيع شامل (غير مفعّل)
+### UNVERIFIED — بالأسباب (لا تُخفى في حاشية)
+U1 تنبيهات CodeQL (403 · security_events) · U2 Secret Scanning (403) · U3 حماية الفرع (403)
+U4 Playwright/E2E (cdn.playwright.dev محجوب) · U5 Delta tokens/p95 (بلا مفاتيح)
+U6 تطابق الهجرات (بلا وصول حي؛ حزمة عمرها 20 يومًا) · U7 Kill Switch لمحرّك السياق (الميزة غير موجودة)
+U8 Groq (غير منفَّذ) · U9 توقيع شامل (مفتاح غير موثّق على الحساب)
 
 ## 6. Final Release Decision
-- [ ] APPROVE (Shadow/Internal)
-- [x] HOLD / BLOCK — بنود حرجة في §1–§5 غير مُثبتة أو UNVERIFIED على مسار الإنتاج
-      (السبب المختصر: نطاق §1.4/§2/§3.3 غير موجود؛ §4.5/§4.6 غير مُثبتين)
+- [ ] APPROVE (Shadow/Internal Test Only)
+- [x] HOLD / BLOCK — سببه: P0-1/P0-2 (حوكمة غير مغلقة) + P0-3 (هجرات غير محسومة) + الملحق أ (نطاق غير مبني)
 ```
 
----
+### ملحق أ — مؤجّل إلى PR الترقية (لا يُدّعى هنا، ولا يُوقَّع عليه)
+
+| # | العنصر الغائب عن `14527b7` | شرط إثباته عند تنفيذه |
+|---|---|---|
+| أ1 | `ff_context_engine_v2` | ملف تعريف علم + افتراضي `false` + اختبار «العلم مغلق ⇒ السلوك القديم حرفيًا» |
+| أ2 | `ff_mcp_guard_v1` | نفس النمط + اختبار يثبت أن الحارس لا يعمل عند الإغلاق |
+| أ3 | `ff_slm_router_v1` | نفس النمط + قياس Delta مثبت قبل/بعد |
+| أ4 | `celasay_context_audit` | هجرة + RLS + اختبار عزل بين مستخدمين |
+| أ5 | `celasay_mcp_execution_log` | هجرة + RLS + منع تسجيل الأسرار (اختبار يفشل عند تسريب سر) |
+| أ6 | `insufficient_context` | اختبار: سياق غير موثّق ⇒ الحالة صريحة، لا استشهاد مُختلق |
+| أ7 | `humanApproved` لأدوات الكتابة | اختبار: write بلا موافقة ⇒ رفض fail-closed |
+| أ8 | `estimateTokens` لكل طبقة | اختبار: تجاوز سقف طبقة ⇒ اقتطاعها وحدها، والطبقة الثابتة لا تُقتطع |
+| أ9 | مزوّد `Groq` | تنفيذ + اختبار 429/5xx رابع عبره، أو حذفه من القائمة الرباعية |
+
+### ما الذي يجعل هذه القائمة صادقة ولا تُقرأ كتجميل؟
+
+1. **لا عمود PASS لعنصر غائب:** الغائب انتقل إلى ملحق أ، والعناصر الغائبة لم تُعدّ ضمن المقام أصلًا.
+2. **كل ✅ يحيل إلى رقم دليل** في §2 أو إلى `ملف:سطر`؛ ومن يريد الطعن يطعن في السطر لا في النبرة.
+3. **الفشل مذكور بأرقامه:** `work=3 (signed=0)`، `403` بترويسة الصلاحية، `6/7` جولات خضراء واحدة منها انحراف حقيقي أُصلح — كلها مكتوبة، لا مُخفاة.
+4. **القرار لا يُشتق من العدد:** `BLOCK` رغم 8 ✅، لأن البنود الحرجة (P0) هي التي تحكم.
 
 ## 10. خلاصة في ثلاثة أسطر
 
-1. **الشجرة نفسها سليمة ومقيسة**: 3489 اختبار Vitest + 544 Python + 102 node:test + بناء ناجح، وSSRF وfail-closed وidempotency في مستوى نادر.
-2. **القائمة نفسها لا يمكن توقيعها**: نصف بنودها يصف مكوّنات غير موجودة على `14527b7`، واثنان من بنودها الحرجة محجوبان بصلاحيات الـAPI وتوقيع الالتزامات.
-3. **القرار: `HOLD / BLOCK`** — لا لأنه «فشل»، بل لأن `APPROVE` هنا سيكون ادعاءً لا يقابله دليل، وهذا بالضبط ما تمنعه القائمة في §5 تحت عنوان «No Mocked Claims».
+1. **الشجرة سليمة ومقيسة**: 3507 اختبار Vitest (بعد إضافة أداة القياس) + 544 Python + 102 node:test + بناء ناجح، وسقوف سياق وأمن (SSRF/IP-pinning، fail-closed ×3، Maker–Checker، RLS deny-by-default) في مستوى نادر.
+2. **القائمة صارت as-built**: §9 لم يبقَ فيه بند يدّعي مكوّنًا غائبًا؛ الغائب (9 عناصر) في «ملحق أ» مع شرط إثبات كل واحد، والفجوات الحرجة موثّقة بحروفها (`403` + `security_events` · `work=3 signed=0` · `16/24` هجرة).
+3. **القرار: `HOLD / BLOCK`** — البنود الحرجة P0 (صلاحية تنبيهات الأمان · توقيع الالتزامات · حسم الهجرات) لم تُغلق، وإغلاق **إثبات** الفجوة ليس إغلاقًا للفجوة.

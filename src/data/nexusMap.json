@@ -6,7 +6,7 @@
     "repo": "celiaelazamey-arch/celasay",
     "productionUrl": "https://celasay.pro",
     "healthPath": "/api/health",
-    "repoFiles": 965,
+    "repoFiles": 967,
     "driveFiles": 123,
     "drivePresent": 79,
     "drivePending": 44,
@@ -18,7 +18,7 @@
     "vercelScope": "إحالة README.md إلى / فقط؛ ليست جرد نشر أو مسارات منشورة"
   },
   "counts": {
-    "github": 965,
+    "github": 967,
     "drive": 123,
     "vercel": 1
   },
@@ -3950,6 +3950,12 @@
       ]
     },
     {
+      "path": "tests/commitSignatureAudit.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "tests/competitiveEval.test.ts",
       "surfaces": [
         "github"
@@ -5643,6 +5649,12 @@
     },
     {
       "path": "tools/changelogCheck.mjs",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/commitSignatureAudit.mjs",
       "surfaces": [
         "github"
       ]
