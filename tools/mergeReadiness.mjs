@@ -197,7 +197,10 @@ export function main(argv = process.argv.slice(2)) {
   }
 
   const repo = (run(['gh', 'repo', 'view', '--json', 'nameWithOwner', '--jq', '.nameWithOwner']) ?? '').trim();
-  const viewer = (json(['gh', 'api', 'user', '--jq', '.login']) ?? '').trim();
+  // `--jq '.login'` يُخرج اسمًا خامًا لا JSON — تمريره إلى JSON.parse يُرجع null
+  // فيهبط `viewer` إلى سلسلة فارغة، فيختفي تمييز «الموافقة الذاتية ممتنعة»
+  // (قياس 2026-12-26: الحكم قال blocked:approval بينما المستخدم هو المؤلّف).
+  const viewer = (run(['gh', 'api', 'user', '--jq', '.login']) ?? '').trim();
   const commits = json([
     'gh', 'api', `repos/${repo}/pulls/${prNumber}/commits`,
     '--jq', '[.[] | {login: (.author.login // null)}]',

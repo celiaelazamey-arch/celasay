@@ -128,3 +128,15 @@ describe('الفحوص المكرّرة: الأحدث لكل اسم هو الح�
     assert.deepEqual(classifyChecks([]), { passed: 0, pending: 0, failed: 0 });
   });
 });
+
+describe('ربط السطر الأخير: من هو المستخدم؟', () => {
+  // `gh api user --jq .login` يُخرج اسمًا خامًا لا JSON. أول ربط مرّره إلى
+  // JSON.parse فصار `viewer` فارغًا واختفت جملة «الموافقة الذاتية ممتنعة»
+  // (قياس 2026-12-26 على #310). هذه الحراسة تثبّت أن فقدان الاسم لا يقلب الحكم
+  // إلى ادّعاء «يمكنك الموافقة بنفسك».
+  it('اسم مستخدم مفقود لا يدّعي إمكان الموافقة الذاتية', () => {
+    const result = diagnose({ ...base, viewer: '', reviews: [] });
+    assert.equal(result.facts.selfApprovalImpossible, false);
+    assert.match(result.nextAction, /مراجع لديه صلاحية الكتابة/);
+  });
+});
