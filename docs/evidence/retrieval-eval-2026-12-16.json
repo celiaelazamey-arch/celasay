@@ -9,8 +9,8 @@
   },
   "corpus": {
     "source": "Git-tracked UTF-8 text files read from the local working tree",
-    "files": 888,
-    "sha256": "12d13d6ea375ed02404b89e4b3aae0cb1bfd15d9d8a07c2dace6c89771c2f990",
+    "files": 890,
+    "sha256": "40acb7c5d193b822736cc25933a2c2d247941836252b726e478abbffcf4dbc98",
     "ranker": "src/lib/repoRetrieval.ts::rankFiles",
     "scannedCharactersPerFile": 8000,
     "beyondPrefixSymbolLookup": "exact whole code identifiers from query/alias variants across the remaining file content",
@@ -562,6 +562,10 @@
           "score": 6
         },
         {
+          "path": "supabase/migrations/20261226000000_workspace_quota_provisioning.sql",
+          "score": 6
+        },
+        {
           "path": "tests/test_backup_workspace.py",
           "score": 6
         },
@@ -575,10 +579,6 @@
         },
         {
           "path": "docs/SECURITY-FLASHCARDS-AR.md",
-          "score": 3
-        },
-        {
-          "path": "README.md",
           "score": 3
         }
       ]
@@ -1402,6 +1402,10 @@
           "score": 6
         },
         {
+          "path": "supabase/migrations/20261226000000_workspace_quota_provisioning.sql",
+          "score": 6
+        },
+        {
           "path": "tests/test_backup_workspace.py",
           "score": 6
         },
@@ -1415,10 +1419,6 @@
         },
         {
           "path": "docs/SECURITY-FLASHCARDS-AR.md",
-          "score": 3
-        },
-        {
-          "path": "README.md",
           "score": 3
         }
       ]
