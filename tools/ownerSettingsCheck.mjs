@@ -65,6 +65,66 @@ const gh = (args) => {
   }
 };
 
+/**
+ * قرار المالك 2026-12-26: توقيع الالتزامات على `main` **مفروض**. هذه الدالة النقية
+ * تقيس هل الفرض حاصل فعلًا، بدل أن تُكرر النص.
+ *
+ * الفرق الذي يهم: قاعدة `required_signatures` كانت **نشطة نصيًّا** بينما خمسة رؤوس
+ * PR مدموجة كلها `verified=false · reason=unsigned` (قياس 2026-12-26) — أي أن
+ * «القاعدة موجودة» ليست دليل «الفرض حاصل». لذلك يُقاس الاثنان معًا، ويُكتب الفشل
+ * باسمه: الفرض غير حاصل = FAIL، لا UNVERIFIED. ما لا يمكن قراءته وحده هو UNVERIFIED.
+ *
+ * @param rulesetDetails قواعد protectBranch المفصّلة (أو null إن لم تُقرأ)
+ * @param heads رؤوس PRs مدموجة: [{ pr, verified, reason }]
+ */
+export function evaluateCommitSigning(rulesetDetails, heads) {
+  const name = 'Commit signing enforced on main';
+  const fix =
+    'owner: add a verified signing key to the account, then `git -c gpg.format=ssh -c user.signingkey=… commit -S`; ' +
+    'prove it with `gh api repos/…/commits/<sha> --jq .commit.verification.verified` = true (docs/OWNER-SETTINGS.md §12)';
+
+  if (!Array.isArray(rulesetDetails)) {
+    return { name, pass: null, detail: 'rulesets unreadable — enforcement not measured', fix };
+  }
+
+  const ruleActive = rulesetDetails.some(
+    (d) => d?.enforcement === 'active'
+      && Array.isArray(d?.rules)
+      && d.rules.some((r) => r?.type === 'required_signatures'),
+  );
+  if (!ruleActive) {
+    return {
+      name,
+      pass: false,
+      detail: 'no ACTIVE ruleset on the default branch carries `required_signatures`',
+      fix,
+    };
+  }
+
+  const measured = Array.isArray(heads) ? heads.filter((h) => h && h.pr) : [];
+  if (measured.length === 0) {
+    return { name, pass: null, detail: 'rule active, but 0 merged PR heads could be read', fix };
+  }
+
+  const unsigned = measured.filter((h) => h.verified !== true);
+  if (unsigned.length > 0) {
+    const list = unsigned.slice(0, 6).map((h) => `#${h.pr}(${h.reason || 'unverified'})`).join(' ');
+    return {
+      name,
+      pass: false,
+      detail: `rule active but NOT enforced: ${unsigned.length}/${measured.length} merged PR heads unsigned (${list})`,
+      fix,
+    };
+  }
+
+  return {
+    name,
+    pass: true,
+    detail: `rule active and enforced on the last ${measured.length} merged PR heads (all verified)`,
+    fix,
+  };
+}
+
 async function collectChecks() {
   const checks = [];
 
@@ -175,6 +235,52 @@ async function collectChecks() {
         });
       }
     }
+  }
+
+  // 6. Commit signing — decision (2026-12-26): enforced. Read-only measurement.
+  {
+    const list = gh(['api', `repos/${REPO}/rulesets`]);
+    let details = null;
+    if (list.ok) {
+      try {
+        const ids = (JSON.parse(list.out) || []).map((x) => x?.id).filter(Boolean);
+        details = ids
+          .map((id) => {
+            const one = gh(['api', `repos/${REPO}/rulesets/${id}`]);
+            if (!one.ok) return null;
+            try { return JSON.parse(one.out); } catch { return null; }
+          })
+          .filter(Boolean);
+      } catch {
+        details = null;
+      }
+    }
+
+    let heads = [];
+    const closed = gh(['api', `repos/${REPO}/pulls?state=closed&sort=updated&direction=desc&per_page=20`]);
+    if (closed.ok) {
+      try {
+        const merged = (JSON.parse(closed.out) || []).filter((pr) => pr?.merged_at).slice(0, 5);
+        heads = merged
+          .map((pr) => {
+            const c = gh(['api', `repos/${REPO}/commits/${pr.head?.sha}`]);
+            if (!c.ok) return null;
+            try {
+              const body = JSON.parse(c.out);
+              return {
+                pr: pr.number,
+                verified: body?.commit?.verification?.verified === true,
+                reason: body?.commit?.verification?.reason ?? 'unknown',
+              };
+            } catch { return null; }
+          })
+          .filter(Boolean);
+      } catch {
+        heads = [];
+      }
+    }
+
+    checks.push(evaluateCommitSigning(details, heads));
   }
 
   // 5. Production GitHub Environment locked to `main`

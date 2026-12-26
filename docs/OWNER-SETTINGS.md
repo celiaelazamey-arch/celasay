@@ -529,3 +529,59 @@ CAPTCHA ولا إيقاف طارئ جديد في هذا القرار؛ `AGENT_EX
 وصول للوحة)، ولا على متغيرات Vercel أو GitHub Actions. `README:155` ودستور
 الوكيل يبقيان يذكران `disable_signup=true` لأنهما يقيسان الحالة الحيّة، ولا
 يُقلبان إلا بعد تنفيذ الخطوة 1 وتأكيد القراءة بـ`npm run verify:owner-settings`.
+
+## 12. فرض توقيع الالتزامات على `main` — قرار 2026-12-26 (لا يملكه وكيل)
+
+**ما قِيس اليوم، وهو سبب هذا البند:** `required_signatures` **نشطة** في `Protect Main Branch`
+(قراءة `gh api repos/celiaelazamey-arch/celasay/rulesets/<id>`)، ومع ذلك خمسة رؤوس طلبات مدموجة
+`verified=false · reason=unsigned`:
+
+```bash
+for n in 323 322 320 319 318; do
+  sha=$(gh pr view $n --json headRefOid --jq .headRefOid)
+  gh api repos/celiaelazamey-arch/celasay/commits/$sha \
+    --jq '"\(.sha[0:7]) verified=\(.commit.verification.verified) reason=\(.commit.verification.reason)"'
+done
+```
+
+**القرار (بموافقة المالك في الجلسة، 2026-12-26):** فرض التوقيع، لا إبقاؤه تشريفيًا. لذلك صار
+البند **يُقاس** بدل أن يُروى: `npm run verify:owner-settings` يُخرج اليوم
+
+```
+[FAIL] Commit signing enforced on main — rule active but NOT enforced: 5/5 merged PR heads unsigned
+```
+
+وسيبقى `FAIL` حتى يُدفع رأس موقَّع. الحارس النقي في `tests/ownerSettingsVerdict.test.ts`
+(6 تصريحات) يمنع أن تُقرأ الخضرة من غير قياس: قاعدة نشطة + رؤوس غير موقّعة = **FAIL**، وصفر
+رأس مقيس = **UNVERIFIED** (لا حكم)، وقواعد غير مقروءة = **UNVERIFIED**.
+
+**خطوات المالك (بالترتيب، ولا واحدة بيد الوكيل):**
+
+1. مفتاح توقيع على الحساب: `Settings → SSH and GPG keys → New SSH key` بنوع *Signing Key*
+   (أو مفتاح GPG). التوليد والتسجيل بيد المالك: توكن الجلسة يُرفض بـ`403` على `user/keys`
+   و`user/gpg_keys`، ولا `gpg` ولا `~/.ssh` في هذا الصندوق (موثّق في `KNOWN-LIMITS.md`).
+2. ضبط المستودع المحلي:
+
+   ```bash
+   git config user.signingkey ~/.ssh/celasay_signing.pub
+   git config gpg.format ssh
+   git config commit.gpgsign true
+   ```
+
+3. توقيع رأس الطلب الحالي (`git commit --amend -S --no-edit` ثم دفع) أو التزام تالٍ موقَّع،
+   ثم التحقق:
+
+   ```bash
+   gh api repos/celiaelazamey-arch/celasay/commits/<sha> --jq '.commit.verification.verified'
+   ```
+
+**الإثبات المطلوب (وهو وحده ما يُغلق البند):** رأس موقَّع يحوّل `mergeStateStatus` من `BLOCKED`
+إلى `CLEAN` **بغير** تجاوز. **لماذا لم يُثبت بعد:** التوقيع بمفتاح غير مسجَّل يبقى `unverified`،
+فلا يميّز بين «قاعدة التوقيع هي المانعة» و«مانع آخر داخل نفس القاعدة»؛ والتجربة القاطعة تحتاج
+الخطوة 1، أي يد المالك. حتى ذلك الحين تُقرأ المادة 1 §3 من الدستور حرفيًا: القاعدة موجودة،
+والفرض **غير حاصل**، والدمجان #322/#323 وقعا تحت التجاوز.
+
+**ما لا يجوز للوكيل فعله (منع الانزلاق، معلن لا مفروض):** لا يدّعي أن «التوقيعات مطلوبة» بصيغة
+محقَّقة؛ ولا يحوّل بند `FAIL` إلى `UNVERIFIED` لتمرير الأداة؛ ولا يوقّع بمفتاح غير مسجَّل ثم
+يسمّي ذلك تحققًا. وإن تعذّر على المالك التوقيع فالبديل الشريف **إطفاء القاعدة** وكتابة ذلك في
+الدستور، لا إبقاؤها نشطة بلا فرض.
