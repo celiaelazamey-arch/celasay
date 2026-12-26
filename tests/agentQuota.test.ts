@@ -1,0 +1,171 @@
+import { describe, expect, it, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
+import {
+  QUOTA_DENIED_CODE,
+  QUOTA_UNAVAILABLE_CODE,
+  beginAgentQuota,
+  isQuotaExempt,
+  quotaDenialFor,
+  secondsUntilNextUtcDay,
+  settleAgentQuota,
+} from '@/lib/agentQuota';
+
+/**
+ * سقف الاستهلاك — السيناريوهات الأربعة المطلوبة:
+ * (١) نجاح: حجز واحد ولا استرداد. (٢) فشل: استرداد واحد.
+ * (٣) معفى (ADMIN_USER_IDS): لا حجز أصلًا. (٤) فشل مغلق: تعذّر الحجز يمنع النداء.
+ * والقياس كله بدوال محقونة — لا شبكة ولا قاعدة بيانات.
+ */
+
+const ENFORCED = { AGENT_QUOTA_ENFORCEMENT: '1', ADMIN_USER_IDS: 'owner-id' } as NodeJS.ProcessEnv;
+
+function deps(overrides: Partial<Record<'reserve' | 'release', unknown>> = {}) {
+  const reserve = vi.fn(async () => ({ ok: true, quota: {}, remaining_units: 9, replayed: false }));
+  const release = vi.fn(async () => ({ ok: true, quota: {}, remaining_units: 9, released: true }));
+  return {
+    reserve: (overrides.reserve as typeof reserve) ?? reserve,
+    release: (overrides.release as typeof release) ?? release,
+    reserveMock: reserve,
+    releaseMock: release,
+  };
+}
+
+describe('العلم والاستثناء', () => {
+  it('العلم مطفأ ⇒ لا حجز ولا استرداد إطلاقًا', async () => {
+    const d = deps();
+    const out = await beginAgentQuota('user-1', { env: {}, deps: d });
+    expect(out).toEqual({ ok: true, pending: null });
+    expect(d.reserveMock).not.toHaveBeenCalled();
+  });
+
+  it('مشرف في ADMIN_USER_IDS ⇒ لا حجز', async () => {
+    const d = deps();
+    const out = await beginAgentQuota('OWNER-ID', { env: ENFORCED, deps: d });
+    expect(out.ok).toBe(true);
+    if (out.ok) expect(out.pending).toBeNull();
+    expect(d.reserveMock).not.toHaveBeenCalled();
+    expect(isQuotaExempt('owner-id', ENFORCED)).toBe(true);
+    expect(isQuotaExempt('someone-else', ENFORCED)).toBe(false);
+  });
+
+  it('قائمة المشرفين تُقرأ بفواصل متعددة وبلا حساسية لحالة الأحرف', () => {
+    const env = { ADMIN_USER_IDS: 'A, b ;C\nD' } as NodeJS.ProcessEnv;
+    expect(isQuotaExempt('a', env)).toBe(true);
+    expect(isQuotaExempt(' c ', env)).toBe(true);
+    expect(isQuotaExempt('e', env)).toBe(false);
+  });
+});
+
+describe('النجاح: الحجز يبقى', () => {
+  it('٢٠٠ ⇒ حجز مرة واحدة، وصفر استرداد', async () => {
+    const d = deps();
+    const out = await beginAgentQuota('user-1', { env: ENFORCED, deps: d, requestId: 'r1' });
+    expect(out.ok).toBe(true);
+    if (!out.ok) return;
+    expect(d.reserveMock).toHaveBeenCalledTimes(1);
+    expect(d.reserveMock).toHaveBeenCalledWith({ userId: 'user-1', requestId: 'r1', amount: 1 });
+
+    const settled = await settleAgentQuota(out.pending, 200, { deps: d });
+    expect(settled).toBe('kept');
+    expect(d.releaseMock).not.toHaveBeenCalled();
+  });
+
+  it('لا شيء يُسوّى حين لا حجز (فرض مطفأ أو معفى)', async () => {
+    const d = deps();
+    expect(await settleAgentQuota(null, 500, { deps: d })).toBe('none');
+    expect(d.releaseMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('الفشل: استرداد', () => {
+  it.each([400, 401, 403, 429, 500, 503])('الحالة %i ⇒ استرداد واحد وبنفس المعرّف', async (status) => {
+    const d = deps();
+    const out = await beginAgentQuota('user-1', { env: ENFORCED, deps: d, requestId: 'r2' });
+    expect(out.ok).toBe(true);
+    if (!out.ok) return;
+    const settled = await settleAgentQuota(out.pending, status, { deps: d });
+    expect(settled).toBe('released');
+    expect(d.releaseMock).toHaveBeenCalledWith({ userId: 'user-1', requestId: 'r2' });
+  });
+
+  it('تعذّر الاسترداد لا يرمي ولا يمسخ الاستجابة', async () => {
+    const reserve = vi.fn(async () => ({ ok: true, quota: {}, remaining_units: 1, replayed: false }));
+    const release = vi.fn(async () => ({ ok: false, reason: 'unavailable' }));
+    const out = await beginAgentQuota('user-1', {
+      env: ENFORCED,
+      deps: { reserve, release } as never,
+      requestId: 'r3',
+    });
+    if (!out.ok) throw new Error('unexpected denial');
+    await expect(settleAgentQuota(out.pending, 500, { deps: { reserve, release } as never })).resolves.toBe(
+      'kept'
+    );
+  });
+});
+
+describe('الفشل المغلق', () => {
+  it('quota-exceeded ⇒ ٤٢٩ برمز مخصّص وRetry-After', async () => {
+    const d = deps({ reserve: vi.fn(async () => ({ ok: false, reason: 'quota-exceeded' })) });
+    const out = await beginAgentQuota('user-1', { env: ENFORCED, deps: d });
+    expect(out.ok).toBe(false);
+    if (out.ok) return;
+    expect(out.denial.status).toBe(429);
+    expect(out.denial.error).toBe(QUOTA_DENIED_CODE);
+    expect(out.denial.retryAfterSec).toBeGreaterThan(0);
+  });
+
+  it.each(['not-configured', 'quota-not-configured', 'unavailable', 'invalid-input'] as const)(
+    '%s ⇒ ٥٠٣ فشل مغلق لا تمرير للمزوّد',
+    async (reason) => {
+      const d = deps({ reserve: vi.fn(async () => ({ ok: false, reason })) });
+      const out = await beginAgentQuota('user-1', { env: ENFORCED, deps: d });
+      expect(out.ok).toBe(false);
+      if (out.ok) return;
+      expect(out.denial.status).toBe(503);
+      expect(out.denial.error).toBe(QUOTA_UNAVAILABLE_CODE);
+      expect(out.denial.retryAfterSec).toBeUndefined();
+    }
+  );
+
+  it('رمي من طبقة الحجز ⇒ فشل مغلق لا استثناء', async () => {
+    const d = deps({
+      reserve: vi.fn(async () => {
+        throw new Error('socket hang up');
+      }),
+    });
+    const out = await beginAgentQuota('user-1', { env: ENFORCED, deps: d });
+    expect(out.ok).toBe(false);
+    if (out.ok) return;
+    expect(out.denial.status).toBe(503);
+  });
+
+  it('الرسالة لا تحمل أي تفصيل من المزوّد', () => {
+    const denial = quotaDenialFor('unavailable');
+    expect(Object.keys(denial).sort()).toEqual(['error', 'status']);
+    expect(JSON.stringify(denial)).not.toMatch(/postgres|supabase|rpc|http/i);
+  });
+
+  it('Retry-After يحسب حتى منتصف ليل UTC التالي', () => {
+    const at = new Date('2026-12-26T23:59:30Z');
+    expect(secondsUntilNextUtcDay(at)).toBe(30);
+    expect(secondsUntilNextUtcDay(new Date('2026-12-26T00:00:00Z'))).toBe(86400);
+  });
+});
+
+describe('الربط بالمسار — لا يعود بلا حجز', () => {
+  const route = readFileSync('src/app/api/agent/route.ts', 'utf8');
+
+  it('يستورد الحجز ويستدعيه قبل أي مزوّد', () => {
+    expect(route).toContain("from '@/lib/agentQuota'");
+    expect(route).toContain('await beginAgentQuota(auth.user.id)');
+  });
+
+  it('كل خروج يمرّ من withCookies التي تُسوّي الحصة', () => {
+    expect(route).toMatch(/const withCookies = async <T extends Response>/);
+    expect(route).toContain('await settleAgentQuota(settled, res.status)');
+  });
+
+  it('ترويسة Retry-After تُرسل مع ٤٢٩ الحصة', () => {
+    expect(route).toContain("quotaHeaders.set('Retry-After'");
+  });
+});
