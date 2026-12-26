@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import {
+  createQuotaRequestId,
+  isReservableRequestId,
   type QuotaDeps,
   QUOTA_DENIED_CODE,
   QUOTA_UNAVAILABLE_CODE,
@@ -292,5 +294,26 @@ describe('البذر عند أول استخدام — لا 503 لمن لا صف�
     const out = await beginAgentQuota('owner-id', { env: ENFORCED, deps: { ...deps(), ensure } });
     expect(out.ok).toBe(true);
     expect(ensure).not.toHaveBeenCalled();
+  });
+});
+
+describe('معرّف الحجز — UUID أو لا حجز', () => {
+  it('المعرّف المولَّد يطابق نمط العميل نفسه (وإلا لصار كل نداء 503)', () => {
+    for (let i = 0; i < 20; i += 1) {
+      const id = createQuotaRequestId();
+      expect(id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
+      expect(isReservableRequestId(id)).toBe(true);
+    }
+  });
+
+  it('الصيغة القديمة المزخرفة مرفوضة صراحةً', () => {
+    expect(isReservableRequestId('agent:m3k2:ab12cd34')).toBe(false);
+  });
+
+  it('beginAgentQuota بلا معرّف يُمرّر معرّفًا صالحًا للعميل', async () => {
+    const d = deps();
+    await beginAgentQuota('user-1', { env: ENFORCED, deps: d });
+    const passed = d.reserveMock.mock.calls[0]![0] as { requestId: string };
+    expect(isReservableRequestId(passed.requestId)).toBe(true);
   });
 });

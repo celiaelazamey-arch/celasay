@@ -70,6 +70,7 @@
 | `src/app/api/agent/route.ts` | `crypto.randomUUID` | توليد معرّف تتبع `traceId` لكل دورة وكيل | التطبيق |
 | `src/lib/agentEngine.ts` | `crypto.randomUUID` | توليد معرّف تتبع داخلي للوكيل (أما بصمة السياق السريعة فمسمّاة صراحةً كدالة غير تشفيرية) | التطبيق |
 | `src/lib/cells/contract.ts` · `src/lib/cells/mcp.ts` | `crypto.randomUUID` | معرّفات تتبع استدعاء الخلايا | التطبيق |
+| `src/lib/agentQuota.ts` | `crypto.randomUUID` | معرّف حجز الحصة (`request_id`) — يجب أن يكون **UUID** لأن عمود الدفتر `uuid` والعميل يرفض غيره بـ`invalid-input` (وهو يُترجَم 503 فشلًا مغلقًا)؛ ليس سرًّا ولا يدخل أي تجزئة | التطبيق (يُسجَّل في السجلات المهيكلة للإسناد) |
 | `src/lib/cloudSync.ts` | `crypto.randomUUID` | مفتاح عدم تكرار (`idempotency key`) للمزامنة السحابية (يرفض العمل إن غاب المولّد) | التطبيق |
 | `src/lib/workspace.ts` | `crypto.randomUUID` / `crypto.getRandomValues` | توليد معرّفات عناصر مساحة العمل | التطبيق |
 | `supabase/migrations/*.sql` | `gen_random_uuid()` | معرّفات صفوف الجداول في Postgres 17 | محرّك قاعدة بيانات Supabase |

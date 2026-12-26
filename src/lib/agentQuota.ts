@@ -3,6 +3,7 @@ import {
   ensureWorkspaceQuota,
   releaseWorkspaceQuota,
   reserveWorkspaceQuota,
+  UUID_PATTERN,
   type EnsureWorkspaceQuotaOutcome,
   type ReleaseWorkspaceQuotaOutcome,
   type ReserveWorkspaceQuotaFailure,
@@ -131,6 +132,23 @@ async function tryReserve(
   }
 }
 
+/**
+ * معرّف حجز **بصيغة UUID** — لا سلسلة مزخرفة.
+ *
+ * عمود `workspace_quota_reservations.request_id` من نوع `uuid`، و`reserveWorkspaceQuota`
+ * يرفض أي معرّف لا يطابق `UUID_PATTERN` بـ`invalid-input` — الذي يُترجَم هنا إلى
+ * 503 فشل مغلق. أي صيغة أخرى (`agent:<ts>:<rand>`) كانت ستُسقط **كل** نداء وكيل
+ * لحظة تشغيل العلم. الاختبار يمنع رجوعها.
+ */
+export function createQuotaRequestId(): string {
+  return globalThis.crypto.randomUUID().toLowerCase();
+}
+
+/** هل يصلح هذا المعرّف للحجز فعلًا؟ مصدر الحكم هو نمط العميل نفسه لا نسخة ثانية. */
+export function isReservableRequestId(value: string): boolean {
+  return UUID_PATTERN.test(value.trim().toLowerCase());
+}
+
 export async function beginAgentQuota(
   userId: string,
   options: {
@@ -147,8 +165,7 @@ export async function beginAgentQuota(
   if (!userId) return { ok: false, denial: quotaDenialFor('invalid-input', options.now) };
 
   const deps: QuotaDeps = { ...defaultDeps, ...options.deps };
-  const requestId =
-    options.requestId ?? `agent:${Date.now().toString(36)}:${Math.random().toString(36).slice(2, 10)}`;
+  const requestId = options.requestId ?? createQuotaRequestId();
   const amount = options.amount ?? QUOTA_UNITS_PER_TURN;
 
   let reserved = await tryReserve(deps, { userId, requestId, amount });

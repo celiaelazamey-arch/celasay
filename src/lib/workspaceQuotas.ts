@@ -64,7 +64,7 @@ const RELEASE_WORKSPACE_QUOTA_RPC = 'release_workspace_quota';
 const ENSURE_WORKSPACE_QUOTA_RPC = 'ensure_workspace_quota';
 
 // Local copy keeps this module independent of accountEntitlements.
-const UUID_PATTERN =
+export const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 export interface WorkspaceQuota {
