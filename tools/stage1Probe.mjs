@@ -17,23 +17,23 @@
  *   - سقف رسالتين لكل مزوّد         ← لا يتجاوزه البرنامج
  *   - لا يطبع كلمة المرور أبدًا، ولا يحذف حسابًا (المالك يحذف من لوحة Supabase)
  *
- * كلمة المرور تُولَّد محليًا وتُحفظ في ملف بصلاحية 600 خارج المستودع،
- * ليمكن استئناف التشغيل بعد تأكيد البريد دون أن تمرّ في الشات ولا في السجل.
+ * كلمة المرور **لا تُولَّد ولا تُخزَّن ولا تُجزَّأ ولا تُطبع**: تصل من البيئة
+ * (`PROBE_PASSWORD`) وتبقى هناك. CodeQL رفض النسخة الأولى لأنها كانت تحفظ
+ * كلمة المرور في ملف وتحسب بصمتها — والاعتراض صحيح، فحُذف المسار كله.
  *
  * الاستخدام:
+ *   export PROBE_PASSWORD="$(openssl rand -base64 24)"
  *   PROBE_EMAIL='you+test@example.com' node tools/stage1Probe.mjs
  *   PROBE_EMAIL='…' PROBE_BASE_URL='https://celasay.vercel.app' node tools/stage1Probe.mjs --json /tmp/stage1.json
  *   PROBE_EMAIL='…' node tools/stage1Probe.mjs --dry-run
  *
  * رموز الخروج: 0 نجاح · 1 فشل · 2 إعداد ناقص · 3 ينتظر تأكيد بريد · 4 يتطلب MFA
  */
-import { randomBytes, createHash } from 'node:crypto';
-import { existsSync, readFileSync, writeFileSync, chmodSync, mkdirSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { randomBytes } from 'node:crypto';
+import { writeFileSync } from 'node:fs';
 
 export const PROVIDERS = ['openai', 'gemini', 'openrouter'];
 
-const CRED_PATH = '/tmp/celasay-stage1-cred.json';
 const MAX_MESSAGES_PER_PROVIDER = 2;
 
 /* ───────────────────────── دوال خالصة (قابلة للاختبار) ───────────────────────── */
@@ -133,16 +133,6 @@ export function buildSyncBody(sessionId, ownerToken, path, content) {
   };
 }
 
-/** يمنع ظهور أي مادة اعتماد في أي مخرج: نُبقي بصمة فقط. */
-export function maskDigest(secret) {
-  return createHash('sha256').update(String(secret)).digest('hex').slice(0, 10);
-}
-
-export function makePassword() {
-  // 24 بايت عشوائية ⇒ 32 حرفًا base64url ⇒ يتجاوز أي حد أدنى معقول.
-  return randomBytes(24).toString('base64url');
-}
-
 export function makeNonce() {
   return randomBytes(6).toString('hex');
 }
@@ -189,27 +179,9 @@ async function call(base, path, { method = 'POST', body, jar } = {}) {
   return { status: res.status, json, text: text.slice(0, 400) };
 }
 
-function loadOrCreatePassword(envPassword) {
-  if (envPassword) return { password: envPassword, source: 'env' };
-  if (existsSync(CRED_PATH)) {
-    try {
-      const saved = JSON.parse(readFileSync(CRED_PATH, 'utf8'));
-      if (typeof saved.password === 'string' && saved.password.length >= 8) {
-        return { password: saved.password, source: 'reused' };
-      }
-    } catch {
-      /* ملف تالف ⇒ نتجاهله ونولّد جديدًا */
-    }
-  }
-  const password = makePassword();
-  mkdirSync(dirname(CRED_PATH), { recursive: true });
-  writeFileSync(CRED_PATH, JSON.stringify({ password }), { mode: 0o600 });
-  try {
-    chmodSync(CRED_PATH, 0o600);
-  } catch {
-    /* بعض الأنظمة لا تدعم chmod — لا نُفشل التشغيل */
-  }
-  return { password, source: 'generated' };
+function readPasswordFromEnv() {
+  const raw = (process.env.PROBE_PASSWORD || '').trim();
+  return raw.length >= 8 ? raw : null;
 }
 
 function parseArgs(argv) {
@@ -236,16 +208,17 @@ async function main() {
   }
 
   const nonce = makeNonce();
-  const { password, source } = args.dryRun
-    ? { password: '(لن تُولَّد في وضع المعاينة)', source: 'dry-run' }
-    : loadOrCreatePassword(process.env.PROBE_PASSWORD);
+  const password = args.dryRun ? '' : readPasswordFromEnv();
+  if (!args.dryRun && password === null) {
+    console.error('PROBE_PASSWORD مطلوب (٨ محارف فأكثر) من البيئة. توليده على جهازك:\n  export PROBE_PASSWORD="$(openssl rand -base64 24)"');
+    process.exit(2);
+  }
 
   const evidence = {
     generatedAt: new Date().toISOString(),
     base,
     email: email || '(dry-run)',
-    passwordDigest: args.dryRun ? null : maskDigest(password),
-    passwordSource: source,
+    passwordSupplied: Boolean(password),
     nonce,
     steps: [],
     providerReplies: [],
@@ -271,7 +244,7 @@ async function main() {
   if (signup.json?.confirmationRequired === true) {
     record('signup', 'blocked', 'confirmationRequired:true — يلزم تأكيد البريد قبل أي خطوة أخرى');
     evidence.verdict = 'awaiting-email-confirmation';
-    console.log(`\nتوقّف مقصود. افتح بريد ${email} وانقر رابط التأكيد، ثم أعد التشغيل بنفس الأمر (كلمة المرور محفوظة في ${CRED_PATH}).`);
+    console.log(`\nتوقّف مقصود. افتح بريد ${email} وانقر رابط التأكيد، ثم أعد التشغيل في نفس الصدفة (PROBE_PASSWORD لا يزال في البيئة).`);
     finish(evidence, args, 3);
     return;
   }
@@ -365,7 +338,7 @@ async function main() {
   console.log(`الكاش/العرض/البديل: ${summary.counts.cached}/${summary.counts.simulated}/${summary.counts.fallback}`);
   console.log(`الحفظ والاسترجاع: ${summary.syncOk ? 'يعمل' : 'لم يثبت'}`);
   if (evidence.userId) console.log(`USER_ID للحذف من لوحة Supabase: ${evidence.userId}`);
-  console.log(`كلمة المرور لم تُطبع. بصمتها: ${evidence.passwordDigest} (ملف ${CRED_PATH})`);
+  console.log('كلمة المرور لم تُطبع ولم تُجزَّأ ولم تُخزَّن.');
 
   finish(evidence, args, summary.ok ? 0 : 1);
 }

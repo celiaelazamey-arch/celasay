@@ -8,8 +8,6 @@ import {
   classifyReply,
   describeAttribution,
   makeNonce,
-  makePassword,
-  maskDigest,
   summarize,
 } from '../tools/stage1Probe.mjs';
 
@@ -100,20 +98,15 @@ describe('أجسام الطلبات', () => {
   });
 });
 
-describe('الاعتماد', () => {
-  it('لا يُخرج كلمة المرور، بل بصمة', () => {
-    const pwd = makePassword();
-    const digest = maskDigest(pwd);
-    assert.equal(digest.length, 10);
-    assert.ok(!digest.includes(pwd));
-    assert.equal(maskDigest(pwd), digest);
+describe('الاعتماد — لا يلمس كلمة المرور', () => {
+  it('لا يُصدَّر أي دالة تُجزّئ كلمة مرور أو تولّدها', async () => {
+    const mod = await import('../tools/stage1Probe.mjs');
+    assert.equal(mod.maskDigest, undefined);
+    assert.equal(mod.makePassword, undefined);
   });
 
-  it('كلمة المرور عشوائية وطويلة وآمنة للرابط', () => {
-    const a = makePassword();
-    const b = makePassword();
-    assert.notEqual(a, b);
-    assert.ok(a.length >= 32);
-    assert.match(a, /^[A-Za-z0-9_-]+$/);
+  it('البذرة عشوائية ومختلفة في كل نداء', () => {
+    assert.notEqual(makeNonce(), makeNonce());
+    assert.match(makeNonce(), /^[0-9a-f]{12}$/);
   });
 });
