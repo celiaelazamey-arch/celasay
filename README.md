@@ -58,7 +58,7 @@ Stack: **Next.js 16.5 (Turbopack) · React 19.3 · TypeScript 6.0 (strict) · Ta
 
 | | Signal | Measured | Evidence |
 |---|---|---|---|
-| ✅ | اختبارات معلنة (ثابتة بلا حلقات) | 2738 / 250 | `249 ملفات في tests/` |
+| ✅ | اختبارات معلنة (ثابتة بلا حلقات) | 2753 / 250 | `250 ملفات في tests/` |
 | ✅ | مسارات API محمية بـ requireUser | 100% | `37/37 مسار (+7 سطح مصادقة مستثنى صراحةً)` |
 | ✅ | بوابات CI مفعّلة | 12 / 12 | `.github/workflows/ci.yml` |
 | ✅ | actions مثبّتة بـ SHA | 100% | `27/27 مرجع في 9 ملف` |
@@ -67,7 +67,7 @@ Stack: **Next.js 16.5 (Turbopack) · React 19.3 · TypeScript 6.0 (strict) · Ta
 | ✅ | مستندات + SECURITY + CONTRIBUTING | 138 / 10 | `docs/*.md + SECURITY.md + CONTRIBUTING.md` |
 | ✅ | مكوّنات تحمل وسوم صدق صريحة | 3 / 1 | `src/components/*.tsx` |
 
-> 2738 اختباراً في 249 ملفاً — **معلنة** لا منفَّذة؛ العدد المنفَّذ يطبعه Vitest.
+> 2753 اختباراً في 250 ملفاً — **معلنة** لا منفَّذة؛ العدد المنفَّذ يطبعه Vitest.
 
 <!-- readiness:end -->
 
@@ -89,7 +89,7 @@ Stack: **Next.js 16.5 (Turbopack) · React 19.3 · TypeScript 6.0 (strict) · Ta
 | ✅ verified | CVAB core benchmark | `tools/cvab.mjs`<br>`docs/evidence/cvab-report.json`<br>`tests/repoConsistency.test.ts` | `npm run gate:cvab` | Deterministic local cases; no external provider is invoked. |
 | ✅ verified | Retry proof (no double write after a lost response) | `tools/proofRetry.mjs`<br>`docs/evidence/retry-proof.json`<br>`tests/repoConsistency.test.ts` | `npm run proof:retry` | The transport is simulated; no TLS or proxy is exercised. |
 | ✅ verified | Isolated, network-free local execution benchmark | `tools/localBenchmark.ts`<br>`tests/localTaskCompletionBenchmark.test.ts` | `npx vitest run tests/localTaskCompletionBenchmark.test.ts` | Blocks fetch/WebSocket and CLI sockets; it is not an OS sandbox. |
-| ✅ verified | PCP capability links (read-only, revocable, zero added cost) | `src/lib/pcp/catalog.ts`<br>`src/lib/pcp/grants.ts`<br>`src/lib/pcp/connectorReads.ts`<br>`src/app/api/pcp/0.5/[cap]/[...path]/route.ts`<br>`tests/pcpGrants.test.ts`<br>`tests/pcpDispatch.test.ts`<br>`tests/pcpConnectorReads.test.ts`<br>`docs/PCP-INTEGRATION-PLAN-AR.md` | `npx vitest run tests/pcpGrants.test.ts tests/pcpDispatch.test.ts tests/pcpClient.test.ts tests/pcpConnectorReads.test.ts` | Phases 1–2: Reader/entry/HELP/NEXT plus field-picked connector and session reads (no tokens or account IDs in output) over existing Redis, behind PCP_ENABLED (off by default); agent.ask, NBL writes, LP, owner UI, and durable grants remain later owner-gated phases spelled out in the plan. |
+| ✅ verified | PCP capability links (read-only, revocable, zero added cost) | `src/lib/pcp/catalog.ts`<br>`src/lib/pcp/grants.ts`<br>`src/lib/pcp/connectorReads.ts`<br>`src/lib/pcp/agentAsk.ts`<br>`src/app/api/pcp/0.5/[cap]/[...path]/route.ts`<br>`tests/pcpGrants.test.ts`<br>`tests/pcpDispatch.test.ts`<br>`tests/pcpConnectorReads.test.ts`<br>`tests/pcpAgentAsk.test.ts`<br>`docs/PCP-INTEGRATION-PLAN-AR.md` | `npx vitest run tests/pcpGrants.test.ts tests/pcpDispatch.test.ts tests/pcpClient.test.ts tests/pcpConnectorReads.test.ts tests/pcpAgentAsk.test.ts` | Phases 1–2: Reader/entry/HELP/NEXT plus field-picked connector and session reads (no tokens or account IDs in output) and one quota-reserved no-tools agent.ask (fail-closed before any model call when quota enforcement is off) over existing Redis, behind PCP_ENABLED (off by default); NBL writes, LP, owner UI, and durable grants remain later owner-gated phases spelled out in the plan. |
 | ✅ verified | Live LLM provider calls (BYOK) | `src/lib/llmTransport.ts`<br>`src/lib/models.ts`<br>`tests/localLearningLoop.test.ts` | `npm run dev` | Needs the operator’s own provider key at runtime; the offline tests cover egress guards, not a live call. |
 | ✅ verified | Supabase session sync with atomic writes | `supabase/migrations/20261204000000_atomic_session_sync.sql`<br>`tests/supabaseAtomic.test.ts` | `npx vitest run tests/supabaseAtomic.test.ts` | PGlite locally, not a live Supabase project. |
 | ✅ verified | Quran source register (surahquran.com snapshot + offline gate) | `tools/surahquran_engine.py`<br>`src/data/surahquran.json`<br>`docs/evidence/surahquran-capture-2026-12-13.md`<br>`tests/surahquran.test.ts` | `python3 tools/surahquran_engine.py --check` | Metadata and links only — no verse or tafsir text; the live --update path needs network access to surahquran.com and is unexercised in the build env. |

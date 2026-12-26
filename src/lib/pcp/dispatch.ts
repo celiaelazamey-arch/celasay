@@ -15,6 +15,7 @@ import {
   PCP_MAX_RANK_ITEMS,
   PCP_MAX_TEXT_CHARS,
 } from './catalog';
+import type { PcpAgentAskInput, PcpAgentAskResult } from './agentAsk';
 import type { PcpConnectorReads } from './connectorReads';
 import { verifyPcpGrant, type PcpGrantStore } from './grants';
 import { buildEntryJson, buildEntryText, buildHelpJson, buildHelpText, type PcpRenderContext } from './render';
@@ -40,6 +41,11 @@ export interface PcpDispatchDeps {
    * (الطبقة الخارجية في الإنتاج تربط `pcpConnectorReads` الحقيقية).
    */
   connectorReads?: PcpConnectorReads;
+  /**
+   * سؤال الوكيل المحكوم بالحصة (مرحلة 2 ممتدة): غيابه = 503 صادق؛
+   * التنفيذ الحقيقي (`askViaPcpLink`) يحجز حصة المالك قبل أي نموذج.
+   */
+  agentAsk?: (input: PcpAgentAskInput) => Promise<PcpAgentAskResult>;
 }
 
 export interface PcpDispatchRequest {
@@ -361,6 +367,43 @@ export async function handlePcpGet(
       },
       (matches) => ({ matches })
     );
+  }
+
+  // ── سؤال الوكيل المحكوم بالحصة (`agent.ask`) ──────────────────────────
+  // الأثر الوحيد الكاتب في الموزّع كله: نداء نموذجٍ بحصة مالك المنح.
+  // الحجز والتسوية داخل القارئ الحقيقي قبليًّا fail-closed؛ هنا تُترجم
+  // الحالات فقط إلى رموزٍ صريحة بلا أي محتوى مزوّدٍ خام.
+  if (segmentsHead(req, 'agent', 'ask')) {
+    const denied = requireModule('agent.ask');
+    if (denied) return denied;
+    const question = (req.query.get('q') ?? '').trim();
+    if (!question || question.length > PCP_MAX_TEXT_CHARS / 2) {
+      return errorResult(400, 'INVALID_REQUEST', wantJson, `q إلزامي غير فارغ وبحدّ ${PCP_MAX_TEXT_CHARS / 2} حرف عبر GET.`);
+    }
+    if (!deps.agentAsk) return errorResult(503, 'agent-ask-unavailable', wantJson);
+    let askResult: PcpAgentAskResult;
+    try {
+      askResult = await deps.agentAsk({ userId: grant.userId, prompt: question });
+    } catch {
+      return errorResult(503, 'agent-ask-unavailable', wantJson);
+    }
+    if (askResult.kind === 'answer') {
+      return jsonResult(200, { ok: true, answer: askResult.answer, modelLabel: askResult.modelLabel });
+    }
+    if (askResult.kind === 'quota-exhausted') {
+      return errorResult(
+        429,
+        'agent-quota-exhausted',
+        wantJson,
+        askResult.retryAfterSec
+          ? `حصة المالك مستنفدة مؤقتًا؛ أعد المحاولة بعد ${askResult.retryAfterSec} ثانية.`
+          : 'حصة المالك مستنفدة مؤقتًا؛ أعد المحاولة لاحقًا.'
+      );
+    }
+    if (askResult.kind === 'quota-unavailable') {
+      return errorResult(503, 'agent-quota-unavailable', wantJson, 'سؤال الوكيل عبر الرابط يتطلب فرض حصةٍ مفعّلًا على الخادم؛ بلا حصةٍ لا نداء.');
+    }
+    return errorResult(503, 'agent-provider-unavailable', wantJson);
   }
 
   // عمليات مسجّلة لمرحلة لاحقة أو مسارات مخترعة: 404 صادق واحد للجميع —

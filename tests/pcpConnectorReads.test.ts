@@ -332,15 +332,15 @@ describe('موزّع المرحلة 2 — النطاق والوسائط والأ
     expect(help.body).not.toContain('linear/issues');
   });
 
-  it('الكتالوج: وحدات المرحلة 2 قابلة للمنح ومتاحة، وagent.ask ما زال مغلقًا', () => {
+  it('الكتالوج: وحدات المرحلة 2 قابلة للمنح ومتاحة، وagent.ask أُضيف لاحقًا بحصةٍ صارمة', () => {
     for (const id of ['drive.index.read', 'github.repo.read', 'linear.issues.read', 'notion.read', 'dropbox.files.read', 'workspace.sessions.read']) {
       const mod = getPcpModule(id);
       expect(mod?.available, id).toBe(true);
       expect(mod?.grantable, id).toBe(true);
       expect(grantableModuleIds()).toContain(id);
     }
-    expect(getPcpModule('agent.ask')?.available).toBe(false);
-    expect(getPcpModule('agent.ask')?.grantable).toBe(false);
-    expect(PCP_OPERATIONS.find((o) => o.id === 'agent-ask')?.available).toBe(false);
+    expect(getPcpModule('agent.ask')?.available).toBe(true);
+    expect(getPcpModule('agent.ask')?.grantable).toBe(true);
+    expect(PCP_OPERATIONS.find((o) => o.id === 'agent-ask')?.available).toBe(true);
   });
 });

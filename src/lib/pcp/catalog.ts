@@ -123,12 +123,12 @@ export const PCP_MODULES: readonly PcpModule[] = [
   // ── المرحلة 2: قراءات موصلات حقيقية + سؤال الوكيل (كتابة مقيّدة بالحصص) ──
   {
     id: 'agent.ask',
-    titleAr: 'سؤال الوكيل عبر الرابط (مرحلة 2)',
+    titleAr: 'سؤال الوكيل عبر الرابط (بحصة المالك)',
     kind: 'write',
-    available: false,
-    grantable: false,
+    available: true,
+    grantable: true,
     phase: 2,
-    noteAr: 'يؤجَّل حتى يُربط بحصة الحساب وبوابة Maker–Checker وبطاقة الخطة؛ أي استدعاء نموذج عبر رابط قابل للمشاركة بلا حصة = مفتاح مفتوح.',
+    noteAr: 'إكمال مباشر واحد بلا أدوات بحصة مالك المنح: الفرض مطفأ أو الحجز فاشل ⇒ رفض قبل أي نموذج؛ بلا أدواتٍ لا تنطبق Maker–Checker ولا بطاقة الخطة. أي نداء عبر رابطٍ قابل للمشاركة بلا حصة = مفتاح مفتوح، فلا مسار بديل.',
     sourcePaths: ['src/app/api/agent/route.ts', 'src/lib/agentQuota.ts', 'src/lib/makerChecker.ts'],
   },
   {
@@ -261,7 +261,7 @@ export const PCP_OPERATIONS: readonly PcpOperation[] = [
   { id: 'learn', module: 'learn.read', pathTemplate: 'learn', effect: READ, available: true, phase: 1, summaryAr: 'فهرس مسارات التعلم وروابطها' },
   { id: 'arabic', module: 'arabic.cell', pathTemplate: 'arabic/{op}', effect: READ, available: true, phase: 1, summaryAr: 'تشغيل خلية عربية حتمية: normalize|intent|number|amount|rank' },
   { id: 'connectors-status', module: 'connectors.status', pathTemplate: 'connectors/status', effect: READ, available: true, phase: 1, summaryAr: 'حالة ربط المزوّدين (موصول/غير موصول فقط)' },
-  { id: 'agent-ask', module: 'agent.ask', pathTemplate: 'agent/ask', effect: 'write', available: false, phase: 2, summaryAr: 'طرح سؤال على وكيل Celasay بحصة المالك (مرحلة 2)' },
+  { id: 'agent-ask', module: 'agent.ask', pathTemplate: 'agent/ask', effect: 'write', available: true, phase: 2, summaryAr: 'طرح سؤال على وكيل Celasay بحصة المالك (?q= إلزامي وبحدّ 1000 حرف؛ بلا حصةٍ مُفرَضة = رفض)' },
   { id: 'drive-search', module: 'drive.index.read', pathTemplate: 'drive/search', effect: READ, available: true, phase: 2, summaryAr: 'بحث دلالي في فهرس Drive المموّه (?q= إلزامي)' },
   { id: 'github-repo', module: 'github.repo.read', pathTemplate: 'github/repo', effect: READ, available: true, phase: 2, summaryAr: 'ملخص مستودع GitHub برمز المالك + آخر التزاماته (?repo=owner/name)' },
   { id: 'linear-issues', module: 'linear.issues.read', pathTemplate: 'linear/issues', effect: READ, available: true, phase: 2, summaryAr: 'قضايا Linear المسندة للمالك (حدّ افتراضي 15، أقصى 25)' },
