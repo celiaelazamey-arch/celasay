@@ -187,3 +187,110 @@ describe('الربط بالمسار — لا يعود بلا حجز', () => {
     expect(route).toContain("quotaHeaders.set('Retry-After'");
   });
 });
+
+describe('البذر عند أول استخدام — لا 503 لمن لا صفّ له', () => {
+  const notConfigured = vi.fn<QuotaDeps['reserve']>(async () => ({
+    ok: false,
+    reason: 'quota-not-configured',
+  }));
+
+  it('quota-not-configured ⇒ بذر مرة واحدة ثم إعادة حجز بنفس المفتاح', async () => {
+    const reserve = vi.fn<QuotaDeps['reserve']>();
+    reserve
+      .mockResolvedValueOnce({ ok: false, reason: 'quota-not-configured' })
+      .mockResolvedValueOnce({ ok: true, quota: QUOTA, remaining_units: 49, replayed: false });
+    const ensure = vi.fn<NonNullable<QuotaDeps['ensure']>>(async () => ({ ok: true, quota_limit: 50 }));
+
+    const out = await beginAgentQuota('user-1', {
+      env: ENFORCED,
+      deps: { reserve, ensure, release: deps().release },
+      requestId: 'prov-1',
+    });
+
+    expect(out.ok).toBe(true);
+    expect(ensure).toHaveBeenCalledTimes(1);
+    expect(ensure).toHaveBeenCalledWith('user-1');
+    expect(reserve).toHaveBeenCalledTimes(2);
+    expect(reserve.mock.calls[0]).toEqual(reserve.mock.calls[1]);
+  });
+
+  it('لا بذر إن نجح الحجز من أول مرة', async () => {
+    const ensure = vi.fn<NonNullable<QuotaDeps['ensure']>>(async () => ({ ok: true, quota_limit: 50 }));
+    const d = deps();
+    const out = await beginAgentQuota('user-1', { env: ENFORCED, deps: { ...d, ensure }, requestId: 'prov-2' });
+    expect(out.ok).toBe(true);
+    expect(ensure).not.toHaveBeenCalled();
+  });
+
+  it('عطل الشبكة عند الحجز لا يُبذر عميانًا', async () => {
+    const ensure = vi.fn<NonNullable<QuotaDeps['ensure']>>(async () => ({ ok: true, quota_limit: 50 }));
+    const d = deps({ reserve: vi.fn<QuotaDeps['reserve']>(async () => ({ ok: false, reason: 'unavailable' })) });
+    const out = await beginAgentQuota('user-1', { env: ENFORCED, deps: { ...d, ensure } });
+    expect(out.ok).toBe(false);
+    expect(ensure).not.toHaveBeenCalled();
+  });
+
+  it('بلا صفّ سياسة (البذر نفسه quota-not-configured) ⇒ ٥٠٣ فشل مغلق', async () => {
+    const ensure = vi.fn<NonNullable<QuotaDeps['ensure']>>(async () => ({
+      ok: false,
+      reason: 'quota-not-configured',
+    }));
+    const out = await beginAgentQuota('user-1', {
+      env: ENFORCED,
+      deps: { reserve: notConfigured, ensure, release: deps().release },
+    });
+    expect(out.ok).toBe(false);
+    if (out.ok) return;
+    expect(out.denial.status).toBe(503);
+    expect(out.denial.error).toBe(QUOTA_UNAVAILABLE_CODE);
+    expect(ensure).toHaveBeenCalledTimes(1);
+  });
+
+  it('البذر يرمي ⇒ ٥٠٣ بلا استثناء', async () => {
+    const ensure = vi.fn<NonNullable<QuotaDeps['ensure']>>(async () => {
+      throw new Error('boom');
+    });
+    const out = await beginAgentQuota('user-1', {
+      env: ENFORCED,
+      deps: { reserve: notConfigured, ensure, release: deps().release },
+    });
+    expect(out.ok).toBe(false);
+    if (out.ok) return;
+    expect(out.denial.status).toBe(503);
+  });
+
+  it('بذر ناجح لكن الحجز ما زال منكورًا ⇒ ٥٠٣ (لا يُمرَّر بلا سقف)', async () => {
+    const ensure = vi.fn<NonNullable<QuotaDeps['ensure']>>(async () => ({ ok: true, quota_limit: 50 }));
+    const out = await beginAgentQuota('user-1', {
+      env: ENFORCED,
+      deps: { reserve: notConfigured, ensure, release: deps().release },
+    });
+    expect(out.ok).toBe(false);
+    if (out.ok) return;
+    expect(out.denial.status).toBe(503);
+  });
+
+  it('السياسة صفر ⇒ ٤٢٩ لا ٥٠٣: سقف مُختار ومُنفَّذ', async () => {
+    const reserve = vi.fn<QuotaDeps['reserve']>();
+    reserve
+      .mockResolvedValueOnce({ ok: false, reason: 'quota-not-configured' })
+      .mockResolvedValueOnce({ ok: false, reason: 'quota-exceeded' });
+    const ensure = vi.fn<NonNullable<QuotaDeps['ensure']>>(async () => ({ ok: true, quota_limit: 0 }));
+    const out = await beginAgentQuota('user-1', {
+      env: ENFORCED,
+      deps: { reserve, ensure, release: deps().release },
+      now: new Date('2026-12-26T10:00:00Z'),
+    });
+    expect(out.ok).toBe(false);
+    if (out.ok) return;
+    expect(out.denial.status).toBe(429);
+    expect(out.denial.error).toBe(QUOTA_DENIED_CODE);
+  });
+
+  it('المشرف لا يُبذر ولا يُحجز له', async () => {
+    const ensure = vi.fn<NonNullable<QuotaDeps['ensure']>>(async () => ({ ok: true, quota_limit: 50 }));
+    const out = await beginAgentQuota('owner-id', { env: ENFORCED, deps: { ...deps(), ensure } });
+    expect(out.ok).toBe(true);
+    expect(ensure).not.toHaveBeenCalled();
+  });
+});

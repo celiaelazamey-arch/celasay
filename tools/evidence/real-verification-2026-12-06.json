@@ -328,9 +328,10 @@
       "20261217000000_drive_file_index.sql",
       "20261221000000_account_entitlements.sql",
       "20261222000000_workspace_quotas.sql",
-      "20261224000000_workspace_quota_reservations.sql"
+      "20261224000000_workspace_quota_reservations.sql",
+      "20261226000000_workspace_quota_provisioning.sql"
     ],
-    "pending_repo_migrations_note": "قائمة الفروق عن اللقطة التاريخية فقط، وليست قراءة حالية. أضيف personal_workspace وsemantic_probe_daily_permissions وdrive_file_index (جلسة 2026-12-19) محليًا فقط؛ وجود الترحيل لا يثبت تطبيقه على الإنتاج. سُجل purge_preview لاحقًا بالمشروع المتصل 20261213070932، وليس ذلك إثباتًا لحالة مشروع الإنتاج المختلف. نص اللقطة الأصلي: مُحدَّث 2026-12-09 من الشجرة فقط، بلا كتابة إلى Supabase: الترحيل 20261214000000_purge_preview.sql يضيف preview_user_data وexecute_previewed_purge للمحو المحكوم، ومختبر على بيانات اصطناعية في PGlite. لم يُطبّق على المشروع الحي؛ التطبيق يتطلب Staging معزولًا ومخزن موافقة مشتركًا وقرار مالك منفصل، ويبقى PURGE_OPS_ENABLED=false.",
+    "pending_repo_migrations_note": "قائمة الفروق عن اللقطة التاريخية فقط، وليست قراءة حالية. أضيف personal_workspace وsemantic_probe_daily_permissions وdrive_file_index (جلسة 2026-12-19) محليًا فقط؛ وجود الترحيل لا يثبت تطبيقه على الإنتاج. سُجل purge_preview لاحقًا بالمشروع المتصل 20261213070932، وليس ذلك إثباتًا لحالة مشروع الإنتاج المختلف. نص اللقطة الأصلي: مُحدَّث 2026-12-09 من الشجرة فقط، بلا كتابة إلى Supabase: الترحيل 20261214000000_purge_preview.sql يضيف preview_user_data وexecute_previewed_purge للمحو المحكوم، ومختبر على بيانات اصطناعية في PGlite. لم يُطبّق على المشروع الحي؛ التطبيق يتطلب Staging معزولًا ومخزن موافقة مشتركًا وقرار مالك منفصل، ويبقى PURGE_OPS_ENABLED=false. وأُضيف لاحقًا workspace_quota_provisioning (20261226000000) في جلسة 2026-12-26 — في المستودع وحده كسابقاته، ولا يُستدل بوجوده على تطبيقه على الإنتاج.",
     "retention_live": {
       "functions": [
         "purge_expired_data(int, int)",
@@ -423,7 +424,7 @@
     "project_ref": "fjvwinhmqrgpegcpkwwb",
     "project_role": "مشروع Supabase الفعلي الذي يخدم https://celasay.vercel.app (المصادقة والبيانات في الإنتاج). يختلف عن مشروع اللقطة/الافتراضي المحلي yqzhgogmtscoqejuxplv المسجّل في supabase_live.",
     "applied_repo_migrations": 22,
-  "pending_repo_migrations": [],
+    "pending_repo_migrations": [],
     "migration_ledger_repo_files_total": 22,
     "migration_ledger_note": "هذا القسم يخصّ مشروع الإنتاج fjvwinhmqrgpegcpkwwb بعد دمج شريحة 2A (PR #274 على main بقمة الدمج 2f336d1f) وتطبيق الترحيل 22 عليها: applied_repo_migrations = 22 وpending_repo_migrations = [] وmigration_ledger_repo_files_total = 22 مطابق لعدد ملفات .sql الـ22 في supabase/migrations/ على هذه الشجرة. الأساس: قياس المالك باستعلام SQL Editor يوم 2026-12-21 على fjv عند 21/21، ثم قياس المالك الحديث باستعلام قراءة فقط واحد (14 بندًا، ok=true في الـ14 كلها كما أبلغ به) في Supabase SQL Editor على fjvwinhmqrgpegcpkwwb بعد الدمج يوم 2026-12-22 أكّد وجود الإصدار 20261222000000 في supabase_migrations.schema_migrations (1 صف) ووجود public.workspace_quotas (بـ5 أعمدة وبلا version أو workspace_id أو reserved_tokens، ومفتاح خارجي واحد FK إلى auth.users(id) ON DELETE CASCADE، وقيد workspace_quotas_within_limit) وRLS مفعّل مع 0 سياسات ومنح service_role وحدها INSERT/SELECT/UPDATE بلا DELETE، ودالة consume_workspace_quota(uuid,bigint) بنسخة واحدة security invoker وsearch_path مقيد وEXECUTE لـservice_role وحده من الأدوار الأربعة (PUBLIC وanon وauthenticated وservice_role). أما supabase_live فيبقى خاصًا بـyqzhgogmtscoqejuxplv بلا تغيير: applied_repo_migrations = 16 وpending_repo_migrations ستة ملفات مسمّاة (16 + 6 = 22) لأن اللقطة yqzh لا تملك 20261221000000 ولا ملف 2A.",
     "measured_by_owner_sql_editor": {
@@ -453,31 +454,31 @@
       "scope_of_query_limit": "الإصدارات الخمسة أعلاه هي ما أبلغ المالك أنه مسجّل في schema_migrations على fjvwinhmqrgpegcpkwwb من الاستعلام المقيّد بهذه الإصدارات المرشّحة؛ لم يُرفَع تفريغ كامل لجميع صفوف supabase_migrations.schema_migrations على هذا المشروع، ولم يثبت الوكيل بنفسه ما فيه لحظر الموصل (403)."
     },
     "measured_by_owner_sql_editor_workspace_quotas_2026_12_22": {
-    "measured_at": "2026-12-22",
-    "project_ref": "fjvwinhmqrgpegcpkwwb",
-    "after_pr_merge": 274,
-    "main_merge_commit": "2f336d1f0d7aceab5c2af3acbe641827436aa41a",
-    "method": "استعلام SELECT واحد قراءة فقط (معطيات النظام pg_class/pg_constraint/pg_proc/information_schema وsupabase_migrations.schema_migrations باستخدام to_regclass) جمع 14 بند فحص مع قيمة متوقعة في جدول واحد، شغّله المالك بنفسه في Supabase Dashboard SQL Editor على fjvwinhmqrgpegcpkwwb بعد دمج PR #274 وأرسل ناتجه كاملًا للوكيل بـok=true في الصفوف الـ14 كلها. لا يملك الوكيل وصولًا لهذا المشروع عبر الموصل (403 — لم يُعاد الطلب).",
-    "checks_ok_true_count": 14,
-    "checks_total": 14,
-    "schema_migrations_has_20261222000000_count": 1,
-    "table_exists": true,
-    "columns_count": 5,
-    "forbidden_columns_version_workspace_id_reserved_tokens_count": 0,
-    "fk_count": 1,
-    "fk_cascade_to_auth_users": true,
-    "named_constraint_workspace_quotas_within_limit": true,
-    "rls_enabled": true,
-    "policies_count": 0,
-    "table_grants_for_roles": "service_role:INSERT, service_role:SELECT, service_role:UPDATE",
-    "function_overloads_for_name": 1,
-    "function_signature": "consume_workspace_quota(uuid,bigint)",
-    "function_is_security_invoker": true,
-    "function_search_path": "search_path=pg_catalog, public",
-    "function_exec_grants_for_roles": "service_role:EXECUTE",
-    "scope_of_query_limit": "يُثبت هذا القياس سجل الترحيل 22 وبنية/قيود/RLS/منح الجدول ومنح الدالة وتوكن security invoker على fjv يوم 2026-12-22 بحسب إبلاغ المالك، ومعه قياس 2026-12-21 السابق عند 21/21 يصبح applied_repo_migrations = 22. ولا يُثبت تفريغًا كاملًا لكل صفوف supabase_migrations.schema_migrations (استُعلم فقط عن version='20261222000000')، ولا يستهلك وحدات على مستخدم حيّ، ولا يثبت حالة RLS/المنح على اللقطة yqzh (الموثّقة في supabase_live بـ16 مطبّقًا و6 معلّقة)."
-  },
-  "earlier_16_migrations_basis_on_production": {
+      "measured_at": "2026-12-22",
+      "project_ref": "fjvwinhmqrgpegcpkwwb",
+      "after_pr_merge": 274,
+      "main_merge_commit": "2f336d1f0d7aceab5c2af3acbe641827436aa41a",
+      "method": "استعلام SELECT واحد قراءة فقط (معطيات النظام pg_class/pg_constraint/pg_proc/information_schema وsupabase_migrations.schema_migrations باستخدام to_regclass) جمع 14 بند فحص مع قيمة متوقعة في جدول واحد، شغّله المالك بنفسه في Supabase Dashboard SQL Editor على fjvwinhmqrgpegcpkwwb بعد دمج PR #274 وأرسل ناتجه كاملًا للوكيل بـok=true في الصفوف الـ14 كلها. لا يملك الوكيل وصولًا لهذا المشروع عبر الموصل (403 — لم يُعاد الطلب).",
+      "checks_ok_true_count": 14,
+      "checks_total": 14,
+      "schema_migrations_has_20261222000000_count": 1,
+      "table_exists": true,
+      "columns_count": 5,
+      "forbidden_columns_version_workspace_id_reserved_tokens_count": 0,
+      "fk_count": 1,
+      "fk_cascade_to_auth_users": true,
+      "named_constraint_workspace_quotas_within_limit": true,
+      "rls_enabled": true,
+      "policies_count": 0,
+      "table_grants_for_roles": "service_role:INSERT, service_role:SELECT, service_role:UPDATE",
+      "function_overloads_for_name": 1,
+      "function_signature": "consume_workspace_quota(uuid,bigint)",
+      "function_is_security_invoker": true,
+      "function_search_path": "search_path=pg_catalog, public",
+      "function_exec_grants_for_roles": "service_role:EXECUTE",
+      "scope_of_query_limit": "يُثبت هذا القياس سجل الترحيل 22 وبنية/قيود/RLS/منح الجدول ومنح الدالة وتوكن security invoker على fjv يوم 2026-12-22 بحسب إبلاغ المالك، ومعه قياس 2026-12-21 السابق عند 21/21 يصبح applied_repo_migrations = 22. ولا يُثبت تفريغًا كاملًا لكل صفوف supabase_migrations.schema_migrations (استُعلم فقط عن version='20261222000000')، ولا يستهلك وحدات على مستخدم حيّ، ولا يثبت حالة RLS/المنح على اللقطة yqzh (الموثّقة في supabase_live بـ16 مطبّقًا و6 معلّقة)."
+    },
+    "earlier_16_migrations_basis_on_production": {
       "source_doc": "docs/SUPABASE-UNIFY-KIT-AR.md (تحديث الحسم 2026-12-13 بعد جلسة المالك)",
       "fact": "تكامل GitHub↔Supabase مفعّل على مشروع الإنتاج fjvwinhmqrgpegcpkwwb مع Deploy to production على فرع main، ودمج PR #220 نفّذ سجل الترحيلات كاملًا على هذا المشروع (وبذلك ظهرت response_cache وoffline_agent_queue وانتقلت /api/health من pending-migration إلى active).",
       "live_health_probe_by_agent": {
