@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import {
+  type QuotaDeps,
   QUOTA_DENIED_CODE,
   QUOTA_UNAVAILABLE_CODE,
   beginAgentQuota,
@@ -17,17 +18,29 @@ import {
  * والقياس كله بدوال محقونة — لا شبكة ولا قاعدة بيانات.
  */
 
-const ENFORCED = { AGENT_QUOTA_ENFORCEMENT: '1', ADMIN_USER_IDS: 'owner-id' } as NodeJS.ProcessEnv;
+const ENFORCED: Record<string, string> = { AGENT_QUOTA_ENFORCEMENT: '1', ADMIN_USER_IDS: 'owner-id' };
 
-function deps(overrides: Partial<Record<'reserve' | 'release', unknown>> = {}) {
-  const reserve = vi.fn(async () => ({ ok: true, quota: {}, remaining_units: 9, replayed: false }));
-  const release = vi.fn(async () => ({ ok: true, quota: {}, remaining_units: 9, released: true }));
+const QUOTA = {} as never; // شكل الحصة لا يهمّ هنا؛ الحارس هو القرار لا الحقول.
+
+function deps(overrides: Partial<QuotaDeps> = {}) {
+  const reserve = vi.fn<QuotaDeps['reserve']>(async () => ({
+    ok: true,
+    quota: QUOTA,
+    remaining_units: 9,
+    replayed: false,
+  }));
+  const release = vi.fn<QuotaDeps['release']>(async () => ({
+    ok: true,
+    quota: QUOTA,
+    remaining_units: 9,
+    released: true,
+  }));
   return {
-    reserve: (overrides.reserve as typeof reserve) ?? reserve,
-    release: (overrides.release as typeof release) ?? release,
+    reserve: overrides.reserve ?? reserve,
+    release: overrides.release ?? release,
     reserveMock: reserve,
     releaseMock: release,
-  };
+  } as QuotaDeps & { reserveMock: typeof reserve; releaseMock: typeof release };
 }
 
 describe('العلم والاستثناء', () => {
@@ -49,7 +62,7 @@ describe('العلم والاستثناء', () => {
   });
 
   it('قائمة المشرفين تُقرأ بفواصل متعددة وبلا حساسية لحالة الأحرف', () => {
-    const env = { ADMIN_USER_IDS: 'A, b ;C\nD' } as NodeJS.ProcessEnv;
+    const env: Record<string, string> = { ADMIN_USER_IDS: 'A, b ;C\nD' };
     expect(isQuotaExempt('a', env)).toBe(true);
     expect(isQuotaExempt(' c ', env)).toBe(true);
     expect(isQuotaExempt('e', env)).toBe(false);
@@ -89,15 +102,20 @@ describe('الفشل: استرداد', () => {
   });
 
   it('تعذّر الاسترداد لا يرمي ولا يمسخ الاستجابة', async () => {
-    const reserve = vi.fn(async () => ({ ok: true, quota: {}, remaining_units: 1, replayed: false }));
-    const release = vi.fn(async () => ({ ok: false, reason: 'unavailable' }));
+    const reserve = vi.fn<QuotaDeps['reserve']>(async () => ({
+      ok: true,
+      quota: QUOTA,
+      remaining_units: 1,
+      replayed: false,
+    }));
+    const release = vi.fn<QuotaDeps['release']>(async () => ({ ok: false, reason: 'unavailable' }));
     const out = await beginAgentQuota('user-1', {
       env: ENFORCED,
-      deps: { reserve, release } as never,
+      deps: { reserve, release },
       requestId: 'r3',
     });
     if (!out.ok) throw new Error('unexpected denial');
-    await expect(settleAgentQuota(out.pending, 500, { deps: { reserve, release } as never })).resolves.toBe(
+    await expect(settleAgentQuota(out.pending, 500, { deps: { reserve, release } })).resolves.toBe(
       'kept'
     );
   });
@@ -105,7 +123,7 @@ describe('الفشل: استرداد', () => {
 
 describe('الفشل المغلق', () => {
   it('quota-exceeded ⇒ ٤٢٩ برمز مخصّص وRetry-After', async () => {
-    const d = deps({ reserve: vi.fn(async () => ({ ok: false, reason: 'quota-exceeded' })) });
+    const d = deps({ reserve: vi.fn<QuotaDeps['reserve']>(async () => ({ ok: false, reason: 'quota-exceeded' })) });
     const out = await beginAgentQuota('user-1', { env: ENFORCED, deps: d });
     expect(out.ok).toBe(false);
     if (out.ok) return;
@@ -117,7 +135,7 @@ describe('الفشل المغلق', () => {
   it.each(['not-configured', 'quota-not-configured', 'unavailable', 'invalid-input'] as const)(
     '%s ⇒ ٥٠٣ فشل مغلق لا تمرير للمزوّد',
     async (reason) => {
-      const d = deps({ reserve: vi.fn(async () => ({ ok: false, reason })) });
+      const d = deps({ reserve: vi.fn<QuotaDeps['reserve']>(async () => ({ ok: false, reason })) });
       const out = await beginAgentQuota('user-1', { env: ENFORCED, deps: d });
       expect(out.ok).toBe(false);
       if (out.ok) return;
@@ -129,7 +147,7 @@ describe('الفشل المغلق', () => {
 
   it('رمي من طبقة الحجز ⇒ فشل مغلق لا استثناء', async () => {
     const d = deps({
-      reserve: vi.fn(async () => {
+      reserve: vi.fn<QuotaDeps['reserve']>(async () => {
         throw new Error('socket hang up');
       }),
     });

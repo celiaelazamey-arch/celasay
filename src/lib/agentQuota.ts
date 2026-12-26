@@ -33,6 +33,9 @@ import {
  */
 
 export const QUOTA_ENFORCEMENT_ENV = 'AGENT_QUOTA_ENFORCEMENT';
+
+/** بيئة الحصص: مفاتيح نصية فقط — تكفي ولا تُلزم الاختبار بـ`ProcessEnv`. */
+export type QuotaEnv = Record<string, string | undefined>;
 export const QUOTA_DENIED_CODE = 'quota_exceeded';
 export const QUOTA_UNAVAILABLE_CODE = 'quota-unavailable';
 
@@ -68,12 +71,12 @@ export type BeginQuotaOutcome =
   | { ok: true; pending: PendingQuota | null }
   | { ok: false; denial: QuotaDenial };
 
-export function quotaEnforcementEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
+export function quotaEnforcementEnabled(env: QuotaEnv = process.env): boolean {
   return String(env[QUOTA_ENFORCEMENT_ENV] ?? '').trim() === '1';
 }
 
 /** قائمة المشرفين — تُقرأ من `ADMIN_USER_IDS` كما يفعل كل مسار إداري آخر. */
-export function quotaAdmins(env: NodeJS.ProcessEnv = process.env): Set<string> {
+export function quotaAdmins(env: QuotaEnv = process.env): Set<string> {
   return new Set(
     String(env.ADMIN_USER_IDS ?? '')
       .split(/[\s,;]+/)
@@ -82,7 +85,7 @@ export function quotaAdmins(env: NodeJS.ProcessEnv = process.env): Set<string> {
   );
 }
 
-export function isQuotaExempt(userId: string, env: NodeJS.ProcessEnv = process.env): boolean {
+export function isQuotaExempt(userId: string, env: QuotaEnv = process.env): boolean {
   if (!userId) return false;
   return quotaAdmins(env).has(userId.trim().toLowerCase());
 }
@@ -114,7 +117,7 @@ export function quotaDenialFor(
 export async function beginAgentQuota(
   userId: string,
   options: {
-    env?: NodeJS.ProcessEnv;
+    env?: QuotaEnv;
     deps?: Partial<QuotaDeps>;
     requestId?: string;
     now?: Date;
