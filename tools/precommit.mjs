@@ -101,6 +101,10 @@ export const CHECKS = [
   { label: 'nexus check', cmd: ['python3', 'tools/nexus_check.py'] },
   // Documentation honesty: README's capability table must match the tree.
   { label: 'capability table', cmd: ['node', 'tools/capabilityTable.mjs', '--check'] },
+  // خطة الإنتاج: كل مصدر «رسمي» في الخطة يجب أن يبقى بترخيص مقروء حيًّا، وبصفّ
+  // في المستند، وبقرار مسموح. بلا هذه البوابة تتقادم الخطة بصمت: وسم ترخيص يتغيّر،
+  // أو حزمة تُوسم deprecated، أو صفّ يُحذف من الجدول ويبادله ادعاء في المستند.
+  { label: 'official sources ledger', cmd: ['node', 'tools/officialSources.mjs', '--check'] },
 ];
 
 export function run(cmd, env) {

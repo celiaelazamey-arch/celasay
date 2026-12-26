@@ -37,6 +37,8 @@
     "eval:competitive": "node tools/competitiveEval.mjs",
     "eval:competitive:write": "node tools/competitiveEval.mjs --write",
     "gate:production": "node tools/productionPass.mjs",
+    "gate:sources": "node tools/officialSources.mjs --check",
+    "gate:sources:verify": "node tools/officialSources.mjs --verify",
     "verify:owner-settings": "node tools/ownerSettingsCheck.mjs",
     "hikmah:audit": "python3 tools/hikmah/audit.py",
     "verify:python": "python3 tools/verify_real.py --static-only --no-write",

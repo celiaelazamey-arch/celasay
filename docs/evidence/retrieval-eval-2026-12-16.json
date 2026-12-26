@@ -9,8 +9,8 @@
   },
   "corpus": {
     "source": "Git-tracked UTF-8 text files read from the local working tree",
-    "files": 906,
-    "sha256": "c6c4c1e7523d93db7f1c9f536bc7c6111db47bcc9751aae864d38cb3881071c8",
+    "files": 910,
+    "sha256": "38375737e53190ffc0ba30095f87777d535367274fc8dc5868776ef74803c850",
     "ranker": "src/lib/repoRetrieval.ts::rankFiles",
     "scannedCharactersPerFile": 8000,
     "beyondPrefixSymbolLookup": "exact whole code identifiers from query/alias variants across the remaining file content",
@@ -678,6 +678,10 @@
           "score": 3
         },
         {
+          "path": "docs/PRODUCTION-CLOSURE-PLAN-2026-12-26-AR.md",
+          "score": 3
+        },
+        {
           "path": "docs/RABBANI-LAWS-CRITIQUE-AR.md",
           "score": 3
         },
@@ -695,10 +699,6 @@
         },
         {
           "path": "src/lib/agentEngine.ts",
-          "score": 3
-        },
-        {
-          "path": "tests/benchmarkSuite.test.ts",
           "score": 3
         }
       ]
@@ -750,15 +750,15 @@
           "score": 3
         },
         {
+          "path": "docs/PRODUCTION-CLOSURE-PLAN-2026-12-26-AR.md",
+          "score": 3
+        },
+        {
           "path": "docs/RABBANI-LAWS-CRITIQUE-AR.md",
           "score": 3
         },
         {
           "path": "README.md",
-          "score": 3
-        },
-        {
-          "path": "src/data/nexusMap.json",
           "score": 3
         }
       ]
@@ -784,6 +784,10 @@
         {
           "path": "docs/STALE-FINGERPRINT-PLAN-AR.md",
           "score": 4.5455
+        },
+        {
+          "path": "docs/PRODUCTION-CLOSURE-PLAN-2026-12-26-AR.md",
+          "score": 3
         },
         {
           "path": "docs/REVERSE-ENGINEERING-REPORT-2026-12-24-AR.md",
@@ -815,10 +819,6 @@
         },
         {
           "path": "docs/CELIA-OS-2027-GAP-AUDIT-AR.md",
-          "score": 2
-        },
-        {
-          "path": "docs/CONFLICT-PLAN-AR.md",
           "score": 2
         }
       ]
@@ -1890,15 +1890,15 @@
           "score": 3
         },
         {
+          "path": "docs/PRODUCTION-CLOSURE-PLAN-2026-12-26-AR.md",
+          "score": 3
+        },
+        {
           "path": "docs/RABBANI-LAWS-CRITIQUE-AR.md",
           "score": 3
         },
         {
           "path": "README.md",
-          "score": 3
-        },
-        {
-          "path": "src/data/nexusMap.json",
           "score": 3
         }
       ]
@@ -1938,6 +1938,10 @@
           "score": 3
         },
         {
+          "path": "docs/PRODUCTION-CLOSURE-PLAN-2026-12-26-AR.md",
+          "score": 3
+        },
+        {
           "path": "docs/RABBANI-LAWS-CRITIQUE-AR.md",
           "score": 3
         },
@@ -1955,10 +1959,6 @@
         },
         {
           "path": "src/lib/agentEngine.ts",
-          "score": 3
-        },
-        {
-          "path": "tests/benchmarkSuite.test.ts",
           "score": 3
         }
       ]

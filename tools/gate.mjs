@@ -36,6 +36,7 @@ const STEPS = [
   { name: 'Hikmah evidence and integration graph', cmd: 'npm run hikmah:audit -- --check' },
   { name: 'Readiness block is reproducible (no drift)', cmd: 'npm run readiness:check' },
   { name: 'README capability table matches the tree (no stale claims)', cmd: 'npm run capabilities:check' },
+  { name: 'Official sources ledger matches the plan (no stale licence claims)', cmd: 'npm run gate:sources' },
   { name: 'Changelog is structurally valid and tracks merged PRs', cmd: 'npm run changelog:check' },
   { name: 'Competitive eval (40 tasks, 3 runs, no regression)', cmd: 'npm run eval:competitive' },
   { name: 'Generated artefacts are current (same check as the local hook)', cmd: 'npm run artefacts:check' },

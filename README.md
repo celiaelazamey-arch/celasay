@@ -58,16 +58,16 @@ Stack: **Next.js 16.5 (Turbopack) · React 19.3 · TypeScript 6.0 (strict) · Ta
 
 | | Signal | Measured | Evidence |
 |---|---|---|---|
-| ✅ | اختبارات معلنة (ثابتة بلا حلقات) | 2738 / 250 | `249 ملفات في tests/` |
+| ✅ | اختبارات معلنة (ثابتة بلا حلقات) | 2762 / 250 | `250 ملفات في tests/` |
 | ✅ | مسارات API محمية بـ requireUser | 100% | `37/37 مسار (+7 سطح مصادقة مستثنى صراحةً)` |
 | ✅ | بوابات CI مفعّلة | 12 / 12 | `.github/workflows/ci.yml` |
 | ✅ | actions مثبّتة بـ SHA | 100% | `27/27 مرجع في 9 ملف` |
 | ✅ | موصّلات بعقد status موحّد | 5 / 5 | `src/app/api/connectors/*/status/route.ts` |
 | ✅ | حدود موثقة صراحة | 3 / 1 | `docs/real-verification-2026-12-05.md §9` |
-| ✅ | مستندات + SECURITY + CONTRIBUTING | 138 / 10 | `docs/*.md + SECURITY.md + CONTRIBUTING.md` |
+| ✅ | مستندات + SECURITY + CONTRIBUTING | 139 / 10 | `docs/*.md + SECURITY.md + CONTRIBUTING.md` |
 | ✅ | مكوّنات تحمل وسوم صدق صريحة | 3 / 1 | `src/components/*.tsx` |
 
-> 2738 اختباراً في 249 ملفاً — **معلنة** لا منفَّذة؛ العدد المنفَّذ يطبعه Vitest.
+> 2762 اختباراً في 250 ملفاً — **معلنة** لا منفَّذة؛ العدد المنفَّذ يطبعه Vitest.
 
 <!-- readiness:end -->
 
@@ -108,6 +108,8 @@ Stack: **Next.js 16.5 (Turbopack) · React 19.3 · TypeScript 6.0 (strict) · Ta
 **متانة التخزين على serverless:** [`docs/DURABILITY-STORAGE-AR.md`](docs/DURABILITY-STORAGE-AR.md) — `src/lib/storage.ts` تخزين متصفح لا خادم، والشرائح الخادمية الحقيقية (Redis بـTTL وSupabase) موصوفة بحدودها، وما لم يُقس لا يُدّعى.
 
 **ما بقي غير منفَّذ وخطته التنفيذية:** [`docs/EXECUTION-PLAN.md`](docs/EXECUTION-PLAN.md) — أربع موجات، كل بند بمعيار قبول قابل للتحقق، وما يحتاج المالك مفصول عمّا يُغلق من المستودع.
+
+**خطة الإغلاق الإنتاجي (2026-12-26):** [`docs/PRODUCTION-CLOSURE-PLAN-2026-12-26-AR.md`](docs/PRODUCTION-CLOSURE-PLAN-2026-12-26-AR.md) — الفجوة **مقيسة من الإنتاج الحيّ** (الإنتاج يخدم رأس `main`؛ 5 أعلام إعداد، ترحيلان غير مطبَّقين، 12 PR متعارضة)، و**سجلّ 32 مصدرًا رسميًا** فُحص تراخيصه حيًّا: 3 معتمد، 11 بانتظار إذن المالك، 8 مرجعي، 10 مرفوض بالسبب. تُحرَّس بـ`npm run gate:sources`.
 
 **عقد التنفيذ الآمن v1 (مواصفة قيد المراجعة، بلا Runner):** [`docs/CELASAY-EXECUTION-CONTRACT-V1-AR.md`](docs/CELASAY-EXECUTION-CONTRACT-V1-AR.md) — شبكة وأسرار محظورة افتراضيًا، حدود موارد صلبة، موافقة مرتبطة بالبصمة، وسجل تحقق مستقل. سجّل [`ADR-0001`](docs/adr/0001-local-execution-isolation-ar.md) قرار **NO-GO** المعتمد على البيئة الحالية؛ وحددت [`Isolation Qualification v1`](docs/ISOLATION-QUALIFICATION-V1-AR.md) شروط التأهيل، بينما يثبت [`Isolation Target Manifest v1`](docs/ISOLATION-TARGET-MANIFEST-V1-AR.md) هوية VM واحدة قبل جمع Q1–Q13. تبقى بوابة التنفيذ مفتوحة.
 
