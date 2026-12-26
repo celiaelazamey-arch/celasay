@@ -7,6 +7,7 @@
 |---|---|
 | ما حالة النظام الآن؟ | [`README.md`](../README.md) (مولَّد) · [`ONE-PAGER.md`](ONE-PAGER.md) · [`compliance/README.md`](compliance/README.md) |
 | ما الذي يُنفَّذ بالترتيب؟ | [`EXECUTION-PLAN-FROM-HERE-AR.md`](EXECUTION-PLAN-FROM-HERE-AR.md) §0-أ |
+| ما الفاصل بين النظام والإنتاج، وما يُسحب من مصدر رسمي؟ | [`PRODUCTION-CLOSURE-PLAN-2026-12-26-AR.md`](PRODUCTION-CLOSURE-PLAN-2026-12-26-AR.md) · `npm run gate:sources` |
 | ما الذي فشل، وما حدوده؟ | [`KNOWN-LIMITS.md`](KNOWN-LIMITS.md) |
 | ادعاء ← دليل ← أمر ← حدّ | [`compliance/README.md`](compliance/README.md) · [`../SECURITY.md`](../SECURITY.md) |
 | ما المطلوب من المالك؟ | [`OWNER-SETTINGS.md`](OWNER-SETTINGS.md) · [`EXECUTION-PLAN-FROM-HERE-AR.md`](EXECUTION-PLAN-FROM-HERE-AR.md) §6 |

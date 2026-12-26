@@ -1,0 +1,664 @@
+{
+  "schema": 1,
+  "gate": "official-sources",
+  "capturedAt": "2026-12-26",
+  "captureHosts": [
+    "registry.npmjs.org",
+    "api.github.com",
+    "pypi.org",
+    "huggingface.co"
+  ],
+  "selfLicense": "Proprietary — All Rights Reserved (LICENSE.md)",
+  "reviewCycleDays": 45,
+  "policy": {
+    "allowAdopt": [
+      "MIT",
+      "Apache-2.0",
+      "BSD-2-Clause",
+      "BSD-3-Clause",
+      "ISC",
+      "0BSD",
+      "PostgreSQL",
+      "Zlib",
+      "(MPL-2.0 OR Apache-2.0)",
+      "MPL-2.0"
+    ],
+    "denyAdopt": [
+      "AGPL",
+      "GPL",
+      "LGPL",
+      "SSPL",
+      "ELv2",
+      "ELASTIC",
+      "CC-BY-NC",
+      "NOASSERTION",
+      "NO_LICENSE",
+      "PROPRIETARY"
+    ],
+    "rule": "قرار adopt/adopted لا يُقبل إلا بترخيص مقياس في allowAdopt وdeprecated=false وبلا كود منقول؛ والاكتفاء بـreference-only لا يُنشئ إشعارًا"
+  },
+  "counts": {
+    "entries": 32,
+    "adopted": 3,
+    "awaitingOwner": 11,
+    "referenceOnly": 8,
+    "rejected": 10
+  },
+  "entries": [
+    {
+      "id": "mcp-typescript-sdk",
+      "kind": "npm",
+      "official": "@modelcontextprotocol/sdk",
+      "closes": [
+        "gap.mcp-server"
+      ],
+      "decision": "awaiting-owner",
+      "reason": "المصدر الرسمي الوحيد لخادم MCP بـTypeScript؛ المستودع يعلن انتقالًا ترخيصيًّا MIT→Apache-2.0 (نصّ LICENSE مقروء)، فالبصمة المثبَّتة على الإصدار هي الدليل لا وسم الصفحة.",
+      "cost": "+17 اعتمادية انتقالًا إلى شجرة المنتج؛ مسار /api/pcp قائم أصلًا فيغني عن خادم منفصل",
+      "limit": "لا يسدّ فجوة الأدوات ذاتها: يحتاج قرار نطاق الأدوات أولًا (PCP phases 3+)",
+      "verified": true,
+      "npmLatest": "1.32.3",
+      "npmLicenseAtVersion": "MIT",
+      "dependencyCount": 17,
+      "deprecated": false,
+      "publishedAt": "2026-12-17",
+      "licenseTextHead": "The MCP project is undergoing a licensing transition from the MIT License to Apache-2.0; documentation contributions are CC-BY-4.0",
+      "repoSlug": "modelcontextprotocol/typescript-sdk",
+      "repoLicenseDetected": "NOASSERTION",
+      "repoStars": 13993,
+      "repoLastPush": "2026-12-24",
+      "effectiveLicense": "MIT"
+    },
+    {
+      "id": "a2a-sdk",
+      "kind": "npm",
+      "official": "@a2a-js/sdk",
+      "closes": [
+        "gap.a2a"
+      ],
+      "decision": "awaiting-owner",
+      "reason": "التنفيذ الرسمي لبروتوكول وكيل↔وكيل (Apache-2.0) باعتمادية واحدة فقط.",
+      "cost": "حزمة واحدة؛ لا خدمة جديدة",
+      "limit": "لا شريك A2A حيًّا اليوم: يُسحب عند وجود طرف ثانٍ، وإلا فادّعاء «متوافق A2A» بلا قرين",
+      "verified": true,
+      "npmLatest": "1.3.0",
+      "npmLicenseAtVersion": "Apache-2.0",
+      "dependencyCount": 1,
+      "deprecated": false,
+      "publishedAt": "2026-09-29",
+      "licenseTextHead": "Apache License",
+      "repoSlug": "a2aproject/A2A",
+      "repoLicenseDetected": "Apache-2.0",
+      "repoStars": 27085,
+      "repoLastPush": "2026-12-16"
+    },
+    {
+      "id": "gpt-tokenizer",
+      "kind": "npm",
+      "official": "gpt-tokenizer",
+      "closes": [
+        "gap.cost-meter"
+      ],
+      "decision": "awaiting-owner",
+      "reason": "عدّاد رموز محلي صفر الاعتماديات (MIT، آخر نشر 2026-11-10) يقدّر قبل الاستدعاء؛ البديل js-tiktoken آخر نشر له 2025-08-09.",
+      "cost": "حزمة واحدة بلا اعتماديات؛ يرفع حجم الحزمة الخادمية فقط",
+      "limit": "تقدير تقريبي: حقل usage من المزوّد يبقى المرجع الوحيد للفعل، والفرق بينهما يُعلَن لا يُدارى",
+      "verified": true,
+      "npmLatest": "4.1.2",
+      "npmLicenseAtVersion": "MIT",
+      "dependencyCount": 0,
+      "deprecated": false,
+      "publishedAt": "2026-11-10",
+      "repoSlug": "niieani/gpt-tokenizer",
+      "repoLicenseDetected": "MIT",
+      "repoStars": 862,
+      "repoLastPush": "2026-11-10"
+    },
+    {
+      "id": "zxcvbn-ts",
+      "kind": "npm",
+      "official": "@zxcvbn-ts/core",
+      "closes": [
+        "gap.password-strength"
+      ],
+      "decision": "awaiting-owner",
+      "reason": "تنفيذ MIT لمقياس zxcvbn الأصلي (Dropbox) بواجهة TypeScript، مع حزمة لغة common ومنطق pwned منفصل.",
+      "cost": "حزمتان (~nucleus + common)؛ يُحمَّل في المتصفح عند شاشة تغيير كلمة المرور فقط",
+      "limit": "الإنتاج `disable_signup=true` (مقياس حيّ 2026-12-19): الفجوة تخص تغيير كلمة مرور المالك لا التسجيل العام",
+      "verified": true,
+      "npmLatest": "4.3.0",
+      "npmLicenseAtVersion": "MIT",
+      "dependencyCount": 1,
+      "deprecated": false,
+      "publishedAt": "2026-11-14",
+      "repoSlug": "zxcvbn-ts/zxcvbn",
+      "repoLicenseDetected": "MIT",
+      "repoStars": 1258,
+      "repoLastPush": "2026-12-23"
+    },
+    {
+      "id": "zxcvbn-pwned",
+      "kind": "npm",
+      "official": "@zxcvbn-ts/matcher-pwned",
+      "closes": [
+        "gap.hibp"
+      ],
+      "decision": "awaiting-owner",
+      "reason": "يصل zxcvbn بواجهة Pwned Passwords الرسمية بنطاق k-anonymity (SHA-1 5_b Prefix) — لا تُرسل كلمة المرور، ولا مفتاح، ولا تكلفة.",
+      "cost": "اعتمادية واحدة فوق zxcvbn-ts؛ استدعاء شبكة وقت التحقّق فقط",
+      "limit": "خارج نطاق الاختبارات الحالية (لا Chromium هنا)؛ يحتاج اختبار وحدة بقراءة مزيّفة للـrange",
+      "verified": true,
+      "npmLatest": "4.1.4",
+      "npmLicenseAtVersion": "MIT",
+      "dependencyCount": 1,
+      "deprecated": false,
+      "publishedAt": "2026-11-14"
+    },
+    {
+      "id": "simplewebauthn",
+      "kind": "npm",
+      "official": "@simplewebauthn/server",
+      "closes": [
+        "gap.passkeys"
+      ],
+      "decision": "awaiting-owner",
+      "reason": "الخادم المرجعي لـWebAuthn/passkeys (MIT) — يغلق «MFA بعامل واحد» على عامل مرتبط بالجهاز.",
+      "cost": "+10 اعتماديات؛ تسجيل عامل جديد = مسار UI + ترحيل جدول عوامل",
+      "limit": "لا يُغلق AAL2 الحالي: عامل TOTP قائم عبر عوامل Supabase (src/app/api/auth/mfa/route.ts:178)",
+      "verified": true,
+      "npmLatest": "14.2.1",
+      "npmLicenseAtVersion": "MIT",
+      "dependencyCount": 10,
+      "deprecated": false,
+      "publishedAt": "2026-12-15",
+      "repoSlug": "MasterKale/SimpleWebAuthn",
+      "repoLicenseDetected": "MIT",
+      "repoStars": 2430,
+      "repoLastPush": "2026-12-22"
+    },
+    {
+      "id": "supabase-totp",
+      "kind": "npm",
+      "official": "otpauth",
+      "closes": [
+        "gap.passkeys"
+      ],
+      "decision": "rejected",
+      "reason": "TOTP في الإنتاج يُنشأ ويتحقّق من Supabase Auth factors (qr_code/secret من استجابة المزوّد)، فإضافة مكتبة ثانية تنشئ مصدرَي حقيقة للرمز الواحد.",
+      "cost": "—",
+      "limit": "الرفض قرار لا نقص: أي بديل يجب أن يبقى متوافقًا مع عوامل Supabase القائمة",
+      "verified": true,
+      "npmLatest": "9.6.0",
+      "npmLicenseAtVersion": "MIT",
+      "dependencyCount": 1,
+      "deprecated": false,
+      "publishedAt": "2026-11-02"
+    },
+    {
+      "id": "jose",
+      "kind": "npm",
+      "official": "jose",
+      "closes": [
+        "gap.leaderboard-signing"
+      ],
+      "decision": "awaiting-owner",
+      "reason": "JWS/JWT بـEd25519 وES256 (MIT، صفر اعتماديات، آخر نشر 2026-12-08) — توقيع قابل للتحقّق من طرف ثالث بلا مشاركة السرّ.",
+      "cost": "حزمة واحدة صفر اعتماديات",
+      "limit": "الحاجة الحقيقية = مفتاح بيد المالك (`battleLeaderboardSigningConfigured: false` مقاسة حيًّا)؛ بلا مفتاح لا يغيّر jose شيئًا",
+      "verified": true,
+      "npmLatest": "6.3.1",
+      "npmLicenseAtVersion": "MIT",
+      "dependencyCount": 0,
+      "deprecated": false,
+      "publishedAt": "2026-12-08",
+      "repoSlug": "panva/jose",
+      "repoLicenseDetected": "MIT",
+      "repoStars": 7948,
+      "repoLastPush": "2026-12-12"
+    },
+    {
+      "id": "cockatiel",
+      "kind": "npm",
+      "official": "cockatiel",
+      "closes": [
+        "gap.quota-aware-retry"
+      ],
+      "decision": "rejected",
+      "reason": "السياسات المطلوبة (backoff/jitter/circuit breaker) منفّذة فعلًا في `src/lib/agentErrorPolicy.ts` و`src/lib/agentQuota.ts`؛ الاستبدال يغيّر مسارات ساخنة مختبَرة بعائد صفر.",
+      "cost": "—",
+      "limit": "الفجوة الباقية جدولة واعية بالحصص لا مكتبة إعادة محاولة، وهي بند كود محلي",
+      "verified": true,
+      "npmLatest": "4.0.0",
+      "npmLicenseAtVersion": "MIT",
+      "dependencyCount": 0,
+      "deprecated": false,
+      "publishedAt": "2026-05-26",
+      "repoSlug": "connor4312/cockatiel"
+    },
+    {
+      "id": "p-retry",
+      "kind": "npm",
+      "official": "p-retry",
+      "closes": [
+        "gap.quota-aware-retry"
+      ],
+      "decision": "rejected",
+      "reason": "نفس السبب: إعادة المحاولة موجودة ومختبَرة؛ الحزمة ESM-only بلا فارق وظيفي.",
+      "cost": "—",
+      "limit": "—",
+      "verified": true,
+      "npmLatest": "9.0.0",
+      "npmLicenseAtVersion": "MIT",
+      "dependencyCount": 1,
+      "deprecated": false,
+      "publishedAt": "2026-11-02"
+    },
+    {
+      "id": "zod",
+      "kind": "npm",
+      "official": "zod",
+      "closes": [
+        "gap.schema-contract"
+      ],
+      "decision": "reference-only",
+      "reason": "عقود الأدوات تُتحقّق يدويًا في `src/lib/planVerifier.ts` و`src/lib/bodyGuard.ts` بسقوف حجم صريحة؛ إضافة طبقة تحقق ثانية تزدوج الحقيقة.",
+      "cost": "—",
+      "limit": "يُبقى مرجعًا لتوليد المخططات مستقبلًا لا منفاذًا وقت الطلب",
+      "verified": true,
+      "npmLatest": "4.6.7",
+      "npmLicenseAtVersion": "MIT",
+      "dependencyCount": 0,
+      "deprecated": false,
+      "publishedAt": "2026-10-12"
+    },
+    {
+      "id": "ajv",
+      "kind": "npm",
+      "official": "ajv",
+      "closes": [
+        "gap.schema-contract"
+      ],
+      "decision": "awaiting-owner",
+      "reason": "المنفّذ المرجعي لـJSON Schema draft 2020-12 (MIT، 4 اعتماديات) — **كأداة تطوير فقط**: يحكم على مطابقة مخططات الأدوات للـspec بدل الاختبار الذاتي.",
+      "cost": "devDependency؛ صفر أثر على حزمة المنتج",
+      "limit": "لا يُستخدم وقت الطلب: المنفّذ الحالي يبقى مصدر الحقيقة السلوكي",
+      "verified": true,
+      "npmLatest": "8.20.0",
+      "npmLicenseAtVersion": "MIT",
+      "dependencyCount": 4,
+      "deprecated": false,
+      "publishedAt": "2026-04-24",
+      "repoSlug": "ajv-validator/ajv",
+      "repoLicenseDetected": "MIT",
+      "repoStars": 14912,
+      "repoLastPush": "2026-12-26"
+    },
+    {
+      "id": "jsonrepair",
+      "kind": "npm",
+      "official": "jsonrepair",
+      "closes": [
+        "gap.json-repair"
+      ],
+      "decision": "rejected",
+      "reason": "المشروع يُعلن مخرجات النموذج غير الصالحة كوسم تحقّق («Output verification») لا يُصلحها بصمت؛ الإصلاح الصامت يخفي علّة الادعاء.",
+      "cost": "—",
+      "limit": "مرفوض بقرار مبدأ لا بنقص تقني",
+      "verified": true,
+      "npmLatest": "3.15.0",
+      "npmLicenseAtVersion": "ISC",
+      "dependencyCount": 0,
+      "deprecated": false,
+      "publishedAt": "2026-07-03",
+      "repoSlug": "josdejong/jsonrepair",
+      "repoLicenseDetected": "NOASSERTION",
+      "repoStars": 2426,
+      "repoLastPush": "2026-07-03",
+      "effectiveLicense": "ISC"
+    },
+    {
+      "id": "otel-api",
+      "kind": "npm",
+      "official": "@opentelemetry/api",
+      "closes": [
+        "gap.tracing"
+      ],
+      "decision": "awaiting-owner",
+      "reason": "واجهة التتبّع الرسمية (Apache-2.0، صفر اعتماديات) مع `@vercel/otel` (MIT) — ترفع traceId من دورة الوكيل إلى طلب كامل.",
+      "cost": "حزمتان؛ يحتاج موجّهًا (collector) ليكون التتبّع مقروءًا",
+      "limit": "بلا موجّه مدفوع النتيجة spans تُكتب وتُرمى؛ لا يُفعَّل قبل قرار تكلفة",
+      "verified": true,
+      "npmLatest": "1.10.0",
+      "npmLicenseAtVersion": "Apache-2.0",
+      "dependencyCount": 0,
+      "deprecated": false,
+      "publishedAt": "2026-10-20",
+      "repoSlug": "open-telemetry/opentelemetry-js",
+      "repoLicenseDetected": "Apache-2.0",
+      "repoStars": 3571,
+      "repoLastPush": "2026-12-23"
+    },
+    {
+      "id": "sentry-nextjs",
+      "kind": "npm",
+      "official": "@sentry/nextjs",
+      "closes": [
+        "gap.error-monitoring"
+      ],
+      "decision": "awaiting-owner",
+      "reason": "رصد أخطاء الإنتاج المرجعي (MIT، 14 اعتمادية) — يحوّل «لا تقرير يومي» إلى قناة خطأ حيّة.",
+      "cost": "14 اعتمادية + خدمة خارجية تستقبل بيانات",
+      "limit": "يتعارض مع مبدأ «صفر إرسال بلا إذن» حتى تُحدَّث `docs/DATA-RETENTION.md` ويُضبط ما يُرسل",
+      "verified": true,
+      "npmLatest": "11.29.0",
+      "npmLicenseAtVersion": "MIT",
+      "dependencyCount": 14,
+      "deprecated": false,
+      "publishedAt": "2026-12-21",
+      "repoSlug": "getsentry/sentry-javascript",
+      "repoLicenseDetected": "NOASSERTION",
+      "repoStars": 8818,
+      "repoLastPush": "2026-12-25",
+      "effectiveLicense": "MIT"
+    },
+    {
+      "id": "dompurify",
+      "kind": "npm",
+      "official": "dompurify",
+      "closes": [
+        "gap.xss-sanitizer"
+      ],
+      "decision": "rejected",
+      "reason": "لا يوجد `dangerouslySetInnerHTML` واحد في `src/` (مقيس: grep صفر مطابقة)، فلا سطح تعقيم يُسدّ.",
+      "cost": "—",
+      "limit": "لو دخل عرضُ HTML مستقبلًا يُعاد التقييم فورًا؛ الرفض يخصّ الشجرة الحالية",
+      "verified": true,
+      "npmLatest": "3.5.2",
+      "npmLicenseAtVersion": "(MPL-2.0 OR Apache-2.0)",
+      "dependencyCount": 1,
+      "deprecated": false,
+      "publishedAt": "2026-12-20"
+    },
+    {
+      "id": "fflate",
+      "kind": "npm",
+      "official": "fflate",
+      "closes": [
+        "gap.bundle-artifacts"
+      ],
+      "decision": "reference-only",
+      "reason": "أرشيف حزمة المعاينة مبني يدويًا في `src/lib/previewBundle.ts`؛ fflate (MIT، صفر اعتماديات) مرشّح لو احتاج الأمر إصدارات/ضغطًا.",
+      "cost": "—",
+      "limit": "لا فجوة مقيسة اليوم؛ تسجيل الترشيح لا يعني التبنّي",
+      "verified": true,
+      "npmLatest": "0.8.4",
+      "npmLicenseAtVersion": "MIT",
+      "dependencyCount": 0,
+      "deprecated": false,
+      "publishedAt": "2026-12-07"
+    },
+    {
+      "id": "upstash-workflow",
+      "kind": "npm",
+      "official": "@upstash/workflow",
+      "closes": [
+        "gap.bg-jobs"
+      ],
+      "decision": "rejected",
+      "reason": "الفجوة ليست «خدمة tasks» بل مشغّل drain؛ الجدولة الحيّة موجودة (GitHub Actions كل ساعة + طابور `offline_agent_queue`)، والخدمة الجديدة تكلّف وتخالف «لا اعتمادية بلا قياس».",
+      "cost": "—",
+      "limit": "يُعاد التقييم فقط عند قياس تأخّر طابور حقيقي",
+      "verified": true,
+      "npmLatest": "1.6.0",
+      "npmLicenseAtVersion": "MIT",
+      "dependencyCount": 1,
+      "deprecated": false,
+      "publishedAt": "2026-11-26"
+    },
+    {
+      "id": "pgvector",
+      "kind": "github",
+      "official": "pgvector/pgvector",
+      "closes": [
+        "gap.semantic-prod"
+      ],
+      "decision": "adopted",
+      "reason": "الامتداد مستخدم فعلًا في الترحيلين `20261210000000_response_cache.sql` و`20261217000000_drive_file_index.sql`؛ نصّ LICENSE = PostgreSQL (تُقرأ عبر gh api، ووسم GitHub يعيد NOASSERTION).",
+      "cost": "مفعّل في مشروع Supabase",
+      "limit": "الجدول مطبَّق على مشروع الإنتاج (applied=22، pending=[] مقياس 2026-12-22 في tools/evidence/real-verification-2026-12-06.json)؛ المتبقي فعلُ فهرسة حقيقي يعدّ صفوفًا — لم يُقَس بعد",
+      "verified": true,
+      "repoLicenseDetected": "NOASSERTION",
+      "repoStars": 24123,
+      "repoLastPush": "2026-12-23",
+      "archived": false,
+      "licenseTextHead": "Portions Copyright (c) 1996-2026, PostgreSQL Global Development Group",
+      "effectiveLicense": "PostgreSQL"
+    },
+    {
+      "id": "supabase-cli",
+      "kind": "npm",
+      "official": "supabase",
+      "closes": [
+        "gap.migration-parity"
+      ],
+      "decision": "adopted",
+      "reason": "الأداة الرسمية (devDependency، 3.7.0 مقاسة بـ`npx supabase --version`) هي مصدر الحقيقة لمقارنة ترحيلات الشجرة وقاعدة حيّة (`migration list`).",
+      "cost": "موجودة أصلًا",
+      "limit": "لا تُطابق الإنتاج من هذه البيئة: الوصول إلى مشروع fjvw… مرفوض 403 من الموصّل؛ الشجرة فيها 24 ملف ترحيل مقابل 22 مطبَّقة مقاسة 2026-12-22 ⇒ ملفّان على الأقل بانتظار المالك",
+      "verified": true,
+      "npmLatest": "3.8.0",
+      "npmLicenseAtVersion": "MIT",
+      "dependencyCount": 0,
+      "deprecated": false,
+      "publishedAt": "2026-12-22",
+      "installedVersion": "3.7.0 — مقيس بـ npx supabase --version، والشجرة تثبّت ^3.7.0"
+    },
+    {
+      "id": "pg-cron",
+      "kind": "github",
+      "official": "citusdata/pg_cron",
+      "closes": [
+        "gap.bg-jobs"
+      ],
+      "decision": "awaiting-owner",
+      "reason": "جدولة داخل القاعدة بترخيص PostgreSQL، متاحة كفرض Supabase — تُلغي الاعتماد على مجدوِل خارجي للطابور.",
+      "cost": "تفعيل امتداد + ترحيل مجدولة",
+      "limit": "يتطلب قرار ترحيل بيد المالك؛ التواجد في الامتدادات يُقاس بـ`pg_available_extensions` لا بالافتراض",
+      "verified": true,
+      "repoLicenseDetected": "PostgreSQL",
+      "repoStars": 3939,
+      "repoLastPush": "2026-09-08",
+      "archived": false
+    },
+    {
+      "id": "camel-tools",
+      "kind": "pypi",
+      "official": "CAMeL-Lab/camel_tools",
+      "closes": [
+        "gap.arabic-oracle"
+      ],
+      "decision": "reference-only",
+      "reason": "مرجع عربي MIT يمكن تشغيله **كأداة قياس** لمقارنة خلايا `src/lib/cells/` في CI بايثوني منفصل، لا كاعتمادية منتج.",
+      "cost": "venv في CI فقط",
+      "limit": "ثقل التنزيل؛ لا يُشغَّل على المسار الحَرّ",
+      "verified": true,
+      "repoSlug": "CAMeL-Lab/camel_tools",
+      "repoLicenseDetected": "MIT",
+      "repoStars": 611,
+      "repoLastPush": "2026-10-14",
+      "pypiLicense": "License :: OSI Approved :: MIT License",
+      "pypiLatest": "1.6.0"
+    },
+    {
+      "id": "pyarabic",
+      "kind": "github",
+      "official": "linuxscout/pyarabic",
+      "closes": [
+        "gap.arabic-oracle"
+      ],
+      "decision": "rejected",
+      "reason": "الترخيص المقاس **GPL-3.0** — يُرفض نقل أي كود منه إلى شجرة All Rights Reserved (بوابة `externalSourceGuard`).",
+      "cost": "—",
+      "limit": "الرفض ترخيصي بحت، لا تقني",
+      "verified": true,
+      "repoLicenseDetected": "GPL-3.0",
+      "repoStars": 506,
+      "repoLastPush": "2026-12-26",
+      "archived": null,
+      "repoSlug": "linuxscout/pyarabic"
+    },
+    {
+      "id": "python-bidi",
+      "kind": "pypi",
+      "official": "python-bidi",
+      "closes": [
+        "gap.arabic-oracle"
+      ],
+      "decision": "rejected",
+      "reason": "مصنّف PyPI المقاس: LGPL — داخل قائمة الممنوع في `externalSourceGuard.RESTRICTED_LICENSE_PREFIXES`.",
+      "cost": "—",
+      "limit": "التشكيل/الترتيب موجود محليًا في خلايا العربية",
+      "verified": true,
+      "pypiLicense": "License :: OSI Approved :: GNU Library or Lesser General Public License (LGPL)",
+      "pypiLatest": "0.6.12"
+    },
+    {
+      "id": "farasa-pypi",
+      "kind": "pypi",
+      "official": "farasa (PyPI) → MagedSaeed/farasapy (الرسمي، MIT)",
+      "closes": [
+        "gap.arabic-oracle"
+      ],
+      "decision": "rejected",
+      "reason": "حزمة `farasa` على PyPI = 0.0.1 باسم محجوز لا تنفيذ فيه؛ المستودع الرسمي `MagedSaeed/farasapy` (MIT). خطأ شائع يُدفع ثمنه اعتمادية ميتة.",
+      "cost": "—",
+      "limit": "إن لزم: من المستودع الرسمي لا من مسمّى PyPI",
+      "verified": true,
+      "repoSlug": "MagedSaeed/farasapy",
+      "repoLicenseDetected": "MIT",
+      "repoStars": 146,
+      "repoLastPush": "2025-09-11",
+      "pypiLicense": "License :: OSI Approved :: Academic Free License (AFL)",
+      "pypiLatest": "0.0.1"
+    },
+    {
+      "id": "arctic",
+      "kind": "npm",
+      "official": "arctic",
+      "closes": [
+        "gap.connector-keys"
+      ],
+      "decision": "rejected",
+      "reason": "الحزمة موسومة **DEPRECATED** في السجلّ الرسمي منذ 2025-05-21؛ مسارات الموصّلات تبني OAuth يدويًا أصلًا.",
+      "cost": "—",
+      "limit": "—",
+      "verified": true,
+      "npmLatest": "3.7.0",
+      "npmLicenseAtVersion": "MIT",
+      "dependencyCount": 3,
+      "deprecated": true,
+      "publishedAt": "2025-05-21"
+    },
+    {
+      "id": "swe-bench",
+      "kind": "github",
+      "official": "SWE-bench/SWE-bench",
+      "closes": [
+        "gap.bench-fixtures"
+      ],
+      "decision": "reference-only",
+      "reason": "المرجع الرسمي (MIT) لمصغّر `evals/sweSuiteTasks.json`: تُسحب منه *عقد* المهام لا بيانات مُجمَّعة داخل الشجرة.",
+      "cost": "—",
+      "limit": "المصغّر الحالي سكربتِي ومغلطَم (لا تنفيذ مرشَّحات) — لا يقارن برتبة L5",
+      "verified": true,
+      "repoLicenseDetected": "MIT",
+      "repoStars": 6375,
+      "repoLastPush": "2026-09-18",
+      "archived": false
+    },
+    {
+      "id": "agentdojo",
+      "kind": "github",
+      "official": "ethz-spylab/agentdojo",
+      "closes": [
+        "gap.bench-fixtures"
+      ],
+      "decision": "reference-only",
+      "reason": "المرجع الرسمي (MIT، 1180★) لتهنئة أدوات الوكيل؛ الاسم الصحيح تحت `ethz-spylab` (تخمين `ethz-spider` يعيد 404 — مقيس).",
+      "cost": "—",
+      "limit": "لا تُنسخ سيناريوهاته كادّعاء نتيجة؛ تُستخدم كقائمة فحوص",
+      "verified": true,
+      "repoLicenseDetected": "MIT",
+      "repoStars": 1180,
+      "repoLastPush": "2026-06-02",
+      "archived": null
+    },
+    {
+      "id": "nvidia-ruler",
+      "kind": "github",
+      "official": "NVIDIA/RULER",
+      "closes": [
+        "gap.bench-fixtures"
+      ],
+      "decision": "reference-only",
+      "reason": "مضيف مستودع RULER الرسمي بترخيص Apache-2.0 (مقياس) — مصغّرات `evals/rulerFramesTasks.json` تحاكي البنية لا النطاق المليونِي.",
+      "cost": "—",
+      "limit": "حدّ الادعاء ثابت: لا نتيجة RULER رسمية",
+      "verified": true,
+      "repoLicenseDetected": "Apache-2.0",
+      "repoStars": 1659,
+      "repoLastPush": "2026-11-03",
+      "archived": null
+    },
+    {
+      "id": "frames-dataset",
+      "kind": "dataset",
+      "official": "google/frames-benchmark",
+      "closes": [
+        "gap.bench-fixtures"
+      ],
+      "decision": "reference-only",
+      "reason": "المجموعة الرسمية على Hugging Face: 824 صفًّا، قسمة `test` واحدة — مقروءة في بطاقة المجموعة بتاريخ القياس.",
+      "cost": "—",
+      "limit": "ترخيص البطاقة لم يُقرأ نصًّا في هذه الجلسة، فلا يُسحب المحتوى قبل قراءته",
+      "verified": true,
+      "datasetRows": 824,
+      "datasetSplit": "test"
+    },
+    {
+      "id": "owasp-cheatsheets",
+      "kind": "github",
+      "official": "OWASP/CheatSheetSeries",
+      "closes": [
+        "gap.oauth-hardening"
+      ],
+      "decision": "reference-only",
+      "reason": "مرجع مراجعة أمنية (CC-BY-SA-4.0): يُستشهد به في `docs/mcp-security-guidelines.md` لا يُنقل نصوصه إلى المنتج.",
+      "cost": "—",
+      "limit": "نصّ ShareAlike: الاقتباس يُلزم الإسناد؛ لا كود",
+      "verified": true,
+      "repoLicenseDetected": "CC-BY-SA-4.0",
+      "repoStars": 34647,
+      "repoLastPush": "2026-12-26",
+      "archived": false
+    },
+    {
+      "id": "nextjs",
+      "kind": "github",
+      "official": "vercel/next.js",
+      "closes": [
+        "gap.isolation-runner"
+      ],
+      "decision": "adopted",
+      "reason": "الإطار نفسه (MIT) مثبَّت على 16.5؛ ترويسات الأمان وCSP بالـnonce مبنية على أسطحه الرسمية (`src/proxy.ts`).",
+      "cost": "موجودة",
+      "limit": "لا يحلّ فجوة المعزُول: Vercel Serverless لا يمنح namespace/cgroup — قرار NO-GO موثّق في ADR-0001",
+      "verified": true,
+      "repoLicenseDetected": "MIT",
+      "repoStars": 144070,
+      "repoLastPush": "2026-12-26",
+      "archived": false,
+      "licenseTextHead": "MIT"
+    }
+  ]
+}

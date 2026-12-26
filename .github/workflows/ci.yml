@@ -96,6 +96,12 @@ jobs:
       - name: README capability table matches the tree (no stale claims)
         run: npm run capabilities:check
 
+      # خطة الإنتاج تعدّ بسحب مصادر رسمية؛ الوصف وحده يفسد (ترخيص يتغيّر، حزمة
+      # تُوسم deprecated، صفّ يُحذف من الجدول). البوابة تقرأ اللقطة المثبَّتة
+      # وتطابقها بالمستند — بلا شبكة، فلا تعتمد على سجلّ npm وقت البناء.
+      - name: Official sources ledger matches the plan (no stale licence claims)
+        run: npm run gate:sources
+
       - name: Changelog is structurally valid and tracks merged PRs
         run: npm run changelog:check
 
