@@ -9,10 +9,18 @@
  *
  * الحارس القائم يُستعاد كما هو: `assertPublicHttpsBaseUrl` (HTTPS فقط،
  * بلا بيانات اعتماد، بلا عناوين خاصة/محلية، وكل DNS يجب أن يكون عموميًا)
- * زائد `redirect: 'error'` وسقف حجم جسم. لا رمز يُرفق ولا كوكيز تُحمل.
+ * ثم نقلٌ مثبّت DNS عبر `pinnedHttpsFetch` — يُحسم العنوان مرة واحدة
+ * ويُتصل به حرفيًا فلا يستطيع سجلٌ مُعاد ربطه (DNS rebinding) تبديل
+ * الوجهة بين الفحص والاتصال، مع `redirect: 'error'` وسقف حجم جسم.
+ * لا رمز يُرفق ولا كوكيز تُحمل. النقل الافتراضي هو المثبّت؛ حقن
+ * `fetchImpl`/`transport` مخصصٌ للاختبارات فقط.
  */
 import { readResponseTextWithLimit } from '@/lib/boundedResponse';
-import { assertPublicHttpsBaseUrl } from '@/lib/ssrfGuard';
+import {
+  assertPublicHttpsBaseUrl,
+  pinnedHttpsFetch,
+  type PinnedFetchInit,
+} from '@/lib/ssrfGuard';
 
 export interface ParsedPcpEntry {
   /** أول سطر `PCP:` كما ورد، مثل `0.5`. */
@@ -56,7 +64,10 @@ export function parsePcpEntryText(text: string): ParsedPcpEntry {
 }
 
 export interface FetchPcpEntryOptions {
+  /** خياطة اختبار فقط؛ عند غيابها وعند غياب `transport` يُستخدم النقل المثبّت DNS. */
   fetchImpl?: typeof fetch;
+  /** خياطة اختبار للنقل المثبّت؛ الافتراضي `pinnedHttpsFetch` القائم نفسه. */
+  transport?: (input: string | URL, init: PinnedFetchInit) => Promise<Response>;
   timeoutMs?: number;
   maxBytes?: number;
   /** حقنة اختبار لحارس العنوان؛ الافتراضي الحارس الحقيقي نفسه. */
@@ -68,14 +79,23 @@ export async function fetchPcpEntry(
   options: FetchPcpEntryOptions = {}
 ): Promise<{ url: string; entry: ParsedPcpEntry }> {
   const safe = await (options.validateUrl ?? assertPublicHttpsBaseUrl)(rawUrl);
-  const fetchImpl = options.fetchImpl ?? fetch;
-  const response = await fetchImpl(safe.url.toString(), {
+  const init: PinnedFetchInit = {
     method: 'GET',
     headers: { accept: 'text/plain, application/json;q=0.8' },
     redirect: 'error',
-    cache: 'no-store',
     signal: AbortSignal.timeout(options.timeoutMs ?? 8000),
-  });
+  };
+  const response = options.transport
+    ? await options.transport(safe.url, init)
+    : options.fetchImpl
+      ? await options.fetchImpl(safe.url.toString(), {
+          method: 'GET',
+          headers: { accept: 'text/plain, application/json;q=0.8' },
+          redirect: 'error',
+          cache: 'no-store',
+          signal: init.signal,
+        })
+      : await pinnedHttpsFetch(safe.url, init);
   if (!response.ok) {
     throw new Error(`pcp-client-upstream-${response.status}`);
   }

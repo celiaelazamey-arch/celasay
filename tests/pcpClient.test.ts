@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { fetchPcpEntry, parsePcpEntryText } from '@/lib/pcp/client';
+import { fetchPcpEntry, parsePcpEntryText, type FetchPcpEntryOptions } from '@/lib/pcp/client';
 
 const ENTRY = [
   'PCP: 0.5 | NBL: 0.1',
@@ -59,6 +59,22 @@ describe('PCP client fetch guard', () => {
         validateUrl: passThrough,
       })
     ).rejects.toThrow(/not-a-pcp-entry/);
+  });
+
+  it('routes through the injected pinned transport with redirect refused by default', async () => {
+    const transport = vi.fn(async () => new Response(ENTRY, { status: 200 }));
+    const fetchImpl = vi.fn(async () => new Response('must-not-be-used', { status: 200 }));
+    const { entry } = await fetchPcpEntry('https://node.example/pcp/0.5/abc', {
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+      transport: transport as unknown as NonNullable<FetchPcpEntryOptions['transport']>,
+      validateUrl: passThrough,
+    });
+    expect(entry.version).toBe('0.5');
+    expect(transport).toHaveBeenCalledTimes(1);
+    expect(fetchImpl).not.toHaveBeenCalled();
+    const init = (transport.mock.calls[0] as unknown as [URL, { redirect?: string; method?: string }])[1];
+    expect(init.redirect).toBe('error');
+    expect(init.method).toBe('GET');
   });
 
   it('fails on upstream errors and oversized bodies', async () => {

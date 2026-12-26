@@ -62,7 +62,7 @@ server» عند المرجعية.
            │                        ├─ arabic/{op}       (cells/mcp القائم)
            │                        └─ connectors/status (userConnectorsStore)
            └─ revoke = حذف السجل + إزالة الفهرس ⇒ النداء التالي 401 فورًا
-العميل الصادر: fetchPcpEntry (client.ts) ← نفس حارس SSRF القائم + redirect:error
+العميل الصادر: fetchPcpEntry (client.ts) ← نفس حارس SSRF القائم + نقل مثبّت DNS (pinnedHttpsFetch) + redirect:error
 ```
 
 قرارات معلّلة:
