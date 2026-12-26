@@ -1,0 +1,197 @@
+{
+  "_generated": "gh api repos/celiaelazamey-arch/celasay/rulesets/<id> — لقطة قبل أي تعديل (2026-12-26)",
+  "_why": "تعديل مجموعة قواعد حماية فرع لا رجعة فيه بلا نسخة. هذه اللقطة تسمح بالتراجع بأمر واحد: gh api -X PUT repos/.../rulesets/<id> -F <الحقل>",
+  "_rollback": "لكل مجموعة: gh api -X PUT repos/celiaelazamey-arch/celasay/rulesets/<id> --input <(jq '{name,target,enforcement,bypass_actors,conditions,rules}' backup.json لكل مفتاح)",
+  "rulesets": {
+    "28863637": {
+      "name": "main-protection",
+      "target": "branch",
+      "enforcement": "active",
+      "bypass_actors": [
+        {
+          "actor_id": 5,
+          "actor_type": "RepositoryRole",
+          "bypass_mode": "always"
+        }
+      ],
+      "conditions": {
+        "ref_name": {
+          "exclude": [],
+          "include": [
+            "~DEFAULT_BRANCH"
+          ]
+        }
+      },
+      "rules": [
+        {
+          "type": "deletion"
+        },
+        {
+          "type": "non_fast_forward"
+        },
+        {
+          "type": "pull_request",
+          "parameters": {
+            "required_approving_review_count": 0,
+            "dismiss_stale_reviews_on_push": true,
+            "required_reviewers": [],
+            "require_code_owner_review": false,
+            "require_last_push_approval": false,
+            "required_review_thread_resolution": false,
+            "require_extra_approval_for_unattributed_changes": true,
+            "allowed_merge_methods": [
+              "merge",
+              "squash",
+              "rebase"
+            ]
+          }
+        },
+        {
+          "type": "required_status_checks",
+          "parameters": {
+            "strict_required_status_checks_policy": true,
+            "do_not_enforce_on_create": false,
+            "required_status_checks": [
+              {
+                "context": "verify (24)",
+                "integration_id": 15368
+              },
+              {
+                "context": "verify (26)",
+                "integration_id": 15368
+              },
+              {
+                "context": "e2e",
+                "integration_id": 15368
+              },
+              {
+                "context": "analyze (javascript-typescript)",
+                "integration_id": 15368
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "29571261": {
+      "name": "Protect Main Branch",
+      "target": "branch",
+      "enforcement": "active",
+      "bypass_actors": [
+        {
+          "actor_id": 5,
+          "actor_type": "RepositoryRole",
+          "bypass_mode": "always"
+        }
+      ],
+      "conditions": {
+        "ref_name": {
+          "exclude": [],
+          "include": [
+            "~DEFAULT_BRANCH"
+          ]
+        }
+      },
+      "rules": [
+        {
+          "type": "deletion"
+        },
+        {
+          "type": "non_fast_forward"
+        },
+        {
+          "type": "pull_request",
+          "parameters": {
+            "required_approving_review_count": 0,
+            "dismiss_stale_reviews_on_push": false,
+            "required_reviewers": [],
+            "require_code_owner_review": false,
+            "require_last_push_approval": false,
+            "required_review_thread_resolution": false,
+            "require_extra_approval_for_unattributed_changes": true,
+            "allowed_merge_methods": [
+              "merge",
+              "squash",
+              "rebase"
+            ]
+          }
+        },
+        {
+          "type": "copilot_code_review",
+          "parameters": {
+            "review_on_push": true,
+            "review_draft_pull_requests": true
+          }
+        },
+        {
+          "type": "required_deployments",
+          "parameters": {
+            "required_deployment_environments": []
+          }
+        },
+        {
+          "type": "code_scanning",
+          "parameters": {
+            "code_scanning_tools": [
+              {
+                "tool": "CodeQL",
+                "security_alerts_threshold": "high_or_higher",
+                "alerts_threshold": "errors"
+              }
+            ]
+          }
+        },
+        {
+          "type": "code_coverage",
+          "parameters": {
+            "minimum_coverage": null,
+            "max_coverage_drop": null
+          }
+        },
+        {
+          "type": "required_signatures"
+        }
+      ]
+    },
+    "30222144": {
+      "name": "required-ci-no-bypass",
+      "target": "branch",
+      "enforcement": "active",
+      "bypass_actors": [],
+      "conditions": {
+        "ref_name": {
+          "exclude": [],
+          "include": [
+            "~DEFAULT_BRANCH"
+          ]
+        }
+      },
+      "rules": [
+        {
+          "type": "required_status_checks",
+          "parameters": {
+            "strict_required_status_checks_policy": false,
+            "do_not_enforce_on_create": false,
+            "required_status_checks": [
+              {
+                "context": "verify (24)"
+              },
+              {
+                "context": "verify (26)"
+              },
+              {
+                "context": "e2e"
+              },
+              {
+                "context": "analyze (javascript-typescript)"
+              },
+              {
+                "context": "Live PostgreSQL isolation gate (test:postgres)"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  }
+}
