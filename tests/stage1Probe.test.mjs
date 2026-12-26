@@ -4,9 +4,10 @@ import {
   PROVIDERS,
   buildAgentBody,
   buildPrompt,
+  EXPECTED_LABEL,
+  buildHeaders,
   buildSyncBody,
   classifyReply,
-  describeAttribution,
   makeNonce,
   summarize,
 } from '../tools/stage1Probe.mjs';
@@ -39,27 +40,29 @@ describe('classifyReply — الفصل بين «حقيقي» و«يبدو حقي
     assert.equal(classifyReply({ ok: false, error: 'rate-limited' }, 'gemini').verdict, 'error');
   });
 
-  it('يقبل نداءً جديدًا بوسم موديل', () => {
-    const r = classifyReply({ simulated: false, modelLabel: 'gemini-2.0-flash' }, 'gemini');
+  it('يقبل النداء الجديد بوسم مطابق حرفيًا', () => {
+    const r = classifyReply({ simulated: false, modelLabel: EXPECTED_LABEL.gemini }, 'gemini');
     assert.equal(r.verdict, 'real');
     assert.equal(r.attribution, 'match');
   });
 
-  it('يقبل بصيغة openrouter التي تحمل شرطة مائلة', () => {
+  it('يرفض وسمًا لا يطابق المزوّد المطلوب — لا تكهن', () => {
     const r = classifyReply({ simulated: false, modelLabel: 'meta-llama/llama-3.1-70b' }, 'openrouter');
-    assert.equal(r.verdict, 'real');
-    assert.equal(r.attribution, 'match');
+    assert.equal(r.verdict, 'unattributed');
+    assert.equal(r.expectedLabel, EXPECTED_LABEL.openrouter);
   });
 
-  it('لا يدّعي انطباقًا لا يراه', () => {
-    assert.equal(describeAttribution('gemma-2-9b', 'gemini'), 'unclear');
+  it('يميّز openrouter عن openai ولو تشابه الوسم', () => {
+    assert.equal(classifyReply({ modelLabel: EXPECTED_LABEL.openai }, 'openai').verdict, 'real');
+    assert.equal(classifyReply({ modelLabel: EXPECTED_LABEL.openai }, 'openrouter').verdict, 'unattributed');
+    assert.equal(classifyReply({ modelLabel: EXPECTED_LABEL.openrouter }, 'openrouter').verdict, 'real');
   });
 });
 
 describe('summarize — النجاح الكلي لا يُشتق من جزء', () => {
   const real = (provider) => ({ provider, verdict: 'real', label: 'x' });
 
-  it('ينجح فقط بثلاثة مزوّدين وحفظ/استرجاع مطابق', () => {
+  it('ينجح فقط بثلاثة مزوّدين مطابقين وحفظ/استرجاع مطابق', () => {
     const s = summarize(PROVIDERS.map(real), { save: true, restore: true, restoreMatched: true });
     assert.equal(s.ok, true);
     assert.equal(s.providersProven.length, 3);
@@ -99,6 +102,11 @@ describe('أجسام الطلبات', () => {
 });
 
 describe('الاعتماد — لا يلمس كلمة المرور', () => {
+  it('كل طلب يحمل Origin مطابقًا للأصل (شرط ما بعد الكوكي)', () => {
+    const headers = buildHeaders('https://celasay.vercel.app/', { size: () => 0, header: () => '' });
+    assert.equal(headers.origin, 'https://celasay.vercel.app');
+  });
+
   it('لا يُصدَّر أي دالة تُجزّئ كلمة مرور أو تولّدها', async () => {
     const mod = await import('../tools/stage1Probe.mjs');
     assert.equal(mod.maskDigest, undefined);

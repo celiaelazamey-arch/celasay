@@ -34,6 +34,18 @@ import { writeFileSync } from 'node:fs';
 
 export const PROVIDERS = ['openai', 'gemini', 'openrouter'];
 
+/**
+ * الوسم المتوقّع لكل مزوّد = `PROVIDER_ENDPOINTS[p].defaultModel` في
+ * `src/lib/models.ts`، لأن `modelLabel` للنداء الحقيقي هو upstream id لا اسمًا
+ * تجاريًا. واختبار `tests/stage1ProbeCsrf.test.ts` يفشل إن انحرف الجدول عن
+ * المصدر — فالمطابقة الصارمة لا تصير كذبًا صامتًا بعد تغيير الموديل.
+ */
+export const EXPECTED_LABEL = {
+  openai: 'gpt-6-luna',
+  gemini: 'gemini-3.6-flash',
+  openrouter: 'openai/gpt-6-luna',
+};
+
 const MAX_MESSAGES_PER_PROVIDER = 2;
 
 /* ───────────────────────── دوال خالصة (قابلة للاختبار) ───────────────────────── */
@@ -42,7 +54,7 @@ const MAX_MESSAGES_PER_PROVIDER = 2;
  * يصنّف ردًّا واحدًا من /api/agent. الترتيب مقصود: الكاش قبل «حقيقي»،
  * لأن ردّ الكاش يحمل `simulated: false` ويبدو ناجحًا.
  */
-export function classifyReply(json, provider) {
+export function classifyReply(json, provider, expectedLabel = EXPECTED_LABEL[provider]) {
   const label = typeof json?.modelLabel === 'string' ? json.modelLabel : '';
   if (!json || typeof json !== 'object' || Array.isArray(json)) {
     return { provider, verdict: 'error', reason: 'ردّ غير قابل للقراءة', label };
@@ -62,37 +74,27 @@ export function classifyReply(json, provider) {
     };
   }
   if (json.error || json.ok === false) {
-    return {
-      provider,
-      verdict: 'error',
-      reason: String(json.error ?? 'ok:false').slice(0, 120),
-      label,
-    };
+    return { provider, verdict: 'error', reason: String(json.error ?? 'ok:false').slice(0, 120), label };
   }
   if (!label.trim()) {
     return { provider, verdict: 'error', reason: 'لا وسم موديل — لا نسبة ممكنة', label };
   }
-  return {
-    provider,
-    verdict: 'real',
-    reason: 'نداء جديد بوسم موديل',
-    label,
-    attribution: describeAttribution(label, provider),
-  };
-}
-
-/** انطباق الوسم على المزوّد — معلومة مساعدة، لا بوّابة (الوسم ليس عقدًا). */
-export function describeAttribution(label, provider) {
-  const l = String(label).toLowerCase();
-  if (provider === 'gemini') return /gemini/.test(l) ? 'match' : 'unclear';
-  if (provider === 'openai') return /\bgpt|\bo[1-4]\b/.test(l) ? 'match' : 'unclear';
-  if (provider === 'openrouter') return l.includes('/') || l.includes('openrouter') ? 'match' : 'unclear';
-  return 'unclear';
+  // الصرامة المطلوبة: لا «حقيقي» بوسم لا ينطبق على المزوّد المطلوب.
+  if (label !== expectedLabel) {
+    return {
+      provider,
+      verdict: 'unattributed',
+      reason: `الوسم «${label}» لا يطابق «${expectedLabel}» — لا إثبات للمزوّد`,
+      label,
+      expectedLabel,
+    };
+  }
+  return { provider, verdict: 'real', reason: `نداء جديد بوسم مطابق (${expectedLabel})`, label, attribution: 'match' };
 }
 
 /** ملخّص الأداة: نجاح كلي فقط إذا كان كل مزوّد «real» ولم يفشل الحفظ/الاسترجاع. */
 export function summarize(rows, syncResult) {
-  const counts = { real: 0, simulated: 0, cached: 0, fallback: 0, error: 0 };
+  const counts = { real: 0, simulated: 0, cached: 0, fallback: 0, unattributed: 0, error: 0 };
   for (const row of rows) counts[row.verdict] = (counts[row.verdict] ?? 0) + 1;
   const providersProven = [...new Set(rows.filter((r) => r.verdict === 'real').map((r) => r.provider))];
   const syncOk = Boolean(syncResult?.save && syncResult?.restore && syncResult.restoreMatched === true);
@@ -159,9 +161,19 @@ function createJar() {
   };
 }
 
-async function call(base, path, { method = 'POST', body, jar } = {}) {
-  const headers = { 'content-type': 'application/json' };
+export function buildHeaders(base, jar) {
+  // `checkCookieSameOrigin` يرفض طلبًا بكوكي جلسة **بلا** Origin (403).
+  // فإرسال أصل مطابق ليس تجميلًا: بدونه يسقط أول نداء إلى /api/agent.
+  const headers = /** @type {Record<string, string>} */ ({
+    'content-type': 'application/json',
+    origin: base.replace(/\/+$/, ''),
+  });
   if (jar && jar.size() > 0) headers.cookie = jar.header();
+  return headers;
+}
+
+async function call(base, path, { method = 'POST', body, jar } = {}) {
+  const headers = buildHeaders(base, jar);
   const res = await fetch(`${base}${path}`, {
     method,
     headers,
