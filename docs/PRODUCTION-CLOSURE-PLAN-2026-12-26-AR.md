@@ -135,8 +135,10 @@
 | `notionConnectorConfigured:false` | مفاتيح `NOTION_*` في بيئة `Production` على Vercel | `GET /api/health` ⇒ `true` + `npm run verify:owner-settings` |
 | `linearConnectorConfigured:false` | `LINEAR_*` | نفسه |
 | `dropboxConnectorConfigured:false` | `DROPBOX_*` | نفسه |
-| `battleLeaderboardSigningConfigured:false` | مفتاح توقيع (ECDSA P-256/Ed25519) + `src/lib/liveLeaderboard.ts` يقرأه | `GET /api/leaderboard` يعيد توقيعًا يُتحقَّق منه في اختبار |
-| `planCardEnabled:false` | قرار تفعيل `PLAN_CARD` بعد مراجعة ظلّ `planVerifierShadow` | `/api/health` يعكس العلامة + 100 حالة ظلّ مقروءة |
+| `battleLeaderboardSigningConfigured:false` | **`BATTLE_VOTE_SECRET`** بسلسلة **≥ 32 حرفًا** في بيئة `Production` (لا مفتاح ECDSA، ولا `liveLeaderboard.ts` يقرأ شيئًا — التصحيح مقياس من `src/lib/battleReceipt.ts:24-26` حيث `configuredSecret()` يشترط الطول، و`src/app/api/health/route.ts:224` يربط العلامة بها). اختياري للتدوير: `BATTLE_VOTE_SECRET_PREVIOUS` | `npm run verify:owner-settings` + `GET /api/health` ⇒ `true`، ثم `GET /api/leaderboard` يعيد `signature` يتحقق بها `verifyBattleReceipt` |
+| `planCardEnabled:false` | **`CELASAY_PLAN_CARD=on`** حرفيًا (القيمة `on`، لا `true`؛ القياس من `src/app/api/health/route.ts:227` → `process.env.CELASAY_PLAN_CARD?.trim().toLowerCase() === 'on'`)، وذلك بعد مراجعة ظلّ `planVerifierShadow` | `/api/health` يعكس العلامة + حالات الظلّ المقروءة في `docs/evidence/` |
+
+| `pcp` (روابط القدرات) | `PCP_ENABLED=true` في بيئة الخادم (القياس: `src/lib/pcp/grants.ts:72` يقارن بالنص `'true'` بعد `trim`)؛ مطفأ افتراضيًا — والتفعيل قرار مالك لا تحسين | `POST /api/pcp/grants` يعيد منحًا بدل `pcp-disabled` |
 
 **لا يُغلق هذا البند بتخفيف البوابة.** البوابة `tools/postDeployVerify.mjs --require-configured` تفحص
 **وجود الإعدادات** لا عمل OAuth؛ لذا مع كل مفتاح: تجربة ربط/قراءة/فصل بحساب اختبار تُسجَّل في
@@ -223,7 +225,7 @@
 
 | الدمج والنشر الحيّ (W0 أُغلق) | `main` = `5829215` · PR #322 `MERGED` 2026-12-26T17:38:10Z | `gh pr view 322 --json state,mergeCommit` + `gh run list --branch main` | دمج بموافقة مالك صريحة في المحادثة (لا `--admin`، لا `--auto`) · `Deploy production` **نجاح** · `Post-deploy verify (production)` **نجاح** بخطوات: `Wait for deploy propagation and verify health contract + commit SHA` + **`Production PASS gate (live URL serves the merged commit)`** + `Pinned Drive folder … digest` |
 | قراءة الإنتاج المستقلة (بديل أضعف، مُعلَن) | `https://celasay.vercel.app/api/health` | جلب خارج الصندوق، 2026-12-26T17:39:52Z | `commitSha: 5829215e…` = رأس `main` **فعلاً** · `ok:true · healthy` · الأعلام الخمس المطلوبة كلها `true` · `metrics:"redis"` · `makerCheckerEnabled:true` · `liveLlmProviders:[openai,gemini,openrouter]` |
-**إحدى عشرة ملاحظة صدق لا تُخفى في هذا السجلّ:**
+**ثلاث عشرة ملاحظة صدق لا تُخفى في هذا السجلّ:**
 | دمج #323 وفرض التوقيع مقاسًا | `main` = `8fd79cd` · PR #323 `MERGED` 2026-12-26T18:39:42Z · `tools/ownerSettingsCheck.mjs` · `tests/ownerSettingsVerdict.test.ts` | `npm run verify:owner-settings` | البند الجديد **[FAIL] Commit signing enforced on main — rule active but NOT enforced: 5/5 merged PR heads unsigned (#323 #322 #320 #319 #318)** — FAIL عمدي حتى يوقّع المالك؛ و6 تصريحات نقية تمنع قراءة الخضرة بلا قياس |
 
 1. **الحارس يقيس اللقطة، لا الشبكة.** `--check` يعمل بلا اتصال (وهذا ما يجعله يصلح لـCI)؛
@@ -287,3 +289,27 @@
     إثبات أن التوقيع هو ما كان يمنع الدمج — الصندوق بلا `gpg` وبلا `~/.ssh`، والتوكن يُرفض بـ`403`
     على `user/keys` و`user/gpg_keys`؛ وأي توقيع يولّده الوكيل يبقى `unverified` ما لم تسجّله المالك.
     لذا الإثبات موقوف عند خطوة المالك 1 في `docs/OWNER-SETTINGS.md` §12، ولا يُدّعى نجاح قبله.
+
+12. **سطران في W1 كانا خاطئين — وهما على `main`.** كتبتُ أن توقيع لوحة الصدارة يحتاج «مفتاح
+    ECDSA P-256/Ed25519 يقرأه `src/lib/liveLeaderboard.ts`»، وأن بطاقة الخطة تُفعَّل بـ`PLAN_CARD`.
+    القياس من الشيفرة نفسها يكذّب الاثنين: العلامة تتبع **`BATTLE_VOTE_SECRET`** بسلسلة **≥ 32 حرفًا**
+    (`src/lib/battleReceipt.ts:24-26`، وربطها في `src/app/api/health/route.ts:224`)، و`liveLeaderboard.ts`
+    لا يقرأ بيئة إطلاقًا (يستورد `verifyBattleReceipt` فقط)؛ وبطاقة الخطة تقرأ **`CELASAY_PLAN_CARD`**
+    وتقارنها بالنص **`on`** (`src/app/api/health/route.ts:227`)، فقيمة مثل `true` لا تفعّلها.
+    لو تُرك النص كما هو لتعب المالك في توليد مفاتيح لا يقرأها أحد. الحارس الجديد في
+    `tests/liveDocNumbers.test.ts` يمنع هذا الصنف: كل اسم متغيّر بيئة مكتوب بين ظفرين في جدول W1 يجب
+    أن يوجد حرفيًا كـ`process.env.<NAME>` في `src/` (ما عدا الأقنعة `NOTION_*` ونحوها).
+    **نتيجة إضافية لنفس القياس:** صفّ Drive في `/api/health` لا يتحقق إلا بـ`TOKEN_ENCRYPTION_KEY`
+    و`SUPABASE_SERVICE_ROLE_KEY` (`src/lib/googleDriveConnector.ts:115`)، وهو `true` ⇒ المفتاحان
+    موجودان فعلًا، فالناقص في الوصّلات الثلاثة **أزواج client id/secret نفسها فقط** لا بنية تحتية —
+    التفصيل في `docs/ENV-MATRIX.md` §0‑أ وحارسه الجديد `tests/envMatrixProductionDefaults.test.ts`
+    (4 تصريحات، والحارس يسقط عمديًا على نسختين مُتغيَّرتين مُعدَّتين للتحقق).
+
+13. **الحارس أمسك اسمًا اختلعتُه أنا أثناء كتابة التصحيح.** أول مسودة لجدول §0‑أ في
+    `docs/ENV-MATRIX.md` كتبته `REDIS_URL` «مثبّت» لأن `subsystems.metrics:"redis"` توحي به — والحارس
+    `tests/envMatrix.test.ts` أسقطه فورًا: **لا كود يقرأه** (الخلفية الحقيقية هي
+    `UPSTASH_REDIS_REST_URL`/`KV_REST_API_URL` تُقرأ عبر معامل env في `src/lib/rateLimit.ts:50-54`).
+    الصفّ صُحّح، وأُضيف الاسم إلى `tools/env_matrix_allowlist.json` بسببٍ مكتوب لا بصمت.
+    **العبرة:** الخطأ الذي وثّقته في الملاحظة 12 ارتكبتُه مرة أخرى في نفس الجلسة، والفرق الوحيد أن
+    الحارس كان موجودًا. لذا لا يُكتب ادّعاء بيئة جديدًا في هذه المستندات قبل تمرير
+    `npx vitest run tests/envMatrix.test.ts tests/envMatrixProductionDefaults.test.ts tests/liveDocNumbers.test.ts`.
