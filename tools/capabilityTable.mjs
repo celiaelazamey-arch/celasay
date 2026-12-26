@@ -117,13 +117,15 @@ export const CAPABILITIES = [
     evidence: [
       'src/lib/pcp/catalog.ts',
       'src/lib/pcp/grants.ts',
+      'src/lib/pcp/connectorReads.ts',
       'src/app/api/pcp/0.5/[cap]/[...path]/route.ts',
       'tests/pcpGrants.test.ts',
       'tests/pcpDispatch.test.ts',
+      'tests/pcpConnectorReads.test.ts',
       'docs/PCP-INTEGRATION-PLAN-AR.md',
     ],
-    command: 'npx vitest run tests/pcpGrants.test.ts tests/pcpDispatch.test.ts tests/pcpClient.test.ts',
-    limit: 'Phase 1 only: Reader/entry/HELP/NEXT profile over existing Redis, behind PCP_ENABLED (off by default); NBL writes, LP, owner UI, and durable grants are later owner-gated phases spelled out in the plan.',
+    command: 'npx vitest run tests/pcpGrants.test.ts tests/pcpDispatch.test.ts tests/pcpClient.test.ts tests/pcpConnectorReads.test.ts',
+    limit: 'Phases 1–2: Reader/entry/HELP/NEXT plus field-picked connector and session reads (no tokens or account IDs in output) over existing Redis, behind PCP_ENABLED (off by default); agent.ask, NBL writes, LP, owner UI, and durable grants remain later owner-gated phases spelled out in the plan.',
   },
   {
     capability: 'Live LLM provider calls (BYOK)',

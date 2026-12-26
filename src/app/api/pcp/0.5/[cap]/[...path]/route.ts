@@ -6,6 +6,7 @@ import { logStructuredEvent } from '@/lib/structuredLog';
 import { DEFAULT_SUPABASE_URL } from '@/lib/supabaseConfig';
 import { getConnectorRecord } from '@/lib/userConnectorsStore';
 import { PCP_CONNECTOR_PROVIDERS } from '@/lib/pcp/catalog';
+import { pcpConnectorReads } from '@/lib/pcp/connectorReads';
 import { handlePcpGet } from '@/lib/pcp/dispatch';
 import { getPcpGrantStore, isPcpEnabled, verifyPcpGrant } from '@/lib/pcp/grants';
 
@@ -75,6 +76,7 @@ export async function GET(
       store,
       commit: build.commit,
       branch: build.branch,
+      connectorReads: pcpConnectorReads,
       nexusSummary: () => ({
         identity: {
           repo: nexusMap.identity.repo,

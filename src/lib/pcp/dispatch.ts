@@ -15,6 +15,7 @@ import {
   PCP_MAX_RANK_ITEMS,
   PCP_MAX_TEXT_CHARS,
 } from './catalog';
+import type { PcpConnectorReads } from './connectorReads';
 import { verifyPcpGrant, type PcpGrantStore } from './grants';
 import { buildEntryJson, buildEntryText, buildHelpJson, buildHelpText, type PcpRenderContext } from './render';
 
@@ -34,6 +35,11 @@ export interface PcpDispatchDeps {
   connectorStatus?: (userId: string) => Promise<PcpConnectorStatusEntry[]>;
   /** حقنة اختبار لنداء الخلايا العربية؛ الافتراضي أداة MCP الشكلية القائمة. */
   arabicCallTool?: typeof callArabicTool;
+  /**
+   * قارئات المرحلة 2 (موصلات + جلسات): غيابها = 503 صادق لكل عملية
+   * (الطبقة الخارجية في الإنتاج تربط `pcpConnectorReads` الحقيقية).
+   */
+  connectorReads?: PcpConnectorReads;
 }
 
 export interface PcpDispatchRequest {
@@ -70,6 +76,28 @@ function errorResult(
 ): PcpDispatchResult {
   if (wantJson) return jsonResult(status, { ok: false, error: code, ...(detailAr ? { detailAr } : {}) });
   return textResult(status, `PCP: 0.5\nERROR: ${code}${detailAr ? `\n${detailAr}` : ''}`);
+}
+
+function segmentsHead(req: PcpDispatchRequest, head: string, second: string): boolean {
+  return req.segments.length === 2 && req.segments[0] === head && req.segments[1] === second;
+}
+
+const REPO_SLUG_RE = /^[\w.-]{1,100}\/[\w.-]{1,100}$/;
+
+/** نفس حارس مسار GitHub القائم: `owner/name` حصرًا، بلا `.`/`..` كمقاطع. */
+function isValidRepoSlug(slug: string): boolean {
+  if (!REPO_SLUG_RE.test(slug)) return false;
+  const [owner, name] = slug.split('/');
+  return (
+    Boolean(owner) && Boolean(name) && owner !== '.' && owner !== '..' && name !== '.' && name !== '..'
+  );
+}
+
+/** مسار مجلد Dropbox: منطقيٌّ لا نظام ملفات — سقف طول وبلا مقاطع تنقّل. */
+function isSafeDropboxPath(path: string): boolean {
+  if (path.length > 512) return false;
+  if (/[\u0000-\u001f\u007f\\]/.test(path)) return false;
+  return !path.split('/').some((seg) => seg === '..');
 }
 
 export async function handlePcpGet(
@@ -192,6 +220,147 @@ export async function handlePcpGet(
         connected: byProvider.get(provider) ?? false,
       })),
     });
+  }
+
+  // ── المرحلة 2: قراءات موصلات + جلسات ───────────────────────────────────
+  // نفس ترتيب القرار الواحد: نطاق الوحدة أولًا (403)، ثم صحة الوسائط
+  // (400)، ثم القارئ: غائبٌ ← 503 برمز عام، غير موصول ← 404، فشل صاعد
+  // ← 503. القارئات نفسها تبني حقولًا منتقاة مقصوصة (connectorReads).
+  const parseLimit = (raw: string | null, fallback: number, max: number): number | null => {
+    if (raw === null || raw === '') return fallback;
+    if (!/^\d+$/.test(raw)) return null;
+    const n = Number(raw);
+    return n >= 1 && n <= max ? n : null;
+  };
+  const reads = deps.connectorReads;
+  const serveRead = async (
+    moduleId: string,
+    unavailableCode: string,
+    load: () => Promise<unknown>,
+    wrap: (value: never) => Record<string, unknown>
+  ): Promise<PcpDispatchResult> => {
+    const denied = requireModule(moduleId);
+    if (denied) return denied;
+    let value: unknown;
+    try {
+      value = await load();
+    } catch {
+      return errorResult(503, unavailableCode, wantJson);
+    }
+    if (value === null) return errorResult(404, 'NOT_FOUND', wantJson);
+    return jsonResult(200, { ok: true, ...wrap(value as never) });
+  };
+
+  if (req.segments.length === 1 && head === 'sessions') {
+    const denied = requireModule('workspace.sessions.read');
+    if (denied) return denied;
+    const limit = parseLimit(req.query.get('limit'), 20, 50);
+    if (limit === null) {
+      return errorResult(400, 'INVALID_REQUEST', wantJson, 'limit عدد صحيح بين 1 و50.');
+    }
+    return serveRead(
+      'workspace.sessions.read',
+      'sessions-unavailable',
+      () => {
+        if (!reads) throw new Error('connector-reads-missing');
+        return reads.sessionsList(grant.userId, limit);
+      },
+      (sessions) => ({ sessions })
+    );
+  }
+
+  if (segmentsHead(req, 'github', 'repo')) {
+    const denied = requireModule('github.repo.read');
+    if (denied) return denied;
+    const slug = req.query.get('repo') ?? '';
+    if (!isValidRepoSlug(slug)) {
+      return errorResult(400, 'INVALID_REQUEST', wantJson, 'repo إلزامي بصيغة owner/name حصرًا.');
+    }
+    return serveRead(
+      'github.repo.read',
+      'github-unavailable',
+      () => {
+        if (!reads) throw new Error('connector-reads-missing');
+        return reads.githubRepo(grant.userId, slug);
+      },
+      (repo) => ({ repo })
+    );
+  }
+
+  if (segmentsHead(req, 'linear', 'issues')) {
+    const denied = requireModule('linear.issues.read');
+    if (denied) return denied;
+    const limit = parseLimit(req.query.get('limit'), 15, 25);
+    if (limit === null) {
+      return errorResult(400, 'INVALID_REQUEST', wantJson, 'limit عدد صحيح بين 1 و25.');
+    }
+    return serveRead(
+      'linear.issues.read',
+      'linear-unavailable',
+      () => {
+        if (!reads) throw new Error('connector-reads-missing');
+        return reads.linearIssues(grant.userId, limit);
+      },
+      (issues) => ({ issues })
+    );
+  }
+
+  if (segmentsHead(req, 'notion', 'search')) {
+    const denied = requireModule('notion.read');
+    if (denied) return denied;
+    const query = req.query.get('q') ?? '';
+    if (query.length > 200) {
+      return errorResult(400, 'INVALID_REQUEST', wantJson, 'q بحدّ 200 حرف.');
+    }
+    return serveRead(
+      'notion.read',
+      'notion-unavailable',
+      () => {
+        if (!reads) throw new Error('connector-reads-missing');
+        return reads.notionSearch(grant.userId, query);
+      },
+      (pages) => ({ pages })
+    );
+  }
+
+  if (segmentsHead(req, 'dropbox', 'list')) {
+    const denied = requireModule('dropbox.files.read');
+    if (denied) return denied;
+    const path = req.query.get('path') ?? '';
+    if (!isSafeDropboxPath(path)) {
+      return errorResult(400, 'INVALID_REQUEST', wantJson, 'path مسار مجلد بحدّ 512 حرفًا بلا مقاطع «..».');
+    }
+    return serveRead(
+      'dropbox.files.read',
+      'dropbox-unavailable',
+      () => {
+        if (!reads) throw new Error('connector-reads-missing');
+        return reads.dropboxList(grant.userId, path);
+      },
+      (entries) => ({ path, entries })
+    );
+  }
+
+  if (segmentsHead(req, 'drive', 'search')) {
+    const denied = requireModule('drive.index.read');
+    if (denied) return denied;
+    const query = (req.query.get('q') ?? '').trim();
+    if (!query || query.length > 200) {
+      return errorResult(400, 'INVALID_REQUEST', wantJson, 'q إلزامي غير فارغ وبحدّ 200 حرف.');
+    }
+    const limit = parseLimit(req.query.get('limit'), 8, 20);
+    if (limit === null) {
+      return errorResult(400, 'INVALID_REQUEST', wantJson, 'limit عدد صحيح بين 1 و20.');
+    }
+    return serveRead(
+      'drive.index.read',
+      'drive-index-unavailable',
+      () => {
+        if (!reads) throw new Error('connector-reads-missing');
+        return reads.driveSearch(grant.userId, query, limit);
+      },
+      (matches) => ({ matches })
+    );
   }
 
   // عمليات مسجّلة لمرحلة لاحقة أو مسارات مخترعة: 404 صادق واحد للجميع —
