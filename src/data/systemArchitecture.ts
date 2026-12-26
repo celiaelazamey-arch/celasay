@@ -7,7 +7,8 @@ export type SystemApiAccess =
   | 'signed-in'
   | 'signed-in-admin-sensitive'
   | 'cron-or-signed-in'
-  | 'cron-or-admin';
+  | 'cron-or-admin'
+  | 'capability-link';
 
 export interface SystemApiRoute {
   path: string;
@@ -155,6 +156,22 @@ export const SYSTEM_ARCHITECTURE = {
         'src/lib/tokenEncryption.ts',
         'src/lib/userConnectorsStore.ts',
         'supabase/migrations/20261206000000_user_connectors.sql',
+      ],
+    },
+    {
+      id: 'pcp-link',
+      titleAr: 'رابط وكيل PCP',
+      steps: [
+        'المالك يصدر منحًا مقيّد الوحدات (POST /api/pcp/grants) — الرابط الخام مرة واحدة',
+        'عميل الويب يفتح GET /api/pcp/0.5/{cap} فيقرأ الصفحة الأولى وNEXT وHELP',
+        'كل نداء يتحقق من بصمة المنح وانتهائه ووحدات العملية قبل أي تنفيذ',
+        'الإلغاء أو الانتهاء يغلق الرابط فورًا؛ المرحلة الأولى قراءة فقط',
+      ],
+      sourcePaths: [
+        'src/app/api/pcp/grants/route.ts',
+        'src/app/api/pcp/0.5/[cap]/[...path]/route.ts',
+        'src/lib/pcp/dispatch.ts',
+        'docs/PCP-INTEGRATION-PLAN-AR.md',
       ],
     },
     {
@@ -394,6 +411,15 @@ export const SYSTEM_ARCHITECTURE = {
       summaryAr: 'مسارات إدارية تتطلب مصادقة هوية وقائمة المدراء وتُربط بعقود الاستحقاقات المحلية.',
       routes: [
         apiRoute('/api/admin/entitlements', ['GET', 'POST'], 'signed-in-admin-sensitive', 'قراءة استحقاق حساب أو تحديثه ذرّيًا بقفل معاملاتي وفحص نسخة للمدير المصرّح.'),
+      ],
+    },
+    {
+      id: 'pcp',
+      titleAr: 'روابط وكيل PCP',
+      summaryAr: 'إدارة المنح بجلسة المالك، ومدخل الوكيل بفحص بصمة الرابط وحده؛ نوع وصول جديد معلن بالاسم في مصفوفة الوصول لا بصمت.',
+      routes: [
+        apiRoute('/api/pcp/grants', ['GET', 'POST'], 'signed-in', 'إصدار وقراءة قائمة وإلغاء منح PCP للمالك الموثق؛ الرابط الخام مرة واحدة عند الإصدار.'),
+        apiRoute('/api/pcp/0.5/[cap]/[...path]', ['GET'], 'capability-link', 'مدخل وكيل PCP: الصفحة الأولى وHELP/NEXT وعمليات قراءة مقيّدة بوحدات المنح؛ بلا جلسة وبفحص بصمةٍ صريح.'),
       ],
     },
     {
