@@ -2,6 +2,8 @@
 
 **تاريخ القياس:** 2026-12-26 (UTC) · **الفرع المقيس:** `arena/734b9549-celasay` · **SHA الأساس:** `14527b76ebebc99573ca58a13ca81a684213fdaf` (`main`، دمج PR #316) · **حالة الفرع:** بلا تغييرات وظيفية في التطبيق — التغيير توثيقي + أداة قياس واحدة.
 
+**المراجعة 3 (2026-12-26، بعد أول تشغيل CI على PR #317):** `e2e` نُفِّذ فعليًا ونجح ⇒ **U4 مُغلق**. الالتزام المقيس: `650ea55`. المراجعة 3 **لا تغيّر الحكم**: `HOLD / BLOCK` يبقى لأن P0-1 (تنبيهات الأمان) وP0-2 (توقيع) وP0-3 (هجرات) ما زالت مفتوحة.
+
 **المراجعة 2 (2026-12-26، بعد إجراءات P0):** أُضيف دليل الصلاحية الحرفي لفجوات `403` (ترويسات الاستجابة)، وأُضيفت أداة قياس التوقيع `tools/commitSignatureAudit.mjs` مع 18 اختبارًا، وأُعيدت صياغة §9 إلى **«كما هو مبني»** بدلًا من قائمة تدّعي مكوّنات غائبة. الحكم لم يتغير: **`HOLD / BLOCK`**، لأن ما أُغلق هو *إثبات الفجوة* لا الفجوة نفسها.
 
 **بيئة القياس:** Ubuntu sandbox · Node `v22.22.3` (الحزمة تطلب `^24 || >=26` — تحذير `EBADENGINE` غير مُسقِط) · npm `10.9.8` · Python `3.11.2` · بلا مفاتيح مزوّدين · بلا وصول لـ Supabase الإنتاج · بلا `cdn.playwright.dev`.
@@ -17,7 +19,7 @@
 | ✅ مُثبت بالدليل | 8 | يوجد تنفيذ + اختبار/أمر ناجح في هذه الجلسة |
 | 🟡 جزئي / مكافئ باسم آخر | 7 | الميكانيزم موجود لكن الصياغة المطلوبة (اسم العلم/الجدول/العقد) غير مطابقة |
 | ❌ غائب عن الشجرة | 6 | `grep` = صفر نتيجة؛ لا يمكن اختباره فضلًا عن إثباته |
-| ⛔ محجوب بالبيئة | 4 | لا بيئة/مفتاح/شبكة؛ مسجّل في §6 بسببٍ صريح |
+| ⛔ محجوب بالبيئة | 3 | كان 4 قبل المراجعة 3؛ `U4` أُغلق بدليل CI. الباقي مسجّل في §6 بسببه |
 
 **القرار النهائي (وفق §6 من القائمة نفسها): `HOLD / BLOCK`.**
 
@@ -71,6 +73,9 @@
 | 25 | **CI على PR #317** (أول تشغيل حقيقي) | `gh pr checks 317` + `gh api …/actions/jobs/…` | ❌ `verify (24)` و`verify (26)` فشلا عند **Typecheck**، و`e2e` فشل عند **Run Playwright E2E** — كلها في ~50-60 ثانية (سطر الخطوة من API، واللوغات محجوبة: `results-receiver`/`blob.core.windows.net`) |
 | 26 | تشخيص السبب الجذري | `npm run typecheck` محليًا | ❌ ثم ✅: `tsc` أظهر 5 أخطاء في `tests/commitSignatureAudit.test.ts` (TS7006 معاملان بلا نوع، TS18048 `sig` قد تكون `undefined`) — **وهي أخطاء لم تكن موجودة لحظة تشغيلي المحلي السابق** لأن `tsc` جرى قبل إنشاء الملف. وبما أن `next build` يفحص `tests/` (tsconfig include = `**/*.ts`)، ففشل `e2e` كان **نتيجة واحدة** لفشل البناء الذي يشغّله `webServer` |
 | 27 | بعد الإصلاح | `npm run typecheck` · `npm run build` · `npx vitest run tests/commitSignatureAudit.test.ts` | ✅ `tsc` نظيف · `next build` ناجح · 18/18 |
+| 28 | **CI النهائي على PR #317** (`650ea55`) | `gh pr checks 317` | ✅ **كل الفحوص خضراء:** `verify (24)` 5m07s · `verify (26)` 6m08s · **`e2e` 1m19s** · `CodeQL` · `analyze` 1m17s · `Live PostgreSQL isolation gate` 36s · `Architecture evidence attestation` 9s |
+| 29 | **إغلاق U4** | تشغيل `e2e` على PR | ✅ Playwright نُفِّذ فعليًا في CI على `650ea55` — 4 ملفات، مشروعا `desktop-chromium` و`mobile-chromium`، `webServer` بنى التطبيق وخدمه |
+| 30 | فحص Vercel للنشر | `gh pr checks` | ℹ️ `Vercel Deployments … pass (0s)` — لا بناء معاينة لنشر الفرع، متسق مع §7.1 (الفحص يمرّ لأنه لا شيء يُبنى، لا لأن معاينةً أُنشئت) |
 
 > **قيمة السطرين 19-20:** الريبو يمنع مستندًا «غير مسجَّل» — إضافة هذا التقرير أسقطت `nation_builder --check` و`nexus check` فورًا، وأُعيد توليد المشتقات حتى عادت خضراء، ثم أُعيد تشغيل الحزمة كاملة. هذا يعني أن كل رقم أعلاه صالح **للشجرة التي تحتوي هذا الملف**، لا لشجرة قبله.
 
@@ -124,7 +129,7 @@
 | البند | الحكم | الدليل | الفجوة |
 |---|---|---|---|
 | 5.1 Vitest (أساس + حرّاس: اقتطاع، SSRF، `insufficient_context`، Idempotency) | 🟡 | ✅ الأساس: 3507/3507 في الشجرة النهائية (3489 قبل إضافة الأداة). ✅ SSRF: `pinnedFetch.test.ts` + `security2027.test.ts:68-138`. ✅ الاقتطاع/الحدود: `agentGuardrails.test.ts:232,317,383`. ✅ Idempotency: `claimIdempotency.test.ts` | ❌ حارس `insufficient_context` غير موجود (لأن الحالة غير موجودة). ⚠️ جولة ثالثة سقط فيها اختبار واحد لم يتكرر (§7.6) |
-| 5.2 Playwright (المسارات الأساسية + عدم كسر `Elo`/Auth) | ⛔ | 4 ملفات قائمة: `e2e/{account-isolation,auth-gate-flicker,onboarding,security-and-gate}.spec.ts`; CI يشغّلها على PRs | `npx playwright install chromium` فشل: `ECONNRESET cdn.playwright.dev`. **لم تُنفَّذ ولا اختبار واحد** |
+| 5.2 Playwright (المسارات الأساسية + عدم كسر `Elo`/Auth) | ✅ **في المراجعة 3** | 4 ملفات: `e2e/{account-isolation,auth-gate-flicker,onboarding,security-and-gate}.spec.ts`؛ **نُفِّذت في CI على `650ea55`: pass 1m19s** (تشغيل `51938851404`) | كان ⛔ في المراجعة 1-2 لغياب Chromium في sandbox الوكيل فقط |
 | 5.3 فحوصات Python / CI Gates | ✅ | 544 unittest(`OK`) · 102 node:test(`fail 0`) · hikmah 60.5% · env 61/61 · theories 31/31 · capabilities 18 · changelog 270 · verify_real `ok:true` | — |
 | 5.4 `429/5xx` Fallback بين OpenAI/Gemini/OpenRouter/**Groq** | 🟡 | السياسة موجودة ومقيسة: `isRetryableAutoProviderError` يقبل `400, 404, 429, ≥500` ويرفض المصادقة/الإلغاء (`src/lib/agentErrorPolicy.ts`); أدلة الفشل عبر المزوّدين في `security2027.test.ts:341,386,423,465`; ثلاثة مزوّدين فقط: `src/lib/models.ts:139` = `openai \| gemini \| openrouter` | **`groq` غير موجود في `src/` إطلاقًا** (`grep -r groq src/` = 0؛ يظهر فقط في `tests/envMatrix.test.ts` و`tools/env_matrix_audit.py`). بند رباعي لا يمكن أن يمرّ بثلاثة مزوّدين |
 | 5.5 «UNVERIFIED» مُعلن لا مخفي | ✅ (لهذا التقرير) | §6 أدناه | — |
@@ -166,12 +171,14 @@
 
 ## 6. مخرجات غير مُتحقَّقة (UNVERIFIED) — الأسباب صريحة
 
+> **تحديث المراجعة 3:** `U4` أُغلق بدليل CI. الباقي مفتوح بأسبابه: `U1/U2/U3` صلاحيات إدارية، `U5` مفاتيح مزوّدين، `U6` وصول حي، `U7` ميزة غير موجودة، `U8` مزوّد غير منفَّذ، `U9` مفتاح توقيع.
+
 | # | ما لم يُتحقق | السبب الدقيق | كيف يُغلق |
 |---|---|---|---|
 | U1 | تنبيهات CodeQL = 0 (بلا حرجة) | `403` + ترويسة الاستجابة `X-Accepted-Github-Permissions: security_events=read` مع `X-Oauth-Scopes:` **فارغة** و`X-Oauth-Client-Id: Iv23lifFg4c9eT1T6hLC` ⇒ توكن تطبيق GitHub بلا صلاحية `security_events` | منح تطبيق GitHub صلاحية **Security events: Read** (أو PAT بـ`security_events`)، ثم `gh api repos/…/code-scanning/alerts?state=open` — الإجراء إداري بحت، لا يمسّ الكود |
 | U2 | Secret scanning على مستوى GitHub | `403` لنفس السبب، و`security_and_analysis: null` في بيانات المستودع ⇒ الحالة نفسها غير مقروءة | تمكين Secret Scanning + Push Protection، ثم القراءة بنفس الصلاحية. **بديل قائم الآن:** الفحص المحلي في `tools/verify_real.py` أعطى `hardcoded_secrets: []` و`pattern_hits: 0` — يُغطّي الشجرة، لا تاريخ Git ولا أسرار ما بعد الدفع |
 | U3 | حماية فرع `main` (منع الدفع المباشر، الفحوص المطلوبة) | `403` رغم `permissions.admin: true` على المستودع ⇒ القيد في صلاحيات التطبيق (`administration`) لا في العضوية | توكن/تطبيق بـ`administration: read`، أو لقطة من `Settings → Branches`. **بديل جزئي قائم:** تاريخ `main` (20 التزامًا) يدمج PRs فقط، و`deploy-production.yml` يرفض أي `GITHUB_REF` غير `refs/heads/main` |
-| U4 | Playwright / E2E (مسارات المستخدم + Auth + `Elo`) | `cdn.playwright.dev` محجوب في هذه البيئة (`ECONNRESET`) ⇒ لا Chromium | تشغيل `npm run test:e2e` في CI (موجود: وظيفة `e2e`) أو بيئة بها CDN |
+| ~~U4~~ | ~~Playwright / E2E~~ | **مُغلق في المراجعة 3:** CI على PR #317 شغّل `e2e` على `650ea55` ⇒ `pass` في 1m19s (لم يكن حاجز CDN إلا في sandbox الوكيل) | — |
 | U5 | Delta حقيقي: Tokens/Request وLatency p95 قبل/بعد | لا مفاتيح مزوّدين ولا وصول إنتاج من هذه البيئة | قياس في Preview/Production بمفاتيح، مع خط أساس مثبّت على `14527b7` |
 | U6 | تطابق مخطط الإنتاج (24 هجرة) | المصدر الوحيد المتاح حزمة أدلة 2026-12-06 (`live 16/24`)، ولا وصول لـ`fjvwinhmqrgpegcpkwwb` | `supabase/checks/PROD-READONLY-AUDIT.sql` على الإنتاج، ثم تحديث الحزمة |
 | U7 | Kill Switch لمحرّك السياق/MCP/SLM | الكائن غير موجود (لا يمكن اختبار مفتاح لميزة لم تُكتب) | يُثبت بعد تنفيذ الميزة، بنفس نمط `realRedisFlag.test.ts` |
@@ -216,6 +223,7 @@ unsigned: 71bfe4a · 29744ac · 84aab28
 | R7 | بعد إعادة التوليد | ✅ 3507/3507 · تغطية 85.47% | إصلاح المشتقات ونصّ العدّاد (سطر 24 في §2) |
 | R8 | **CI على PR #317** | ❌ `verify` (Typecheck) + `e2e` | أخطاء أنواع في ملف الاختبار الجديد (TS7006/TS18048). `e2e` سقط تبعًا لا استقلالًا: `webServer` يشغّل `npm run build`، و`next build` يفحص `tests/` |
 | R9 | بعد إصلاح الأنواع | ✅ `tsc` + `build` + 18/18 محليًا | الدليل على أن السبب كان واحدًا لا اثنين |
+| R10 | **CI على PR #317 بعد الإصلاح** | ✅ كل الفحوص خضراء (`verify 24/26` · `e2e` · `CodeQL` · `postgres` · `attestation`) | الجولة الوحيدة التي جمعت الحزمة كاملة + المتصفح + التحليل الساكن على SHA واحد |
 
 الخلاصة الصادقة: **ليست 9/9**. ثلاثة سقوطات: (R3) بلا تفسير ولم يُحفظ مخرجه، (R6) انحراف مشتقات أحدثته إضافة التقرير، (R8) أخطاء أنواع أحدثتها إضافة الأداة واختبارها — والأخير كشفه CI لا القياس المحلي، لأن `tsc` جرى قبل إنشاء الملف. سقوطان من ثلاثة كانا **انحرافًا حقيقيًا في عملي** لا هشاشة في البوابات؛ والبوابات أسقطتهما كما وُضعت لتفعل. القاعدة المستفادة: `--reporter=junit` محفوظ لكل جولة، و`tsc`/`build` يُعاد تشغيلهما **بعد** آخر ملف يُضاف.
 
@@ -236,7 +244,7 @@ unsigned: 71bfe4a · 29744ac · 84aab28
 | P0-1 | قراءة تنبيهات CodeQL + Secret Scanning (أو استثناء إداري مكتوب) | `code-scanning/alerts?state=open` = 0 حرجة + `secret-scanning/alerts?state=open` = 0 (U1, U2) | 🟡 **السبب موثّق حرفيًا:** `X-Accepted-Github-Permissions: security_events=read` و`X-Oauth-Scopes:` فارغة ⇒ فجوة صلاحية تطبيق. الإغلاق إداري (منح Security events: Read)، لا كود |
 | P0-2 | توقيع جميع التزامات العمل بـGPG/SSH | `node tools/commitSignatureAudit.mjs --ref origin/main --max 50 --enforce` = `exit 0` | 🟡 **أداة القياس جاهزة ومُختبرة** (18 اختبارًا، تقرأ `gpgsig` من الكائن بلا `gpg`)، والقياس الحالي: `work=3 (signed=0)`. التفعيل ينتظر مفتاحًا موثّقًا على الحساب — مفتاح يُولَّد داخل sandbox لا يصبح `verified` على GitHub |
 | P0-3 | فحص حالة الهجرات الفعلية في `fjvwinhmqrgpegcpkwwb` | مخرج `supabase/checks/PROD-READONLY-AUDIT.sql` بتاريخ اليوم، ثم تحديث حزمة الأدلة | ⬜ مفتوح — لا وصول حي من هذه البيئة (U6). التعارض قائم: حزمة `2026-12-06` تقول 16/24، و`CHANGELOG #315` يقول 22/24/25 مطبَّقة |
-| P0-4 | تشغيل E2E فعليًا على الـSHA | رابط تشغيل `e2e` أخضر على PR | ⬜ مفتوح — يحتاج دفعًا و`cdn.playwright.dev` غير محجوب (U4) |
+| P0-4 | تشغيل E2E فعليًا على الـSHA | رابط تشغيل `e2e` أخضر على PR | ✅ **مُغلق:** PR #317 · تشغيل `51938851404` · `e2e pass 1m19s` على `650ea55` |
 
 ### P1 — توحيد النطاق (إزالة الالتباس بين «تقرير» و«خطة ترقية»)
 
@@ -269,7 +277,7 @@ Target Environment: الإنتاج celasay.vercel.app (المعاينة معطّ
 - [x] لا كسر لمسار/Auth/Elo — 42/42 مسارًا مصادقًا (verify_real) · 3507 اختبارًا · build ناجح (13، 4، 10)
 - [x] لا DROP TABLE / TRUNCATE على 24 هجرة — 0/0 (1.3)
 - [x] حدود الأمان القائمة تعمل: SSRF بـIP-pinning · fail-closed ×3 · Maker–Checker · أدوات read-only بالكود (11)
-- [ ] E2E (Playwright) — UNVERIFIED: cdn.playwright.dev محجوب (U4)
+- [x] E2E (Playwright) — نُفِّذ ونجح في CI: PR #317 · تشغيل `51938851404` · 1m19s (U4 مُغلق)
 - ملاحظة: الأعلام ff_context_engine_v2 / ff_mcp_guard_v1 / ff_slm_router_v1 **ليست في هذه الشجرة** ⇒ ملحق أ
 
 ## 2. Context Engineering & Cost Discipline
@@ -306,18 +314,18 @@ Target Environment: الإنتاج celasay.vercel.app (المعاينة معطّ
 - [x] Python: 544 OK (1 تخطٍّ) · node:test: 101/102 · build + tsc + eslint نظيفة
 - [x] حرّاس أمنية مركّزة: 123 اختبارًا (SSRF · 2027 security · idempotency · maker-checker · Redis حقيقي · rate-limit · MFA)
 - [x] أداة قياس التوقيع: 18 اختبارًا (كشف PGP/SSH · mergetag ليس توقيعًا · سياسة الخروج) — ترفع العدّاد من 2680 إلى 2698
-- [ ] Playwright — UNVERIFIED (U4)
+- [x] Playwright — **نُفِّذ ونجح في CI** على `650ea55` (PR #317 · تشغيل `51938851404` · 1m19s · desktop+mobile)
 - [~] 429/5xx fallback: مُثبت لـ400/404/429/≥500 على **ثلاثة** مزوّدين (openai · gemini · openrouter) — Groq غير موجود ⇒ U8
 
 ### UNVERIFIED — بالأسباب (لا تُخفى في حاشية)
 U1 تنبيهات CodeQL (403 · security_events) · U2 Secret Scanning (403) · U3 حماية الفرع (403)
-U4 Playwright/E2E (cdn.playwright.dev محجوب) · U5 Delta tokens/p95 (بلا مفاتيح)
+~~U4 Playwright/E2E~~ **مُغلق بـCI** · U5 Delta tokens/p95 (بلا مفاتيح)
 U6 تطابق الهجرات (بلا وصول حي؛ حزمة عمرها 20 يومًا) · U7 Kill Switch لمحرّك السياق (الميزة غير موجودة)
 U8 Groq (غير منفَّذ) · U9 توقيع شامل (مفتاح غير موثّق على الحساب)
 
 ## 6. Final Release Decision
 - [ ] APPROVE (Shadow/Internal Test Only)
-- [x] HOLD / BLOCK — سببه: P0-1/P0-2 (حوكمة غير مغلقة) + P0-3 (هجرات غير محسومة) + الملحق أ (نطاق غير مبني)
+- [x] HOLD / BLOCK — سببه الآن ثلاثة بنود فقط: P0-1 (تنبيهات الأمان غير مقروءة) · P0-2 (توقيع الالتزامات) · P0-3 (هجرات الإنتاج) + الملحق أ (نطاق غير مبني). E2E لم يبقَ سببًا.
 ```
 
 ### ملحق أ — مؤجّل إلى PR الترقية (لا يُدّعى هنا، ولا يُوقَّع عليه)
