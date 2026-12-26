@@ -9,8 +9,8 @@
   },
   "corpus": {
     "source": "Git-tracked UTF-8 text files read from the local working tree",
-    "files": 871,
-    "sha256": "498c40417cd9b7590b2eb35353e611eea855fde15ea42a64a0dfa9e426af5589",
+    "files": 875,
+    "sha256": "6aa54b4e43c4c74a71e9ff64f98d5145c03fa8ddfbf3c166857baf8629590936",
     "ranker": "src/lib/repoRetrieval.ts::rankFiles",
     "scannedCharactersPerFile": 8000,
     "beyondPrefixSymbolLookup": "exact whole code identifiers from query/alias variants across the remaining file content",
@@ -638,7 +638,7 @@
           "score": 2
         },
         {
-          "path": "docs/PHASE-5-AL-JABR-BLUEPRINT-AR.md",
+          "path": "docs/LAZY-MILLIONAIRE-EXECUTION-PLAN-AR.md",
           "score": 2
         }
       ]
@@ -1118,7 +1118,7 @@
           "score": 2
         },
         {
-          "path": "docs/PHASE-5-AL-JABR-BLUEPRINT-AR.md",
+          "path": "docs/LAZY-MILLIONAIRE-EXECUTION-PLAN-AR.md",
           "score": 2
         }
       ]

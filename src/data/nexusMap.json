@@ -6,7 +6,7 @@
     "repo": "celiaelazamey-arch/celasay",
     "productionUrl": "https://celasay.pro",
     "healthPath": "/api/health",
-    "repoFiles": 943,
+    "repoFiles": 946,
     "driveFiles": 120,
     "drivePresent": 79,
     "drivePending": 41,
@@ -18,7 +18,7 @@
     "vercelScope": "إحالة README.md إلى / فقط؛ ليست جرد نشر أو مسارات منشورة"
   },
   "counts": {
-    "github": 943,
+    "github": 946,
     "drive": 120,
     "vercel": 1
   },
@@ -4526,6 +4526,12 @@
       ]
     },
     {
+      "path": "tests/pipeTools.test.mjs",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "tests/plainJsScope.test.mjs",
       "surfaces": [
         "github"
@@ -5552,6 +5558,12 @@
       ]
     },
     {
+      "path": "tools/cycleTime.mjs",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "tools/deploy_gate.py",
       "surfaces": [
         "github"
@@ -5829,6 +5841,12 @@
     },
     {
       "path": "tools/nodeTestSuite.mjs",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/openPr.mjs",
       "surfaces": [
         "github"
       ]
