@@ -38,6 +38,12 @@ import { maybeRecordProbe, trackProbeTask } from '@/lib/semanticProbeHook';
 import { resolveProbeEnv } from '@/lib/semanticProbe';
 import { recordCacheLookup } from '@/lib/agentMetrics';
 import {
+  applyContextEngine,
+  isContextEngineV2Enabled,
+  recordContextSample,
+} from '@/lib/contextBuilder';
+import { logStructuredEvent } from '@/lib/structuredLog';
+import {
   deriveIdempotencyKey,
   enqueueOfflineJob,
   isDeferrableFailure,
@@ -619,15 +625,42 @@ export async function POST(req: NextRequest) {
     //    never sent to the provider.
     const piiVault = createPiiVault();
     const prompt = redactPii(rawPrompt, piiVault);
-    const currentFiles = files.map((f) => ({
+    let currentFiles = files.map((f) => ({
       ...f,
       content: redactPii(f.content, piiVault),
       originalContent: redactPii(f.originalContent, piiVault),
     }));
-    const history = sanitizeHistory(body?.history).map((t) => ({
+    let history = sanitizeHistory(body?.history).map((t) => ({
       ...t,
       content: redactPii(t.content, piiVault),
     }));
+
+    // P1-B محرك السياق v2 (محلّل الميزانية): خلف العلم فقط؛ مطفأً تُعاد
+    // المصفوفات بالمرجع نفسه (المسار القديم حرفيًا) ويُقاس خط الأساس
+    // وحده. القياس أرقامٌ فقط في حدث سجلي واحد — بلا SQL وبلا محتوى.
+    // يقع **قبل** كل الفروع (مجلس/مواجهة/بث/مباشر) فيشمل كل مسارٍ مرة واحدة.
+    const builtContext = applyContextEngine({
+      enabled: isContextEngineV2Enabled(),
+      prompt,
+      history,
+      files: currentFiles,
+    });
+    history = builtContext.history;
+    currentFiles = builtContext.files;
+    const contextStats = builtContext.stats;
+    recordContextSample(contextStats.mode, contextStats.outputTokens);
+    logStructuredEvent('agent-context', 'ok', {
+      mode: contextStats.mode,
+      budgetTokens: contextStats.budgetTokens,
+      promptTokens: contextStats.promptTokens,
+      inputTokens: contextStats.inputTokens,
+      outputTokens: contextStats.outputTokens,
+      keptTurns: contextStats.keptTurns,
+      droppedTurns: contextStats.droppedTurns,
+      keptFiles: contextStats.keptFiles,
+      truncatedFiles: contextStats.truncatedFiles,
+      droppedFiles: contextStats.droppedFiles,
+    });
 
     if (mode === 'council') {
       // `modelId` هنا اختيار المستخدم لا ثابت: تثبيته على `auto` كان يُلغي

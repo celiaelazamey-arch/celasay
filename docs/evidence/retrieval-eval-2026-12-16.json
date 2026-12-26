@@ -10,7 +10,7 @@
   "corpus": {
     "source": "Git-tracked UTF-8 text files read from the local working tree",
     "files": 902,
-    "sha256": "36ec02319cfc1482c9a1a7027d981b3771df298830c8229596c6843c8e5beb2c",
+    "sha256": "564c2bf8f27612a900a61fab7bf0ac3033b6ae87706f330bf8958bc972e70883",
     "ranker": "src/lib/repoRetrieval.ts::rankFiles",
     "scannedCharactersPerFile": 8000,
     "beyondPrefixSymbolLookup": "exact whole code identifiers from query/alias variants across the remaining file content",
@@ -1750,10 +1750,6 @@
           "score": 2
         },
         {
-          "path": "src/app/api/agent/route.ts",
-          "score": 2
-        },
-        {
           "path": "src/app/page.tsx",
           "score": 2
         },
@@ -1779,6 +1775,10 @@
         },
         {
           "path": "src/lib/intentPlanAlignment.ts",
+          "score": 0.8
+        },
+        {
+          "path": "tests/test_layers.py",
           "score": 0.8
         }
       ]

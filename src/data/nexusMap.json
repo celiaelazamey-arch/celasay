@@ -6,7 +6,7 @@
     "repo": "celiaelazamey-arch/celasay",
     "productionUrl": "https://celasay.pro",
     "healthPath": "/api/health",
-    "repoFiles": 975,
+    "repoFiles": 977,
     "driveFiles": 123,
     "drivePresent": 79,
     "drivePending": 44,
@@ -18,7 +18,7 @@
     "vercelScope": "إحالة README.md إلى / فقط؛ ليست جرد نشر أو مسارات منشورة"
   },
   "counts": {
-    "github": 975,
+    "github": 977,
     "drive": 123,
     "vercel": 1
   },
@@ -2774,6 +2774,12 @@
       ]
     },
     {
+      "path": "src/lib/contextBuilder.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "src/lib/council.ts",
       "surfaces": [
         "github"
@@ -4035,6 +4041,12 @@
     },
     {
       "path": "tests/constructiveReview.test.mjs",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/contextEngine.test.ts",
       "surfaces": [
         "github"
       ]
