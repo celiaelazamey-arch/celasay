@@ -159,7 +159,7 @@
 لكل PR واحد من ثلاثة، ويُنفَّذ واحدًا واحدًا:
 
 1. **إعادة أساس على `main` الحالي** وحلّ التعارض داخل فرع الـPR (لا دمج عبر فرع هذه الجلسة — المادة 1 من الدستور).
-2. **إغلاق مع سبب** إن كانت شحنت محتواه لاحقًا ملفات أخرى (مرشّح مباشر: #283 «align auto_ship and constitution to 10 gates» و#277 «postgres isolation gate on a real PostgreSQL» — كلا البابين موجودان على `main` اليوم: `test:postgres` ينجح في CI، والدستور يذكر 9 بوابات).
+2. **إغلاق مع سبب** إن كانت شحنت محتواه لاحقًا ملفات أخرى. **مرشّح واحد فقط: #277** «postgres isolation gate on a real PostgreSQL» — بابه موجود على `main` (خطوة `Live PostgreSQL isolation gate (test:postgres)` خضراء في CI). **و#283 خرج من هذه القائمة بالقياس:** محتواه غير موجود على `main` — دستورها يذكر 9 بوابات لأن `auto_ship.GATES` عديدة بـ9 فعلًا، ولا واحدة منها تشغّل مفرزة بايثون التي يشغّلها CI (§7 ملاحظة 5). فحاله **إعادة أساس (1)** لا إغلاق.
 3. **دمج مؤجَّل** إن كان يحتاج قرارًا (مثال #232: دفتر الإنفاق — موافقة المالك مشروطة بمراجعة الترحيل المعلّق `20261216000000_agent_spend_ledger.sql`).
 
 **معيار الخروج:** `gh pr list --state open` يعيد ≤ 2 (واحد `MERGEABLE` منتظر المراجعة، وواحد draft موثّق السبب).
@@ -217,10 +217,10 @@
 | سجلّ 32 مصدرًا رسميًا بلقطاته الحيّة | `docs/evidence/official-sources-2026-12-26.json` | `node tools/officialSources.mjs --check` | PASS · 0 failure · 32 صفًّا (3 معتمد، 11 بانتظار، 8 مرجعي، 10 مرفوض) |
 | إعادة القياس مقابل المصدرين الرسميين | `tools/officialSources.mjs` (`--verify`) | `npm run gate:sources:verify` | **28/28** قراءة حيّة مطابقة (registry.npmjs.org + `gh api`) · صفر تغيّر ترخيصي مُلزِم |
 | الأداة القياسية للقطات المصادر | `tools/official_sources_probe.py` | `python3 tools/official_sources_probe.py > /tmp/sources.json` | 22 حزمة npm · 17 مستودعًا · 6 رزم بايثون · 3 عمليات بحث (منها 3 استعلامات **404** موثّقة) |
-| الحارس | `tests/officialSources.test.ts` | `npx vitest run tests/officialSources.test.ts` | 21 تصريحًا · كلها ناجحة — منها 8 حالات **فشل مقصود** (ترخيص مقيد، deprecated، صفّ غائب، فجوة غير معرّفة، عدّاد كاذب، تقادم، معرّف مكرر، قياس غائب) |
+| الحارس | `tests/officialSources.test.ts` | `npx vitest run tests/officialSources.test.ts` | **24** تصريحًا · كلها ناجحة — منها **9** حالات **فشل مقصود** (ترخيص مقيد، deprecated، صفّ غائب، فجوة غير معرّفة، عدّاد كاذب، تقادم، معرّف مكرر، قياس غائب، ومعرّف مركّب في مسار سجلّ npm) |
 | التوصيل | `tools/precommit.mjs` (CHECKS) · `.github/workflows/ci.yml` · `tools/gate.mjs` · `package.json` (`gate:sources`) | `npm run artefacts:check` | current · المصنوعات المتولّدة أُعيد توليدها (خريطة nexus · لوحة الاستقلال · الدوسيه) |
 
-**ثلاث ملاحظات صدق لا تُخفى في هذا السجلّ:**
+**ستّ ملاحظات صدق لا تُخفى في هذا السجلّ:**
 
 1. **الحارس يقيس اللقطة، لا الشبكة.** `--check` يعمل بلا اتصال (وهذا ما يجعله يصلح لـCI)؛
    `--verify` هو الذي يسأل المصدرين، وهو **اختياري** لأنه يحتاج `gh` وشبكة — لذا لا يُقرأ نجاح
@@ -234,4 +234,17 @@
    الاسم المركّب وفواصل المسار — وأُعيد القياس الحيّ بعد التصحيح: 28/28 مطابقًا.
 4. **لا شيء ثُبِّت.** `package.json` لم تتغيّر اعتمادياته: كل بند `awaiting-owner` بقي **طلبًا** لا
    **فعلًا**، ويمنع اختبارٌ في `tests/officialSources.test.ts` زحف ذلك: لو ثُبِّتت حزمة قبل إذن المالك
-   سقط الاختبار.
+   سقط الاختبار.5. **البوابة التي لا يراها الشحن المحلي — وهذه أخطر من CodeQL.** أول تشغيل لـCI على هذا الطلب أخفق
+   في خطوة `Python static security audit & harness tests (stdlib only)` بينما كانت بوابات `npm run ship`
+   **التسع خضراء كلها**. السبب مقيس لا مُتوهَّم: `auto_ship.GATES` تستدعي `npm run verify:python`
+   (= `verify_real.py --static-only`) ولا تستدعي أبدًا `python3 -m unittest discover -s tests -p 'test_*.py'`،
+   فتلك المفرزة تعيش داخل خطوة CI واحدة مع المسح الأمني ولا اسم لها مستقلًّا. النتيجة: أي كسرٍ في
+   حرّاس بايثون (وهي التي تثبّت أرقام `docs/VERIFICATION-REPORT-2026-12-12-AR.md`) يصل CI ولا يصل الشحن.
+   **الإصلاح موجود فعلًا في PR #283** («align auto_ship and constitution to 10 gates»، بوابة 5 =
+   `npm run python:check`) — وهو `CONFLICTING` منذ 2026-12-22؛ لم تُكرَّر هذه الجلسة محتواه، لأن تكرار
+   باب PR مفتوح يصنع تعارضًا ثانيًا بدل أن يحلّه. المطلوب **إعادة أساس #283**، لا بوابة جديدة هنا.
+6. **أرقام المستندات القديمة يجب أن تُحدَّث يدويًا — ولا مُولِّد لها.** إضافة ملفين (`tools/official_sources_probe.py`
+   و`tests/officialSources.test.ts`) كسرت حرّاسين بايثون كان `npm test` أعمى عنهما: `test_python_module_count_is_measured_not_remembered`
+   (عدّ `tools/*.py`) و`test_declared_test_count_matches_readiness_counting` (عدّاد التصريحات). صُحّ الصفّان في
+   التقرير إلى **41** وحدة و**2762** تصريحًا، وكلاهما يُعاد قياسه بـ:
+   `python3 -m unittest discover -s tests -p 'test_*.py'` — وهو الأمر الذي لم يكن `npm run ship` يشغّله (ملاحظة 5).
