@@ -92,12 +92,28 @@ export function classifyReply(json, provider, expectedLabel = EXPECTED_LABEL[pro
   return { provider, verdict: 'real', reason: `نداء جديد بوسم مطابق (${expectedLabel})`, label, attribution: 'match' };
 }
 
+/**
+ * عقد الحفظ/الاسترجاع — نسخة واحدة يبنيها main ويقرأها summarize.
+ *
+ * الخلل الذي أوجب هذا المصنع: كان `main` يمرّر { saveOk, restoreMatched }
+ * و`summarize` يقرأ `save`/`restore`، فكان `syncOk` يساوي **false** في كل
+ * تشغيل ناجح. مصنع واحد يجعل الانفصال مستحيلًا، والاختبار يمرّر نفس الكائن.
+ */
+export function buildSyncEvidence(input = {}) {
+  return {
+    saveOk: input.saveOk === true,
+    restoreMatched: input.restoreMatched === true,
+    filesRestored: Number.isFinite(input.filesRestored) ? Number(input.filesRestored) : 0,
+    sessionId: typeof input.sessionId === 'string' ? input.sessionId : '',
+  };
+}
+
 /** ملخّص الأداة: نجاح كلي فقط إذا كان كل مزوّد «real» ولم يفشل الحفظ/الاسترجاع. */
 export function summarize(rows, syncResult) {
   const counts = { real: 0, simulated: 0, cached: 0, fallback: 0, unattributed: 0, error: 0 };
   for (const row of rows) counts[row.verdict] = (counts[row.verdict] ?? 0) + 1;
   const providersProven = [...new Set(rows.filter((r) => r.verdict === 'real').map((r) => r.provider))];
-  const syncOk = Boolean(syncResult?.save && syncResult?.restore && syncResult.restoreMatched === true);
+  const syncOk = Boolean(syncResult?.saveOk === true && syncResult?.restoreMatched === true);
   return {
     counts,
     providersProven,
@@ -340,7 +356,7 @@ async function main() {
     `${files.length} ملف · ${restoreMatched ? 'المحتوى مطابق' : 'المحتوى غير مطابق أو مفقود'}`
   );
 
-  evidence.sync = { saveOk, restoreMatched, filesRestored: files.length, sessionId };
+  evidence.sync = buildSyncEvidence({ saveOk, restoreMatched, filesRestored: files.length, sessionId });
   const summary = summarize(evidence.providerReplies, evidence.sync);
   evidence.summary = summary;
   evidence.verdict = summary.ok ? 'stage1-passed' : 'stage1-failed';

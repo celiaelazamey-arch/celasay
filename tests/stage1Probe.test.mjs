@@ -7,6 +7,7 @@ import {
   EXPECTED_LABEL,
   buildHeaders,
   buildSyncBody,
+  buildSyncEvidence,
   classifyReply,
   makeNonce,
   summarize,
@@ -63,15 +64,14 @@ describe('summarize — النجاح الكلي لا يُشتق من جزء', ()
   const real = (provider) => ({ provider, verdict: 'real', label: 'x' });
 
   it('ينجح فقط بثلاثة مزوّدين مطابقين وحفظ/استرجاع مطابق', () => {
-    const s = summarize(PROVIDERS.map(real), { save: true, restore: true, restoreMatched: true });
+    const s = summarize(PROVIDERS.map(real), buildSyncEvidence({ saveOk: true, restoreMatched: true }));
     assert.equal(s.ok, true);
     assert.equal(s.providersProven.length, 3);
   });
 
   it('يفشل إذا سقط مزوّد واحد', () => {
     const s = summarize([real('openai'), real('gemini'), { provider: 'openrouter', verdict: 'cached' }], {
-      save: true,
-      restore: true,
+      saveOk: true,
       restoreMatched: true,
     });
     assert.equal(s.ok, false);
@@ -79,8 +79,33 @@ describe('summarize — النجاح الكلي لا يُشتق من جزء', ()
   });
 
   it('يفشل إذا لم يثبت الاسترجاع', () => {
-    const s = summarize(PROVIDERS.map(real), { save: true, restore: true, restoreMatched: false });
+    const s = summarize(PROVIDERS.map(real), buildSyncEvidence({ saveOk: true, restoreMatched: false }));
     assert.equal(s.ok, false);
+  });
+
+  /**
+   * حارس الانفصال الذي وقع فعلًا في 9e04453: `main` كان يبني
+   * { saveOk, restoreMatched } و`summarize` يقرأ `save`/`restore`، فصار
+   * `syncOk` يساوي false في كل تشغيل ناجح.
+   */
+  it('يقرأ نفس الكائن الذي يبنيه main — لا انفصال عقد', () => {
+    const fromMain = buildSyncEvidence({ saveOk: true, restoreMatched: true, filesRestored: 1, sessionId: 's' });
+    assert.equal(fromMain.saveOk, true);
+    assert.equal(fromMain.restoreMatched, true);
+    assert.equal(summarize(PROVIDERS.map(real), fromMain).syncOk, true);
+  });
+
+  it('لا يقبل العقد القديم { save, restore } صامتًا', () => {
+    const legacy = { save: true, restore: true, restoreMatched: true };
+    assert.equal(summarize(PROVIDERS.map(real), legacy).syncOk, false);
+  });
+
+  it('المصنع لا يحوّل القيم غير المنطقية إلى نجاح', () => {
+    const junk = buildSyncEvidence({ saveOk: 'yes', restoreMatched: 1, filesRestored: 'x' });
+    assert.equal(junk.saveOk, false);
+    assert.equal(junk.restoreMatched, false);
+    assert.equal(junk.filesRestored, 0);
+    assert.equal(junk.sessionId, '');
   });
 });
 
