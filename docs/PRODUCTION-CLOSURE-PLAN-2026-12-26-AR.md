@@ -144,17 +144,35 @@
 **وجود الإعدادات** لا عمل OAuth؛ لذا مع كل مفتاح: تجربة ربط/قراءة/فصل بحساب اختبار تُسجَّل في
 `docs/evidence/`، وإلا يبقى الصف 🟡.
 
-### W2 · تكافؤ قاعدة الإنتاج (22 → 24)
+### W2 · تكافؤ قاعدة الإنتاج (22 مطبَّقًا ← **4 معلَّقة**، والجدول القديم قال 24)
 
 | الخطوة | الأمر / الاستعلام | معيار القبول |
 |---|---|---|
 | 1. قراءة حالة المشروع المتصل | `npx supabase migration list --linked` | قائمة applied/pending مطبوعة ومؤرَّخة |
-| 2. تطبيق الملفين المعلَّقين بيد المالك | `20261224000000_workspace_quota_reservations.sql` ثم `20261226000000_workspace_quota_provisioning.sql` (إضافيان، `security invoker`، سحب منح من `public/anon/authenticated`) | استعلام `supabase_migrations.schema_migrations` ⇒ 24 · لا تغيّر في صفّ قائمة |
+| 2. تطبيق **الأربعة** المعلَّقة بيد المالك، بالترتيب | `20261221000000_account_entitlements.sql` → `20261222000000_workspace_quotas.sql` → `20261224000000_workspace_quota_reservations.sql` → `20261226000000_workspace_quota_provisioning.sql` (كلها إضافية، `security invoker`، تسحب منح `public/anon/authenticated`) | **العدّاد الصحيح ليس صفَّ التاريخ بل الكائنات**: الاستعلام عن `information_schema.tables` للأربعة ⇒ **4 جداول موجودة** (اليوم: صفر) |
 | 3. بوابة منح الدوال | `tests/migrationOwnership.test.ts` + `supabase/checks/` | صفر منح عامة جديدة |
 | 4. أول فعل فهرسة حقيقي | زر **Index Drive** ثم `SELECT count(*) FROM drive_file_index;` | عدد صفوّف **> 0** — عندها فقط تُعلن «الفهرسة حيّة» (حدّ معلَن منذ 2026-12-20) |
 
 **ترتيب مُلزم:** لا تُفعَّل ميزة تعتمد على جدول قبل تطبيق ترحيله؛ الردود تبقى تعلن
 `indexAvailable:false` بصدق إلى ذلك الحين.
+
+**قياس 2026-12-26 عبر موصّل Supabase (مرجع المشروع `yqzhgogmtscoqejuxplv`، حالة `ACTIVE_HEALTHY`،
+Postgres 17.6.1.121) — وهو أول قياس مباشر للقاعدة من هذه الجلسة، لا استنتاج من المستودع:**
+- `list_migrations` أعاد **22** صفًا، آخرها `20261217000000_drive_file_index`؛ و`supabase/migrations/`
+  فيه **24** ملفًا. الفرق **ليس 2**: التقابل بالأسماء مختلّ — `atomic_session_sync` و`purge_preview`
+  مطبَّقان **مرتين** بصُور تاريخ مختلفة، وصفّا `init_celasay_arena_schema` و`retention_policy`
+  لا مقابل لهما بالاسم في المستودع.
+- لذلك حُسِبت الحالة من **الكائنات** لا من سجلّ الترحيلات: `purge_expired_data` و`purge_owner_data`
+  **موجودان** (فأثر `20261208000000_retention.sql` مطبَّق وإن اختلف الاسم)، بينما
+  `account_entitlements` · `workspace_quotas` · `workspace_quota_reservations` · `quota_policy`
+  **وغلافاتها الستّ (`admin_set_account_entitlement`, `consume_workspace_quota`,
+  `reserve_workspace_quota`, `ensure_workspace_quota`…) غائبة كلها** ⇒ **4 ترحيلات معلَّقة**.
+- `drive_file_index` موجود لكن **0 صفّ** ⇒ الخطوة 4 (أول فعل فهرسة حقيقي) لم تقع بعد؛ ولا إعلان
+  «الفهرسة حيّة» مقبول قبله.
+- الأثر على الجدول السابق: كان مكتوبًا «ملفان معلَّقان» و«⇒ 24 صفًا». **كلاهما قياسٌ كاذب**، ولو تُرك
+  لتُرك جدولا الحصص بلا ترحيل ويُظنّ أن W2 اكتملت. الحارس:
+  `tests/w2PendingMigrations.test.ts` يمنع رجوع الرقمين ويلتزم بملفات `supabase/migrations/` الحالية.
+
 
 ### W3 · تفريغ الدين: 12 PR متعارضة (قرار مالك + عمل جلسة)
 
@@ -225,7 +243,7 @@
 
 | الدمج والنشر الحيّ (W0 أُغلق) | `main` = `5829215` · PR #322 `MERGED` 2026-12-26T17:38:10Z | `gh pr view 322 --json state,mergeCommit` + `gh run list --branch main` | دمج بموافقة مالك صريحة في المحادثة (لا `--admin`، لا `--auto`) · `Deploy production` **نجاح** · `Post-deploy verify (production)` **نجاح** بخطوات: `Wait for deploy propagation and verify health contract + commit SHA` + **`Production PASS gate (live URL serves the merged commit)`** + `Pinned Drive folder … digest` |
 | قراءة الإنتاج المستقلة (بديل أضعف، مُعلَن) | `https://celasay.vercel.app/api/health` | جلب خارج الصندوق، 2026-12-26T17:39:52Z | `commitSha: 5829215e…` = رأس `main` **فعلاً** · `ok:true · healthy` · الأعلام الخمس المطلوبة كلها `true` · `metrics:"redis"` · `makerCheckerEnabled:true` · `liveLlmProviders:[openai,gemini,openrouter]` |
-**ثلاث عشرة ملاحظة صدق لا تُخفى في هذا السجلّ:**
+**أربع عشرة ملاحظة صدق لا تُخفى في هذا السجلّ:**
 | دمج #323 وفرض التوقيع مقاسًا | `main` = `8fd79cd` · PR #323 `MERGED` 2026-12-26T18:39:42Z · `tools/ownerSettingsCheck.mjs` · `tests/ownerSettingsVerdict.test.ts` | `npm run verify:owner-settings` | البند الجديد **[FAIL] Commit signing enforced on main — rule active but NOT enforced: 5/5 merged PR heads unsigned (#323 #322 #320 #319 #318)** — FAIL عمدي حتى يوقّع المالك؛ و6 تصريحات نقية تمنع قراءة الخضرة بلا قياس |
 
 1. **الحارس يقيس اللقطة، لا الشبكة.** `--check` يعمل بلا اتصال (وهذا ما يجعله يصلح لـCI)؛
@@ -313,3 +331,13 @@
     **العبرة:** الخطأ الذي وثّقته في الملاحظة 12 ارتكبتُه مرة أخرى في نفس الجلسة، والفرق الوحيد أن
     الحارس كان موجودًا. لذا لا يُكتب ادّعاء بيئة جديدًا في هذه المستندات قبل تمرير
     `npx vitest run tests/envMatrix.test.ts tests/envMatrixProductionDefaults.test.ts tests/liveDocNumbers.test.ts`.
+
+14. **رقما W2 («الملفان المعلَّقان» و«22 → 24») كانا تخمينًا، والسبب أني لم أسأل القاعدة نفسها.**
+    أول قياس مباشر عبر موصّل Supabase (مرجع `yqzhgogmtscoqejuxplv`) أظهر: سجلّ الترحيلات 22 صفًا،
+    والمستودع 24 ملفًا، لكن التقابل بالأسماء مختلّ (`atomic_session_sync` و`purge_preview` مطبَّقان
+    مرتين، و`init_celasay_arena_schema` و`retention_policy` بلا مقابل بالاسم)، والمعيار الصادق وجود
+    الكائنات: جداول الحصص الأربعة **وغلافاتها غائبة كلها** ⇒ **4 معلَّقة لا 2**؛ و`drive_file_index`
+    موجود بـ**0 صفّ** فأول فعل فهرسة لم يقع. أثر ذلك لو تُرك: يُطبَّق ملفان، ويُعلَن W2 منجزة،
+    وتبقى الحصص بلا جداول في الإنتاج. الحارس: `tests/w2PendingMigrations.test.ts` (4 تصريحات).
+    **القاعدة المستخلصة:** عدّاد لا يُقرأ من مصدره ليس قياسًا — و«الملف موجود في المستودع» ≠ «الأثر
+    موجود في القاعدة».
