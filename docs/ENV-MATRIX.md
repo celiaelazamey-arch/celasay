@@ -323,6 +323,17 @@ https://fjvwinhmqrgpegcpkwwb.supabase.co/auth/v1/callback
 - **PR #194 لم يكن توثيقًا فقط:** لمس `src/proxy.ts` و`next.config.mjs` (تفعيل تأطير المعاينة الاختياري) ⇒ الدمج أطلق نشرًا إنتاجيًا. لم يُذكر ذلك قبل سؤال الدمج، وهو نقص في الإفصاح لا في الكود؛ وسلامته مُثبتة بـ`Deploy production` + `Post-deploy verify` (٥٦ث/٥٣ث) و`commitSha` مطابق.
 - القياس أعلاه أُخذ **بعد** ذلك النشر، فينطبق على `d42dc63` تحديدًا لا على «الإنتاج» عمومًا.
 
+### قياس الإنتاج للحصص — 2026-12-26 (مخرج المالك من SQL Editor على `fjvwinhmqrgpegcpkwwb`)
+
+```
+migrations_registered,workspace_quotas,reservations,quota_policy,ensure_fn,policies,anon_can_exec,auth_can_read
+3,workspace_quotas,workspace_quota_reservations,quota_policy,ensure_workspace_quota(uuid),0,false,false
+```
+
+**ماذا يُثبت هذا السطر:** الترحيلات 22 و24 و25 مسجّلة على مشروع الإنتاج · الكائنات الأربعة موجودة · RLS منعٌ افتراضي بلا سياسات · `anon` لا ينفّذ دالة البذر و`authenticated` لا يقرأ `quota_policy`. **وماذا لا يُثبت:** أن `quota_policy` مضبوطة (لا صفّ بعد ⇒ البذر خامل)، ولا أن الفرض مفعّل (`AGENT_QUOTA_ENFORCEMENT` لم يُضبط)، ولا حالة `disable_signup`.
+
+**الأثر على الخطة:** العائق الوحيد المتبقي للإشعال كان غياب الجداول — وقد سقط. صار الإشعال ثلاث خطوات: إدراج صفّ السياسة · (اختياري) بذر القدامى · ضبط العلم وإعادة النشر.
+
 ### تفعيل سقف الحصص — الخطوات بالترتيب (لا تُنفَّذ من الوكيل)
 
 1. تأكيد وجود `workspace_quotas` و`workspace_quota_reservations` و`quota_policy` و`ensure_workspace_quota`
