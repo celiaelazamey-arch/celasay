@@ -406,6 +406,8 @@ U8 Groq (غير منفَّذ) · U9 توقيع شامل (مفتاح غير مو�
 1. **اختبار الاقتطاع كان معكوس الدلالة**: كُتب على `TRUNCATION_EDGE` («الطرف المحذوف») بينما الكود يحفظه؛ صُحِّح الاسم إلى `TRUNCATION_KEEP`، وأُعيدت كتابة الاختبار **بخاصية الأطراف** (`original.endsWith(kept)` للنافذة، `original.startsWith(kept)` للاستشهادات) بدل محاذاة السلسلة الحرفية التي كانت تُسقط الاختبار بتغيّر طول المدخل. الدرس: اختبار اتجاه الاقتطاع يجب أن يُصاغ بوصف «ما بقي»، لا «ما حُذف».
 2. **تقرير eval الاسترجاع**: إضافة ملفَّين جديدين ثم `git add` غيّر حصيلة المتن من 894 إلى 896، فسقط `tests/retrievalEval.test.ts` **و**`tests/gateCoverage.test.ts` معًا (الثاني لأن `precommit --check` صار غير نظيف). الحل: `npm run precommit` **بعد** الإضافة إلى الفهرس، لا قبله — وهو نفس السبب الموثَّق في تعليق `tools/precommit.mjs`.
 
+**CI على `740d645`** (تشغيل `51943290015`، PR #317): `verify (24)` 5m01s · `verify (26)` 4m21s · `e2e` 1m16s · `Live PostgreSQL isolation gate` 24s · `Architecture evidence attestation` 9s · `analyze` 59s · `CodeQL` نجح · `Vercel Deployments` pass 0s · `Supabase Preview` skipping. **الكل أخضر**، والتوقيع ما زال `Signed: NO` (P0-2 لم يُغلق).
+
 **حدود الأمان (military engineering)**: سطح الهجوم المُضاف = صفر (دالة خالصة بلا I/O)؛ نصف قطر الانفجار عند خطأ = صفر ما دام العلم OFF وغير موصول؛ التراجع = لا شيء (لا نشر، لا هجرة، لا مفتاح).
 
 ## 10. خلاصة في ثلاثة أسطر
