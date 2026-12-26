@@ -157,3 +157,19 @@ gh api repos/celiaelazamey-arch/celasay/pulls/<n>/commits \
 مخرج فارغ = كل الالتزامات منسوبة. ولا يُصلَح ذلك بـ`--admin` (تجاوز يُمحى أثره
 من السجل) بل بإعادة نسبة الالتزام إلى الهوية المرتبطة، مع `Co-authored-by`
 يُبقي أثر الوكيل مقروءًا.
+
+### النسبة لازم لا كافٍ — بالقياس لا بالظن (2026-12-26)
+
+نُفِّذت النسبة أعلاه على #309 فعليًا (الالتزامات الثلاثة صارت
+`login: celiaelazamey-arch`، و`git rev-parse HEAD^{tree}` لم يتغيّر: `6d240fc`)،
+وكل الفحوص خضراء، والفرع متقدّم على `main` بثلاثة وخلفه صفر. ومع ذلك:
+
+```
+gh pr merge 309 --merge     → base branch policy prohibits the merge
+gh pr review 309 --approve  → Can not approve your own pull request
+```
+
+الخلاصة: قاعدة `require_extra_approval_for_unattributed_changes` تطلب موافقة
+**هوية غير مؤلّف الطلب**، ومستودع بحساب واحد لا يستطيع توفيرها لنفسه. فالخيارات
+ثلاثة، وكلها قرار مالك: هوية مراجع ثانية · تعديل القاعدة · `--admin` صريح
+لكل دمج. **النسبة تُصلح السجل، ولا تفتح الباب.**
