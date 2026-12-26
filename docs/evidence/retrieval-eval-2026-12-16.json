@@ -9,8 +9,8 @@
   },
   "corpus": {
     "source": "Git-tracked UTF-8 text files read from the local working tree",
-    "files": 910,
-    "sha256": "4d22c42a770a14e3cbe6f23bc2f7ad312e656340abc62235ecef99b85aea4519",
+    "files": 912,
+    "sha256": "3a95aa5f2ff71de36d2a774e32e15887010c370372d3e1ffab4ef21e808bffdc",
     "ranker": "src/lib/repoRetrieval.ts::rankFiles",
     "scannedCharactersPerFile": 8000,
     "beyondPrefixSymbolLookup": "exact whole code identifiers from query/alias variants across the remaining file content",
@@ -1054,11 +1054,11 @@
           "score": 3
         },
         {
-          "path": "docs/REVERSE-ENGINEERING-REPORT-2026-12-24-AR.md",
+          "path": "docs/PRODUCTION-CLOSURE-PLAN-2026-12-26-AR.md",
           "score": 3
         },
         {
-          "path": "docs/STATE-DOSSIER-AR.md",
+          "path": "docs/REVERSE-ENGINEERING-REPORT-2026-12-24-AR.md",
           "score": 3
         }
       ]
@@ -1474,11 +1474,11 @@
           "score": 3
         },
         {
-          "path": "docs/REVERSE-ENGINEERING-REPORT-2026-12-24-AR.md",
+          "path": "docs/PRODUCTION-CLOSURE-PLAN-2026-12-26-AR.md",
           "score": 3
         },
         {
-          "path": "docs/STATE-DOSSIER-AR.md",
+          "path": "docs/REVERSE-ENGINEERING-REPORT-2026-12-24-AR.md",
           "score": 3
         }
       ]

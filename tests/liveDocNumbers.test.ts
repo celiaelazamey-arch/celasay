@@ -135,3 +135,78 @@ describe('status-report corrections of 2026-12-07 stay corrected', () => {
     expect(readme).toContain('disable_signup=true');
   });
 });
+
+/**
+ * كل اسم متغيّر بيئة مكتوب بين ظفرين في جدول W1 يجب أن يكون مقروءًا فعلًا في `src/`.
+ *
+ * السبب measured, not theoretical: نسخة 2026-12-26 من الخطة كانت تكتب «`PLAN_CARD`» و«مفتاح
+ * ECDSA يقرأه `liveLeaderboard.ts`»، وكلاهما غير موجود في الشيفرة (`CELASAY_PLAN_CARD=on` في
+ * `src/app/api/health/route.ts:227`، و`BATTLE_VOTE_SECRET` ≥32 حرفًا في `src/lib/battleReceipt.ts:24`).
+ * لو تُركا، لتعب المالك في إعدادات لا يقرؤها أحد قبل أن يكتشف أن العلامة ما تزال `false`.
+ */
+function walkFiles(dir: string): string[] {
+  const out: string[] = [];
+  for (const name of readdirSync(dir)) {
+    const full = join(dir, name);
+    if (statSync(full).isDirectory()) out.push(...walkFiles(full));
+    else if (/\.tsx?$/.test(name)) out.push(full);
+  }
+  return out;
+}
+
+function srcEnvNames(): Set<string> {
+  const names = new Set<string>();
+  for (const file of walkFiles('src')) {
+    // `process.env.X` و`env.X` (حقن بيئة، مثل `src/lib/pcp/grants.ts:72`) كلاهما قراءة فعلية.
+    for (const m of readFileSync(file, 'utf8').matchAll(/\benv\.([A-Z0-9_]{3,})/g)) {
+      names.add(m[1]);
+    }
+  }
+  return names;
+}
+
+/** أقنعة مثل `NOTION_*` ليست أسماء متغيّرات؛ لا تُفحص. */
+/** يلتقط `NAME` و`NAME=value` معًا: القيمة مسموحة في المستند، والاسم هو ما يُفحص. */
+function envTokens(text: string): string[] {
+  return [...new Set(
+    [...text.matchAll(/`([A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+)(?:=[^`]*)?`/g)].map((m) => m[1]),
+  )];
+}
+
+function envViolations(text: string, known: Set<string>): string[] {
+  return envTokens(text).filter((t) => !known.has(t));
+}
+
+describe('W1 production env names in the closure plan exist in the code', () => {
+  const doc = read('docs/PRODUCTION-CLOSURE-PLAN-2026-12-26-AR.md');
+  const start = doc.indexOf('### W1');
+  const end = doc.indexOf('### W2', start);
+  const w1 = start >= 0 && end > start ? doc.slice(start, end) : '';
+
+  it('جدول W1 موجود ويقدم الأسماء الحاكمة (لا يتقلّص بصمت)', () => {
+    expect(w1, 'W1 section must exist').toBeTruthy();
+    const named = envTokens(w1);
+    expect(named.length, `أسماء مقروءة: ${named.join(', ')}`).toBeGreaterThanOrEqual(3);
+    for (const required of ['BATTLE_VOTE_SECRET', 'CELASAY_PLAN_CARD', 'PCP_ENABLED']) {
+      expect(named, `W1 فقد الاسم الحاكم ${required}`).toContain(required);
+    }
+  });
+
+  it('كل اسم بيئة في W1 يُقرأ فعلًا في src/ (process.env.<NAME>)', () => {
+    const known = srcEnvNames();
+    expect(known.size, 'src/ must expose env reads to compare against').toBeGreaterThan(20);
+    const bad = envViolations(w1, known);
+    expect(bad, `أسماء في الخطة لا تقرأها الشيفرة: ${bad.join(', ')}`).toEqual([]);
+  });
+
+  it('الحارس يسقط عمديًا على الاسم الذي كان مكتوبًا في الخطة قبل التصحيح', () => {
+    // `PLAN_CARD` هو الاسم الخاطئ الذي نُشر فعلاً على main؛ لو مرّ هنا فالحارس زينة.
+    const known = srcEnvNames();
+    expect(envViolations('تفعيل `PLAN_CARD` بعد المراجعة', known)).toEqual(['PLAN_CARD']);
+    expect(envViolations('تفعيل `CELASAY_PLAN_CARD=on`', known)).toEqual([]);
+  });
+
+  it('الأقنعة لا تُحسب أسماءً، والرموز الصغيرة لا تُلتقط', () => {
+    expect(envTokens('مفاتيح `NOTION_*` و`LINEAR_*` في `Production` مع `on`')).toEqual([]);
+  });
+});

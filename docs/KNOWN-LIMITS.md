@@ -1325,3 +1325,55 @@ gh api repos/celiaelazamey-arch/celasay/actions/jobs/<job-id> \
 واستُبدلت الفقرة بـ`rindex()` محصور بالنطاق. **الدرس مكتوب لا مطويّ:** في ملف واحد طويل،
 أي تعديل نصّي يجب أن يُثبَّت بمعرّف فريد أو بنطاق بحث، والفحص الذي يمسكه هو نفسه الحارس
 الذي يمنع تكراره.
+### فخّ أثر-المُولِّد: `--check` أخضر ثم ينفجر داخل `npm test` (قياس 2026-12-26)
+
+مرّرت `node tools/precommit.mjs --check` فطبع «generated artefacts are current»، ثم فشل
+`npm run ship` عند البوابة 3/9 (`npm test`) باختبارين لم ألمسهما:
+`tests/gateCoverage.test.ts` و`tests/retrievalEval.test.ts`. القياس بعد ذلك:
+
+- `docs/evidence/retrieval-eval-2026-12-16.json` فيه حقل `scope.files`: كان **911** وصار **912**
+  بعد إضافتي ملف اختبار جديدًا (`tests/w2PendingMigrations.test.ts`). أي أن **عدد الملفات المُوقَّع
+  في التقرير** جزء من البصمة، وكل ملف اختبار جديد يُبطله.
+- `tools/precommit.mjs` يسجّل مولّدًا اسمه `retrieval eval report` أمره
+  `npx vitest run tests/retrievalEval.test.ts` بـ`RETRIEVAL_EVAL_WRITE=1` (السطر 91): المولّد
+  **يشغّل مجموعة الاختبار نفسها** التي تُوقِّع ذلك الملف. و`--check` يلتقط لقطة ويعيد restore.
+- لذلك فإن الترتيب وحده هو ما يحدد النتيجة: `--check` قبل أي تعديل ⇒ أخضر؛ ثم `npm test`
+  (الذي يستدعي `--check` من داخل `gateCoverage`) يرى الانحراف الذي ولّده التعديل الذي وقع
+  **بعد** فحصي. القياس المكرّر: `node tools/precommit.mjs --check` بعد `npm run precommit`
+  مباشرة ⇒ «current»، والتقرير الملتزم قبل التوليد ⇒ «stale: retrieval eval report».
+
+**القاعدة التشغيلية (لا تعتمد على ذاكرتي):** بعد إضافة/حذف أي ملف تحت `tests/` أو تعديل `docs/`
+أو `src/` — شغّل `npm run precommit` كخطوة أخيرة، وبعدها `node tools/precommit.mjs --check`
+**في نفس الأمر**، ثم `npm run ship`. لا تُصدّر «البوابات خضراء» من جولة سابقة: البوابة 3/9 تشغّل
+`vitest` فوق 251 ملفًا، وأي مولّد يلتقط لقطة أثناءها يعيد كتابة ما يقارنه اختبار آخر.
+
+**حدّ ما أُصلح:** لم يُغيَّر شيء في `tools/precommit.mjs` ولا في أي اختبار لتجنّب الفشل — لا
+تخفيف بوابة ولا `retries`. الإصلاح إجرائي: التوليد قبل الشحن.يبقى خطر هيكلي حقيقي: `--check`
+**يكتب** في الشجرة (ثم يستعيد)، فأي اختبار يقرأ نفس الملف بالتوازي قد يرى نسخة عابرة؛ وهذا سبب
+كافٍ لاعتبار `gateCoverage` غير آمن للتشغيل المتوازي مع قارئي `docs/evidence/*`. لم يُعالَج هنا
+لأن معالجتها تتطلب قفلًا عبر العمليات، وهو قرار هندسي يُترك للمالك.
+
+### سيطرة سلبية: `BEHIND` ثم `BLOCKED` على PR #325 (قياس رابع، 2026-12-26)
+
+القياسات السابقة تركت احتمالًا أن يكون `BLOCKED` مجرد حالة عامة يرميها GitHub حين يتعذّر عليه
+الحسم. **التجربة على #325 تسدّ هذا الاحتمال**، لأنها رصدت حالتين مختلفتين على نفس الـPR في نفس
+النفس:
+
+| # | اللحظة | القياس | الأمر |
+|---|---|---|---|
+| 1 | بعد `gh pr create` مباشرة، والفرع خلف `main` | `mergeStateStatus = **BEHIND**` + `mergeable = MERGEABLE` + خمس بوابات `pending` | `gh pr view 325 --json mergeable,mergeStateStatus` |
+| 2 | بعد `git merge origin/main` ودفع `1e47d7d` | `**BLOCKED**` (والفحوص ما تزال `pending`) | نفسه |
+| 3 | بعد اكتمال البوابات الخمس | **`test:postgres` · `analyze` · `e2e` · `verify (24)` · `verify (26)` = pass**، و**`BLOCKED` باقٍ** | `gh pr checks 325 --required` + `gh pr view 325 --json mergeStateStatus` |
+| 4 | نفس اللحظة | `gh pr merge 325 --merge` → «the base branch policy prohibits the merge» (المرة الرابعة؛ لم يُستخدم `--admin` لأن إذن الدمج بيد المالك) | `gh pr merge 325 --merge` |
+
+**ما يثبته هذا:** GitHub يميّز فعلًا بين «الفرع متأخر» (حالة لها اسم خاص) وبين «السياسة تمنع»، فلا
+`BLOCKED`here حالة احتياطية للتخمين؛ والحالة تستمر بعد اخضرار كل بوابة مطلوبة وبعد أن صار الفرع
+مكافئًا لـ`main`. المرشح الوحيد المتبقّي — بعد استبعاد الأسباب الأربعة في الفقرة أعلاه — هو
+`required_signatures` المفعّلة في ruleset `main-protection` مع رأس **غير موقّع** (`1e47d7d` غير
+موقّع، قياس `gh api repos/…/commits/1e47d7d --jq .commit.verification.verified` ⇒ `false`).
+
+**حدّ الاستنتاج (لا يُتجاوز):** هذا يطابق الفرضية ولا يُثبتها؛ الإثبات الوحيد هو رأس **موقّع** يقلب
+`BLOCKED` إلى `CLEAN` **بلا** `--admin`. حتى ذلك القياس يبقى «بوابة التوقيع غير مفروضة» هو المكتوب،
+لا «مفروضة» — والقياس الحيّ: `npm run verify:owner-settings` يُرجع **[FAIL]** مع 5/5 رؤوس غير موقّعة.
+`gh تقترح` صراحة `--admin` لتجاوز السياسة؛ لم تُجرَّب هنا لأن الدمج قرار المالك.
+
