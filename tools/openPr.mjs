@@ -32,6 +32,23 @@ import { pathToFileURL } from 'node:url';
 export const MAX_FILES_SHOWN = 25;
 export const MAX_TITLE = 120;
 
+/**
+ * أول طلب **مفتوح** من مخرجات `gh pr list --state open`، أو null.
+ * دالة نقية: تُختبَر بلا `gh` ولا شبكة، وهي الحدّ الذي انزلق فيه الإصدار الأول
+ * فعدّ طلبًا مدمجًا «قائمًا».
+ */
+export function pickOpenPr(raw) {
+  let parsed;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  if (!Array.isArray(parsed)) return null;
+  const open = parsed.find((item) => item && typeof item.url === 'string' && item.url.length > 0);
+  return open ? { number: Number(open.number), url: open.url } : null;
+}
+
 /** Git/`gh` call that returns stdout, or null when the command failed. */
 function capture(args) {
   const run = spawnSync(args[0], args.slice(1), { encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 });
@@ -153,22 +170,21 @@ export function main(argv = process.argv.slice(2)) {
     return 0;
   }
 
-  const existing = capture(['gh', 'pr', 'view', branch, '--json', 'url,state']) ?? null;
-  if (existing === null) {
-    // Either no PR yet or `gh` is unusable. Distinguish by asking for the version.
+  // `gh pr view <branch>` returns the most recent pull request for the branch even
+  // when it is already MERGED, so the first version of this tool printed a merged
+  // PR and refused to open the next one (measured 2026-12-26, right after #309
+  // merged). Only an OPEN request counts as «already there».
+  const listed = capture(['gh', 'pr', 'list', '--head', branch, '--state', 'open', '--json', 'number,url']);
+  if (listed === null) {
     if (capture(['gh', '--version']) === null) {
       console.error('openPr: gh غير مثبّت أو غير مصادَق — لا طلب يُفتح.');
       return 2;
     }
   } else {
-    try {
-      const parsed = JSON.parse(existing);
-      if (parsed?.url) {
-        console.log(`openPr: الطلب موجود بالفعل — ${parsed.url} (${parsed.state}).`);
-        return 0;
-      }
-    } catch {
-      // fall through to creation
+    const open = pickOpenPr(listed);
+    if (open) {
+      console.log(`openPr: الطلب مفتوح بالفعل — ${open.url}`);
+      return 0;
     }
   }
 

@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { minutesBetween, median, summarize, renderReport, MINUTE_MS } from '../tools/cycleTime.mjs';
-import { buildBody, prTitle, MAX_FILES_SHOWN, MAX_TITLE } from '../tools/openPr.mjs';
+import { buildBody, pickOpenPr, prTitle, MAX_FILES_SHOWN, MAX_TITLE } from '../tools/openPr.mjs';
 
 /**
  * أدوات «آخر ميل» في الأنبوب — منطق نقي فقط: لا شبكة، لا `gh`، لا git.
@@ -140,5 +140,27 @@ describe('openPr: جسم الطلب المولَّد لا يشهد بما لم �
     assert.equal(title.length, MAX_TITLE);
     assert.ok(title.endsWith('…'));
     assert.equal(prTitle('  عنوان عادي  '), 'عنوان عادي');
+  });
+});
+
+describe('openPr: الطلب المدمج ليس طلبًا قائمًا', () => {
+  // الإصدار الأول استخدم `gh pr view <branch>`، وهي تُرجع آخر طلب للفرع حتى لو
+  // كان MERGED؛ فطبع #309 المدمج وامتنع عن فتح التالي (قياس 2026-12-26).
+  it('قائمة فارغة تعني «لا طلب مفتوح» لا خطأ', () => {
+    assert.equal(pickOpenPr('[]'), null);
+  });
+
+  it('يقرأ أول طلب مفتوح ويعيد رقمه ورابطه', () => {
+    const raw = JSON.stringify([{ number: 310, url: 'https://github.com/o/r/pull/310' }]);
+    assert.deepEqual(pickOpenPr(raw), {
+      number: 310,
+      url: 'https://github.com/o/r/pull/310',
+    });
+  });
+
+  it('مدخل تالف أو غير مصفوفة يُرجع null بدل استثناء', () => {
+    assert.equal(pickOpenPr('ليس JSON'), null);
+    assert.equal(pickOpenPr('{"url":"x"}'), null);
+    assert.equal(pickOpenPr('[{"number":1}]'), null);
   });
 });

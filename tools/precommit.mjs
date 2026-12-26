@@ -82,6 +82,16 @@ export const GENERATORS = [
   // puts the same check inside the hook, `[3/4]` of the ship and CI's
   // "artefacts are current" step — one generator, one source of truth.
   { label: 'hikmah snapshot', cmd: ['python3', 'tools/hikmah/audit.py', '--write'], watch: ['docs/evidence/hikmah.json'] },
+  // تقرير eval الاسترجاع يقارن نتائجه ببصمات المستندات، فأي تعديل على `docs/`
+  // أو `src/` يُبطله — وقد أسقط `verify` مرتين في جلسة واحدة لأنه كان يُولَّد
+  // يدويًا بترتيب يسبق المولّدات الأخرى. موضعه آخر القائمة عن قصد: بعد أن
+  // يستقرّ كل ما يقرأه.
+  {
+    label: 'retrieval eval report',
+    cmd: ['npx', 'vitest', 'run', 'tests/retrievalEval.test.ts'],
+    env: { RETRIEVAL_EVAL_WRITE: '1' },
+    watch: ['docs/evidence/retrieval-eval-2026-12-16.json'],
+  },
 ];
 
 // Not generators: invariants with no file to diff. Exit code is the verdict.
@@ -93,18 +103,26 @@ export const CHECKS = [
   { label: 'capability table', cmd: ['node', 'tools/capabilityTable.mjs', '--check'] },
 ];
 
-export function run(cmd) {
+export function run(cmd, env) {
   try {
-    return execFileSync(cmd[0], cmd.slice(1), { encoding: 'utf8', stdio: 'pipe' });
+    return execFileSync(cmd[0], cmd.slice(1), {
+      encoding: 'utf8',
+      stdio: 'pipe',
+      env: env ? { ...process.env, ...env } : process.env,
+    });
   } catch (error) {
     return `${error.stdout ?? ''}${error.stderr ?? ''}`;
   }
 }
 
 /** Runs a command and reports { ok, output } without throwing. */
-export function runStatus(cmd) {
+export function runStatus(cmd, env) {
   try {
-    const stdout = execFileSync(cmd[0], cmd.slice(1), { encoding: 'utf8', stdio: 'pipe' });
+    const stdout = execFileSync(cmd[0], cmd.slice(1), {
+      encoding: 'utf8',
+      stdio: 'pipe',
+      env: env ? { ...process.env, ...env } : process.env,
+    });
     return { ok: true, output: stdout };
   } catch (error) {
     return { ok: false, output: `${error.stdout ?? ''}${error.stderr ?? ''}` };
@@ -226,7 +244,7 @@ export function execute({ generators = GENERATORS, checks = CHECKS, checkOnly })
         continue;
       }
       const before = snapshot(generator.watch);
-      const outcome = runStatus(generator.cmd);
+      const outcome = runStatus(generator.cmd, generator.env);
       if (!outcome.ok) {
         broken.push({ label: generator.label, reason: `generator exited non-zero\n${outcome.output.trim()}` });
         continue;
