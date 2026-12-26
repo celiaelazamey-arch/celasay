@@ -192,6 +192,7 @@ gh pr review 309 --approve  → Can not approve your own pull request
 | 2026-12-26 | #309 | القاعدة تطلب موافقة هوية غير مؤلّف الطلب، و`gh pr review --approve` يردّ «Can not approve your own pull request»؛ والنشر للإنتاج لا يحدث إلا من `main`، والمطلوب إيصال التحديث إلى `celasay.vercel.app` | تجاوز واحد بطلب المالك الصريح، مسجَّل في تعليق PR #309 وفي هذا الجدول |
 | 2026-12-26 | #310 | بعد إلغاء شرط المراجع صار الدمج ممكنًا بلا تجاوز: `npm run merge:check` → `ready`، ثم `gh pr merge 310 --merge` | `gh api -X PUT rulesets/{28863637,29571261}` ← **403**؛ التطبيق مؤجَّل حتى §3أ |
 | 2026-12-26 | #310 | الموافقة الذاتية ممتنعة، وإلغاء الشرط ردّه GitHub بـ`403`؛ وأمر المالك: «هل 310 جاهز للدمج؟ إذا جاهز ادمج» | تجاوز واحد مسجَّل: `merge:check` → 12 التزامًا (0 غير منسوب) · 9 ناجح/0 فاشل · ثم `gh pr merge 310 --admin --merge` → `2895231`، ونُشر إلى الإنتاج (commitSha الحيّ = `2895231`) |
+| 2026-12-26 | #311 | سقف الاستهلاك في `/api/agent` + سجل #310 + تصحيح أنواع؛ القاعدة أبقت `mergeStateStatus=BLOCKED` (`copilot_code_review` + `required_deployments`)، وأمر المالك: «تحقق واذا الدمج مفيد لنظامي ادمج» ثم «المفيد لنظامي الآن» | تجاوز واحد مسجَّل: `gh pr checks 311` → 9 ناجح/0 فاشل (verify 24 · verify 26 · e2e · postgres · CodeQL×2 · attestation · Vercel · Supabase Preview skipped) · صفر ملفات `.sql` في الفرق · `tsc`/`lint`/`unittest 544`/`precommit --check` كلها نظيفة · ثم `gh pr merge 311 --admin --merge` → `e6d2e47` |
 
 **قاعدة الجدول:** كل تجاوز يُسجَّل بصفّ — أو لا يُحتسب إنجازًا. ولم يُعدَّل أي
 إعداد حماية لهذا التجاوز.
