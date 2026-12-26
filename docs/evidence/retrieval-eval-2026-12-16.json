@@ -9,8 +9,8 @@
   },
   "corpus": {
     "source": "Git-tracked UTF-8 text files read from the local working tree",
-    "files": 869,
-    "sha256": "b51faa05c91463837e3c9f1c24a33cd2b6e49ca0604980b4cbed87dc55707ccb",
+    "files": 871,
+    "sha256": "8b88193b013f91c7d0caf20577d1de9430928efcfd9affc7b97bde1108a81abf",
     "ranker": "src/lib/repoRetrieval.ts::rankFiles",
     "scannedCharactersPerFile": 8000,
     "beyondPrefixSymbolLookup": "exact whole code identifiers from query/alias variants across the remaining file content",
@@ -486,6 +486,10 @@
           "score": 6
         },
         {
+          "path": "docs/LOGIN-CRITIQUE-2026-12-25-AR.md",
+          "score": 3
+        },
+        {
           "path": "src/data/nexusMap.json",
           "score": 3
         },
@@ -515,10 +519,6 @@
         },
         {
           "path": "supabase/migrations/20261203000000_init_schema.sql",
-          "score": 2.2222
-        },
-        {
-          "path": "supabase/migrations/20261203145012_harden_rls_and_owner_token.sql",
           "score": 2.2222
         }
       ]
@@ -1050,15 +1050,15 @@
           "score": 3
         },
         {
+          "path": "docs/LOGIN-CRITIQUE-2026-12-25-AR.md",
+          "score": 3
+        },
+        {
           "path": "docs/REVERSE-ENGINEERING-REPORT-2026-12-24-AR.md",
           "score": 3
         },
         {
           "path": "docs/STATE-DOSSIER-AR.md",
-          "score": 3
-        },
-        {
-          "path": "docs/VERIFICATION-REPORT-2026-12-10-AR.md",
           "score": 3
         }
       ]
@@ -1470,15 +1470,15 @@
           "score": 3
         },
         {
+          "path": "docs/LOGIN-CRITIQUE-2026-12-25-AR.md",
+          "score": 3
+        },
+        {
           "path": "docs/REVERSE-ENGINEERING-REPORT-2026-12-24-AR.md",
           "score": 3
         },
         {
           "path": "docs/STATE-DOSSIER-AR.md",
-          "score": 3
-        },
-        {
-          "path": "docs/VERIFICATION-REPORT-2026-12-10-AR.md",
           "score": 3
         }
       ]
@@ -1818,6 +1818,10 @@
           "score": 3.2
         },
         {
+          "path": "docs/LOGIN-CRITIQUE-2026-12-25-AR.md",
+          "score": 3
+        },
+        {
           "path": "docs/MFA-OPERATIONS-AR.md",
           "score": 3
         },
@@ -1835,10 +1839,6 @@
         },
         {
           "path": "README.md",
-          "score": 3
-        },
-        {
-          "path": "tests/agentGuardrails.test.ts",
           "score": 3
         }
       ]

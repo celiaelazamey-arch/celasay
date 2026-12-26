@@ -1,5 +1,6 @@
 import { blockProjectTraffic } from '@/lib/tenantPolicy';
 import { NextRequest, NextResponse } from 'next/server';
+import { checkLoginOrigin } from '@/lib/csrfGuard';
 import { getPublicSupabaseConfig } from '@/lib/supabaseBrowserAuth';
 import { createSupabaseRouteClient } from '@/lib/supabaseServerAuth';
 import { clientKey, enforceRateLimit } from '@/lib/rateLimit';
@@ -8,6 +9,16 @@ import { requiresAal2, shouldEnforceAal2 } from '@/lib/mfaPolicy';
 import { AUTH_MAX_BODY_BYTES, payloadTooLargeResponse, readJsonBodyWithLimit, requestBodyTimeoutResponse } from '@/lib/bodyGuard';
 
 export async function POST(req: NextRequest) {
+  // Sign-in creates a session, so a foreign origin here is login CSRF: the
+  // attacker's page would sign the victim into the attacker's account and the
+  // victim's later work would land there. Guarded before any work is spent.
+  const csrf = checkLoginOrigin(req);
+  if (!csrf.ok) {
+    return NextResponse.json(
+      { ok: false, error: `csrf-${csrf.reason}` },
+      { status: 403, headers: { 'Cache-Control': 'private, no-store' } }
+    );
+  }
   if (blockProjectTraffic()) return NextResponse.json({ ok: false, error: 'project-not-approved' },
     { status: 503, headers: { 'Cache-Control': 'private, no-store' } });
   const { configured } = getPublicSupabaseConfig();

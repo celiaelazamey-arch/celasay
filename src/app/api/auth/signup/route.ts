@@ -1,5 +1,6 @@
 import { blockProjectTraffic } from '@/lib/tenantPolicy';
 import { NextRequest, NextResponse } from 'next/server';
+import { checkLoginOrigin } from '@/lib/csrfGuard';
 import { getPublicSupabaseConfig } from '@/lib/supabaseBrowserAuth';
 import { createSupabaseRouteClient } from '@/lib/supabaseServerAuth';
 import { clientKey, enforceRateLimit } from '@/lib/rateLimit';
@@ -7,6 +8,15 @@ import { safeAuthCode } from '@/lib/authErrorCodes';
 import { AUTH_MAX_BODY_BYTES, payloadTooLargeResponse, readJsonBodyWithLimit, requestBodyTimeoutResponse } from '@/lib/bodyGuard';
 
 export async function POST(req: NextRequest) {
+  // Sign-up also creates a session; a foreign origin is the same login-CSRF
+  // shape as sign-in (see src/lib/csrfGuard.ts → checkLoginOrigin).
+  const csrf = checkLoginOrigin(req);
+  if (!csrf.ok) {
+    return NextResponse.json(
+      { ok: false, error: `csrf-${csrf.reason}` },
+      { status: 403, headers: { 'Cache-Control': 'private, no-store' } }
+    );
+  }
   if (blockProjectTraffic()) return NextResponse.json({ ok: false, error: 'project-not-approved' },
     { status: 503, headers: { 'Cache-Control': 'private, no-store' } });
   const { configured } = getPublicSupabaseConfig();
