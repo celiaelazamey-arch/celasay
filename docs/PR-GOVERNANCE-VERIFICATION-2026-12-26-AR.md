@@ -76,6 +76,7 @@
 | 28 | **CI النهائي على PR #317** (`650ea55`) | `gh pr checks 317` | ✅ **كل الفحوص خضراء:** `verify (24)` 5m07s · `verify (26)` 6m08s · **`e2e` 1m19s** · `CodeQL` · `analyze` 1m17s · `Live PostgreSQL isolation gate` 36s · `Architecture evidence attestation` 9s |
 | 29 | **إغلاق U4** | تشغيل `e2e` على PR | ✅ Playwright نُفِّذ فعليًا في CI على `650ea55` — 4 ملفات، مشروعا `desktop-chromium` و`mobile-chromium`، `webServer` بنى التطبيق وخدمه |
 | 30 | فحص Vercel للنشر | `gh pr checks` | ℹ️ `Vercel Deployments … pass (0s)` — لا بناء معاينة لنشر الفرع، متسق مع §7.1 (الفحص يمرّ لأنه لا شيء يُبنى، لا لأن معاينةً أُنشئت) |
+| 31 | **إعادة التشغيل على رأس التوثيق** (`50be0f6`) | `gh pr checks 317` | ✅ `verify (24)` 4m44s · `verify (26)` 5m51s · **`e2e` 1m08s** · `CodeQL` · `analyze` 1m11s · `postgres` 45s · `attestation` 6s — أي أن الأخضر ليس صدفة SHA واحد |
 
 > **قيمة السطرين 19-20:** الريبو يمنع مستندًا «غير مسجَّل» — إضافة هذا التقرير أسقطت `nation_builder --check` و`nexus check` فورًا، وأُعيد توليد المشتقات حتى عادت خضراء، ثم أُعيد تشغيل الحزمة كاملة. هذا يعني أن كل رقم أعلاه صالح **للشجرة التي تحتوي هذا الملف**، لا لشجرة قبله.
 
