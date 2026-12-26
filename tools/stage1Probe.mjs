@@ -26,6 +26,7 @@
  *   PROBE_EMAIL='you+test@example.com' node tools/stage1Probe.mjs
  *   PROBE_EMAIL='…' PROBE_BASE_URL='https://celasay.vercel.app' node tools/stage1Probe.mjs --json /tmp/stage1.json
  *   PROBE_EMAIL='…' node tools/stage1Probe.mjs --dry-run
+ *   PROBE_EMAIL='…' node tools/stage1Probe.mjs --skip-signup   # حساب منشأ من لوحة Supabase
  *
  * رموز الخروج: 0 نجاح · 1 فشل · 2 إعداد ناقص · 3 ينتظر تأكيد بريد · 4 يتطلب MFA
  */
@@ -212,8 +213,19 @@ function readPasswordFromEnv() {
   return raw.length >= 8 ? raw : null;
 }
 
+/**
+ * هل نتجاوز خطوة التسجيل؟ نعم عندما يكون الحساب مُنشأً مسبقًا من لوحة
+ * Supabase (المسار الوحيد الممكن عندما يكون التسجيل الذاتي معطّلًا في المشروع،
+ * أو عندما يكون الحساب مؤكَّدًا يدويًا فلا حاجة لخطوة التسجيل أصلًا).
+ */
+export function shouldSkipSignup(argv = [], env = {}) {
+  if (argv.includes('--skip-signup')) return true;
+  const flag = String(env.PROBE_SKIP_SIGNUP ?? '').trim().toLowerCase();
+  return flag === '1' || flag === 'true';
+}
+
 function parseArgs(argv) {
-  const out = { json: null, dryRun: false };
+  const out = { json: null, dryRun: false, skipSignup: shouldSkipSignup(argv, process.env) };
   for (let i = 0; i < argv.length; i += 1) {
     if (argv[i] === '--json' && argv[i + 1]) {
       out.json = argv[i + 1];
@@ -267,21 +279,27 @@ async function main() {
 
   const jar = createJar();
 
-  // 1) تسجيل
-  const signup = await call(base, '/api/auth/signup', { body: { email, password }, jar });
-  if (signup.json?.confirmationRequired === true) {
-    record('signup', 'blocked', 'confirmationRequired:true — يلزم تأكيد البريد قبل أي خطوة أخرى');
-    evidence.verdict = 'awaiting-email-confirmation';
-    console.log(`\nتوقّف مقصود. افتح بريد ${email} وانقر رابط التأكيد، ثم أعد التشغيل في نفس الصدفة (PROBE_PASSWORD لا يزال في البيئة).`);
-    finish(evidence, args, 3);
-    return;
-  }
-  if (signup.status >= 400 && signup.status !== 409) {
-    record('signup', 'fail', `HTTP ${signup.status} · ${signup.text.slice(0, 160)}`);
+  // 1) تسجيل — أو تجاوزه بحساب مُنشأ مسبقًا (لوحة Supabase)
+  if (args.skipSignup) {
+    record('signup', 'skipped', '--skip-signup: الحساب منشأ مسبقًا (تأكيد يدوي) — لا نداء تسجيل');
   } else {
-    record('signup', 'ok', `HTTP ${signup.status}${signup.json?.user?.id ? ' · user id مقروء' : ''}`);
+    const signup = await call(base, '/api/auth/signup', { body: { email, password }, jar });
+    if (signup.json?.confirmationRequired === true) {
+      record('signup', 'blocked', 'confirmationRequired:true — يلزم تأكيد البريد قبل أي خطوة أخرى');
+      evidence.verdict = 'awaiting-email-confirmation';
+      console.log(
+        `\nتوقّف مقصود. افتح بريد ${email} وانقر رابط التأكيد، ثم أعد التشغيل في نفس الصدفة (PROBE_PASSWORD لا يزال في البيئة).`
+      );
+      finish(evidence, args, 3);
+      return;
+    }
+    if (signup.status >= 400 && signup.status !== 409) {
+      record('signup', 'fail', `HTTP ${signup.status} · ${signup.text.slice(0, 160)}`);
+    } else {
+      record('signup', 'ok', `HTTP ${signup.status}${signup.json?.user?.id ? ' · user id مقروء' : ''}`);
+    }
+    if (signup.json?.user?.id) evidence.userId = signup.json.user.id;
   }
-  if (signup.json?.user?.id) evidence.userId = signup.json.user.id;
 
   // 2) دخول
   const signin = await call(base, '/api/auth/signin', { body: { email, password }, jar });

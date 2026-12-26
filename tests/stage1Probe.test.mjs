@@ -10,6 +10,7 @@ import {
   buildSyncEvidence,
   classifyReply,
   makeNonce,
+  shouldSkipSignup,
   summarize,
 } from '../tools/stage1Probe.mjs';
 
@@ -123,6 +124,26 @@ describe('أجسام الطلبات', () => {
     assert.equal(body.session.id, 's1');
     assert.deepEqual(body.session.files[0], { path: 'a/b.txt', content: 'c' });
     assert.ok(body.ownerToken.length >= 16);
+  });
+});
+
+describe('تجاوز التسجيل — حساب مُنشأ من لوحة Supabase', () => {
+  /**
+   * حين يكون التسجيل الذاتي معطّلًا في المشروع، أو الحساب مؤكَّدًا يدويًا،
+   * فنداء التسجيل إمّا يفشل أو يُنشئ حالة تأكيد لا نريدها. التجاوز صريح
+   * ومعلَن في المخرج (`skipped`) لا صامت.
+   */
+  it('يُفعَّل بالعلم أو بالمتغيّر', () => {
+    assert.equal(shouldSkipSignup(['--skip-signup'], {}), true);
+    assert.equal(shouldSkipSignup([], { PROBE_SKIP_SIGNUP: '1' }), true);
+    assert.equal(shouldSkipSignup([], { PROBE_SKIP_SIGNUP: 'true' }), true);
+  });
+
+  it('لا يُفعَّل افتراضيًا ولا بقيمة عشوائية', () => {
+    assert.equal(shouldSkipSignup([], {}), false);
+    assert.equal(shouldSkipSignup(['--dry-run'], {}), false);
+    assert.equal(shouldSkipSignup([], { PROBE_SKIP_SIGNUP: '0' }), false);
+    assert.equal(shouldSkipSignup([], { PROBE_SKIP_SIGNUP: 'yes' }), false);
   });
 });
 
