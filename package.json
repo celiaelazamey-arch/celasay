@@ -28,6 +28,8 @@
     "benchmark": "node tools/benchmark.mjs",
     "evidence:architecture": "node tools/architectureEvidence.mjs",
     "triage:branches": "node tools/branchTriage.mjs",
+    "metrics:cycle": "node tools/cycleTime.mjs",
+    "pr": "node tools/openPr.mjs",
     "capabilities:check": "node tools/capabilityTable.mjs --check",
     "plan-baseline:check": "node tools/planBaseline.mjs --check",
     "changelog:check": "node tools/changelogCheck.mjs",

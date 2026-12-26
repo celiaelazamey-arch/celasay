@@ -15,6 +15,8 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import Link from 'next/link';
 import SecondaryPageShell from '@/components/SecondaryPageShell';
+import AutonomyPanel from '@/components/AutonomyPanel';
+import { parsePanel } from '@/lib/autonomyPanel';
 import { ShieldCheck, ShieldAlert, GitBranch, FlaskConical, BookOpen, Award } from 'lucide-react';
 
 /**
@@ -32,6 +34,19 @@ import { ShieldCheck, ShieldAlert, GitBranch, FlaskConical, BookOpen, Award } fr
 export const dynamic = 'force-dynamic';
 
 type EvidenceRead<T> = { data: T | null; error: string | null };
+
+// لوحة الاستقلال: ملف يولّده `tools/autonomyPanel.mjs` من الشجرة. المسار حرفي
+// عن قصد — نفس قاعدة بقية القارئات في هذه الصفحة (تتبّع Turbopack).
+function readAutonomyPanel() {
+  const label = 'docs/evidence/autonomy-panel.json';
+  try {
+    const raw = readFileSync(path.join(process.cwd(), label), 'utf8');
+    const parsed = parsePanel(JSON.parse(raw));
+    return { data: parsed, error: parsed ? null : label };
+  } catch {
+    return { data: null, error: label };
+  }
+}
 
 // Keep every filesystem call literal and statically scoped. Passing even one of
 // these paths through a dynamic helper makes Turbopack trace the whole project.
@@ -890,6 +905,7 @@ export default function SystemPage() {
   const cvab = readCvabReport();
   const verify = readVerificationReport();
   const evalReport = readEvalReport();
+  const autonomy = readAutonomyPanel();
 
   const cases = cvab.data?.cases ?? [];
   const passedCases = cases.filter((c) => c.pass).length;
@@ -918,6 +934,8 @@ export default function SystemPage() {
             </a>
           </div>
         </header>
+
+        <AutonomyPanel panel={autonomy.data} missing={autonomy.error} />
 
         <ConstructiveReviewPanel />
 

@@ -9,13 +9,25 @@ describe('optional per-user Supabase MFA policy', () => {
     expect(requiresAal2(null, false)).toBe(false);
   });
 
-  it('does not extend the policy to configured admins or admin management routes', () => {
+  it('exempts only the two read-only health surfaces', () => {
+    // أُزيل استثناء staging يوم 2026-12-25: لا يُعفى مسار كاتب ولا هوية مشرف.
+    expect(shouldEnforceAal2('/api/health')).toBe(false);
+    expect(shouldEnforceAal2('/api/health/subsystems')).toBe(false);
+    expect(shouldEnforceAal2('/api/vercel')).toBe(true);
+    expect(shouldEnforceAal2('/api/agent')).toBe(true);
+  });
+
+  it('cannot be disarmed by the ADMIN_USER_IDS environment variable', () => {
+    // الدالة لم تعد تقرأ الهوية أصلًا؛ وهذا الاختبار يثبت الغياب لا النية:
+    // ضبط المتغير لا يغيّر الحكم على أي مسار كاتب.
     process.env.ADMIN_USER_IDS = 'admin-1, admin-2';
-    expect(shouldEnforceAal2('admin-1', '/api/agent')).toBe(false);
-    expect(shouldEnforceAal2('user-1', '/api/vercel')).toBe(false);
-    expect(shouldEnforceAal2('user-1', '/api/health')).toBe(false);
-    expect(shouldEnforceAal2('user-1', '/api/agent')).toBe(true);
-    delete process.env.ADMIN_USER_IDS;
+    try {
+      expect(shouldEnforceAal2('/api/vercel')).toBe(true);
+      expect(shouldEnforceAal2('/api/admin/entitlements')).toBe(true);
+      expect(shouldEnforceAal2('/api/agent')).toBe(true);
+    } finally {
+      delete process.env.ADMIN_USER_IDS;
+    }
   });
 
   it('accepts only six-digit TOTP codes', () => {

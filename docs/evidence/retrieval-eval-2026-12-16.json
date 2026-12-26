@@ -9,8 +9,8 @@
   },
   "corpus": {
     "source": "Git-tracked UTF-8 text files read from the local working tree",
-    "files": 871,
-    "sha256": "8b88193b013f91c7d0caf20577d1de9430928efcfd9affc7b97bde1108a81abf",
+    "files": 880,
+    "sha256": "6924a5a62c98d8d871a99d70058c6e1986e9fb59f1d8f109512c3fb860d2a7f6",
     "ranker": "src/lib/repoRetrieval.ts::rankFiles",
     "scannedCharactersPerFile": 8000,
     "beyondPrefixSymbolLookup": "exact whole code identifiers from query/alias variants across the remaining file content",
@@ -638,7 +638,7 @@
           "score": 2
         },
         {
-          "path": "docs/PHASE-5-AL-JABR-BLUEPRINT-AR.md",
+          "path": "docs/LAZY-MILLIONAIRE-EXECUTION-PLAN-AR.md",
           "score": 2
         }
       ]
@@ -1118,7 +1118,7 @@
           "score": 2
         },
         {
-          "path": "docs/PHASE-5-AL-JABR-BLUEPRINT-AR.md",
+          "path": "docs/LAZY-MILLIONAIRE-EXECUTION-PLAN-AR.md",
           "score": 2
         }
       ]
@@ -1822,10 +1822,6 @@
           "score": 3
         },
         {
-          "path": "docs/MFA-OPERATIONS-AR.md",
-          "score": 3
-        },
-        {
           "path": "docs/RABBANI-LAWS-CRITIQUE-AR.md",
           "score": 3
         },
@@ -1835,6 +1831,10 @@
         },
         {
           "path": "docs/STATE-DOSSIER-AR.md",
+          "score": 3
+        },
+        {
+          "path": "docs/VERIFICATION-REPORT-2026-12-12-AR.md",
           "score": 3
         },
         {

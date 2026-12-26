@@ -97,7 +97,7 @@ async function verifyIdentity(
       // path, never causes a Redis read.
       if (
         enforceAal2 &&
-        shouldEnforceAal2(result.user.id, req.nextUrl.pathname) &&
+        shouldEnforceAal2(req.nextUrl.pathname) &&
         requiresAal2(result.aal, result.hasVerifiedFactor) &&
         (await isMfaEnabled())
       ) {
@@ -174,7 +174,7 @@ async function verifyIdentity(
     }
     const hasVerifiedFactor = Array.isArray(data.user.factors) && data.user.factors.some((factor) => factor.status === 'verified');
     // Same ordering as the bearer path: no verified factor -> no switch read.
-    if (enforceAal2 && shouldEnforceAal2(data.user.id, req.nextUrl.pathname) && hasVerifiedFactor && (await isMfaEnabled())) {
+    if (enforceAal2 && shouldEnforceAal2(req.nextUrl.pathname) && hasVerifiedFactor && (await isMfaEnabled())) {
       const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
       const accessToken = sessionData.session?.access_token;
       if (sessionError || !accessToken) {

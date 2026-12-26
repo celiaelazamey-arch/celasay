@@ -55,6 +55,10 @@ import { pathToFileURL } from 'node:url';
 export const GENERATORS = [
   { label: 'nexus map', cmd: ['python3', 'tools/nexus_map.py', '--write'], watch: ['src/data/nexusMap.json'] },
   { label: 'readiness block', cmd: ['node', 'tools/readinessScore.mjs', '--write', 'README.md'], watch: ['README.md'] },
+  // لوحة الاستقلال: تقيس أسطر `src/` و`tests/` و`docs/`، فتعمل قبل الدوسيه الذي
+  // يحسب الأرقام نفسها. بلا تسجيلها هنا يبقى ملف الأدلة يتقادم بينما تمرّ كل
+  // البوابات — وهو النمط الذي كلّف المستودع مرات كثيرة.
+  { label: 'autonomy panel', cmd: ['node', 'tools/autonomyPanel.mjs', '--write'], watch: ['docs/evidence/autonomy-panel.json'] },
   { label: 'theories gate', cmd: ['python3', 'tools/theories_gate.py', '--write'], watch: ['docs/AI-THEORY-TO-SYSTEM-AR.md'] },
   // Writes into src/data/, so it must precede the dossier that counts src/ lines.
   { label: 'manus tour report', cmd: ['python3', 'tools/manus_pdf_inventory.py', '--pdf', 'public/docs/manus-interface-tour-2026-12-07.pdf', '--out', 'src/data/manusPdfReport.json'], watch: ['src/data/manusPdfReport.json'] },

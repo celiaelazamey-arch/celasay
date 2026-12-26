@@ -77,7 +77,7 @@ export async function POST(req: NextRequest) {
     }
     const mfaFactorId = factors.totp.find((factor) => factor.status === 'verified')?.id ?? null;
     const mfaRequired = Boolean(
-      shouldEnforceAal2(data.user.id, req.nextUrl.pathname) &&
+      shouldEnforceAal2(req.nextUrl.pathname) &&
       mfaFactorId &&
       requiresAal2(assurance.currentLevel, true)
     );

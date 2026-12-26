@@ -1,0 +1,87 @@
+{
+  "_generated": "tools/autonomyPanel.mjs --write — لا يُحرَّر يدويًا",
+  "_why": "ستة أرقام تجيب سؤال «هل يعمل المشروع أسبوعًا بغيابي؟» بما يُقاس لا بما يُشعر.",
+  "_method": "الشجرة وحدها: لا شبكة، لا وقت، لا git — فالتوليد حتمي وقابل لإعادة الإنتاج.",
+  "_noComposite": "لا درجة مركّبة: الأوزان اختراع، والرقم الواحد يخفي أي بند انحدر. كل مؤشر يُقرأ بذاته.",
+  "indicators": [
+    {
+      "id": "scheduled",
+      "label": "الأتمتة المجدولة",
+      "value": 3,
+      "unit": "مسار عمل",
+      "detail": "منها 1 يُنتج تقريرًا أو أثرًا؛ والباقي يراقب فقط",
+      "evidence": [
+        ".github/workflows/codeql.yml",
+        ".github/workflows/queue-drain.yml",
+        ".github/workflows/sentinel.yml"
+      ],
+      "verdict": "1 من 3 تُنتج ما يُقرأ"
+    },
+    {
+      "id": "gates",
+      "label": "بوابات بلا يد",
+      "value": 33,
+      "unit": "خطوة",
+      "detail": "كل خطوة تفشل من تلقائها؛ لا يعتمد كشفها على انتباه أحد",
+      "evidence": [
+        ".github/workflows/ci.yml",
+        "tools/gate.mjs"
+      ],
+      "verdict": "33 خطوة في وظيفة verify"
+    },
+    {
+      "id": "density",
+      "label": "كثافة الحراسة",
+      "value": 0.92,
+      "unit": "سطر اختبار/سطر src",
+      "detail": "56382 سطر اختبار مقابل 61349 سطر src (عدّ الأسطر بطريقة هذا الملف)",
+      "evidence": [
+        "tests/",
+        "src/"
+      ],
+      "verdict": "الاختبارات أقل من الكود — العين لا تزال لازمة"
+    },
+    {
+      "id": "docs",
+      "label": "معرفة قابلة للتشغيل",
+      "value": 72,
+      "unit": "مستندًا",
+      "detail": "من أصل 121 مستندًا في docs/ — أي أنها تحمل أمرًا يعيد إنتاج ما تقوله",
+      "evidence": [
+        "docs/"
+      ],
+      "verdict": "72 من 121 تحمل أمرًا لا ادّعاءً"
+    },
+    {
+      "id": "pipe",
+      "label": "دورة التغيير كأوامر",
+      "value": 4,
+      "unit": "من 4",
+      "detail": "فحص ← طلب ← قياس ← التزام: كلها أوامر",
+      "evidence": [
+        "package.json",
+        "tools/auto_ship.py",
+        "tools/openPr.mjs",
+        "tools/cycleTime.mjs"
+      ],
+      "verdict": "4 من 4 خطوات صارت أمرًا"
+    },
+    {
+      "id": "ownerOnly",
+      "label": "سطوح لا تعمل إلا بهويتك",
+      "value": 7,
+      "unit": "ملفًا",
+      "detail": "كل ملف يشترط ADMIN_USER_IDS يعني قرارًا لا يستطيع غيرك اتخاذه",
+      "evidence": [
+        "src/app/api/admin/entitlements/route.ts",
+        "src/app/api/health/route.ts",
+        "src/app/api/health/subsystems/route.ts",
+        "src/app/api/vercel/route.ts",
+        "src/lib/accountEntitlements.ts",
+        "src/lib/mfaPolicy.ts",
+        "src/lib/vercelStatus.ts"
+      ],
+      "verdict": "7 ملفًا في src تشترط هوية المالك"
+    }
+  ]
+}
