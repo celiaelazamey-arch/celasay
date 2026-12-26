@@ -9,8 +9,8 @@
   },
   "corpus": {
     "source": "Git-tracked UTF-8 text files read from the local working tree",
-    "files": 891,
-    "sha256": "86de4430ff317e23c3488cd5a5635814a062e75a37d5b00cfa634d643052c550",
+    "files": 894,
+    "sha256": "6fb3f0de01d02a14acf0c6e364d2a3e263549b3cfb6beadeda119f0448cdb602",
     "ranker": "src/lib/repoRetrieval.ts::rankFiles",
     "scannedCharactersPerFile": 8000,
     "beyondPrefixSymbolLookup": "exact whole code identifiers from query/alias variants across the remaining file content",
@@ -678,6 +678,10 @@
           "score": 3
         },
         {
+          "path": "docs/PR-GOVERNANCE-VERIFICATION-2026-12-26-AR.md",
+          "score": 3
+        },
+        {
           "path": "docs/RABBANI-LAWS-CRITIQUE-AR.md",
           "score": 3
         },
@@ -695,10 +699,6 @@
         },
         {
           "path": "src/lib/agentEngine.ts",
-          "score": 3
-        },
-        {
-          "path": "tests/benchmarkSuite.test.ts",
           "score": 3
         }
       ]
@@ -786,6 +786,10 @@
           "score": 4.5455
         },
         {
+          "path": "docs/PR-GOVERNANCE-VERIFICATION-2026-12-26-AR.md",
+          "score": 3
+        },
+        {
           "path": "docs/REVERSE-ENGINEERING-REPORT-2026-12-24-AR.md",
           "score": 3
         },
@@ -815,10 +819,6 @@
         },
         {
           "path": "docs/CELIA-OS-2027-GAP-AUDIT-AR.md",
-          "score": 2
-        },
-        {
-          "path": "docs/CONFLICT-PLAN-AR.md",
           "score": 2
         }
       ]
@@ -1054,11 +1054,11 @@
           "score": 3
         },
         {
-          "path": "docs/REVERSE-ENGINEERING-REPORT-2026-12-24-AR.md",
+          "path": "docs/PR-GOVERNANCE-VERIFICATION-2026-12-26-AR.md",
           "score": 3
         },
         {
-          "path": "docs/STATE-DOSSIER-AR.md",
+          "path": "docs/REVERSE-ENGINEERING-REPORT-2026-12-24-AR.md",
           "score": 3
         }
       ]
@@ -1474,11 +1474,11 @@
           "score": 3
         },
         {
-          "path": "docs/REVERSE-ENGINEERING-REPORT-2026-12-24-AR.md",
+          "path": "docs/PR-GOVERNANCE-VERIFICATION-2026-12-26-AR.md",
           "score": 3
         },
         {
-          "path": "docs/STATE-DOSSIER-AR.md",
+          "path": "docs/REVERSE-ENGINEERING-REPORT-2026-12-24-AR.md",
           "score": 3
         }
       ]
@@ -1730,9 +1730,13 @@
       "query": "فين MAX_CONTEXT_FILES وMAX_TOTAL_FILE_CONTEXT_CHARS متعرّفين لتحديد سقف السياق؟",
       "expectedPath": "src/lib/agentEngine.ts",
       "expectedScore": 3,
-      "expectedRank": 1,
+      "expectedRank": 2,
       "foundInTop12": true,
       "top12": [
+        {
+          "path": "docs/PR-GOVERNANCE-VERIFICATION-2026-12-26-AR.md",
+          "score": 3
+        },
         {
           "path": "src/lib/agentEngine.ts",
           "score": 3
@@ -1775,10 +1779,6 @@
         },
         {
           "path": "src/lib/intentPlanAlignment.ts",
-          "score": 0.8
-        },
-        {
-          "path": "tests/test_layers.py",
           "score": 0.8
         }
       ]
@@ -1938,6 +1938,10 @@
           "score": 3
         },
         {
+          "path": "docs/PR-GOVERNANCE-VERIFICATION-2026-12-26-AR.md",
+          "score": 3
+        },
+        {
           "path": "docs/RABBANI-LAWS-CRITIQUE-AR.md",
           "score": 3
         },
@@ -1955,10 +1959,6 @@
         },
         {
           "path": "src/lib/agentEngine.ts",
-          "score": 3
-        },
-        {
-          "path": "tests/benchmarkSuite.test.ts",
           "score": 3
         }
       ]
