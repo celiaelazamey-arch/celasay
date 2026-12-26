@@ -34,7 +34,7 @@
       "label": "كثافة الحراسة",
       "value": 0.93,
       "unit": "سطر اختبار/سطر src",
-      "detail": "56800 سطر اختبار مقابل 61349 سطر src (عدّ الأسطر بطريقة هذا الملف)",
+      "detail": "56990 سطر اختبار مقابل 61553 سطر src (عدّ الأسطر بطريقة هذا الملف)",
       "evidence": [
         "tests/",
         "src/"
@@ -69,7 +69,7 @@
     {
       "id": "ownerOnly",
       "label": "سطوح لا تعمل إلا بهويتك",
-      "value": 7,
+      "value": 8,
       "unit": "ملفًا",
       "detail": "كل ملف يشترط ADMIN_USER_IDS يعني قرارًا لا يستطيع غيرك اتخاذه",
       "evidence": [
@@ -78,10 +78,11 @@
         "src/app/api/health/subsystems/route.ts",
         "src/app/api/vercel/route.ts",
         "src/lib/accountEntitlements.ts",
+        "src/lib/agentQuota.ts",
         "src/lib/mfaPolicy.ts",
         "src/lib/vercelStatus.ts"
       ],
-      "verdict": "7 ملفًا في src تشترط هوية المالك"
+      "verdict": "8 ملفًا في src تشترط هوية المالك"
     }
   ]
 }

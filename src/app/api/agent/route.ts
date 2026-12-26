@@ -1,4 +1,5 @@
 import { admitAgent } from '@/lib/agentAllowance';
+import { beginAgentQuota, settleAgentQuota, type PendingQuota } from '@/lib/agentQuota';
 import { type PlanApproval, type PlanStep } from '@/lib/planVerifier';
 import { sunnahAnswer } from '@/lib/sunnah';
 import { checkTurn, charterNotice } from '@/lib/quranCharter';
@@ -480,8 +481,19 @@ export async function POST(req: NextRequest) {
   const driveIndexEnv = driveIndexEnabledFromEnv() ? resolveDriveIndexEnv() : null;
   const driveSearch = driveIndexEnv ? createDriveSearch(driveIndexEnv, auth.user.id) : undefined;
 
-  const withCookies = <T extends Response>(res: T): T =>
-    (auth.applyCookies ?? ((r: T) => r))(res);
+  // حجز الحصة لهذا الطلب (null = الفرض مطفأ أو الهوية معفاة).
+  let pendingQuota: PendingQuota | null = null;
+
+  // نقطة الخروج الوحيدة للمسار (كل `return` يمرّ من هنا) ⇒ تسوية واحدة للحصة:
+  // نجاح = يبقى الخصم، خطأ = استرداد. لا مسار يهرب من التسوية.
+  const withCookies = async <T extends Response>(res: T): Promise<T> => {
+    if (pendingQuota) {
+      const settled = pendingQuota;
+      pendingQuota = null;
+      await settleAgentQuota(settled, res.status);
+    }
+    return (auth.applyCookies ?? ((r: T) => r))(res);
+  };
 
   const csrf = checkCookieSameOrigin(req);
   if (!csrf.ok) {
@@ -583,6 +595,23 @@ export async function POST(req: NextRequest) {
       if ('retryAfterSec' in denied) headers.set('Retry-After', String(denied.retryAfterSec));
       return withCookies(NextResponse.json(denied, { status: denied.status, headers }));
     }
+
+    // سقف الاستهلاك (AGENT_QUOTA_ENFORCEMENT=1): حجز قبل أي مزوّد، واسترداد عند
+    // أي خروج بخطأ. fail-closed: تعذّر الحجز يمنع النداء بدل أن يمرّ بلا سقف.
+    const quota = await beginAgentQuota(auth.user.id);
+    if (!quota.ok) {
+      const quotaHeaders = new Headers({ 'Cache-Control': 'private, no-store' });
+      if (quota.denial.retryAfterSec !== undefined) {
+        quotaHeaders.set('Retry-After', String(quota.denial.retryAfterSec));
+      }
+      return withCookies(
+        NextResponse.json(
+          { ok: false, error: quota.denial.error, retryAfterSec: quota.denial.retryAfterSec },
+          { status: quota.denial.status, headers: quotaHeaders }
+        )
+      );
+    }
+    pendingQuota = quota.pending;
 
     // 3. PII guard: redact user data BEFORE any upstream LLM call. One vault
     //    per request keeps tokens consistent across prompt/history/files; it

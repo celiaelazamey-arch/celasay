@@ -6,7 +6,7 @@
     "repo": "celiaelazamey-arch/celasay",
     "productionUrl": "https://celasay.pro",
     "healthPath": "/api/health",
-    "repoFiles": 959,
+    "repoFiles": 961,
     "driveFiles": 122,
     "drivePresent": 79,
     "drivePending": 43,
@@ -18,7 +18,7 @@
     "vercelScope": "إحالة README.md إلى / فقط؛ ليست جرد نشر أو مسارات منشورة"
   },
   "counts": {
-    "github": 959,
+    "github": 961,
     "drive": 122,
     "vercel": 1
   },
@@ -2506,6 +2506,12 @@
       ]
     },
     {
+      "path": "src/lib/agentQuota.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "src/lib/aiHistory.ts",
       "surfaces": [
         "github"
@@ -3647,6 +3653,12 @@
     },
     {
       "path": "tests/agentPlanCardRoute.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/agentQuota.test.ts",
       "surfaces": [
         "github"
       ]
