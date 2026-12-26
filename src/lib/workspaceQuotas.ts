@@ -61,6 +61,7 @@ const WORKSPACE_QUOTAS_TABLE = 'workspace_quotas';
 const CONSUME_WORKSPACE_QUOTA_RPC = 'consume_workspace_quota';
 const RESERVE_WORKSPACE_QUOTA_RPC = 'reserve_workspace_quota';
 const RELEASE_WORKSPACE_QUOTA_RPC = 'release_workspace_quota';
+const ENSURE_WORKSPACE_QUOTA_RPC = 'ensure_workspace_quota';
 
 // Local copy keeps this module independent of accountEntitlements.
 const UUID_PATTERN =
@@ -111,6 +112,23 @@ export interface ReleaseWorkspaceQuotaInput {
   userId: string;
   requestId: string;
 }
+
+export type EnsureWorkspaceQuotaFailure =
+  | 'not-configured'
+  | 'unavailable'
+  | 'quota-not-configured'
+  | 'invalid-input';
+
+/**
+ * بذر صفّ الحصة عند أول استخدام.
+ *
+ * `quota-not-configured` هنا تعني شيئًا محددًا: **لا صفّ سياسة للمالك**، لا خطأ
+ * شبكة. الفرق مهم لأن الأولى تُترك فشلًا مغلقًا (لا سقف مُتفق عليه بعد)،
+ * والثانية عطل يجب أن يظهر في السجل.
+ */
+export type EnsureWorkspaceQuotaOutcome =
+  | { ok: true; quota_limit: number }
+  | { ok: false; reason: EnsureWorkspaceQuotaFailure };
 
 export type ReserveWorkspaceQuotaFailure =
   | 'not-configured'
@@ -304,6 +322,56 @@ function isQuotaRowWithFlag(
 ): payload is WorkspaceQuota & Record<string, unknown> {
   if (!isWorkspaceQuota(payload)) return false;
   return typeof (payload as unknown as Record<string, unknown>)[flag] === 'boolean';
+}
+
+/**
+ * Provision a quota row on first use via `ensure_workspace_quota(p_user_id)`.
+ *
+ * The ceiling comes from `public.quota_policy` (one owner-set row), never from
+ * code, so no deployment is needed to change it. An existing row is left
+ * untouched — `consumed_units` is never reset.
+ */
+export async function ensureWorkspaceQuota(userId: string): Promise<EnsureWorkspaceQuotaOutcome> {
+  const env = resolveServiceEnv();
+  if (!env) return { ok: false, reason: 'not-configured' };
+
+  const normalizedUserId = normalizeUserId(userId);
+  if (!normalizedUserId) return { ok: false, reason: 'invalid-input' };
+
+  let res: Response;
+  try {
+    res = await fetch(`${env.url}/rest/v1/rpc/${ENSURE_WORKSPACE_QUOTA_RPC}`, {
+      method: 'POST',
+      headers: serviceHeaders(env.serviceKey),
+      cache: 'no-store',
+      redirect: 'error',
+      signal: AbortSignal.timeout(WORKSPACE_QUOTA_HTTP_TIMEOUT_MS),
+      body: JSON.stringify({ p_user_id: normalizedUserId }),
+    });
+  } catch {
+    return { ok: false, reason: 'unavailable' };
+  }
+
+  if (!res.ok) {
+    const payload: unknown = await res.json().catch(() => null);
+    switch (errorCodeOf(payload)) {
+      case 'P0011':
+        return { ok: false, reason: 'quota-not-configured' };
+      case '22023':
+      case '23503':
+      case '22P02':
+        return { ok: false, reason: 'invalid-input' };
+      default:
+        return { ok: false, reason: 'unavailable' };
+    }
+  }
+
+  // PostgREST returns the scalar return value of a `returns bigint` function as a bare JSON number.
+  const payload: unknown = await res.json().catch(() => null);
+  if (typeof payload !== 'number' || !Number.isSafeInteger(payload) || payload < 0) {
+    return { ok: false, reason: 'unavailable' };
+  }
+  return { ok: true, quota_limit: payload };
 }
 
 /**

@@ -1,7 +1,9 @@
 import { logStructuredEvent } from '@/lib/structuredLog';
 import {
+  ensureWorkspaceQuota,
   releaseWorkspaceQuota,
   reserveWorkspaceQuota,
+  type EnsureWorkspaceQuotaOutcome,
   type ReleaseWorkspaceQuotaOutcome,
   type ReserveWorkspaceQuotaFailure,
   type ReserveWorkspaceQuotaOutcome,
@@ -49,11 +51,14 @@ export interface QuotaDeps {
     amount: number;
   }) => Promise<ReserveWorkspaceQuotaOutcome>;
   release: (input: { userId: string; requestId: string }) => Promise<ReleaseWorkspaceQuotaOutcome>;
+  /** بذر الصفّ عند أول استخدام — يُستدعى فقط عند `quota-not-configured`. */
+  ensure?: (userId: string) => Promise<EnsureWorkspaceQuotaOutcome>;
 }
 
 const defaultDeps: QuotaDeps = {
   reserve: reserveWorkspaceQuota,
   release: releaseWorkspaceQuota,
+  ensure: ensureWorkspaceQuota,
 };
 
 export interface PendingQuota {
@@ -114,6 +119,18 @@ export function quotaDenialFor(
  * يحجز قبل أي نداء للمزوّد. يعيد `pending: null` حين يكون الفرض مطفأً أو الهوية
  * معفاة — وفارق `null` مقصود: «لا شيء يُستردّ لاحقًا» ليست «فشلًا».
  */
+async function tryReserve(
+  deps: QuotaDeps,
+  input: { userId: string; requestId: string; amount: number }
+): Promise<ReserveWorkspaceQuotaOutcome> {
+  try {
+    return await deps.reserve(input);
+  } catch {
+    // العميل لا يرمي بالعقد؛ وإن رمى فالحكم نفسه: لا نمرّر بلا سقف مضمون.
+    return { ok: false, reason: 'unavailable' };
+  }
+}
+
 export async function beginAgentQuota(
   userId: string,
   options: {
@@ -134,13 +151,26 @@ export async function beginAgentQuota(
     options.requestId ?? `agent:${Date.now().toString(36)}:${Math.random().toString(36).slice(2, 10)}`;
   const amount = options.amount ?? QUOTA_UNITS_PER_TURN;
 
-  let reserved: ReserveWorkspaceQuotaOutcome;
-  try {
-    reserved = await deps.reserve({ userId, requestId, amount });
-  } catch {
-    // العميل لا يرمي بالعقد؛ وإن رمى فالحكم نفسه: لا نمرّر بلا سقف مضمون.
-    reserved = { ok: false, reason: 'unavailable' };
+  let reserved = await tryReserve(deps, { userId, requestId, amount });
+
+  // حساب بلا صفّ حصة (تسجيل جديد، أو حساب أقدم من البذر): نبذره مرة واحدة بسقف
+  // المالك، ثم نعيد الحجز بنفس المفتاح. `ensure` لا يفعل شيئًا إن كان الصفّ قائمًا،
+  // وإعادة الحجز بنفس المعرّف غير حساسة للتكرار في الدفتر.
+  if (!reserved.ok && reserved.reason === 'quota-not-configured' && deps.ensure) {
+    let ensured: EnsureWorkspaceQuotaOutcome;
+    try {
+      ensured = await deps.ensure(userId);
+    } catch {
+      ensured = { ok: false, reason: 'unavailable' };
+    }
+    if (ensured.ok) {
+      logStructuredEvent('quota.provisioned', 'ok', { requestId, quotaLimit: ensured.quota_limit });
+      reserved = await tryReserve(deps, { userId, requestId, amount });
+    } else {
+      logStructuredEvent('quota.ensure_failed', ensured.reason, { requestId });
+    }
   }
+
   if (!reserved.ok) {
     logStructuredEvent('quota.reserve_failed', reserved.reason, { requestId });
     return { ok: false, denial: quotaDenialFor(reserved.reason, options.now) };
