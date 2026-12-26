@@ -62,6 +62,7 @@
 | `CELASAY_OWNER_ID` | لتثبيت مجلد المالك | خادم | UUID المالك وحده يستخدم المجلد المثبّت | `src/lib/googleDriveConnector.ts` |
 | `CELASAY_PLAN_CARD` | اختياري (تجربة المرحلة 2) | خادم | `on` فقط يفعّل بطاقة الخطة واعتماد النسخة في مسار الوكيل (`planApproval`)؛ غيابه أو غيره = مطفأ والمسار القديم حرفيًا | `src/app/api/agent/route.ts` |
 | `CELASAY_MAKER_CHECKER` | اختياري (مفعّل افتراضيًا، fail-closed) | خادم | `off` فقط يُعطّل بوابة Maker–Checker (مراجعة نموذج ثانٍ مستقل للعمليات الحرجة حسب العقود)؛ غيابه أو غيره = البوابة تعمل | `src/app/api/agent/route.ts` |
+| `PCP_ENABLED` | اختياري (**مطفأ افتراضيًا**) | خادم | `true` فقط يفتح مساري روابط PCP (`/api/pcp/grants` ومدخل الوكيل)؛ غيابه أو غيره = المساران 503 `pcp-disabled`. التفعيل قرار مالك في لوحة Vercel، والمخزن يبقى Redis القائم (`UPSTASH_REDIS_REST_*`) بلا سرّ جديد | `src/lib/pcp/grants.ts` |
 | `AGENT_EXECUTION_PAUSED` | اختياري | خادم | true لإيقاف قبول تنفيذ الوكيل | `src/lib/agentAllowance.ts` |
 | `AGENT_USER_DAY_UNITS` | مع الحدين التاليين | خادم | وحدات الحساب اليومية | `src/lib/agentAllowance.ts` |
 | `AGENT_PLATFORM_DAY_UNITS` | مع الحدين الآخرين | خادم | وحدات المنصة اليومية | `src/lib/agentAllowance.ts` |

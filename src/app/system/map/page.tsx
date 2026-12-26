@@ -124,6 +124,7 @@ const ACCESS_LABELS: Record<SystemApiAccess, string> = {
   'signed-in-admin-sensitive': 'موثّق · إجراءات إدارية محكومة',
   'cron-or-signed-in': 'سر مجدول أو مستخدم موثّق',
   'cron-or-admin': 'سر مجدول أو مسؤول',
+  'capability-link': 'رابط قدرة PCP · سرّي قابل للإلغاء',
 };
 
 function prettyNumber(value: number): string {

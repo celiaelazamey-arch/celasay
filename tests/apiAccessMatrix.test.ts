@@ -156,6 +156,13 @@ function assertPolicyMatchesHandler(
       expect(hasAuth && hasAdmin, `${method} ${routePath} must guard the deep health branch`).toBe(true);
       expect(tokens.has('deep'), `${method} ${routePath} must branch on the deep-health option`).toBe(true);
       return;
+    case 'capability-link':
+      // PCP agent entry: the revocable bearer link IS the credential (a web
+      // agent holds no Supabase session). The handler must call the named
+      // grant verifier directly — never an anonymous pass-through.
+      expect(calls.has('verifyPcpGrant'), `${method} ${routePath} must verify the capability grant by name`).toBe(true);
+      expect(hasAuth, `${method} ${routePath} must not silently reuse the session guard`).toBe(false);
+      return;
     case 'public-status':
       expect(hasAuth, `${method} ${routePath} is declared public-status but has a signed-in guard`).toBe(false);
       return;

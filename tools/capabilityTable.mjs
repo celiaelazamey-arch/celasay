@@ -113,6 +113,19 @@ export const CAPABILITIES = [
     limit: 'Blocks fetch/WebSocket and CLI sockets; it is not an OS sandbox.',
   },
   {
+    capability: 'PCP capability links (read-only, revocable, zero added cost)',
+    evidence: [
+      'src/lib/pcp/catalog.ts',
+      'src/lib/pcp/grants.ts',
+      'src/app/api/pcp/0.5/[cap]/[...path]/route.ts',
+      'tests/pcpGrants.test.ts',
+      'tests/pcpDispatch.test.ts',
+      'docs/PCP-INTEGRATION-PLAN-AR.md',
+    ],
+    command: 'npx vitest run tests/pcpGrants.test.ts tests/pcpDispatch.test.ts tests/pcpClient.test.ts',
+    limit: 'Phase 1 only: Reader/entry/HELP/NEXT profile over existing Redis, behind PCP_ENABLED (off by default); NBL writes, LP, owner UI, and durable grants are later owner-gated phases spelled out in the plan.',
+  },
+  {
     capability: 'Live LLM provider calls (BYOK)',
     evidence: ['src/lib/llmTransport.ts', 'src/lib/models.ts', 'tests/localLearningLoop.test.ts'],
     command: 'npm run dev',

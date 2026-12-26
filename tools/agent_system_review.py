@@ -229,7 +229,7 @@ SECTIONS: list[Section] = [
     ]),
     Section("5. الأمان والحوكمة", [
         Item("صلاحيات + موافقات بشرية + سجل تدقيق", "P1", PARTIAL,
-             "مصادقة إلزامية fail-closed على كل المسارات (__PROTECTED_ROUTES__/__GATED_ROUTES__ محمي بـ requireUser، عدا __AUTH_SURFACES__ من أسطح المصادقة المستثناة صراحةً تحت src/app/api/auth/ — عدّ حيّ من الشجرة بمنهجية readinessScore نفسها) + موافقات OAuth بشرية — لكن سجل التدقيق مخطط مرجعي لخلية D1 فقط (events.sql) وغير مفعّل في قاعدة الإنتاج.",
+             "مصادقة إلزامية fail-closed على كل المسارات (__PROTECTED_ROUTES__/__GATED_ROUTES__ محمي بـ requireUser عدا مدخل وكيل PCP الواحد بفحص بصمة verifyPcpGrant المعلن بنوع وصول capability-link في مصفوفة الوصول، عدا __AUTH_SURFACES__ من أسطح المصادقة المستثناة صراحةً تحت src/app/api/auth/ — عدّ حيّ من الشجرة بمنهجية readinessScore نفسها) + موافقات OAuth بشرية — لكن سجل التدقيق مخطط مرجعي لخلية D1 فقط (events.sql) وغير مفعّل في قاعدة الإنتاج.",
              [P("src/lib/requireAuth.ts"),
               P("src/lib/cells/events.sql", r"events"),
               P("tools/readinessScore.mjs")]),
