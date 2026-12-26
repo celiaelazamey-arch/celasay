@@ -62,7 +62,7 @@ Stack: **Next.js 16.5 (Turbopack) · React 19.3 · TypeScript 6.0 (strict) · Ta
 | ✅ | actions مثبّتة بـ SHA | 100% | `27/27 مرجع في 9 ملف` |
 | ✅ | موصّلات بعقد status موحّد | 5 / 5 | `src/app/api/connectors/*/status/route.ts` |
 | ✅ | حدود موثقة صراحة | 3 / 1 | `docs/real-verification-2026-12-05.md §9` |
-| ✅ | مستندات + SECURITY + CONTRIBUTING | 134 / 10 | `docs/*.md + SECURITY.md + CONTRIBUTING.md` |
+| ✅ | مستندات + SECURITY + CONTRIBUTING | 135 / 10 | `docs/*.md + SECURITY.md + CONTRIBUTING.md` |
 | ✅ | مكوّنات تحمل وسوم صدق صريحة | 3 / 1 | `src/components/*.tsx` |
 
 > 2623 اختباراً في 240 ملفاً — **معلنة** لا منفَّذة؛ العدد المنفَّذ يطبعه Vitest.
