@@ -29,6 +29,20 @@ const GRANT_KEY_PREFIX = 'celasay:pcp:grant:';
 const USER_INDEX_PREFIX = 'celasay:pcp:useridx:';
 const READS_KEY_SUFFIX = ':reads';
 
+// A user index is a set with one key-level TTL. Adding a shorter-lived grant
+// must not shorten the lifetime needed by an older, still-active grant. Keep
+// the greatest TTL in one atomic Redis operation so concurrent mints cannot
+// race between reading and extending the index expiry.
+const ADD_TO_USER_INDEX_SCRIPT = `
+local current_ttl = redis.call('TTL', KEYS[1])
+redis.call('SADD', KEYS[1], ARGV[1])
+local requested_ttl = tonumber(ARGV[2])
+if current_ttl < 0 or current_ttl < requested_ttl then
+  redis.call('EXPIRE', KEYS[1], requested_ttl)
+end
+return 1
+`;
+
 export interface PcpGrant {
   id: string;
   userId: string;
@@ -234,8 +248,15 @@ export function getPcpGrantStore(): PcpGrantStore | null {
     },
     async addToUserIndex(userId, tokenHash, ttlSec) {
       const key = `${USER_INDEX_PREFIX}${userId}`;
-      await redis.sadd(key, tokenHash);
-      await redis.expire(key, ttlSec);
+      // Redis EVAL runs server-side Lua; this is not JavaScript eval.
+      await redis.exec([
+        'EVAL',
+        ADD_TO_USER_INDEX_SCRIPT,
+        '1',
+        key,
+        tokenHash,
+        String(ttlSec),
+      ]);
     },
     async removeFromUserIndex(userId, tokenHash) {
       await redis.srem(`${USER_INDEX_PREFIX}${userId}`, tokenHash);
