@@ -413,6 +413,61 @@ describe('حزمة تدقيق الإغلاق الإنتاجي — التنفيذ
     expect(clean.verdict).toBe('OK');
   }, 60_000);
 
+  /**
+   * **الرابط بين المنح والمسار الحقيقي:** `POST /api/supabase` ينادي
+   * `sync_owned_session` وهي `SECURITY INVOKER`، وتُدرج في `workspace_files`
+   * بلا `id` (العمود `bigserial`) ⇒ `nextval` يُنفَّذ بصلاحية `service_role`.
+   * هذا الاختبار يُثبت الآلية لا يستنتجها: نفس الإدراج يفشل بصلاحية التتابع
+   * ثم ينجح بعد `grant usage` — ويُظهر أن حكم (4-د) يتحرك معه.
+   */
+  it('إدراج service_role في workspace_files يفشل بلا USAGE على التتابع وينجح بعده', async () => {
+    const seqQuery = executable.find((q) => q.includes("has_sequence_privilege('anon', c.oid, 'usage')"))!;
+    type SeqRow = { seq: string; verdict: string };
+    const seqVerdict = async () =>
+      (await db.query<SeqRow>(seqQuery)).rows.find((r) => r.seq === 'workspace_files_id_seq')!.verdict;
+
+    const sid = (await db.query<{ id: string }>('select gen_random_uuid() as id')).rows[0]!.id;
+    const tryInsert = async (): Promise<{ ok: boolean; error: string }> => {
+      try {
+        await db.exec(
+          `begin; set local role service_role; insert into public.workspace_files
+             (session_id, path, language, content)
+           values ('${sid}', 'probe.html', 'html', 'x'); rollback;`
+        );
+        return { ok: true, error: '' };
+      } catch (error) {
+        try {
+          await db.exec('rollback');
+        } catch {
+          /* المعاملة أُجهضت أصلًا */
+        }
+        return { ok: false, error: String((error as Error).message ?? error) };
+      }
+    };
+
+    await db.exec(
+      `insert into public.agent_sessions (id, owner_token, title) values ('${sid}', 'probe-token', 'probe')`
+    );
+    try {
+      // الجدول يُمنح أولًا كي يقع الفشل عند التتابع وحده — لا عند الجدول
+      await db.exec('grant select, insert, update on public.workspace_files to service_role');
+      expect(await seqVerdict()).toBe('REVIEW-SERVICE-CANNOT-USE-SEQUENCE');
+      const before = await tryInsert();
+      expect(before.ok).toBe(false);
+      expect(before.error).toContain('permission denied for sequence');
+
+      await db.exec('grant usage, select on sequence public.workspace_files_id_seq to service_role');
+      expect(await seqVerdict()).toBe('OK');
+      expect((await tryInsert()).ok).toBe(true);
+    } finally {
+      await db.exec('revoke usage, select on sequence public.workspace_files_id_seq from service_role');
+      await db.exec('revoke select, insert, update on public.workspace_files from service_role');
+      await db.exec(`delete from public.agent_sessions where id = '${sid}'`);
+    }
+    // بعد التنظيف: الحكم يعود كما كان — أي أنه يقيس المنح لا شيئًا آخر
+    expect(await seqVerdict()).toBe('REVIEW-SERVICE-CANNOT-USE-SEQUENCE');
+  }, 60_000);
+
   it('لوحة النتائج لا تنهار إذا غاب جدول سجل الترحيلات', async () => {
     const scoreboard = executable.find((q) => q.includes('public relations (tables+views)'))!;
     const before = await db.query<{ check_name: string; verdict: string; measured: string }>(scoreboard);
@@ -430,25 +485,32 @@ describe('حزمة تدقيق الإغلاق الإنتاجي — التنفيذ
     expect(driveOf(before.rows as never).verdict).toBe('MISSING-MIGRATION');
     expect(driveOf(before.rows as never).measured).toBe('absent');
 
-    // (ب) جدول موجود بلا إحصاءات ⇒ الحالة الوسطى صريحة، لا تُقرأ صفرًا ولا فشلًا
+    // (ب) جدول جديد بلا إحصاءات ⇒ `reltuples = -1`، وهي ليست صفرًا.
+    //     (`pg_stat_user_tables` كان خيارًا خاطئًا: لها صفّ بمجرد إنشاء الجدول،
+    //      فوجود الصف لا يدلّ على ANALYZE — وهذا ما يثبته السطر التالي.)
     await db.exec('create table public.drive_file_index (id bigint)');
+    const statsRowExists = await db.query<{ present: boolean }>(
+      "select exists (select 1 from pg_catalog.pg_stat_user_tables where schemaname = 'public' and relname = 'drive_file_index') as present"
+    );
+    expect(statsRowExists.rows[0]!.present).toBe(true); // الصف موجود… ولا يعني شيئًا
     const noStats = driveOf(
       (await db.query<{ check_name: string; measured: string; verdict: string }>(scoreboard)).rows
     );
-    expect(['INFO-STATS-NOT-COLLECTED-YET', 'INFO-CHECK-EXACT-8B']).toContain(noStats.verdict);
+    expect(noStats.measured).toBe('reltuples=-1');
+    expect(noStats.verdict).toBe('INFO-STATS-NOT-COLLECTED-YET');
 
-    // (ج) جدول موجود وعدد الصفوف صفر ⇒ «اقرأ العدد الدقيق في (8-ب)»، لا NO-INDEX-YET
+    // (ج) بعد ANALYZE والجدول فارغ ⇒ «اقرأ العدد الدقيق في (8-ب)»، لا NO-INDEX-YET
     await db.exec('analyze public.drive_file_index');
     const zeroState = driveOf((await db.query<{ check_name: string; measured: string; verdict: string }>(scoreboard)).rows);
-    expect(zeroState.measured).toBe('0');
+    expect(zeroState.measured).toBe('reltuples=0');
     expect(zeroState.verdict).toBe('INFO-CHECK-EXACT-8B');
 
-    // (د) صفّ حقيقي ⇒ INDEXING-ACTIVE (والتقدير يتحرك بعد analyze)
+    // (د) صفّ حقيقي ⇒ تقدير موجب، **ولا يُقرأ** كإثبات فهرسة: الحكم في (8-ب)
     await db.exec('insert into public.drive_file_index (id) values (1)');
     await db.exec('analyze public.drive_file_index');
     const activeState = driveOf((await db.query<{ check_name: string; measured: string; verdict: string }>(scoreboard)).rows);
-    expect(activeState.verdict).toBe('INDEXING-ACTIVE');
-    expect(Number(activeState.measured)).toBeGreaterThan(0);
+    expect(activeState.verdict).toBe('ESTIMATE-POSITIVE-CHECK-8B');
+    expect(activeState.measured).toBe('reltuples=1');
     await db.exec('drop table public.drive_file_index');
 
     // إسقاط السجل في قاعدة الاختبار (لا في الإنتاج) وإعادة تشغيل اللوحة

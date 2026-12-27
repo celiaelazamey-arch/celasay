@@ -118,7 +118,7 @@ https://fjvwinhmqrgpegcpkwwb.supabase.co/auth/v1/callback
 | (3) RLS | الحالة لكل جدول | `rls_enabled` + `policies` + `verdict` |
 | (4) + (4-ب) | الجداول لـ`anon` ثم `authenticated`: **ثماني صلاحيات** لكل دور — SELECT · INSERT · UPDATE · DELETE · TRUNCATE · REFERENCES · TRIGGER · MAINTAIN (محروسة بإصدار الخادم) + منح `PUBLIC` | `privileges_granted` + `ACTION-REVOKE` |
 | (4-ج) | الجداول لـ`service_role` | `REVIEW-SERVICE-CANNOT-READ` · `REVIEW-DELETE-NOT-REVOKED` |
-| (4-د) | التتابعات: **USAGE · SELECT · UPDATE** لثلاثة أدوار (لا USAGE وحدها) — وعمود صريح لكل صلاحية لـ`service_role` | `ACTION-REVOKE` للتسرّب · `REVIEW-SERVICE-CANNOT-USE-SEQUENCE` للتعطّل (مفصولان) |
+| (4-د) | التتابعات: **USAGE · SELECT · UPDATE** لثلاثة أدوار — وعمود صريح لكل صلاحية لـ`service_role`. المسار المقيس قائم: `POST /api/supabase` ← `sync_owned_session` (`SECURITY INVOKER`) ← `insert into workspace_files` بلا `id` (`bigserial`) ⇒ `nextval` بصلاحية `service_role` | `ACTION-REVOKE` للتسرّب · `REVIEW-SERVICE-CANNOT-USE-SEQUENCE` للتعطّل (مفصولان) |
 | (4-هـ) | صلاحية المخطط | معلوماتي بلا verdict — لتجنّب إنذار كاذب |
 | (5) الترحيلات | السجل + المكرر + الأربعة الحصصية | `registered` لكل نسخة |
 | (6) الحصص | الجداول والدوال الخمس وتوقيعاتها | `MISSING-MIGRATION` بالنص |
@@ -130,7 +130,9 @@ https://fjvwinhmqrgpegcpkwwb.supabase.co/auth/v1/callback
 
 **كيف أُثبت أن الحزمة سليمة بلا تشغيلها على `fjv`:** نُفِّذت كل استعلاماتها فعليًا على PostgreSQL (PGlite) بعد تطبيق **24/24** ترحيلًا من الشجرة مع نموذج أدوار Supabase؛ ويحرسها `tests/prodClosureAuditSql.test.ts` (10 اختبارات) الذي يُسقط الحزمة إن تسرّبت كلمة كتابة أو استُدعيت دالة من `public` — **وأُسقط عمدًا مرتين**: بإضافة `insert` (سقط: «تحوي insert») وبإضافة `select public.ensure_workspace_quota(...)` (سقط: «استدعاء دالة من public»)، ثم أُعيد فنجح.
 
-**حدود الإحصاء التقديري:** `n_live_tup` تقدير لا عدد، فصفرُه لا يُثبت أن `drive_file_index` فارغ. لذلك للجدول أربع حالات مفصولة: غائب ⇒ `MISSING-MIGRATION` · موجود بلا إحصاءات ⇒ `INFO-STATS-NOT-COLLECTED-YET` · تقديره صفر ⇒ `INFO-CHECK-EXACT-8B` (والعدد الدقيق في (8-ب) عبر `count(*)`) · أكبر من صفر ⇒ `INDEXING-ACTIVE`. وفي التتابعات فُصل التسرّب عن التعطّل: `ACTION-REVOKE` مقابل `REVIEW-SERVICE-CANNOT-USE-SEQUENCE`.
+**حدود الإحصاء التقديري — تصحيح بعد مراجعة:** `pg_stat_user_tables` تعرض صفًّا لكل جدول **بمجرد إنشائه**، فوجود الصف لا يدلّ على `ANALYZE`؛ و`n_live_tup` تقدير لا عدد. لذلك انتقل القياس إلى `pg_class.reltuples` لأن `-1` فيها تعني «لم تُجمَع إحصاءات» صراحةً، وصارت الحالات الأربع مفصولة ومُثبتة كل واحدة على حدة: غائب ⇒ `MISSING-MIGRATION` · `reltuples = -1` ⇒ `INFO-STATS-NOT-COLLECTED-YET` · `reltuples = 0` ⇒ `INFO-CHECK-EXACT-8B` · `reltuples > 0` ⇒ `ESTIMATE-POSITIVE-CHECK-8B` (وسمٌ يمنع قراءته كإثبات فهرسة). و(8-أ) صارت إشارة تقديرية بنصّها، والحكم العددي في (8-ب) عبر `count(*)`.
+
+**وفي التتابعات فُصل التسرّب عن التعطّل:** `ACTION-REVOKE` مقابل `REVIEW-SERVICE-CANNOT-USE-SEQUENCE`. والثاني ليس احتمالًا نظريًا: الترحيل `20261206000002` يسحب صلاحيات `workspace_files_id_seq` من `public` و`anon` و`authenticated` ولا يمنح `service_role` شيئًا، والمسار `sync_owned_session` يُدرج بلا `id`؛ والاختبار يُثبت الآلية فعليًا — نفس الإدراج يفشل بـ`permission denied for sequence` ثم ينجح بعد `grant usage`. **لكن لا يُستنتج منه حال `fjv`:** مشاريع Supabase تُنشأ بمنح افتراضي لـ`service_role` قد يجعل القيمة `true` هناك، ولهذا يبقى صفّ (4-د) على الإنتاج هو الفاصل.
 
 **اختبارات الأنواع الأربعة:** تُنشأ `aggregate` و`window function` و`procedure` حقيقية في قاعدة الاختبار؛ `aggregate`/`window` يأخذان `PUBLIC EXECUTE` **افتراضيًا** فيُكشفان قبل أي منح يدوي، و`GRANT EXECUTE ON ALL FUNCTIONS` يغطيهما **ولا يغطي الإجراء** (يحتاج `ALL PROCEDURES`) — وهذا مُثبت في اختبار مستقل، لا مستنتج من التوثيق.
 

@@ -278,8 +278,14 @@ order by c.relname;
 -- 4-د) التتابعات (sequences) — الصلاحيات الثلاث، لا USAGE وحدها.
 --       ترحيلان في الشجرة يسحبانها صراحةً (`revoke_*_seq_privs`).
 --       المتوقع: anon/auth = false في USAGE وSELECT وUPDATE · service_role = true.
---       `REVIEW-SERVICE-CANNOT-USE-SEQUENCE` ليس تسرّبًا: هو احتمال فشل الكتابة
---       التي تعتمد على `nextval` (عمود `bigserial`). يُذكر ليُقاس، لا ليُخيف.
+--       `REVIEW-SERVICE-CANNOT-USE-SEQUENCE` ليس تسرّبًا: هو مسار كتابة قائم فعليًا.
+--       `POST /api/supabase` ← `sync_owned_session` (SECURITY INVOKER) ←
+--       `insert into public.workspace_files (session_id, path, language, content)`
+--       بلا `id`، والعمود `bigserial` — أي أن `nextval('workspace_files_id_seq')`
+--       يُنفَّذ بصلاحية المُنادي (`service_role`)، ويحتاج USAGE أو UPDATE على التتابع.
+--       ملاحظة قياس مهمة: مشاريع Supabase تُنشأ بمنح افتراضي لـ`service_role` قد
+--       يجعل هذه القيمة `true` على `fjv` رغم غيابها في PostgreSQL المجرّد؛ لذلك
+--       **لا يُستنتج من الشجرة**: يُقرأ من هذا الصف على الإنتاج.
 --       لا يكفي USAGE: `select` على التتابع يكشف آخر قيمة، و`update` يحرّكها.
 select c.relname                                                              as seq,
        pg_catalog.has_sequence_privilege('anon', c.oid, 'usage')              as anon_usage,
@@ -461,15 +467,21 @@ select count(*) as users_total from auth.users;
 --     هناك). لهذا السبب: (8-أ) آمن دائمًا، و(8-ب) يُشغَّل **فقط** إذا قال (8-أ)
 --     إن الجدول موجود — وإلا فسيفشل بخطأ «relation does not exist» وهو متوقع.
 -- ============================================================================
--- 8-أ) آمن: وجود الجدول + العدد التقديري من إحصاءات المُخطِّط (لا يعتمد على وجوده).
+-- 8-أ) آمن: وجود الجدول + **تقدير** من الكتالوج (لا يعتمد على وجود الجدول).
+--      `pg_class.reltuples = -1` تعني «لم تُجمَع إحصاءات بعد» (ليست صفرًا).
+--      و`> 0` تقدير، لا عدد: الحكم النهائي في (8-ب) حيث `count(*)`.
 select pg_catalog.to_regclass('public.drive_file_index') is not null as table_exists,
-       coalesce((select s.n_live_tup
-                   from pg_catalog.pg_stat_user_tables s
-                  where s.schemaname = 'public' and s.relname = 'drive_file_index'), 0) as est_rows,
+       coalesce((select c.reltuples::bigint
+                   from pg_catalog.pg_class c
+                   join pg_catalog.pg_namespace n on n.oid = c.relnamespace
+                  where n.nspname = 'public' and c.relname = 'drive_file_index'), -1) as est_rows,
        pg_catalog.to_regclass('public.drive_file_index') is not null
-         and coalesce((select s.n_live_tup from pg_catalog.pg_stat_user_tables s
-                        where s.schemaname = 'public' and s.relname = 'drive_file_index'), 0) > 0
-         as indexing_has_run;
+         and coalesce((select c.reltuples
+                         from pg_catalog.pg_class c
+                         join pg_catalog.pg_namespace n on n.oid = c.relnamespace
+                        where n.nspname = 'public' and c.relname = 'drive_file_index'), -1) >= 0
+         as stats_collected,
+       'estimate — الحكم في (8-ب) حيث count(*)' as note;
 
 -- 8-ب) العدد الفعلي — **يُشغَّل فقط إن كان table_exists = true.**
 --      يُخرج عددًا واحدًا، وعدد المستخدمين المفهرسين (عدد فقط لا معرّفات).
@@ -688,14 +700,15 @@ with t as (
                     where s.schemaname = 'supabase_migrations'
                       and s.relname = 'schema_migrations'), 0)                    as migrations_est
 ), d as (
-  -- ثلاث حقائق منفصلة، لا واحدة: هل الجدول موجود؟ هل للإحصاءات صفّ أصلًا؟ وما التقدير؟
-  -- `n_live_tup` تقدير إحصائي لا عدد؛ فالصفر لا يُثبت أن الفهرس فارغ. الصفر هنا
-  -- ⇒ «اقرأ (8-ب)» حيث `count(*)` الدقيق.
+  -- حقائق منفصلة: هل الجدول موجود؟ هل جُمعت إحصاءات؟ وما التقدير؟
+  -- `reltuples = -1` هي علامة «لا إحصاءات»؛ و`n_live_tup` كان خيارًا خاطئًا لأن
+  -- `pg_stat_user_tables` تعرض صفًّا لكل جدول بمجرد إنشائه، فالوجود لا يعني ANALYZE.
+  -- والتقدير الموجب ليس عددًا: الحكم الدقيق في (8-ب) عبر `count(*)`.
   select pg_catalog.to_regclass('public.drive_file_index') is not null                as table_exists,
-         exists (select 1 from pg_catalog.pg_stat_user_tables s
-                  where s.schemaname = 'public' and s.relname = 'drive_file_index')     as stats_present,
-         coalesce((select s.n_live_tup from pg_catalog.pg_stat_user_tables s
-                    where s.schemaname = 'public' and s.relname = 'drive_file_index'), 0) as drive_est_rows
+         coalesce((select c.reltuples::bigint
+                     from pg_catalog.pg_class c
+                     join pg_catalog.pg_namespace n on n.oid = c.relnamespace
+                    where n.nspname = 'public' and c.relname = 'drive_file_index'), -1) as drive_reltuples
 )
 select 'public relations (tables+views)' as check_name, (t.tables_total + t.views_total)::text as measured,
        '>= 12' as expected,
@@ -734,12 +747,13 @@ union all select 'migrations registered (est)', h.migrations_est::text, '>= 22 �
             when h.migrations_est > 0 then 'REVIEW'
             else 'INFO-STATS-NOT-COLLECTED-YET' end from h
 union all select 'drive_file_index rows (est)',
-       case when not d.table_exists then 'absent' else d.drive_est_rows::text end,
+       case when not d.table_exists then 'absent'
+            else 'reltuples=' || d.drive_reltuples::text end,
        'exact count in (8-ب)',
-       case when not d.table_exists            then 'MISSING-MIGRATION'
-            when not d.stats_present           then 'INFO-STATS-NOT-COLLECTED-YET'
-            when d.drive_est_rows = 0          then 'INFO-CHECK-EXACT-8B'
-            else 'INDEXING-ACTIVE' end from d;
+       case when not d.table_exists  then 'MISSING-MIGRATION'
+            when d.drive_reltuples < 0 then 'INFO-STATS-NOT-COLLECTED-YET'
+            when d.drive_reltuples = 0 then 'INFO-CHECK-EXACT-8B'
+            else 'ESTIMATE-POSITIVE-CHECK-8B' end from d;
 
 
 -- ============================================================================
