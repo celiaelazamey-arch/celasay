@@ -101,7 +101,7 @@ https://fjvwinhmqrgpegcpkwwb.supabase.co/auth/v1/callback
 | A2 · الافتراضي في الشيفرة يشير إلى مشروع آخر | ⚠️ خطر صامت | `src/lib/supabaseConfig.ts` → `DEFAULT_SUPABASE_PROJECT_REF='yqzh…'` | قرار: إبقاء الافتراضي (مع تعليق صريح) أو إزالته ليصبح غياب المتغيّر **فشلًا مغلقًا** | المالك |
 | A3 · حالة `fjv` الكاملة (هوية · ترحيلات · RLS · منح · حصص · بذر · Drive · دوال) | ⛔ غير مقيسة — **الحزمة جاهزة** | M5 · `supabase/checks/PROD-FJV-CLOSURE-AUDIT-2026-12-27.sql` | تنفيذ الحزمة استعلامًا استعلامًا على `fjv` وإرسال **قالب الأرقام** المرفق بآخرها | المالك |
 | A4 · بذر سياسة الحصص | ⚠️ خامل | `docs/ENV-MATRIX.md` §قياس الحصص: `quota_policy` بلا صفّ | `insert into public.quota_policy (id, default_limit) values (true, 50)` ثم تحقق `supabase/checks/PROD-QUOTA-VERIFY-2026-12-26.sql` | المالك |
-| A5 · فرض الحصص | ❌ معطّل | `AGENT_QUOTA_ENFORCEMENT` غير مضبوط (`src/lib/agentQuota.ts:33-38`) | `AGENT_QUOTA_ENFORCEMENT=1` **بعد** A4 فقط، ثم نداء واحد ⇒ خصم 1 · فشل ⇒ استرداد · بلا صفّ ⇒ 503 | المالك |
+| A5 · فرض الحصص | ❓ غير مقيس | `/api/health` لا يعرض `AGENT_QUOTA_ENFORCEMENT`؛ القرينة: `quota_rows = 0` بعد بذر 2026-12-26 (قرينة لا إثبات) | `AGENT_QUOTA_ENFORCEMENT=1` **بعد** A4 فقط، ثم نداء واحد ⇒ خصم 1 · فشل ⇒ استرداد · بلا صفّ ⇒ 503 | المالك |
 | A6 · فهرس Drive على الإنتاج | ⏳ غير مقيس | `docs/AGENT-SYSTEM-REVIEW-2027.md` (نصّ صريح: ينتظر اللصق على `fjv`) | `20261217000000` مسجّل على `fjv` + فهرسة ملف واحد + `select count(*) from drive_file_index > 0` | المالك |
 | A7 · انحراف سجل الترحيلات | ⚠️ معروف | `ENV-MATRIX.md` §انحراف الإصدار (`20261208000328` حيًّا مقابل `20261213000001` في الشجرة) | `supabase migration repair` في نافذة صيانة، أو توثيق دائم مقبول | المالك |
 
@@ -152,6 +152,7 @@ https://fjvwinhmqrgpegcpkwwb.supabase.co/auth/v1/callback
 | (4-د) التتابعات | التتابعان: `anon/auth` = `false` في USAGE/SELECT/UPDATE · `service_role` = `true` في الثلاثة · `OK` | لا تسرّب، والمسار يعمل |
 | (5) سجل الترحيلات | `history_table_exists = true` · 24 صفًّا · `duplicate_names = 0` · الترحيلات الأربعة `registered` | **تطابق تام**: `diff` بين أسماء ملفات الشجرة و24 صفًّا **فارغ** (version + name) |
 | (6) كائنات الحصص وتواقيعها | الخمس دوال تُحلّ بتواقيعها بلا `null`؛ والثلاثة جداول: `rls = true` · `policies = 0` · `service_select = true` · `service_delete = false` | التواقيع **مقيسة** ومطابقة لتعريفات الشجرة؛ وسحب `delete` من `service_role` نُفِّذ على الإنتاج |
+| (7) بذر الحصص | `policy_rows = 1` بسقف **50** · `updated_at = 2026-12-26 09:35:38Z` · `quota_rows = 0` · `users_without_quota_row = 3/3` | البذر **أُنجز**؛ والفهرس البذري قائم فأول نداء لكل مستخدم يُنشئ صفّه تلقائيًا (لا 503) |
 
 **الاستنتاجان المصحّحان لهذه الجولة:**
 
@@ -259,7 +260,7 @@ https://fjvwinhmqrgpegcpkwwb.supabase.co/auth/v1/callback
 | **P0-4** | حسم التوقيعات (B): إلزام أو استثناء موثّق | `git log --show-signature` على `main` لا يعرض رأسًا غير موقّع بلا سبب مسجّل | المالك | خمسة رؤوس غير موقّعة على `main` تضعف سلسلة الإثبات |
 | **P0-5** | رؤية أمنية واحدة | عدّ التنبيهات المفتوحة (CodeQL · Secret · Dependabot) موثّقًا بالتاريخ | المالك | «CodeQL نجح» يظل ادعاءً لا إثباتًا |
 | **P0-6** | تشغيل `account-check` مرة واحدة على الإنتاج | تشغيل `workflow_dispatch` أخضر + خرجه مؤرشفًا | المالك/الوكيل بأمره | عزل الإنتاج يبقى غير مُثبت |
-| **P0-7** | بذر سياسة الحصص ثم الفرض (A4 → A5 بالترتيب) | `quota_policy` صفّ واحد (50) ثم `AGENT_QUOTA_ENFORCEMENT=1` ثم 3 قياسات (خصم/استرداد/503) | المالك | الوكيل بلا سقف، أو معطّل للجميع إن عُكس الترتيب |
+| **P0-7** | بذر سياسة الحصص ثم الفرض (A4 → A5 بالترتيب) — **الشطر الأول مُنجز ومقيس: صفّ واحد بسقف 50 (2026-12-26 09:35:38Z)** | المتبقي: `AGENT_QUOTA_ENFORCEMENT=1` ثم 3 قياسات (خصم/استرداد/503) | المالك | الوكيل بلا سقف، أو معطّل للجميع إن عُكس الترتيب |
 
 ### P1 · بعد إغلاق P0 كاملًا
 
