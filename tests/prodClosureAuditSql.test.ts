@@ -133,6 +133,17 @@ describe('حزمة تدقيق الإغلاق الإنتاجي — الانقيا
     }
   });
 
+  it('جرد pg_proc يطلب الأنواع الأربعة في المواضع الثلاثة (لا f/p وحدهما)', () => {
+    // PostgreSQL يمنح EXECUTE على التجميعات ودوال النوافذ أيضًا؛ استبعادها يُنتج
+    // `OK` كاذبة. تُثبَّت هنا كي لا تعود بلا أن يسقط اختبار.
+    const four = sqlOnly.match(/prokind in \('f', 'p', 'a', 'w'\)/g) ?? [];
+    expect(four.length).toBe(3); // (9-ب) · (9-ج) · CTE الدوال في (10)
+    expect(sqlOnly).not.toMatch(/prokind in \('f', 'p'\)/);
+    for (const kind of ["when 'a' then 'aggregate'", "when 'w' then 'window'", "when 'p' then 'procedure'"]) {
+      expect(sqlOnly).toContain(kind);
+    }
+  });
+
   it('لا تطلب من القارئ تفسير نجاح مجرَّد: كل فحص إجرائي يحمل verdict', () => {
     const verdicts = stripped.match(/as verdict/g) ?? [];
     expect(verdicts.length).toBeGreaterThanOrEqual(5);
@@ -225,7 +236,15 @@ describe('حزمة تدقيق الإغلاق الإنتاجي — التنفيذ
     const expectedFns = executable.find((q) => q.includes('expected_fn'))!;
 
     type TableRow = { tbl: string; can_truncate: boolean; verdict: string; privileges_granted: number };
-    type SeqRow = { seq: string; anon_select: boolean; verdict: string };
+    type SeqRow = {
+      seq: string;
+      anon_select: boolean;
+      auth_update: boolean;
+      service_usage: boolean;
+      service_select: boolean;
+      service_update: boolean;
+      verdict: string;
+    };
     type InvRow = { functions_total: number; anon_executable: number; auth_executable: number; public_executable: number; verdict: string };
     type InvDetail = { fn: string; public_exec: number; verdict: string };
     type BoardRow = { check_name: string; measured: string; verdict: string };
@@ -250,6 +269,16 @@ describe('حزمة تدقيق الإغلاق الإنتاجي — التنفيذ
       const seqRows = (await db.query<SeqRow>(seqQuery)).rows;
       expect(seqRows.length).toBeGreaterThan(0);
       expect(seqRows.some((r) => r.anon_select && r.verdict === 'ACTION-REVOKE')).toBe(true);
+      // service_role: ثلاثة أعمدة صريحة لا USAGE وحدها — والقيم تُقاس لا تُفترض
+      expect(seqRows.every((r) => typeof r.service_select === 'boolean')).toBe(true);
+      expect(seqRows.some((r) => r.service_usage)).toBe(true);
+      await db.exec('revoke usage, select on all sequences in schema public from anon');
+
+      // (ج-2) UPDATE على تتابع لـauthenticated — منح منفصل، لا يُغطيه USAGE/SELECT
+      await db.exec('grant update on all sequences in schema public to authenticated');
+      const afterUpdate = (await db.query<SeqRow>(seqQuery)).rows;
+      expect(afterUpdate.some((r) => r.auth_update && r.verdict === 'ACTION-REVOKE')).toBe(true);
+      await db.exec('revoke update on all sequences in schema public from authenticated');
 
       // (د) منح EXECUTE على كل دوال public لـanon — يجب أن يُلتقط في الجرد الشامل
       await db.exec('grant execute on all functions in schema public to anon');
@@ -280,6 +309,7 @@ describe('حزمة تدقيق الإغلاق الإنتاجي — التنفيذ
       await db.exec('revoke execute on all functions in schema public from public');
       await db.exec('revoke execute on all functions in schema public from anon');
       await db.exec('revoke usage, select on all sequences in schema public from anon');
+      await db.exec('revoke update on all sequences in schema public from authenticated');
       await db.exec('revoke truncate on public.quota_policy from anon');
     }
 
@@ -292,16 +322,134 @@ describe('حزمة تدقيق الإغلاق الإنتاجي — التنفيذ
     expect(cleanTable.verdict).toBe('OK');
   }, 60_000);
 
+  /**
+   * **الأنواع الأربعة في `pg_proc`:** f · p · a · w. الاختبار السابق يستخدم
+   * `GRANT EXECUTE ON ALL FUNCTIONS` — وهذا يغطي الدوال والتجميعات ودوال النوافذ
+   * **ولا يغطي الإجراءات** (تحتاج `ALL PROCEDURES`). لذلك نختبر كل نوع بكائن
+   * حقيقي: لو عادت الحزمة إلى `prokind in ('f','p')` لسقط هذا الاختبار.
+   */
+  it('جرد الروتينات يرى Aggregates ودوال النوافذ لا الدوال وحدها', async () => {
+    const inventory = executable.find((q) => q.includes('anon_executable'))!;
+    const detail = executable.find((q) => q.includes('public_exec'))!;
+    type Row = { fn: string; kind: string; anon_exec: boolean; public_exec: number; verdict: string };
+
+    await db.exec(
+      "create aggregate public.agg_probe(integer) (sfunc = int4pl, stype = integer, initcond = '0')"
+    );
+    await db.exec(
+      "create function public.win_probe(integer, integer) returns integer " +
+        "language internal immutable window as 'int4pl'"
+    );
+    try {
+      const rows = (await db.query<Row>(detail)).rows;
+      expect(rows.find((r) => r.fn === 'agg_probe')!.kind).toBe('aggregate');
+      expect(rows.find((r) => r.fn === 'win_probe')!.kind).toBe('window');
+      // الكائن الجديد يأخذ PUBLIC EXECUTE افتراضيًا في PostgreSQL — وهذا نفسه
+      // يجب أن يُرى فورًا، لا بعد منحٍ يدوي:
+      expect(rows.find((r) => r.fn === 'agg_probe')!.public_exec).toBeGreaterThan(0);
+      expect(rows.find((r) => r.fn === 'agg_probe')!.verdict).toBe('ACTION-REVOKE-EXECUTE');
+      await db.exec('revoke execute on function public.agg_probe(integer) from public');
+      await db.exec('revoke execute on function public.win_probe(integer, integer) from public');
+      // كما تفعل الترحيلات: الخادم وحده ينفّذ ⇒ وإلا فالحكم يتحوّل إلى
+      // REVIEW-SERVICE-CANNOT-EXECUTE (تعطّل، لا تسرّب)
+      await db.exec('grant execute on function public.agg_probe(integer) to service_role');
+      await db.exec('grant execute on function public.win_probe(integer, integer) to service_role');
+      const clean = (await db.query<Row>(detail)).rows;
+      expect(clean.find((r) => r.fn === 'agg_probe')!.verdict).toBe('OK');
+      expect(clean.find((r) => r.fn === 'win_probe')!.verdict).toBe('OK');
+
+      // ALL FUNCTIONS يغطي التجميع والنافذة…
+      await db.exec('grant execute on all functions in schema public to anon');
+      const granted = (await db.query<Row>(detail)).rows;
+      expect(granted.find((r) => r.fn === 'agg_probe')!.anon_exec).toBe(true);
+      expect(granted.find((r) => r.fn === 'win_probe')!.anon_exec).toBe(true);
+      expect(granted.find((r) => r.fn === 'agg_probe')!.verdict).toBe('ACTION-REVOKE-EXECUTE');
+      const inv = (await db.query<{ anon_executable: number; verdict: string }>(inventory)).rows[0]!;
+      expect(inv.anon_executable).toBeGreaterThan(1);
+      expect(inv.verdict).toBe('ACTION-REVOKE-EXECUTE');
+      await db.exec('revoke execute on all functions in schema public from anon');
+    } finally {
+      await db.exec('drop aggregate if exists public.agg_probe(integer)');
+      await db.exec('drop function if exists public.win_probe(integer, integer)');
+    }
+    expect((await db.query<{ anon_executable: number }>(inventory)).rows[0]!.anon_executable).toBe(0);
+  }, 60_000);
+
+  it('الإجراءات مستقلة: ALL FUNCTIONS لا يغطيها، ومنحها يُرى في الجرد', async () => {
+    const inventory = executable.find((q) => q.includes('anon_executable'))!;
+    const detail = executable.find((q) => q.includes('public_exec'))!;
+    type Row = { fn: string; kind: string; anon_exec: boolean; public_exec: number; verdict: string };
+
+    await db.exec("create procedure public.proc_probe(a integer) language sql as 'select 1'");
+    try {
+      expect((await db.query<Row>(detail)).rows.find((r) => r.fn === 'proc_probe')!.kind).toBe('procedure');
+      // الإجراء الجديد يأخذ PUBLIC EXECUTE افتراضيًا: نسحبه كي يقيس الاختبار
+      // أثر `ALL FUNCTIONS` وحده، لا أثر المنح الافتراضي.
+      await db.exec('revoke execute on procedure public.proc_probe(integer) from public');
+      expect((await db.query<Row>(detail)).rows.find((r) => r.fn === 'proc_probe')!.verdict).toBe(
+        'REVIEW-SERVICE-CANNOT-EXECUTE'
+      );
+      await db.exec('grant execute on procedure public.proc_probe(integer) to service_role');
+      expect((await db.query<Row>(detail)).rows.find((r) => r.fn === 'proc_probe')!.verdict).toBe('OK');
+
+      await db.exec('grant execute on all functions in schema public to anon');
+      const afterFns = (await db.query<Row>(detail)).rows.find((r) => r.fn === 'proc_probe')!;
+      expect(afterFns.anon_exec).toBe(false); // الإجراء خارج ALL FUNCTIONS — لا يُغطّى عرضًا
+      await db.exec('revoke execute on all functions in schema public from anon');
+
+      await db.exec('grant execute on procedure public.proc_probe(integer) to anon');
+      const afterProc = (await db.query<Row>(detail)).rows.find((r) => r.fn === 'proc_probe')!;
+      expect(afterProc.anon_exec).toBe(true);
+      expect(afterProc.verdict).toBe('ACTION-REVOKE-EXECUTE');
+      expect(
+        (await db.query<{ anon_executable: number; verdict: string }>(inventory)).rows[0]!.verdict
+      ).toBe('ACTION-REVOKE-EXECUTE');
+      await db.exec('revoke execute on procedure public.proc_probe(integer) from anon');
+    } finally {
+      await db.exec('drop procedure if exists public.proc_probe(integer)');
+    }
+    const clean = (await db.query<{ anon_executable: number; verdict: string }>(inventory)).rows[0]!;
+    expect(clean.anon_executable).toBe(0);
+    expect(clean.verdict).toBe('OK');
+  }, 60_000);
+
   it('لوحة النتائج لا تنهار إذا غاب جدول سجل الترحيلات', async () => {
     const scoreboard = executable.find((q) => q.includes('public relations (tables+views)'))!;
     const before = await db.query<{ check_name: string; verdict: string; measured: string }>(scoreboard);
-    expect(before.rows.length).toBe(12);
+    expect(before.rows.length).toBe(13);
     expect(before.rows.every((r) => typeof r.verdict === 'string' && r.verdict.length > 0)).toBe(true);
     // عتبات اللوحة لا تُنذر كذبًا على قاعدة سليمة: العلاقات موجودة وكائنات الحصص كاملة
     const relations = before.rows.find((r) => r.check_name === 'public relations (tables+views)')!;
     expect(Number(relations.measured)).toBeGreaterThanOrEqual(12);
     expect(relations.verdict).toBe('OK');
     expect(before.rows.find((r) => r.check_name === 'quota objects + ensure fn')!.verdict).toBe('OK');
+
+    // (أ) حالة drive_file_index: الجدول غائب هنا (لا pgvector) ⇒ MISSING-MIGRATION
+    const driveOf = (rows: { check_name: string; measured: string; verdict: string }[]) =>
+      rows.find((r) => r.check_name === 'drive_file_index rows (est)')!;
+    expect(driveOf(before.rows as never).verdict).toBe('MISSING-MIGRATION');
+    expect(driveOf(before.rows as never).measured).toBe('absent');
+
+    // (ب) جدول موجود بلا إحصاءات ⇒ الحالة الوسطى صريحة، لا تُقرأ صفرًا ولا فشلًا
+    await db.exec('create table public.drive_file_index (id bigint)');
+    const noStats = driveOf(
+      (await db.query<{ check_name: string; measured: string; verdict: string }>(scoreboard)).rows
+    );
+    expect(['INFO-STATS-NOT-COLLECTED-YET', 'INFO-CHECK-EXACT-8B']).toContain(noStats.verdict);
+
+    // (ج) جدول موجود وعدد الصفوف صفر ⇒ «اقرأ العدد الدقيق في (8-ب)»، لا NO-INDEX-YET
+    await db.exec('analyze public.drive_file_index');
+    const zeroState = driveOf((await db.query<{ check_name: string; measured: string; verdict: string }>(scoreboard)).rows);
+    expect(zeroState.measured).toBe('0');
+    expect(zeroState.verdict).toBe('INFO-CHECK-EXACT-8B');
+
+    // (د) صفّ حقيقي ⇒ INDEXING-ACTIVE (والتقدير يتحرك بعد analyze)
+    await db.exec('insert into public.drive_file_index (id) values (1)');
+    await db.exec('analyze public.drive_file_index');
+    const activeState = driveOf((await db.query<{ check_name: string; measured: string; verdict: string }>(scoreboard)).rows);
+    expect(activeState.verdict).toBe('INDEXING-ACTIVE');
+    expect(Number(activeState.measured)).toBeGreaterThan(0);
+    await db.exec('drop table public.drive_file_index');
 
     // إسقاط السجل في قاعدة الاختبار (لا في الإنتاج) وإعادة تشغيل اللوحة
     await db.exec('drop table supabase_migrations.schema_migrations');

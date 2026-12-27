@@ -278,6 +278,8 @@ order by c.relname;
 -- 4-د) التتابعات (sequences) — الصلاحيات الثلاث، لا USAGE وحدها.
 --       ترحيلان في الشجرة يسحبانها صراحةً (`revoke_*_seq_privs`).
 --       المتوقع: anon/auth = false في USAGE وSELECT وUPDATE · service_role = true.
+--       `REVIEW-SERVICE-CANNOT-USE-SEQUENCE` ليس تسرّبًا: هو احتمال فشل الكتابة
+--       التي تعتمد على `nextval` (عمود `bigserial`). يُذكر ليُقاس، لا ليُخيف.
 --       لا يكفي USAGE: `select` على التتابع يكشف آخر قيمة، و`update` يحرّكها.
 select c.relname                                                              as seq,
        pg_catalog.has_sequence_privilege('anon', c.oid, 'usage')              as anon_usage,
@@ -287,13 +289,21 @@ select c.relname                                                              as
        pg_catalog.has_sequence_privilege('authenticated', c.oid, 'select')    as auth_select,
        pg_catalog.has_sequence_privilege('authenticated', c.oid, 'update')    as auth_update,
        pg_catalog.has_sequence_privilege('service_role', c.oid, 'usage')      as service_usage,
+       pg_catalog.has_sequence_privilege('service_role', c.oid, 'select')     as service_select,
+       pg_catalog.has_sequence_privilege('service_role', c.oid, 'update')     as service_update,
        case when pg_catalog.has_sequence_privilege('anon', c.oid, 'usage')
                   or pg_catalog.has_sequence_privilege('anon', c.oid, 'select')
                   or pg_catalog.has_sequence_privilege('anon', c.oid, 'update')
                   or pg_catalog.has_sequence_privilege('authenticated', c.oid, 'usage')
                   or pg_catalog.has_sequence_privilege('authenticated', c.oid, 'select')
                   or pg_catalog.has_sequence_privilege('authenticated', c.oid, 'update')
-               then 'ACTION-REVOKE' else 'OK' end                            as verdict
+               then 'ACTION-REVOKE'
+            -- تسرّب ≠ تعطّل: الثاني ليس خطر أمني بل احتمال فشل الكتابة التي
+            -- تعتمد على nextval. نفصلهما كي لا يُقرأ أحدهما مكان الآخر.
+            when not pg_catalog.has_sequence_privilege('service_role', c.oid, 'usage')
+             and not pg_catalog.has_sequence_privilege('service_role', c.oid, 'update')
+               then 'REVIEW-SERVICE-CANNOT-USE-SEQUENCE'
+            else 'OK' end                                                   as verdict
 from pg_catalog.pg_class c
 join pg_catalog.pg_namespace n on n.oid = c.relnamespace
 where n.nspname = 'public' and c.relkind = 'S'
@@ -524,11 +534,15 @@ order by wanted.fn;
 --      «هل هناك أي شيء آخر يمكن لـanon/authenticated تنفيذه؟». سؤال ثانٍ لا
 --      يغطيه الأول، وبدونه لا يصحّ القول «لا صلاحيات تنفيذ غير مقصودة».
 --      المتوقع: anon_exec/auth_exec = false في كل صف · verdict = OK.
---      (يقتصر على prokind = f/p: الدوال والإجراءات. التجميعات prokind = a تُنفَّذ
---       عبر مشغّل الاستعلام لا بـEXECUTE مباشر، ولذلك لا تُحسب هنا.)
+--      **الأنواع الأربعة كلها:** f = function · p = procedure · a = aggregate ·
+--      w = window. استبعاد a أو w يُنتج `OK` كاذبة: PostgreSQL يمنح EXECUTE على
+--      التجميعات ودوال النوافذ، و`ALL FUNCTIONS` يغطيها لكنه **لا يغطي الإجراءات**
+--      (تلك تحتاج `ALL PROCEDURES`) — أي أن كل نوع يحتاج فحصًا مستقلًا.
 select p.proname                                                              as fn,
        pg_catalog.pg_get_function_identity_arguments(p.oid)                    as signature,
-       case p.prokind when 'p' then 'procedure' when 'a' then 'aggregate'
+       case p.prokind when 'p' then 'procedure'
+                      when 'a' then 'aggregate'
+                      when 'w' then 'window'
                       else 'function' end                                      as kind,
        p.prosecdef                                                             as security_definer,
        pg_catalog.has_function_privilege('anon',          p.oid, 'execute')    as anon_exec,
@@ -550,7 +564,7 @@ select p.proname                                                              as
             else 'OK' end                                                      as verdict
 from pg_catalog.pg_proc p
 join pg_catalog.pg_namespace n on n.oid = p.pronamespace
-where n.nspname = 'public' and p.prokind in ('f', 'p')
+where n.nspname = 'public' and p.prokind in ('f', 'p', 'a', 'w')
 order by p.proname, signature;
 
 
@@ -561,7 +575,7 @@ with fn as (
   select p.oid, p.prokind, p.proacl, p.proowner
   from pg_catalog.pg_proc p
   join pg_catalog.pg_namespace n on n.oid = p.pronamespace
-  where n.nspname = 'public' and p.prokind in ('f', 'p')
+  where n.nspname = 'public' and p.prokind in ('f', 'p', 'a', 'w')
 )
 select count(*)                                                                 as functions_total,
        count(*) filter (where pg_catalog.has_function_privilege('anon', fn.oid, 'execute'))          as anon_executable,
@@ -642,6 +656,14 @@ with t as (
       or pg_catalog.has_sequence_privilege('authenticated', c.oid, 'usage')
       or pg_catalog.has_sequence_privilege('authenticated', c.oid, 'select')
       or pg_catalog.has_sequence_privilege('authenticated', c.oid, 'update'))
+), sqs as (
+  select count(*)                                                                     as sequences_total,
+         count(*) filter (where not pg_catalog.has_sequence_privilege('service_role', c.oid, 'usage')
+                            and not pg_catalog.has_sequence_privilege('service_role', c.oid, 'update'))
+                                                                                      as sequences_service_unusable
+  from pg_catalog.pg_class c
+  join pg_catalog.pg_namespace n on n.oid = c.relnamespace
+  where n.nspname = 'public' and c.relkind = 'S'
 ), fn as (
   select count(*) filter (where pg_catalog.has_function_privilege('anon', p.oid, 'execute')
                              or pg_catalog.has_function_privilege('authenticated', p.oid, 'execute'))
@@ -653,7 +675,7 @@ with t as (
          count(*) as functions_total
   from pg_catalog.pg_proc p
   join pg_catalog.pg_namespace n on n.oid = p.pronamespace
-  where n.nspname = 'public' and p.prokind in ('f', 'p')
+  where n.nspname = 'public' and p.prokind in ('f', 'p', 'a', 'w')
 ), q as (
   select (pg_catalog.to_regclass('public.workspace_quotas') is not null)::int
        + (pg_catalog.to_regclass('public.workspace_quota_reservations') is not null)::int
@@ -666,7 +688,13 @@ with t as (
                     where s.schemaname = 'supabase_migrations'
                       and s.relname = 'schema_migrations'), 0)                    as migrations_est
 ), d as (
-  select coalesce((select s.n_live_tup from pg_catalog.pg_stat_user_tables s
+  -- ثلاث حقائق منفصلة، لا واحدة: هل الجدول موجود؟ هل للإحصاءات صفّ أصلًا؟ وما التقدير؟
+  -- `n_live_tup` تقدير إحصائي لا عدد؛ فالصفر لا يُثبت أن الفهرس فارغ. الصفر هنا
+  -- ⇒ «اقرأ (8-ب)» حيث `count(*)` الدقيق.
+  select pg_catalog.to_regclass('public.drive_file_index') is not null                as table_exists,
+         exists (select 1 from pg_catalog.pg_stat_user_tables s
+                  where s.schemaname = 'public' and s.relname = 'drive_file_index')     as stats_present,
+         coalesce((select s.n_live_tup from pg_catalog.pg_stat_user_tables s
                     where s.schemaname = 'public' and s.relname = 'drive_file_index'), 0) as drive_est_rows
 )
 select 'public relations (tables+views)' as check_name, (t.tables_total + t.views_total)::text as measured,
@@ -682,6 +710,11 @@ union all select 'tables granting authenticated (8 privs)', a.tables_auth_grants
        case when a.tables_auth_grants = 0 then 'OK' else 'ACTION-REVOKE' end from a
 union all select 'sequences granting anon/auth', sq.sequences_exposed::text, '0',
        case when sq.sequences_exposed = 0 then 'OK' else 'ACTION-REVOKE' end from sq
+union all select 'sequences usable by service_role',
+       (sqs.sequences_total - sqs.sequences_service_unusable)::text || ' of ' || sqs.sequences_total::text,
+       'all',
+       case when sqs.sequences_service_unusable = 0 then 'OK'
+            else 'REVIEW-SERVICE-CANNOT-USE-SEQUENCE' end from sqs
 union all select 'public functions executable by anon/auth', fn.functions_exposed::text,
        '0 of ' || fn.functions_total::text,
        case when fn.functions_exposed = 0 then 'OK' else 'ACTION-REVOKE-EXECUTE' end from fn
@@ -700,8 +733,13 @@ union all select 'migrations registered (est)', h.migrations_est::text, '>= 22 �
             when h.migrations_est >= 22 then 'OK'
             when h.migrations_est > 0 then 'REVIEW'
             else 'INFO-STATS-NOT-COLLECTED-YET' end from h
-union all select 'drive_file_index rows (est)', d.drive_est_rows::text, '0 until first indexing',
-       case when d.drive_est_rows = 0 then 'NO-INDEX-YET' else 'INDEXING-ACTIVE' end from d;
+union all select 'drive_file_index rows (est)',
+       case when not d.table_exists then 'absent' else d.drive_est_rows::text end,
+       'exact count in (8-ب)',
+       case when not d.table_exists            then 'MISSING-MIGRATION'
+            when not d.stats_present           then 'INFO-STATS-NOT-COLLECTED-YET'
+            when d.drive_est_rows = 0          then 'INFO-CHECK-EXACT-8B'
+            else 'INDEXING-ACTIVE' end from d;
 
 
 -- ============================================================================

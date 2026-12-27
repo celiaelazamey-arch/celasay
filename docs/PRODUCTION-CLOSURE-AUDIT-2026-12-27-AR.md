@@ -118,17 +118,21 @@ https://fjvwinhmqrgpegcpkwwb.supabase.co/auth/v1/callback
 | (3) RLS | الحالة لكل جدول | `rls_enabled` + `policies` + `verdict` |
 | (4) + (4-ب) | الجداول لـ`anon` ثم `authenticated`: **ثماني صلاحيات** لكل دور — SELECT · INSERT · UPDATE · DELETE · TRUNCATE · REFERENCES · TRIGGER · MAINTAIN (محروسة بإصدار الخادم) + منح `PUBLIC` | `privileges_granted` + `ACTION-REVOKE` |
 | (4-ج) | الجداول لـ`service_role` | `REVIEW-SERVICE-CANNOT-READ` · `REVIEW-DELETE-NOT-REVOKED` |
-| (4-د) | التتابعات: **USAGE · SELECT · UPDATE** لثلاثة أدوار (لا USAGE وحدها) | `ACTION-REVOKE` |
+| (4-د) | التتابعات: **USAGE · SELECT · UPDATE** لثلاثة أدوار (لا USAGE وحدها) — وعمود صريح لكل صلاحية لـ`service_role` | `ACTION-REVOKE` للتسرّب · `REVIEW-SERVICE-CANNOT-USE-SEQUENCE` للتعطّل (مفصولان) |
 | (4-هـ) | صلاحية المخطط | معلوماتي بلا verdict — لتجنّب إنذار كاذب |
 | (5) الترحيلات | السجل + المكرر + الأربعة الحصصية | `registered` لكل نسخة |
 | (6) الحصص | الجداول والدوال الخمس وتوقيعاتها | `MISSING-MIGRATION` بالنص |
 | (7) البذر | `quota_policy` + عدد الحصص + من بلا صفّ | `PENDING-OWNER-SEED` أو `OK` |
 | (8) Drive | الوجود + العدد + امتداد `vector` | `NO-INDEX-YET` أو `INDEXING-ACTIVE` |
 | (9) | 13 دالة متوقعة: وجودًا وصلاحية تنفيذ | `MISSING-MIGRATION` / `ACTION-REVOKE-EXECUTE` |
-| (9-ب) + (9-ج) | **جرد شامل** لكل دالة وإجراء في `public` (لا عيّنة) + ملخص أعداد + **منح `PUBLIC` صراحةً** | `anon_executable = 0` · `auth_executable = 0` · `public_executable = 0` |
-| (10) اللوحة | اثنا عشر رقمًا في استعلام واحد، **بلا قراءة مباشرة لسجل الترحيلات** (فلا تنهار إن غاب: `to_regclass` + إحصاء الكتالوج) | كل صف يحمل `measured` و`expected` و`verdict` |
+| (9-ب) + (9-ج) | **جرد شامل لكل الأنواع الأربعة** في `pg_proc`: `f` function · `p` procedure · `a` aggregate · `w` window + ملخص أعداد + **منح `PUBLIC` صراحةً** | `anon_executable = 0` · `auth_executable = 0` · `public_executable = 0` |
+| (10) اللوحة | **ثلاثة عشر صفًا** في استعلام واحد، **بلا قراءة مباشرة لسجل الترحيلات** (فلا تنهار إن غاب: `to_regclass` + إحصاء الكتالوج) | كل صف يحمل `measured` و`expected` و`verdict` · و`drive_file_index` بأربع حالات مفصولة |
 
 **كيف أُثبت أن الحزمة سليمة بلا تشغيلها على `fjv`:** نُفِّذت كل استعلاماتها فعليًا على PostgreSQL (PGlite) بعد تطبيق **24/24** ترحيلًا من الشجرة مع نموذج أدوار Supabase؛ ويحرسها `tests/prodClosureAuditSql.test.ts` (10 اختبارات) الذي يُسقط الحزمة إن تسرّبت كلمة كتابة أو استُدعيت دالة من `public` — **وأُسقط عمدًا مرتين**: بإضافة `insert` (سقط: «تحوي insert») وبإضافة `select public.ensure_workspace_quota(...)` (سقط: «استدعاء دالة من public»)، ثم أُعيد فنجح.
+
+**حدود الإحصاء التقديري:** `n_live_tup` تقدير لا عدد، فصفرُه لا يُثبت أن `drive_file_index` فارغ. لذلك للجدول أربع حالات مفصولة: غائب ⇒ `MISSING-MIGRATION` · موجود بلا إحصاءات ⇒ `INFO-STATS-NOT-COLLECTED-YET` · تقديره صفر ⇒ `INFO-CHECK-EXACT-8B` (والعدد الدقيق في (8-ب) عبر `count(*)`) · أكبر من صفر ⇒ `INDEXING-ACTIVE`. وفي التتابعات فُصل التسرّب عن التعطّل: `ACTION-REVOKE` مقابل `REVIEW-SERVICE-CANNOT-USE-SEQUENCE`.
+
+**اختبارات الأنواع الأربعة:** تُنشأ `aggregate` و`window function` و`procedure` حقيقية في قاعدة الاختبار؛ `aggregate`/`window` يأخذان `PUBLIC EXECUTE` **افتراضيًا** فيُكشفان قبل أي منح يدوي، و`GRANT EXECUTE ON ALL FUNCTIONS` يغطيهما **ولا يغطي الإجراء** (يحتاج `ALL PROCEDURES`) — وهذا مُثبت في اختبار مستقل، لا مستنتج من التوثيق.
 
 **والأهم — أن `OK` ليست نتيجة غياب فحص:** يمنح الاختبار السلبي صلاحيات خطرة **فعلًا** على قاعدة الاختبار ثم يسحبها: `grant truncate` لـanon ⇒ (4) تصير `ACTION-REVOKE` و`privileges_granted > 0`؛ `grant usage, select` على تتابع ⇒ (4-د) تصير `ACTION-REVOKE` (ولو فُحص USAGE وحدها لبقي `OK`)؛ `grant execute on all functions` ⇒ (9-ب) و(9-ج) و(10) تصير `ACTION-REVOKE-EXECUTE`؛ ومثلها `grant execute … to public` وحدها بلا منحٍ لأي دور (يُقاس عمود `public_exec`/`public_executable`)؛ وبعد السحب تعود `OK`. ويُثبت اختبار آخر أن اللوحة (10) تعرض `REVIEW-NO-HISTORY-TABLE` عند غياب جدول السجل بدل أن تنهار.
 
