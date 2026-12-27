@@ -316,39 +316,84 @@ async function tryEnqueueOfflineJob(params: {
 function sseResponse(
   producer: (
     emit: (event: 'chunk' | 'status' | 'done' | 'error', data: unknown) => void,
-    signal: AbortSignal
+    signal: AbortSignal,
+    markFailed: () => void
   ) => Promise<void>,
-  signal: AbortSignal
+  signal: AbortSignal,
+  onComplete: (status: number) => Promise<void>
 ): Response {
   const encoder = new TextEncoder();
+  let outcome: 'pending' | 'success' | 'failure' = 'pending';
+  let settlement: Promise<void> | null = null;
+  const markFailed = () => {
+    outcome = 'failure';
+  };
+
+  // Settlement is shared by abort, cancellation and the producer's finally
+  // block, so it can happen only once even when several signals race.
+  const settle = (status: number): Promise<void> => {
+    if (!settlement) {
+      settlement = Promise.resolve()
+        .then(() => onComplete(status))
+        .catch(() => {
+          // A refund failure must not prevent the response stream from closing.
+        });
+    }
+    return settlement;
+  };
+
   const stream = new ReadableStream({
     async start(controller) {
       let closed = false;
-      const onAbort = () => {
+      const close = () => {
         if (!closed) {
           closed = true;
           try {
             controller.close();
           } catch {
-            // already closed
+            // already closed or cancelled
           }
         }
+      };
+      const onAbort = () => {
+        if (outcome !== 'success') outcome = 'failure';
+        close();
+        void settle(outcome === 'success' ? 200 : 500);
       };
       signal.addEventListener('abort', onAbort, { once: true });
       const emit = (event: 'chunk' | 'status' | 'done' | 'error', data: unknown) => {
         if (closed || signal.aborted) return;
+        if (event === 'error') outcome = 'failure';
+        if (event === 'done' && outcome !== 'failure') outcome = 'success';
         controller.enqueue(
           encoder.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`)
         );
       };
       try {
-        await producer(emit, signal);
+        if (signal.aborted) {
+          onAbort();
+          return;
+        }
+        await producer(emit, signal, markFailed);
       } catch {
-        if (!signal.aborted) emit('error', { error: 'agent-stream-failed' });
+        outcome = 'failure';
+        if (!signal.aborted) {
+          try {
+            emit('error', { error: 'agent-stream-failed' });
+          } catch {
+            // The client may have cancelled the stream already.
+          }
+        }
       } finally {
         signal.removeEventListener('abort', onAbort);
-        onAbort();
+        if (signal.aborted && outcome !== 'success') outcome = 'failure';
+        close();
+        await settle(outcome === 'success' ? 200 : 500);
       }
+    },
+    cancel() {
+      outcome = 'failure';
+      return settle(500);
     },
   });
   return new Response(stream, {
@@ -490,7 +535,10 @@ export async function POST(req: NextRequest) {
   // حجز الحصة لهذا الطلب (null = الفرض مطفأ أو الهوية معفاة).
   let pendingQuota: PendingQuota | null = null;
 
-  // نقطة الخروج الوحيدة للمسار (كل `return` يمرّ من هنا) ⇒ تسوية واحدة للحصة:
+  const applyCookies = <T extends Response>(res: T): T =>
+    (auth.applyCookies ?? ((r: T) => r))(res);
+
+  // نقطة الخروج الوحيدة للمسار غير البثّي (كل `return` يمرّ من هنا) ⇒ تسوية واحدة للحصة:
   // نجاح = يبقى الخصم، خطأ = استرداد. لا مسار يهرب من التسوية.
   const withCookies = async <T extends Response>(res: T): Promise<T> => {
     if (pendingQuota) {
@@ -498,7 +546,16 @@ export async function POST(req: NextRequest) {
       pendingQuota = null;
       await settleAgentQuota(settled, res.status);
     }
-    return (auth.applyCookies ?? ((r: T) => r))(res);
+    return applyCookies(res);
+  };
+
+  // استجابة SSE تُرجع 200 قبل اكتمال Producer. لذلك لا نستدعي withCookies هنا:
+  // تُسوّى الحصة فقط بعد done، أو عند abort/فشل البث، وليس عند إنشاء Response.
+  const settleStreamQuota = async (status: number): Promise<void> => {
+    if (!pendingQuota) return;
+    const settled = pendingQuota;
+    pendingQuota = null;
+    await settleAgentQuota(settled, status);
   };
 
   const csrf = checkCookieSameOrigin(req);
@@ -743,17 +800,19 @@ export async function POST(req: NextRequest) {
     }
 
     if (wantsStream) {
-      return withCookies(
-        sseResponse(async (emit, signal) => {
+      const response = sseResponse(
+        async (emit, signal, markFailed) => {
           // Stream-safe PII rehydration: a placeholder may split across chunk
           // boundaries, so deltas pass through a hold-back rehydrator and the
           // authoritative 'done' payload is always fully rehydrated.
           const streamRh = createStreamRehydrator(piiVault);
+          let externalFailed = false;
           const emitDelta = (delta: string) => {
             const safe = streamRh.push(delta);
             if (safe) emit('chunk', { delta: safe });
           };
-          const finishWith = (payload: AgentPayload) => {
+          const finishWith = (payload: AgentPayload, failed = false) => {
+            if (failed) markFailed();
             const tail = streamRh.flush();
             if (tail) emit('chunk', { delta: tail });
             emit('done', rehydratePayload(payload, piiVault));
@@ -780,8 +839,10 @@ export async function POST(req: NextRequest) {
                   finishWith(streamed);
                   return;
                 }
+                externalFailed = true;
               } catch (err) {
                 if (signal.aborted) return;
+                externalFailed = true;
                 if (emittedDelta) emit('status', { phase: 'reset' });
                 const streamErrCode = sanitizeFallbackReason(err);
                 console.warn('External SSE unavailable:', streamErrCode);
@@ -794,7 +855,7 @@ export async function POST(req: NextRequest) {
                   Date.now() - streamStartedAt >= STREAM_FALLBACK_BUDGET_MS;
                 if (skipBufferedRetry) {
                   const builtin = runBuiltinAgent(prompt, lang, mode, modelId, enabledConnectors, currentFiles);
-                  finishWith({ ...builtin, fallbackReason: streamErrCode });
+                  finishWith({ ...builtin, fallbackReason: streamErrCode }, true);
                   return;
                 }
               }
@@ -845,11 +906,13 @@ export async function POST(req: NextRequest) {
                 finishWith(external);
                 return;
               }
+              externalFailed = true;
             } catch (err) {
               if (signal.aborted) return;
+              externalFailed = true;
               const reason = sanitizeFallbackReason(err);
               const builtin = runBuiltinAgent(prompt, lang, mode, modelId, enabledConnectors, currentFiles);
-              finishWith({ ...builtin, fallbackReason: reason });
+              finishWith({ ...builtin, fallbackReason: reason }, true);
               return;
             }
           }
@@ -866,9 +929,12 @@ export async function POST(req: NextRequest) {
             }
             await new Promise((r) => setTimeout(r, 8));
           }
-          finishWith(builtin);
-        }, req.signal)
+          finishWith(builtin, externalFailed);
+        },
+        req.signal,
+        settleStreamQuota
       );
+      return applyCookies(response);
     }
 
     // الذاكرة الدلالية: تُفحص قبل النموذج، ولا تُستخدم إلا لطلب بسيط خالٍ من
