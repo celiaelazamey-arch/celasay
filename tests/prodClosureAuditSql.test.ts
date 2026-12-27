@@ -221,11 +221,13 @@ describe('حزمة تدقيق الإغلاق الإنتاجي — التنفيذ
     const seqQuery = executable.find((q) => q.includes("has_sequence_privilege('anon', c.oid, 'usage')"))!;
     const inventory = executable.find((q) => q.includes('anon_executable'))!;
     const board = executable.find((q) => q.includes('public relations (tables+views)'))!;
+    const inventoryDetail = executable.find((q) => q.includes('public_exec'))!;
     const expectedFns = executable.find((q) => q.includes('expected_fn'))!;
 
     type TableRow = { tbl: string; can_truncate: boolean; verdict: string; privileges_granted: number };
     type SeqRow = { seq: string; anon_select: boolean; verdict: string };
-    type InvRow = { functions_total: number; anon_executable: number; auth_executable: number; verdict: string };
+    type InvRow = { functions_total: number; anon_executable: number; auth_executable: number; public_executable: number; verdict: string };
+    type InvDetail = { fn: string; public_exec: number; verdict: string };
     type BoardRow = { check_name: string; measured: string; verdict: string };
     type ExpectedRow = { expected_fn: string; verdict: string };
 
@@ -262,7 +264,20 @@ describe('حزمة تدقيق الإغلاق الإنتاجي — التنفيذ
       // (هـ) والقائمة المتوقعة (9) تلتقط الدالة المحددة بالاسم
       const expected = (await db.query<ExpectedRow>(expectedFns)).rows;
       expect(verdictOf(expected, 'purge_expired_data')).toBe('ACTION-REVOKE-EXECUTE');
+
+      // (و) ومنح PUBLIC وحده — بلا منح صريح لأي دور — يجب أن يُرى أيضًا
+      await db.exec('revoke execute on all functions in schema public from anon');
+      expect((await db.query<InvRow>(inventory)).rows[0]!.anon_executable).toBe(0);
+      await db.exec('grant execute on all functions in schema public to public');
+      const viaPublic = (await db.query<InvRow>(inventory)).rows[0]!;
+      expect(viaPublic.public_executable).toBeGreaterThan(0);
+      expect(viaPublic.verdict).toBe('ACTION-REVOKE-EXECUTE');
+      const detail = (await db.query<InvDetail>(inventoryDetail)).rows
+        .find((r) => r.fn === 'purge_expired_data')!;
+      expect(detail.public_exec).toBeGreaterThan(0);
+      expect(detail.verdict).toBe('ACTION-REVOKE-EXECUTE');
     } finally {
+      await db.exec('revoke execute on all functions in schema public from public');
       await db.exec('revoke execute on all functions in schema public from anon');
       await db.exec('revoke usage, select on all sequences in schema public from anon');
       await db.exec('revoke truncate on public.quota_policy from anon');
@@ -271,6 +286,7 @@ describe('حزمة تدقيق الإغلاق الإنتاجي — التنفيذ
     // (و) بعد السحب: الأحكام تعود OK — أي أن التحذير كان للصلاحية لا للاستعلام
     const cleanInv = (await db.query<InvRow>(inventory)).rows[0]!;
     expect(cleanInv.anon_executable).toBe(0);
+    expect(cleanInv.public_executable).toBe(0);
     expect(cleanInv.verdict).toBe('OK');
     const cleanTable = (await db.query<TableRow>(anonTable)).rows.find((r) => r.tbl === 'quota_policy')!;
     expect(cleanTable.verdict).toBe('OK');

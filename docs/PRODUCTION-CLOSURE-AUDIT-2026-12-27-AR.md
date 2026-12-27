@@ -125,12 +125,12 @@ https://fjvwinhmqrgpegcpkwwb.supabase.co/auth/v1/callback
 | (7) البذر | `quota_policy` + عدد الحصص + من بلا صفّ | `PENDING-OWNER-SEED` أو `OK` |
 | (8) Drive | الوجود + العدد + امتداد `vector` | `NO-INDEX-YET` أو `INDEXING-ACTIVE` |
 | (9) | 13 دالة متوقعة: وجودًا وصلاحية تنفيذ | `MISSING-MIGRATION` / `ACTION-REVOKE-EXECUTE` |
-| (9-ب) + (9-ج) | **جرد شامل** لكل دالة وإجراء في `public` (لا عيّنة) + ملخص أعداد | `anon_executable = 0` · `auth_executable = 0` |
-| (10) اللوحة | أحد عشر رقمًا في استعلام واحد، **بلا قراءة مباشرة لسجل الترحيلات** (فلا تنهار إن غاب: `to_regclass` + إحصاء الكتالوج) | كل صف يحمل `measured` و`expected` و`verdict` |
+| (9-ب) + (9-ج) | **جرد شامل** لكل دالة وإجراء في `public` (لا عيّنة) + ملخص أعداد + **منح `PUBLIC` صراحةً** | `anon_executable = 0` · `auth_executable = 0` · `public_executable = 0` |
+| (10) اللوحة | اثنا عشر رقمًا في استعلام واحد، **بلا قراءة مباشرة لسجل الترحيلات** (فلا تنهار إن غاب: `to_regclass` + إحصاء الكتالوج) | كل صف يحمل `measured` و`expected` و`verdict` |
 
 **كيف أُثبت أن الحزمة سليمة بلا تشغيلها على `fjv`:** نُفِّذت كل استعلاماتها فعليًا على PostgreSQL (PGlite) بعد تطبيق **24/24** ترحيلًا من الشجرة مع نموذج أدوار Supabase؛ ويحرسها `tests/prodClosureAuditSql.test.ts` (10 اختبارات) الذي يُسقط الحزمة إن تسرّبت كلمة كتابة أو استُدعيت دالة من `public` — **وأُسقط عمدًا مرتين**: بإضافة `insert` (سقط: «تحوي insert») وبإضافة `select public.ensure_workspace_quota(...)` (سقط: «استدعاء دالة من public»)، ثم أُعيد فنجح.
 
-**والأهم — أن `OK` ليست نتيجة غياب فحص:** يمنح الاختبار السلبي صلاحيات خطرة **فعلًا** على قاعدة الاختبار ثم يسحبها: `grant truncate` لـanon ⇒ (4) تصير `ACTION-REVOKE` و`privileges_granted > 0`؛ `grant usage, select` على تتابع ⇒ (4-د) تصير `ACTION-REVOKE` (ولو فُحص USAGE وحدها لبقي `OK`)؛ `grant execute on all functions` ⇒ (9-ب) و(9-ج) و(10) تصير `ACTION-REVOKE-EXECUTE`؛ وبعد السحب تعود `OK`. ويُثبت اختبار آخر أن اللوحة (10) تعرض `REVIEW-NO-HISTORY-TABLE` عند غياب جدول السجل بدل أن تنهار.
+**والأهم — أن `OK` ليست نتيجة غياب فحص:** يمنح الاختبار السلبي صلاحيات خطرة **فعلًا** على قاعدة الاختبار ثم يسحبها: `grant truncate` لـanon ⇒ (4) تصير `ACTION-REVOKE` و`privileges_granted > 0`؛ `grant usage, select` على تتابع ⇒ (4-د) تصير `ACTION-REVOKE` (ولو فُحص USAGE وحدها لبقي `OK`)؛ `grant execute on all functions` ⇒ (9-ب) و(9-ج) و(10) تصير `ACTION-REVOKE-EXECUTE`؛ ومثلها `grant execute … to public` وحدها بلا منحٍ لأي دور (يُقاس عمود `public_exec`/`public_executable`)؛ وبعد السحب تعود `OK`. ويُثبت اختبار آخر أن اللوحة (10) تعرض `REVIEW-NO-HISTORY-TABLE` عند غياب جدول السجل بدل أن تنهار.
 
 ---
 

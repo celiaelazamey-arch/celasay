@@ -534,8 +534,16 @@ select p.proname                                                              as
        pg_catalog.has_function_privilege('anon',          p.oid, 'execute')    as anon_exec,
        pg_catalog.has_function_privilege('authenticated', p.oid, 'execute')    as auth_exec,
        pg_catalog.has_function_privilege('service_role',  p.oid, 'execute')    as service_exec,
+       -- منح صريح للدور العام PUBLIC (grantee = 0): يسري على anon/authenticated
+       -- ضمنًا. نُظهره عمودًا مستقلًا كي لا يعتمد الحكم على استنتاجٍ ضمني.
+       (select count(*) from pg_catalog.aclexplode(
+                 coalesce(p.proacl, pg_catalog.acldefault('f', p.proowner))) a
+         where a.grantee = 0 and a.privilege_type = 'EXECUTE')                  as public_exec,
        case when pg_catalog.has_function_privilege('anon', p.oid, 'execute')
               or pg_catalog.has_function_privilege('authenticated', p.oid, 'execute')
+              or (select count(*) from pg_catalog.aclexplode(
+                         coalesce(p.proacl, pg_catalog.acldefault('f', p.proowner))) a
+                    where a.grantee = 0 and a.privilege_type = 'EXECUTE') > 0
               then 'ACTION-REVOKE-EXECUTE'
             when not pg_catalog.has_function_privilege('service_role', p.oid, 'execute')
               then 'REVIEW-SERVICE-CANNOT-EXECUTE'
@@ -550,7 +558,7 @@ order by p.proname, signature;
 --      anon_executable = 0 و auth_executable = 0 هما الرقم الذي يُغلق باب
 --      «صلاحيات تنفيذ غير مقصودة». service_cannot_execute > 0 = مسار معطّل.
 with fn as (
-  select p.oid, p.prokind
+  select p.oid, p.prokind, p.proacl, p.proowner
   from pg_catalog.pg_proc p
   join pg_catalog.pg_namespace n on n.oid = p.pronamespace
   where n.nspname = 'public' and p.prokind in ('f', 'p')
@@ -559,8 +567,14 @@ select count(*)                                                                 
        count(*) filter (where pg_catalog.has_function_privilege('anon', fn.oid, 'execute'))          as anon_executable,
        count(*) filter (where pg_catalog.has_function_privilege('authenticated', fn.oid, 'execute')) as auth_executable,
        count(*) filter (where not pg_catalog.has_function_privilege('service_role', fn.oid, 'execute')) as service_cannot_execute,
+       count(*) filter (where (select count(*) from pg_catalog.aclexplode(
+                                  coalesce(fn.proacl, pg_catalog.acldefault('f', fn.proowner))) a
+                                where a.grantee = 0 and a.privilege_type = 'EXECUTE') > 0)       as public_executable,
        case when count(*) filter (where pg_catalog.has_function_privilege('anon', fn.oid, 'execute')
-                                     or pg_catalog.has_function_privilege('authenticated', fn.oid, 'execute')) > 0
+                                     or pg_catalog.has_function_privilege('authenticated', fn.oid, 'execute')
+                                     or (select count(*) from pg_catalog.aclexplode(
+                                                coalesce(fn.proacl, pg_catalog.acldefault('f', fn.proowner))) a
+                                           where a.grantee = 0 and a.privilege_type = 'EXECUTE') > 0) > 0
               then 'ACTION-REVOKE-EXECUTE'
             when count(*) filter (where not pg_catalog.has_function_privilege('service_role', fn.oid, 'execute')) > 0
               then 'REVIEW-SERVICE-CANNOT-EXECUTE'
@@ -632,6 +646,10 @@ with t as (
   select count(*) filter (where pg_catalog.has_function_privilege('anon', p.oid, 'execute')
                              or pg_catalog.has_function_privilege('authenticated', p.oid, 'execute'))
            as functions_exposed,
+         count(*) filter (where (select count(*) from pg_catalog.aclexplode(
+                                    coalesce(p.proacl, pg_catalog.acldefault('f', p.proowner))) a
+                                  where a.grantee = 0 and a.privilege_type = 'EXECUTE') > 0)
+           as functions_public_granted,
          count(*) as functions_total
   from pg_catalog.pg_proc p
   join pg_catalog.pg_namespace n on n.oid = p.pronamespace
@@ -667,6 +685,9 @@ union all select 'sequences granting anon/auth', sq.sequences_exposed::text, '0'
 union all select 'public functions executable by anon/auth', fn.functions_exposed::text,
        '0 of ' || fn.functions_total::text,
        case when fn.functions_exposed = 0 then 'OK' else 'ACTION-REVOKE-EXECUTE' end from fn
+union all select 'public functions granted to PUBLIC', fn.functions_public_granted::text,
+       '0 of ' || fn.functions_total::text,
+       case when fn.functions_public_granted = 0 then 'OK' else 'ACTION-REVOKE-EXECUTE' end from fn
 union all select 'quota objects + ensure fn', q.quota_objects_present::text, '4',
        case when q.quota_objects_present = 4 then 'OK' else 'MISSING-MIGRATION' end from q
 union all select 'migration history table', case when h.history_exists then 'present' else 'ABSENT' end,
