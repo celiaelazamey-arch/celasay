@@ -73,12 +73,25 @@ export function resolveQueueEnv(
  */
 export async function deriveIdempotencyKey(
   userId: string,
-  payload: Pick<OfflineJobPayload, 'prompt' | 'mode' | 'modelId' | 'lang'>
+  payload: Pick<OfflineJobPayload, 'prompt' | 'mode' | 'modelId' | 'lang' | 'files'>
 ): Promise<string> {
+  // Do not normalize the prompt or discard files: two different requests must
+  // never share an idempotency key merely because their normalized text matches.
+  // JSON also keeps field boundaries unambiguous when content contains NULs or
+  // other delimiter-like characters.
   const data = new TextEncoder().encode(
-    `${userId}\u0000${payload.mode}\u0000${payload.modelId}\u0000${payload.lang}\u0000${payload.prompt
-      .replace(/\s+/g, ' ')
-      .trim()}`
+    JSON.stringify({
+      userId,
+      mode: payload.mode,
+      modelId: payload.modelId,
+      lang: payload.lang,
+      prompt: payload.prompt,
+      files: (payload.files ?? []).map((file) => ({
+        path: file.path,
+        content: file.content,
+        language: file.language,
+      })),
+    })
   );
   const digest = await crypto.subtle.digest('SHA-256', data);
   return Array.from(new Uint8Array(digest))
