@@ -1,4 +1,4 @@
-# قياس هوية قاعدة الإنتاج `fjv` — أول مخرج فعلي (2026-12-27)
+# قياس قاعدة الإنتاج `fjv` — الهوية والكائنات وRLS (2026-12-27)
 
 **من شغّله:** مالك المشروع، يدويًا في SQL Editor على لوحة Supabase — لا هذه الجلسة. موصل Supabase المتاح لهذه الجلسة يرى مشروعًا واحدًا (`yqzhgogmtscoqejuxplv`) ولا يرى `fjvwinhmqrgpegcpkwwb` (قياس `list_projects` في 2026-12-27)، ولا يوجد مسار شبكي من بيئة الجلسة إلى `db.fjvwinhmqrgpegcpkwwb.supabase.co:5432` (`Network is unreachable`) ولا HTTPS إليه (مقطوع في TLS).
 
@@ -42,6 +42,47 @@ postgres,17.12,13,1,2,true,true,true,true,true,true,true,true,LIKELY-PRODUCTION-
 - **لا يقول شيئًا عن صفوف الحصص** (`quota_policy` قد تكون فارغة = الفرض مطفأ) ولا عن صفوف الحصص المحسوبة: ذلك في (7-أ) و(7-ب).
 - **لا يقول شيئًا عن عدد صفوف فهرس Drive** الفعلي: (8-أ) تقدير و(8-ب) عدّ دقيق.
 - **`LIKELY` ليست `PROVEN`.** الحكم مبنيّ على كائنين اثنين قابلين للتغيير بـSQL بسيط؛ الشاهد الحاكم يبقى اسم المشروع في الواجهة.
+
+## المخرج الثاني: (2) جرد الكائنات
+
+```text
+S,sequence,2,"user_connectors_id_seq, workspace_files_id_seq"
+r,table,13,"account_entitlements, agent_messages, agent_sessions, drive_file_index, offline_agent_queue, quota_policy, response_cache, semantic_probe_samples, session_op_idempotency, user_connectors, workspace_files, workspace_quota_reservations, workspace_quotas"
+v,view,1,semantic_probe_daily
+```
+
+**مقارنة مع الشجرة (قياس قابل للتكرار):** استخراج `create table … public.X` من 24 ملف ترحيل يعطي **13 اسمًا**، وdiff مع أسماء `fjv` **فارغ**؛ والعرض الوحيد `semantic_probe_daily` مطابق أيضًا. أي: **لا جدول ناقص ولا جدول زائد**. (هذا يثبت *مجموعة الأسماء*، لا *تسجيل الترحيلات* — ذاك (5).)
+
+## المخرج الثالث: (3) RLS والسياسات
+
+```text
+account_entitlements,true,false,0,-1,OK          offline_agent_queue,true,false,0,-1,OK
+agent_messages,true,false,0,60,OK                quota_policy,true,false,0,-1,OK
+agent_sessions,true,false,0,11,OK                response_cache,true,false,0,-1,OK
+drive_file_index,true,false,0,42,OK              semantic_probe_samples,true,false,0,-1,OK
+session_op_idempotency,true,false,0,-1,OK        user_connectors,true,false,0,-1,OK
+workspace_files,true,false,0,44,OK               workspace_quota_reservations,true,false,0,-1,OK
+workspace_quotas,true,false,0,-1,OK
+```
+
+- **13/13** جدولًا عليها `rls_enabled = true` · `rls_forced = false` · `policies = 0` · `verdict = OK`. أي أن نموذج «منع افتراضي» قائم على الإنتاج كما في الشجرة (صفر `CREATE POLICY`).
+- `policies = 0` هنا **تصميم لا عيب**: لا قراءة عميل مباشرة؛ الخادم يقرأ بـ`service_role`.
+
+### إشارات من `est_rows` (تقدير `reltuples`، لا عدد)
+
+| الجدول | تقدير | القراءة |
+|---|---|---|
+| `agent_messages` | 60 | حركة فعلية |
+| `workspace_files` | 44 | مسار المزامنة **استُخدم** على الإنتاج |
+| `agent_sessions` | 11 | جلسات قائمة |
+| `drive_file_index` | 42 | **الفهرسة جرت بالفعل** على `fjv` — والحكم الدقيق في (8-ب) بـ`count(*)` |
+| الباقي | -1 | «لم تُحلَّل الإحصاءات»، لا صفرًا |
+
+**نتيجتان عمليتان:** (أ) سطر «المتوقع 0 حتى أول فهرسة» في القسم (8) **لا يصف `fjv`** — الفهرس فيه غير فارغ تقديرًا؛ (ب) وجود 44 صفًّا في `workspace_files` يُثبت أن الإدراج في هذا الجدول **حدث فعلًا** على الإنتاج، لكنه لا يُثبت أن `service_role` يستطيع ذلك **الآن** — قد تكون الصفوف كُتبت بدور آخر أو قبل ترحيل سحب الصلاحيات. الفاصل يبقى (4-د).
+
+## ما زال غير مقيس
+
+(5) تسجيل الترحيلات وعددُها · (4) و(4-ب) و(4-ج) و**(4-د)** و(9) الصلاحيات · (6) كائنات الحصص كدوال · (7) صفوف `quota_policy` والحصص · (8-ب) العدد الدقيق للفهرس · (10) اللوحة.
 
 ## الخطوة التالية بالترتيب المتفق عليه
 
