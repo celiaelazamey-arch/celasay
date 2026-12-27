@@ -317,17 +317,27 @@ function sseResponse(
   producer: (
     emit: (event: 'chunk' | 'status' | 'done' | 'error', data: unknown) => void,
     signal: AbortSignal,
-    markFailed: () => void
+    markFailed: () => void,
+    markProviderWork: () => void
   ) => Promise<void>,
   signal: AbortSignal,
   onComplete: (status: number) => Promise<void>
 ): Response {
   const encoder = new TextEncoder();
   let outcome: 'pending' | 'success' | 'failure' = 'pending';
+  let providerWork = false;
   let settlement: Promise<void> | null = null;
   const markFailed = () => {
     outcome = 'failure';
   };
+  const markProviderWork = () => {
+    providerWork = true;
+  };
+  // Aborting before external provider work is refundable. Once provider work
+  // has started, keep the charge; an actual provider failure still refunds via
+  // outcome='failure'. A normal done event always keeps the charge.
+  const statusForSettlement = () =>
+    outcome === 'failure' || (outcome !== 'success' && !providerWork) ? 500 : 200;
 
   // Settlement is shared by abort, cancellation and the producer's finally
   // block, so it can happen only once even when several signals race.
@@ -356,9 +366,8 @@ function sseResponse(
         }
       };
       const onAbort = () => {
-        if (outcome !== 'success') outcome = 'failure';
         close();
-        void settle(outcome === 'success' ? 200 : 500);
+        void settle(statusForSettlement());
       };
       signal.addEventListener('abort', onAbort, { once: true });
       const emit = (event: 'chunk' | 'status' | 'done' | 'error', data: unknown) => {
@@ -374,10 +383,10 @@ function sseResponse(
           onAbort();
           return;
         }
-        await producer(emit, signal, markFailed);
+        await producer(emit, signal, markFailed, markProviderWork);
       } catch {
-        outcome = 'failure';
         if (!signal.aborted) {
+          outcome = 'failure';
           try {
             emit('error', { error: 'agent-stream-failed' });
           } catch {
@@ -386,14 +395,12 @@ function sseResponse(
         }
       } finally {
         signal.removeEventListener('abort', onAbort);
-        if (signal.aborted && outcome !== 'success') outcome = 'failure';
         close();
-        await settle(outcome === 'success' ? 200 : 500);
+        await settle(statusForSettlement());
       }
     },
     cancel() {
-      outcome = 'failure';
-      return settle(500);
+      return settle(statusForSettlement());
     },
   });
   return new Response(stream, {
@@ -801,12 +808,16 @@ export async function POST(req: NextRequest) {
 
     if (wantsStream) {
       const response = sseResponse(
-        async (emit, signal, markFailed) => {
+        async (emit, signal, markFailed, markProviderWork) => {
           // Stream-safe PII rehydration: a placeholder may split across chunk
           // boundaries, so deltas pass through a hold-back rehydrator and the
           // authoritative 'done' payload is always fully rehydrated.
           const streamRh = createStreamRehydrator(piiVault);
           let externalFailed = false;
+          const markExternalFailure = () => {
+            externalFailed = true;
+            markFailed();
+          };
           const emitDelta = (delta: string) => {
             const safe = streamRh.push(delta);
             if (safe) emit('chunk', { delta: safe });
@@ -824,6 +835,7 @@ export async function POST(req: NextRequest) {
               let emittedDelta = false;
               try {
                 emit('status', { phase: 'streaming', simulated: false, modelId });
+                markProviderWork();
                 const streamed = await streamExternalLLM(
                   prompt,
                   lang,
@@ -839,10 +851,10 @@ export async function POST(req: NextRequest) {
                   finishWith(streamed);
                   return;
                 }
-                externalFailed = true;
+                markExternalFailure();
               } catch (err) {
                 if (signal.aborted) return;
-                externalFailed = true;
+                markExternalFailure();
                 if (emittedDelta) emit('status', { phase: 'reset' });
                 const streamErrCode = sanitizeFallbackReason(err);
                 console.warn('External SSE unavailable:', streamErrCode);
@@ -865,6 +877,7 @@ export async function POST(req: NextRequest) {
             // verify) produces the envelope, then reveal it progressively.
             try {
               emit('status', { phase: 'generating', simulated: false, modelId });
+              markProviderWork();
               const external = await runAgentLoop(
                 prompt,
                 lang,
@@ -906,10 +919,10 @@ export async function POST(req: NextRequest) {
                 finishWith(external);
                 return;
               }
-              externalFailed = true;
+              markExternalFailure();
             } catch (err) {
               if (signal.aborted) return;
-              externalFailed = true;
+              markExternalFailure();
               const reason = sanitizeFallbackReason(err);
               const builtin = runBuiltinAgent(prompt, lang, mode, modelId, enabledConnectors, currentFiles);
               finishWith({ ...builtin, fallbackReason: reason }, true);

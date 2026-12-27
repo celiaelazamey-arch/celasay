@@ -96,4 +96,60 @@ describe('agent SSE quota settlement', () => {
     expect(quotaMocks.settleAgentQuota).toHaveBeenCalledTimes(1);
     expect(quotaMocks.settleAgentQuota.mock.calls[0]?.[1]).toBe(500);
   });
+
+  it('keeps the charge when the client aborts after provider tokens', async () => {
+    const controller = new AbortController();
+    const encoder = new TextEncoder();
+    let upstreamController: ReadableStreamDefaultController<Uint8Array> | undefined;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation((_input: RequestInfo | URL, init?: RequestInit) => {
+        const body = new ReadableStream<Uint8Array>({
+          start(streamController) {
+            upstreamController = streamController;
+            streamController.enqueue(
+              encoder.encode(
+                `data: ${JSON.stringify({ choices: [{ delta: { content: 'provider token' } }] })}\n\n`
+              )
+            );
+          },
+        });
+        init?.signal?.addEventListener(
+          'abort',
+          () => {
+            try {
+              upstreamController?.close();
+            } catch {
+              // The upstream stream may already be closed.
+            }
+          },
+          { once: true }
+        );
+        return Promise.resolve(new Response(body, { status: 200 }));
+      })
+    );
+
+    const response = await agentPost(
+      request(controller.signal, {
+        mode: 'direct',
+        apiSettings: { provider: 'openai', apiKey: 'sk-test', baseUrl: '', customModel: '' },
+      })
+    );
+    const reader = response.body!.getReader();
+    const decoder = new TextDecoder();
+    let received = '';
+    while (!received.includes('event: chunk')) {
+      const { done, value } = await reader.read();
+      if (done) throw new Error('stream ended before the provider token arrived');
+      received += decoder.decode(value, { stream: true });
+    }
+    expect(received).toContain('provider token');
+
+    controller.abort();
+    while (!(await reader.read()).done) {
+      // Drain the closed client stream.
+    }
+    await vi.waitFor(() => expect(quotaMocks.settleAgentQuota).toHaveBeenCalledTimes(1));
+    expect(quotaMocks.settleAgentQuota.mock.calls[0]?.[1]).toBe(200);
+  });
 });
