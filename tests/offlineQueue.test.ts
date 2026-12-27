@@ -98,13 +98,30 @@ describe('isQueueEligible — لا بثّ، لا PII، لا حمولة ضخمة'
 });
 
 describe('معرف التكرار المشتقّ من المحتوى', () => {
-  it('حتمي، صالح للقيد، ويتغيّر بتغيّر الطلب', async () => {
+  it('حتمي، صالح للقيد، ويتغيّر بالنص الأصلي والملفات', async () => {
     const a = await deriveIdempotencyKey(USER, payload);
-    const b = await deriveIdempotencyKey(USER, { ...payload, prompt: ` ${payload.prompt} ` });
-    expect(a).toBe(b); // تطبيع المسافات
+    const same = await deriveIdempotencyKey(USER, { ...payload });
+    const differentWhitespace = await deriveIdempotencyKey(USER, {
+      ...payload,
+      prompt: ` ${payload.prompt} `,
+    });
+    expect(a).toBe(same);
+    expect(a).not.toBe(differentWhitespace); // النص الأصلي جزء من هوية الطلب
     expect(IDEMPOTENCY_KEY_PATTERN.test(a)).toBe(true);
     expect(await deriveIdempotencyKey(USER, { ...payload, modelId: 'other' })).not.toBe(a);
     expect(await deriveIdempotencyKey('other-user', payload)).not.toBe(a);
+
+    const fileA = {
+      path: 'a.ts',
+      content: 'const a = 1;',
+      language: 'typescript',
+    };
+    const fileB = { ...fileA, content: 'const a = 2;' };
+    const withFileA = await deriveIdempotencyKey(USER, { ...payload, files: [fileA] });
+    const withFileB = await deriveIdempotencyKey(USER, { ...payload, files: [fileB] });
+    const withoutFiles = await deriveIdempotencyKey(USER, payload);
+    expect(withFileA).not.toBe(withFileB);
+    expect(withFileA).not.toBe(withoutFiles);
   });
 
   it('قياس الحمولة بالبايت UTF-8', () => {
@@ -181,9 +198,12 @@ describe('claimQueuedJobs — سحب ذرّي بحدّ صغير', () => {
     expect(sent).toEqual({ p_limit: QUEUE_DRAIN_BATCH, p_user_id: USER });
   });
 
-  it('فشل السحب يعيد مصفوفة فارغة', async () => {
+  it('فشل السحب يرفع خطأً صريحًا بدل مصفوفة فارغة', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({}, { status: 503 })));
-    expect(await claimQueuedJobs(ENV)).toEqual([]);
+    await expect(claimQueuedJobs(ENV)).rejects.toMatchObject({
+      name: 'QueueClaimError',
+      reason: 'http',
+    });
   });
 });
 

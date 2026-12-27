@@ -87,11 +87,11 @@ describe('POST /api/agent/queue/drain — حالة الجدول معلنة', () 
     expect(body.scope).toBe('global');
   });
 
-  it('تعذّر الفحص ⟵ queueState=error صريح، والتصريف يبقى آمناً', async () => {
+  it('تعذّر الفحص والسحب ⟵ 503 صريح بدل نجاح فارغ', async () => {
     stubFetch('network');
     const res = await drainPost(request());
-    expect(res.status).toBe(200);
-    expect((await res.json()).queueState).toBe('error');
+    expect(res.status).toBe(503);
+    expect((await res.json()).error).toBe('queue-claim-failed');
   });
 
   it('الاستجابة خالية من الأسرار', async () => {

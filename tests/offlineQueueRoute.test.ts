@@ -224,6 +224,25 @@ describe('POST /api/agent/queue/drain — معالج التصريف', () => {
     expect((JSON.parse(String(claimCall!.init!.body)) as { p_user_id: string }).p_user_id).toBe(USER);
   });
 
+  it('فشل claim يعيد 503 ويسجّله بدل ok:true مع claimed:0', async () => {
+    vi.stubEnv('CRON_SECRET', 'cron-secret-fixture-123456');
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    stubFetch((url) => {
+      if (url.includes('/rpc/claim_offline_jobs')) {
+        return Response.json({ error: 'claim unavailable' }, { status: 503 });
+      }
+      if (url.includes('/rest/v1/offline_agent_queue')) return Response.json([]);
+      return null;
+    });
+
+    const res = await drainPost(
+      drainRequest({ authorization: 'Bearer cron-secret-fixture-123456' })
+    );
+    expect(res.status).toBe(503);
+    expect(await res.json()).toMatchObject({ ok: false, error: 'queue-claim-failed' });
+    expect(log).toHaveBeenCalled();
+  });
+
   it('بمفتاح cron خاطئ أو بلا هوية: 401 ولا تصريف', async () => {
     vi.stubEnv('CRON_SECRET', 'cron-secret-fixture-123456');
     vi.spyOn(requireAuth, 'requireUser').mockResolvedValue({
