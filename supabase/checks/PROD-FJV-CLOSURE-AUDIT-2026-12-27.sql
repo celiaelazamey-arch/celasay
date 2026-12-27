@@ -584,31 +584,95 @@ order by p.proname, signature;
 
 
 -- 9-ج) ملخّص الجرد — صفّ واحد دائمًا (يعمل على مخطط فارغ أيضًا).
---      anon_executable = 0 و auth_executable = 0 هما الرقم الذي يُغلق باب
---      «صلاحيات تنفيذ غير مقصودة». service_cannot_execute > 0 = مسار معطّل.
+--      **الفرق بين دالة كتبناها ودالة جاءت مع امتداد:** مشاريع Supabase تُثبّت
+--      `vector` (وغيره) في مخطط `public`، ودوال الامتدادات تأخذ `EXECUTE` لـ`PUBLIC`
+--      افتراضيًا من PostgreSQL نفسه. خلطها بدوالنا يُنتج `ACTION` كاذبة على كل
+--      مشروع سليم — أو يخفي دالتنا وسط 118 اسمًا. لذلك يُفصل العدّان:
+--        app_*        = دوال الترحيلات (مسؤوليتنا) ⇒ يجب أن تكون 0.
+--        extension_*  = دوال الامتدادات (موروثة، قرار تقييدها مشروع مستقل) ⇒ تُعرض ولا تُخفى.
 with fn as (
-  select p.oid, p.prokind, p.proacl, p.proowner
+  select p.oid, p.prokind, p.proacl, p.proowner,
+         (select e.extname
+            from pg_catalog.pg_depend d
+            join pg_catalog.pg_extension e on e.oid = d.refobjid
+           where d.classid = pg_catalog.to_regclass('pg_catalog.pg_proc')
+             and d.objid = p.oid and d.deptype = 'e'
+           limit 1)                                                          as ext
   from pg_catalog.pg_proc p
   join pg_catalog.pg_namespace n on n.oid = p.pronamespace
   where n.nspname = 'public' and p.prokind in ('f', 'p', 'a', 'w')
 )
 select count(*)                                                                 as functions_total,
+       count(*) filter (where fn.ext is null)                                   as app_functions_total,
+       count(*) filter (where fn.ext is not null)                               as extension_functions_total,
        count(*) filter (where pg_catalog.has_function_privilege('anon', fn.oid, 'execute'))          as anon_executable,
        count(*) filter (where pg_catalog.has_function_privilege('authenticated', fn.oid, 'execute')) as auth_executable,
-       count(*) filter (where not pg_catalog.has_function_privilege('service_role', fn.oid, 'execute')) as service_cannot_execute,
+       count(*) filter (where fn.ext is null
+                          and (pg_catalog.has_function_privilege('anon', fn.oid, 'execute')
+                            or pg_catalog.has_function_privilege('authenticated', fn.oid, 'execute'))) as app_executable_by_browser,
+       count(*) filter (where fn.ext is not null
+                          and (pg_catalog.has_function_privilege('anon', fn.oid, 'execute')
+                            or pg_catalog.has_function_privilege('authenticated', fn.oid, 'execute'))) as extension_executable_by_browser,
        count(*) filter (where (select count(*) from pg_catalog.aclexplode(
                                   coalesce(fn.proacl, pg_catalog.acldefault('f', fn.proowner))) a
-                                where a.grantee = 0 and a.privilege_type = 'EXECUTE') > 0)       as public_executable,
-       case when count(*) filter (where pg_catalog.has_function_privilege('anon', fn.oid, 'execute')
-                                     or pg_catalog.has_function_privilege('authenticated', fn.oid, 'execute')
-                                     or (select count(*) from pg_catalog.aclexplode(
-                                                coalesce(fn.proacl, pg_catalog.acldefault('f', fn.proowner))) a
-                                           where a.grantee = 0 and a.privilege_type = 'EXECUTE') > 0) > 0
-              then 'ACTION-REVOKE-EXECUTE'
-            when count(*) filter (where not pg_catalog.has_function_privilege('service_role', fn.oid, 'execute')) > 0
-              then 'REVIEW-SERVICE-CANNOT-EXECUTE'
-            else 'OK' end                                                       as verdict
+                                where a.grantee = 0 and a.privilege_type = 'EXECUTE') > 0)   as public_executable,
+       count(*) filter (where not pg_catalog.has_function_privilege('service_role', fn.oid, 'execute')) as service_cannot_execute,
+       case
+         when count(*) filter (where fn.ext is null
+                                 and (pg_catalog.has_function_privilege('anon', fn.oid, 'execute')
+                                   or pg_catalog.has_function_privilege('authenticated', fn.oid, 'execute'))) > 0
+           then 'ACTION-REVOKE-EXECUTE'
+         when count(*) filter (where fn.ext is not null
+                                 and (pg_catalog.has_function_privilege('anon', fn.oid, 'execute')
+                                   or pg_catalog.has_function_privilege('authenticated', fn.oid, 'execute'))) > 0
+           then 'REVIEW-EXTENSION-PUBLIC-EXECUTE'
+         when count(*) filter (where not pg_catalog.has_function_privilege('service_role', fn.oid, 'execute')) > 0
+           then 'REVIEW-SERVICE-CANNOT-EXECUTE'
+         else 'OK' end                                                          as verdict
 from fn;
+
+
+-- 9-د) **جرد الدوال المكشوفة بالاسم** — كل دالة يستطيع `anon` أو `authenticated`
+--      تنفيذها في `public`، مع نسبة الامتداد ومالكها. صفوف دوالنا المكشوفة (إن
+--      وُجدت) تُرتَّب أولًا لتُرى فورًا، ودوال الامتدادات تُعلَّم `EXTENSION-INHERITED`.
+--      المتوقع على مشروع سليم: صفر صفوف بـ`ACTION-REVOKE-EXECUTE`.
+select p.proname                                                              as fn,
+       pg_catalog.pg_get_function_identity_arguments(p.oid)                    as signature,
+       case p.prokind when 'p' then 'procedure' when 'a' then 'aggregate'
+                      when 'w' then 'window' else 'function' end               as kind,
+       (select e.extname
+          from pg_catalog.pg_depend d
+          join pg_catalog.pg_extension e on e.oid = d.refobjid
+         where d.classid = pg_catalog.to_regclass('pg_catalog.pg_proc')
+           and d.objid = p.oid and d.deptype = 'e'
+         limit 1)                                                              as extension,
+       r.rolname                                                              as owner_role,
+       pg_catalog.has_function_privilege('anon', p.oid, 'execute')             as anon_exec,
+       pg_catalog.has_function_privilege('authenticated', p.oid, 'execute')    as auth_exec,
+       pg_catalog.has_function_privilege('service_role', p.oid, 'execute')     as service_exec,
+       case
+         when (select e.oid from pg_catalog.pg_depend d
+                 join pg_catalog.pg_extension e on e.oid = d.refobjid
+                where d.classid = pg_catalog.to_regclass('pg_catalog.pg_proc')
+                  and d.objid = p.oid and d.deptype = 'e'
+                limit 1) is not null
+           then 'EXTENSION-INHERITED'
+         when pg_catalog.has_function_privilege('anon', p.oid, 'execute')
+              or pg_catalog.has_function_privilege('authenticated', p.oid, 'execute')
+           then 'ACTION-REVOKE-EXECUTE'
+         else 'OK'
+       end                                                                     as verdict
+from pg_catalog.pg_proc p
+join pg_catalog.pg_namespace n on n.oid = p.pronamespace
+join pg_catalog.pg_roles r on r.oid = p.proowner
+where n.nspname = 'public' and p.prokind in ('f', 'p', 'a', 'w')
+  and (pg_catalog.has_function_privilege('anon', p.oid, 'execute')
+    or pg_catalog.has_function_privilege('authenticated', p.oid, 'execute'))
+order by (p.proname in ('ensure_workspace_quota', 'reserve_workspace_quota',
+                        'release_workspace_quota', 'consume_workspace_quota',
+                        'admin_set_account_entitlement', 'sync_owned_session',
+                        'purge_expired_data')) desc,
+         extension nulls first, p.proname;
 
 
 -- ============================================================================

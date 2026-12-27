@@ -85,7 +85,7 @@ const executable = statements.filter((s) => !s.includes(CONDITIONAL));
  *     افتراضيًا على Supabase)، فإن غاب كل امتداد فالقائمة فارغة وهذا صحيح.
  * تُنفَّذ مع ذلك لإثبات أنها تُحلَّل بلا خطأ؛ والصفوف غير مشروطة.
  */
-const EMPTY_OK_IN_HARNESS = ["e.extname in ('vector'"];
+const EMPTY_OK_IN_HARNESS = ["e.extname in ('vector'", "'EXTENSION-INHERITED'"];
 
 describe('حزمة تدقيق الإغلاق الإنتاجي — الانقياد قبل التنفيذ', () => {
   it('لا تحوي كلمة كتابة واحدة (%i كلمة ممنوعة، %i استعلامًا)', () => {
@@ -137,7 +137,7 @@ describe('حزمة تدقيق الإغلاق الإنتاجي — الانقيا
     // PostgreSQL يمنح EXECUTE على التجميعات ودوال النوافذ أيضًا؛ استبعادها يُنتج
     // `OK` كاذبة. تُثبَّت هنا كي لا تعود بلا أن يسقط اختبار.
     const four = sqlOnly.match(/prokind in \('f', 'p', 'a', 'w'\)/g) ?? [];
-    expect(four.length).toBe(3); // (9-ب) · (9-ج) · CTE الدوال في (10)
+    expect(four.length).toBe(4); // (9-ب) · (9-ج) · (9-د) · CTE الدوال في (10)
     expect(sqlOnly).not.toMatch(/prokind in \('f', 'p'\)/);
     for (const kind of ["when 'a' then 'aggregate'", "when 'w' then 'window'", "when 'p' then 'procedure'"]) {
       expect(sqlOnly).toContain(kind);
@@ -364,7 +364,9 @@ describe('حزمة تدقيق الإغلاق الإنتاجي — التنفيذ
       expect(granted.find((r) => r.fn === 'agg_probe')!.anon_exec).toBe(true);
       expect(granted.find((r) => r.fn === 'win_probe')!.anon_exec).toBe(true);
       expect(granted.find((r) => r.fn === 'agg_probe')!.verdict).toBe('ACTION-REVOKE-EXECUTE');
-      const inv = (await db.query<{ anon_executable: number; verdict: string }>(inventory)).rows[0]!;
+      const inv = (await db.query<{ anon_executable: number; app_executable_by_browser: number; extension_functions_total: number; verdict: string }>(inventory)).rows[0]!;
+      expect(inv.app_executable_by_browser).toBeGreaterThan(0);
+      expect(inv.extension_functions_total).toBe(0); // لا امتدادات في المُختبِر
       expect(inv.anon_executable).toBeGreaterThan(1);
       expect(inv.verdict).toBe('ACTION-REVOKE-EXECUTE');
       await db.exec('revoke execute on all functions in schema public from anon');

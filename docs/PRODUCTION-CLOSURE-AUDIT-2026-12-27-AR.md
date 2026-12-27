@@ -155,6 +155,8 @@ https://fjvwinhmqrgpegcpkwwb.supabase.co/auth/v1/callback
 | (7) بذر الحصص | `policy_rows = 1` بسقف **50** · `updated_at = 2026-12-26 09:35:38Z` · `quota_rows = 0` · `users_without_quota_row = 3/3` | البذر **أُنجز**؛ والفهرس البذري قائم فأول نداء لكل مستخدم يُنشئ صفّه تلقائيًا (لا 503) |
 | (4) صلاحيات `anon` | 13 صفًّا: الثماني `false` · `privileges_granted = 0` · `public_grants = 0` · `OK` | لا تسرّب لصلاحيات المتصفح المجهول، ولا منح `PUBLIC` |
 | (4-ج) صلاحيات `service_role` | `select/insert/update = true` على 13؛ `delete/truncate = false` على `account_entitlements` و`quota_policy` و`workspace_quota_reservations` و`workspace_quotas` | الخادم يعمل، و«لا تصفير للحصص بالحذف» **مقيس** لا مفترض |
+| (8) فهرس Drive | `table_exists = true` · 42 صفًّا · مستخدم واحد · 2026-12-20 01:36→01:55Z · `INDEXING-ACTIVE` | الفهرسة **جرت** لمستخدم واحد؛ تطابق التقدير مع العدّ مصادفة لا قاعدة |
+| (9-ج) تنفيذ الدوال | 136 دالة · 118 مكشوفة لـ`anon`/`authenticated` · `ACTION-REVOKE-EXECUTE` | **مفتوح**: الشجرة تعرّف 18 دالة و`136−118 = 18` قرينة لا إثبات؛ الحزمة صارت تفصل الامتداد عن كودنا في (9-ج) وتسمّي المكشوف في (9-د) |
 
 **الاستنتاجان المصحّحان لهذه الجولة:**
 
@@ -165,7 +167,7 @@ https://fjvwinhmqrgpegcpkwwb.supabase.co/auth/v1/callback
 
 **حدّ صريح على (5):** السجل يُثبت أن (version, name) سُجّلا، **لا أن نصّ SQL المطبَّق يطابق نصّ الملف**. المطابقة النصّية لا تُقاس بهذه الحزمة؛ القرائن المؤيدة هي (2) و(3) و(4-د)، وهي «توافق» لا «تطابق نصّي».
 
-**ما زال غير مقيس على `fjv`:** (4-ب) صلاحيات `authenticated` · (8-ب) العدد الدقيق · (9) و(9-ج) صلاحيات التنفيذ · (10) اللوحة · حالة `AGENT_QUOTA_ENFORCEMENT`.
+**ما زال غير مقيس على `fjv`:** (4-ب) صلاحيات `authenticated` · (9) قائمة الثلاث عشرة · (9-ج) المعدَّل و(9-د) لفصل الامتدادات · (10) اللوحة · حالة `AGENT_QUOTA_ENFORCEMENT`.
 
 ## 4) المحور B — التوقيعات والحوكمة
 
