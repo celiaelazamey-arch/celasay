@@ -208,6 +208,96 @@ describe('حزمة تدقيق الإغلاق الإنتاجي — التنفيذ
     expect(res.rows[0]!.verdict).toBe('PENDING-OWNER-SEED');
   });
 
+  /**
+   * **الاختبار السلبي — جوهر المراجعة:** لا يكفي أن يخرج `OK`؛ يجب أن يُثبت أن
+   * `OK` تعني «فُحصت كل الصلاحيات ولم توجد». هنا نُمنح صلاحيات خطرة فعلًا على
+   * قاعدة الاختبار، ونتوقع أن تنقلب الأحكام إلى تحذير، ثم نسحبها فتعود `OK`.
+   * الصلاحيات المسحوبة في `finally` كي لا تتسرّب إلى بقية الاختبارات.
+   */
+  it('الصلاحيات الخطرة تُنتج حكمًا تحذيريًّا فعليًّا (TRUNCATE · تتابع · تنفيذ دالة)', async () => {
+    const anonTable = executable.find(
+      (q) => q.includes("has_table_privilege('anon', c.oid, 'truncate')") && q.includes('privileges_granted')
+    )!;
+    const seqQuery = executable.find((q) => q.includes("has_sequence_privilege('anon', c.oid, 'usage')"))!;
+    const inventory = executable.find((q) => q.includes('anon_executable'))!;
+    const board = executable.find((q) => q.includes('public relations (tables+views)'))!;
+    const expectedFns = executable.find((q) => q.includes('expected_fn'))!;
+
+    type TableRow = { tbl: string; can_truncate: boolean; verdict: string; privileges_granted: number };
+    type SeqRow = { seq: string; anon_select: boolean; verdict: string };
+    type InvRow = { functions_total: number; anon_executable: number; auth_executable: number; verdict: string };
+    type BoardRow = { check_name: string; measured: string; verdict: string };
+    type ExpectedRow = { expected_fn: string; verdict: string };
+
+    const verdictOf = (rows: ExpectedRow[], fn: string) => rows.find((r) => r.expected_fn === fn)?.verdict;
+
+    // (أ) خط الأساس: نظيف
+    expect((await db.query<InvRow>(inventory)).rows[0]!.anon_executable).toBe(0);
+    expect((await db.query<InvRow>(inventory)).rows[0]!.verdict).toBe('OK');
+
+    try {
+      // (ب) منح TRUNCATE لـanon على جدول حيّ
+      await db.exec('grant truncate on public.quota_policy to anon');
+      const afterTruncate = (await db.query<TableRow>(anonTable)).rows.find((r) => r.tbl === 'quota_policy')!;
+      expect(afterTruncate.can_truncate).toBe(true);
+      expect(afterTruncate.verdict).toBe('ACTION-REVOKE');
+      expect(afterTruncate.privileges_granted).toBeGreaterThan(0);
+
+      // (ج) منح SELECT على تتابع لـanon (USAGE وحدها لا تكشف هذا)
+      await db.exec('grant usage, select on all sequences in schema public to anon');
+      const seqRows = (await db.query<SeqRow>(seqQuery)).rows;
+      expect(seqRows.length).toBeGreaterThan(0);
+      expect(seqRows.some((r) => r.anon_select && r.verdict === 'ACTION-REVOKE')).toBe(true);
+
+      // (د) منح EXECUTE على كل دوال public لـanon — يجب أن يُلتقط في الجرد الشامل
+      await db.exec('grant execute on all functions in schema public to anon');
+      const inv = (await db.query<InvRow>(inventory)).rows[0]!;
+      expect(inv.anon_executable).toBeGreaterThan(0);
+      expect(inv.verdict).toBe('ACTION-REVOKE-EXECUTE');
+      // واللوحة (10) تحمل الصف نفسه، لا الجرد وحده
+      const boardRow = (await db.query<BoardRow>(board)).rows
+        .find((r) => r.check_name === 'public functions executable by anon/auth')!;
+      expect(boardRow.verdict).toBe('ACTION-REVOKE-EXECUTE');
+
+      // (هـ) والقائمة المتوقعة (9) تلتقط الدالة المحددة بالاسم
+      const expected = (await db.query<ExpectedRow>(expectedFns)).rows;
+      expect(verdictOf(expected, 'purge_expired_data')).toBe('ACTION-REVOKE-EXECUTE');
+    } finally {
+      await db.exec('revoke execute on all functions in schema public from anon');
+      await db.exec('revoke usage, select on all sequences in schema public from anon');
+      await db.exec('revoke truncate on public.quota_policy from anon');
+    }
+
+    // (و) بعد السحب: الأحكام تعود OK — أي أن التحذير كان للصلاحية لا للاستعلام
+    const cleanInv = (await db.query<InvRow>(inventory)).rows[0]!;
+    expect(cleanInv.anon_executable).toBe(0);
+    expect(cleanInv.verdict).toBe('OK');
+    const cleanTable = (await db.query<TableRow>(anonTable)).rows.find((r) => r.tbl === 'quota_policy')!;
+    expect(cleanTable.verdict).toBe('OK');
+  }, 60_000);
+
+  it('لوحة النتائج لا تنهار إذا غاب جدول سجل الترحيلات', async () => {
+    const scoreboard = executable.find((q) => q.includes('public relations (tables+views)'))!;
+    const before = await db.query<{ verdict: string; measured: string }>(scoreboard);
+    expect(before.rows.length).toBeGreaterThanOrEqual(10);
+    expect(before.rows.every((r) => typeof r.verdict === 'string' && r.verdict.length > 0)).toBe(true);
+
+    // إسقاط السجل في قاعدة الاختبار (لا في الإنتاج) وإعادة تشغيل اللوحة
+    await db.exec('drop table supabase_migrations.schema_migrations');
+    try {
+      const after = await db.query<{ check_name: string; measured: string; verdict: string }>(scoreboard);
+      const history = after.rows.find((r) => r.check_name === 'migration history table')!;
+      expect(history.measured).toBe('ABSENT');
+      expect(history.verdict).toBe('REVIEW-NO-HISTORY-TABLE');
+      const est = after.rows.find((r) => r.check_name === 'migrations registered (est)')!;
+      expect(est.measured).toBe('0');
+    } finally {
+      await db.exec(`
+        create table supabase_migrations.schema_migrations (version text primary key, name text);
+      `);
+    }
+  }, 60_000);
+
   it('عدّ الحسابات بلا صفّ حصة يعمل بلا كشف أي معرّف', async () => {
     const stmt = executable.find((s) => s.includes('users_without_quota_row'))!;
     const res = await db.query<{ users_without_quota_row: number }>(stmt);

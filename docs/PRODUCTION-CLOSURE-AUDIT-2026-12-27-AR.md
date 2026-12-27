@@ -116,15 +116,21 @@ https://fjvwinhmqrgpegcpkwwb.supabase.co/auth/v1/callback
 | (1) البصمة | هل هذا `fjv` فعلًا؟ | `LIKELY-PRODUCTION-FJV` وإلا **توقف** |
 | (2) الجرد | جداول/views/sequences في `public` | أعداد وأسماء |
 | (3) RLS | الحالة لكل جدول | `rls_enabled` + `policies` + `verdict` |
-| (4) المنح | `anon`/`authenticated`/`PUBLIC` على الجداول والتتابعات | `ACTION-REVOKE` عند أي تسرّب |
+| (4) + (4-ب) | الجداول لـ`anon` ثم `authenticated`: **ثماني صلاحيات** لكل دور — SELECT · INSERT · UPDATE · DELETE · TRUNCATE · REFERENCES · TRIGGER · MAINTAIN (محروسة بإصدار الخادم) + منح `PUBLIC` | `privileges_granted` + `ACTION-REVOKE` |
+| (4-ج) | الجداول لـ`service_role` | `REVIEW-SERVICE-CANNOT-READ` · `REVIEW-DELETE-NOT-REVOKED` |
+| (4-د) | التتابعات: **USAGE · SELECT · UPDATE** لثلاثة أدوار (لا USAGE وحدها) | `ACTION-REVOKE` |
+| (4-هـ) | صلاحية المخطط | معلوماتي بلا verdict — لتجنّب إنذار كاذب |
 | (5) الترحيلات | السجل + المكرر + الأربعة الحصصية | `registered` لكل نسخة |
 | (6) الحصص | الجداول والدوال الخمس وتوقيعاتها | `MISSING-MIGRATION` بالنص |
 | (7) البذر | `quota_policy` + عدد الحصص + من بلا صفّ | `PENDING-OWNER-SEED` أو `OK` |
 | (8) Drive | الوجود + العدد + امتداد `vector` | `NO-INDEX-YET` أو `INDEXING-ACTIVE` |
-| (9) الدوال | 13 دالة: وجودًا وصلاحية تنفيذ | `MISSING-MIGRATION` / `ACTION-REVOKE-EXECUTE` |
-| (10) اللوحة | ثمانية أرقام في استعلام واحد | كل صف يحمل `expected` و`verdict` |
+| (9) | 13 دالة متوقعة: وجودًا وصلاحية تنفيذ | `MISSING-MIGRATION` / `ACTION-REVOKE-EXECUTE` |
+| (9-ب) + (9-ج) | **جرد شامل** لكل دالة وإجراء في `public` (لا عيّنة) + ملخص أعداد | `anon_executable = 0` · `auth_executable = 0` |
+| (10) اللوحة | أحد عشر رقمًا في استعلام واحد، **بلا قراءة مباشرة لسجل الترحيلات** (فلا تنهار إن غاب: `to_regclass` + إحصاء الكتالوج) | كل صف يحمل `measured` و`expected` و`verdict` |
 
-**كيف أُثبت أن الحزمة سليمة بلا تشغيلها على `fjv`:** نُفِّذت كل استعلاماتها فعليًا على PostgreSQL (PGlite) بعد تطبيق **24/24** ترحيلًا من الشجرة مع نموذج أدوار Supabase؛ ونُفِّذت على الحارس `tests/prodClosureAuditSql.test.ts` (8 اختبارات) الذي يُسقط الحزمة إن تسرّبت كلمة كتابة أو استُدعيت دالة من `public` — **وأُسقط عمدًا مرتين**: بإضافة `insert` (سقط: «تحوي insert») وبإضافة `select public.ensure_workspace_quota(...)` (سقط: «استدعاء دالة من public»)، ثم أُعيد فنجح.
+**كيف أُثبت أن الحزمة سليمة بلا تشغيلها على `fjv`:** نُفِّذت كل استعلاماتها فعليًا على PostgreSQL (PGlite) بعد تطبيق **24/24** ترحيلًا من الشجرة مع نموذج أدوار Supabase؛ ويحرسها `tests/prodClosureAuditSql.test.ts` (10 اختبارات) الذي يُسقط الحزمة إن تسرّبت كلمة كتابة أو استُدعيت دالة من `public` — **وأُسقط عمدًا مرتين**: بإضافة `insert` (سقط: «تحوي insert») وبإضافة `select public.ensure_workspace_quota(...)` (سقط: «استدعاء دالة من public»)، ثم أُعيد فنجح.
+
+**والأهم — أن `OK` ليست نتيجة غياب فحص:** يمنح الاختبار السلبي صلاحيات خطرة **فعلًا** على قاعدة الاختبار ثم يسحبها: `grant truncate` لـanon ⇒ (4) تصير `ACTION-REVOKE` و`privileges_granted > 0`؛ `grant usage, select` على تتابع ⇒ (4-د) تصير `ACTION-REVOKE` (ولو فُحص USAGE وحدها لبقي `OK`)؛ `grant execute on all functions` ⇒ (9-ب) و(9-ج) و(10) تصير `ACTION-REVOKE-EXECUTE`؛ وبعد السحب تعود `OK`. ويُثبت اختبار آخر أن اللوحة (10) تعرض `REVIEW-NO-HISTORY-TABLE` عند غياب جدول السجل بدل أن تنهار.
 
 ---
 
@@ -274,5 +280,5 @@ https://fjvwinhmqrgpegcpkwwb.supabase.co/auth/v1/callback
 - **لم** يُنفَّذ أي SQL كتابةً: كل استعلامات Supabase هنا `select` فقط، على `yqzh` وحدها.
 - **لم** يُدمج PR، ولم يُفتح PR، ولم يُشغَّل سير عمل.
 - **لم** يُمسّ `supabase/migrations/` ولا `src/`.
-- **الإضافات (ملفات فقط، لا سلوك):** هذا التقرير · `supabase/checks/PROD-FJV-CLOSURE-AUDIT-2026-12-27.sql` (تدقيق `fjv`، قراءة فقط) · `tests/prodClosureAuditSql.test.ts` (حارسه). صفر تغيير في `src/` وصفر SQL كتابة وصفر متغيّر بيئة.
+- **الإضافات (ملفات فقط، لا سلوك):** هذا التقرير · `supabase/checks/PROD-FJV-CLOSURE-AUDIT-2026-12-27.sql` (تدقيق `fjv`، قراءة فقط) · `tests/prodClosureAuditSql.test.ts` (حارسه). **صفر تغيير في منطق `src/`** — الملف الوحيد المتغيّر تحت `src/` هو مولّد البيانات `src/data/nexusMap.json` (خريطة الشجرة)، وصفر SQL كتابة وصفر متغيّر بيئة.
 - **مقيس على الإنتاج اليوم:** `/api/health` عند `2026-12-27T08:44:08Z` ← `a1ccc9e` · و`redirect_uri` ← `fjvwinhmqrgpegcpkwwb`.

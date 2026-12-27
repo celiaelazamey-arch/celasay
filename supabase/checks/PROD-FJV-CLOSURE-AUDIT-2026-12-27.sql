@@ -54,6 +54,14 @@
 -- إذا غاب امتداد `vector` — ولهذا يقيس (8-ج) الامتداد نفسه). الحارس الدائم:
 -- `tests/prodClosureAuditSql.test.ts`.
 --
+-- **تحقّق الحكم نفسه (لا التنفيذ فقط):** الحارس يمنح صلاحيات خطرة **فعلًا** على
+-- قاعدة الاختبار ثم يسحبها: `grant truncate` لـanon ⇒ (4) تنقلب إلى
+-- `ACTION-REVOKE` و`privileges_granted > 0`؛ `grant usage, select` على تتابع ⇒
+-- (4-د) تنقلب إلى `ACTION-REVOKE`؛ `grant execute on all functions` ⇒ (9) و(9-ج)
+-- و(10) تنقلب إلى `ACTION-REVOKE-EXECUTE`. ثم بعد السحب تعود `OK`. أي أن `OK`
+-- هنا **نتيجة فحص**، لا نتيجة غياب فحص. ويُسقط الاختبار اللوحة (10) إذا غاب
+-- `supabase_migrations.schema_migrations` ويقرأ `REVIEW-NO-HISTORY-TABLE`.
+--
 -- **حدود معلنة:** هذا الملف يقيس **المخطط والصلاحيات والعدّادات**. لا يقيس
 -- إعدادات لوحة Supabase (Auth → Google/disable_signup) ولا متغيّرات Vercel؛
 -- تلك تُقاس من لوحتها، وهي مذكورة في §8 من التقرير بأسمائها.
@@ -152,76 +160,157 @@ order by c.relname;
 
 
 -- ============================================================================
--- (4) الصلاحيات — هل تسرّب منح إلى anon/authenticated أو إلى PUBLIC؟
---     [فحص: الصلاحيات]
---     المتوقع: anon_* = false · auth_* = false · service_select = true لكل جدول،
---     و public_grants = 0 · schema_usage_anon = false.
---     أي `true` في الأعمدة الأربعة الأولى = خطر فوري يُبلَّغ عنه، لا يُصلَح هنا.
+-- (4) الصلاحيات — الجداول كما يراها `anon`  [فحص: الصلاحيات]
+--     **السبع كلها، لا الأربع:** SELECT · INSERT · UPDATE · DELETE · TRUNCATE ·
+--     REFERENCES · TRIGGER، ومعها MAINTAIN (PostgreSQL 17+، محروسة بإصدار الخادم
+--     كي لا تفشل على إصدار أقدم). ترك واحدة خارج الفحص يجعل `OK` تعني «لم نفحصها»،
+--     وهذا ما مُنع صراحةً.
+--     المتوقع: كل الأعمدة false · privileges_granted = 0 · verdict = OK.
 -- ============================================================================
-select c.relname                                                            as tbl,
-       pg_catalog.has_table_privilege('anon',          c.oid, 'select')     as anon_select,
-       pg_catalog.has_table_privilege('anon',          c.oid, 'insert')     as anon_insert,
-       pg_catalog.has_table_privilege('anon',          c.oid, 'update')     as anon_update,
-       pg_catalog.has_table_privilege('anon',          c.oid, 'delete')     as anon_delete,
-       pg_catalog.has_table_privilege('authenticated', c.oid, 'select')     as auth_select,
-       pg_catalog.has_table_privilege('authenticated', c.oid, 'insert')     as auth_insert,
-       pg_catalog.has_table_privilege('authenticated', c.oid, 'update')     as auth_update,
-       pg_catalog.has_table_privilege('authenticated', c.oid, 'delete')     as auth_delete,
-       pg_catalog.has_table_privilege('service_role',  c.oid, 'select')     as service_select,
-       pg_catalog.has_table_privilege('service_role',  c.oid, 'insert')     as service_insert,
-       pg_catalog.has_table_privilege('service_role',  c.oid, 'update')     as service_update,
-       pg_catalog.has_table_privilege('service_role',  c.oid, 'delete')     as service_delete,
+select c.relname                                                              as tbl,
+       pg_catalog.has_table_privilege('anon', c.oid, 'select')                as can_select,
+       pg_catalog.has_table_privilege('anon', c.oid, 'insert')                as can_insert,
+       pg_catalog.has_table_privilege('anon', c.oid, 'update')                as can_update,
+       pg_catalog.has_table_privilege('anon', c.oid, 'delete')                as can_delete,
+       pg_catalog.has_table_privilege('anon', c.oid, 'truncate')              as can_truncate,
+       pg_catalog.has_table_privilege('anon', c.oid, 'references')            as can_references,
+       pg_catalog.has_table_privilege('anon', c.oid, 'trigger')               as can_trigger,
+       case when pg_catalog.current_setting('server_version_num')::int >= 170000
+            then pg_catalog.has_table_privilege('anon', c.oid, 'maintain') end as can_maintain,
+       (pg_catalog.has_table_privilege('anon', c.oid, 'select')::int
+      + pg_catalog.has_table_privilege('anon', c.oid, 'insert')::int
+      + pg_catalog.has_table_privilege('anon', c.oid, 'update')::int
+      + pg_catalog.has_table_privilege('anon', c.oid, 'delete')::int
+      + pg_catalog.has_table_privilege('anon', c.oid, 'truncate')::int
+      + pg_catalog.has_table_privilege('anon', c.oid, 'references')::int
+      + pg_catalog.has_table_privilege('anon', c.oid, 'trigger')::int
+      + coalesce((case when pg_catalog.current_setting('server_version_num')::int >= 170000
+                       then pg_catalog.has_table_privilege('anon', c.oid, 'maintain')::int end), 0)
+       )                                                                     as privileges_granted,
        -- منح صريح للدور العام PUBLIC (grantee = 0) — يمنح كل الأدوار ضمنًا
        (select count(*) from pg_catalog.aclexplode(
                  coalesce(c.relacl, pg_catalog.acldefault('r', c.relowner))) a
-         where a.grantee = 0)                                               as public_grants,
-       case when pg_catalog.has_table_privilege('anon', c.oid, 'select')
-                  or pg_catalog.has_table_privilege('anon', c.oid, 'insert')
-                  or pg_catalog.has_table_privilege('anon', c.oid, 'update')
-                  or pg_catalog.has_table_privilege('anon', c.oid, 'delete')
-                  or pg_catalog.has_table_privilege('authenticated', c.oid, 'select')
-                  or pg_catalog.has_table_privilege('authenticated', c.oid, 'insert')
-                  or pg_catalog.has_table_privilege('authenticated', c.oid, 'update')
-                  or pg_catalog.has_table_privilege('authenticated', c.oid, 'delete')
+         where a.grantee = 0)                                                 as public_grants,
+       case when
+              pg_catalog.has_table_privilege('anon', c.oid, 'select')
+           or pg_catalog.has_table_privilege('anon', c.oid, 'insert')
+           or pg_catalog.has_table_privilege('anon', c.oid, 'update')
+           or pg_catalog.has_table_privilege('anon', c.oid, 'delete')
+           or pg_catalog.has_table_privilege('anon', c.oid, 'truncate')
+           or pg_catalog.has_table_privilege('anon', c.oid, 'references')
+           or pg_catalog.has_table_privilege('anon', c.oid, 'trigger')
+           or coalesce((case when pg_catalog.current_setting('server_version_num')::int >= 170000
+                              then pg_catalog.has_table_privilege('anon', c.oid, 'maintain') end), false)
                then 'ACTION-REVOKE'
             when (select count(*) from pg_catalog.aclexplode(
                         coalesce(c.relacl, pg_catalog.acldefault('r', c.relowner))) a
                     where a.grantee = 0) > 0
                then 'ACTION-REVOKE-PUBLIC'
-            else 'OK' end                                                   as verdict
+            else 'OK' end                                                     as verdict
 from pg_catalog.pg_class c
 join pg_catalog.pg_namespace n on n.oid = c.relnamespace
 where n.nspname = 'public' and c.relkind in ('r', 'p', 'v')
 order by c.relname;
 
 
--- 4-ب) صلاحيات التتابعات (sequences) — ترحيلان في الشجرة يسحبانها صراحةً.
---       المتوقع: anon_usage = false · auth_usage = false.
-select c.relname                                                            as seq,
-       pg_catalog.has_sequence_privilege('anon',          c.oid, 'usage')  as anon_usage,
-       pg_catalog.has_sequence_privilege('authenticated', c.oid, 'usage')  as auth_usage,
-       pg_catalog.has_sequence_privilege('service_role',  c.oid, 'usage')  as service_usage,
+-- 4-ب) الصلاحيات — الجداول كما يراها `authenticated` (نفس السبع + MAINTAIN).
+--       المتوقع: كل الأعمدة false · privileges_granted = 0 · verdict = OK.
+--       (مستخدم مسجَّل لا يقرأ صفًّا واحدًا مباشرةً: كل القراءة عبر /api/*.)
+select c.relname                                                                 as tbl,
+       pg_catalog.has_table_privilege('authenticated', c.oid, 'select')           as can_select,
+       pg_catalog.has_table_privilege('authenticated', c.oid, 'insert')           as can_insert,
+       pg_catalog.has_table_privilege('authenticated', c.oid, 'update')           as can_update,
+       pg_catalog.has_table_privilege('authenticated', c.oid, 'delete')           as can_delete,
+       pg_catalog.has_table_privilege('authenticated', c.oid, 'truncate')         as can_truncate,
+       pg_catalog.has_table_privilege('authenticated', c.oid, 'references')       as can_references,
+       pg_catalog.has_table_privilege('authenticated', c.oid, 'trigger')          as can_trigger,
+       case when pg_catalog.current_setting('server_version_num')::int >= 170000
+            then pg_catalog.has_table_privilege('authenticated', c.oid, 'maintain') end as can_maintain,
+       (pg_catalog.has_table_privilege('authenticated', c.oid, 'select')::int
+      + pg_catalog.has_table_privilege('authenticated', c.oid, 'insert')::int
+      + pg_catalog.has_table_privilege('authenticated', c.oid, 'update')::int
+      + pg_catalog.has_table_privilege('authenticated', c.oid, 'delete')::int
+      + pg_catalog.has_table_privilege('authenticated', c.oid, 'truncate')::int
+      + pg_catalog.has_table_privilege('authenticated', c.oid, 'references')::int
+      + pg_catalog.has_table_privilege('authenticated', c.oid, 'trigger')::int
+      + coalesce((case when pg_catalog.current_setting('server_version_num')::int >= 170000
+                       then pg_catalog.has_table_privilege('authenticated', c.oid, 'maintain')::int end), 0)
+       )                                                                          as privileges_granted,
+       case when
+              pg_catalog.has_table_privilege('authenticated', c.oid, 'select')
+           or pg_catalog.has_table_privilege('authenticated', c.oid, 'insert')
+           or pg_catalog.has_table_privilege('authenticated', c.oid, 'update')
+           or pg_catalog.has_table_privilege('authenticated', c.oid, 'delete')
+           or pg_catalog.has_table_privilege('authenticated', c.oid, 'truncate')
+           or pg_catalog.has_table_privilege('authenticated', c.oid, 'references')
+           or pg_catalog.has_table_privilege('authenticated', c.oid, 'trigger')
+           or coalesce((case when pg_catalog.current_setting('server_version_num')::int >= 170000
+                              then pg_catalog.has_table_privilege('authenticated', c.oid, 'maintain') end), false)
+               then 'ACTION-REVOKE'
+            else 'OK' end                                                          as verdict
+from pg_catalog.pg_class c
+join pg_catalog.pg_namespace n on n.oid = c.relnamespace
+where n.nspname = 'public' and c.relkind in ('r', 'p', 'v')
+order by c.relname;
+
+
+-- 4-ج) الصلاحيات — الجداول كما يراها `service_role` (الخادم وحده يعمل بها).
+--       المتوقع: can_select = true لكل جدول (وإلا فالمسار معطّل)، و can_delete
+--       = false على جداول الحصص الثلاثة (الترحيلات تسحبه صراحةً).
+select c.relname                                                        as tbl,
+       pg_catalog.has_table_privilege('service_role', c.oid, 'select')   as can_select,
+       pg_catalog.has_table_privilege('service_role', c.oid, 'insert')   as can_insert,
+       pg_catalog.has_table_privilege('service_role', c.oid, 'update')   as can_update,
+       pg_catalog.has_table_privilege('service_role', c.oid, 'delete')   as can_delete,
+       pg_catalog.has_table_privilege('service_role', c.oid, 'truncate') as can_truncate,
+       case when not pg_catalog.has_table_privilege('service_role', c.oid, 'select')
+              then 'REVIEW-SERVICE-CANNOT-READ'
+            when c.relname in ('workspace_quotas', 'workspace_quota_reservations', 'quota_policy')
+             and pg_catalog.has_table_privilege('service_role', c.oid, 'delete')
+              then 'REVIEW-DELETE-NOT-REVOKED'
+            else 'OK' end                                               as verdict
+from pg_catalog.pg_class c
+join pg_catalog.pg_namespace n on n.oid = c.relnamespace
+where n.nspname = 'public' and c.relkind in ('r', 'p', 'v')
+order by c.relname;
+
+
+-- 4-د) التتابعات (sequences) — الصلاحيات الثلاث، لا USAGE وحدها.
+--       ترحيلان في الشجرة يسحبانها صراحةً (`revoke_*_seq_privs`).
+--       المتوقع: anon/auth = false في USAGE وSELECT وUPDATE · service_role = true.
+--       لا يكفي USAGE: `select` على التتابع يكشف آخر قيمة، و`update` يحرّكها.
+select c.relname                                                              as seq,
+       pg_catalog.has_sequence_privilege('anon', c.oid, 'usage')              as anon_usage,
+       pg_catalog.has_sequence_privilege('anon', c.oid, 'select')             as anon_select,
+       pg_catalog.has_sequence_privilege('anon', c.oid, 'update')             as anon_update,
+       pg_catalog.has_sequence_privilege('authenticated', c.oid, 'usage')     as auth_usage,
+       pg_catalog.has_sequence_privilege('authenticated', c.oid, 'select')    as auth_select,
+       pg_catalog.has_sequence_privilege('authenticated', c.oid, 'update')    as auth_update,
+       pg_catalog.has_sequence_privilege('service_role', c.oid, 'usage')      as service_usage,
        case when pg_catalog.has_sequence_privilege('anon', c.oid, 'usage')
+                  or pg_catalog.has_sequence_privilege('anon', c.oid, 'select')
+                  or pg_catalog.has_sequence_privilege('anon', c.oid, 'update')
                   or pg_catalog.has_sequence_privilege('authenticated', c.oid, 'usage')
-               then 'ACTION-REVOKE' else 'OK' end                             as verdict
+                  or pg_catalog.has_sequence_privilege('authenticated', c.oid, 'select')
+                  or pg_catalog.has_sequence_privilege('authenticated', c.oid, 'update')
+               then 'ACTION-REVOKE' else 'OK' end                            as verdict
 from pg_catalog.pg_class c
 join pg_catalog.pg_namespace n on n.oid = c.relnamespace
 where n.nspname = 'public' and c.relkind = 'S'
 order by c.relname;
 
 
--- 4-ج) صلاحية المخطط نفسه — **معلوماتي، ولا يُعدّ خطرًا بذاته.**
+-- 4-هـ) صلاحية المخطط نفسه — **معلوماتي، ولا يُعدّ خطرًا بذاته.**
 --       Supabase يمنح `usage` على `public` لـanon/authenticated افتراضيًا، و`true`
 --       هنا **طبيعي**: الصلاحية على المخطط لا تعطي قراءة صفّ واحد. الخطر الفعلي
---       محصور في منح الجداول (الاستعلام 4) ودوال `public` (الاستعلام 9).
+--       محصور في منح الجداول (4 و4-ب) والتتابعات (4-د) ودوال `public` (9).
 --       لذلك لا يوجد عمود verdict هنا عن قصد — لا اختراع فشل من قيمة طبيعية.
 select pg_catalog.has_schema_privilege('anon',          'public', 'usage') as anon_usage,
        pg_catalog.has_schema_privilege('authenticated', 'public', 'usage') as auth_usage,
        pg_catalog.has_schema_privilege('service_role',  'public', 'usage') as service_usage,
-       'informational — judge by (4) and (9), not by this row'              as note;
+       'informational — judge by (4), (4-ب), (4-د) and (9), not by this row' as note;
 
 
--- ============================================================================
 -- (5) الترحيلات — السجل الفعلي  [فحص: الترحيلات]
 --     المتوقع على `fjv`: صفوف بلا اسم مكرر، وفيها النسخ 20261222 · 20261224
 --     · 20261226 (الحصص) و20261221 (account_entitlements).
@@ -391,7 +480,7 @@ order by e.extname;
 
 -- ============================================================================
 -- (9) دوال النظام — الوجود وصلاحية التنفيذ  [فحص: دوال النظام]
---     المتوقع: الاثنتا عشرة كلها موجودة · anon_exec/auth_exec = false ·
+--     المتوقع: الثلاث عشرة كلها موجودة · anon_exec/auth_exec = false ·
 --     service_exec = true · security_definer = false (invoker) حيث ينصّ الترحيل.
 --     `MISSING` هنا يعني ترحيلًا غير مطبَّق على هذا المشروع — وهذا أهم ما يقدمه
 --     الملف: خريطة فجوات حقيقية بأسمائها بدل «الترحيلات مطبَّقة».
@@ -430,12 +519,66 @@ order by wanted.fn;
 -- ملاحظة: دالة بتوقيعين تعطي صفّين. لا تُعدّها فجوة؛ اقرأ `exists`.
 
 
+-- 9-ب) **جرد شامل** — كل دالة وإجراء في `public`، لا عيّنة منتقاة.
+--      الفرق بين هذا وبين (9): (9) يسأل «هل دوالنا المتوقعة موجودة؟»، وهذا يسأل
+--      «هل هناك أي شيء آخر يمكن لـanon/authenticated تنفيذه؟». سؤال ثانٍ لا
+--      يغطيه الأول، وبدونه لا يصحّ القول «لا صلاحيات تنفيذ غير مقصودة».
+--      المتوقع: anon_exec/auth_exec = false في كل صف · verdict = OK.
+--      (يقتصر على prokind = f/p: الدوال والإجراءات. التجميعات prokind = a تُنفَّذ
+--       عبر مشغّل الاستعلام لا بـEXECUTE مباشر، ولذلك لا تُحسب هنا.)
+select p.proname                                                              as fn,
+       pg_catalog.pg_get_function_identity_arguments(p.oid)                    as signature,
+       case p.prokind when 'p' then 'procedure' when 'a' then 'aggregate'
+                      else 'function' end                                      as kind,
+       p.prosecdef                                                             as security_definer,
+       pg_catalog.has_function_privilege('anon',          p.oid, 'execute')    as anon_exec,
+       pg_catalog.has_function_privilege('authenticated', p.oid, 'execute')    as auth_exec,
+       pg_catalog.has_function_privilege('service_role',  p.oid, 'execute')    as service_exec,
+       case when pg_catalog.has_function_privilege('anon', p.oid, 'execute')
+              or pg_catalog.has_function_privilege('authenticated', p.oid, 'execute')
+              then 'ACTION-REVOKE-EXECUTE'
+            when not pg_catalog.has_function_privilege('service_role', p.oid, 'execute')
+              then 'REVIEW-SERVICE-CANNOT-EXECUTE'
+            else 'OK' end                                                      as verdict
+from pg_catalog.pg_proc p
+join pg_catalog.pg_namespace n on n.oid = p.pronamespace
+where n.nspname = 'public' and p.prokind in ('f', 'p')
+order by p.proname, signature;
+
+
+-- 9-ج) ملخّص الجرد — صفّ واحد دائمًا (يعمل على مخطط فارغ أيضًا).
+--      anon_executable = 0 و auth_executable = 0 هما الرقم الذي يُغلق باب
+--      «صلاحيات تنفيذ غير مقصودة». service_cannot_execute > 0 = مسار معطّل.
+with fn as (
+  select p.oid, p.prokind
+  from pg_catalog.pg_proc p
+  join pg_catalog.pg_namespace n on n.oid = p.pronamespace
+  where n.nspname = 'public' and p.prokind in ('f', 'p')
+)
+select count(*)                                                                 as functions_total,
+       count(*) filter (where pg_catalog.has_function_privilege('anon', fn.oid, 'execute'))          as anon_executable,
+       count(*) filter (where pg_catalog.has_function_privilege('authenticated', fn.oid, 'execute')) as auth_executable,
+       count(*) filter (where not pg_catalog.has_function_privilege('service_role', fn.oid, 'execute')) as service_cannot_execute,
+       case when count(*) filter (where pg_catalog.has_function_privilege('anon', fn.oid, 'execute')
+                                     or pg_catalog.has_function_privilege('authenticated', fn.oid, 'execute')) > 0
+              then 'ACTION-REVOKE-EXECUTE'
+            when count(*) filter (where not pg_catalog.has_function_privilege('service_role', fn.oid, 'execute')) > 0
+              then 'REVIEW-SERVICE-CANNOT-EXECUTE'
+            else 'OK' end                                                       as verdict
+from fn;
+
+
 -- ============================================================================
--- (10) لوحة النتائج — الأرقام التي تُرسل، في استعلام واحد
+-- (10) لوحة النتائج — الأرقام التي تُرسل، في استعلام واحد  [فحص: تجميع]
 --      كل صف: (الفحص، المقيس، المرجع، verdict). المرجع مكتوب صراحةً، ولا يوجد
---      «PASS» مجرَّد. كل ما هنا محسوب من الكتالوج، وآمن على أي مشروع
---      (لا يستدعي count على جدول قد يكون غائبًا).
--- ============================================================================
+--      «PASS» مجرَّد.
+--
+--      **لا ينهار إذا غاب جدول سجل الترحيلات:** لا يُقرأ
+--      `supabase_migrations.schema_migrations` هنا إطلاقًا — قراءته في استعلام
+--      واحد تكفي لتُسقط اللوحة كلها بخطأ «relation does not exist». بدلًا من
+--      ذلك: `to_regclass` يقول «موجود/غائب» صراحةً، والعدد التقديري من كتالوج
+--      الإحصاء (`pg_stat_user_tables`) الذي لا يفشل على جدول غائب. العدد
+--      **الدقيق** يبقى في (5-ب)، حيث الخطأ نفسه إجابة.
 with t as (
   select count(*) filter (where c.relkind in ('r', 'p'))                    as tables_total,
          count(*) filter (where c.relkind in ('r', 'p')
@@ -454,7 +597,12 @@ with t as (
     and (pg_catalog.has_table_privilege('anon', c.oid, 'select')
       or pg_catalog.has_table_privilege('anon', c.oid, 'insert')
       or pg_catalog.has_table_privilege('anon', c.oid, 'update')
-      or pg_catalog.has_table_privilege('anon', c.oid, 'delete'))
+      or pg_catalog.has_table_privilege('anon', c.oid, 'delete')
+      or pg_catalog.has_table_privilege('anon', c.oid, 'truncate')
+      or pg_catalog.has_table_privilege('anon', c.oid, 'references')
+      or pg_catalog.has_table_privilege('anon', c.oid, 'trigger')
+      or coalesce((case when pg_catalog.current_setting('server_version_num')::int >= 170000
+                        then pg_catalog.has_table_privilege('anon', c.oid, 'maintain') end), false))
 ), a as (
   select count(*) as tables_auth_grants
   from pg_catalog.pg_class c
@@ -463,16 +611,42 @@ with t as (
     and (pg_catalog.has_table_privilege('authenticated', c.oid, 'select')
       or pg_catalog.has_table_privilege('authenticated', c.oid, 'insert')
       or pg_catalog.has_table_privilege('authenticated', c.oid, 'update')
-      or pg_catalog.has_table_privilege('authenticated', c.oid, 'delete'))
+      or pg_catalog.has_table_privilege('authenticated', c.oid, 'delete')
+      or pg_catalog.has_table_privilege('authenticated', c.oid, 'truncate')
+      or pg_catalog.has_table_privilege('authenticated', c.oid, 'references')
+      or pg_catalog.has_table_privilege('authenticated', c.oid, 'trigger')
+      or coalesce((case when pg_catalog.current_setting('server_version_num')::int >= 170000
+                        then pg_catalog.has_table_privilege('authenticated', c.oid, 'maintain') end), false))
+), sq as (
+  select count(*) as sequences_exposed
+  from pg_catalog.pg_class c
+  join pg_catalog.pg_namespace n on n.oid = c.relnamespace
+  where n.nspname = 'public' and c.relkind = 'S'
+    and (pg_catalog.has_sequence_privilege('anon', c.oid, 'usage')
+      or pg_catalog.has_sequence_privilege('anon', c.oid, 'select')
+      or pg_catalog.has_sequence_privilege('anon', c.oid, 'update')
+      or pg_catalog.has_sequence_privilege('authenticated', c.oid, 'usage')
+      or pg_catalog.has_sequence_privilege('authenticated', c.oid, 'select')
+      or pg_catalog.has_sequence_privilege('authenticated', c.oid, 'update'))
+), fn as (
+  select count(*) filter (where pg_catalog.has_function_privilege('anon', p.oid, 'execute')
+                             or pg_catalog.has_function_privilege('authenticated', p.oid, 'execute'))
+           as functions_exposed,
+         count(*) as functions_total
+  from pg_catalog.pg_proc p
+  join pg_catalog.pg_namespace n on n.oid = p.pronamespace
+  where n.nspname = 'public' and p.prokind in ('f', 'p')
 ), q as (
   select (pg_catalog.to_regclass('public.workspace_quotas') is not null)::int
        + (pg_catalog.to_regclass('public.workspace_quota_reservations') is not null)::int
        + (pg_catalog.to_regclass('public.quota_policy') is not null)::int
        + (pg_catalog.to_regprocedure('public.ensure_workspace_quota(uuid)') is not null)::int
          as quota_objects_present
-), m as (
-  select count(*) as migrations_registered
-  from supabase_migrations.schema_migrations
+), h as (
+  select pg_catalog.to_regclass('supabase_migrations.schema_migrations') is not null as history_exists,
+         coalesce((select s.n_live_tup from pg_catalog.pg_stat_user_tables s
+                    where s.schemaname = 'supabase_migrations'
+                      and s.relname = 'schema_migrations'), 0)                    as migrations_est
 ), d as (
   select coalesce((select s.n_live_tup from pg_catalog.pg_stat_user_tables s
                     where s.schemaname = 'public' and s.relname = 'drive_file_index'), 0) as drive_est_rows
@@ -484,14 +658,23 @@ union all select 'tables without RLS', t.tables_without_rls::text, '0',
        case when t.tables_without_rls = 0 then 'OK' else 'ACTION-ENABLE-RLS' end from t
 union all select 'policies in public', p.policies_public::text, '0 (deny-by-default)',
        case when p.policies_public = 0 then 'OK' else 'REVIEW-UNEXPECTED' end from p
-union all select 'tables granting anon', g.tables_anon_grants::text, '0',
+union all select 'tables granting anon (8 privs)', g.tables_anon_grants::text, '0',
        case when g.tables_anon_grants = 0 then 'OK' else 'ACTION-REVOKE' end from g
-union all select 'tables granting authenticated', a.tables_auth_grants::text, '0',
+union all select 'tables granting authenticated (8 privs)', a.tables_auth_grants::text, '0',
        case when a.tables_auth_grants = 0 then 'OK' else 'ACTION-REVOKE' end from a
+union all select 'sequences granting anon/auth', sq.sequences_exposed::text, '0',
+       case when sq.sequences_exposed = 0 then 'OK' else 'ACTION-REVOKE' end from sq
+union all select 'public functions executable by anon/auth', fn.functions_exposed::text,
+       '0 of ' || fn.functions_total::text,
+       case when fn.functions_exposed = 0 then 'OK' else 'ACTION-REVOKE-EXECUTE' end from fn
 union all select 'quota objects + ensure fn', q.quota_objects_present::text, '4',
        case when q.quota_objects_present = 4 then 'OK' else 'MISSING-MIGRATION' end from q
-union all select 'migrations registered', m.migrations_registered::text, 'see (5-ب)',
-       case when m.migrations_registered >= 22 then 'OK' else 'REVIEW' end from m
+union all select 'migration history table', case when h.history_exists then 'present' else 'ABSENT' end,
+       'present',
+       case when not h.history_exists then 'REVIEW-NO-HISTORY-TABLE' else 'OK' end from h
+union all select 'migrations registered (est)', h.migrations_est::text, '>= 22 · exact in (5-ب)',
+       case when not h.history_exists then 'REVIEW-NO-HISTORY-TABLE'
+            when h.migrations_est >= 22 then 'OK' else 'REVIEW' end from h
 union all select 'drive_file_index rows (est)', d.drive_est_rows::text, '0 until first indexing',
        case when d.drive_est_rows = 0 then 'NO-INDEX-YET' else 'INDEXING-ACTIVE' end from d;
 
@@ -499,14 +682,14 @@ union all select 'drive_file_index rows (est)', d.drive_est_rows::text, '0 until
 -- ============================================================================
 -- قالب الإرجاع — املأ هذا وحده وأرسله (لا لقطات، لا معرّفات)
 -- ============================================================================
---   killed_identity      : (1) verdict =
+--   identity             : (1) verdict =
 --   public_tables        : (2) tables =      · views =      · sequences =
 --   tables_without_rls   : (3) =  (يجب 0)
 --   policies_in_public   : (3) مجموع policies =  (يجب 0)
---   anon_grants_tables   : (4) عدد الجداول التي anon يصلها =  (يجب 0)
---   auth_grants_tables   : (4) عدد الجداول التي authenticated يصلها =  (يجب 0)
---   public_grants        : (4) مجموع public_grants =  (يجب 0)
---   sequences_anon_usage : (4-ب) عددها =  (يجب 0)
+--   anon_priv_granted    : (4) مجموع privileges_granted =  (يجب 0) · public_grants =  (يجب 0)
+--   auth_priv_granted    : (4-ب) مجموع privileges_granted =  (يجب 0)
+--   service_verdicts     : (4-ج) كل صف ≠ OK =
+--   sequences_anon_auth  : (4-د) عدد ما verdict ≠ OK =  (يجب 0)
 --   migrations_registered: (5) =      · duplicates = (5-ج) =  (يجب 0)
 --   quota_objects_present: (6) =  /4
 --   quota_policy_rows    : (7-أ) =      · default_limit =
@@ -514,8 +697,11 @@ union all select 'drive_file_index rows (est)', d.drive_est_rows::text, '0 until
 --   users_without_quota  : (7-ج) =      من أصل users = (7-د)
 --   drive_file_index     : (8-أ) exists =      · est_rows =      · (8-ب) rows =
 --   missing_functions    : (9) أسماء ما خرج بـ MISSING-MIGRATION =
+--   functions_total      : (9-ج) =      · anon_executable =      · auth_executable =  (يجب 0)
 --   scoreboard           : (10) كل صفٍّ verdict ≠ OK =
 --
 -- **ماذا يعني كل ذلك قبل أي قرار:** الإنتاج على `fjv` يُثبت بـ(1) و(4) و(6).
--- فجوة الترحيلات تُقرأ من (5-د) و(9). حالة الحصص تُقرأ من (7). والفهرسة من (8).
+-- فجوة الترحيلات تُقرأ من (5-د) و(9). حالة الحصص من (7). الفهرسة من (8).
+-- وسلامة الصلاحيات من (4) و(4-ب) و(4-د) و(9-ج) — **مجموعها هو ما يجعل `OK`
+-- تعني «فُحصت كلها ولم توجد»، لا «لم تُفحص».**
 -- لا يُغيَّر أي شيء بناءً على هذا الملف وحده: هو يُنتج أرقامًا، والقرار لك.
