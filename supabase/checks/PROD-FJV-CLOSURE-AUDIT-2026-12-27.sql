@@ -278,6 +278,9 @@ order by c.relname;
 -- 4-د) التتابعات (sequences) — الصلاحيات الثلاث، لا USAGE وحدها.
 --       ترحيلان في الشجرة يسحبانها صراحةً (`revoke_*_seq_privs`).
 --       المتوقع: anon/auth = false في USAGE وSELECT وUPDATE · service_role = true.
+--       ودقّة لازمة: `nextval` يحتاج USAGE أو UPDATE، أما SELECT فيكفي `currval`
+--       وحده — أي أن `service_select = true` مع `service_usage = false` لا تعني
+--       أن الإدراج يعمل (أثبتها اختبار الحارس: منح SELECT وحده أبقى الإدراج فاشلًا).
 --       `REVIEW-SERVICE-CANNOT-USE-SEQUENCE` ليس تسرّبًا: هو مسار كتابة قائم فعليًا.
 --       `POST /api/supabase` ← `sync_owned_session` (SECURITY INVOKER) ←
 --       `insert into public.workspace_files (session_id, path, language, content)`

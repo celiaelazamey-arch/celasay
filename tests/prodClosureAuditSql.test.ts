@@ -456,11 +456,21 @@ describe('حزمة تدقيق الإغلاق الإنتاجي — التنفيذ
       expect(before.ok).toBe(false);
       expect(before.error).toContain('permission denied for sequence');
 
-      await db.exec('grant usage, select on sequence public.workspace_files_id_seq to service_role');
+      // SELECT وحده لا يكفي `nextval` (يكفيه `currval`) — نعزله عن USAGE
+      await db.exec('grant select on sequence public.workspace_files_id_seq to service_role');
+      const selectOnly = await tryInsert();
+      expect(selectOnly.ok).toBe(false);
+      expect(selectOnly.error).toContain('permission denied for sequence');
+      expect(await seqVerdict()).toBe('REVIEW-SERVICE-CANNOT-USE-SEQUENCE');
+      await db.exec('revoke select on sequence public.workspace_files_id_seq from service_role');
+
+      // USAGE وحدها تكفي — وهي ما يطلبه `nextval` في توثيق PostgreSQL
+      await db.exec('grant usage on sequence public.workspace_files_id_seq to service_role');
       expect(await seqVerdict()).toBe('OK');
       expect((await tryInsert()).ok).toBe(true);
     } finally {
-      await db.exec('revoke usage, select on sequence public.workspace_files_id_seq from service_role');
+      await db.exec('revoke usage on sequence public.workspace_files_id_seq from service_role');
+      await db.exec('revoke select on sequence public.workspace_files_id_seq from service_role');
       await db.exec('revoke select, insert, update on public.workspace_files from service_role');
       await db.exec(`delete from public.agent_sessions where id = '${sid}'`);
     }
