@@ -153,6 +153,8 @@ https://fjvwinhmqrgpegcpkwwb.supabase.co/auth/v1/callback
 | (5) سجل الترحيلات | `history_table_exists = true` · 24 صفًّا · `duplicate_names = 0` · الترحيلات الأربعة `registered` | **تطابق تام**: `diff` بين أسماء ملفات الشجرة و24 صفًّا **فارغ** (version + name) |
 | (6) كائنات الحصص وتواقيعها | الخمس دوال تُحلّ بتواقيعها بلا `null`؛ والثلاثة جداول: `rls = true` · `policies = 0` · `service_select = true` · `service_delete = false` | التواقيع **مقيسة** ومطابقة لتعريفات الشجرة؛ وسحب `delete` من `service_role` نُفِّذ على الإنتاج |
 | (7) بذر الحصص | `policy_rows = 1` بسقف **50** · `updated_at = 2026-12-26 09:35:38Z` · `quota_rows = 0` · `users_without_quota_row = 3/3` | البذر **أُنجز**؛ والفهرس البذري قائم فأول نداء لكل مستخدم يُنشئ صفّه تلقائيًا (لا 503) |
+| (4) صلاحيات `anon` | 13 صفًّا: الثماني `false` · `privileges_granted = 0` · `public_grants = 0` · `OK` | لا تسرّب لصلاحيات المتصفح المجهول، ولا منح `PUBLIC` |
+| (4-ج) صلاحيات `service_role` | `select/insert/update = true` على 13؛ `delete/truncate = false` على `account_entitlements` و`quota_policy` و`workspace_quota_reservations` و`workspace_quotas` | الخادم يعمل، و«لا تصفير للحصص بالحذف» **مقيس** لا مفترض |
 
 **الاستنتاجان المصحّحان لهذه الجولة:**
 
@@ -163,7 +165,7 @@ https://fjvwinhmqrgpegcpkwwb.supabase.co/auth/v1/callback
 
 **حدّ صريح على (5):** السجل يُثبت أن (version, name) سُجّلا، **لا أن نصّ SQL المطبَّق يطابق نصّ الملف**. المطابقة النصّية لا تُقاس بهذه الحزمة؛ القرائن المؤيدة هي (2) و(3) و(4-د)، وهي «توافق» لا «تطابق نصّي».
 
-**ما زال غير مقيس على `fjv`:** (4) و(4-ب) و(4-ج) صلاحيات الجداول الثمانية لكل دور · (7) صفوف `quota_policy` والحصص · (8-ب) العدد الدقيق · (9) و(9-ج) صلاحيات التنفيذ · (10) اللوحة.
+**ما زال غير مقيس على `fjv`:** (4-ب) صلاحيات `authenticated` · (8-ب) العدد الدقيق · (9) و(9-ج) صلاحيات التنفيذ · (10) اللوحة · حالة `AGENT_QUOTA_ENFORCEMENT`.
 
 ## 4) المحور B — التوقيعات والحوكمة
 

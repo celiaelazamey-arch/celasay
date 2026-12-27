@@ -1,4 +1,4 @@
-# قياس قاعدة الإنتاج `fjv` — الهوية والكائنات وRLS والتتابعات والسجل وتواقيع الحصص وبذرها (2026-12-27)
+# قياس قاعدة الإنتاج `fjv` — الهوية والكائنات وRLS والتتابعات والسجل والحصص وصلاحيات الجداول (2026-12-27)
 
 **من شغّله:** مالك المشروع، يدويًا في SQL Editor على لوحة Supabase — لا هذه الجلسة. موصل Supabase المتاح لهذه الجلسة يرى مشروعًا واحدًا (`yqzhgogmtscoqejuxplv`) ولا يرى `fjvwinhmqrgpegcpkwwb` (قياس `list_projects` في 2026-12-27)، ولا يوجد مسار شبكي من بيئة الجلسة إلى `db.fjvwinhmqrgpegcpkwwb.supabase.co:5432` (`Network is unreachable`) ولا HTTPS إليه (مقطوع في TLS).
 
@@ -185,6 +185,33 @@ users_without_quota_row = 3 · users_total = 3
 
 **حدّ قياس صريح:** `AGENT_QUOTA_ENFORCEMENT` **لا يُقاس** من هنا: `/api/health` (2026-12-27T13:57:39Z) لا يعرض هذا العلم، ولا يعرضه أي مسار قراءة أعرفه. القرينة الوحيدة: صفر صفوف حصص بعد البذر. وهي قرينة لا إثبات.
 
+## المخرج التاسع: (4) صلاحيات `anon` — نظيفة بالكامل
+
+```text
+13 صفًّا · كل الأعمدة الثمانية false · privileges_granted = 0
+public_grants = 0 · verdict = OK  (بما فيها العرض semantic_probe_daily)
+```
+
+هذه **أول** قراءة إنتاجية لكامل مساحة صلاحيات الجداول لدور المتصفح المجهول: لا واحدة من الثماني (SELECT · INSERT · UPDATE · DELETE · TRUNCATE · REFERENCES · TRIGGER · MAINTAIN) ممنوحة على أي كائن، ولا منح للدور العام `PUBLIC` (`grantee = 0`). أي أن RLS-منع-افتراضي في (3) مدعوم بغياب أي منح أصلي، لا يعتمد على RLS وحده.
+
+## المخرج العاشر: (4-ج) صلاحيات `service_role` — الكاتالوج كما يجب
+
+```text
+select/insert/update = true على 13 كائنًا
+delete/truncate = true على: agent_messages · agent_sessions · drive_file_index ·
+  offline_agent_queue · response_cache · semantic_probe_daily · semantic_probe_samples ·
+  session_op_idempotency · user_connectors · workspace_files
+delete/truncate = false على: account_entitlements · quota_policy ·
+  workspace_quota_reservations · workspace_quotas
+verdict = OK في 13/13
+```
+
+**القراءة:** الخادم يقرأ ويكتب كل شيء، ولا يحذف ولا يُفرّغ **سجل الاستحقاقات وسياسة السقف وعدّاد الحصص وحجوزاتها** — وهو بالضبط ما تسحبه الترحيلات. أي أن ضمانة «لا يمكن تصفير الحصص بحذف صفّ» **مقيسة على الإنتاج**، لا مفترضة من الشجرة.
+
+**وأثرها على الحصص تحديدًا:** الشرط الذي علّقنا عليه نجاح أول طلب — صلاحيات `service_role` على الجداول الحية — **صار محقّقًا بالقياس**: `select`/`insert`/`update` = `true` على `workspace_quotas` و`quota_policy` و`workspace_quota_reservations`، و`delete` = `false`. المتبقي من الشرط ليس جدولًا بل **تنفيذ الدوال** (9-ج) وحالة العلم.
+
+**ناقص من هذه الدفعة:** (4-ب) صلاحيات `authenticated` — لم تُلصق. وهي الدور الذي يحمله المستخدم المسجَّل، فالمجموعة لا تكتمل بدونها.
+
 ## تصحيحات وصفيّة معلّقة (بانتظار قرار، لم تُنفَّذ)
 
 جمل في المصدر والوثائق الحيّة صارت مكذوبة بالقياس أعلاه. **لا تُعدَّل ملفات الترحيلات التاريخية** — التصحيح في الأوصاف الحيّة فقط:
@@ -198,7 +225,7 @@ users_without_quota_row = 3 · users_total = 3
 
 ## ما زال غير مقيس
 
-(4) و(4-ب) و(4-ج) صلاحيات الجداول الثمانية لكل دور (لم تُشغَّل بعد) · (8-ب) العدد الدقيق للفهرس · (9) و(9-ج) صلاحيات التنفيذ · (10) اللوحة · وحالة `AGENT_QUOTA_ENFORCEMENT` (ليست في أي مسار قراءة).
+(4-ب) صلاحيات `authenticated` (لم تُلصق بعد — الوحيدة الناقصة من الثلاث) · (8-ب) العدد الدقيق للفهرس · (9) و(9-ج) صلاحيات التنفيذ · (10) اللوحة · وحالة `AGENT_QUOTA_ENFORCEMENT` (ليست في أي مسار قراءة).
 
 ## الخطوة التالية بالترتيب المتفق عليه
 
