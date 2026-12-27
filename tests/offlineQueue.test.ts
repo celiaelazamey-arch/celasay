@@ -198,9 +198,12 @@ describe('claimQueuedJobs — سحب ذرّي بحدّ صغير', () => {
     expect(sent).toEqual({ p_limit: QUEUE_DRAIN_BATCH, p_user_id: USER });
   });
 
-  it('فشل السحب يعيد مصفوفة فارغة', async () => {
+  it('فشل السحب يرفع خطأً صريحًا بدل مصفوفة فارغة', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({}, { status: 503 })));
-    expect(await claimQueuedJobs(ENV)).toEqual([]);
+    await expect(claimQueuedJobs(ENV)).rejects.toMatchObject({
+      name: 'QueueClaimError',
+      reason: 'http',
+    });
   });
 });
 

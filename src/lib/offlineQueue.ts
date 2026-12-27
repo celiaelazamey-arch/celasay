@@ -198,9 +198,25 @@ export async function enqueueOfflineJob(
   }
 }
 
+export type QueueClaimFailureReason = 'http' | 'network' | 'invalid-response';
+
+/** A claim failure is not an empty queue; callers must not turn it into success. */
+export class QueueClaimError extends Error {
+  readonly reason: QueueClaimFailureReason;
+  readonly status: number | null;
+
+  constructor(reason: QueueClaimFailureReason, status: number | null = null) {
+    super(`queue-claim-${reason}`);
+    this.name = 'QueueClaimError';
+    this.reason = reason;
+    this.status = status;
+  }
+}
+
 /**
  * سحب ذرّي لمهام معلّقة عبر `claim_offline_jobs` (for update skip locked):
  * معالجان متزامنان لا يأخذان المهمة نفسها، والحد الأقصى محترم في SQL أيضاً.
+ * [] تعني نجاحاً حقيقياً بلا مهام؛ أي فشل يرفع QueueClaimError.
  */
 export async function claimQueuedJobs(
   env: SupabaseServiceEnv | null,
@@ -208,8 +224,9 @@ export async function claimQueuedJobs(
   userId: string | null = null
 ): Promise<OfflineJob[]> {
   if (!env) return [];
+  let res: Response;
   try {
-    const res = await fetch(`${env.url}/rest/v1/rpc/claim_offline_jobs`, {
+    res = await fetch(`${env.url}/rest/v1/rpc/claim_offline_jobs`, {
       method: 'POST',
       cache: 'no-store',
       redirect: 'error',
@@ -217,12 +234,19 @@ export async function claimQueuedJobs(
       signal: AbortSignal.timeout(QUEUE_HTTP_TIMEOUT_MS),
       body: JSON.stringify({ p_limit: limit, p_user_id: userId }),
     });
-    if (!res.ok) return [];
-    const rows = (await res.json()) as OfflineJob[];
-    return Array.isArray(rows) ? rows : [];
   } catch {
-    return [];
+    throw new QueueClaimError('network');
   }
+  if (!res.ok) throw new QueueClaimError('http', res.status);
+
+  let rows: unknown;
+  try {
+    rows = await res.json();
+  } catch {
+    throw new QueueClaimError('invalid-response');
+  }
+  if (!Array.isArray(rows)) throw new QueueClaimError('invalid-response');
+  return rows as OfflineJob[];
 }
 
 async function patchJob(
