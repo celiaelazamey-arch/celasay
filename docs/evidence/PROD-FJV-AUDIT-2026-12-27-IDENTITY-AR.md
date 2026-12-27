@@ -1,4 +1,4 @@
-# قياس قاعدة الإنتاج `fjv` — الهوية والكائنات وRLS والتتابعات وسجل الترحيلات (2026-12-27)
+# قياس قاعدة الإنتاج `fjv` — الهوية والكائنات وRLS والتتابعات والسجل وتواقيع الحصص (2026-12-27)
 
 **من شغّله:** مالك المشروع، يدويًا في SQL Editor على لوحة Supabase — لا هذه الجلسة. موصل Supabase المتاح لهذه الجلسة يرى مشروعًا واحدًا (`yqzhgogmtscoqejuxplv`) ولا يرى `fjvwinhmqrgpegcpkwwb` (قياس `list_projects` في 2026-12-27)، ولا يوجد مسار شبكي من بيئة الجلسة إلى `db.fjvwinhmqrgpegcpkwwb.supabase.co:5432` (`Network is unreachable`) ولا HTTPS إليه (مقطوع في TLS).
 
@@ -127,9 +127,43 @@ tree = 24 · fjv = 24 · تكرارات = 0
 
 **وأثر جانبي:** `history_table_exists = true` يعني أن المشروع أُدير بـCLI/ترحيلات مسجّلة، بخلاف `yqzh` (22 صفًّا فيها أسماء مكرّرة وبلا 20261221/22/24/26).
 
+## المخرج السادس: (6) كائنات الحصص وتواقيعها
+
+```text
+workspace_quotas,reservations,quota_policy,ensure_workspace_quota,reserve_workspace_quota,release_workspace_quota,consume_workspace_quota,admin_set_entitlement
+workspace_quotas,workspace_quota_reservations,quota_policy,
+ensure_workspace_quota(uuid),"reserve_workspace_quota(uuid,uuid,bigint)",
+"release_workspace_quota(uuid,uuid)","consume_workspace_quota(uuid,bigint)",
+"admin_set_account_entitlement(uuid,text,text,bigint,uuid,text)"
+```
+
+**التواقيع مقيسة لا مفترضة — والخمسة تطابق تعريفات الشجرة حرفيًا:**
+
+| الدالة | توقيعها في `fjv` | تعريف الترحيل |
+|---|---|---|
+| `ensure_workspace_quota` | `(uuid)` | `p_user_id uuid` |
+| `reserve_workspace_quota` | `(uuid,uuid,bigint)` | `uuid, uuid, bigint` |
+| `release_workspace_quota` | `(uuid,uuid)` | `uuid, uuid` |
+| `consume_workspace_quota` | `(uuid,bigint)` | `uuid, bigint` |
+| `admin_set_account_entitlement` | `(uuid,text,text,bigint,uuid,text)` | `uuid, text, text, bigint, uuid, text` (الأخير `default null`) |
+
+لا `null` في أي عمود ⇒ **لا توقيع مختلف على الإنتاج**. (هذا يُغلق بند «التواقيع تُتحقق لا تُفترض» للخمس؛ والثلاث عشرة في (9).)
+
+## المخرج السابع: (6-ج) جداول الحصص الثلاثة
+
+```text
+quota_policy,true,0,true,false,OK
+workspace_quota_reservations,true,0,true,false,OK
+workspace_quotas,true,0,true,false,OK
+```
+
+`rls_enabled = true` · `policies = 0` · `service_select = true` · **`service_delete = false`** · `verdict = OK`.
+
+الأهم هنا `service_delete = false`: سحب `delete` من `service_role` على جداول الحصص الثلاثة **نُفِّذ فعلًا على `fjv`**، لا في الشجرة فقط — وهو الضمانة التي تمنع تراجع عدّاد الحصص بالحذف.
+
 ## ما زال غير مقيس
 
-(4) و(4-ب) و(4-ج) صلاحيات الجداول الثمانية لكل دور (لم تُشغَّل بعد) · (6) كائنات الحصص كدوال · (7) صفوف `quota_policy` والحصص · (8-ب) العدد الدقيق للفهرس · (9) و(9-ج) صلاحيات التنفيذ · (10) اللوحة.
+(4) و(4-ب) و(4-ج) صلاحيات الجداول الثمانية لكل دور (لم تُشغَّل بعد) · (7) صفوف `quota_policy` والحصص · (8-ب) العدد الدقيق للفهرس · (9) و(9-ج) صلاحيات التنفيذ · (10) اللوحة.
 
 ## الخطوة التالية بالترتيب المتفق عليه
 
