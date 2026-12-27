@@ -99,13 +99,32 @@ https://fjvwinhmqrgpegcpkwwb.supabase.co/auth/v1/callback
 |---|---|---|---|---|
 | A1 · هوية مشروع الإنتاج | ✅ محسوم | M4 | توثيق `fjv` كمشروع الإنتاج في `OWNER-SETTINGS.md` + تثبيت `CELASAY_APPROVED_PROJECT_REF` كـ Variable | الوكيل/المالك |
 | A2 · الافتراضي في الشيفرة يشير إلى مشروع آخر | ⚠️ خطر صامت | `src/lib/supabaseConfig.ts` → `DEFAULT_SUPABASE_PROJECT_REF='yqzh…'` | قرار: إبقاء الافتراضي (مع تعليق صريح) أو إزالته ليصبح غياب المتغيّر **فشلًا مغلقًا** | المالك |
-| A3 · حالة `fjv` الكاملة (جداول · RLS · منح · دوال · ترحيلات) | ⛔ غير مقيسة | M5 | تنفيذ `supabase/checks/PROD-READONLY-AUDIT.sql` من محرر SQL على `fjv` وإرفاق المخرج | المالك |
+| A3 · حالة `fjv` الكاملة (هوية · ترحيلات · RLS · منح · حصص · بذر · Drive · دوال) | ⛔ غير مقيسة — **الحزمة جاهزة** | M5 · `supabase/checks/PROD-FJV-CLOSURE-AUDIT-2026-12-27.sql` | تنفيذ الحزمة استعلامًا استعلامًا على `fjv` وإرسال **قالب الأرقام** المرفق بآخرها | المالك |
 | A4 · بذر سياسة الحصص | ⚠️ خامل | `docs/ENV-MATRIX.md` §قياس الحصص: `quota_policy` بلا صفّ | `insert into public.quota_policy (id, default_limit) values (true, 50)` ثم تحقق `supabase/checks/PROD-QUOTA-VERIFY-2026-12-26.sql` | المالك |
 | A5 · فرض الحصص | ❌ معطّل | `AGENT_QUOTA_ENFORCEMENT` غير مضبوط (`src/lib/agentQuota.ts:33-38`) | `AGENT_QUOTA_ENFORCEMENT=1` **بعد** A4 فقط، ثم نداء واحد ⇒ خصم 1 · فشل ⇒ استرداد · بلا صفّ ⇒ 503 | المالك |
 | A6 · فهرس Drive على الإنتاج | ⏳ غير مقيس | `docs/AGENT-SYSTEM-REVIEW-2027.md` (نصّ صريح: ينتظر اللصق على `fjv`) | `20261217000000` مسجّل على `fjv` + فهرسة ملف واحد + `select count(*) from drive_file_index > 0` | المالك |
 | A7 · انحراف سجل الترحيلات | ⚠️ معروف | `ENV-MATRIX.md` §انحراف الإصدار (`20261208000328` حيًّا مقابل `20261213000001` في الشجرة) | `supabase migration repair` في نافذة صيانة، أو توثيق دائم مقبول | المالك |
 
 **قاعدة صارمة تُقترح:** لا يُطبَّق أي ترحيل على `fjv` من محرر SQL بلا إدراج صفّه في `supabase_migrations.schema_migrations` في نفس الجلسة — وإلا صار سجل الإنتاج كاذبًا (وهذا مذكور بخطورته في `ENV-MATRIX.md`).
+
+### A0 · حزمة القياس الجاهزة (P0-2)
+
+`supabase/checks/PROD-FJV-CLOSURE-AUDIT-2026-12-27.sql` — **قراءة فقط**، عشرة أقسام تغطي الفحوص السبعة المطلوبة:
+
+| القسم | ما يُثبته | كيف يُقرأ |
+|---|---|---|
+| (1) البصمة | هل هذا `fjv` فعلًا؟ | `LIKELY-PRODUCTION-FJV` وإلا **توقف** |
+| (2) الجرد | جداول/views/sequences في `public` | أعداد وأسماء |
+| (3) RLS | الحالة لكل جدول | `rls_enabled` + `policies` + `verdict` |
+| (4) المنح | `anon`/`authenticated`/`PUBLIC` على الجداول والتتابعات | `ACTION-REVOKE` عند أي تسرّب |
+| (5) الترحيلات | السجل + المكرر + الأربعة الحصصية | `registered` لكل نسخة |
+| (6) الحصص | الجداول والدوال الخمس وتوقيعاتها | `MISSING-MIGRATION` بالنص |
+| (7) البذر | `quota_policy` + عدد الحصص + من بلا صفّ | `PENDING-OWNER-SEED` أو `OK` |
+| (8) Drive | الوجود + العدد + امتداد `vector` | `NO-INDEX-YET` أو `INDEXING-ACTIVE` |
+| (9) الدوال | 13 دالة: وجودًا وصلاحية تنفيذ | `MISSING-MIGRATION` / `ACTION-REVOKE-EXECUTE` |
+| (10) اللوحة | ثمانية أرقام في استعلام واحد | كل صف يحمل `expected` و`verdict` |
+
+**كيف أُثبت أن الحزمة سليمة بلا تشغيلها على `fjv`:** نُفِّذت كل استعلاماتها فعليًا على PostgreSQL (PGlite) بعد تطبيق **24/24** ترحيلًا من الشجرة مع نموذج أدوار Supabase؛ ونُفِّذت على الحارس `tests/prodClosureAuditSql.test.ts` (8 اختبارات) الذي يُسقط الحزمة إن تسرّبت كلمة كتابة أو استُدعيت دالة من `public` — **وأُسقط عمدًا مرتين**: بإضافة `insert` (سقط: «تحوي insert») وبإضافة `select public.ensure_workspace_quota(...)` (سقط: «استدعاء دالة من public»)، ثم أُعيد فنجح.
 
 ---
 
@@ -181,7 +200,7 @@ https://fjvwinhmqrgpegcpkwwb.supabase.co/auth/v1/callback
 
 | البند | سبب الحجب | كيف يُقاس (خطوة واحدة) |
 |---|---|---|
-| مخطط `fjvwinhmqrgpegcpkwwb` كاملًا | الموصل لا يراه (403) | لصق `supabase/checks/PROD-READONLY-AUDIT.sql` في SQL Editor **بعد** تأكيد اسم المشروع أعلى الصفحة |
+| مخطط `fjvwinhmqrgpegcpkwwb` كاملًا | الموصل لا يراه (403) | `supabase/checks/PROD-FJV-CLOSURE-AUDIT-2026-12-27.sql` — عشرة أقسام، استعلام كل مرة، وأولها بصمة تمييزية ترفض المتابعة إن لم يكن المشروع `fjv` |
 | `tenant.project` (هل البوابة `approved`؟) | `/api/health` العميق يتطلب `ADMIN_USER_IDS` | تسجيل دخول المالك ثم `GET /api/health` (العميق) وقراءة `tenant.project` = `approved` |
 | `quota_policy` والفرض | نفسه | `supabase/checks/PROD-QUOTA-VERIFY-2026-12-26.sql` (7 استعلامات) |
 | متغيّرات Vercel في `Production` | الموصل يرى `projects: []` | الجهة الوحيدة: Settings → Environment Variables (لقطة شاشة أو عدّ أسماء) |
@@ -255,4 +274,5 @@ https://fjvwinhmqrgpegcpkwwb.supabase.co/auth/v1/callback
 - **لم** يُنفَّذ أي SQL كتابةً: كل استعلامات Supabase هنا `select` فقط، على `yqzh` وحدها.
 - **لم** يُدمج PR، ولم يُفتح PR، ولم يُشغَّل سير عمل.
 - **لم** يُمسّ `supabase/migrations/` ولا `src/`.
-- **الإضافة الوحيدة:** هذا الملف. أي تغيير تالٍ ينتظر كلمة واحدة منك.
+- **الإضافات (ملفات فقط، لا سلوك):** هذا التقرير · `supabase/checks/PROD-FJV-CLOSURE-AUDIT-2026-12-27.sql` (تدقيق `fjv`، قراءة فقط) · `tests/prodClosureAuditSql.test.ts` (حارسه). صفر تغيير في `src/` وصفر SQL كتابة وصفر متغيّر بيئة.
+- **مقيس على الإنتاج اليوم:** `/api/health` عند `2026-12-27T08:44:08Z` ← `a1ccc9e` · و`redirect_uri` ← `fjvwinhmqrgpegcpkwwb`.

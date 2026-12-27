@@ -1,0 +1,217 @@
+import { PGlite } from '@electric-sql/pglite';
+import { readdirSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+/**
+ * حارس حزمة تدقيق الإغلاق الإنتاجي —
+ * `supabase/checks/PROD-FJV-CLOSURE-AUDIT-2026-12-27.sql`.
+ *
+ * **لماذا هذا الحارس (لا زينة):** الحزمة تُلصق يدويًا في SQL Editor على مشروع
+ * الإنتاج. أي كلمة كتابة تتسرّب إليها لاحقًا (تعديل ودي، أو استعجال) تُنفَّذ على
+ * الإنتاج بلا مراجعة كود ولا CI — لأن ملفات `.sql` في `supabase/checks/` لا
+ * يمرّ عليها `npm test` أصلًا. الاختبار هنا يحوّل «قراءة فقط» من وعد في تعليق
+ * إلى خاصية مُثبتة: (أ) لا كلمة كتابة واحدة، (ب) لا دالة من `public` تُستدعى،
+ * (ج) كل استعلام **يُنفَّذ فعلًا** ويُخرج صفوفًا.
+ *
+ * **حدود الصدق:** يُثبت SYNTAX والانقياد، **لا** حالة `fjv` الحقيقية — لا يتصل
+ * بأي مشروع Supabase (المشروع غير مرئي للموصل أصلًا). القياس الحقيقي يقع بيد
+ * المالك في SQL Editor، والمخرجات تُقارن بـ`docs/PRODUCTION-CLOSURE-AUDIT-2026-12-27-AR.md`.
+ */
+
+const ROOT = resolve(__dirname, '..');
+const KIT = resolve(ROOT, 'supabase/checks/PROD-FJV-CLOSURE-AUDIT-2026-12-27.sql');
+const MIGRATIONS = resolve(ROOT, 'supabase/migrations');
+
+/** كل كلمة تعني كتابة أو تغييرًا للمخطط — ممنوعة في حزمة قراءة فقط. */
+const WRITE_KEYWORDS = [
+  'insert', 'update', 'delete', 'alter', 'create', 'drop', 'truncate',
+  'grant', 'revoke', 'copy', 'call', 'merge', 'vacuum', 'reindex', 'cluster',
+  'begin', 'commit', 'rollback', 'savepoint', 'set', 'reset', 'execute',
+  'prepare', 'deallocate', 'lock', 'listen', 'notify', 'refresh',
+  'analyze', 'comment', 'rename', 'attach', 'detach',
+] as const;
+
+/** الدوال الكتالوجية المسموح استدعاؤها — كلها مؤهَّلة بـ`pg_catalog.`. */
+const ALLOWED_CATALOG_FUNCTIONS = new Set([
+  'pg_catalog.current_database', 'pg_catalog.current_setting',
+  'pg_catalog.to_regclass', 'pg_catalog.to_regprocedure',
+  'pg_catalog.has_table_privilege', 'pg_catalog.has_sequence_privilege',
+  'pg_catalog.has_function_privilege', 'pg_catalog.has_schema_privilege',
+  'pg_catalog.aclexplode', 'pg_catalog.acldefault',
+  'pg_catalog.pg_get_function_identity_arguments', 'pg_catalog.string_agg',
+]);
+
+/** تجميعات PostgreSQL المدمجة (غير مؤهَّلة في العُرف). */
+const ALLOWED_AGGREGATES = new Set(['count', 'min', 'max', 'sum', 'coalesce']);
+
+/**
+ * كلمات بنيوية تتبعها قوس في صياغة سليمة، أو أسماء أعمدة/بدائل (aliases)
+ * تُتبع بقائمة أعمدة. ليست دوال، لكن التقطيع النصّي لا يفرّق — فالتمييز صريح
+ * لا ضمني، والغرض الحقيقي في الفحص التالي: لا دالة من `public` تُستدعى.
+ */
+const STRUCTURAL = new Set([
+  'as', 'in', 'on', 'and', 'or', 'not', 'where', 'exists', 'filter',
+  'over', 'using', 'having', 'union', 'values', 'when', 'by', 'from',
+  'select', 'wanted', 'dup', 'p', 't', 'g', 'a', 'q', 'm', 'd', 'fp', 'rel',
+]);
+
+const raw = readFileSync(KIT, 'utf8');
+
+/** الحزمة بلا تعليقات — هذا ما يُنفَّذ حرفيًا (النصوص باقية كما هي). */
+const sqlOnly = raw.replace(/--[^\n]*/g, '');
+
+/**
+ * نسخة ثالثة للفحص النصّي فقط: بلا تعليقات **وبلا نصوص** — لأن نصوص الإخراج
+ * (`'PENDING-OWNER-SEED'` وأسماء الكائنات) ليست صياغة، ولو بقيت لَما ميّز
+ * فحصُ الاستدعاءات بين دالة تُنفَّذ ونصٍّ يُطبع.
+ */
+const stripped = sqlOnly.replace(/'(?:[^']|'')*'/g, "''");
+
+/** تفكيك الملف إلى استعلامات (فاصلة منقوطة في نهاية السطر). */
+const statements = sqlOnly
+  .split(/;\s*(?:\r?\n|$)/)
+  .map((s) => s.trim())
+  .filter((s) => s.length > 0);
+
+/** (8-ب) مشروط بوجود `drive_file_index`؛ الترحيل يتجاوزه إذا غاب `vector`. */
+const CONDITIONAL = 'from public.drive_file_index i';
+const executable = statements.filter((s) => !s.includes(CONDITIONAL));
+
+/**
+ * استعلامات صحيحة تُخرج **صفر صفوف في PGlite وحده** لجودة محدودة المحرّك لا
+ * لجودة الصياغة، وتُخرج صفوفًا على مشروع Supabase حقيقي:
+ *   • (8-ج) امتدادات `vector`/`pgcrypto` غير مثبَّتة في محرّك الاختبار (تُثبَّت
+ *     افتراضيًا على Supabase)، فإن غاب كل امتداد فالقائمة فارغة وهذا صحيح.
+ * تُنفَّذ مع ذلك لإثبات أنها تُحلَّل بلا خطأ؛ والصفوف غير مشروطة.
+ */
+const EMPTY_OK_IN_HARNESS = ["e.extname in ('vector'"];
+
+describe('حزمة تدقيق الإغلاق الإنتاجي — الانقياد قبل التنفيذ', () => {
+  it('لا تحوي كلمة كتابة واحدة (%i كلمة ممنوعة، %i استعلامًا)', () => {
+    for (const keyword of WRITE_KEYWORDS) {
+      const hit = stripped.match(new RegExp(`\\b${keyword}\\b`, 'i'));
+      expect(hit, `الحزمة تحوي «${keyword}» — ليست قراءة فقط`).toBeNull();
+    }
+    expect(statements.length).toBeGreaterThanOrEqual(15);
+  });
+
+  it('لا تستدعي أي دالة من public ولا دالة مؤهَّلة خارج القائمة', () => {
+    const calls = [...new Set(
+      [...stripped.matchAll(/([a-z_][a-z0-9_]*(?:\.[a-z_][a-z0-9_]*)*)\s*\(/gi)]
+        .map((m) => m[1]!.toLowerCase())
+    )];
+    // (أ) الخطر الأكبر: استدعاء دالة تطبيقية من public على مشروع حيّ
+    const appCalls = calls.filter((name) => /^public\./.test(name));
+    expect(appCalls, `استدعاء دالة من public: ${appCalls.join(', ')}`).toEqual([]);
+    // (ب) كل مؤهَّل بـpg_catalog يجب أن يكون في القائمة المراجَعة
+    const catalog = calls.filter((name) => name.startsWith('pg_catalog.'));
+    for (const fn of catalog) expect(ALLOWED_CATALOG_FUNCTIONS.has(fn), fn).toBe(true);
+    // (ج) ما بقي: تجميعات مدمجة أو كلمات بنيوية فقط — لا اسم دالة عابر
+    const stray = calls.filter(
+      (name) =>
+        !name.startsWith('pg_catalog.') &&
+        !ALLOWED_AGGREGATES.has(name) &&
+        !STRUCTURAL.has(name)
+    );
+    expect(stray, `أسماء غير مصنَّفة: ${stray.join(', ')}`).toEqual([]);
+  });
+
+  it('تغطي الفحوص السبعة المطلوبة، كل واحد بقسمه', () => {
+    const required: [RegExp, string][] = [
+      [/\(1\) هوية المشروع/, 'هوية قاعدة البيانات'],
+      [/\(3\) RLS/, 'RLS'],
+      [/\(4\) الصلاحيات/, 'الصلاحيات'],
+      [/\(5\) الترحيلات/, 'الترحيلات'],
+      [/\(6\) الحصص/, 'الحصص'],
+      [/\(7\) البذر/, 'بذر الحصص'],
+      [/\(8\) فهرس Drive/, 'Drive Index'],
+      [/\(9\) دوال النظام/, 'دوال النظام'],
+    ];
+    for (const [pattern, label] of required) {
+      expect(pattern.test(raw), `القسم الناقص: ${label}`).toBe(true);
+    }
+  });
+
+  it('لا تطلب من القارئ تفسير نجاح مجرَّد: كل فحص إجرائي يحمل verdict', () => {
+    const verdicts = stripped.match(/as verdict/g) ?? [];
+    expect(verdicts.length).toBeGreaterThanOrEqual(5);
+  });
+});
+
+describe('حزمة تدقيق الإغلاق الإنتاجي — التنفيذ على PostgreSQL حقيقي', () => {
+  let db: PGlite;
+
+  beforeAll(async () => {
+    db = new PGlite();
+    await db.exec(`
+      create role anon nologin;
+      create role authenticated nologin;
+      create role service_role nologin bypassrls;
+      create schema if not exists auth;
+      create table if not exists auth.users (id uuid primary key, email text);
+    `);
+    const files = readdirSync(MIGRATIONS).filter((f) => f.endsWith('.sql')).sort();
+    for (const file of files) {
+      await db.exec(readFileSync(resolve(MIGRATIONS, file), 'utf8'));
+    }
+    // الجدول الذي يديره Supabase CLI على مشروع حقيقي، ويغيب عن PGlite
+    await db.exec(`
+      create schema if not exists supabase_migrations;
+      create table if not exists supabase_migrations.schema_migrations (version text primary key, name text);
+    `);
+    for (const file of files) {
+      await db.query(
+        'insert into supabase_migrations.schema_migrations (version, name) values ($1, $2)',
+        [file.slice(0, 14), file.replace(/^\d+_/, '').replace(/\.sql$/, '')]
+      );
+    }
+    await db.query(
+      'insert into auth.users (id, email) values ($1, $2), ($3, $4)',
+      [
+        'aaaaaaaa-1111-4111-8111-111111111111', 'a@example.test',
+        'bbbbbbbb-2222-4222-8222-222222222222', 'b@example.test',
+      ]
+    );
+  }, 120_000);
+
+  afterAll(async () => {
+    await db?.close();
+  });
+
+  it('كل استعلام يُنفَّذ ويُخرج صفًّا واحدًا على الأقل (لا صياغة نظرية)', async () => {
+    for (const [index, stmt] of executable.entries()) {
+      const res = await db.query(stmt);
+      const snippet = stmt.replace(/\s+/g, ' ').slice(0, 90);
+      if (EMPTY_OK_IN_HARNESS.some((marker) => stmt.includes(marker))) continue;
+      expect(res.rows.length, `الاستعلام رقم ${index} أعاد صفر صفوف: ${snippet}`).toBeGreaterThan(0);
+    }
+  }, 60_000);
+
+  it('بصمة الهوية تعتمد على كائنَي الحصص والاستحقاقات، لا على جداول مشروطة بـvector', async () => {
+    const res = await db.query<Record<string, unknown>>(executable[0]!);
+    const row = res.rows[0]!;
+    // PGlite هنا بلا امتداد vector، فـ`response_cache` و`drive_file_index` غائبان —
+    // ومع ذلك يجب أن تبقى البصمة صحيحة: لهذا لا يُبنى الحكم عليهما.
+    expect(row.has_pgvector).toBe(false);
+    expect(row.has_workspace_quotas).toBe(true);
+    expect(row.has_account_entitlements).toBe(true);
+    expect(row.verdict).toBe('LIKELY-PRODUCTION-FJV');
+    // اللقطة `yqzh` المقيسة 2026-12-27 = 9 جداول وبلا كائنات الحصص
+    expect(Number(row.tables)).toBeGreaterThan(9);
+  });
+
+  it('قسم الحصص يقرأ «غير مبذورة» بصدق قبل قرار المالك', async () => {
+    const policy = executable.find((s) => s.includes('from public.quota_policy p'))!;
+    const res = await db.query<{ policy_rows: number; verdict: string }>(policy);
+    expect(res.rows[0]!.policy_rows).toBe(0);
+    expect(res.rows[0]!.verdict).toBe('PENDING-OWNER-SEED');
+  });
+
+  it('عدّ الحسابات بلا صفّ حصة يعمل بلا كشف أي معرّف', async () => {
+    const stmt = executable.find((s) => s.includes('users_without_quota_row'))!;
+    const res = await db.query<{ users_without_quota_row: number }>(stmt);
+    expect(res.rows[0]!.users_without_quota_row).toBe(2);
+    expect(Object.keys(res.rows[0]!)).toEqual(['users_without_quota_row']);
+  });
+});

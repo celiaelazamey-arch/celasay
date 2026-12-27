@@ -6,7 +6,7 @@
     "repo": "celiaelazamey-arch/celasay",
     "productionUrl": "https://celasay.pro",
     "healthPath": "/api/health",
-    "repoFiles": 985,
+    "repoFiles": 987,
     "driveFiles": 125,
     "drivePresent": 79,
     "drivePending": 46,
@@ -18,7 +18,7 @@
     "vercelScope": "إحالة README.md إلى / فقط؛ ليست جرد نشر أو مسارات منشورة"
   },
   "counts": {
-    "github": 985,
+    "github": 987,
     "drive": 125,
     "vercel": 1
   },
@@ -3508,6 +3508,12 @@
       ]
     },
     {
+      "path": "supabase/checks/PROD-FJV-CLOSURE-AUDIT-2026-12-27.sql",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "supabase/checks/PROD-QUOTA-VERIFY-2026-12-26.sql",
       "surfaces": [
         "github"
@@ -4805,6 +4811,12 @@
     },
     {
       "path": "tests/probeDiagnostics.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/prodClosureAuditSql.test.ts",
       "surfaces": [
         "github"
       ]

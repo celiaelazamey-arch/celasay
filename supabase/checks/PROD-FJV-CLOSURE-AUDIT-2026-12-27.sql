@@ -1,0 +1,521 @@
+-- PROD-FJV-CLOSURE-AUDIT-2026-12-27.sql — تدقيق إغلاق الإنتاج على `fjvwinhmqrgpegcpkwwb`
+-- ============================================================================
+-- **قراءة فقط. لا يغيّر شيئًا. لا يُدرج ولا يُحدّث ولا يُنشئ ولا يُسقط.**
+--
+-- **لماذا هذا الملف:** قياس 2026-12-27 أثبت أن الإنتاج يعمل على
+-- `fjvwinhmqrgpegcpkwwb` (الدليل: redirect_uri في بدء دخول Google)، بينما موصل
+-- Supabase يرى `yqzhgogmtscoqejuxplv` ويرفض `fjv` بـ403. النتيجة: كل ما قِيس
+-- حتى اليوم (22 ترحيلًا · 4 كائنات غائبة · drive_file_index = 0) يصف **بيئة
+-- تطوير**، لا الإنتاج. هذا الملف يحوّل «حالة الإنتاج» من استنتاج إلى أرقام.
+--
+-- **مرافقه:** docs/PRODUCTION-CLOSURE-AUDIT-2026-12-27-AR.md §3 و§8 (البند P0-2).
+--
+-- ----------------------------------------------------------------------------
+-- **قبل أول لصقة — شاهدان للهوية، ولا يُقبل واحد:**
+--   (أ) اسم المشروع أعلى SQL Editor في لوحة Supabase = `fjvwinhmqrgpegcpkwwb`.
+--       تشغيل هذا الملف على مشروع آخر يعطي أرقامًا صحيحة لسؤال آخر، وهذا أخطر
+--       من خطأ صريح لأنه يبدو صحيحًا.
+--   (ب) بصمة الاستعلام (1): إن خرج `LIKELY-DEV-SNAPSHOT-YQZH` فـ**توقف** ولا
+--       ترسل الناتج؛ نحن نفحص المشروع الخطأ.
+--   PostgreSQL لا يعيد معرّف مشروع Supabase في أي دالة قياسية، فالبصمة
+--   **تمييزية** لا إثباتية: تعتمد على كائنات موجودة في `fjv` وغائبة عن `yqzh`
+--   (مقيسة فعليًا في 2026-12-27). الشاهد (أ) يبقى الحاكم.
+--
+-- ----------------------------------------------------------------------------
+-- **قواعد التنفيذ (خمس، لا تُخالَف):**
+--   1. استعلام واحد في المرة. لا تُلصق الملف كاملًا.
+--   2. الترتيب: (1) ← (2) ← (3). إن لم يكن (1) `LIKELY-PRODUCTION-FJV` توقف.
+--      ثم 4 · 5 · 6 · 7 · 8 · 9 · 10 (الترتيب بينها حرّ).
+--   3. لا تُرسل ناتجًا يحتوي مفتاحًا أو JWT أو بريدًا أو معرّف مستخدم. هذه
+--      الاستعلامات لا تُخرجها أصلًا: كلها أعداد وأسماء كائنات وأعلام boolean.
+--      ما يمسّ `auth.users` هو `count(*)` فقط (استعلام 7-ج).
+--   4. لا تفسّر `null` على أنه `false`: `null` في أعمدة الصلاحيات يعني «الكائن
+--      غائب» أو «الدور غير موجود». الغياب إجابة، لا خطأ.
+--   5. أرسل **جدول الأرقام** (§قالب الإرجاع في آخر الملف) لا لقطة شاشة.
+--
+-- ----------------------------------------------------------------------------
+-- **لماذا «قراءة فقط» هنا ليست خلوًّا من كلمات محجوزة:** `select` يستطيع استدعاء
+-- دالة ذات أثر جانبي، فالضمان هو **قائمة الدوال المستدعاة**. في هذا الملف:
+--     pg_catalog.current_database · pg_catalog.current_setting ·
+--     pg_catalog.to_regclass · pg_catalog.to_regprocedure ·
+--     pg_catalog.has_table_privilege · pg_catalog.has_sequence_privilege ·
+--     pg_catalog.has_function_privilege · pg_catalog.has_schema_privilege ·
+--     pg_catalog.aclexplode · pg_catalog.acldefault
+-- وكلها مؤهَّلة بـ`pg_catalog.` كي لا يُظلِّلها تعريف في `public` عبر
+-- `search_path` (الخطر العملي عند التشغيل على مشروع حيّ). وتُستعمل معها
+-- تجميعات PostgreSQL المدمجة وحدها (`count` · `min` · `max`) وكلمة `coalesce`.
+-- **ولا يُستدعى أي دالة معرَّفة في `public`** — لا سياسة، ولا بذر، ولا حفظ جلسة.
+--
+-- **تحقّق التنفيذ (2026-12-27):** كل استعلام في هذا الملف نُفِّذ فعليًا على
+-- PostgreSQL عبر PGlite بعد تطبيق **24/24** ترحيلًا من `supabase/migrations/`،
+-- مع نموذج أدوار Supabase (`anon` · `authenticated` · `service_role` بـBYPASSRLS).
+-- النتيجة: كل الاستعلامات تُنفَّذ وتُخرج صفوفًا، ما عدا (8-ب) فهو **مشروط بوجود
+-- `drive_file_index`** كما هو معلن تحته (والترحيل 20261217 يتجاوز إنشاء الجدول
+-- إذا غاب امتداد `vector` — ولهذا يقيس (8-ج) الامتداد نفسه). الحارس الدائم:
+-- `tests/prodClosureAuditSql.test.ts`.
+--
+-- **حدود معلنة:** هذا الملف يقيس **المخطط والصلاحيات والعدّادات**. لا يقيس
+-- إعدادات لوحة Supabase (Auth → Google/disable_signup) ولا متغيّرات Vercel؛
+-- تلك تُقاس من لوحتها، وهي مذكورة في §8 من التقرير بأسمائها.
+-- ============================================================================
+
+
+-- ============================================================================
+-- (1) هوية المشروع — بصمة تمييزية  [فحص: هوية قاعدة البيانات]
+--     المتوقع على `fjv`: verdict = LIKELY-PRODUCTION-FJV
+--     أي قيمة أخرى ⇒ توقف وأبلغ قبل أي استعلام آخر.
+-- ============================================================================
+with rel as (
+  select count(*) filter (where c.relkind in ('r', 'p'))            as tables,
+         count(*) filter (where c.relkind = 'v')                    as views,
+         count(*) filter (where c.relkind = 'S')                    as sequences
+  from pg_catalog.pg_class c
+  join pg_catalog.pg_namespace n on n.oid = c.relnamespace
+  where n.nspname = 'public' and c.relkind in ('r', 'p', 'v', 'S')
+), fp as (
+  select pg_catalog.current_database()                        as db,
+         pg_catalog.current_setting('server_version')         as pg_version,
+         rel.tables, rel.views, rel.sequences,
+         pg_catalog.to_regclass('public.workspace_quotas')              is not null as has_workspace_quotas,
+         pg_catalog.to_regclass('public.workspace_quota_reservations')  is not null as has_reservations,
+         pg_catalog.to_regclass('public.quota_policy')                  is not null as has_quota_policy,
+         pg_catalog.to_regclass('public.account_entitlements')          is not null as has_account_entitlements,
+         pg_catalog.to_regclass('public.drive_file_index')              is not null as has_drive_file_index,
+         pg_catalog.to_regclass('public.response_cache')                is not null as has_response_cache,
+         pg_catalog.to_regclass('public.offline_agent_queue')           is not null as has_offline_queue,
+         exists (select 1 from pg_catalog.pg_extension x where x.extname = 'vector') as has_pgvector
+  from rel
+)
+select fp.*,
+       -- التمييز يقوم على كائنين اثنين فقط: `workspace_quotas` و`account_entitlements`
+       -- (غائبان عن `yqzh` بالقياس، وحاضران على `fjv` بقياس المالك). أما
+       -- `response_cache` و`offline_agent_queue` فوجودهما **مشروط بامتداد vector**
+       -- في ترحيلاتهما، فلا يصلحان مِرساةً للهوية — يُعرضان كإشارة إضافية فقط.
+       case
+         when fp.has_workspace_quotas and fp.has_account_entitlements
+           then 'LIKELY-PRODUCTION-FJV'
+         when not fp.has_workspace_quotas and fp.tables = 9
+           then 'LIKELY-DEV-SNAPSHOT-YQZH'
+         else 'AMBIGUOUS-STOP-AND-REPORT'
+       end as verdict
+from fp;
+
+-- كيف يُقرأ: `yqzh` (مقيس 2026-12-27) = 9 جداول · بلا الكائنات الأربعة ·
+-- بلا `account_entitlements`. و`fjv` = `workspace_quotas` و`account_entitlements`
+-- موجودان (قياس المالك 2026-12-26 و2026-12-21)، و`response_cache` و
+-- `offline_agent_queue` مقروءان في الإنتاج (/api/health ⇒ subsystem active).
+
+
+-- ============================================================================
+-- (2) جرد الكائنات في public  [فحص: هوية + تغطية]
+--     المتوقع: 13 جدولًا (كل ما تُنشئه الترحيلات على مشروع مكتمل) وview واحد
+--     `semantic_probe_daily`. أي كائن غير متوقع هنا = مراجعة قبل أي ترحيل.
+-- ============================================================================
+select c.relkind,
+       case c.relkind when 'r' then 'table' when 'p' then 'partitioned table'
+                      when 'v' then 'view' when 'm' then 'matview'
+                      when 'S' then 'sequence' else c.relkind::text end as kind,
+       count(*) as objects,
+       pg_catalog.string_agg(c.relname, ', ' order by c.relname) as names
+from pg_catalog.pg_class c
+join pg_catalog.pg_namespace n on n.oid = c.relnamespace
+where n.nspname = 'public' and c.relkind in ('r', 'p', 'v', 'm', 'S')
+group by c.relkind
+order by c.relkind;
+
+
+-- ============================================================================
+-- (3) RLS — الحالة لكل جدول  [فحص: RLS]
+--     المتوقع على التصميم الحالي: لكل جدول rls = true · forced = false ·
+--     policies = 0 (منع افتراضي، والقراءة عبر service_role في الخادم فقط).
+--     `verdict` هنا لا يحكم على «صفر سياسات» بل على **غياب RLS**، لأن الصفر
+--     هو التصميم (الشجرة: صفر `CREATE POLICY` في 24 ملف ترحيل).
+-- ============================================================================
+select c.relname                                                        as tbl,
+       c.relrowsecurity                                                 as rls_enabled,
+       c.relforcerowsecurity                                            as rls_forced,
+       (select count(*) from pg_catalog.pg_policies p
+         where p.schemaname = 'public' and p.tablename = c.relname)     as policies,
+       c.reltuples::bigint                                             as est_rows,
+       case when not c.relrowsecurity then 'ACTION-ENABLE-RLS'
+            when (select count(*) from pg_catalog.pg_policies p
+                   where p.schemaname = 'public' and p.tablename = c.relname) > 0
+              then 'REVIEW-UNEXPECTED-POLICIES'
+            else 'OK' end                                              as verdict
+from pg_catalog.pg_class c
+join pg_catalog.pg_namespace n on n.oid = c.relnamespace
+where n.nspname = 'public' and c.relkind in ('r', 'p')
+order by c.relname;
+
+-- ملاحظة قراءة: `est_rows = -1` يعني «لم تُحلَّل الإحصاءات بعد»، لا صفرًا.
+-- الأعداد الفعلية تأتي من الاستعلام (7-ج) وما بعده.
+
+
+-- ============================================================================
+-- (4) الصلاحيات — هل تسرّب منح إلى anon/authenticated أو إلى PUBLIC؟
+--     [فحص: الصلاحيات]
+--     المتوقع: anon_* = false · auth_* = false · service_select = true لكل جدول،
+--     و public_grants = 0 · schema_usage_anon = false.
+--     أي `true` في الأعمدة الأربعة الأولى = خطر فوري يُبلَّغ عنه، لا يُصلَح هنا.
+-- ============================================================================
+select c.relname                                                            as tbl,
+       pg_catalog.has_table_privilege('anon',          c.oid, 'select')     as anon_select,
+       pg_catalog.has_table_privilege('anon',          c.oid, 'insert')     as anon_insert,
+       pg_catalog.has_table_privilege('anon',          c.oid, 'update')     as anon_update,
+       pg_catalog.has_table_privilege('anon',          c.oid, 'delete')     as anon_delete,
+       pg_catalog.has_table_privilege('authenticated', c.oid, 'select')     as auth_select,
+       pg_catalog.has_table_privilege('authenticated', c.oid, 'insert')     as auth_insert,
+       pg_catalog.has_table_privilege('authenticated', c.oid, 'update')     as auth_update,
+       pg_catalog.has_table_privilege('authenticated', c.oid, 'delete')     as auth_delete,
+       pg_catalog.has_table_privilege('service_role',  c.oid, 'select')     as service_select,
+       pg_catalog.has_table_privilege('service_role',  c.oid, 'insert')     as service_insert,
+       pg_catalog.has_table_privilege('service_role',  c.oid, 'update')     as service_update,
+       pg_catalog.has_table_privilege('service_role',  c.oid, 'delete')     as service_delete,
+       -- منح صريح للدور العام PUBLIC (grantee = 0) — يمنح كل الأدوار ضمنًا
+       (select count(*) from pg_catalog.aclexplode(
+                 coalesce(c.relacl, pg_catalog.acldefault('r', c.relowner))) a
+         where a.grantee = 0)                                               as public_grants,
+       case when pg_catalog.has_table_privilege('anon', c.oid, 'select')
+                  or pg_catalog.has_table_privilege('anon', c.oid, 'insert')
+                  or pg_catalog.has_table_privilege('anon', c.oid, 'update')
+                  or pg_catalog.has_table_privilege('anon', c.oid, 'delete')
+                  or pg_catalog.has_table_privilege('authenticated', c.oid, 'select')
+                  or pg_catalog.has_table_privilege('authenticated', c.oid, 'insert')
+                  or pg_catalog.has_table_privilege('authenticated', c.oid, 'update')
+                  or pg_catalog.has_table_privilege('authenticated', c.oid, 'delete')
+               then 'ACTION-REVOKE'
+            when (select count(*) from pg_catalog.aclexplode(
+                        coalesce(c.relacl, pg_catalog.acldefault('r', c.relowner))) a
+                    where a.grantee = 0) > 0
+               then 'ACTION-REVOKE-PUBLIC'
+            else 'OK' end                                                   as verdict
+from pg_catalog.pg_class c
+join pg_catalog.pg_namespace n on n.oid = c.relnamespace
+where n.nspname = 'public' and c.relkind in ('r', 'p', 'v')
+order by c.relname;
+
+
+-- 4-ب) صلاحيات التتابعات (sequences) — ترحيلان في الشجرة يسحبانها صراحةً.
+--       المتوقع: anon_usage = false · auth_usage = false.
+select c.relname                                                            as seq,
+       pg_catalog.has_sequence_privilege('anon',          c.oid, 'usage')  as anon_usage,
+       pg_catalog.has_sequence_privilege('authenticated', c.oid, 'usage')  as auth_usage,
+       pg_catalog.has_sequence_privilege('service_role',  c.oid, 'usage')  as service_usage,
+       case when pg_catalog.has_sequence_privilege('anon', c.oid, 'usage')
+                  or pg_catalog.has_sequence_privilege('authenticated', c.oid, 'usage')
+               then 'ACTION-REVOKE' else 'OK' end                             as verdict
+from pg_catalog.pg_class c
+join pg_catalog.pg_namespace n on n.oid = c.relnamespace
+where n.nspname = 'public' and c.relkind = 'S'
+order by c.relname;
+
+
+-- 4-ج) صلاحية المخطط نفسه — **معلوماتي، ولا يُعدّ خطرًا بذاته.**
+--       Supabase يمنح `usage` على `public` لـanon/authenticated افتراضيًا، و`true`
+--       هنا **طبيعي**: الصلاحية على المخطط لا تعطي قراءة صفّ واحد. الخطر الفعلي
+--       محصور في منح الجداول (الاستعلام 4) ودوال `public` (الاستعلام 9).
+--       لذلك لا يوجد عمود verdict هنا عن قصد — لا اختراع فشل من قيمة طبيعية.
+select pg_catalog.has_schema_privilege('anon',          'public', 'usage') as anon_usage,
+       pg_catalog.has_schema_privilege('authenticated', 'public', 'usage') as auth_usage,
+       pg_catalog.has_schema_privilege('service_role',  'public', 'usage') as service_usage,
+       'informational — judge by (4) and (9), not by this row'              as note;
+
+
+-- ============================================================================
+-- (5) الترحيلات — السجل الفعلي  [فحص: الترحيلات]
+--     المتوقع على `fjv`: صفوف بلا اسم مكرر، وفيها النسخ 20261222 · 20261224
+--     · 20261226 (الحصص) و20261221 (account_entitlements).
+--     على `yqzh` (للمقارنة فقط): 22 صفًّا، وفيها أسماء مكرّرة (`atomic_session_sync`
+--     و`purge_preview` مرتين)، وبلا 20261221/22/24/26.
+-- ============================================================================
+select pg_catalog.to_regclass('supabase_migrations.schema_migrations')
+         is not null as history_table_exists;
+
+-- 5-ب) كل صفوف السجل (أسماء ونسخ فقط — لا نصوص SQL).
+--      إن أعاد خطأ «relation does not exist»: المشروع لم يُدار بـCLI، وهذا بذاته
+--      إجابة (طريقة إدارة المخطط مختلفة عن المستودع) — أبلغ بها ولا تستنتج غيرها.
+select version, name
+from supabase_migrations.schema_migrations
+order by version;
+
+-- 5-ج) أسماء مكرّرة (نفس الترحيل مسجَّل مرتين) — المتوقع: duplicates = 0.
+--      صيغة العدد لا صيغة القائمة: استعلام بلا صفوف يُقرأ خطأً «لم يعمل».
+select count(*) as duplicate_names
+from (select m.name
+        from supabase_migrations.schema_migrations m
+       group by m.name
+      having count(*) > 1) dup;
+
+-- 5-د) أربعة ترحيلات الحصص والاستحقاقات: مسجّلة أم لا؟ (أربعة صفوف دائمًا)
+select wanted.version, wanted.name,
+       exists (select 1 from supabase_migrations.schema_migrations m
+                where m.version = wanted.version)          as registered,
+       case when exists (select 1 from supabase_migrations.schema_migrations m
+                          where m.version = wanted.version)
+            then 'OK' else 'MISSING-ON-THIS-PROJECT' end as verdict
+from (values ('20261221000000', 'account_entitlements'),
+             ('20261222000000', 'workspace_quotas'),
+             ('20261224000000', 'workspace_quota_reservations'),
+             ('20261226000000', 'workspace_quota_provisioning')) as wanted(version, name)
+order by wanted.version;
+
+
+-- ============================================================================
+-- (6) الحصص — الوجود والصلاحيات  [فحص: الحصص]
+--     المتوقع: الكائنات الأربعة موجودة · RLS مفعّل عليها · صفر سياسات ·
+--     الخمس دوال موجودة · anon/authenticated بلا تنفيذ · service_role ينفّذ.
+-- ============================================================================
+select pg_catalog.to_regclass('public.workspace_quotas')                  as workspace_quotas,
+       pg_catalog.to_regclass('public.workspace_quota_reservations')      as reservations,
+       pg_catalog.to_regclass('public.quota_policy')                      as quota_policy,
+       pg_catalog.to_regprocedure('public.ensure_workspace_quota(uuid)')  as ensure_workspace_quota,
+       pg_catalog.to_regprocedure('public.reserve_workspace_quota(uuid,uuid,bigint)') as reserve_workspace_quota,
+       pg_catalog.to_regprocedure('public.release_workspace_quota(uuid,uuid)') as release_workspace_quota,
+       pg_catalog.to_regprocedure('public.consume_workspace_quota(uuid,bigint)')       as consume_workspace_quota,
+       pg_catalog.to_regprocedure('public.admin_set_account_entitlement(uuid,text,text,bigint,uuid,text)') as admin_set_entitlement;
+
+-- ملاحظة: إن خرج `null` في دالة من الدوال الخمس فالتوقيع (signature) مختلف في
+-- هذا المشروع. هذا احتمال حقيقي لا خطأ في الاستعلام — الشاهد الحاسم حينها هو
+-- الاستعلام (6-ب) بالاسم وحده.
+
+
+-- 6-ب) دوال الحصص بالاسم (متعدد التوقيعات = أكثر من صف، وهذا نفسه معلومة).
+select p.proname                                                            as fn,
+       pg_catalog.pg_get_function_identity_arguments(p.oid)                 as signature,
+       p.prosecdef                                                          as security_definer,
+       pg_catalog.has_function_privilege('anon',          p.oid, 'execute') as anon_exec,
+       pg_catalog.has_function_privilege('authenticated', p.oid, 'execute') as auth_exec,
+       pg_catalog.has_function_privilege('service_role',  p.oid, 'execute') as service_exec,
+       case when pg_catalog.has_function_privilege('anon', p.oid, 'execute')
+                  or pg_catalog.has_function_privilege('authenticated', p.oid, 'execute')
+               then 'ACTION-REVOKE-EXECUTE'
+            when not pg_catalog.has_function_privilege('service_role', p.oid, 'execute')
+               then 'REVIEW-SERVICE-CANNOT-EXECUTE'
+            else 'OK' end                                                    as verdict
+from pg_catalog.pg_proc p
+join pg_catalog.pg_namespace n on n.oid = p.pronamespace
+where n.nspname = 'public'
+  and p.proname in ('ensure_workspace_quota', 'reserve_workspace_quota',
+                    'release_workspace_quota', 'consume_workspace_quota',
+                    'admin_set_account_entitlement')
+order by p.proname, signature;
+
+
+-- 6-ج) حالة الجداول الثلاثة: RLS + صفر منح خارج service_role.
+select c.relname                                        as tbl,
+       c.relrowsecurity                                 as rls_enabled,
+       (select count(*) from pg_catalog.pg_policies p
+         where p.schemaname = 'public' and p.tablename = c.relname) as policies,
+       pg_catalog.has_table_privilege('service_role', c.oid, 'select') as service_select,
+       pg_catalog.has_table_privilege('service_role', c.oid, 'delete') as service_delete,
+       case when not c.relrowsecurity then 'ACTION-ENABLE-RLS' else 'OK' end as verdict
+from pg_catalog.pg_class c
+join pg_catalog.pg_namespace n on n.oid = c.relnamespace
+where n.nspname = 'public'
+  and c.relname in ('workspace_quotas', 'workspace_quota_reservations', 'quota_policy')
+order by c.relname;
+
+
+-- ============================================================================
+-- (7) البذر — هل السياسة مضبوطة، وكم حسابًا بلا صفّ حصة؟  [فحص: بذر الحصص]
+--     المتوقع الآن (قبل قرار المالك): policy_rows = 0 ⇒ الفرض مطفأ والفشل
+--     المغلق P0011 قائم. بعد قرار ٥٠ وحدة: policy_rows = 1 · default_limit = 50.
+--     هذا الاستعلام **لا يُدرج شيئًا**. الإدراج قرار مالك منفصل.
+-- ============================================================================
+-- 7-أ) السياسة.
+select count(*)                        as policy_rows,
+       min(p.default_limit)            as default_limit_min,
+       max(p.default_limit)            as default_limit_max,
+       max(p.updated_at)::text         as policy_updated_at,
+       case when count(*) = 0 then 'PENDING-OWNER-SEED'
+            when count(*) = 1 then 'OK'
+            else 'REVIEW-MULTIPLE-ROWS' end as verdict
+from public.quota_policy p;
+
+-- 7-ب) حجم الحصص القائمة: كم صفّ حصة، وكم استُهلك، وكم حجزًا معلّقًا/محرَّرًا.
+--      أعداد فقط: لا معرّف مستخدم ولا بريد.
+select count(*)                                              as quota_rows,
+       coalesce(sum(q.consumed_units), 0)                    as units_consumed_total,
+       coalesce(max(q.consumed_units), 0)                    as units_consumed_max,
+       (select count(*) from public.workspace_quota_reservations r
+         where r.state = 'consumed')                         as reservations_consumed,
+       (select count(*) from public.workspace_quota_reservations r
+         where r.state = 'released')                         as reservations_released
+from public.workspace_quotas q;
+
+-- 7-ج) كم حسابًا سيصطدم بـ503 إن أُشعل الفرض قبل بذرهم؟  (count فقط — لا صفوف)
+select count(*) as users_without_quota_row
+from auth.users u
+where not exists (select 1 from public.workspace_quotas q where q.user_id = u.id);
+
+select count(*) as users_total from auth.users;
+
+-- ملاحظة ترتيب لا تُخالَف: بذر السياسة (7-أ صفّ واحد) **قبل** إشعال
+-- `AGENT_QUOTA_ENFORCEMENT=1`. عكسهما يجعل كل نداء وكيل 503.
+
+
+-- ============================================================================
+-- (8) فهرس Drive  [فحص: Drive Index]
+--     المتوقع أصلًا: الجدول موجود، وعدد الصفوف **0** حتى يقع أول فعل فهرسة.
+--     يوجد صفّ = الفهرسة تعمل؛ ولا يعني أن كل الملفات مفهرسة.
+--     `drive_file_index` قد يكون **غائبًا** على `fjv` (الترحيل 20261217 لم يُقَس
+--     هناك). لهذا السبب: (8-أ) آمن دائمًا، و(8-ب) يُشغَّل **فقط** إذا قال (8-أ)
+--     إن الجدول موجود — وإلا فسيفشل بخطأ «relation does not exist» وهو متوقع.
+-- ============================================================================
+-- 8-أ) آمن: وجود الجدول + العدد التقديري من إحصاءات المُخطِّط (لا يعتمد على وجوده).
+select pg_catalog.to_regclass('public.drive_file_index') is not null as table_exists,
+       coalesce((select s.n_live_tup
+                   from pg_catalog.pg_stat_user_tables s
+                  where s.schemaname = 'public' and s.relname = 'drive_file_index'), 0) as est_rows,
+       pg_catalog.to_regclass('public.drive_file_index') is not null
+         and coalesce((select s.n_live_tup from pg_catalog.pg_stat_user_tables s
+                        where s.schemaname = 'public' and s.relname = 'drive_file_index'), 0) > 0
+         as indexing_has_run;
+
+-- 8-ب) العدد الفعلي — **يُشغَّل فقط إن كان table_exists = true.**
+--      يُخرج عددًا واحدًا، وعدد المستخدمين المفهرسين (عدد فقط لا معرّفات).
+select count(*)                       as rows_total,
+       count(distinct i.user_id)      as distinct_users,
+       min(i.indexed_at)::text        as first_indexed_at,
+       max(i.indexed_at)::text        as last_indexed_at,
+       case when count(*) = 0 then 'NO-INDEX-YET'
+            else 'INDEXING-ACTIVE' end as verdict
+from public.drive_file_index i;
+
+-- 8-ج) الشرط التقني للفهرس: هل امتداد pgvector مثبَّت؟ (بدونه لا يُنشأ الجدول أصلًا)
+select e.extname, e.extversion
+from pg_catalog.pg_extension e
+where e.extname in ('vector', 'pg_trgm', 'pgcrypto')
+order by e.extname;
+
+
+-- ============================================================================
+-- (9) دوال النظام — الوجود وصلاحية التنفيذ  [فحص: دوال النظام]
+--     المتوقع: الاثنتا عشرة كلها موجودة · anon_exec/auth_exec = false ·
+--     service_exec = true · security_definer = false (invoker) حيث ينصّ الترحيل.
+--     `MISSING` هنا يعني ترحيلًا غير مطبَّق على هذا المشروع — وهذا أهم ما يقدمه
+--     الملف: خريطة فجوات حقيقية بأسمائها بدل «الترحيلات مطبَّقة».
+-- ============================================================================
+select wanted.fn                                                          as expected_fn,
+       p.oid is not null                                                 as exists,
+       p.prosecdef                                                       as security_definer,
+       pg_catalog.has_function_privilege('anon',          p.oid, 'execute') as anon_exec,
+       pg_catalog.has_function_privilege('authenticated', p.oid, 'execute') as auth_exec,
+       pg_catalog.has_function_privilege('service_role',  p.oid, 'execute') as service_exec,
+       case when p.oid is null then 'MISSING-MIGRATION'
+            when pg_catalog.has_function_privilege('anon', p.oid, 'execute')
+              or pg_catalog.has_function_privilege('authenticated', p.oid, 'execute')
+              then 'ACTION-REVOKE-EXECUTE'
+            when not pg_catalog.has_function_privilege('service_role', p.oid, 'execute')
+              then 'REVIEW-SERVICE-CANNOT-EXECUTE'
+            else 'OK' end                                                as verdict
+from (values ('sync_owned_session'),
+             ('purge_expired_data'),
+             ('purge_owner_data'),
+             ('purge_user_data'),
+             ('preview_user_data'),
+             ('execute_previewed_purge'),
+             ('match_response_cache'),
+             ('match_drive_files'),
+             ('claim_offline_jobs'),
+             ('requeue_stale_offline_jobs'),
+             ('semantic_probe_rows_today'),
+             ('purge_semantic_probe_samples'),
+             ('ensure_personal_workspace')) as wanted(fn)
+left join pg_catalog.pg_proc p
+       on p.proname = wanted.fn
+      and p.pronamespace = (select n.oid from pg_catalog.pg_namespace n where n.nspname = 'public')
+order by wanted.fn;
+
+-- ملاحظة: دالة بتوقيعين تعطي صفّين. لا تُعدّها فجوة؛ اقرأ `exists`.
+
+
+-- ============================================================================
+-- (10) لوحة النتائج — الأرقام التي تُرسل، في استعلام واحد
+--      كل صف: (الفحص، المقيس، المرجع، verdict). المرجع مكتوب صراحةً، ولا يوجد
+--      «PASS» مجرَّد. كل ما هنا محسوب من الكتالوج، وآمن على أي مشروع
+--      (لا يستدعي count على جدول قد يكون غائبًا).
+-- ============================================================================
+with t as (
+  select count(*) filter (where c.relkind in ('r', 'p'))                    as tables_total,
+         count(*) filter (where c.relkind in ('r', 'p')
+                            and not c.relrowsecurity)                       as tables_without_rls,
+         count(*) filter (where c.relkind = 'v')                            as views_total
+  from pg_catalog.pg_class c
+  join pg_catalog.pg_namespace n on n.oid = c.relnamespace
+  where n.nspname = 'public' and c.relkind in ('r', 'p', 'v')
+), p as (
+  select count(*) as policies_public from pg_catalog.pg_policies where schemaname = 'public'
+), g as (
+  select count(*) as tables_anon_grants
+  from pg_catalog.pg_class c
+  join pg_catalog.pg_namespace n on n.oid = c.relnamespace
+  where n.nspname = 'public' and c.relkind in ('r', 'p', 'v')
+    and (pg_catalog.has_table_privilege('anon', c.oid, 'select')
+      or pg_catalog.has_table_privilege('anon', c.oid, 'insert')
+      or pg_catalog.has_table_privilege('anon', c.oid, 'update')
+      or pg_catalog.has_table_privilege('anon', c.oid, 'delete'))
+), a as (
+  select count(*) as tables_auth_grants
+  from pg_catalog.pg_class c
+  join pg_catalog.pg_namespace n on n.oid = c.relnamespace
+  where n.nspname = 'public' and c.relkind in ('r', 'p', 'v')
+    and (pg_catalog.has_table_privilege('authenticated', c.oid, 'select')
+      or pg_catalog.has_table_privilege('authenticated', c.oid, 'insert')
+      or pg_catalog.has_table_privilege('authenticated', c.oid, 'update')
+      or pg_catalog.has_table_privilege('authenticated', c.oid, 'delete'))
+), q as (
+  select (pg_catalog.to_regclass('public.workspace_quotas') is not null)::int
+       + (pg_catalog.to_regclass('public.workspace_quota_reservations') is not null)::int
+       + (pg_catalog.to_regclass('public.quota_policy') is not null)::int
+       + (pg_catalog.to_regprocedure('public.ensure_workspace_quota(uuid)') is not null)::int
+         as quota_objects_present
+), m as (
+  select count(*) as migrations_registered
+  from supabase_migrations.schema_migrations
+), d as (
+  select coalesce((select s.n_live_tup from pg_catalog.pg_stat_user_tables s
+                    where s.schemaname = 'public' and s.relname = 'drive_file_index'), 0) as drive_est_rows
+)
+select 'public relations (tables+views)' as check_name, (t.tables_total + t.views_total)::text as measured,
+       '>= 14' as expected,
+       case when t.tables_total + t.views_total >= 14 then 'OK' else 'REVIEW' end as verdict from t
+union all select 'tables without RLS', t.tables_without_rls::text, '0',
+       case when t.tables_without_rls = 0 then 'OK' else 'ACTION-ENABLE-RLS' end from t
+union all select 'policies in public', p.policies_public::text, '0 (deny-by-default)',
+       case when p.policies_public = 0 then 'OK' else 'REVIEW-UNEXPECTED' end from p
+union all select 'tables granting anon', g.tables_anon_grants::text, '0',
+       case when g.tables_anon_grants = 0 then 'OK' else 'ACTION-REVOKE' end from g
+union all select 'tables granting authenticated', a.tables_auth_grants::text, '0',
+       case when a.tables_auth_grants = 0 then 'OK' else 'ACTION-REVOKE' end from a
+union all select 'quota objects + ensure fn', q.quota_objects_present::text, '4',
+       case when q.quota_objects_present = 4 then 'OK' else 'MISSING-MIGRATION' end from q
+union all select 'migrations registered', m.migrations_registered::text, 'see (5-ب)',
+       case when m.migrations_registered >= 22 then 'OK' else 'REVIEW' end from m
+union all select 'drive_file_index rows (est)', d.drive_est_rows::text, '0 until first indexing',
+       case when d.drive_est_rows = 0 then 'NO-INDEX-YET' else 'INDEXING-ACTIVE' end from d;
+
+
+-- ============================================================================
+-- قالب الإرجاع — املأ هذا وحده وأرسله (لا لقطات، لا معرّفات)
+-- ============================================================================
+--   killed_identity      : (1) verdict =
+--   public_tables        : (2) tables =      · views =      · sequences =
+--   tables_without_rls   : (3) =  (يجب 0)
+--   policies_in_public   : (3) مجموع policies =  (يجب 0)
+--   anon_grants_tables   : (4) عدد الجداول التي anon يصلها =  (يجب 0)
+--   auth_grants_tables   : (4) عدد الجداول التي authenticated يصلها =  (يجب 0)
+--   public_grants        : (4) مجموع public_grants =  (يجب 0)
+--   sequences_anon_usage : (4-ب) عددها =  (يجب 0)
+--   migrations_registered: (5) =      · duplicates = (5-ج) =  (يجب 0)
+--   quota_objects_present: (6) =  /4
+--   quota_policy_rows    : (7-أ) =      · default_limit =
+--   quota_rows           : (7-ب) =      · reservations = consumed    / released
+--   users_without_quota  : (7-ج) =      من أصل users = (7-د)
+--   drive_file_index     : (8-أ) exists =      · est_rows =      · (8-ب) rows =
+--   missing_functions    : (9) أسماء ما خرج بـ MISSING-MIGRATION =
+--   scoreboard           : (10) كل صفٍّ verdict ≠ OK =
+--
+-- **ماذا يعني كل ذلك قبل أي قرار:** الإنتاج على `fjv` يُثبت بـ(1) و(4) و(6).
+-- فجوة الترحيلات تُقرأ من (5-د) و(9). حالة الحصص تُقرأ من (7). والفهرسة من (8).
+-- لا يُغيَّر أي شيء بناءً على هذا الملف وحده: هو يُنتج أرقامًا، والقرار لك.
