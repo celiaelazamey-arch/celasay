@@ -294,9 +294,14 @@ describe('حزمة تدقيق الإغلاق الإنتاجي — التنفيذ
 
   it('لوحة النتائج لا تنهار إذا غاب جدول سجل الترحيلات', async () => {
     const scoreboard = executable.find((q) => q.includes('public relations (tables+views)'))!;
-    const before = await db.query<{ verdict: string; measured: string }>(scoreboard);
-    expect(before.rows.length).toBeGreaterThanOrEqual(10);
+    const before = await db.query<{ check_name: string; verdict: string; measured: string }>(scoreboard);
+    expect(before.rows.length).toBe(12);
     expect(before.rows.every((r) => typeof r.verdict === 'string' && r.verdict.length > 0)).toBe(true);
+    // عتبات اللوحة لا تُنذر كذبًا على قاعدة سليمة: العلاقات موجودة وكائنات الحصص كاملة
+    const relations = before.rows.find((r) => r.check_name === 'public relations (tables+views)')!;
+    expect(Number(relations.measured)).toBeGreaterThanOrEqual(12);
+    expect(relations.verdict).toBe('OK');
+    expect(before.rows.find((r) => r.check_name === 'quota objects + ensure fn')!.verdict).toBe('OK');
 
     // إسقاط السجل في قاعدة الاختبار (لا في الإنتاج) وإعادة تشغيل اللوحة
     await db.exec('drop table supabase_migrations.schema_migrations');

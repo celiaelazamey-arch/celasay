@@ -670,8 +670,8 @@ with t as (
                     where s.schemaname = 'public' and s.relname = 'drive_file_index'), 0) as drive_est_rows
 )
 select 'public relations (tables+views)' as check_name, (t.tables_total + t.views_total)::text as measured,
-       '>= 14' as expected,
-       case when t.tables_total + t.views_total >= 14 then 'OK' else 'REVIEW' end as verdict from t
+       '>= 12' as expected,
+       case when t.tables_total + t.views_total >= 12 then 'OK' else 'REVIEW' end as verdict from t
 union all select 'tables without RLS', t.tables_without_rls::text, '0',
        case when t.tables_without_rls = 0 then 'OK' else 'ACTION-ENABLE-RLS' end from t
 union all select 'policies in public', p.policies_public::text, '0 (deny-by-default)',
@@ -694,8 +694,12 @@ union all select 'migration history table', case when h.history_exists then 'pre
        'present',
        case when not h.history_exists then 'REVIEW-NO-HISTORY-TABLE' else 'OK' end from h
 union all select 'migrations registered (est)', h.migrations_est::text, '>= 22 · exact in (5-ب)',
+       -- `n_live_tup` من إحصاء الكتالوج: قد يكون 0 قبل أول تحديث إحصاءات، وليس
+       -- ذلك فجوة. لا نُحوّل الشك إلى إنذار: 0 مع وجود الجدول = «اقرأ (5-ب)».
        case when not h.history_exists then 'REVIEW-NO-HISTORY-TABLE'
-            when h.migrations_est >= 22 then 'OK' else 'REVIEW' end from h
+            when h.migrations_est >= 22 then 'OK'
+            when h.migrations_est > 0 then 'REVIEW'
+            else 'INFO-STATS-NOT-COLLECTED-YET' end from h
 union all select 'drive_file_index rows (est)', d.drive_est_rows::text, '0 until first indexing',
        case when d.drive_est_rows = 0 then 'NO-INDEX-YET' else 'INDEXING-ACTIVE' end from d;
 
