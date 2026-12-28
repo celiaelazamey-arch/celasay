@@ -534,6 +534,27 @@ describe('page.tsx — one agent turn over SSE', () => {
     });
   });
 
+  it('does not invent a 30-second retry for a cumulative workspace quota', async () => {
+    signedIn();
+    stubFetch({
+      '/api/supabase': () => Response.json({ sessions: [] }),
+      '/api/agent': () =>
+        Response.json({ ok: false, error: 'quota_exceeded' }, { status: 429 }),
+    });
+    await renderApp();
+    await waitFor(() => expect(childProps.chat).toBeTruthy());
+
+    fireEvent.click(screen.getByLabelText('send'));
+
+    await waitFor(() => {
+      const messages =
+        (childProps.chat!.messages as { role: string; content: string }[]) || [];
+      const assistant = messages.filter((m) => m.role === 'assistant').at(-1);
+      expect(assistant?.content).toBe('سقف الاستخدام التراكمي ممتلئ.');
+      expect(assistant?.content).not.toContain('30');
+    });
+  });
+
   it('marks a demo fallback without putting a raw error code in the message', async () => {
     await sendAFrame([
       'event: done\ndata: {"content":"demo reply","updatedFiles":[],"fallbackReason":"upstream-timeout","terminalOutput":[]}\n\n',

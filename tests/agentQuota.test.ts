@@ -124,14 +124,16 @@ describe('الفشل: استرداد', () => {
 });
 
 describe('الفشل المغلق', () => {
-  it('quota-exceeded ⇒ ٤٢٩ برمز مخصّص وRetry-After', async () => {
+  it('quota-exceeded ⇒ ٤٢٩ برمز مخصّص بلا Retry-After: السقف تراكمي', async () => {
     const d = deps({ reserve: vi.fn<QuotaDeps['reserve']>(async () => ({ ok: false, reason: 'quota-exceeded' })) });
-    const out = await beginAgentQuota('user-1', { env: ENFORCED, deps: d });
+    const out = await beginAgentQuota('user-1', {
+      env: ENFORCED,
+      deps: d,
+      now: new Date('2026-12-26T10:00:00Z'),
+    });
     expect(out.ok).toBe(false);
     if (out.ok) return;
-    expect(out.denial.status).toBe(429);
-    expect(out.denial.error).toBe(QUOTA_DENIED_CODE);
-    expect(out.denial.retryAfterSec).toBeGreaterThan(0);
+    expect(out.denial).toEqual({ status: 429, error: QUOTA_DENIED_CODE });
   });
 
   it.each(['not-configured', 'quota-not-configured', 'unavailable', 'invalid-input'] as const)(
@@ -141,9 +143,7 @@ describe('الفشل المغلق', () => {
       const out = await beginAgentQuota('user-1', { env: ENFORCED, deps: d });
       expect(out.ok).toBe(false);
       if (out.ok) return;
-      expect(out.denial.status).toBe(503);
-      expect(out.denial.error).toBe(QUOTA_UNAVAILABLE_CODE);
-      expect(out.denial.retryAfterSec).toBeUndefined();
+      expect(out.denial).toEqual({ status: 503, error: QUOTA_UNAVAILABLE_CODE });
     }
   );
 
@@ -165,7 +165,7 @@ describe('الفشل المغلق', () => {
     expect(JSON.stringify(denial)).not.toMatch(/postgres|supabase|rpc|http/i);
   });
 
-  it('Retry-After يحسب حتى منتصف ليل UTC التالي', () => {
+  it('دالة منتصف ليل UTC تبقى للحدود الدورية فقط', () => {
     const at = new Date('2026-12-26T23:59:30Z');
     expect(secondsUntilNextUtcDay(at)).toBe(30);
     expect(secondsUntilNextUtcDay(new Date('2026-12-26T00:00:00Z'))).toBe(86400);
@@ -185,8 +185,9 @@ describe('الربط بالمسار — لا يعود بلا حجز', () => {
     expect(route).toContain('await settleAgentQuota(settled, res.status)');
   });
 
-  it('ترويسة Retry-After تُرسل مع ٤٢٩ الحصة', () => {
-    expect(route).toContain("quotaHeaders.set('Retry-After'");
+  it('لا ترسل ترويسة Retry-After مع رفض السقف التراكمي', () => {
+    expect(route).not.toContain("quotaHeaders.set('Retry-After'");
+    expect(route).not.toContain('retryAfterSec: quota.denial.retryAfterSec');
   });
 });
 
@@ -281,7 +282,6 @@ describe('البذر عند أول استخدام — لا 503 لمن لا صف�
     const out = await beginAgentQuota('user-1', {
       env: ENFORCED,
       deps: { reserve, ensure, release: deps().release },
-      now: new Date('2026-12-26T10:00:00Z'),
     });
     expect(out.ok).toBe(false);
     if (out.ok) return;

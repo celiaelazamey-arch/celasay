@@ -670,14 +670,10 @@ export async function POST(req: NextRequest) {
     // أي خروج بخطأ. fail-closed: تعذّر الحجز يمنع النداء بدل أن يمرّ بلا سقف.
     const quota = await beginAgentQuota(auth.user.id);
     if (!quota.ok) {
-      const quotaHeaders = new Headers({ 'Cache-Control': 'private, no-store' });
-      if (quota.denial.retryAfterSec !== undefined) {
-        quotaHeaders.set('Retry-After', String(quota.denial.retryAfterSec));
-      }
       return withCookies(
         NextResponse.json(
-          { ok: false, error: quota.denial.error, retryAfterSec: quota.denial.retryAfterSec },
-          { status: quota.denial.status, headers: quotaHeaders }
+          { ok: false, error: quota.denial.error },
+          { status: quota.denial.status, headers: { 'Cache-Control': 'private, no-store' } }
         )
       );
     }
