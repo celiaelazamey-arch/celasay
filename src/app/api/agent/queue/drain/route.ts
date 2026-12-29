@@ -1,4 +1,5 @@
 import { admitAgent } from '@/lib/agentAllowance';
+import { beginAgentQuota, settleAgentQuota } from '@/lib/agentQuota';
 import { blockProjectTraffic } from '@/lib/tenantPolicy';
 import { NextRequest, NextResponse } from 'next/server';
 
@@ -67,14 +68,30 @@ async function executeJob(job: OfflineJob): Promise<string> {
 
   const denied = await admitAgent(job.user_id, mode);
   if (denied) throw new Error(denied.error);
-  const optionsFor = { modelId: payload.modelId, signal: AbortSignal.timeout(45_000) };
-  const result =
-    mode === 'agent'
-      ? await runAgentLoop(payload.prompt, lang, SERVER_SETTINGS, files, optionsFor)
-      : await runExternalLLM(payload.prompt, lang, mode, SERVER_SETTINGS, files, optionsFor);
 
-  if (!result) throw new Error('no-server-provider');
-  return result.content;
+  // Match `/api/agent`: allowance is checked first, then one cumulative unit is
+  // reserved before any provider work. Each job owns its reservation, so
+  // concurrent drains cannot overwrite one another's pending quota.
+  const quota = await beginAgentQuota(job.user_id);
+  if (!quota.ok) throw new Error(quota.denial.error);
+
+  let quotaStatus = 500;
+  try {
+    const optionsFor = { modelId: payload.modelId, signal: AbortSignal.timeout(45_000) };
+    const result =
+      mode === 'agent'
+        ? await runAgentLoop(payload.prompt, lang, SERVER_SETTINGS, files, optionsFor)
+        : await runExternalLLM(payload.prompt, lang, mode, SERVER_SETTINGS, files, optionsFor);
+
+    if (!result) throw new Error('no-server-provider');
+    if (!result.content.trim()) throw new Error('empty-result');
+    quotaStatus = 200;
+    return result.content;
+  } finally {
+    // A successful provider result keeps the unit; every error, null result,
+    // or empty result refunds it before the queue records the job outcome.
+    await settleAgentQuota(quota.pending, quotaStatus);
+  }
 }
 
 export async function POST(req: NextRequest) {

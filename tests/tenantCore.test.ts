@@ -31,6 +31,26 @@ function caps() {
 }
 
 describe('tenant rollout', () => {
+  it('fails closed in production when the approved project pin is missing and provisioning is disabled', () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    vi.stubEnv('VERCEL_ENV', 'production');
+    vi.stubEnv('CELASAY_APPROVED_PROJECT_REF', '');
+    vi.stubEnv('CELASAY_PROVISIONING', 'false');
+
+    expect(projectStatus()).toBe('unapproved');
+    expect(blockProjectTraffic()).toBe(true);
+  });
+
+  it('allows an unpinned project only for explicit local development', () => {
+    vi.stubEnv('NODE_ENV', 'development');
+    vi.stubEnv('VERCEL_ENV', 'development');
+    vi.stubEnv('CELASAY_APPROVED_PROJECT_REF', '');
+    vi.stubEnv('CELASAY_PROVISIONING', 'false');
+
+    expect(projectStatus()).toBe('unapproved');
+    expect(blockProjectTraffic()).toBe(false);
+  });
+
   it('rejects a different project before contacting either upstream', async () => {
     prepare();
     const fetchMock = vi.fn(); vi.stubGlobal('fetch', fetchMock);
