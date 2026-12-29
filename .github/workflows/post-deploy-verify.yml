@@ -3,8 +3,13 @@ name: Post-deploy verify (production)
 # التحقق الآلي بعد النشر — مستخرج من انضباط بوابات computer_use:
 # يدوي/تلقائي بعد كل دمج إلى main، قراءة فقط، بلا أسرار، مع تثبيت actions بـ SHA.
 on:
-  push:
-    branches: [main]
+  # Follow Deploy production after it completes. Its push:main and
+  # workflow_dispatch triggers both arrive here as workflow_run events; using
+  # one path avoids concurrent duplicate production Playwright checks.
+  workflow_run:
+    workflows: [Deploy production]
+    types: [completed]
+  # Manual verification remains available independently of a deployment.
   workflow_dispatch:
     inputs:
       expected_sha:
@@ -29,6 +34,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || inputs.expected_sha || github.sha }}
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
@@ -37,7 +44,7 @@ jobs:
       # 15×20s≈5m تغطي الانتشار المرصود وتبقى داخل timeout-minutes: 10.
       - name: Wait for deploy propagation and verify health contract + commit SHA
         env:
-          EXPECTED_SHA: ${{ inputs.expected_sha || github.sha }}
+          EXPECTED_SHA: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || inputs.expected_sha || github.sha }}
         run: node tools/postDeployVerify.mjs --url 'https://celasay.vercel.app/api/health' --attempts 15 --delay-ms 20000 --expected-sha "$EXPECTED_SHA" --require-sha
 
       # المجلد المثبّت قدرةٌ لا مجرد إعداد: البناء الموجّه إلى مجلد آخر يعيد
@@ -49,14 +56,14 @@ jobs:
       # المطلوبة. سقوطها يعني «الإنتاج لا يخدم ما دُمج»، لا «الاختبارات فشلت».
       - name: Production PASS gate (live URL serves the merged commit)
         env:
-          EXPECTED_SHA: ${{ inputs.expected_sha || github.sha }}
+          EXPECTED_SHA: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || inputs.expected_sha || github.sha }}
         run: node tools/productionPass.mjs --url 'https://celasay.vercel.app' --sha "$EXPECTED_SHA" --write
 
       - name: Upload Production PASS evidence
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: production-pass-${{ github.sha }}
+          name: production-pass-${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || inputs.expected_sha || github.sha }}
           path: docs/evidence/production-pass.json
           retention-days: 14
           if-no-files-found: warn
@@ -92,12 +99,15 @@ jobs:
   account-check:
     name: Production identity and simulated account isolation
     needs: verify
-    if: github.event_name == 'workflow_dispatch'
+    # workflow_run covers both push:main and workflow_dispatch deployments;
+    # always() also prevents a failed health gate from silently skipping these checks.
+    if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || inputs.expected_sha || github.sha }}
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
