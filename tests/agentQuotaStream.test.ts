@@ -60,6 +60,19 @@ afterEach(() => {
 });
 
 describe('agent SSE quota settlement', () => {
+  it('does not emit a stale retry hint for a cumulative quota denial', async () => {
+    quotaMocks.beginAgentQuota.mockResolvedValue({
+      ok: false,
+      denial: { status: 429, error: 'quota_exceeded', retryAfterSec: 3600 },
+    });
+
+    const response = await agentPost(request());
+
+    expect(response.status).toBe(429);
+    expect(response.headers.get('retry-after')).toBeNull();
+    expect(await response.json()).toEqual({ ok: false, error: 'quota_exceeded' });
+  });
+
   it('does not settle the reservation when the initial 200 response is created', async () => {
     const response = await agentPost(request());
 

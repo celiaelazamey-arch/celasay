@@ -42,7 +42,7 @@ export type QuotaEnv = Record<string, string | undefined>;
 export const QUOTA_DENIED_CODE = 'quota_exceeded';
 export const QUOTA_UNAVAILABLE_CODE = 'quota-unavailable';
 
-/** وحدة واحدة لكل محاولة — السقف اليومي هو ما يحدّ الاستهلاك، لا وزن الوضع. */
+/** وحدة واحدة لكل محاولة — السقف التراكمي هو ما يحدّ الاستهلاك، لا وزن الوضع. */
 export const QUOTA_UNITS_PER_TURN = 1;
 
 export interface QuotaDeps {
@@ -70,6 +70,7 @@ export interface PendingQuota {
 export type QuotaDenial = {
   status: 429 | 503;
   error: string;
+  /** legacy hint; cumulative workspace quota never populates it. */
   retryAfterSec?: number;
 };
 
@@ -96,7 +97,7 @@ export function isQuotaExempt(userId: string, env: QuotaEnv = process.env): bool
   return quotaAdmins(env).has(userId.trim().toLowerCase());
 }
 
-/** ثوانٍ حتى منتصف ليل UTC التالي — الترويسة `Retry-After` لهذا الغرض. */
+/** ثوانٍ حتى منتصف ليل UTC التالي — للحدود الدورية فقط. */
 export function secondsUntilNextUtcDay(now: Date = new Date()): number {
   const nextMidnight = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1);
   return Math.max(1, Math.ceil((nextMidnight - now.getTime()) / 1000));
@@ -105,13 +106,16 @@ export function secondsUntilNextUtcDay(now: Date = new Date()): number {
 /**
  * ترجمة أسباب الحجز إلى استجابة — بلا تفاصيل مزوّد. `quota-exceeded` وحدها
  * تعني «السقف»، وما عداها تعني «لا نستطيع أن نضمن السقف» ⇒ فشل مغلق.
+ * السقف التراكمي بلا إعادة ضبط دورية، لذا لا `Retry-After` حتى منتصف UTC.
  */
 export function quotaDenialFor(
   reason: ReserveWorkspaceQuotaFailure | 'exception',
   now: Date = new Date()
 ): QuotaDenial {
+  // Keep the old optional time argument for callers of daily-quota helpers.
+  void now;
   if (reason === 'quota-exceeded') {
-    return { status: 429, error: QUOTA_DENIED_CODE, retryAfterSec: secondsUntilNextUtcDay(now) };
+    return { status: 429, error: QUOTA_DENIED_CODE };
   }
   return { status: 503, error: QUOTA_UNAVAILABLE_CODE };
 }

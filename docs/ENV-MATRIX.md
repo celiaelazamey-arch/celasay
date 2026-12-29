@@ -68,7 +68,7 @@
 | `AGENT_USER_DAY_UNITS` | مع الحدين التاليين | خادم | وحدات الحساب اليومية | `src/lib/agentAllowance.ts` |
 | `AGENT_PLATFORM_DAY_UNITS` | مع الحدين الآخرين | خادم | وحدات المنصة اليومية | `src/lib/agentAllowance.ts` |
 | `AGENT_PLATFORM_MONTH_UNITS` | مع الحدين السابقين | خادم | وحدات المنصة الشهرية | `src/lib/agentAllowance.ts` |
-| `AGENT_QUOTA_ENFORCEMENT` | اختياري (**مطفأ افتراضيًا**) | خادم | `1` فقط يشغّل فرض سقف الحصص في `/api/agent` (حجز قبل المزوّد · خصم عند النجاح · استرداد عند الفشل · ٤٢٩ `quota_exceeded` مع `Retry-After` · ٥٠٣ `quota-unavailable` فشلًا مغلقًا)؛ غيابه أو أي قيمة أخرى = بلا حجز إطلاقًا. **لا يُشعل قبل بذر صفوف الحصص** وإلا صار كل نداء ٥٠٣ | `src/lib/agentQuota.ts` |
+| `AGENT_QUOTA_ENFORCEMENT` | اختياري (**مطفأ افتراضيًا**) | خادم | `1` فقط يشغّل فرض سقف الحصص التراكمي في `/api/agent` (حجز قبل المزوّد · خصم عند النجاح · استرداد عند الفشل · ٤٢٩ `quota_exceeded` بلا `Retry-After` لأن السقف لا يعاد ضبطه عند منتصف UTC · ٥٠٣ `quota-unavailable` فشلًا مغلقًا)؛ غيابه أو أي قيمة أخرى = بلا حجز إطلاقًا. **لا يُشعل قبل بذر صفوف الحصص** وإلا صار كل نداء ٥٠٣ | `src/lib/agentQuota.ts` |
 | `ADMIN_USER_IDS` | للمشرفين | Vercel Production | `?deep=true` و`/api/health/subsystems` و`/api/vercel` ترفض الجميع | `src/app/api/health/route.ts` |
 
 ## 3) مزوّدو النماذج
