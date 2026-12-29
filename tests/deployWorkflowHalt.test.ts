@@ -145,11 +145,11 @@ describe('بنية deploy-production.yml', () => {
   const src = readFileSync(WORKFLOW, 'utf8');
   const jobs = jobBlocks(src);
 
-  it('يحتوي job النشر وjob التهيئة — لا ثالث (المفاتيح العليا ليست jobs)', () => {
+  it('يحتوي بوابة CI وjob النشر وjob التهيئة — بلا jobs غير متوقعة', () => {
     // `on:` يضم `push:` و`workflow_dispatch:` بإزاحة مشابهة، فتُستبعد صراحةً.
     const ignored = new Set(['push', 'workflow_dispatch']);
     const jobNames = Object.keys(jobs).filter((k) => !ignored.has(k)).sort();
-    expect(jobNames).toEqual(['deploy', 'readiness']);
+    expect(jobNames).toEqual(['ci_gate', 'deploy', 'readiness']);
   });
 
   it('job التهيئة لا ينشر ولا يقرأ أي سرّ', () => {

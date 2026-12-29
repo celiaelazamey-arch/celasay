@@ -20,6 +20,7 @@ interface Preview {
     idempotencyRows: number;
     responseCacheRows: number;
     offlineQueueRows: number;
+    driveFileRows: number;
     totalTargets: number;
   };
   targets: string[];
@@ -104,6 +105,7 @@ describe('preview_user_data migration', () => {
       idempotencyRows: 1,
       responseCacheRows: 0,
       offlineQueueRows: 1,
+      driveFileRows: 0,
       totalTargets: 6,
     });
     expect(value.targets).toHaveLength(6);

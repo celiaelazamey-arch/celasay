@@ -14,6 +14,8 @@ import {
   isPurgeOpsEnabled,
   isPurgeOpsRuntimeStoreReady,
   isTargetSetImmutable,
+  normalizePurgeCoverage,
+  type PurgeCoverage,
 } from '@/lib/purgeControl';
 import { guardWriteRequest } from '@/lib/supabaseWriteGuard';
 import { enforceRateLimit } from '@/lib/rateLimit';
@@ -47,6 +49,7 @@ const PREVIEW_COUNT_KEYS = [
   'idempotencyRows',
   'responseCacheRows',
   'offlineQueueRows',
+  'driveFileRows',
   'totalTargets',
 ] as const;
 
@@ -56,6 +59,7 @@ type PreviewCounts = Record<(typeof PREVIEW_COUNT_KEYS)[number], number>;
 interface PurgePreview {
   counts: PreviewCounts;
   targets: string[];
+  coverage: PurgeCoverage;
 }
 
 function getConfig() {
@@ -74,6 +78,8 @@ function normalizePreview(value: unknown): PurgePreview | null {
   if (!value || typeof value !== 'object') return null;
   const raw = value as Record<string, unknown>;
   if (!raw.counts || typeof raw.counts !== 'object' || !Array.isArray(raw.targets)) return null;
+  const coverage = normalizePurgeCoverage(raw.coverage);
+  if (!coverage) return null;
 
   const counts = {} as PreviewCounts;
   const rawCounts = raw.counts as Record<string, unknown>;
@@ -95,7 +101,7 @@ function normalizePreview(value: unknown): PurgePreview | null {
     counts.totalTargets !== targets.length ||
     countedTargets !== counts.totalTargets
   ) return null;
-  return { counts, targets };
+  return { counts, targets, coverage };
 }
 
 type RpcResult =
@@ -128,11 +134,14 @@ async function loadPreview(
 ): Promise<
   | { ok: true; preview: PurgePreview }
   | { ok: false; reason: 'upstream-rejected' | 'upstream-unreachable' | 'preview-invalid' }
+  | { ok: false; reason: 'coverage-incomplete'; preview: PurgePreview }
 > {
   const result = await callRpc(cfg, 'preview_user_data', { p_user_id: userId });
   if (!result.ok) return result;
   const preview = normalizePreview(result.data);
-  return preview ? { ok: true, preview } : { ok: false, reason: 'preview-invalid' };
+  if (!preview) return { ok: false, reason: 'preview-invalid' };
+  if (!preview.coverage.complete) return { ok: false, reason: 'coverage-incomplete', preview };
+  return { ok: true, preview };
 }
 
 function disabledResponse() {
@@ -216,10 +225,24 @@ export async function POST(req: NextRequest) {
   if (body.step !== 'commit') {
     const loaded = await loadPreview(cfg, userId);
     if (!loaded.ok) {
+      if (loaded.reason === 'coverage-incomplete') {
+        return reply({
+          ok: false,
+          error: 'purge-coverage-incomplete',
+          outcome: 'not-executed',
+          preview: loaded.preview.counts,
+          coverage: loaded.preview.coverage,
+        }, 409);
+      }
       return reply({ ok: false, error: 'purge-preview-unavailable' }, 502);
     }
     if (loaded.preview.targets.length === 0) {
-      return reply({ ok: false, error: 'purge-nothing-to-delete', preview: loaded.preview.counts }, 409);
+      return reply({
+        ok: false,
+        error: 'purge-nothing-to-delete',
+        preview: loaded.preview.counts,
+        coverage: loaded.preview.coverage,
+      }, 409);
     }
 
     const previewHash = hashPreviewTargets(loaded.preview.targets);
@@ -230,6 +253,7 @@ export async function POST(req: NextRequest) {
         step: 'preview',
         confirmToken,
         preview: loaded.preview.counts,
+        coverage: loaded.preview.coverage,
         previewFingerprint: previewHash,
         expiresInSec: Math.floor(PURGE_TOKEN_TTL_MS / 1000),
         warning: 'الحذف نهائي: الجلسات والرسائل والملفات ورموز الموصّلات. لا رجعة.',
@@ -269,6 +293,15 @@ export async function POST(req: NextRequest) {
   // إعادة المعاينة بعد الاستهلاك تمنع تنفيذ موافقة على مجموعة تغيّرت.
   const current = await loadPreview(cfg, userId);
   if (!current.ok) {
+    if (current.reason === 'coverage-incomplete') {
+      return reply({
+        ok: false,
+        error: 'purge-coverage-incomplete',
+        outcome: 'not-executed',
+        preview: current.preview.counts,
+        coverage: current.preview.coverage,
+      }, 409);
+    }
     return reply({ ok: false, error: 'purge-preview-recheck-failed', outcome: 'not-executed' }, 502);
   }
   if (!isTargetSetImmutable(verified.payload.previewHash, current.preview.targets)) {
@@ -294,6 +327,24 @@ export async function POST(req: NextRequest) {
     execution.deleted && typeof execution.deleted === 'object'
       ? execution.deleted as Record<string, unknown>
       : {};
+
+  if (executionStatus === 'coverage-incomplete') {
+    const mayHaveExecuted = execution.executed === true;
+    return reply({
+      ok: false,
+      error: 'purge-coverage-incomplete',
+      outcome: mayHaveExecuted ? 'unknown' : 'not-executed',
+      deleted: mayHaveExecuted ? deleted : undefined,
+      remaining: execution.remaining,
+      coverage: execution.coverage,
+    }, mayHaveExecuted ? 502 : 409);
+  }
+  if (executionStatus === 'verified') {
+    const executionCoverage = normalizePurgeCoverage(execution.coverage);
+    if (!executionCoverage?.complete) {
+      return reply({ ok: false, error: 'purge-outcome-unknown', outcome: 'unknown' }, 502);
+    }
+  }
 
   if (executionStatus === 'preview-changed') {
     return reply(
@@ -325,13 +376,28 @@ export async function POST(req: NextRequest) {
   // تحقق مستقل ثانٍ بعد transaction: يكشف أي كتابة عادت فور اكتمال العملية.
   const after = await loadPreview(cfg, userId);
   if (!after.ok) {
+    if (after.reason === 'coverage-incomplete') {
+      return reply({
+        ok: false,
+        error: 'purge-coverage-incomplete',
+        outcome: 'unknown',
+        deleted,
+        coverage: after.preview.coverage,
+      }, 502);
+    }
     return reply(
       { ok: false, error: 'purge-verification-unavailable', outcome: 'unknown', deleted },
       502
     );
   }
 
-  const verdict = evaluatePostExecute(after.preview.counts.totalTargets);
+  const verdict = evaluatePostExecute(
+    after.preview.counts.totalTargets,
+    after.preview.coverage.complete,
+  );
+  if (verdict === 'coverage-incomplete') {
+    return reply({ ok: false, error: 'purge-coverage-incomplete', outcome: 'unknown', deleted }, 502);
+  }
   if (verdict === 'partial') {
     console.error(`[purge] verification=partial remainingTargets=${after.preview.counts.totalTargets}`);
     return reply(

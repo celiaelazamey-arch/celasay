@@ -33,7 +33,182 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # CI and this workflow start at the same time. This job waits for the CI run
+  # belonging to this exact commit; deploy only starts after this job succeeds.
+  # No checkout, deployment credential, or production secret is needed here.
+  ci_gate:
+    name: Require successful CI gates for the exact deployment SHA
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: Verify CI run identity, head_sha, and required jobs
+        env:
+          TARGET_SHA: ${{ github.sha }}
+          GITHUB_REF: ${{ github.ref }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json
+          import os
+          import re
+          import subprocess
+          import sys
+          import time
+          from datetime import datetime
+
+          target_sha = os.environ.get("TARGET_SHA", "").lower()
+          github_ref = os.environ.get("GITHUB_REF", "")
+          repo = os.environ.get("GH_REPO", "")
+          timeout_ms = int(os.environ.get("CI_GATE_TIMEOUT_MS", "1200000"))
+          poll_ms = int(os.environ.get("CI_GATE_POLL_MS", "15000"))
+
+          def fail(message):
+              print(f"CI gate refused: {message}", file=sys.stderr)
+              raise SystemExit(1)
+
+          if not re.fullmatch(r"[0-9a-f]{40}", target_sha):
+              fail("deployment SHA is not a full commit SHA")
+          if github_ref != "refs/heads/main":
+              fail("deployment ref is not refs/heads/main")
+          if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repo):
+              fail("GitHub repository identity is missing or malformed")
+          if timeout_ms < 0 or poll_ms <= 0:
+              fail("CI gate polling configuration is invalid")
+
+          def api(path):
+              try:
+                  result = subprocess.run(
+                      ["gh", "api", path],
+                      capture_output=True,
+                      text=True,
+                      timeout=30,
+                      check=False,
+                  )
+              except (OSError, subprocess.TimeoutExpired) as error:
+                  fail(f"GitHub API request could not complete: {error}")
+              if result.returncode != 0:
+                  fail(f"GitHub API request failed: {result.stderr.strip()}")
+              try:
+                  return json.loads(result.stdout)
+              except json.JSONDecodeError:
+                  fail("GitHub API returned malformed JSON")
+
+          workflow = api(f"repos/{repo}/actions/workflows/ci.yml")
+          workflow_id = workflow.get("id") if isinstance(workflow, dict) else None
+          if (
+              not isinstance(workflow, dict)
+              or workflow.get("state") != "active"
+              or not isinstance(workflow_id, int)
+              or workflow.get("path") != ".github/workflows/ci.yml"
+          ):
+              fail("CI workflow identity is missing, inactive, or unexpected")
+
+          required_jobs = {
+              "verify (24)",
+              "verify (26)",
+              "e2e",
+              "Architecture evidence attestation",
+              "Live PostgreSQL isolation gate (test:postgres)",
+          }
+          deadline = time.monotonic() + timeout_ms / 1000
+
+          while True:
+              payload = api(
+                  f"repos/{repo}/actions/workflows/{workflow_id}/runs"
+                  f"?head_sha={target_sha}&per_page=100"
+              )
+              runs = payload.get("workflow_runs") if isinstance(payload, dict) else None
+              total = payload.get("total_count") if isinstance(payload, dict) else None
+              if not isinstance(runs, list) or not isinstance(total, int) or total != len(runs):
+                  fail("CI run response is incomplete or malformed")
+
+              for run in runs:
+                  if not isinstance(run, dict) or not isinstance(run.get("id"), int):
+                      fail("CI run identity is malformed")
+                  if str(run.get("workflow_id")) != str(workflow_id):
+                      fail(f"CI run {run['id']} belongs to a different workflow")
+                  if run.get("path") != ".github/workflows/ci.yml":
+                      fail(f"CI run {run['id']} has an unexpected workflow path")
+                  if str(run.get("head_sha", "")).lower() != target_sha:
+                      fail(f"CI run {run['id']} has a different head_sha")
+                  try:
+                      datetime.fromisoformat(run["created_at"].replace("Z", "+00:00"))
+                  except (KeyError, AttributeError, ValueError):
+                      fail(f"CI run {run['id']} has an invalid creation timestamp")
+
+              candidates = [
+                  run
+                  for run in runs
+                  if run.get("head_branch") == "main"
+                  and run.get("event") in {"push", "workflow_dispatch"}
+              ]
+              candidates.sort(key=lambda run: (run["created_at"], run["id"]), reverse=True)
+
+              if candidates:
+                  run = candidates[0]
+                  status = run.get("status")
+                  if status == "completed":
+                      if run.get("conclusion") != "success":
+                          fail(
+                              f"CI run {run['id']} concluded "
+                              f"{run.get('conclusion') or 'unknown'}"
+                          )
+                      jobs_payload = api(
+                          f"repos/{repo}/actions/runs/{run['id']}/jobs?per_page=100&filter=latest"
+                      )
+                      jobs = (
+                          jobs_payload.get("jobs")
+                          if isinstance(jobs_payload, dict)
+                          else None
+                      )
+                      jobs_total = (
+                          jobs_payload.get("total_count")
+                          if isinstance(jobs_payload, dict)
+                          else None
+                      )
+                      if (
+                          not isinstance(jobs, list)
+                          or not jobs
+                          or not isinstance(jobs_total, int)
+                          or jobs_total != len(jobs)
+                      ):
+                          fail("CI jobs response is incomplete or malformed")
+                      for job in jobs:
+                          if not isinstance(job, dict):
+                              fail("CI job identity is malformed")
+                          if str(job.get("run_id")) != str(run["id"]):
+                              fail(f"CI job {job.get('name')} belongs to a different run")
+                          if str(job.get("head_sha", "")).lower() != target_sha:
+                              fail(f"CI job {job.get('name')} has a different head_sha")
+                          if job.get("status") != "completed" or job.get("conclusion") != "success":
+                              fail(
+                                  f"CI job {job.get('name')} concluded "
+                                  f"{job.get('conclusion') or job.get('status') or 'unknown'}"
+                              )
+                      names = {job.get("name") for job in jobs}
+                      missing = sorted(required_jobs - names)
+                      if missing:
+                          fail(f"required CI jobs are missing: {', '.join(missing)}")
+                      print(
+                          f"CI gate passed for {target_sha}; run={run['id']}; "
+                          f"jobs={len(jobs)}"
+                      )
+                      raise SystemExit(0)
+                  if status not in {"queued", "in_progress"}:
+                      fail(f"CI run {run['id']} has an unknown status: {status}")
+
+              remaining = deadline - time.monotonic()
+              if remaining <= 0:
+                  fail(f"no successful completed CI run for {target_sha} before timeout")
+              time.sleep(min(poll_ms / 1000, remaining))
+          PY
   deploy:
+    needs: ci_gate
     runs-on: ubuntu-latest
     timeout-minutes: 25
     environment: Production

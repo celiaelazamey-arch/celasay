@@ -6,10 +6,10 @@
     "repo": "celiaelazamey-arch/celasay",
     "productionUrl": "https://celasay.pro",
     "healthPath": "/api/health",
-    "repoFiles": 987,
-    "driveFiles": 124,
+    "repoFiles": 997,
+    "driveFiles": 130,
     "drivePresent": 79,
-    "drivePending": 45,
+    "drivePending": 51,
     "driveManifestAt": "2026-12-12"
   },
   "rule": {
@@ -18,8 +18,8 @@
     "vercelScope": "إحالة README.md إلى / فقط؛ ليست جرد نشر أو مسارات منشورة"
   },
   "counts": {
-    "github": 987,
-    "drive": 124,
+    "github": 997,
+    "drive": 130,
     "vercel": 1
   },
   "entries": [
@@ -976,6 +976,66 @@
       "driveState": "pending"
     },
     {
+      "path": "docs/PRODUCTION-GO-NOGO-CHECKLIST-2026-12-29-AR.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "107 · PRODUCTION-GO-NOGO-CHECKLIST-2026-12-29-AR.md",
+      "driveFolder": "celasay",
+      "driveState": "pending"
+    },
+    {
+      "path": "docs/PRODUCTION-GO-NOGO-HALT-ROLLBACK-2026-12-29-AR.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "108 · PRODUCTION-GO-NOGO-HALT-ROLLBACK-2026-12-29-AR.md",
+      "driveFolder": "celasay",
+      "driveState": "pending"
+    },
+    {
+      "path": "docs/PRODUCTION-GO-NOGO-RUNSHEET-2026-12-29-AR.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "109 · PRODUCTION-GO-NOGO-RUNSHEET-2026-12-29-AR.md",
+      "driveFolder": "celasay",
+      "driveState": "pending"
+    },
+    {
+      "path": "docs/PRODUCTION-PR-REVIEW-SUMMARY-2026-12-29-AR.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "110 · PRODUCTION-PR-REVIEW-SUMMARY-2026-12-29-AR.md",
+      "driveFolder": "celasay",
+      "driveState": "pending"
+    },
+    {
+      "path": "docs/PRODUCTION-READONLY-PROMPT-fjvwinhmqrgpegcpkwwb.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "111 · PRODUCTION-READONLY-PROMPT-fjvwinhmqrgpegcpkwwb.md",
+      "driveFolder": "celasay",
+      "driveState": "pending"
+    },
+    {
+      "path": "docs/PRODUCTION-READONLY-RESULTS-2026-12-29-AR.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "112 · PRODUCTION-READONLY-RESULTS-2026-12-29-AR.md",
+      "driveFolder": "celasay",
+      "driveState": "pending"
+    },
+    {
       "path": "docs/PROOF-OF-READINESS.md",
       "surfaces": [
         "github",
@@ -1011,7 +1071,7 @@
         "github",
         "drive"
       ],
-      "driveName": "107 · QURAN-CHARTER-AR.md",
+      "driveName": "113 · QURAN-CHARTER-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -1021,7 +1081,7 @@
         "github",
         "drive"
       ],
-      "driveName": "108 · QURAN-SOURCES-AR.md",
+      "driveName": "114 · QURAN-SOURCES-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -1031,7 +1091,7 @@
         "github",
         "drive"
       ],
-      "driveName": "109 · QURAN-UNIT-EVALUATION-AR.md",
+      "driveName": "115 · QURAN-UNIT-EVALUATION-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -1041,7 +1101,7 @@
         "github",
         "drive"
       ],
-      "driveName": "110 · RABBANI-LAWS-CRITIQUE-AR.md",
+      "driveName": "116 · RABBANI-LAWS-CRITIQUE-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -1051,7 +1111,7 @@
         "github",
         "drive"
       ],
-      "driveName": "111 · REAL-DATA-MIGRATION-PLAN-AR.md",
+      "driveName": "117 · REAL-DATA-MIGRATION-PLAN-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -1081,7 +1141,7 @@
         "github",
         "drive"
       ],
-      "driveName": "112 · REVERSE-ENGINEERING-REPORT-2026-12-24-AR.md",
+      "driveName": "118 · REVERSE-ENGINEERING-REPORT-2026-12-24-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -1091,7 +1151,7 @@
         "github",
         "drive"
       ],
-      "driveName": "113 · REVIEWER-IDENTITY-AR.md",
+      "driveName": "119 · REVIEWER-IDENTITY-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -1101,7 +1161,7 @@
         "github",
         "drive"
       ],
-      "driveName": "114 · RIGHT-TOOL-PYTHON-MAGIC-AR.md",
+      "driveName": "120 · RIGHT-TOOL-PYTHON-MAGIC-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -1121,7 +1181,7 @@
         "github",
         "drive"
       ],
-      "driveName": "115 · RULER-FRAMES-2027-PLAN-AR.md",
+      "driveName": "121 · RULER-FRAMES-2027-PLAN-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -1191,7 +1251,7 @@
         "github",
         "drive"
       ],
-      "driveName": "116 · STATUS-INDEX.md",
+      "driveName": "122 · STATUS-INDEX.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -1211,7 +1271,7 @@
         "github",
         "drive"
       ],
-      "driveName": "117 · SUPABASE-UNIFY-KIT-AR.md",
+      "driveName": "123 · SUPABASE-UNIFY-KIT-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -1221,7 +1281,7 @@
         "github",
         "drive"
       ],
-      "driveName": "118 · SWE-BENCHMARK-2027-PLAN-AR.md",
+      "driveName": "124 · SWE-BENCHMARK-2027-PLAN-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -1231,7 +1291,7 @@
         "github",
         "drive"
       ],
-      "driveName": "119 · TASK-DOSSIER-TRUSTED-RUNNER-DESIGN-AR.md",
+      "driveName": "125 · TASK-DOSSIER-TRUSTED-RUNNER-DESIGN-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -1241,7 +1301,7 @@
         "github",
         "drive"
       ],
-      "driveName": "120 · TENANT-ROLLOUT-AR.md",
+      "driveName": "126 · TENANT-ROLLOUT-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -1281,7 +1341,7 @@
         "github",
         "drive"
       ],
-      "driveName": "121 · VERIFICATION-REPORT-2026-12-12-AR.md",
+      "driveName": "127 · VERIFICATION-REPORT-2026-12-12-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -1291,7 +1351,7 @@
         "github",
         "drive"
       ],
-      "driveName": "122 · VERIFICATION-REPORT-2026-12-12-B-AR.md",
+      "driveName": "128 · VERIFICATION-REPORT-2026-12-12-B-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -1301,7 +1361,7 @@
         "github",
         "drive"
       ],
-      "driveName": "123 · VERIFICATION-REPORT-2026-12-17-AR.md",
+      "driveName": "129 · VERIFICATION-REPORT-2026-12-17-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -1375,7 +1435,7 @@
         "github",
         "drive"
       ],
-      "driveName": "124 · drive-index-rollout.md",
+      "driveName": "130 · drive-index-rollout.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -3666,6 +3726,12 @@
       ]
     },
     {
+      "path": "supabase/migrations/20261229000000_purge_retention_tombstone.sql",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "tests/accountEntitlements.test.ts",
       "surfaces": [
         "github"
@@ -4824,6 +4890,12 @@
       ]
     },
     {
+      "path": "tests/productionDeployGate.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "tests/productionIdentity.test.ts",
       "surfaces": [
         "github"
@@ -4860,6 +4932,12 @@
       ]
     },
     {
+      "path": "tests/purgeRetentionTombstone.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "tests/purgeRoute.test.ts",
       "surfaces": [
         "github"
@@ -4879,6 +4957,12 @@
     },
     {
       "path": "tests/purgeUserData.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/queueDrainQuota.test.ts",
       "surfaces": [
         "github"
       ]

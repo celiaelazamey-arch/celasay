@@ -8,6 +8,8 @@ import { hashPreviewTargets, resetPurgeOpsMemoryStore } from '../src/lib/purgeCo
 import { stubFetchWithAuth, TEST_ACCESS_TOKEN, TEST_USER } from './helpers/authStub';
 
 const SERVICE_KEY = 'service-role-key-for-test-only';
+const PROJECT_REF = 'abcdefghijklmnopqrst';
+const SUPABASE_URL = `https://${PROJECT_REF}.supabase.co`;
 const PURGE_SECRET = createHash('sha256')
   .update('celasay/purge-token/test-fixture/v2')
   .digest('base64url');
@@ -18,6 +20,7 @@ const TARGETS = [
   'connector:1',
   'idempotency:claim-key',
   'offline-queue:11111111-1111-4111-8111-111111111111',
+  'drive-file:44444444-4444-4444-8444-444444444444',
 ];
 
 function purgeRequest(body: unknown, headers: Record<string, string> = {}): NextRequest {
@@ -32,8 +35,14 @@ function purgeRequest(body: unknown, headers: Record<string, string> = {}): Next
   });
 }
 
-function previewPayload(targets: string[]) {
+function previewPayload(targets: string[], complete = true) {
   const count = (prefix: string) => targets.filter((target) => target.startsWith(prefix)).length;
+  const content = (table: string, rows: number, required = true) => ({
+    table,
+    status: 'covered' as const,
+    rows,
+    required,
+  });
   return {
     counts: {
       sessions: count('session:'),
@@ -43,9 +52,34 @@ function previewPayload(targets: string[]) {
       idempotencyRows: count('idempotency:'),
       responseCacheRows: count('response-cache:'),
       offlineQueueRows: count('offline-queue:'),
+      driveFileRows: count('drive-file:'),
       totalTargets: targets.length,
     },
     targets,
+    coverage: {
+      version: 1 as const,
+      complete,
+      content: [
+        content('agent_sessions', count('session:')),
+        content('agent_messages', count('message:')),
+        content('workspace_files', count('file:')),
+        content('user_connectors', count('connector:')),
+        content('session_op_idempotency', count('idempotency:')),
+        content('response_cache', count('response-cache:'), false),
+        content('offline_agent_queue', count('offline-queue:')),
+        content('drive_file_index', count('drive-file:'), false),
+      ],
+      retained_account_data: [
+        { table: 'account_entitlements', status: 'covered' as const, rows: 0, required: true, policy: 'retained_account_data' as const },
+        { table: 'workspace_quotas', status: 'covered' as const, rows: 0, required: true, policy: 'retained_account_data' as const },
+        { table: 'workspace_quota_reservations', status: 'covered' as const, rows: 0, required: true, policy: 'retained_account_data' as const },
+      ],
+      metadata: [
+        { table: 'purge_tombstones', status: 'covered' as const, rows: 0, required: true, policy: 'retained_tombstone' as const },
+      ],
+      missing: [],
+      optional_missing: [],
+    },
   };
 }
 
@@ -86,6 +120,7 @@ function stubUpstream(options: StubOptions = {}) {
               deletedIdempotencyRows: 1,
             },
             remaining: previewPayload([]).counts,
+            coverage: previewPayload([]).coverage,
           }
         ),
         { status: options.purge?.status ?? 200, headers: { 'Content-Type': 'application/json' } }
@@ -104,7 +139,9 @@ describe('/api/supabase/purge — controlled operations', () => {
   beforeEach(() => {
     resetRateLimits();
     resetPurgeOpsMemoryStore();
-    vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://example.supabase.co');
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', SUPABASE_URL);
+    vi.stubEnv('SUPABASE_URL', SUPABASE_URL);
+    vi.stubEnv('CELASAY_APPROVED_PROJECT_REF', PROJECT_REF);
     vi.stubEnv('NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY', 'sb_publishable_test');
     vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', SERVICE_KEY);
     vi.stubEnv('PURGE_TOKEN_SECRET', PURGE_SECRET);
@@ -188,6 +225,23 @@ describe('/api/supabase/purge — controlled operations', () => {
     expect(data.previewFingerprint).toMatch(/^[0-9a-f]{64}$/);
     expect(JSON.stringify(data)).not.toContain('session:s-1');
     expect(previewCalls).toEqual([{ p_user_id: TEST_USER.id }]);
+    expect(purgeCalls).toHaveLength(0);
+  });
+
+  it('لا يعتبر المعاينة الفارغة أو الناقصة proof of purge', async () => {
+    const { previewCalls, purgeCalls } = stubUpstream({
+      previews: [{ data: previewPayload([], false) }],
+    });
+    const res = await purgePost(
+      purgeRequest({ confirm: 'delete', step: 'preview' }, { origin: 'http://localhost' })
+    );
+    expect(res.status).toBe(409);
+    expect(await res.json()).toMatchObject({
+      ok: false,
+      error: 'purge-coverage-incomplete',
+      outcome: 'not-executed',
+    });
+    expect(previewCalls).toHaveLength(1);
     expect(purgeCalls).toHaveLength(0);
   });
 

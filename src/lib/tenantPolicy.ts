@@ -58,7 +58,23 @@ export function provisioningEnabled() {
   return state === 'pilot' || state === 'open';
 }
 
+function isProductionEnvironment() {
+  return process.env.NODE_ENV === 'production' || process.env.VERCEL_ENV === 'production';
+}
+
+function isLocalDevelopmentEnvironment() {
+  return process.env.NODE_ENV === 'development' && process.env.VERCEL_ENV !== 'production';
+}
+
 export function blockProjectTraffic() {
   const status = projectStatus();
-  return status === 'mismatch' || (status !== 'approved' && provisioningMode() !== null);
+  if (status === 'approved') return false;
+  // An explicit URL/project mismatch is never a local-development exception.
+  if (status === 'mismatch') return true;
+
+  // Production must not silently run against an unpinned project, even when
+  // provisioning is disabled. Local development is the deliberate exception;
+  // other non-production environments retain the existing rollout behavior.
+  if (isProductionEnvironment() && !isLocalDevelopmentEnvironment()) return true;
+  return provisioningMode() !== null;
 }

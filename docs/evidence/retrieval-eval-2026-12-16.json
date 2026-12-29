@@ -9,8 +9,8 @@
   },
   "corpus": {
     "source": "Git-tracked UTF-8 text files read from the local working tree",
-    "files": 913,
-    "sha256": "4ef4e97b01e6e6760ad5f35b9ba5e7fa1bf15f033d3f8f7ee5e3c8dd480fe28c",
+    "files": 923,
+    "sha256": "1c40e9780003f42b6c8f9c9659334a5fa210d6bbae0cb66733404e7208f53169",
     "ranker": "src/lib/repoRetrieval.ts::rankFiles",
     "scannedCharactersPerFile": 8000,
     "beyondPrefixSymbolLookup": "exact whole code identifiers from query/alias variants across the remaining file content",
@@ -306,6 +306,10 @@
           "score": 2
         },
         {
+          "path": "docs/PRODUCTION-READONLY-PROMPT-fjvwinhmqrgpegcpkwwb.md",
+          "score": 2
+        },
+        {
           "path": "docs/security-01-reproducible-report.md",
           "score": 2
         },
@@ -335,10 +339,6 @@
         },
         {
           "path": "src/lib/localSmallGenerative.ts",
-          "score": 2
-        },
-        {
-          "path": "src/lib/localTrainingBatch.ts",
           "score": 2
         }
       ]
@@ -1822,6 +1822,10 @@
           "score": 3
         },
         {
+          "path": "docs/PRODUCTION-READONLY-PROMPT-fjvwinhmqrgpegcpkwwb.md",
+          "score": 3
+        },
+        {
           "path": "docs/RABBANI-LAWS-CRITIQUE-AR.md",
           "score": 3
         },
@@ -1835,10 +1839,6 @@
         },
         {
           "path": "docs/VERIFICATION-REPORT-2026-12-12-AR.md",
-          "score": 3
-        },
-        {
-          "path": "README.md",
           "score": 3
         }
       ]

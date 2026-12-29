@@ -261,12 +261,136 @@ export async function consumePurgeApprovalOnce(
 // التحقق بعد التنفيذ — لا نجاح بلا دليل
 // ---------------------------------------------------------------------------
 
-export type PostExecuteVerdict = 'verified' | 'partial';
+export const PURGE_CONTENT_TABLES = [
+  'agent_sessions',
+  'agent_messages',
+  'workspace_files',
+  'user_connectors',
+  'session_op_idempotency',
+  'response_cache',
+  'offline_agent_queue',
+  'drive_file_index',
+] as const;
+
+export const RETAINED_ACCOUNT_TABLES = [
+  'account_entitlements',
+  'workspace_quotas',
+  'workspace_quota_reservations',
+] as const;
+
+export type PurgeCoverageStatus = 'covered' | 'not_present' | 'missing';
+
+export interface PurgeCoverageEntry {
+  table: string;
+  status: PurgeCoverageStatus;
+  rows: number;
+  required: boolean;
+  policy?: 'retained_account_data' | 'retained_tombstone';
+}
+
+export interface PurgeCoverage {
+  version: 1;
+  complete: boolean;
+  content: PurgeCoverageEntry[];
+  retained_account_data: PurgeCoverageEntry[];
+  metadata: PurgeCoverageEntry[];
+  missing: string[];
+  optional_missing: string[];
+}
+
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+    ? value as Record<string, unknown>
+    : null;
+}
+
+function stringArray(value: unknown): string[] | null {
+  return Array.isArray(value) && value.every((item) => typeof item === 'string')
+    ? value as string[]
+    : null;
+}
+
+function sameTableSet(entries: PurgeCoverageEntry[], expected: readonly string[]): boolean {
+  const actual = entries.map((entry) => entry.table).sort();
+  return JSON.stringify(actual) === JSON.stringify([...expected].sort());
+}
+
+function normalizeCoverageEntries(
+  value: unknown,
+  expectedTables: readonly string[],
+  policy?: PurgeCoverageEntry['policy'],
+): PurgeCoverageEntry[] | null {
+  if (!Array.isArray(value) || value.length !== expectedTables.length) return null;
+  const entries: PurgeCoverageEntry[] = [];
+  for (const item of value) {
+    const raw = asRecord(item);
+    if (!raw || typeof raw.table !== 'string' || typeof raw.required !== 'boolean') return null;
+    if (typeof raw.rows !== 'number' || !Number.isInteger(raw.rows) || raw.rows < 0) return null;
+    if (raw.status !== 'covered' && raw.status !== 'not_present' && raw.status !== 'missing') return null;
+    if (policy !== undefined && raw.policy !== policy) return null;
+    if (raw.status === 'not_present' && raw.required !== false) return null;
+    if (raw.status === 'missing' && raw.required !== true) return null;
+    entries.push({
+      table: raw.table,
+      status: raw.status,
+      rows: raw.rows,
+      required: raw.required,
+      ...(raw.policy === undefined ? {} : { policy: raw.policy as PurgeCoverageEntry['policy'] }),
+    });
+  }
+  return sameTableSet(entries, expectedTables) ? entries : null;
+}
 
 /**
- * يقابل «Verification» في مصفوفة القبول: إن بقيت صفوف بعد الحذف فالحصيلة
- * `partial` ويُمنع إعلان النجاح الكامل — يجب المرور بـRECOVERY_REVIEW.
+ * Validate the complete inventory contract, not merely the presence of a
+ * `complete` boolean.  A missing/old coverage object is invalid and therefore
+ * fail-closed at the route.  Optional vector tables may be `not_present` only
+ * when pgvector is absent; the SQL producer marks those entries required=false.
  */
-export function evaluatePostExecute(remainingTargets: number): PostExecuteVerdict {
+export function normalizePurgeCoverage(value: unknown): PurgeCoverage | null {
+  const raw = asRecord(value);
+  if (!raw || raw.version !== 1 || typeof raw.complete !== 'boolean') return null;
+  const content = normalizeCoverageEntries(raw.content, PURGE_CONTENT_TABLES);
+  const retained = normalizeCoverageEntries(
+    raw.retained_account_data,
+    RETAINED_ACCOUNT_TABLES,
+    'retained_account_data',
+  );
+  const metadata = normalizeCoverageEntries(raw.metadata, ['purge_tombstones'], 'retained_tombstone');
+  const missing = stringArray(raw.missing);
+  const optionalMissing = stringArray(raw.optional_missing);
+  if (!content || !retained || !metadata || !missing || !optionalMissing) return null;
+
+  if (raw.complete) {
+    if (missing.length > 0) return null;
+    if (content.some((entry) => entry.status === 'missing'
+      || (entry.required && entry.status !== 'covered'))) return null;
+    if (retained.some((entry) => entry.status !== 'covered')) return null;
+    if (metadata.some((entry) => entry.status !== 'covered')) return null;
+  }
+
+  return {
+    version: 1,
+    complete: raw.complete,
+    content,
+    retained_account_data: retained,
+    metadata,
+    missing,
+    optional_missing: optionalMissing,
+  };
+}
+
+export type PostExecuteVerdict = 'verified' | 'partial' | 'coverage-incomplete';
+
+/**
+ * A zero target count is sufficient only when the inventory coverage is
+ * complete.  The default keeps the original helper call source-compatible;
+ * the route always passes the coverage flag explicitly.
+ */
+export function evaluatePostExecute(
+  remainingTargets: number,
+  coverageComplete = true,
+): PostExecuteVerdict {
+  if (!coverageComplete) return 'coverage-incomplete';
   return remainingTargets <= 0 ? 'verified' : 'partial';
 }

@@ -29,7 +29,7 @@ const TESTS = {
   catalog: ['tests/systemArchitecture.test.ts'],
   pages: ['tests/systemArchitecture.test.ts', 'tests/systemMapPage.test.tsx'],
   api: ['tests/systemArchitecture.test.ts', 'tests/apiAccessMatrix.test.ts'],
-  database: ['tests/systemArchitecture.test.ts', 'tests/semanticProbeSql.test.ts'],
+  database: ['tests/systemArchitecture.test.ts', 'tests/semanticProbeSql.test.ts', 'tests/purgeRetentionTombstone.test.ts'],
 } as const;
 
 function pathsOf(item: AnchoredItem): string[] {

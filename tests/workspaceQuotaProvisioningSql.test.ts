@@ -105,10 +105,11 @@ afterAll(async () => {
 });
 
 describe('الترحيل — التطبيق والملكية', () => {
-  it('يُطبَّق كالملف الرابع والعشرين بعد سلسلة الـ23', () => {
+  it('يبقى الملف الرابع والعشرون في مكانه ويتبع بترحيل التذكرات الخامس والعشرين', () => {
     const files = migrationFiles();
-    expect(files).toHaveLength(24);
+    expect(files).toHaveLength(25);
     expect(files[23]).toBe('20261226000000_workspace_quota_provisioning.sql');
+    expect(files[24]).toBe('20261229000000_purge_retention_tombstone.sql');
   });
 
   it('quota_policy: RLS مُفعّلة وصفر سياسات', async () => {

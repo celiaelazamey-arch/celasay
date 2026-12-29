@@ -329,9 +329,10 @@
       "20261221000000_account_entitlements.sql",
       "20261222000000_workspace_quotas.sql",
       "20261224000000_workspace_quota_reservations.sql",
-      "20261226000000_workspace_quota_provisioning.sql"
+      "20261226000000_workspace_quota_provisioning.sql",
+      "20261229000000_purge_retention_tombstone.sql"
     ],
-    "pending_repo_migrations_note": "قائمة الفروق عن اللقطة التاريخية فقط، وليست قراءة حالية. أضيف personal_workspace وsemantic_probe_daily_permissions وdrive_file_index (جلسة 2026-12-19) محليًا فقط؛ وجود الترحيل لا يثبت تطبيقه على الإنتاج. سُجل purge_preview لاحقًا بالمشروع المتصل 20261213070932، وليس ذلك إثباتًا لحالة مشروع الإنتاج المختلف. نص اللقطة الأصلي: مُحدَّث 2026-12-09 من الشجرة فقط، بلا كتابة إلى Supabase: الترحيل 20261214000000_purge_preview.sql يضيف preview_user_data وexecute_previewed_purge للمحو المحكوم، ومختبر على بيانات اصطناعية في PGlite. لم يُطبّق على المشروع الحي؛ التطبيق يتطلب Staging معزولًا ومخزن موافقة مشتركًا وقرار مالك منفصل، ويبقى PURGE_OPS_ENABLED=false. وأُضيف لاحقًا workspace_quota_provisioning (20261226000000) في جلسة 2026-12-26 — في المستودع وحده كسابقاته، ولا يُستدل بوجوده على تطبيقه على الإنتاج.",
+    "pending_repo_migrations_note": "قائمة الفروق عن اللقطة التاريخية فقط، وليست قراءة حالية. أضيف personal_workspace وsemantic_probe_daily_permissions وdrive_file_index (جلسة 2026-12-19) محليًا فقط؛ وجود الترحيل لا يثبت تطبيقه على الإنتاج. سُجل purge_preview لاحقًا بالمشروع المتصل 20261213070932، وليس ذلك إثباتًا لحالة مشروع الإنتاج المختلف. نص اللقطة الأصلي: مُحدَّث 2026-12-09 من الشجرة فقط، بلا كتابة إلى Supabase: الترحيل 20261214000000_purge_preview.sql يضيف preview_user_data وexecute_previewed_purge للمحو المحكوم، ومختبر على بيانات اصطناعية في PGlite. لم يُطبّق على المشروع الحي؛ التطبيق يتطلب Staging معزولًا ومخزن موافقة مشتركًا وقرار مالك منفصل، ويبقى PURGE_OPS_ENABLED=false. وأُضيف لاحقًا workspace_quota_provisioning (20261226000000) في جلسة 2026-12-26 — في المستودع وحده كسابقاته، ولا يُستدل بوجوده على تطبيقه على الإنتاج. وأُضيف PR4 الترحيل 20261229000000_purge_retention_tombstone.sql محليًا فقط لتذكرات المحو وتغطية المحتوى؛ لم يُطبَّق على أي مشروع حي ولا يغير عدّ المطبّق في اللقطة.",
     "retention_live": {
       "functions": [
         "purge_expired_data(int, int)",
