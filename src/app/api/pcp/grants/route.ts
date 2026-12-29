@@ -7,6 +7,7 @@ import {
   requestBodyTimeoutResponse,
 } from '@/lib/bodyGuard';
 import { requireUser } from '@/lib/requireAuth';
+import { checkCookieSameOrigin } from '@/lib/csrfGuard';
 import { enforceRateLimit } from '@/lib/rateLimit';
 import { logStructuredEvent } from '@/lib/structuredLog';
 import {
@@ -61,6 +62,14 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  const csrf = checkCookieSameOrigin(req);
+  if (!csrf.ok) {
+    return NextResponse.json(
+      { ok: false, error: `csrf-${csrf.reason}` },
+      { status: 403, headers: NO_STORE }
+    );
+  }
+
   const auth = await requireUser(req);
   if (!auth.ok) return auth.response;
   const finish = <T extends Response>(res: T): T => (auth.applyCookies ? auth.applyCookies(res) : res);

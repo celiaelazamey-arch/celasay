@@ -1073,6 +1073,9 @@ function AccountWorkspace({ status, applyAuthUser }: {
         if (errData?.error === 'agent-allowance-exhausted') {
           throw new Error(lang === 'ar' ? 'انتهت حصة الاستخدام لهذه الفترة.' : 'Usage limit reached for this period.');
         }
+        if (errData?.error === 'quota_exceeded') {
+          throw new Error(lang === 'ar' ? 'سقف الاستخدام التراكمي ممتلئ.' : 'Cumulative usage quota exhausted.');
+        }
         if (errData?.error === 'agent-paused' || errData?.error === 'agent-allowance-unavailable') {
           throw new Error(lang === 'ar' ? 'تنفيذ الوكيل متوقف مؤقتًا.' : 'Agent execution is temporarily paused.');
         }
@@ -1325,7 +1328,7 @@ function AccountWorkspace({ status, applyAuthUser }: {
         return;
       }
       const message = err instanceof Error ? err.message : '';
-      const isRateLimit = /429|Too many|عدد كبير/.test(message);
+      const isRateLimit = /429|Too many|عدد كبير|سقف الاستخدام التراكمي|Cumulative usage quota/.test(message);
       const errMsg: ChatMessage = {
         id: newId('msg'),
         role: 'assistant',

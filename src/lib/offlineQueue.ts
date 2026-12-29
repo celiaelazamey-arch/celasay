@@ -73,12 +73,25 @@ export function resolveQueueEnv(
  */
 export async function deriveIdempotencyKey(
   userId: string,
-  payload: Pick<OfflineJobPayload, 'prompt' | 'mode' | 'modelId' | 'lang'>
+  payload: Pick<OfflineJobPayload, 'prompt' | 'mode' | 'modelId' | 'lang' | 'files'>
 ): Promise<string> {
+  // Do not normalize the prompt or discard files: two different requests must
+  // never share an idempotency key merely because their normalized text matches.
+  // JSON also keeps field boundaries unambiguous when content contains NULs or
+  // other delimiter-like characters.
   const data = new TextEncoder().encode(
-    `${userId}\u0000${payload.mode}\u0000${payload.modelId}\u0000${payload.lang}\u0000${payload.prompt
-      .replace(/\s+/g, ' ')
-      .trim()}`
+    JSON.stringify({
+      userId,
+      mode: payload.mode,
+      modelId: payload.modelId,
+      lang: payload.lang,
+      prompt: payload.prompt,
+      files: (payload.files ?? []).map((file) => ({
+        path: file.path,
+        content: file.content,
+        language: file.language,
+      })),
+    })
   );
   const digest = await crypto.subtle.digest('SHA-256', data);
   return Array.from(new Uint8Array(digest))
@@ -185,9 +198,25 @@ export async function enqueueOfflineJob(
   }
 }
 
+export type QueueClaimFailureReason = 'http' | 'network' | 'invalid-response';
+
+/** A claim failure is not an empty queue; callers must not turn it into success. */
+export class QueueClaimError extends Error {
+  readonly reason: QueueClaimFailureReason;
+  readonly status: number | null;
+
+  constructor(reason: QueueClaimFailureReason, status: number | null = null) {
+    super(`queue-claim-${reason}`);
+    this.name = 'QueueClaimError';
+    this.reason = reason;
+    this.status = status;
+  }
+}
+
 /**
  * سحب ذرّي لمهام معلّقة عبر `claim_offline_jobs` (for update skip locked):
  * معالجان متزامنان لا يأخذان المهمة نفسها، والحد الأقصى محترم في SQL أيضاً.
+ * [] تعني نجاحاً حقيقياً بلا مهام؛ أي فشل يرفع QueueClaimError.
  */
 export async function claimQueuedJobs(
   env: SupabaseServiceEnv | null,
@@ -195,8 +224,9 @@ export async function claimQueuedJobs(
   userId: string | null = null
 ): Promise<OfflineJob[]> {
   if (!env) return [];
+  let res: Response;
   try {
-    const res = await fetch(`${env.url}/rest/v1/rpc/claim_offline_jobs`, {
+    res = await fetch(`${env.url}/rest/v1/rpc/claim_offline_jobs`, {
       method: 'POST',
       cache: 'no-store',
       redirect: 'error',
@@ -204,12 +234,19 @@ export async function claimQueuedJobs(
       signal: AbortSignal.timeout(QUEUE_HTTP_TIMEOUT_MS),
       body: JSON.stringify({ p_limit: limit, p_user_id: userId }),
     });
-    if (!res.ok) return [];
-    const rows = (await res.json()) as OfflineJob[];
-    return Array.isArray(rows) ? rows : [];
   } catch {
-    return [];
+    throw new QueueClaimError('network');
   }
+  if (!res.ok) throw new QueueClaimError('http', res.status);
+
+  let rows: unknown;
+  try {
+    rows = await res.json();
+  } catch {
+    throw new QueueClaimError('invalid-response');
+  }
+  if (!Array.isArray(rows)) throw new QueueClaimError('invalid-response');
+  return rows as OfflineJob[];
 }
 
 async function patchJob(

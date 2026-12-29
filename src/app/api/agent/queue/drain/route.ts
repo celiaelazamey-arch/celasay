@@ -7,6 +7,7 @@ import { safeEquals } from '@/lib/connectorAuth';
 import { checkCookieSameOrigin } from '@/lib/csrfGuard';
 import {
   QUEUE_DRAIN_BATCH,
+  QueueClaimError,
   drainOfflineQueue,
   resolveQueueEnv,
   type OfflineJob,
@@ -142,6 +143,17 @@ export async function POST(req: NextRequest) {
       })
     );
   } catch (error) {
+    if (error instanceof QueueClaimError) {
+      // Log only a bounded operational classification, never the response body,
+      // service key, or user identifier.
+      console.error('[queue] claim failed', error.reason, error.status ?? 'unknown');
+      return applyCookies(
+        NextResponse.json(
+          { ok: false, error: 'queue-claim-failed' },
+          { status: 503 }
+        )
+      );
+    }
     // لا نكسر المعالج بسبب مهمة واحدة: أي فشل هنا يُبلَّغ برمز صادق.
     return applyCookies(
       NextResponse.json(
