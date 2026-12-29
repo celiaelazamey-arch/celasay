@@ -418,6 +418,12 @@ export async function POST(req: NextRequest) {
     if (result?.error === 'not-found') {
       return NextResponse.json({ ok: false, error: 'session-not-found' }, { status: 404 });
     }
+    if (result?.error === 'purged') {
+      return NextResponse.json(
+        { ok: false, error: 'stale-purge-generation' },
+        { status: 409, headers: { 'Cache-Control': 'private, no-store' } }
+      );
+    }
     if (result?.ok !== true) {
       return NextResponse.json({ ok: false, error: 'supabase-invalid-response' }, { status: 502 });
     }

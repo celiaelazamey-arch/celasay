@@ -186,9 +186,15 @@ describe('الطبقة الدلالية (pgvector) — مسار منفصل وم�
 
   it('كل حذف شرطي في purge_user_data محروس بـ to_regclass (لا فشل عند غياب الجدول)', () => {
     const { sql } = purgeDefinition();
-    const guarded = (sql.match(/delete from public\.(response_cache|offline_agent_queue)/gi) ?? []).length;
-    const checks = (sql.match(/to_regclass\('public\.(response_cache|offline_agent_queue)'\)/gi) ?? []).length;
-    expect(checks).toBe(guarded);
+    for (const table of ['response_cache', 'offline_agent_queue', 'drive_file_index']) {
+      const deletes = (sql.match(new RegExp(`delete from public\\.${table}\\b`, 'gi')) ?? []).length;
+      const guardedDeletes = (sql.match(new RegExp(
+        `if\\s+to_regclass\\('public\\.${table}'\\)\\s+is\\s+not\\s+null\\s+then\\s+delete\\s+from\\s+public\\.${table}\\b`,
+        'gi'
+      )) ?? []).length;
+      expect(deletes).toBeGreaterThan(0);
+      expect(guardedDeletes).toBe(deletes);
+    }
   });
 
   it('يعمل فعلياً على response_cache عندما يتوفّر pgvector', async () => {
@@ -210,7 +216,7 @@ describe('الطبقة الدلالية (pgvector) — مسار منفصل وم�
 });
 
 describe('كل دالة مشتركة تُعرَّف مرة واحدة كمالك', () => {
-  it('إعادة التعريف مسموحة فقط لدالتين معروفتين، وبإعلان صريح', () => {
+  it('إعادة التعريف مسموحة فقط للدوال المعلنة، وبإعلان صريح', () => {
     const seen = new Map<string, string[]>();
     const pattern = /create\s+(?:or\s+)?replace\s+function\s+(public\.\w+)/gi;
     for (const file of migrationFiles()) {
@@ -225,11 +231,18 @@ describe('كل دالة مشتركة تُعرَّف مرة واحدة كمالك
       .map(([name]) => name)
       .sort();
 
-    // `sync_owned_session` يتطوّر عمداً (الترتيب، ثم مفاتيح الادّعاء)، وكل
-    // نسخة تُختبر في `sessionSync*`. `purge_user_data` يتوسّع عمداً كلما
-    // أضاف ترحيل جدولاً مملوكاً لمستخدم — وهذا صميم القاعدة لا خرقها.
-    // أي دالة ثالثة تتكرر ⇒ مراجعة سلوكها الكامل أولاً، ثم إضافتها هنا.
-    expect(redefined).toEqual(['public.purge_user_data', 'public.sync_owned_session']);
+    // `sync_owned_session` يتطوّر عمداً (الترتيب، ثم مفاتيح الادّعاء، ثم
+    // tombstone/generation guard)، وكل نسخة تُختبر في `sessionSync*`.
+    // دوال المحو تتطور عمداً مع inventory/coverage completeness: النسخة
+    // الفعّالة تُشغّل على PGlite وتُختبر عبر preview/execute/retention.
+    // أي دالة أخرى تتكرر ⇒ مراجعة سلوكها الكامل أولاً، ثم إضافتها هنا.
+    expect(redefined).toEqual([
+      'public.execute_previewed_purge',
+      'public.preview_user_data',
+      'public.purge_expired_data',
+      'public.purge_user_data',
+      'public.sync_owned_session',
+    ]);
   });
 
   it('النسخة الفعّالة من sync_owned_session تحتفظ بكتابة الملفات والمفاتيح', async () => {

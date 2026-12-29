@@ -15,6 +15,9 @@ import {
   isTerminalState,
   PurgeOpTransitionError,
   evaluatePostExecute,
+  normalizePurgeCoverage,
+  PURGE_CONTENT_TABLES,
+  RETAINED_ACCOUNT_TABLES,
   PURGE_OPS_STATES,
 } from '../src/lib/purgeControl';
 
@@ -239,8 +242,40 @@ describe('purgeControl — المخزن الذرّي ووضعه', () => {
 });
 
 describe('purgeControl — التحقق بعد التنفيذ', () => {
-  it('صفر صفوف متبقية = verified؛ أي بقاء = partial', () => {
+  it('صفر صفوف متبقية = verified؛ أي بقاء = partial؛ تغطية ناقصة = fail closed', () => {
     expect(evaluatePostExecute(0)).toBe('verified');
     expect(evaluatePostExecute(3)).toBe('partial');
+    expect(evaluatePostExecute(0, false)).toBe('coverage-incomplete');
+  });
+
+  it('يتحقق من inventory كامل قبل قبول complete=true', () => {
+    const entry = (table: string, required = true) => ({
+      table,
+      status: 'covered' as const,
+      rows: 0,
+      required,
+    });
+    const coverage = {
+      version: 1 as const,
+      complete: true,
+      content: PURGE_CONTENT_TABLES.map((table) => entry(table, table !== 'response_cache' && table !== 'drive_file_index')),
+      retained_account_data: RETAINED_ACCOUNT_TABLES.map((table) => ({
+        ...entry(table),
+        policy: 'retained_account_data' as const,
+      })),
+      metadata: [{ ...entry('purge_tombstones'), policy: 'retained_tombstone' as const }],
+      missing: [],
+      optional_missing: [],
+    };
+    expect(normalizePurgeCoverage(coverage)?.complete).toBe(true);
+    expect(normalizePurgeCoverage({ ...coverage, content: coverage.content.slice(1) })).toBeNull();
+    expect(normalizePurgeCoverage({
+      ...coverage,
+      content: coverage.content.map((item) => item.table === 'agent_sessions'
+        ? { ...item, status: 'missing' as const, required: true }
+        : item),
+      missing: ['agent_sessions'],
+    })).toBeNull();
+    expect(normalizePurgeCoverage(undefined)).toBeNull();
   });
 });

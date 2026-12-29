@@ -93,7 +93,7 @@ try {
   if (process.env.REQUIRE_PGVECTOR === '1') assert.ok(vector, 'pgvector required but unavailable');
   const tables = ['agent_messages', 'agent_sessions', 'workspace_files', 'user_connectors',
     'offline_agent_queue', 'session_op_idempotency', 'semantic_probe_samples'];
-  tables.push('account_entitlements', 'workspace_quotas');
+  tables.push('account_entitlements', 'workspace_quotas', 'workspace_quota_reservations', 'purge_tombstones');
   const functions = ['sync_owned_session', 'ensure_personal_workspace', 'preview_user_data',
     'execute_previewed_purge', 'purge_user_data', 'purge_owner_data', 'purge_expired_data',
     'claim_offline_jobs', 'requeue_stale_offline_jobs', 'semantic_probe_rows_today', 'purge_semantic_probe_samples',
@@ -234,6 +234,29 @@ try {
   const claim = (await admin.query("select user_id::text, title from public.agent_sessions where id='claim-race'")).rows[0];
   assert.deepEqual(claim, { user_id: userA, title: 'original' });
   console.log('PASS: claim/write TOCTOU race: lock observed and stale owner rejected');
+
+  // PR4: a sync that starts while purge holds the shared locks must re-check
+  // the tombstone after waiting; it must not recreate the deleted session.
+  const purgeRaceUser = '00000000-0000-4000-8000-000000000004';
+  await admin.query('insert into auth.users(id) values ($1)', [purgeRaceUser]);
+  assert.equal((await invoke(a, { id: 'purge-race', user: purgeRaceUser, owner: ownerA })).ok, true);
+  await a.query('begin');
+  await a.query('select public.purge_user_data($1::uuid)', [purgeRaceUser]);
+  const blockedPurgeSync = invoke(b, {
+    id: 'purge-race', user: purgeRaceUser, owner: ownerA, title: 'resurrected',
+  });
+  const blockedPurgeOutcome = blockedPurgeSync.then(
+    (value) => ({ value }),
+    (error) => ({ error }),
+  );
+  await waitForLock(admin, b.processID);
+  await a.query('commit');
+  const purgeSyncOutcome = await blockedPurgeOutcome;
+  assert.equal(purgeSyncOutcome.error, undefined);
+  assert.equal(purgeSyncOutcome.value.error, 'purged');
+  assert.equal((await admin.query("select count(*)::int as n from public.agent_sessions where id='purge-race'")).rows[0].n, 0);
+  assert.equal((await admin.query("select count(*)::int as n from public.purge_tombstones where user_id=$1 and session_id='purge-race'", [purgeRaceUser])).rows[0].n, 1);
+  console.log('PASS PR4 purge/sync race: waiting writer observes tombstone and cannot resurrect');
 
   // Signed-in users cannot overwrite each other's session even if given its ID.
   assert.equal((await invoke(a, { id: 'private', user: userA })).ok, true);
