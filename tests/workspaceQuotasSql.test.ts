@@ -180,7 +180,7 @@ afterAll(async () => {
 describe('workspace_quotas migration — inventory, RLS, grants and metadata', () => {
   it('applies cleanly as the 22nd migration after all 21 earlier migrations in filename order', () => {
     const files = migrationFiles();
-    expect(files).toHaveLength(24);
+    expect(files).toHaveLength(25);
     expect(files[20]).toBe('20261221000000_account_entitlements.sql');
     expect(files[21]).toBe('20261222000000_workspace_quotas.sql');
     expect(files[22]).toBe('20261224000000_workspace_quota_reservations.sql');

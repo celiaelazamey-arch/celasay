@@ -442,6 +442,7 @@ export const SYSTEM_ARCHITECTURE = {
       'هذا جرد لما تعرّفه سلسلة الترحيلات المحلية، بما فيه الجداول/العروض/الدوال المشروطة بامتداد. لا يثبت أن الترحيلات طُبّقت أو أن الصلاحيات الفعلية في مشروع إنتاج تطابقها.',
     tables: [
       { name: 'agent_sessions', purposeAr: 'بيانات الجلسة ونموذجها ومالكها؛ user_id للمستخدم الموثق أو owner_token للتوافق القديم.', sourcePath: 'supabase/migrations/20261203000000_init_schema.sql' },
+      { name: 'agent_spend_ledger', purposeAr: 'دفتر إنفاق الوكيل لكل مهمة (صفوف حجز/تسوية/فشل إضافية فقط)؛ RLS مفعّل بلا سياسات ومنح service_role وحدها، والجدول غائب حيًّا حتى يطبّق المالك الترحيل.', sourcePath: 'supabase/migrations/20261230000000_agent_spend_ledger.sql' },
       { name: 'agent_messages', purposeAr: 'رسائل الجلسة، وبيانات التفكير/الأدوات ونتائج Battle.', sourcePath: 'supabase/migrations/20261203000000_init_schema.sql' },
       { name: 'workspace_files', purposeAr: 'ملفات مساحة العمل المرتبطة بالجلسة، فريدة حسب المسار داخلها.', sourcePath: 'supabase/migrations/20261203000000_init_schema.sql' },
       { name: 'user_connectors', purposeAr: 'اعتمادات OAuth مشفرة ومحددة بمستخدم ومزود.', sourcePath: 'supabase/migrations/20261206000000_user_connectors.sql' },

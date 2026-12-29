@@ -11,6 +11,9 @@ import { readFileSync, readdirSync } from 'node:fs';
  * `workspace_quota_reservations` · `quota_policy` — **أربعة معلَّقة**، وكلها غائبة اليوم.
  *
  * لو رجعت الخطة إلى «2» فسيُطبَّق ملفان ويُظنّ أن W2 اكتملت، وتبقى الحصص بلا جداول في الإنتاج.
+ *
+ * تحديث 2026-12-29: أُضيف ترحيل خامس معلَّق على اللقطة (`20261230000000_agent_spend_ledger.sql`،
+ * PR #232 بعد إعادة الترقيم) فصارت المعلَّقات خمسة والجداول المطلوب وجودها خمسة.
  */
 const PLAN = 'docs/PRODUCTION-CLOSURE-PLAN-2026-12-26-AR.md';
 const doc = readFileSync(PLAN, 'utf8');
@@ -23,6 +26,7 @@ const PENDING = [
   '20261222000000_workspace_quotas.sql',
   '20261224000000_workspace_quota_reservations.sql',
   '20261226000000_workspace_quota_provisioning.sql',
+  '20261230000000_agent_spend_ledger.sql',
 ] as const;
 
 const TABLES = [
@@ -30,10 +34,11 @@ const TABLES = [
   'workspace_quotas',
   'workspace_quota_reservations',
   'quota_policy',
+  'agent_spend_ledger',
 ] as const;
 
-describe('W2 records the measured four pending migrations, not the old two', () => {
-  it('فقرة W2 موجودة وتذكر الأربعة بالاسم', () => {
+describe('W2 records the measured five pending migrations, not the old two', () => {
+  it('فقرة W2 موجودة وتذكر الخمسة بالاسم', () => {
     expect(w2, 'W2 section must exist').toBeTruthy();
     for (const file of PENDING) expect(w2, `W2 فقد ${file}`).toContain(file);
   });
@@ -49,7 +54,7 @@ describe('W2 records the measured four pending migrations, not the old two', () 
     }
   });
 
-  it('كل ملف مذكور موجود فعلًا في supabase/migrations، والأربعة هي أحدث أربعة', () => {
+  it('كل ملف مذكور موجود فعلًا في supabase/migrations، والخمسة هي أحدث خمسة', () => {
     const files = readdirSync('supabase/migrations').filter((f) => f.endsWith('.sql')).sort();
     for (const file of PENDING) expect(files, `لا ملف ${file}`).toContain(file);
     expect(files.slice(-PENDING.length)).toEqual([...PENDING]);

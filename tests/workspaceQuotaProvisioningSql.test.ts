@@ -107,7 +107,7 @@ afterAll(async () => {
 describe('الترحيل — التطبيق والملكية', () => {
   it('يُطبَّق كالملف الرابع والعشرين بعد سلسلة الـ23', () => {
     const files = migrationFiles();
-    expect(files).toHaveLength(24);
+    expect(files).toHaveLength(25);
     expect(files[23]).toBe('20261226000000_workspace_quota_provisioning.sql');
   });
 

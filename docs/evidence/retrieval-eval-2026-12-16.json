@@ -9,8 +9,8 @@
   },
   "corpus": {
     "source": "Git-tracked UTF-8 text files read from the local working tree",
-    "files": 916,
-    "sha256": "d32b7626e2ee9d3e09cbcda8e3c9bccf41bf55e32bb7d1f72ddd7e922f16ed92",
+    "files": 922,
+    "sha256": "42f48ed4224a10e4a73d24ecaf241f52a2e19a8cbae78b070d4bb2d466fb189f",
     "ranker": "src/lib/repoRetrieval.ts::rankFiles",
     "scannedCharactersPerFile": 8000,
     "beyondPrefixSymbolLookup": "exact whole code identifiers from query/alias variants across the remaining file content",
@@ -434,6 +434,10 @@
           "score": 6
         },
         {
+          "path": "docs/AGENT-BUDGET-AR.md",
+          "score": 6
+        },
+        {
           "path": "docs/DEPLOYMENT-AGENT-AR.md",
           "score": 6
         },
@@ -455,10 +459,6 @@
         },
         {
           "path": "src/app/api/auth/oauth/route.ts",
-          "score": 6
-        },
-        {
-          "path": "src/app/api/auth/session/route.ts",
           "score": 6
         }
       ]
@@ -1154,6 +1154,10 @@
           "score": 6
         },
         {
+          "path": "docs/AGENT-BUDGET-AR.md",
+          "score": 6
+        },
+        {
           "path": "docs/DEPLOYMENT-AGENT-AR.md",
           "score": 6
         },
@@ -1175,10 +1179,6 @@
         },
         {
           "path": "src/app/api/auth/oauth/route.ts",
-          "score": 6
-        },
-        {
-          "path": "src/app/api/auth/session/route.ts",
           "score": 6
         }
       ]

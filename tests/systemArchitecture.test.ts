@@ -147,7 +147,7 @@ describe('system architecture map contract', () => {
     expect(viewNames).toEqual(SYSTEM_ARCHITECTURE.database.views.map((view) => view.name).sort());
     expect(viewNames).toEqual(['semantic_probe_daily']);
     expect(functionNames).toEqual(SYSTEM_ARCHITECTURE.database.functions.map((routine) => routine.name).sort());
-    expect(SYSTEM_ARCHITECTURE.database.tables).toHaveLength(13);
+    expect(SYSTEM_ARCHITECTURE.database.tables).toHaveLength(14);
     expect(SYSTEM_ARCHITECTURE.database.views).toHaveLength(1);
     expect(SYSTEM_ARCHITECTURE.database.functions).toHaveLength(18);
   });
