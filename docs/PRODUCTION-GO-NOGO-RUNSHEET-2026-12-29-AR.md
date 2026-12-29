@@ -37,18 +37,24 @@
 التشغيل على `yqzhgogmtscoqejuxplv` يُنتج نتائج تبدو سليمة وتجيب عن سؤال
 آخر — تلك النسخة لا تحتوي كائنات الحصص أصلًا.
 
+> **حالة السجل الحالية (2026-12-29):** البنود الحرجة §1–§4 و§5b و§7 هي
+> **`NOT RUN`** بسبب حجب الوصول (لا توجد صلاحية لمنظمة `fjv…` ولا لمشروع
+> Vercel). §5a هو **`GO`** (مقاس حي من السطح العام). هذا يجعل النتيجة
+> **HOLD / NO-GO مؤقت** — لا يُفتح PR للدمج ولا يُدمج حتى تكتمل العتبات
+> الحرجة من مصدر موثوق. القيم المُلتحمة ممنوعة.
+
 ---
 
 ## الجزء السريع (للنسخ واللصق — ملخص سداسي)
 
 | البند / § | الشرط المطلوب | ملحوظ (القيمة المكتوبة) | القرار (`GO` / `NO-GO` / `NOT RUN`) | سبب `NOT RUN` (إن وُجد) |
 |---|---|---|---|---|
-| §1 السجل | 24 مطبّق / 1 ناقص (`20261229000000_purge_retention_tombstone`) | `applied=__, missing=___` | \_\_\_\_\_\_ | `403` / `no_org_access` / `manual_pending` |
-| §2 RLS والصلاحيات | `rls=true`، `policies=0` على الحصص، لا `EXECUTE` لـ `anon`/`authenticated` | `rls=__, policies=__, anon_exec=__` | \_\_\_\_\_\_ | — |
-| §3 pgvector | الإضافة موجودة + الجداول/الدوال المتوقعة حاضرة | `ext=__, objects=__` | \_\_\_\_\_\_ | — |
-| §4 Vercel | `CELASAY_APPROVED_PROJECT_REF=fjv…` + تطابق الحصص والـ URLs | `pin=__, quota=__, url_match=__` | \_\_\_\_\_\_ | `404` / `token_scope` / `dashboard_pending` |
-| §5 السطح الحي | `commitSha=033cce7` (وليس أحد تراكمات المراجعة) | `commitSha=__, health=__` | \_\_\_\_\_\_ | — |
-| §7 بعد الدمج (PR4) | `purge_tombstones` + RLS + `service_role (select, insert)` + الدوال الـ 5 | `table=__, grants=__, fns=__` | \_\_\_\_\_\_ | `awaiting_merge_and_migration` |
+| §1 السجل | 24 مطبّق / 1 ناقص (`20261229000000_purge_retention_tombstone`) | — (access blocked) | **`NOT RUN`** | `403` / `no_org_access` |
+| §2 RLS والصلاحيات | `rls=true`، `policies=0` على الحصص، لا `EXECUTE` لـ `anon`/`authenticated` | — (access blocked) | **`NOT RUN`** | `403` / `no_org_access` |
+| §3 pgvector | الإضافة موجودة + الجداول/الدوال المتوقعة حاضرة | — (access blocked) | **`NOT RUN`** | `403` / `no_org_access` |
+| §4 Vercel | `CELASAY_APPROVED_PROJECT_REF=fjv…` + تطابق الحصص والـ URLs | — (access blocked) | **`NOT RUN`** | `404` / `token_scope` |
+| §5 السطح الحي | `commitSha=033cce7` (وليس أحد تراكمات المراجعة) | `commitSha=033cce7`, `health=healthy` | **`GO`** | — |
+| §7 بعد الدمج (PR4) | `purge_tombstones` + RLS + `service_role (select, insert)` + الدوال الـ 5 | — (before merge) | **`NOT RUN`** | `awaiting_merge_and_migration` |
 
 > خانة السبب تملأ **فقط** عند `NOT RUN`. عند `GO` أو `NO-GO` تترك «—».
 
@@ -60,55 +66,59 @@
 
 | البند | الشرط المطلوب | ملحوظ (القيمة المكتوبة) | القرار | سبب `NOT RUN` (إن وُجد) |
 |---|---|---|---|---|
-| §1a السجل الكامل | صف لكل ترحيل مطبّق، `version`/`name` يطابق اسم الملف | `rows=__` | \_\_\_\_\_\_ | `403` / `no_org_access` |
-| §1b الترحيلات 22/24/26 | 3 صفوف: `20261222000000`، `20261224000000`، `20261226000000` | `present=__/3` | \_\_\_\_\_\_ | `403` / `no_org_access` |
-| §1c ترحيل الـ PR4 | **0 صفوف** (قبل الدمج) | `rows=__` | \_\_\_\_\_\_ | `403` / `no_org_access` |
-| §1d التطابق المطلق | **24 مطبّق / 1 ناقص**، الناقص هو `20261229000000` فقط | `applied=__, missing=__` | \_\_\_\_\_\_ | `403` / `no_org_access` |
+| §1a السجل الكامل | صف لكل ترحيل مطبّق، `version`/`name` يطابق اسم الملف | — (access blocked) | **`NOT RUN`** | `403` / `no_org_access` |
+| §1b الترحيلات 22/24/26 | 3 صفوف: `20261222000000`، `20261224000000`، `20261226000000` | — (access blocked) | **`NOT RUN`** | `403` / `no_org_access` |
+| §1c ترحيل الـ PR4 | **0 صفوف** (قبل الدمج) | — (access blocked) | **`NOT RUN`** | `403` / `no_org_access` |
+| §1d التطابق المطلق | **24 مطبّق / 1 ناقص**، الناقص هو `20261229000000` فقط | — (access blocked) | **`NOT RUN`** | `403` / `no_org_access` |
 
 ### §2 RLS والصلاحيات
 
 | البند | الشرط المطلوب | ملحوظ (القيمة المكتوبة) | القرار | سبب `NOT RUN` (إن وُجد) |
 |---|---|---|---|---|
-| §2a RLS على كل جدول | `rls=true` لكل صف، `anon_*` كلها `false` | `rls_false=__, anon_true=__` | \_\_\_\_\_\_ | `403` / `sandbox_blocked` |
-| §2b جداول الحصص | `rls=true` و`policies=0` على الثلاثة | `policies=__` | \_\_\_\_\_\_ | `403` / `no_org_access` |
-| §2c السياسات | صفر، أو لا تضم `anon`/`public` | `policies=__, anon_roles=__` | \_\_\_\_\_\_ | `403` / `no_org_access` |
-| §2d وجود كائنات الحصص | الأربعة غير null | `null=__/4` | \_\_\_\_\_\_ | `403` / `no_org_access` |
-| §2e `EXECUTE` على الدوال | `anon_exec=false`، `auth_exec=false` | `true_exec=__` | \_\_\_\_\_\_ | `403` / `no_org_access` |
-| §2f حالة `quota_policy` | `0`+null **أو** `1`+50 | `rows=__, limit=__` | \_\_\_\_\_\_ | `403` / `no_org_access` |
-| §2g حسابات بلا حصص | `0` | `users_without=__` | \_\_\_\_\_\_ | `403` / `no_org_access` |
+| §2a RLS على كل جدول | `rls=true` لكل صف، `anon_*` كلها `false` | — (access blocked) | **`NOT RUN`** | `403` / `no_org_access` |
+| §2b جداول الحصص | `rls=true` و`policies=0` على الثلاثة | — (access blocked) | **`NOT RUN`** | `403` / `no_org_access` |
+| §2c السياسات | صفر، أو لا تضم `anon`/`public` | — (access blocked) | **`NOT RUN`** | `403` / `no_org_access` |
+| §2d وجود كائنات الحصص | الأربعة غير null | — (access blocked) | **`NOT RUN`** | `403` / `no_org_access` |
+| §2e `EXECUTE` على الدوال | `anon_exec=false`، `auth_exec=false` | — (access blocked) | **`NOT RUN`** | `403` / `no_org_access` |
+| §2f حالة `quota_policy` | `0`+null **أو** `1`+50 | — (access blocked) | **`NOT RUN`** | `403` / `no_org_access` |
+| §2g حسابات بلا حصص | `0` | — (access blocked) | **`NOT RUN`** | `403` / `no_org_access` |
 
 ### §3 pgvector
 
 | البند | الشرط المطلوب | ملحوظ (القيمة المكتوبة) | القرار | سبب `NOT RUN` (إن وُجد) |
 |---|---|---|---|---|
-| §3a الإضافة المثبّتة | صف `vector` | `ext=__` | \_\_\_\_\_\_ | `403` / `sandbox_blocked` |
-| §3b نوع `vector` | `true` | `exists=__` | \_\_\_\_\_\_ | `403` / `sandbox_blocked` |
-| §3c الجداول المعتمدة | `response_cache` و`offline_agent_queue` غير null | `null=__/2` | \_\_\_\_\_\_ | `403` / `sandbox_blocked` |
-| §3d التغطية (التركيب) | pgvector موجود ⇔ الجداول موجودة | `coverage=__` | \_\_\_\_\_\_ | `403` / `sandbox_blocked` |
+| §3a الإضافة المثبّتة | صف `vector` | — (access blocked) | **`NOT RUN`** | `403` / `no_org_access` |
+| §3b نوع `vector` | `true` | — (access blocked) | **`NOT RUN`** | `403` / `no_org_access` |
+| §3c الجداول المعتمدة | `response_cache` و`offline_agent_queue` غير null | — (access blocked) | **`NOT RUN`** | `403` / `no_org_access` |
+| §3d التغطية (التركيب) | pgvector موجود ⇔ الجداول موجودة | — (access blocked) | **`NOT RUN`** | `403` / `no_org_access` |
+
+> ملاحظة: pgvector و`response_cache.embedding = vector(128)` تم قياسهما على
+> المشروع **المرئي** `yqzhgogmtscoqejuxplv` (GO على تلك النسخة)، لكن هذا
+> **ليس** قياسًا لـ `fjv…` — لذا يظل §3 `NOT RUN` للإنتاج حتى يُقرأ مباشرة.
 
 ### §4 متغيرات بيئة Vercel (تُلحَظ يدويًا في Production scope)
 
 | البند | الشرط المطلوب | ملحوظ (القيمة المكتوبة) | القرار | سبب `NOT RUN` (إن وُجد) |
 |---|---|---|---|---|
-| §4a `CELASAY_APPROVED_PROJECT_REF` | `fjvwinhmqrgpegcpkwwb` | `pin=__` | \_\_\_\_\_\_ | `404` / `token_scope` / `dashboard_pending` |
-| §4b `AGENT_QUOTA_ENFORCEMENT` | `absent` أو ≠ `1` | `quota=__` | \_\_\_\_\_\_ | `404` / `token_scope` / `dashboard_pending` |
-| §4c رابطان Supabase | كلاهما → `fjv…` (مرجع المشروع فقط) | `url_match=__` | \_\_\_\_\_\_ | `404` / `token_scope` / `dashboard_pending` |
-| §4d مفتاح الخدمة | `SUPABASE_SERVICE_ROLE_KEY` موجود (وجود فقط) | `present=__` | \_\_\_\_\_\_ | `404` / `token_scope` / `dashboard_pending` |
+| §4a `CELASAY_APPROVED_PROJECT_REF` | `fjvwinhmqrgpegcpkwwb` | — (access blocked) | **`NOT RUN`** | `404` / `token_scope` |
+| §4b `AGENT_QUOTA_ENFORCEMENT` | `absent` أو ≠ `1` | — (access blocked) | **`NOT RUN`** | `404` / `token_scope` |
+| §4c رابطان Supabase | كلاهما → `fjv…` (مرجع المشروع فقط) | — (access blocked) | **`NOT RUN`** | `404` / `token_scope` |
+| §4d مفتاح الخدمة | `SUPABASE_SERVICE_ROLE_KEY` موجود (وجود فقط) | — (access blocked) | **`NOT RUN`** | `404` / `token_scope` |
 
 ### §5 السطح الحي (HTTP للقراءة)
 
 | البند | الشرط المطلوب | ملحوظ (القيمة المكتوبة) | القرار | سبب `NOT RUN` (إن وُجد) |
 |---|---|---|---|---|
-| §5a عقدة الصحة | `ok:true`، `status:healthy`، `commitSha` ≠ تراكمات المراجعة | `commitSha=__, health=__` | \_\_\_\_\_\_ | — |
-| §5b وتيرة المشروع (جلسة إدارية) | `tenant.project=approved`، `supabaseSyncConfigured=true` | `project=__, sync=__` | \_\_\_\_\_\_ | `admin_session_unavailable` |
+| §5a عقدة الصحة | `ok:true`، `status:healthy`، `commitSha` ≠ تراكمات المراجعة | `commitSha=033cce7…`, `health=healthy`, `semanticMemory=active`, `offlineQueue=active` | **`GO`** | — |
+| §5b وتيرة المشروع (جلسة إدارية) | `tenant.project=approved`، `supabaseSyncConfigured=true` | — (no admin session) | **`NOT RUN`** | `admin_session_unavailable` |
 
 ### §7 تأكيد كائنات PR4 **بعد** الدمج
 
 | البند | الشرط المطلوب | ملحوظ (القيمة المكتوبة) | القرار | سبب `NOT RUN` (إن وُجد) |
 |---|---|---|---|---|
-| §7a `purge_tombstones` | جدول موجود + RLS مُفعّل | `table=__, rls=__` | \_\_\_\_\_\_ | `awaiting_merge_and_migration` |
-| §7b صلاحيات `purge_tombstones` | `service_role`: `select, insert` فقط (إضافي) | `grants=__` | \_\_\_\_\_\_ | `awaiting_merge_and_migration` |
-| §7c الدوال الـ 5 (PR4 signatures) | `preview_user_data(uuid)`، `purge_user_data(uuid)`، `execute_previewed_purge(uuid,jsonb)`، `purge_expired_data(int,int)`، `sync_owned_session(...)` | `fns=__/5` | \_\_\_\_\_\_ | `awaiting_merge_and_migration` |
+| §7a `purge_tombstones` | جدول موجود + RLS مُفعّل | — (before merge) | **`NOT RUN`** | `awaiting_merge_and_migration` |
+| §7b صلاحيات `purge_tombstones` | `service_role`: `select, insert` فقط (إضافي) | — (before merge) | **`NOT RUN`** | `awaiting_merge_and_migration` |
+| §7c الدوال الـ 5 (PR4 signatures) | `preview_user_data(uuid)`، `purge_user_data(uuid)`، `execute_previewed_purge(uuid,jsonb)`، `purge_expired_data(int,int)`، `sync_owned_session(...)` | — (before merge) | **`NOT RUN`** | `awaiting_merge_and_migration` |
 
 ---
 
@@ -126,8 +136,14 @@ PR4، أو `AGENT_QUOTA_ENFORCEMENT=1` مع §2f/§2g غير المُرضِيَ�
 > بسسبّه ورموزه ومرجع الفحص، حتى يُتخذ قرار الإيقاف أو التجاوز المدروس
 > عند مراجعة الـ PR.
 
-**النتيجة النهائية للمران:** \_\_\_\_\_\_  
+**النتيجة النهائية الحالية:** **HOLD / NO-GO مؤقت**  
+(العتبات الحرجة §1–§4 و§5b و§7 `NOT RUN` بسبب حجب الوصول؛ §5a `GO`.  
+الدمج مرفوض حتى تكتمل العتبات من مصدر موثوق.)
+
 **ملاحظات سببية (NOT RUN / حالات إيقاف):**  
-\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_
+- §1–§3: `403` / `no_org_access` — الحساب الموصول لا ينتمي لمنظمة `fjvwinhmqrgpegcpkwwb`.  
+- §4: `404` / `token_scope` — التوكن لا يحلّ مشروع Vercel `celasay`.  
+- §5b: `admin_session_unavailable` — لا جلسة في `ADMIN_USER_IDS`.  
+- §7: `awaiting_merge_and_migration` — يُتحقق بعد الدمج وتطبيق الترحيل.
 
 **لا أسرار في هذا النموذج.** أسماء، وقيم منطقية، وأعداد، ونصوص إصدار فقط.
