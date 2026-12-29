@@ -6,7 +6,7 @@
     "repo": "celiaelazamey-arch/celasay",
     "productionUrl": "https://celasay.pro",
     "healthPath": "/api/health",
-    "repoFiles": 987,
+    "repoFiles": 988,
     "driveFiles": 124,
     "drivePresent": 79,
     "drivePending": 45,
@@ -18,7 +18,7 @@
     "vercelScope": "إحالة README.md إلى / فقط؛ ليست جرد نشر أو مسارات منشورة"
   },
   "counts": {
-    "github": 987,
+    "github": 988,
     "drive": 124,
     "vercel": 1
   },
@@ -3493,6 +3493,12 @@
     },
     {
       "path": "supabase/.gitignore",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "supabase/checks/PROD-MIGRATION-DRIFT-CHECK-2026-12-29.sql",
       "surfaces": [
         "github"
       ]
