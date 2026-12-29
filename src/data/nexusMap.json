@@ -6,7 +6,7 @@
     "repo": "celiaelazamey-arch/celasay",
     "productionUrl": "https://celasay.pro",
     "healthPath": "/api/health",
-    "repoFiles": 988,
+    "repoFiles": 990,
     "driveFiles": 124,
     "drivePresent": 79,
     "drivePending": 45,
@@ -18,7 +18,7 @@
     "vercelScope": "إحالة README.md إلى / فقط؛ ليست جرد نشر أو مسارات منشورة"
   },
   "counts": {
-    "github": 988,
+    "github": 990,
     "drive": 124,
     "vercel": 1
   },
@@ -4206,6 +4206,12 @@
       ]
     },
     {
+      "path": "tests/envMatrixProductionDefaults.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "tests/evals/offlineDossierPolicies.ts",
       "surfaces": [
         "github"
@@ -5515,6 +5521,12 @@
     },
     {
       "path": "tests/verificationEvidence.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/w2PendingMigrations.test.ts",
       "surfaces": [
         "github"
       ]

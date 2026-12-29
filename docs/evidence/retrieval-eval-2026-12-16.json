@@ -9,8 +9,8 @@
   },
   "corpus": {
     "source": "Git-tracked UTF-8 text files read from the local working tree",
-    "files": 913,
-    "sha256": "430a33fad05bba2ee51ba639fe9938cf9996c3bf28f6f4cb0a4d6ee7ab3c9ba6",
+    "files": 916,
+    "sha256": "6e99b80ac3c19ed492b129f71623f45aa18d7185b7ecc497db4e1b871db653e6",
     "ranker": "src/lib/repoRetrieval.ts::rankFiles",
     "scannedCharactersPerFile": 8000,
     "beyondPrefixSymbolLookup": "exact whole code identifiers from query/alias variants across the remaining file content",
@@ -514,11 +514,11 @@
           "score": 2.2222
         },
         {
-          "path": "supabase/checks/PROD-UNIFY-KIT-2026-12-13.sql",
+          "path": "supabase/checks/PROD-MIGRATION-DRIFT-CHECK-2026-12-29.sql",
           "score": 2.2222
         },
         {
-          "path": "supabase/migrations/20261203000000_init_schema.sql",
+          "path": "supabase/checks/PROD-UNIFY-KIT-2026-12-13.sql",
           "score": 2.2222
         }
       ]
@@ -1054,11 +1054,11 @@
           "score": 3
         },
         {
-          "path": "docs/REVERSE-ENGINEERING-REPORT-2026-12-24-AR.md",
+          "path": "docs/PRODUCTION-CLOSURE-PLAN-2026-12-26-AR.md",
           "score": 3
         },
         {
-          "path": "docs/STATE-DOSSIER-AR.md",
+          "path": "docs/REVERSE-ENGINEERING-REPORT-2026-12-24-AR.md",
           "score": 3
         }
       ]
@@ -1474,11 +1474,11 @@
           "score": 3
         },
         {
-          "path": "docs/REVERSE-ENGINEERING-REPORT-2026-12-24-AR.md",
+          "path": "docs/PRODUCTION-CLOSURE-PLAN-2026-12-26-AR.md",
           "score": 3
         },
         {
-          "path": "docs/STATE-DOSSIER-AR.md",
+          "path": "docs/REVERSE-ENGINEERING-REPORT-2026-12-24-AR.md",
           "score": 3
         }
       ]
