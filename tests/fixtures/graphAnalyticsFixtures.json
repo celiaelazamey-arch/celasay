@@ -1,0 +1,118 @@
+{
+  "_why": "Wave 0 golden fixtures for the DeepGraph clean-room port. Every expected value below was computed by hand from the graph definition (classic published algorithms: Brandes 2001, Blondel et al. Louvain 2008, Adamic-Adar 2003, Brin-Page PageRank 1998, Kleinberg HITS 1999) BEFORE any implementation existed. Upstream predictiveworks/deep-graph ships zero tests, so no trust is inherited. Undirected fixtures list each edge once; the test helper expands both directions.",
+  "graphs": {
+    "path3": {
+      "nodes": ["a", "b", "c"],
+      "edges": [
+        { "source": "a", "target": "b" },
+        { "source": "b", "target": "c" }
+      ],
+      "directed": false
+    },
+    "star4": {
+      "nodes": ["hub", "l1", "l2", "l3"],
+      "edges": [
+        { "source": "hub", "target": "l1" },
+        { "source": "hub", "target": "l2" },
+        { "source": "hub", "target": "l3" }
+      ],
+      "directed": false
+    },
+    "twoTrianglesBridge": {
+      "nodes": ["a1", "a2", "a3", "b1", "b2", "b3"],
+      "edges": [
+        { "source": "a1", "target": "a2" },
+        { "source": "a2", "target": "a3" },
+        { "source": "a1", "target": "a3" },
+        { "source": "b1", "target": "b2" },
+        { "source": "b2", "target": "b3" },
+        { "source": "b1", "target": "b3" },
+        { "source": "a1", "target": "b1" }
+      ],
+      "directed": false
+    },
+    "triangle": {
+      "nodes": ["x", "y", "z"],
+      "edges": [
+        { "source": "x", "target": "y" },
+        { "source": "y", "target": "z" },
+        { "source": "z", "target": "x" }
+      ],
+      "directed": false
+    },
+    "directedCycle3": {
+      "nodes": ["a", "b", "c"],
+      "edges": [
+        { "source": "a", "target": "b" },
+        { "source": "b", "target": "c" },
+        { "source": "c", "target": "a" }
+      ],
+      "directed": true
+    },
+    "isolatedNode": {
+      "nodes": ["a", "b", "z"],
+      "edges": [{ "source": "a", "target": "b" }],
+      "directed": true
+    },
+    "weightedDiamond": {
+      "nodes": ["a", "b", "c"],
+      "edges": [
+        { "source": "a", "target": "b", "weight": 5 },
+        { "source": "a", "target": "c", "weight": 1 },
+        { "source": "c", "target": "b", "weight": 1 }
+      ],
+      "directed": true
+    }
+  },
+  "expected": {
+    "path3": {
+      "degreeTotal": { "a": 1, "b": 2, "c": 1 },
+      "clustering": { "a": 0, "b": 0, "c": 0 },
+      "closeness": { "a": 0.6666666666666666, "b": 1, "c": 0.6666666666666666 },
+      "betweennessRaw": { "a": 0, "b": 1, "c": 0 },
+      "articulationPoints": ["b"],
+      "components": [["a", "b", "c"]]
+    },
+    "star4": {
+      "degreeTotal": { "hub": 3, "l1": 1, "l2": 1, "l3": 1 },
+      "freemanCentralization": 1,
+      "eigenvector": {
+        "hub": 0.7071067811865476,
+        "l1": 0.4082482904638631,
+        "l2": 0.4082482904638631,
+        "l3": 0.4082482904638631
+      },
+      "betweennessRaw": { "hub": 3, "l1": 0, "l2": 0, "l3": 0 },
+      "neighborhoodConnectivity": { "hub": 1, "l1": 3, "l2": 3, "l3": 3 },
+      "articulationPoints": ["hub"]
+    },
+    "twoTrianglesBridge": {
+      "degreeTotal": { "a1": 3, "a2": 2, "a3": 2, "b1": 3, "b2": 2, "b3": 2 },
+      "betweennessRaw": { "a1": 6, "a2": 0, "a3": 0, "b1": 6, "b2": 0, "b3": 0 },
+      "articulationPoints": ["a1", "b1"],
+      "clustering": { "a1": 0.3333333333333333, "b1": 0.3333333333333333, "a2": 1, "b2": 1 },
+      "modularityOfSplit": 0.35714285714285715,
+      "louvainCommunities": [["a1", "a2", "a3"], ["b1", "b2", "b3"]]
+    },
+    "triangle": {
+      "clustering": { "x": 1, "y": 1, "z": 1 },
+      "embeddedness": { "x": 1, "y": 1, "z": 1 },
+      "commonNeighbors_xy": 1,
+      "adamicAdar_xy": 1.4426950408889634
+    },
+    "directedCycle3": {
+      "stronglyConnected": [["a", "b", "c"]],
+      "pageRankEach": 0.3333333333333333,
+      "eigenvectorEach": 0.5773502691896258
+    },
+    "isolatedNode": {
+      "components": [["a", "b"], ["z"]],
+      "degreeTotal_z": 0,
+      "closeness_z": 0
+    },
+    "weightedDiamond": {
+      "shortestFromA_b": { "distance": 2, "path": ["a", "c", "b"] },
+      "shortestFromA_c": { "distance": 1, "path": ["a", "c"] }
+    }
+  }
+}

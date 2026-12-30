@@ -6,7 +6,7 @@
     "repo": "celiaelazamey-arch/celasay",
     "productionUrl": "https://celasay.pro",
     "healthPath": "/api/health",
-    "repoFiles": 1006,
+    "repoFiles": 1009,
     "driveFiles": 127,
     "drivePresent": 79,
     "drivePending": 48,
@@ -18,7 +18,7 @@
     "vercelScope": "إحالة README.md إلى / فقط؛ ليست جرد نشر أو مسارات منشورة"
   },
   "counts": {
-    "github": 1006,
+    "github": 1009,
     "drive": 127,
     "vercel": 1
   },
@@ -2952,6 +2952,12 @@
       ]
     },
     {
+      "path": "src/lib/graphAnalytics.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "src/lib/hikmah/intent.ts",
       "surfaces": [
         "github"
@@ -4350,6 +4356,12 @@
       ]
     },
     {
+      "path": "tests/fixtures/graphAnalyticsFixtures.json",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "tests/fixtures/intentFixturesL3.json",
       "surfaces": [
         "github"
@@ -4447,6 +4459,12 @@
     },
     {
       "path": "tests/googleWorkspaceConnector.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/graphAnalytics.test.ts",
       "surfaces": [
         "github"
       ]

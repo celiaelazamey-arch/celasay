@@ -1,6 +1,6 @@
 # خطة الاستفادة من PredictiveWorks DeepGraph في celasay بالكامل
 
-> نوع المستند: خطة تنفيذية (تفسيري + مرجعي). **الحالة: مقترح للمراجعة، غير منفّذ.**
+> نوع المستند: خطة تنفيذية (تفسيري + مرجعي). **الحالة: الموجتان 0 و1 منفّذتان (2026-12-30)؛ الموجتان 2–4 مقترحتان بانتظار قرار المالك.**
 > التاريخ: 2026-12-30 · الفرع: `arena/07ef771d-celasay` · الأساس: `68394ef` + تنفيذ موجات الطبقات الأربع (`1728772`/`df81418`).
 > المدخل: المستودع الخارجي [`predictiveworks/deep-graph`](https://github.com/predictiveworks/deep-graph)
 > عند الرأس `eeda66bb70bea4592fc01903bf855af54f63ad19` — دُرِس ساكنًا (clone سطحي
@@ -164,3 +164,22 @@ grep -n "Apache-2.0" src/lib/graphAnalytics.ts   # فحص الإسناد عند 
 - المستودع الخارجي: [`predictiveworks/deep-graph`](https://github.com/predictiveworks/deep-graph) عند `eeda66b` — `pom.xml` (Spark 2.4.7 ‏/ Scala 2.11 ‏/ Java 8)، `src/main/scala/de/kp/works/graph/analytics/`، `.../storage/`، `ml/sparkling/graph/` (ترخيص BSD)
 - وجه celasay المقابل: `tools/hikmah/graph.mjs` · `tools/hikmah/audit.py` · `src/data/nexusMap.json` · `src/lib/unifiedRetrieval.ts` · `src/lib/pcp/catalog.ts`
 - [`docs/LLM-RAG-AGENT-AGENTIC-INTEGRATION-PLAN-AR.md`](LLM-RAG-AGENT-AGENTIC-INTEGRATION-PLAN-AR.md) §9 — الموجات المنفذة التي تتصل بها هذه الخطة
+
+## 8) سجل تنفيذ الموجتين 0 و1 (2026-12-30)
+
+- **الموجة 0:** `tests/fixtures/graphAnalyticsFixtures.json` — سبعة رسوم
+  (مسار، نجمة، مثلثان بجسر، مثلث، حلقة موجهة، معزولة، ماسة موزونة) بقيم
+  متوقعة محسوبة يدويًا قبل أي كود منتج، وصيغة Hikmah مثبتة مرجعًا.
+- **الموجة 1:** `src/lib/graphAnalytics.ts` — نقل نظيف TypeScript نقي
+  صفر اعتماديات: PageRank/PPR ‏(توزيع كتلة الأصفار على متجه الانتقال)،
+  متجه ذاتي بمرشح (A+A²) يقتل تذبذب الرسوم ثنائية الطرف ويُبقي انهيار
+  DAG صفرًا معلنًا، HITS، درجة، تجميع، قرب Wasserman–Faust، بينية
+  Brandes موزونة، Freeman، اتصال جوار، تضمين جاكارد معلن التعريف،
+  جيران مشتركون، Adamic–Adar، أقصر مسارات بديكسترا وكسر تعادل
+  بالأصغر معرفيًا، مكوّنات ضعيفة وقوية (Kosaraju)، نقاط ارتكاز SPOF
+  بالقوة الغاشمة المعلنة، LPA حتمي بلا عشوائية، موديولارية، وLouvain
+  تسلسلي بطور نقل محلي. إسناد Apache-2.0/BSD في رأس الملف.
+- **التحقق:** `tests/graphAnalytics.test.ts` ‏18/18 (فيكسشرات ذهبية +
+  خصائص: مجموع PageRank‏=1، موديولارية ∈ [−1,1] وقيمتها التفكيكية
+  اليدوية 5/14، حتمية LPA والمسارات). الوحدة غير موصولة بأي مسار
+  إنتاج — حذفها بلا أثر. لم تُفعَّل أي أعلام ولم يُمس المرجعان 2–4.
