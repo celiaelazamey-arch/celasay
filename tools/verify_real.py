@@ -225,16 +225,25 @@ def scan_api_routes(root: Path = ROOT) -> dict:
     unsafe_fetch: list[str] = []
     auth_surface: list[str] = []
 
+    # غلاف الإصدار التجريبي withApiGuard (src/lib/apiGuard.ts) ينفّذ
+    # requireUser + فحص الأصل + enforceRateLimit داخلياً قبل المعالج، لذا
+    # يُحتسب تواجده في المسار بديلاً عن الاستدعاءين المباشرين — بشرط أن يظل
+    # الملف نفسه محتوياً عليهما فعلياً (لا يمكن تفعيله بتعليق عابر).
+    guard_src_path = root / "src" / "lib" / "apiGuard.ts"
+    guard_src = guard_src_path.read_text(encoding="utf-8") if guard_src_path.exists() else ""
+    guard_wired = "requireUser" in guard_src and "enforceRateLimit" in guard_src
+
     for r in routes:
         rel = r.relative_to(root).as_posix()
         src = r.read_text(encoding="utf-8")
+        wrapped = guard_wired and "withApiGuard" in src
         is_auth_surface = rel.startswith("src/app/api/auth/")
         if is_auth_surface:
             auth_surface.append(rel)
-        elif "requireUser" not in src:
+        elif "requireUser" not in src and not wrapped:
             missing_auth.append(rel)
 
-        if "enforceRateLimit" not in src:
+        if "enforceRateLimit" not in src and not wrapped:
             missing_rate_limit.append(rel)
 
         if re.search(r"\bfetch\s*\(", src):

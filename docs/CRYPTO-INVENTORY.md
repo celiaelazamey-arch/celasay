@@ -70,6 +70,7 @@
 | `src/lib/notionConnector.ts` | `randomBytes` (`node:crypto`) | توليد `state` عشوائي لمصافحة Notion OAuth | التطبيق |
 | `src/app/api/agent/route.ts` | `crypto.randomUUID` | توليد معرّف تتبع `traceId` لكل دورة وكيل | التطبيق |
 | `src/lib/agentEngine.ts` | `crypto.randomUUID` | توليد معرّف تتبع داخلي للوكيل (أما بصمة السياق السريعة فمسمّاة صراحةً كدالة غير تشفيرية) | التطبيق |
+| `src/lib/apiGuard.ts` | `crypto.randomUUID` | توليد معرّف الطلب (`x-request-id`) الذي يُختم على كل رد من الحارس الأمامي الموحّد ويربط رفض الحماية بسطر سجله؛ ليس سرًّا ولا يدخل أي تجزئة أو تخويل | التطبيق |
 | `src/lib/cells/contract.ts` · `src/lib/cells/mcp.ts` | `crypto.randomUUID` | معرّفات تتبع استدعاء الخلايا | التطبيق |
 | `src/lib/agentQuota.ts` | `crypto.randomUUID` | معرّف حجز الحصة (`request_id`) — يجب أن يكون **UUID** لأن عمود الدفتر `uuid` والعميل يرفض غيره بـ`invalid-input` (وهو يُترجَم 503 فشلًا مغلقًا)؛ ليس سرًّا ولا يدخل أي تجزئة | التطبيق (يُسجَّل في السجلات المهيكلة للإسناد) |
 | `src/lib/cloudSync.ts` | `crypto.randomUUID` | مفتاح عدم تكرار (`idempotency key`) للمزامنة السحابية (يرفض العمل إن غاب المولّد) | التطبيق |
