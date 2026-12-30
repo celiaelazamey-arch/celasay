@@ -1057,7 +1057,33 @@ Issue مسبقًا)، **Structural** (بنية جديدة)، **Polish** (توث�
 # ---------------------------------------------------------------------------
 
 
-def build_map(regions: list[tuple[str, str, int]]) -> str:
+# ألوان المجتمعات المعمارية (الموجة 3 — قاعدة المالك المعتمدة):
+# إطار مربّع الإقليم بلون مجتمعه الغالب (C0..) مع نسبة التماسك نصًّا.
+COMMUNITY_PALETTE = [
+    "#7ad3a8", "#e2b04a", "#7ab8e2", "#e27aa4",
+    "#a47ae2", "#e28a7a", "#7ae2c8", "#e2d07a",
+]
+
+
+def load_community_tints() -> dict:
+    """(المسار ← (المجتمع الغالب، النسبة)) من لقطة Hikmah الظلية.
+
+    غياب اللقطة أو القسم = خريطة بلا تلوين مجتمعات (السلوك السابق
+    حرفيًا) — لا فشل: التلوين عرضٌ ظلي لا بوابة.
+    """
+    path = ROOT / "docs" / "evidence" / "hikmah.json"
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    tints = {}
+    for row in (data.get("graphAnalytics") or {}).get("regions", []):
+        if row.get("majorityCommunity") and row.get("share") is not None:
+            tints[row["path"]] = (row["majorityCommunity"], row["share"])
+    return tints
+
+
+def build_map(regions: list[tuple[str, str, int]], tints: dict | None = None) -> str:
     width, height = 1000, 620
     cols, card_w, card_h = 3, 300, 120
     gap_x, gap_y = 32, 34
@@ -1092,7 +1118,7 @@ def build_map(regions: list[tuple[str, str, int]]) -> str:
     )
     parts.append(
         f'<text x="{width - 40}" y="76" text-anchor="end" fill="#8b97b5" font-size="14">'
-        f"كل مربّع إقليم · عرض الشريط = عدد ملفاته · مُولَّد من الشجرة</text>"
+        f"كل مربّع إقليم · إطاره بلون مجتمعه الغالب · عرض الشريط = عدد ملفاته · مُولَّد من الشجرة</text>"
     )
 
     for i, (path, label, people) in enumerate(regions):
@@ -1100,9 +1126,24 @@ def build_map(regions: list[tuple[str, str, int]]) -> str:
         x = left + col * (card_w + gap_x)
         y = top + row * (card_h + gap_y)
         ratio = max(6, int(people / max_people * (card_w - 32)))
+        tint = (tints or {}).get(path)
+        if tint:
+            try:
+                community_no = int(str(tint[0])[1:])
+            except ValueError:
+                community_no = 0
+            stroke = COMMUNITY_PALETTE[community_no % len(COMMUNITY_PALETTE)]
+            stroke_w = "2.4"
+            tint_line = (
+                f'<text x="{x + card_w - 18}" y="{y + 108}" text-anchor="end" '
+                f'fill="{stroke}" font-size="12">'
+                f"المجتمع الغالب {tint[0]} · {tint[1] * 100:.0f}%</text>"
+            )
+        else:
+            stroke, stroke_w, tint_line = "#33405f", "1.2", ""
         parts.append(
             f'<g><rect x="{x}" y="{y}" width="{card_w}" height="{card_h}" rx="12" '
-            f'fill="#18203a" stroke="#33405f" stroke-width="1.2"/>'
+            f'fill="#18203a" stroke="{stroke}" stroke-width="{stroke_w}"/>'
             f'<text x="{x + card_w - 18}" y="{y + 38}" text-anchor="end" fill="#e8eefc" '
             f'font-size="19" font-weight="700">{label}</text>'
             f'<text x="{x + card_w - 18}" y="{y + 62}" text-anchor="end" fill="#7ad3a8" '
@@ -1110,6 +1151,7 @@ def build_map(regions: list[tuple[str, str, int]]) -> str:
             f'<rect x="{x + 16}" y="{y + 80}" width="{ratio}" height="10" rx="5" fill="url(#bar)"/>'
             f'<text x="{x + 16 + ratio + 10}" y="{y + 90}" fill="#c8d2ea" font-size="13" '
             f'direction="ltr">{people} files</text>'
+            f"{tint_line}"
             f"</g>"
         )
 
@@ -1675,7 +1717,7 @@ def main() -> int:
 
     stations, flow_edges = data["flows"]
     doc = render(data)
-    svg = build_map(data["regions"])
+    svg = build_map(data["regions"], load_community_tints())
     flow_svg = build_flow_svg(stations, flow_edges)
     missing, checked = evidence_report(doc, data["rel_paths"])
 

@@ -6,7 +6,7 @@
     "repo": "celiaelazamey-arch/celasay",
     "productionUrl": "https://celasay.pro",
     "healthPath": "/api/health",
-    "repoFiles": 1009,
+    "repoFiles": 1011,
     "driveFiles": 127,
     "drivePresent": 79,
     "drivePending": 48,
@@ -18,7 +18,7 @@
     "vercelScope": "إحالة README.md إلى / فقط؛ ليست جرد نشر أو مسارات منشورة"
   },
   "counts": {
-    "github": 1009,
+    "github": 1011,
     "drive": 127,
     "vercel": 1
   },
@@ -4470,6 +4470,12 @@
       ]
     },
     {
+      "path": "tests/graphPrior.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "tests/healthDeep.test.ts",
       "surfaces": [
         "github"
@@ -5449,6 +5455,12 @@
     },
     {
       "path": "tests/test_hikmah.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/test_hikmah_graph_analytics.py",
       "surfaces": [
         "github"
       ]

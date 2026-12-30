@@ -10,6 +10,7 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'tools'))
 import agent_system_review as legacy  # noqa: E402
+import nation_builder as nb  # noqa: E402
 
 SNAPSHOT = ROOT / 'docs/evidence/hikmah.json'
 LABELS = {legacy.OK: 'complete', legacy.PARTIAL: 'partial', legacy.MISSING: 'missing',
@@ -89,6 +90,154 @@ def passing_suites(data):
     return passed
 
 
+# ---------------------------------------------------------------------------
+# Wave 3 — structural graph analytics (shadow, read-only)
+#
+# Python stdlib mirror of the TS library (`src/lib/graphAnalytics.ts`,
+# waves 0-1) restricted to what the Hikmah pipeline needs: articulation
+# points (SPOF), sequential Louvain local-moving communities, the
+# owner-approved majority-community-per-region rule (2026-12-30), and
+# cross-region bridge files. Pure display: NOTHING here can fail, block,
+# or alter an audit verdict — the snapshot simply publishes the numbers.
+# Region assignment reuses `nation_builder.region_of`/`REGION_PATHS` as
+# the single source of truth (no duplicated mapping to drift).
+# ---------------------------------------------------------------------------
+
+def _src_adjacency(graph):
+    nodes = sorted(p for p in graph if p.startswith('src/'))
+    node_set = set(nodes)
+    adj = {n: set() for n in nodes}
+    for n in nodes:
+        for m in graph[n].get('imports', []):
+            if m in node_set and m != n:
+                adj[n].add(m)
+                adj[m].add(n)
+    return nodes, adj
+
+
+def _component_count(nodes, adj, excluded=None):
+    seen, count = set(), 0
+    for start in nodes:
+        if start == excluded or start in seen:
+            continue
+        count += 1
+        stack = [start]
+        seen.add(start)
+        while stack:
+            cur = stack.pop()
+            for nxt in adj[cur]:
+                if nxt != excluded and nxt not in seen:
+                    seen.add(nxt)
+                    stack.append(nxt)
+    return count
+
+
+def hikmah_articulation_points(graph):
+    """SPOF mirror: removing the node raises the component count."""
+    nodes, adj = _src_adjacency(graph)
+    base = _component_count(nodes, adj)
+    return [n for n in nodes if _component_count(nodes, adj, n) > base]
+
+
+def hikmah_louvain_communities(graph):
+    """Sequential Louvain local-moving (phase 1), unweighted, deterministic.
+
+    Gain of inserting node i into community C after removal:
+    k_i,in(C) - tot(C)*k_i/2m; ties keep the current community, then the
+    smallest community id. No randomness anywhere (TS mirror semantics).
+    """
+    nodes, adj = _src_adjacency(graph)
+    if not nodes:
+        return []
+    degree = {n: len(adj[n]) for n in nodes}
+    two_m = sum(degree.values())
+    if two_m == 0:
+        return [[n] for n in nodes]
+    comm = {n: n for n in nodes}
+    tot = dict(degree)
+    for _ in range(100):
+        moved = False
+        for n in nodes:
+            current = comm[n]
+            tot[current] -= degree[n]
+            gains = {}
+            for nxt in sorted(adj[n]):
+                if nxt == n:
+                    continue
+                c = comm[nxt]
+                gains[c] = gains.get(c, 0) + 1
+
+            def gain(c, _gains=gains, _n=n):
+                return _gains.get(c, 0) - tot[c] * degree[_n] / two_m
+
+            best, best_gain = current, gain(current)
+            for c in sorted(gains):
+                if c != current and gain(c) > best_gain + 1e-12:
+                    best, best_gain = c, gain(c)
+            comm[n] = best
+            tot[best] += degree[n]
+            if best != current:
+                moved = True
+        if not moved:
+            break
+    groups = {}
+    for n in nodes:
+        groups.setdefault(comm[n], []).append(n)
+    communities = [sorted(m) for m in groups.values()]
+    communities.sort(key=lambda m: m[0])
+    return communities
+
+
+def hikmah_graph_analytics(graph):
+    """Shadow snapshot section: SPOF + communities + majority rule + bridges."""
+    nodes, adj = _src_adjacency(graph)
+    arts = hikmah_articulation_points(graph)
+    art_set = set(arts)
+    communities = hikmah_louvain_communities(graph)
+    comm_of = {}
+    for idx, members in enumerate(communities):
+        for n in members:
+            comm_of[n] = idx
+    paths_only = [path for path, _ in nb.REGION_PATHS]
+    regions = []
+    for path, label in nb.REGION_PATHS:
+        nested = [q for q in paths_only if q != path and q.startswith(path + '/')]
+        members = [
+            n for n in nodes
+            if nb.belongs(n, path) and not any(nb.belongs(n, q) for q in nested)
+        ]
+        if members:
+            counts = Counter(comm_of[n] for n in members)
+            maj_id, maj_count = min(counts.items(), key=lambda kv: (-kv[1], kv[0]))
+            majority, share = f'C{maj_id}', round(maj_count / len(members), 4)
+        else:
+            majority, share = None, None
+        regions.append({
+            'path': path, 'region': label, 'members': len(members),
+            'majorityCommunity': majority, 'share': share,
+        })
+    bridges = []
+    for n in nodes:
+        own = nb.region_of(n)
+        other = sorted({nb.region_of(m) for m in adj[n]} - {own})
+        if other:
+            bridges.append({
+                'file': n, 'region': own, 'importsRegions': other,
+                'articulation': n in art_set,
+            })
+    return {
+        'mode': 'shadow',
+        'rule': 'majority-community-per-region v1 (owner-approved 2026-12-30)',
+        'articulationPoints': arts,
+        'communities': [
+            {'id': f'C{idx}', 'size': len(m), 'members': m}
+            for idx, m in enumerate(communities)
+        ],
+        'regions': regions,
+        'crossRegionBridges': bridges,
+    }
+
+
 def run_tests(targets):
     with tempfile.TemporaryDirectory() as temp:
         output = Path(temp) / 'results.json'
@@ -156,6 +305,7 @@ def main():
         'priorities': [{'title': key, **summary([r for r in rows if r['priority'] == key])}
                        for key in ('P1', 'P2', 'P3')],
         'modules': len(sources), 'reachable': len(live & sources), 'unlinked': orphans,
+        'graphAnalytics': hikmah_graph_analytics(graph),
         'suites': dict(sorted(passed.items())), 'items': rows}
     out = ROOT / 'benchmark-results/hikmah.json'
     out.parent.mkdir(exist_ok=True)
