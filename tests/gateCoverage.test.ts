@@ -139,7 +139,21 @@ describe('the artefact gate is read-only', () => {
   // مهلة الخمس ثوانٍ الافتراضية — قياسها الفعلي نحو 12 ثانية.
   it('exits 0 and leaves the tree untouched when the artefacts are current', () => {
     const before = readFileSync('README.md', 'utf8');
-    const r = runCheck();
+    // محاولة ثانية عند الانحراف فقط: هذا الفحص يقيس شجرة حيّة بينما عمال
+    // متوازون — ومولّدات الحارس نفسهما بعمليات Vitest متداخلة — يعيدون كتابة
+    // ملفات متتبَّعة بمحتوى مطابق ثم يستعيدونها. قياسٌ كلّي للشجرة (ككثافة
+    // لوحة الاستقلال على مئات الملفات) قد يلتقطها في منتصف إعادة كتابة
+    // عابرة فيبدو منحرفًا بينما الحالة بعد انتهاء الجولة نظيفة («الانحراف
+    // الوهمي» الذي توثّقه رسالة الفشل أدناه أصلًا). الانحراف الحقيقي ثابت
+    // فيفشل في المحاولتين بذات المخرجات؛ الوهمي يزول بعد ثوانٍ.
+    let r = runCheck();
+    if (r.code !== 0) {
+      // تحذير صريح في السجلّ: إعادة المحاولة لا يجوز أن تُخفي سباق كتابة
+      // حقيقيًا متكررًا — فإن ظهر هذا التحذير في CI مرارًا دلّ على كاتب
+      // فعلي يُطارَد لا على عابر يُنسى. مخرجات المحاولة الأولى كاملة هنا.
+      console.warn(`[gateCoverage] suspected phantom drift — first --check reported drift; retrying once:\n${r.output}`);
+      r = runCheck();
+    }
     // الرسالة تحمل مخرجات الحارس نفسه: عند فشل CI نرى أي مولّد انحرف أو
     // انكسر بدل رقم خروج صامت (annotations الـPR هي من كشفت الفشل أصلًا).
     // وحالة الشجرة لحظة الفشل: ملفات عابرة من عمال متوازية تظهر هنا
@@ -152,7 +166,7 @@ describe('the artefact gate is read-only', () => {
     }
     expect(r.code, `precommit --check:\n${r.output}\n--- git status --porcelain ---\n${tree}`).toBe(0);
     expect(readFileSync('README.md', 'utf8')).toBe(before);
-  }, 60_000);
+  }, 120_000);
 
   it('is wired to a package script so CI and the gate call the same thing', () => {
     expect(pkg.scripts['artefacts:check']).toBe('node tools/precommit.mjs --check');

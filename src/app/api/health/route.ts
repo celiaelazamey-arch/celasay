@@ -203,6 +203,13 @@ export async function GET(req: NextRequest) {
             process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
             '').trim()
         ),
+        // هوية مشروع Supabase بحالة فقط (`approved`/`mismatch`/`unapproved` من
+        // `tenantPolicy.projectStatus`) — لا مرجع ولا رابط في الرد العام،
+        // بنفس قاعدة «حضور بلا قيم» لبقية الحقول. الظهور هنا مقصود: مراقب
+        // خارجي (Sentinel / بوابة ما بعد النشر) يجب أن يرى انحراف الهوية
+        // قبل أن يراه المستخدمون، لأن المسارات المحمية تحجب الحركة عند
+        // `mismatch` أصلًا (`blockProjectTraffic`) فيبدو العطل كأعطال عامة.
+        supabaseProjectIdentity: projectStatus(),
         supabaseSyncConfigured: Boolean((process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim()),
         distributedRateLimit: isDistributedRateLimitConfigured(),
         vercelApiConfigured: Boolean((process.env.VERCEL_TOKEN || '').trim()),

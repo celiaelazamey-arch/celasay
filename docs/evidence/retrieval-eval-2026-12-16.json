@@ -9,8 +9,8 @@
   },
   "corpus": {
     "source": "Git-tracked UTF-8 text files read from the local working tree",
-    "files": 914,
-    "sha256": "aee81d8f66e899bc7e05c97fa01607a7b48bdf42943cbe5daaa07b3f7a2c79e8",
+    "files": 921,
+    "sha256": "1f3dec1c004bce688cdf9bbb083a0ee076fdffc01fbf32aeb699a345ebd8feb6",
     "ranker": "src/lib/repoRetrieval.ts::rankFiles",
     "scannedCharactersPerFile": 8000,
     "beyondPrefixSymbolLookup": "exact whole code identifiers from query/alias variants across the remaining file content",
@@ -1538,7 +1538,7 @@
           "score": 6
         },
         {
-          "path": "src/app/api/connectors/dropbox/disconnect/route.ts",
+          "path": "src/app/api/connectors/dropbox/status/route.ts",
           "score": 6
         }
       ]

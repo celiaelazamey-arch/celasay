@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { classifyConnectorProviderError, safeProviderErrorToken } from '@/lib/connectorMessages';
+import { logStructuredEvent } from '@/lib/structuredLog';
 import { openSealedOAuthState } from '@/lib/connectorAuth';
 import { requireUser } from '@/lib/requireAuth';
 import { enforceRateLimit } from '@/lib/rateLimit';
@@ -47,10 +49,19 @@ export async function GET(req: NextRequest) {
 
   const oauthErr = req.nextUrl.searchParams.get('error');
   if (oauthErr) {
-    return redirectWithClearedCookie(
-      req,
-      `/?connector_error=${encodeURIComponent(oauthErr.slice(0, 120))}`
+    // Closed code only: the provider's raw error text never enters the
+    // redirect URL (see connectorMessages.classifyConnectorProviderError).
+    const code = classifyConnectorProviderError(
+      'google_drive',
+      oauthErr,
+      req.nextUrl.searchParams.get('error_description')
     );
+    logStructuredEvent('connector-oauth', 'provider-error', {
+      provider: 'google_drive',
+      code,
+      providerError: safeProviderErrorToken(oauthErr),
+    });
+    return redirectWithClearedCookie(req, `/?connector_error=${code}`);
   }
 
   const code = req.nextUrl.searchParams.get('code') || '';

@@ -98,7 +98,21 @@ export function computeReadiness(options = {}) {
   const routeFiles = walk('src/app/api', (n) => n === 'route.ts');
   const authSurface = routeFiles.filter((f) => f.startsWith(AUTH_SURFACE_PREFIX));
   const gatedRoutes = routeFiles.filter((f) => !f.startsWith(AUTH_SURFACE_PREFIX));
-  const protectedRoutes = gatedRoutes.filter((f) => read(f).includes('requireUser')).length;
+  // غلاف withApiGuard التجريبي (src/lib/apiGuard.ts) يستدعي requireUser
+  // وenforceRateLimit داخلياً قبل المعالج؛ يُحتسب المسار محمياً به فقط ما
+  // دام ملف الغلاف محتوياً عليهما فعلياً (نفس قاعدة verify_real.py).
+  const guardFile = 'src/lib/apiGuard.ts';
+  const guardWired = (() => {
+    try {
+      const g = read(guardFile);
+      return g.includes('requireUser') && g.includes('enforceRateLimit');
+    } catch {
+      return false;
+    }
+  })();
+  const protectedRoutes = gatedRoutes.filter(
+    (f) => read(f).includes('requireUser') || (guardWired && read(f).includes('withApiGuard'))
+  ).length;
 
   const ci = read('.github/workflows/ci.yml');
   // بوابات CI = الأساس السبع + أي بوابة إضافية يمرّرها المستدعي/الاختبار.

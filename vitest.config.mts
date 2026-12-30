@@ -21,6 +21,8 @@ export default defineConfig({
         '**/*.config.*',
         'src/app/**/layout.tsx',
         'src/app/**/error.tsx',
+        'src/app/**/loading.tsx',
+        'src/app/**/global-error.tsx',
         'src/app/**/not-found.tsx',
       ],
       // حارس انحدار صريح: التغطية اليوم (47 ملفاً، 573 اختباراً، Node 22/24/26)

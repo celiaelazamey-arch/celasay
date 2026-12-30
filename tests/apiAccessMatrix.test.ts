@@ -13,6 +13,9 @@ const AUTH_GUARDS = new Set([
   'verifyIdentity',
   'checkSupabaseAccessToken',
   'guardWriteRequest',
+  // Pilot front guard (src/lib/apiGuard.ts): calls requireUser internally,
+  // so a handler wrapped in withApiGuard carries the same guarantee.
+  'withApiGuard',
 ]);
 const ADMIN_GUARDS = new Set(['isAdminUser', 'requireAdmin', 'hasAdminRole', 'assertAdmin']);
 const CRON_COMPARATORS = new Set(['safeEquals', 'timingSafeEqual']);

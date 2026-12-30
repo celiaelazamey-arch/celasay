@@ -6,7 +6,7 @@
     "repo": "celiaelazamey-arch/celasay",
     "productionUrl": "https://celasay.pro",
     "healthPath": "/api/health",
-    "repoFiles": 988,
+    "repoFiles": 995,
     "driveFiles": 125,
     "drivePresent": 79,
     "drivePending": 46,
@@ -18,7 +18,7 @@
     "vercelScope": "إحالة README.md إلى / فقط؛ ليست جرد نشر أو مسارات منشورة"
   },
   "counts": {
-    "github": 988,
+    "github": 995,
     "drive": 125,
     "vercel": 1
   },
@@ -2140,6 +2140,18 @@
       ]
     },
     {
+      "path": "src/app/error.tsx",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/app/global-error.tsx",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "src/app/globals.css",
       "surfaces": [
         "github"
@@ -2200,7 +2212,19 @@
       ]
     },
     {
+      "path": "src/app/loading.tsx",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "src/app/manus-tour/page.tsx",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/app/not-found.tsx",
       "surfaces": [
         "github"
       ]
@@ -2567,6 +2591,12 @@
     },
     {
       "path": "src/lib/aiRoadmap.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "src/lib/apiGuard.ts",
       "surfaces": [
         "github"
       ]
@@ -3820,6 +3850,12 @@
       ]
     },
     {
+      "path": "tests/apiGuard.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "tests/apiRoutes.test.ts",
       "surfaces": [
         "github"
@@ -4049,6 +4085,12 @@
     },
     {
       "path": "tests/connectorAuth.test.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/connectorCallbackClosure.test.ts",
       "surfaces": [
         "github"
       ]

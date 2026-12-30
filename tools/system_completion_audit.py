@@ -62,6 +62,17 @@ WEIGHT_TOTAL = sum(w for _, _, w in DIMENSIONS)
 
 AUTH_EXEMPT_DIR = "src/app/api/auth"
 PROTECTED_MARKERS = ("requireUser", "requireAuth", "requireSession")
+
+
+def _api_guard_wired() -> bool:
+    """غلاف withApiGuard التجريبي (src/lib/apiGuard.ts) يُحتسب حمايةً فقط
+    ما دام ملفّه محتوياً فعلياً على requireUser وenforceRateLimit — فلا
+    يُفعَّل الاعتراف بتعليق عابر في مسار ما."""
+    path = ROOT / "src" / "lib" / "apiGuard.ts"
+    if not path.exists():
+        return False
+    text = path.read_text(encoding="utf-8", errors="replace")
+    return "requireUser" in text and "enforceRateLimit" in text
 # علامة TODO حقيقية تعيش في تعليق (// أو # أو /* أو *) — لا في نص نطاق
 # برمجي مثل مرحلة كانبان 'todo' أو حالة خطّاب 'Todo'.
 REAL_TODO = re.compile(r"(?:^|//|#|/\*|\*)\s*(?:TODO|FIXME|XXX|HACK)\b")
@@ -97,10 +108,11 @@ def rel(p: Path | str) -> str:
 
 def scan_api_protection() -> dict:
     routes = sorted((ROOT / "src/app/api").rglob("route.ts"))
+    markers = PROTECTED_MARKERS + (("withApiGuard",) if _api_guard_wired() else ())
     protected, exempt, open_ = [], [], []
     for r in routes:
         text = r.read_text(encoding="utf-8", errors="replace")
-        if any(m in text for m in PROTECTED_MARKERS):
+        if any(m in text for m in markers):
             protected.append(rel(r))
         elif rel(r).startswith(AUTH_EXEMPT_DIR):
             exempt.append(rel(r))  # سطح مصادقة مُستثنى صراحةً ومُوثّق

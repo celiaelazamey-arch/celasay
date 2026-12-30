@@ -114,7 +114,20 @@ describe('status-report corrections of 2026-12-07 stay corrected', () => {
   it('route counts in the security row match a fresh walk of src/app/api', () => {
     const routeFiles = walk('src/app/api', (n) => n === 'route.ts');
     const gated = routeFiles.filter((f) => !f.includes(`${join('src', 'app', 'api', 'auth')}/`));
-    const protectedCount = gated.filter((f) => read(f).includes('requireUser')).length;
+    // Wrapper-aware, mirroring readinessScore: a route behind the wired
+    // `withApiGuard` pilot (src/lib/apiGuard.ts calls requireUser +
+    // enforceRateLimit internally) counts as protected.
+    const guardWired = (() => {
+      try {
+        const g = read(join('src', 'lib', 'apiGuard.ts'));
+        return g.includes('requireUser') && g.includes('enforceRateLimit');
+      } catch {
+        return false;
+      }
+    })();
+    const protectedCount = gated.filter(
+      (f) => read(f).includes('requireUser') || (guardWired && read(f).includes('withApiGuard'))
+    ).length;
     const doc = read('docs/AGENT-SYSTEM-REVIEW-2027.md');
     const row = doc.split('\n').find((l) => l.includes('صلاحيات + موافقات بشرية + سجل تدقيق'));
     expect(row, 'security row must exist').toBeTruthy();
