@@ -13,6 +13,7 @@
 | ما المطلوب من المالك؟ | [`OWNER-SETTINGS.md`](OWNER-SETTINGS.md) · [`EXECUTION-PLAN-FROM-HERE-AR.md`](EXECUTION-PLAN-FROM-HERE-AR.md) §6 |
 | كيف أضيف مستندًا أو أشحن؟ | [`../CONTRIBUTING.md`](../CONTRIBUTING.md) · [`../AGENTS.md`](../AGENTS.md) |
 | ما خطة دمج طبقات LLM · RAG · Agent · Agentic AI؟ | [`LLM-RAG-AGENT-AGENTIC-INTEGRATION-PLAN-AR.md`](LLM-RAG-AGENT-AGENTIC-INTEGRATION-PLAN-AR.md) (منفّذة كوديًا خلف أعلام مطفأة افتراضيًا؛ التفعيل الإنتاجي بقرار مالك) |
+| كيف نستفيد من PredictiveWorks DeepGraph؟ | [`DEEP-GRAPH-INTEGRATION-PLAN-AR.md`](DEEP-GRAPH-INTEGRATION-PLAN-AR.md) (خطة مقترح: نقل خوارزمي TS نظيف، ورفض Spark/JVM) |
 | أين إشعارات الطرف الثالث وتدقيق الرخص؟ | [`../THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md) · [`evidence/thirdPartyLicenseAudit.json`](evidence/thirdPartyLicenseAudit.json) |
 | أين سجلّ المصادر الخارجية؟ | [`EXTERNAL-SOURCE-REGISTER-AR.md`](EXTERNAL-SOURCE-REGISTER-AR.md) · `python3 tools/externalSourceGuard.py --check` |
 
