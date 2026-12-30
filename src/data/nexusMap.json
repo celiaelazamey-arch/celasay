@@ -6,7 +6,7 @@
     "repo": "celiaelazamey-arch/celasay",
     "productionUrl": "https://celasay.pro",
     "healthPath": "/api/health",
-    "repoFiles": 1011,
+    "repoFiles": 1013,
     "driveFiles": 127,
     "drivePresent": 79,
     "drivePending": 48,
@@ -18,7 +18,7 @@
     "vercelScope": "إحالة README.md إلى / فقط؛ ليست جرد نشر أو مسارات منشورة"
   },
   "counts": {
-    "github": 1011,
+    "github": 1013,
     "drive": 127,
     "vercel": 1
   },
@@ -2778,6 +2778,12 @@
       ]
     },
     {
+      "path": "src/lib/cells/mcpClient.ts",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "src/lib/cells/numbers.ts",
       "surfaces": [
         "github"
@@ -4657,6 +4663,12 @@
     },
     {
       "path": "tests/manusTourPage.test.tsx",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tests/mcpClient.test.ts",
       "surfaces": [
         "github"
       ]
