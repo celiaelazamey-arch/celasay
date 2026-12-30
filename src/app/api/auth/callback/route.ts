@@ -4,6 +4,8 @@ import { getPublicSupabaseConfig } from '@/lib/supabaseBrowserAuth';
 import { createSupabaseRouteClient } from '@/lib/supabaseServerAuth';
 import { clientKey, enforceRateLimit } from '@/lib/rateLimit';
 import { getAuthRedirectOrigin } from '@/lib/authRedirectOrigin';
+import { classifyAuthError, type AuthErrorKey } from '@/lib/authMessages';
+import { logStructuredEvent } from '@/lib/structuredLog';
 
 const NO_STORE = { 'Cache-Control': 'private, no-store' };
 
@@ -11,6 +13,26 @@ function redirectNoStore(target: URL | string): NextResponse {
   const res = NextResponse.redirect(target);
   res.headers.set('Cache-Control', 'private, no-store');
   return res;
+}
+
+/**
+ * Redirects with a CLOSED error code only (`?auth_error=access-denied`).
+ *
+ * The provider's `error_description` / `error.message` text never enters the
+ * URL: anything in a redirect target is written to browser history, proxy and
+ * server logs, and can be forged by anyone who can send the victim a link.
+ * The raw provider text is used HERE, server-side, only to pick a code from
+ * the allowlist in `authMessages` (`classifyAuthError`); the diagnostic trail
+ * kept in the server log is the code plus the provider's machine-readable
+ * error token — never the human sentence, which may echo an email address.
+ */
+function authErrorRedirect(appOrigin: string, code: AuthErrorKey): NextResponse {
+  return redirectNoStore(new URL(`/?auth_error=${code}`, appOrigin));
+}
+
+/** Keeps only a machine-shaped provider token for the log; anything else is `other`. */
+function loggableProviderError(raw: string | null): string {
+  return raw && /^[a-z0-9_]{1,64}$/i.test(raw) ? raw : 'other';
 }
 
 export async function GET(req: NextRequest) {
@@ -30,46 +52,45 @@ export async function GET(req: NextRequest) {
     // Supabase reports a closed sign-up gate as `error=access_denied` with
     // `error_code=signup_disabled`. Without this branch the generic
     // access-denied wording hides the real cause from a new Google account.
-    if (errorCode?.toLowerCase() === 'signup_disabled') {
-      return redirectNoStore(new URL('/?auth_error=signup-disabled', appOrigin));
-    }
-    const msg = (errorDesc || errorParam || 'Authentication failed').slice(0, 300);
-    return redirectNoStore(
-      new URL(`/?auth_error=${encodeURIComponent(msg)}`, appOrigin)
-    );
+    const code: AuthErrorKey =
+      errorCode?.toLowerCase() === 'signup_disabled'
+        ? 'signup-disabled'
+        : classifyAuthError(`${errorParam ?? ''} ${errorDesc ?? ''}`);
+    logStructuredEvent('auth-callback', 'provider-error', {
+      code,
+      providerError: loggableProviderError(errorParam),
+    });
+    return authErrorRedirect(appOrigin, code);
   }
 
   const code = req.nextUrl.searchParams.get('code');
   if (!code) {
-    return redirectNoStore(
-      new URL(`/?auth_error=${encodeURIComponent('Missing authorization code')}`, appOrigin)
-    );
+    logStructuredEvent('auth-callback', 'missing-code', {});
+    return authErrorRedirect(appOrigin, 'unknown');
   }
 
   if (blockProjectTraffic()) return NextResponse.json({ ok: false, error: 'project-not-approved' },
     { status: 503, headers: { 'Cache-Control': 'private, no-store' } });
   const { configured } = getPublicSupabaseConfig();
   if (!configured) {
-    return redirectNoStore(
-      new URL(`/?auth_error=${encodeURIComponent('Supabase auth is not configured')}`, appOrigin)
-    );
+    logStructuredEvent('auth-callback', 'not-configured', {});
+    return authErrorRedirect(appOrigin, 'not-configured');
   }
 
   try {
     const { supabase, applyCookies } = createSupabaseRouteClient(req);
     const { error } = await supabase.auth.exchangeCodeForSession(code);
     if (error) {
-      return redirectNoStore(
-        new URL(
-          `/?auth_error=${encodeURIComponent(error.message.slice(0, 300))}`,
-          appOrigin
-        )
-      );
+      const errCode = classifyAuthError(error.message);
+      logStructuredEvent('auth-callback', 'exchange-failed', {
+        code: errCode,
+        status: typeof error.status === 'number' ? error.status : null,
+      });
+      return authErrorRedirect(appOrigin, errCode);
     }
     return applyCookies(redirectNoStore(new URL('/', appOrigin)));
   } catch {
-    return redirectNoStore(
-      new URL(`/?auth_error=${encodeURIComponent('Authentication callback failed')}`, appOrigin)
-    );
+    logStructuredEvent('auth-callback', 'exchange-threw', {});
+    return authErrorRedirect(appOrigin, 'unknown');
   }
 }

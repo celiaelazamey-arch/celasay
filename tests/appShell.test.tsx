@@ -636,6 +636,12 @@ describe('page.tsx — navigation and modals', () => {
     signedIn();
     stubFetch({ '/api/supabase': () => Response.json({ sessions: [] }) });
     await renderApp();
+    await waitFor(() => expect(childProps.sidebar).toBeTruthy());
+    // Settings is mounted on demand now (dynamic chunk, open-only mount), so
+    // the wiring assertion must open it first — same contract, lazy mount.
+    act(() => {
+      (childProps.sidebar.onOpenSettings as () => void)();
+    });
     await waitFor(() => expect(childProps.settings).toBeTruthy());
 
     act(() => {

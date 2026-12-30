@@ -4,11 +4,27 @@ import { getPublicSupabaseConfig, OAUTH_PROVIDERS, type OAuthProvider } from '@/
 import { createSupabaseRouteClient } from '@/lib/supabaseServerAuth';
 import { clientKey, enforceRateLimit } from '@/lib/rateLimit';
 import { getAuthRedirectOrigin } from '@/lib/authRedirectOrigin';
+import { classifyAuthError, type AuthErrorKey } from '@/lib/authMessages';
+import { logStructuredEvent } from '@/lib/structuredLog';
 
 function redirectNoStore(target: URL | string): NextResponse {
   const res = NextResponse.redirect(target);
   res.headers.set('Cache-Control', 'private, no-store');
   return res;
+}
+
+/**
+ * Closed-code redirect, same contract as `/api/auth/callback`: the provider's
+ * `error.message` never enters `?auth_error=`. It is classified server-side
+ * into the `authMessages` allowlist (so "Provider is not enabled" still lands
+ * on `provider-disabled`), and only the code + provider name are logged.
+ */
+function authErrorRedirect(appOrigin: string, code: AuthErrorKey, provider: string): NextResponse {
+  // The provider param is attacker-controlled on the unsupported-provider
+  // branch, so only allowlisted names may enter the log line.
+  const logProvider = OAUTH_PROVIDERS.includes(provider as OAuthProvider) ? provider : 'other';
+  logStructuredEvent('auth-oauth', 'denied', { code, provider: logProvider });
+  return redirectNoStore(new URL(`/?auth_error=${code}`, appOrigin));
 }
 
 export async function GET(req: NextRequest) {
@@ -26,18 +42,14 @@ export async function GET(req: NextRequest) {
 
   const providerParam = req.nextUrl.searchParams.get('provider') || '';
   if (!OAUTH_PROVIDERS.includes(providerParam as OAuthProvider)) {
-    return redirectNoStore(
-      new URL(`/?auth_error=${encodeURIComponent('Unsupported OAuth provider')}`, appOrigin)
-    );
+    return authErrorRedirect(appOrigin, 'provider-disabled', providerParam);
   }
 
   if (blockProjectTraffic()) return NextResponse.json({ ok: false, error: 'project-not-approved' },
     { status: 503, headers: { 'Cache-Control': 'private, no-store' } });
   const { configured } = getPublicSupabaseConfig();
   if (!configured) {
-    return redirectNoStore(
-      new URL(`/?auth_error=${encodeURIComponent('Supabase auth is not configured')}`, appOrigin)
-    );
+    return authErrorRedirect(appOrigin, 'not-configured', providerParam);
   }
 
   try {
@@ -50,17 +62,11 @@ export async function GET(req: NextRequest) {
       },
     });
     if (error || !data?.url) {
-      return redirectNoStore(
-        new URL(
-          `/?auth_error=${encodeURIComponent(error?.message || 'OAuth initiation failed')}`,
-          appOrigin
-        )
-      );
+      const code = error ? classifyAuthError(error.message) : 'unknown';
+      return authErrorRedirect(appOrigin, code, providerParam);
     }
     return applyCookies(redirectNoStore(data.url));
   } catch {
-    return redirectNoStore(
-      new URL(`/?auth_error=${encodeURIComponent('OAuth initiation failed')}`, appOrigin)
-    );
+    return authErrorRedirect(appOrigin, 'unknown', providerParam);
   }
 }

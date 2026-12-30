@@ -620,7 +620,10 @@ describe('documentation matches the real suite', () => {
 
     expect(cov.include).toContain('src/**/*.ts');
     expect(cov.include).toContain('src/**/*.tsx');
-    expect(cov.exclude?.length).toBe(6);
+    // 7 = 3 patterns + layout/error/loading/not-found shells (loading.tsx
+    // joined the shell set with the root error/loading pages; like its
+    // siblings it is framework glue, not accountable logic).
+    expect(cov.exclude?.length).toBe(7);
 
     // Floor = the measured value, no margin: the numbers came out identical on
     // Node 22, 24 and 26, so there is no V8 jitter to absorb. These are floors —

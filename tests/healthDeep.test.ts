@@ -255,3 +255,63 @@ describe('/api/health?deep=true (admin-gated deep probe)', () => {
     expect(data.checks.supabase).toBe('error');
   });
 });
+
+describe('/api/health (public) supabaseProjectIdentity', () => {
+  const PIN = 'abcdefghijklmnopqrst'; // 20 chars — the shape projectStatus requires
+
+  beforeEach(() => {
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY', 'sb_publishable_test');
+    vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', '');
+    vi.stubEnv('SUPABASE_URL', '');
+    vi.stubEnv('CELASAY_APPROVED_PROJECT_REF', '');
+    const authFetch = stubSupabaseAuth('valid');
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        if (String(input).endsWith('/auth/v1/health')) {
+          return new Response('ok', { status: 200 });
+        }
+        return authFetch(input, init);
+      })
+    );
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  });
+
+  function publicRequest(): NextRequest {
+    return new NextRequest('http://localhost/api/health', {
+      headers: { 'x-forwarded-for': '10.0.0.9' },
+    });
+  }
+
+  it('reports unapproved when no project pin is configured', async () => {
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', `https://${PIN}.supabase.co`);
+    const res = await healthGet(publicRequest());
+    expect(res.status).toBe(200);
+    const data = await res.json();
+    expect(data.checks.supabaseProjectIdentity).toBe('unapproved');
+  });
+
+  it('reports approved when the env URL matches the pin exactly', async () => {
+    vi.stubEnv('CELASAY_APPROVED_PROJECT_REF', PIN);
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', `https://${PIN}.supabase.co`);
+    const res = await healthGet(publicRequest());
+    const data = await res.json();
+    expect(data.checks.supabaseProjectIdentity).toBe('approved');
+    // Presence-only: the ref itself must never appear in the public payload.
+    expect(JSON.stringify(data)).not.toContain(PIN);
+  });
+
+  it('reports mismatch when the pin names a different project than the env URL', async () => {
+    vi.stubEnv('CELASAY_APPROVED_PROJECT_REF', PIN);
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://otherproject1234567.supabase.co');
+    const res = await healthGet(publicRequest());
+    const data = await res.json();
+    expect(data.checks.supabaseProjectIdentity).toBe('mismatch');
+    expect(JSON.stringify(data)).not.toContain(PIN);
+    expect(JSON.stringify(data)).not.toContain('otherproject1234567');
+  });
+});

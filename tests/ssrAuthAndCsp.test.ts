@@ -188,7 +188,7 @@ describe('@supabase/ssr HttpOnly cookie auth routes', () => {
     expect(res.status).toBe(307);
     const location = new URL(res.headers.get('location')!);
     expect(location.origin).toBe('https://celasay.vercel.app');
-    expect(location.searchParams.get('auth_error')).toBe('Unsupported OAuth provider');
+    expect(location.searchParams.get('auth_error')).toBe('provider-disabled');
   });
 
   it('GET /api/auth/callback surfaces provider errors and handles missing code safely', async () => {
@@ -196,13 +196,13 @@ describe('@supabase/ssr HttpOnly cookie auth routes', () => {
       new NextRequest('https://celasay.vercel.app/api/auth/callback?error=access_denied')
     );
     expect(errRes.status).toBe(307);
-    expect(errRes.headers.get('location')).toContain('auth_error=access_denied');
+    expect(errRes.headers.get('location')).toContain('auth_error=access-denied');
 
     const missingCodeRes = await callbackGet(
       new NextRequest('https://celasay.vercel.app/api/auth/callback')
     );
     expect(missingCodeRes.status).toBe(307);
-    expect(missingCodeRes.headers.get('location')).toContain('auth_error=Missing');
+    expect(missingCodeRes.headers.get('location')).toContain('auth_error=unknown');
   });
 
   it('requireUser authenticates requests carrying an HttpOnly @supabase/ssr cookie without Authorization header', async () => {

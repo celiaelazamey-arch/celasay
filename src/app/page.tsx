@@ -15,15 +15,31 @@ import {
 } from '@/lib/planVerifier';
 import { buildTaskStateRecord, deriveTaskStatus, pendingPlanFromTaskState } from '@/lib/taskState';
 import WorkspaceStudio from '@/components/WorkspaceStudio';
-import LeaderboardView from '@/components/LeaderboardView';
-import PluginsView from '@/components/PluginsView';
-import AutomationsView from '@/components/AutomationsView';
-import LibraryView from '@/components/LibraryView';
-import SandboxesView from '@/components/SandboxesView';
-import WideResearchView from '@/components/WideResearchView';
-import ConnectorsModal from '@/components/ConnectorsModal';
-import SettingsModal from '@/components/SettingsModal';
 import AuthModal from '@/components/AuthModal';
+import dynamic from 'next/dynamic';
+
+// Secondary views and modals are code-split: they only render behind a nav
+// selection or an explicit open below, so their chunks stay out of the first
+// bundle. `ssr: false` is safe here (this page is a client component) and
+// correct for these browser-only surfaces — none of them is crawlable
+// content. AuthModal and WorkspaceStudio stay static: the sign-in gate is
+// the first paint for signed-out visitors, and the studio IS the chat view.
+function ViewLoading() {
+  return (
+    <div role="status" aria-live="polite" className="flex-1 flex items-center justify-center p-8 text-sm text-zinc-500">
+      جارٍ التحميل…
+    </div>
+  );
+}
+
+const LeaderboardView = dynamic(() => import('@/components/LeaderboardView'), { ssr: false, loading: ViewLoading });
+const PluginsView = dynamic(() => import('@/components/PluginsView'), { ssr: false, loading: ViewLoading });
+const AutomationsView = dynamic(() => import('@/components/AutomationsView'), { ssr: false, loading: ViewLoading });
+const LibraryView = dynamic(() => import('@/components/LibraryView'), { ssr: false, loading: ViewLoading });
+const SandboxesView = dynamic(() => import('@/components/SandboxesView'), { ssr: false, loading: ViewLoading });
+const WideResearchView = dynamic(() => import('@/components/WideResearchView'), { ssr: false, loading: ViewLoading });
+const ConnectorsModal = dynamic(() => import('@/components/ConnectorsModal'), { ssr: false });
+const SettingsModal = dynamic(() => import('@/components/SettingsModal'), { ssr: false });
 import { parseUrlAuthError } from '@/lib/authMessages';
 import { connectorErrorMessage } from '@/lib/connectorMessages';
 import { Loader2, MessageSquare, Eye, Search, X } from 'lucide-react';
@@ -1966,7 +1982,11 @@ function AccountWorkspace({ status, applyAuthUser }: {
         </div>
       )}
 
-      {/* Modals */}
+      {/* Modals — mounted only while open: both components already render
+          null when closed (SettingsModal remounts its dialog on every open),
+          so conditional mounting is behavior-identical and lets the dynamic
+          chunks above load on demand instead of at first paint. */}
+      {connectorsModalOpen && (
       <ConnectorsModal
         open={connectorsModalOpen}
         lang={lang}
@@ -1983,7 +2003,9 @@ function AccountWorkspace({ status, applyAuthUser }: {
           )
         }
       />
+      )}
 
+      {settingsModalOpen && (
       <SettingsModal
         account={authUserId}
         open={settingsModalOpen}
@@ -1993,6 +2015,7 @@ function AccountWorkspace({ status, applyAuthUser }: {
         onVerifiedPurge={handleVerifiedPurge}
         onClose={() => setSettingsModalOpen(false)}
       />
+      )}
 
       <AuthModal
         open={authModalOpen}

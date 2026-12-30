@@ -347,7 +347,7 @@ describe('GET /api/auth/callback full branch coverage', () => {
     vi.unstubAllEnvs();
   });
 
-  it('redirects with truncated error_description and no-store when provider sends error', async () => {
+  it('redirects with a closed code — never the raw provider description — when provider sends error', async () => {
     const longDesc = 'x'.repeat(400);
     const res = await callbackGet(
       new NextRequest(
@@ -358,7 +358,8 @@ describe('GET /api/auth/callback full branch coverage', () => {
     expect(res.status).toBe(307);
     expect(res.headers.get('cache-control')).toBe('private, no-store');
     const loc = new URL(res.headers.get('location') || '');
-    expect(loc.searchParams.get('auth_error')?.length).toBe(300);
+    expect(loc.searchParams.get('auth_error')).toBe('access-denied');
+    expect(res.headers.get('location')).not.toContain('xxx');
   });
 
   it('names the closed sign-up gate when Supabase redirects with error_code=signup_disabled', async () => {
@@ -384,10 +385,10 @@ describe('GET /api/auth/callback full branch coverage', () => {
     );
     expect(res.status).toBe(307);
     expect(res.headers.get('cache-control')).toBe('private, no-store');
-    expect(res.headers.get('location')).toContain('not%20configured');
+    expect(res.headers.get('location')).toContain('auth_error=not-configured');
   });
 
-  it('redirects with truncated message when exchangeCodeForSession returns error', async () => {
+  it('redirects with a closed code — never the raw exchange message — when exchangeCodeForSession returns error', async () => {
     mockRouteClient({
       exchangeCodeForSession: vi.fn(async () => ({ error: { message: 'e'.repeat(350) } })),
     });
@@ -398,7 +399,8 @@ describe('GET /api/auth/callback full branch coverage', () => {
     );
     expect(res.status).toBe(307);
     const loc = new URL(res.headers.get('location') || '');
-    expect(loc.searchParams.get('auth_error')?.length).toBe(300);
+    expect(loc.searchParams.get('auth_error')).toBe('unknown');
+    expect(res.headers.get('location')).not.toContain('eee');
   });
 
   it('redirects to / and applies session cookies when exchangeCodeForSession succeeds', async () => {
@@ -430,7 +432,7 @@ describe('GET /api/auth/callback full branch coverage', () => {
     );
     expect(res.status).toBe(307);
     expect(res.headers.get('cache-control')).toBe('private, no-store');
-    expect(res.headers.get('location')).toContain('Authentication%20callback%20failed');
+    expect(res.headers.get('location')).toContain('auth_error=unknown');
   });
 });
 
@@ -455,7 +457,7 @@ describe('GET /api/auth/oauth full branch coverage', () => {
     );
     expect(res.status).toBe(307);
     expect(res.headers.get('cache-control')).toBe('private, no-store');
-    expect(res.headers.get('location')).toContain('not%20configured');
+    expect(res.headers.get('location')).toContain('auth_error=not-configured');
   });
 
   it('redirects to auth_error when signInWithOAuth errors or returns no URL', async () => {
@@ -471,7 +473,10 @@ describe('GET /api/auth/oauth full branch coverage', () => {
       })
     );
     expect(r1.status).toBe(307);
-    expect(r1.headers.get('location')).toContain('Provider%20is%20not%20enabled');
+    // The provider sentence is classified server-side into the closed code,
+    // never reflected into the redirect URL itself.
+    expect(r1.headers.get('location')).toContain('auth_error=provider-disabled');
+    expect(r1.headers.get('location')).not.toContain('Provider');
 
     vi.restoreAllMocks();
     mockRouteClient({
@@ -483,7 +488,7 @@ describe('GET /api/auth/oauth full branch coverage', () => {
       })
     );
     expect(r2.status).toBe(307);
-    expect(r2.headers.get('location')).toContain('OAuth%20initiation%20failed');
+    expect(r2.headers.get('location')).toContain('auth_error=unknown');
   });
 
   it('redirects to provider URL with PKCE cookies and explicit callback redirectTo', async () => {
@@ -527,7 +532,7 @@ describe('GET /api/auth/oauth full branch coverage', () => {
       })
     );
     expect(res.status).toBe(307);
-    expect(res.headers.get('location')).toContain('OAuth%20initiation%20failed');
+    expect(res.headers.get('location')).toContain('auth_error=unknown');
   });
 });
 
