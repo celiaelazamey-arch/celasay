@@ -133,7 +133,7 @@
     }
   ],
   "modules": 263,
-  "reachable": 243,
+  "reachable": 244,
   "unlinked": [
     "src/lib/architectureEvidence.ts",
     "src/lib/cells/arabicCell.ts",
@@ -143,7 +143,6 @@
     "src/lib/cells/examples.ts",
     "src/lib/cells/index.ts",
     "src/lib/goldenRunner.ts",
-    "src/lib/graphAnalytics.ts",
     "src/lib/pcp/client.ts",
     "src/lib/quotaReservation.ts",
     "src/lib/snapshotAggregate.ts",
@@ -156,6 +155,2179 @@
     "src/lib/snapshotTypes.ts",
     "src/lib/systemSnapshot.ts"
   ],
+  "graphAnalytics": {
+    "mode": "shadow",
+    "rule": "majority-community-per-region v1 (owner-approved 2026-12-30)",
+    "articulationPoints": [
+      "src/app/api/agent/route.ts",
+      "src/app/api/connectors/google-drive/route.ts",
+      "src/app/api/nexus/route.ts",
+      "src/app/api/supabase/purge/route.ts",
+      "src/app/manus-tour/page.tsx",
+      "src/app/page.tsx",
+      "src/app/system/page.tsx",
+      "src/components/AgentChatPanel.tsx",
+      "src/components/AuthModal.tsx",
+      "src/components/AutomationsView.tsx",
+      "src/components/ConnectorsModal.tsx",
+      "src/components/SecondaryPageShell.tsx",
+      "src/components/SettingsModal.tsx",
+      "src/lib/agentEngine.ts",
+      "src/lib/cells/index.ts",
+      "src/lib/diffEngine.ts",
+      "src/lib/previewBundle.ts",
+      "src/lib/quranCharter.ts",
+      "src/lib/repoRetrieval.ts",
+      "src/lib/requireAuth.ts",
+      "src/lib/subsystemStatus.ts",
+      "src/lib/sunnah.ts",
+      "src/lib/unifiedRetrieval.ts"
+    ],
+    "communities": [
+      {
+        "id": "C0",
+        "size": 50,
+        "members": [
+          "src/app/api/admin/entitlements/route.ts",
+          "src/app/api/agent/queue/drain/route.ts",
+          "src/app/api/auth/callback/route.ts",
+          "src/app/api/auth/mfa/route.ts",
+          "src/app/api/auth/oauth/route.ts",
+          "src/app/api/auth/session/route.ts",
+          "src/app/api/auth/signin/route.ts",
+          "src/app/api/auth/signout/route.ts",
+          "src/app/api/auth/signup/route.ts",
+          "src/app/api/connectors/dropbox/callback/route.ts",
+          "src/app/api/connectors/dropbox/connect/route.ts",
+          "src/app/api/connectors/dropbox/status/route.ts",
+          "src/app/api/connectors/github/callback/route.ts",
+          "src/app/api/connectors/github/connect/route.ts",
+          "src/app/api/connectors/github/status/route.ts",
+          "src/app/api/connectors/google-drive/callback/route.ts",
+          "src/app/api/connectors/google-drive/connect/route.ts",
+          "src/app/api/connectors/google-drive/status/route.ts",
+          "src/app/api/connectors/google-workspace/route.ts",
+          "src/app/api/connectors/linear/callback/route.ts",
+          "src/app/api/connectors/linear/connect/route.ts",
+          "src/app/api/connectors/linear/status/route.ts",
+          "src/app/api/connectors/notion/callback/route.ts",
+          "src/app/api/connectors/notion/connect/route.ts",
+          "src/app/api/connectors/notion/status/route.ts",
+          "src/app/api/diagnostics/route.ts",
+          "src/app/api/github/route.ts",
+          "src/app/api/health/subsystems/route.ts",
+          "src/app/api/pcp/grants/route.ts",
+          "src/app/api/supabase/purge/route.ts",
+          "src/app/api/vercel/route.ts",
+          "src/lib/authErrorCodes.ts",
+          "src/lib/authRedirectOrigin.ts",
+          "src/lib/bodyGuard.ts",
+          "src/lib/connectorAuth.ts",
+          "src/lib/connectorMessages.ts",
+          "src/lib/csrfGuard.ts",
+          "src/lib/mfaFlag.ts",
+          "src/lib/mfaPolicy.ts",
+          "src/lib/operationalAudit.ts",
+          "src/lib/purgeToken.ts",
+          "src/lib/rateLimit.ts",
+          "src/lib/requireAuth.ts",
+          "src/lib/structuredLog.ts",
+          "src/lib/supabaseAuth.ts",
+          "src/lib/supabaseBrowserAuth.ts",
+          "src/lib/supabaseServerAuth.ts",
+          "src/lib/supabaseWriteGuard.ts",
+          "src/lib/tenantPolicy.ts",
+          "src/proxy.ts"
+        ]
+      },
+      {
+        "id": "C1",
+        "size": 6,
+        "members": [
+          "src/app/api/agent/route.ts",
+          "src/lib/contextBuilder.ts",
+          "src/lib/hikmah/intent.ts",
+          "src/lib/offlineQueue.ts",
+          "src/lib/quranCharter.ts",
+          "src/lib/sunnah.ts"
+        ]
+      },
+      {
+        "id": "C2",
+        "size": 14,
+        "members": [
+          "src/app/api/connectors/dropbox/account/route.ts",
+          "src/app/api/connectors/linear/issues/route.ts",
+          "src/app/api/health/route.ts",
+          "src/lib/connectorMetrics.ts",
+          "src/lib/connectors/dropbox.ts",
+          "src/lib/connectors/github.ts",
+          "src/lib/connectors/linear.ts",
+          "src/lib/googleDriveConnector.ts",
+          "src/lib/googleWorkspaceConnector.ts",
+          "src/lib/notionConnector.ts",
+          "src/lib/pcp/connectorReads.ts",
+          "src/lib/supabaseConfig.ts",
+          "src/lib/tokenEncryption.ts",
+          "src/lib/userConnectorsStore.ts"
+        ]
+      },
+      {
+        "id": "C3",
+        "size": 5,
+        "members": [
+          "src/app/api/connectors/dropbox/disconnect/route.ts",
+          "src/app/api/connectors/github/disconnect/route.ts",
+          "src/app/api/connectors/linear/disconnect/route.ts",
+          "src/app/api/connectors/notion/disconnect/route.ts",
+          "src/lib/apiGuard.ts"
+        ]
+      },
+      {
+        "id": "C4",
+        "size": 3,
+        "members": [
+          "src/app/api/connectors/google-drive/route.ts",
+          "src/lib/driveProjectSync.ts",
+          "src/lib/driveScopePolicy.ts"
+        ]
+      },
+      {
+        "id": "C5",
+        "size": 3,
+        "members": [
+          "src/app/api/leaderboard/route.ts",
+          "src/lib/battleReceipt.ts",
+          "src/lib/liveLeaderboard.ts"
+        ]
+      },
+      {
+        "id": "C6",
+        "size": 4,
+        "members": [
+          "src/app/api/nexus/route.ts",
+          "src/data/architectureEvidence.ts",
+          "src/data/systemArchitecture.ts",
+          "src/lib/buildIdentity.ts"
+        ]
+      },
+      {
+        "id": "C7",
+        "size": 5,
+        "members": [
+          "src/app/api/pcp/0.5/[cap]/[...path]/route.ts",
+          "src/lib/pcp/catalog.ts",
+          "src/lib/pcp/dispatch.ts",
+          "src/lib/pcp/grants.ts",
+          "src/lib/pcp/render.ts"
+        ]
+      },
+      {
+        "id": "C8",
+        "size": 3,
+        "members": [
+          "src/app/api/supabase/route.ts",
+          "src/lib/semanticProbe.ts",
+          "src/lib/semanticProbeHook.ts"
+        ]
+      },
+      {
+        "id": "C9",
+        "size": 1,
+        "members": [
+          "src/app/error.tsx"
+        ]
+      },
+      {
+        "id": "C10",
+        "size": 1,
+        "members": [
+          "src/app/global-error.tsx"
+        ]
+      },
+      {
+        "id": "C11",
+        "size": 1,
+        "members": [
+          "src/app/layout.tsx"
+        ]
+      },
+      {
+        "id": "C12",
+        "size": 2,
+        "members": [
+          "src/app/learn/ai-history/page.tsx",
+          "src/lib/aiHistory.ts"
+        ]
+      },
+      {
+        "id": "C13",
+        "size": 2,
+        "members": [
+          "src/app/learn/ai-roadmap/page.tsx",
+          "src/lib/aiRoadmap.ts"
+        ]
+      },
+      {
+        "id": "C14",
+        "size": 2,
+        "members": [
+          "src/app/learn/elzero-journey/page.tsx",
+          "src/lib/elzeroJourney.ts"
+        ]
+      },
+      {
+        "id": "C15",
+        "size": 2,
+        "members": [
+          "src/app/learn/legend-laws/page.tsx",
+          "src/lib/legendLaws.ts"
+        ]
+      },
+      {
+        "id": "C16",
+        "size": 2,
+        "members": [
+          "src/app/learn/neural-network/page.tsx",
+          "src/lib/neuralNetwork.ts"
+        ]
+      },
+      {
+        "id": "C17",
+        "size": 5,
+        "members": [
+          "src/app/learn/page.tsx",
+          "src/app/learn/right-tool/page.tsx",
+          "src/app/system/map/page.tsx",
+          "src/components/SecondaryPageShell.tsx",
+          "src/lib/rightTool.ts"
+        ]
+      },
+      {
+        "id": "C18",
+        "size": 2,
+        "members": [
+          "src/app/legends/page.tsx",
+          "src/lib/legendsMirror.ts"
+        ]
+      },
+      {
+        "id": "C19",
+        "size": 1,
+        "members": [
+          "src/app/loading.tsx"
+        ]
+      },
+      {
+        "id": "C20",
+        "size": 6,
+        "members": [
+          "src/app/manus-tour/page.tsx",
+          "src/components/manus/ComposerFigure.tsx",
+          "src/components/manus/PdfEmbed.tsx",
+          "src/components/manus/ZoneMap.tsx",
+          "src/data/manusTourData.ts",
+          "src/lib/manusDoc.ts"
+        ]
+      },
+      {
+        "id": "C21",
+        "size": 1,
+        "members": [
+          "src/app/not-found.tsx"
+        ]
+      },
+      {
+        "id": "C22",
+        "size": 8,
+        "members": [
+          "src/app/page.tsx",
+          "src/components/LeaderboardView.tsx",
+          "src/components/LibraryView.tsx",
+          "src/components/PluginsView.tsx",
+          "src/components/SandboxesView.tsx",
+          "src/lib/commandDeck.ts",
+          "src/lib/taskState.ts",
+          "src/lib/traceTimeline.ts"
+        ]
+      },
+      {
+        "id": "C23",
+        "size": 2,
+        "members": [
+          "src/app/preview-tab/page.tsx",
+          "src/lib/previewBundle.ts"
+        ]
+      },
+      {
+        "id": "C24",
+        "size": 2,
+        "members": [
+          "src/app/quran/page.tsx",
+          "src/lib/surahquran.ts"
+        ]
+      },
+      {
+        "id": "C25",
+        "size": 1,
+        "members": [
+          "src/app/robots.ts"
+        ]
+      },
+      {
+        "id": "C26",
+        "size": 1,
+        "members": [
+          "src/app/sitemap.ts"
+        ]
+      },
+      {
+        "id": "C27",
+        "size": 3,
+        "members": [
+          "src/app/system/page.tsx",
+          "src/components/AutonomyPanel.tsx",
+          "src/lib/autonomyPanel.ts"
+        ]
+      },
+      {
+        "id": "C28",
+        "size": 2,
+        "members": [
+          "src/app/tools/diff/page.tsx",
+          "src/lib/diffEngine.ts"
+        ]
+      },
+      {
+        "id": "C29",
+        "size": 5,
+        "members": [
+          "src/components/AgentChatPanel.tsx",
+          "src/components/CouncilPanel.tsx",
+          "src/components/LoopGuardBadges.tsx",
+          "src/components/PlanApprovalCard.tsx",
+          "src/components/VerificationBadge.tsx"
+        ]
+      },
+      {
+        "id": "C30",
+        "size": 3,
+        "members": [
+          "src/components/AuthModal.tsx",
+          "src/components/MfaChallengeForm.tsx",
+          "src/lib/authMessages.ts"
+        ]
+      },
+      {
+        "id": "C31",
+        "size": 2,
+        "members": [
+          "src/components/AutomationsView.tsx",
+          "src/components/MorningDigest.tsx"
+        ]
+      },
+      {
+        "id": "C32",
+        "size": 4,
+        "members": [
+          "src/components/ConnectorsModal.tsx",
+          "src/components/GoogleWorkspaceCard.tsx",
+          "src/components/OAuthConnectorCard.tsx",
+          "src/lib/vercelStatus.ts"
+        ]
+      },
+      {
+        "id": "C33",
+        "size": 4,
+        "members": [
+          "src/components/MfaSecuritySection.tsx",
+          "src/components/PurgeDataSection.tsx",
+          "src/components/SettingsModal.tsx",
+          "src/lib/focusTrap.ts"
+        ]
+      },
+      {
+        "id": "C34",
+        "size": 4,
+        "members": [
+          "src/components/Sidebar.tsx",
+          "src/data/arenaData.ts",
+          "src/lib/storage.ts",
+          "src/types/arena.ts"
+        ]
+      },
+      {
+        "id": "C35",
+        "size": 2,
+        "members": [
+          "src/components/WideResearchView.tsx",
+          "src/lib/researchCandidates.ts"
+        ]
+      },
+      {
+        "id": "C36",
+        "size": 3,
+        "members": [
+          "src/components/WorkspaceStudio.tsx",
+          "src/lib/workspace.ts",
+          "src/lib/zipExport.ts"
+        ]
+      },
+      {
+        "id": "C37",
+        "size": 7,
+        "members": [
+          "src/lib/accountEntitlements.ts",
+          "src/lib/postgrestProbe.ts",
+          "src/lib/queueStats.ts",
+          "src/lib/responseCache.ts",
+          "src/lib/subsystemAlerts.ts",
+          "src/lib/subsystemStatus.ts",
+          "src/lib/supabaseServiceEnv.ts"
+        ]
+      },
+      {
+        "id": "C38",
+        "size": 8,
+        "members": [
+          "src/lib/adaptiveRouter.ts",
+          "src/lib/agentEngine.ts",
+          "src/lib/agentErrorPolicy.ts",
+          "src/lib/conflictGuard.ts",
+          "src/lib/loopCostBudget.ts",
+          "src/lib/models.ts",
+          "src/lib/taskDossier.ts",
+          "src/lib/toolGuard.ts"
+        ]
+      },
+      {
+        "id": "C39",
+        "size": 5,
+        "members": [
+          "src/lib/agentAllowance.ts",
+          "src/lib/agentMetrics.ts",
+          "src/lib/deployConsent.ts",
+          "src/lib/purgeControl.ts",
+          "src/lib/redis.ts"
+        ]
+      },
+      {
+        "id": "C40",
+        "size": 3,
+        "members": [
+          "src/lib/agentQuota.ts",
+          "src/lib/quotaReservation.ts",
+          "src/lib/workspaceQuotas.ts"
+        ]
+      },
+      {
+        "id": "C41",
+        "size": 1,
+        "members": [
+          "src/lib/architectureEvidence.ts"
+        ]
+      },
+      {
+        "id": "C42",
+        "size": 4,
+        "members": [
+          "src/lib/boundedResponse.ts",
+          "src/lib/llmTransport.ts",
+          "src/lib/pcp/client.ts",
+          "src/lib/ssrfGuard.ts"
+        ]
+      },
+      {
+        "id": "C43",
+        "size": 4,
+        "members": [
+          "src/lib/canonicalJson.ts",
+          "src/lib/makerChecker.ts",
+          "src/lib/planVerifier.ts",
+          "src/lib/writeToolGate.ts"
+        ]
+      },
+      {
+        "id": "C44",
+        "size": 12,
+        "members": [
+          "src/lib/cells/arabicCell.ts",
+          "src/lib/cells/arabicNormalizer.ts",
+          "src/lib/cells/cell.ts",
+          "src/lib/cells/contract.ts",
+          "src/lib/cells/examples.ts",
+          "src/lib/cells/index.ts",
+          "src/lib/cells/intent.ts",
+          "src/lib/cells/lexicon.ts",
+          "src/lib/cells/mcp.ts",
+          "src/lib/cells/numbers.ts",
+          "src/lib/cells/search.ts",
+          "src/lib/cells/stem.ts"
+        ]
+      },
+      {
+        "id": "C45",
+        "size": 1,
+        "members": [
+          "src/lib/cells/evals/baseline.ts"
+        ]
+      },
+      {
+        "id": "C46",
+        "size": 1,
+        "members": [
+          "src/lib/cells/evals/golden.ts"
+        ]
+      },
+      {
+        "id": "C47",
+        "size": 3,
+        "members": [
+          "src/lib/chunking.ts",
+          "src/lib/driveIndex.ts",
+          "src/lib/piiGuard.ts"
+        ]
+      },
+      {
+        "id": "C48",
+        "size": 2,
+        "members": [
+          "src/lib/cloudSync.ts",
+          "src/lib/purgeGeneration.ts"
+        ]
+      },
+      {
+        "id": "C49",
+        "size": 2,
+        "members": [
+          "src/lib/council.ts",
+          "src/lib/orchestrator.ts"
+        ]
+      },
+      {
+        "id": "C50",
+        "size": 8,
+        "members": [
+          "src/lib/evidenceDecision.ts",
+          "src/lib/evidenceProvenance.ts",
+          "src/lib/executionProof.ts",
+          "src/lib/goldenRunner.ts",
+          "src/lib/intentContract.ts",
+          "src/lib/intentPlanAlignment.ts",
+          "src/lib/taskLifecycle.ts",
+          "src/lib/uncertainty.ts"
+        ]
+      },
+      {
+        "id": "C51",
+        "size": 19,
+        "members": [
+          "src/lib/graphAnalytics.ts",
+          "src/lib/learningCore.ts",
+          "src/lib/localAlgorithmicTurn.ts",
+          "src/lib/localArithmetic.ts",
+          "src/lib/localExemplarMemory.ts",
+          "src/lib/localLearningGuards.ts",
+          "src/lib/localLearningLoop.ts",
+          "src/lib/localLearningReward.ts",
+          "src/lib/localLearningTypes.ts",
+          "src/lib/localSmallGenerative.ts",
+          "src/lib/localSpecialistBenchmark.ts",
+          "src/lib/localTaskClassification.ts",
+          "src/lib/localTaskCompletionBenchmark.ts",
+          "src/lib/localTrainingBatch.ts",
+          "src/lib/patchProposal.ts",
+          "src/lib/repoRetrieval.ts",
+          "src/lib/retrievalAliases.ts",
+          "src/lib/semanticMemory.ts",
+          "src/lib/unifiedRetrieval.ts"
+        ]
+      },
+      {
+        "id": "C52",
+        "size": 2,
+        "members": [
+          "src/lib/motionPresets.ts",
+          "src/lib/templates/motionStudio.ts"
+        ]
+      },
+      {
+        "id": "C53",
+        "size": 8,
+        "members": [
+          "src/lib/snapshotAggregate.ts",
+          "src/lib/snapshotCapabilities.ts",
+          "src/lib/snapshotHelpers.ts",
+          "src/lib/snapshotIdentity.ts",
+          "src/lib/snapshotPolicy.ts",
+          "src/lib/snapshotSanitize.ts",
+          "src/lib/snapshotSources.ts",
+          "src/lib/systemSnapshot.ts"
+        ]
+      },
+      {
+        "id": "C54",
+        "size": 1,
+        "members": [
+          "src/lib/snapshotTypes.ts"
+        ]
+      },
+      {
+        "id": "C55",
+        "size": 5,
+        "members": [
+          "src/lib/templates/analyticsDashboard.ts",
+          "src/lib/templates/cloudOrganizer.ts",
+          "src/lib/templates/kanbanBoard.ts",
+          "src/lib/templates/landingPage.ts",
+          "src/lib/templates/repoHealth.ts"
+        ]
+      }
+    ],
+    "regions": [
+      {
+        "path": "src/app/api",
+        "region": "ميناء البوابات",
+        "members": 44,
+        "majorityCommunity": "C0",
+        "share": 0.7045
+      },
+      {
+        "path": "src/lib/cells",
+        "region": "محافظة المعجم",
+        "members": 14,
+        "majorityCommunity": "C44",
+        "share": 0.8571
+      },
+      {
+        "path": "src/lib",
+        "region": "وزارات العاصمة",
+        "members": 150,
+        "majorityCommunity": "C51",
+        "share": 0.1267
+      },
+      {
+        "path": "src/components",
+        "region": "أحياء الواجهة",
+        "members": 27,
+        "majorityCommunity": "C29",
+        "share": 0.1852
+      },
+      {
+        "path": "tests",
+        "region": "القيادة العامة",
+        "members": 0,
+        "majorityCommunity": null,
+        "share": null
+      },
+      {
+        "path": "tools",
+        "region": "هيئة المساحة",
+        "members": 0,
+        "majorityCommunity": null,
+        "share": null
+      },
+      {
+        "path": "docs",
+        "region": "المكتبة الوطنية",
+        "members": 0,
+        "majorityCommunity": null,
+        "share": null
+      },
+      {
+        "path": "supabase/migrations",
+        "region": "السجل الدستوري",
+        "members": 0,
+        "majorityCommunity": null,
+        "share": null
+      },
+      {
+        "path": ".github/workflows",
+        "region": "الحرس الجمهوري",
+        "members": 0,
+        "majorityCommunity": null,
+        "share": null
+      }
+    ],
+    "crossRegionBridges": [
+      {
+        "file": "src/app/api/admin/entitlements/route.ts",
+        "region": "ميناء البوابات",
+        "importsRegions": [
+          "وزارات العاصمة"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/app/api/agent/queue/drain/route.ts",
+        "region": "ميناء البوابات",
+        "importsRegions": [
+          "وزارات العاصمة"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/app/api/agent/route.ts",
+        "region": "ميناء البوابات",
+        "importsRegions": [
+          "خارج الأقاليم",
+          "وزارات العاصمة"
+        ],
+        "articulation": true
+      },
+      {
+        "file": "src/app/api/auth/callback/route.ts",
+        "region": "ميناء البوابات",
+        "importsRegions": [
+          "وزارات العاصمة"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/app/api/auth/mfa/route.ts",
+        "region": "ميناء البوابات",
+        "importsRegions": [
+          "وزارات العاصمة"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/app/api/auth/oauth/route.ts",
+        "region": "ميناء البوابات",
+        "importsRegions": [
+          "وزارات العاصمة"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/app/api/auth/session/route.ts",
+        "region": "ميناء البوابات",
+        "importsRegions": [
+          "وزارات العاصمة"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/app/api/auth/signin/route.ts",
+        "region": "ميناء البوابات",
+        "importsRegions": [
+          "وزارات العاصمة"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/app/api/auth/signout/route.ts",
+        "region": "ميناء البوابات",
+        "importsRegions": [
+          "وزارات العاصمة"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/app/api/auth/signup/route.ts",
+        "region": "ميناء البوابات",
+        "importsRegions": [
+          "وزارات العاصمة"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/app/api/connectors/dropbox/account/route.ts",
+        "region": "ميناء البوابات",
+        "importsRegions": [
+          "وزارات العاصمة"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/app/api/connectors/dropbox/callback/route.ts",
+        "region": "ميناء البوابات",
+        "importsRegions": [
+          "وزارات العاصمة"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/app/api/connectors/dropbox/connect/route.ts",
+        "region": "ميناء البوابات",
+        "importsRegions": [
+          "وزارات العاصمة"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/app/api/connectors/dropbox/disconnect/route.ts",
+        "region": "ميناء البوابات",
+        "importsRegions": [
+          "وزارات العاصمة"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/app/api/connectors/dropbox/status/route.ts",
+        "region": "ميناء البوابات",
+        "importsRegions": [
+          "وزارات العاصمة"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/app/api/connectors/github/callback/route.ts",
+        "region": "ميناء البوابات",
+        "importsRegions": [
+          "وزارات العاصمة"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/app/api/connectors/github/connect/route.ts",
+        "region": "ميناء البوابات",
+        "importsRegions": [
+          "وزارات العاصمة"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/app/api/connectors/github/disconnect/route.ts",
+        "region": "ميناء البوابات",
+        "importsRegions": [
+          "وزارات العاصمة"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/app/api/connectors/github/status/route.ts",
+        "region": "ميناء البوابات",
+        "importsRegions": [
+          "وزارات العاصمة"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/app/api/connectors/google-drive/callback/route.ts",
+        "region": "ميناء البوابات",
+        "importsRegions": [
+          "وزارات العاصمة"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/app/api/connectors/google-drive/connect/route.ts",
+        "region": "ميناء البوابات",
+        "importsRegions": [
+          "وزارات العاصمة"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/app/api/connectors/google-drive/route.ts",
+        "region": "ميناء البوابات",
+        "importsRegions": [
+          "وزارات العاصمة"
+        ],
+        "articulation": true
+      },
+      {
+        "file": "src/app/api/connectors/google-drive/status/route.ts",
+        "region": "ميناء البوابات",
+        "importsRegions": [
+          "وزارات العاصمة"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/app/api/connectors/google-workspace/route.ts",
+        "region": "ميناء البوابات",
+        "importsRegions": [
+          "وزارات العاصمة"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/app/api/connectors/linear/callback/route.ts",
+        "region": "ميناء البوابات",
+        "importsRegions": [
+          "وزارات العاصمة"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/app/api/connectors/linear/connect/route.ts",
+        "region": "ميناء البوابات",
+        "importsRegions": [
+          "وزارات العاصمة"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/app/api/connectors/linear/disconnect/route.ts",
+        "region": "ميناء البوابات",
+        "importsRegions": [
+          "وزارات العاصمة"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/app/api/connectors/linear/issues/route.ts",
+        "region": "ميناء البوابات",
+        "importsRegions": [
+          "وزارات العاصمة"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/app/api/connectors/linear/status/route.ts",
+        "region": "ميناء البوابات",
+        "importsRegions": [
+          "وزارات العاصمة"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/app/api/connectors/notion/callback/route.ts",
+        "region": "ميناء البوابات",
+        "importsRegions": [
+          "وزارات العاصمة"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/app/api/connectors/notion/connect/route.ts",
+        "region": "ميناء البوابات",
+        "importsRegions": [
+          "وزارات العاصمة"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/app/api/connectors/notion/disconnect/route.ts",
+        "region": "ميناء البوابات",
+        "importsRegions": [
+          "وزارات العاصمة"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/app/api/connectors/notion/status/route.ts",
+        "region": "ميناء البوابات",
+        "importsRegions": [
+          "وزارات العاصمة"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/app/api/diagnostics/route.ts",
+        "region": "ميناء البوابات",
+        "importsRegions": [
+          "خارج الأقاليم",
+          "وزارات العاصمة"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/app/api/github/route.ts",
+        "region": "ميناء البوابات",
+        "importsRegions": [
+          "خارج الأقاليم",
+          "وزارات العاصمة"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/app/api/health/route.ts",
+        "region": "ميناء البوابات",
+        "importsRegions": [
+          "وزارات العاصمة"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/app/api/health/subsystems/route.ts",
+        "region": "ميناء البوابات",
+        "importsRegions": [
+          "وزارات العاصمة"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/app/api/leaderboard/route.ts",
+        "region": "ميناء البوابات",
+        "importsRegions": [
+          "وزارات العاصمة"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/app/api/nexus/route.ts",
+        "region": "ميناء البوابات",
+        "importsRegions": [
+          "خارج الأقاليم",
+          "وزارات العاصمة"
+        ],
+        "articulation": true
+      },
+      {
+        "file": "src/app/api/pcp/0.5/[cap]/[...path]/route.ts",
+        "region": "ميناء البوابات",
+        "importsRegions": [
+          "وزارات العاصمة"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/app/api/pcp/grants/route.ts",
+        "region": "ميناء البوابات",
+        "importsRegions": [
+          "وزارات العاصمة"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/app/api/supabase/purge/route.ts",
+        "region": "ميناء البوابات",
+        "importsRegions": [
+          "وزارات العاصمة"
+        ],
+        "articulation": true
+      },
+      {
+        "file": "src/app/api/supabase/route.ts",
+        "region": "ميناء البوابات",
+        "importsRegions": [
+          "وزارات العاصمة"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/app/api/vercel/route.ts",
+        "region": "ميناء البوابات",
+        "importsRegions": [
+          "خارج الأقاليم",
+          "وزارات العاصمة"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/app/learn/ai-history/page.tsx",
+        "region": "خارج الأقاليم",
+        "importsRegions": [
+          "أحياء الواجهة",
+          "وزارات العاصمة"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/app/learn/ai-roadmap/page.tsx",
+        "region": "خارج الأقاليم",
+        "importsRegions": [
+          "أحياء الواجهة",
+          "وزارات العاصمة"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/app/learn/elzero-journey/page.tsx",
+        "region": "خارج الأقاليم",
+        "importsRegions": [
+          "أحياء الواجهة",
+          "وزارات العاصمة"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/app/learn/legend-laws/page.tsx",
+        "region": "خارج الأقاليم",
+        "importsRegions": [
+          "أحياء الواجهة",
+          "وزارات العاصمة"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/app/learn/neural-network/page.tsx",
+        "region": "خارج الأقاليم",
+        "importsRegions": [
+          "أحياء الواجهة",
+          "وزارات العاصمة"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/app/learn/page.tsx",
+        "region": "خارج الأقاليم",
+        "importsRegions": [
+          "أحياء الواجهة",
+          "وزارات العاصمة"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/app/learn/right-tool/page.tsx",
+        "region": "خارج الأقاليم",
+        "importsRegions": [
+          "أحياء الواجهة",
+          "وزارات العاصمة"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/app/legends/page.tsx",
+        "region": "خارج الأقاليم",
+        "importsRegions": [
+          "أحياء الواجهة",
+          "وزارات العاصمة"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/app/manus-tour/page.tsx",
+        "region": "خارج الأقاليم",
+        "importsRegions": [
+          "أحياء الواجهة",
+          "وزارات العاصمة"
+        ],
+        "articulation": true
+      },
+      {
+        "file": "src/app/page.tsx",
+        "region": "خارج الأقاليم",
+        "importsRegions": [
+          "أحياء الواجهة",
+          "وزارات العاصمة"
+        ],
+        "articulation": true
+      },
+      {
+        "file": "src/app/preview-tab/page.tsx",
+        "region": "خارج الأقاليم",
+        "importsRegions": [
+          "وزارات العاصمة"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/app/quran/page.tsx",
+        "region": "خارج الأقاليم",
+        "importsRegions": [
+          "أحياء الواجهة",
+          "وزارات العاصمة"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/app/system/map/page.tsx",
+        "region": "خارج الأقاليم",
+        "importsRegions": [
+          "أحياء الواجهة"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/app/system/page.tsx",
+        "region": "خارج الأقاليم",
+        "importsRegions": [
+          "أحياء الواجهة",
+          "وزارات العاصمة"
+        ],
+        "articulation": true
+      },
+      {
+        "file": "src/app/tools/diff/page.tsx",
+        "region": "خارج الأقاليم",
+        "importsRegions": [
+          "وزارات العاصمة"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/components/AgentChatPanel.tsx",
+        "region": "أحياء الواجهة",
+        "importsRegions": [
+          "خارج الأقاليم",
+          "وزارات العاصمة"
+        ],
+        "articulation": true
+      },
+      {
+        "file": "src/components/AuthModal.tsx",
+        "region": "أحياء الواجهة",
+        "importsRegions": [
+          "خارج الأقاليم",
+          "وزارات العاصمة"
+        ],
+        "articulation": true
+      },
+      {
+        "file": "src/components/AutomationsView.tsx",
+        "region": "أحياء الواجهة",
+        "importsRegions": [
+          "خارج الأقاليم"
+        ],
+        "articulation": true
+      },
+      {
+        "file": "src/components/AutonomyPanel.tsx",
+        "region": "أحياء الواجهة",
+        "importsRegions": [
+          "خارج الأقاليم",
+          "وزارات العاصمة"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/components/ConnectorsModal.tsx",
+        "region": "أحياء الواجهة",
+        "importsRegions": [
+          "خارج الأقاليم",
+          "وزارات العاصمة"
+        ],
+        "articulation": true
+      },
+      {
+        "file": "src/components/LeaderboardView.tsx",
+        "region": "أحياء الواجهة",
+        "importsRegions": [
+          "خارج الأقاليم"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/components/LibraryView.tsx",
+        "region": "أحياء الواجهة",
+        "importsRegions": [
+          "خارج الأقاليم"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/components/LoopGuardBadges.tsx",
+        "region": "أحياء الواجهة",
+        "importsRegions": [
+          "خارج الأقاليم"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/components/PluginsView.tsx",
+        "region": "أحياء الواجهة",
+        "importsRegions": [
+          "خارج الأقاليم"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/components/PurgeDataSection.tsx",
+        "region": "أحياء الواجهة",
+        "importsRegions": [
+          "خارج الأقاليم"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/components/SandboxesView.tsx",
+        "region": "أحياء الواجهة",
+        "importsRegions": [
+          "خارج الأقاليم"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/components/SecondaryPageShell.tsx",
+        "region": "أحياء الواجهة",
+        "importsRegions": [
+          "خارج الأقاليم"
+        ],
+        "articulation": true
+      },
+      {
+        "file": "src/components/SettingsModal.tsx",
+        "region": "أحياء الواجهة",
+        "importsRegions": [
+          "خارج الأقاليم",
+          "وزارات العاصمة"
+        ],
+        "articulation": true
+      },
+      {
+        "file": "src/components/Sidebar.tsx",
+        "region": "أحياء الواجهة",
+        "importsRegions": [
+          "خارج الأقاليم"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/components/WideResearchView.tsx",
+        "region": "أحياء الواجهة",
+        "importsRegions": [
+          "خارج الأقاليم",
+          "وزارات العاصمة"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/components/WorkspaceStudio.tsx",
+        "region": "أحياء الواجهة",
+        "importsRegions": [
+          "خارج الأقاليم",
+          "وزارات العاصمة"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/components/manus/ComposerFigure.tsx",
+        "region": "أحياء الواجهة",
+        "importsRegions": [
+          "خارج الأقاليم"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/components/manus/PdfEmbed.tsx",
+        "region": "أحياء الواجهة",
+        "importsRegions": [
+          "خارج الأقاليم",
+          "وزارات العاصمة"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/components/manus/ZoneMap.tsx",
+        "region": "أحياء الواجهة",
+        "importsRegions": [
+          "خارج الأقاليم",
+          "وزارات العاصمة"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/data/architectureEvidence.ts",
+        "region": "خارج الأقاليم",
+        "importsRegions": [
+          "ميناء البوابات"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/data/arenaData.ts",
+        "region": "خارج الأقاليم",
+        "importsRegions": [
+          "أحياء الواجهة",
+          "ميناء البوابات",
+          "وزارات العاصمة"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/data/manusTourData.ts",
+        "region": "خارج الأقاليم",
+        "importsRegions": [
+          "أحياء الواجهة"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/data/systemArchitecture.ts",
+        "region": "خارج الأقاليم",
+        "importsRegions": [
+          "ميناء البوابات"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/lib/accountEntitlements.ts",
+        "region": "وزارات العاصمة",
+        "importsRegions": [
+          "ميناء البوابات"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/lib/agentAllowance.ts",
+        "region": "وزارات العاصمة",
+        "importsRegions": [
+          "ميناء البوابات"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/lib/agentEngine.ts",
+        "region": "وزارات العاصمة",
+        "importsRegions": [
+          "خارج الأقاليم",
+          "محافظة المعجم",
+          "ميناء البوابات"
+        ],
+        "articulation": true
+      },
+      {
+        "file": "src/lib/agentMetrics.ts",
+        "region": "وزارات العاصمة",
+        "importsRegions": [
+          "ميناء البوابات"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/lib/agentQuota.ts",
+        "region": "وزارات العاصمة",
+        "importsRegions": [
+          "ميناء البوابات"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/lib/aiHistory.ts",
+        "region": "وزارات العاصمة",
+        "importsRegions": [
+          "خارج الأقاليم"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/lib/aiRoadmap.ts",
+        "region": "وزارات العاصمة",
+        "importsRegions": [
+          "خارج الأقاليم"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/lib/apiGuard.ts",
+        "region": "وزارات العاصمة",
+        "importsRegions": [
+          "ميناء البوابات"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/lib/authErrorCodes.ts",
+        "region": "وزارات العاصمة",
+        "importsRegions": [
+          "ميناء البوابات"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/lib/authMessages.ts",
+        "region": "وزارات العاصمة",
+        "importsRegions": [
+          "أحياء الواجهة",
+          "خارج الأقاليم",
+          "ميناء البوابات"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/lib/authRedirectOrigin.ts",
+        "region": "وزارات العاصمة",
+        "importsRegions": [
+          "ميناء البوابات"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/lib/autonomyPanel.ts",
+        "region": "وزارات العاصمة",
+        "importsRegions": [
+          "أحياء الواجهة",
+          "خارج الأقاليم"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/lib/battleReceipt.ts",
+        "region": "وزارات العاصمة",
+        "importsRegions": [
+          "ميناء البوابات"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/lib/bodyGuard.ts",
+        "region": "وزارات العاصمة",
+        "importsRegions": [
+          "ميناء البوابات"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/lib/boundedResponse.ts",
+        "region": "وزارات العاصمة",
+        "importsRegions": [
+          "ميناء البوابات"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/lib/buildIdentity.ts",
+        "region": "وزارات العاصمة",
+        "importsRegions": [
+          "ميناء البوابات"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/lib/cells/arabicNormalizer.ts",
+        "region": "محافظة المعجم",
+        "importsRegions": [
+          "وزارات العاصمة"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/lib/cells/mcp.ts",
+        "region": "محافظة المعجم",
+        "importsRegions": [
+          "وزارات العاصمة"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/lib/cells/search.ts",
+        "region": "محافظة المعجم",
+        "importsRegions": [
+          "وزارات العاصمة"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/lib/cloudSync.ts",
+        "region": "وزارات العاصمة",
+        "importsRegions": [
+          "أحياء الواجهة",
+          "خارج الأقاليم"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/lib/commandDeck.ts",
+        "region": "وزارات العاصمة",
+        "importsRegions": [
+          "خارج الأقاليم"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/lib/connectorAuth.ts",
+        "region": "وزارات العاصمة",
+        "importsRegions": [
+          "ميناء البوابات"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/lib/connectorMessages.ts",
+        "region": "وزارات العاصمة",
+        "importsRegions": [
+          "خارج الأقاليم",
+          "ميناء البوابات"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/lib/connectorMetrics.ts",
+        "region": "وزارات العاصمة",
+        "importsRegions": [
+          "ميناء البوابات"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/lib/connectors/dropbox.ts",
+        "region": "وزارات العاصمة",
+        "importsRegions": [
+          "ميناء البوابات"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/lib/connectors/github.ts",
+        "region": "وزارات العاصمة",
+        "importsRegions": [
+          "ميناء البوابات"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/lib/connectors/linear.ts",
+        "region": "وزارات العاصمة",
+        "importsRegions": [
+          "ميناء البوابات"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/lib/contextBuilder.ts",
+        "region": "وزارات العاصمة",
+        "importsRegions": [
+          "ميناء البوابات"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/lib/csrfGuard.ts",
+        "region": "وزارات العاصمة",
+        "importsRegions": [
+          "ميناء البوابات"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/lib/deployConsent.ts",
+        "region": "وزارات العاصمة",
+        "importsRegions": [
+          "ميناء البوابات"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/lib/diffEngine.ts",
+        "region": "وزارات العاصمة",
+        "importsRegions": [
+          "أحياء الواجهة",
+          "خارج الأقاليم"
+        ],
+        "articulation": true
+      },
+      {
+        "file": "src/lib/driveIndex.ts",
+        "region": "وزارات العاصمة",
+        "importsRegions": [
+          "ميناء البوابات"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/lib/driveProjectSync.ts",
+        "region": "وزارات العاصمة",
+        "importsRegions": [
+          "ميناء البوابات"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/lib/driveScopePolicy.ts",
+        "region": "وزارات العاصمة",
+        "importsRegions": [
+          "ميناء البوابات"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/lib/elzeroJourney.ts",
+        "region": "وزارات العاصمة",
+        "importsRegions": [
+          "خارج الأقاليم"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/lib/evidenceDecision.ts",
+        "region": "وزارات العاصمة",
+        "importsRegions": [
+          "أحياء الواجهة"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/lib/focusTrap.ts",
+        "region": "وزارات العاصمة",
+        "importsRegions": [
+          "أحياء الواجهة",
+          "خارج الأقاليم"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/lib/googleDriveConnector.ts",
+        "region": "وزارات العاصمة",
+        "importsRegions": [
+          "ميناء البوابات"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/lib/googleWorkspaceConnector.ts",
+        "region": "وزارات العاصمة",
+        "importsRegions": [
+          "ميناء البوابات"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/lib/legendLaws.ts",
+        "region": "وزارات العاصمة",
+        "importsRegions": [
+          "خارج الأقاليم"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/lib/legendsMirror.ts",
+        "region": "وزارات العاصمة",
+        "importsRegions": [
+          "خارج الأقاليم"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/lib/liveLeaderboard.ts",
+        "region": "وزارات العاصمة",
+        "importsRegions": [
+          "ميناء البوابات"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/lib/localSmallGenerative.ts",
+        "region": "وزارات العاصمة",
+        "importsRegions": [
+          "محافظة المعجم"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/lib/localTaskClassification.ts",
+        "region": "وزارات العاصمة",
+        "importsRegions": [
+          "محافظة المعجم"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/lib/manusDoc.ts",
+        "region": "وزارات العاصمة",
+        "importsRegions": [
+          "أحياء الواجهة",
+          "خارج الأقاليم"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/lib/mfaFlag.ts",
+        "region": "وزارات العاصمة",
+        "importsRegions": [
+          "ميناء البوابات"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/lib/mfaPolicy.ts",
+        "region": "وزارات العاصمة",
+        "importsRegions": [
+          "ميناء البوابات"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/lib/models.ts",
+        "region": "وزارات العاصمة",
+        "importsRegions": [
+          "خارج الأقاليم",
+          "ميناء البوابات"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/lib/neuralNetwork.ts",
+        "region": "وزارات العاصمة",
+        "importsRegions": [
+          "خارج الأقاليم"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/lib/notionConnector.ts",
+        "region": "وزارات العاصمة",
+        "importsRegions": [
+          "ميناء البوابات"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/lib/offlineQueue.ts",
+        "region": "وزارات العاصمة",
+        "importsRegions": [
+          "ميناء البوابات"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/lib/operationalAudit.ts",
+        "region": "وزارات العاصمة",
+        "importsRegions": [
+          "ميناء البوابات"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/lib/patchProposal.ts",
+        "region": "وزارات العاصمة",
+        "importsRegions": [
+          "خارج الأقاليم"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/lib/pcp/catalog.ts",
+        "region": "وزارات العاصمة",
+        "importsRegions": [
+          "ميناء البوابات"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/lib/pcp/connectorReads.ts",
+        "region": "وزارات العاصمة",
+        "importsRegions": [
+          "ميناء البوابات"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/lib/pcp/dispatch.ts",
+        "region": "وزارات العاصمة",
+        "importsRegions": [
+          "محافظة المعجم",
+          "ميناء البوابات"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/lib/pcp/grants.ts",
+        "region": "وزارات العاصمة",
+        "importsRegions": [
+          "ميناء البوابات"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/lib/piiGuard.ts",
+        "region": "وزارات العاصمة",
+        "importsRegions": [
+          "محافظة المعجم",
+          "ميناء البوابات"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/lib/planVerifier.ts",
+        "region": "وزارات العاصمة",
+        "importsRegions": [
+          "خارج الأقاليم"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/lib/postgrestProbe.ts",
+        "region": "وزارات العاصمة",
+        "importsRegions": [
+          "ميناء البوابات"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/lib/previewBundle.ts",
+        "region": "وزارات العاصمة",
+        "importsRegions": [
+          "أحياء الواجهة",
+          "خارج الأقاليم"
+        ],
+        "articulation": true
+      },
+      {
+        "file": "src/lib/purgeControl.ts",
+        "region": "وزارات العاصمة",
+        "importsRegions": [
+          "ميناء البوابات"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/lib/purgeGeneration.ts",
+        "region": "وزارات العاصمة",
+        "importsRegions": [
+          "خارج الأقاليم"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/lib/purgeToken.ts",
+        "region": "وزارات العاصمة",
+        "importsRegions": [
+          "ميناء البوابات"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/lib/queueStats.ts",
+        "region": "وزارات العاصمة",
+        "importsRegions": [
+          "ميناء البوابات"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/lib/quranCharter.ts",
+        "region": "وزارات العاصمة",
+        "importsRegions": [
+          "خارج الأقاليم",
+          "ميناء البوابات"
+        ],
+        "articulation": true
+      },
+      {
+        "file": "src/lib/rateLimit.ts",
+        "region": "وزارات العاصمة",
+        "importsRegions": [
+          "ميناء البوابات"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/lib/redis.ts",
+        "region": "وزارات العاصمة",
+        "importsRegions": [
+          "ميناء البوابات"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/lib/repoRetrieval.ts",
+        "region": "وزارات العاصمة",
+        "importsRegions": [
+          "محافظة المعجم"
+        ],
+        "articulation": true
+      },
+      {
+        "file": "src/lib/requireAuth.ts",
+        "region": "وزارات العاصمة",
+        "importsRegions": [
+          "ميناء البوابات"
+        ],
+        "articulation": true
+      },
+      {
+        "file": "src/lib/researchCandidates.ts",
+        "region": "وزارات العاصمة",
+        "importsRegions": [
+          "أحياء الواجهة"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/lib/responseCache.ts",
+        "region": "وزارات العاصمة",
+        "importsRegions": [
+          "ميناء البوابات"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/lib/rightTool.ts",
+        "region": "وزارات العاصمة",
+        "importsRegions": [
+          "خارج الأقاليم"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/lib/semanticMemory.ts",
+        "region": "وزارات العاصمة",
+        "importsRegions": [
+          "ميناء البوابات"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/lib/semanticProbe.ts",
+        "region": "وزارات العاصمة",
+        "importsRegions": [
+          "ميناء البوابات"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/lib/semanticProbeHook.ts",
+        "region": "وزارات العاصمة",
+        "importsRegions": [
+          "ميناء البوابات"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/lib/storage.ts",
+        "region": "وزارات العاصمة",
+        "importsRegions": [
+          "خارج الأقاليم"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/lib/structuredLog.ts",
+        "region": "وزارات العاصمة",
+        "importsRegions": [
+          "ميناء البوابات"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/lib/subsystemStatus.ts",
+        "region": "وزارات العاصمة",
+        "importsRegions": [
+          "ميناء البوابات"
+        ],
+        "articulation": true
+      },
+      {
+        "file": "src/lib/sunnah.ts",
+        "region": "وزارات العاصمة",
+        "importsRegions": [
+          "خارج الأقاليم",
+          "ميناء البوابات"
+        ],
+        "articulation": true
+      },
+      {
+        "file": "src/lib/supabaseBrowserAuth.ts",
+        "region": "وزارات العاصمة",
+        "importsRegions": [
+          "أحياء الواجهة",
+          "خارج الأقاليم",
+          "ميناء البوابات"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/lib/supabaseConfig.ts",
+        "region": "وزارات العاصمة",
+        "importsRegions": [
+          "ميناء البوابات"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/lib/supabaseServerAuth.ts",
+        "region": "وزارات العاصمة",
+        "importsRegions": [
+          "خارج الأقاليم",
+          "ميناء البوابات"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/lib/supabaseWriteGuard.ts",
+        "region": "وزارات العاصمة",
+        "importsRegions": [
+          "ميناء البوابات"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/lib/surahquran.ts",
+        "region": "وزارات العاصمة",
+        "importsRegions": [
+          "خارج الأقاليم"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/lib/taskState.ts",
+        "region": "وزارات العاصمة",
+        "importsRegions": [
+          "خارج الأقاليم"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/lib/templates/repoHealth.ts",
+        "region": "وزارات العاصمة",
+        "importsRegions": [
+          "خارج الأقاليم"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/lib/tenantPolicy.ts",
+        "region": "وزارات العاصمة",
+        "importsRegions": [
+          "ميناء البوابات"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/lib/tokenEncryption.ts",
+        "region": "وزارات العاصمة",
+        "importsRegions": [
+          "ميناء البوابات"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/lib/traceTimeline.ts",
+        "region": "وزارات العاصمة",
+        "importsRegions": [
+          "خارج الأقاليم"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/lib/userConnectorsStore.ts",
+        "region": "وزارات العاصمة",
+        "importsRegions": [
+          "ميناء البوابات"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/lib/vercelStatus.ts",
+        "region": "وزارات العاصمة",
+        "importsRegions": [
+          "أحياء الواجهة",
+          "خارج الأقاليم"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/lib/workspace.ts",
+        "region": "وزارات العاصمة",
+        "importsRegions": [
+          "أحياء الواجهة",
+          "خارج الأقاليم",
+          "ميناء البوابات"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/lib/zipExport.ts",
+        "region": "وزارات العاصمة",
+        "importsRegions": [
+          "أحياء الواجهة"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/proxy.ts",
+        "region": "خارج الأقاليم",
+        "importsRegions": [
+          "وزارات العاصمة"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/types/arena.ts",
+        "region": "خارج الأقاليم",
+        "importsRegions": [
+          "أحياء الواجهة",
+          "ميناء البوابات",
+          "وزارات العاصمة"
+        ],
+        "articulation": false
+      }
+    ]
+  },
   "suites": {
     "tests/hikmahIntent.test.ts": 548,
     "tests/intentPlanAlignment.test.ts": 10,
