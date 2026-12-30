@@ -90,6 +90,8 @@ import {
   type LoopCostReport,
 } from '@/lib/loopCostBudget';
 import {
+  graphFromWorkspaceImports,
+  isGraphPriorEnabled,
   isUnifiedRetrievalEnabled,
   retrieveUnifiedFromCapabilities,
   UNIFIED_EVIDENCE_MIN_SCORE,
@@ -1176,8 +1178,14 @@ export const LOOP_TOOLS: LoopToolSpec[] = [
       // المسار الحرفي أدناه. غياب دليل فوق العتبة يُعلَن لا يُخفى.
       if (ctx.unifiedRetrieval) {
         try {
+          const workspaceFiles = files.map((f) => ({ path: f.path, content: f.content }));
           const report = await retrieveUnifiedFromCapabilities(query, {
-            workspaceFiles: files.map((f) => ({ path: f.path, content: f.content })),
+            workspaceFiles,
+            // أولوية الرسم (الموجة 2): الرسم يُبنى من استيرادات مساحة
+            // العمل فقط عند العلم — وإطفاؤه يعيد التقرير القياسي حرفيًا.
+            ...(isGraphPriorEnabled()
+              ? { graph: graphFromWorkspaceImports(workspaceFiles) }
+              : {}),
             ...(ctx.driveSearch ? { driveSearch: ctx.driveSearch } : {}),
           });
           if (!report.available || report.citations.length === 0) {
@@ -1191,6 +1199,14 @@ export const LOOP_TOOLS: LoopToolSpec[] = [
             const link = c.link ? ` link=${c.link}` : '';
             return `- [${c.kind}] ${c.title} (chunk ${c.chunkIndex}, score ${c.score.toFixed(2)}, lexical ${c.lexicalScore.toFixed(2)}, semantic ${c.semanticScore.toFixed(2)})${link}\n  excerpt: ${c.excerpt}`;
           });
+          if (report.relatedSuggestions && report.relatedSuggestions.length > 0) {
+            lines.push(
+              'related (graph suggestions, not evidence):',
+              ...report.relatedSuggestions.map(
+                (sug) => `- [suggestion:${sug.reason}] ${sug.sourceId} (adamic-adar ${sug.score.toFixed(2)})`
+              )
+            );
+          }
           return { ok: true, output: [header, ...lines].join('\n') };
         } catch {
           return {
