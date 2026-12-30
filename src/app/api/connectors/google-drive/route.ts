@@ -14,7 +14,8 @@ import {
 import { buildHeaders } from '@/app/api/supabase/route';
 import { sanitizeWorkspacePath } from '@/lib/workspace';
 import { NextRequest, NextResponse } from 'next/server';
-import { checkCookieSameOrigin } from '@/lib/csrfGuard';
+import { withApiGuard } from '@/lib/apiGuard';
+import type { VerifiedAuthUser } from '@/lib/supabaseAuth';
 import { recordConnectorRateLimit } from '@/lib/connectorMetrics';
 import { requireUser } from '@/lib/requireAuth';
 import { enforceRateLimit } from '@/lib/rateLimit';
@@ -155,27 +156,32 @@ export async function GET(req: NextRequest) {
   }
 }
 
+/**
+ * Front guard (identity → same-origin → per-user rate limit → x-request-id) is
+ * the shared `withApiGuard`. The 429 path records a closed-enum connector
+ * metric through `onRateLimited`; the body contract below is unchanged.
+ */
 export async function POST(req: NextRequest) {
-  const auth = await requireUser(req);
-  if (!auth.ok) return auth.response;
+  return withApiGuard(
+    req,
+    {
+      rateLimitKey: (userId) => `gdrive-write:${userId}`,
+      limit: 20,
+      windowMs: 60_000,
+      onRateLimited: () => recordConnectorRateLimit('google-drive'),
+    },
+    ({ user, applyCookies }) => handleDrivePost(req, user, applyCookies)
+  );
+}
+
+async function handleDrivePost(
+  req: NextRequest,
+  user: VerifiedAuthUser,
+  applyCookies: (<T extends Response>(res: T) => T) | undefined
+): Promise<NextResponse> {
+  const auth = { user, applyCookies };
   const finish = <T extends Response>(res: T): T =>
     auth.applyCookies ? auth.applyCookies(res) : res;
-
-  const csrf = checkCookieSameOrigin(req);
-  if (!csrf.ok) {
-    return finish(
-      NextResponse.json({ ok: false, error: `csrf-${csrf.reason}` }, { status: 403 })
-    );
-  }
-
-  const limit = await enforceRateLimit(`gdrive-write:${auth.user.id}`, 20, 60_000);
-  if (!limit.ok) {
-    recordConnectorRateLimit('google-drive');
-    return NextResponse.json(
-      { ok: false, error: 'rate-limited', retryAfterSec: limit.retryAfterSec },
-      { status: 429, headers: { 'Retry-After': String(limit.retryAfterSec) } }
-    );
-  }
 
   // The read ceiling accommodates the browser-side multi-file sync (10 MiB);
   // every non-sync action keeps the standard 1 MiB contract, enforced below

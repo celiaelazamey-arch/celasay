@@ -64,6 +64,12 @@ export interface ApiGuardOptions {
   windowMs: number;
   /** Set false only for bearer-only surfaces that never carry cookies. */
   csrf?: boolean;
+  /**
+   * Called once when the per-user limit denies a request, before the 429 is
+   * returned. Content-free by contract: callers record a closed-enum metric
+   * (e.g. `recordConnectorRateLimit`) and must not log identities or bodies.
+   */
+  onRateLimited?: () => void;
 }
 
 export interface ApiGuardContext {
@@ -118,6 +124,7 @@ export async function withApiGuard(
       requestId,
       path: req.nextUrl.pathname,
     });
+    options.onRateLimited?.();
     return withRequestId(
       NextResponse.json(
         { ok: false, error: 'rate-limited', retryAfterSec: limit.retryAfterSec },

@@ -77,6 +77,17 @@ describe('withApiGuard', () => {
     expect(handler).not.toHaveBeenCalled();
   });
 
+  it('invokes onRateLimited exactly once on denial, and not when allowed', async () => {
+    const onRateLimited = vi.fn();
+    const handler = vi.fn(async () => NextResponse.json({ ok: true }));
+    const denied = fakeDeps({ rateLimit: vi.fn(async () => ({ ok: false, retryAfterSec: 5 })) });
+    await withApiGuard(request(), { ...OPTIONS, onRateLimited }, handler, denied);
+    expect(onRateLimited).toHaveBeenCalledTimes(1);
+    const allowed = fakeDeps();
+    await withApiGuard(request(), { ...OPTIONS, onRateLimited }, handler, allowed);
+    expect(onRateLimited).toHaveBeenCalledTimes(1);
+  });
+
   it('passes the verified user and request id to the handler and stamps its response', async () => {
     const deps = fakeDeps();
     const handler = vi.fn(async ({ user, requestId }: { user: { id: string }; requestId: string }) =>
