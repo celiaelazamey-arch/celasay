@@ -34,6 +34,9 @@ import type { VerifiedAuthUser } from '@/lib/supabaseAuth';
  * auth guard alongside `requireUser`/`guardWriteRequest`.
  */
 
+/** Canonical shape for a caller-supplied `x-request-id` to be honored. */
+export const REQUEST_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
 export interface ApiGuardDeps {
   verifyUser: (req: NextRequest) => Promise<RequireUserResult>;
   checkOrigin: (req: NextRequest) => { ok: true } | { ok: false; reason: CsrfRejection };
@@ -77,7 +80,16 @@ export async function withApiGuard(
   handler: ApiGuardHandler,
   deps: ApiGuardDeps = defaultDeps
 ): Promise<NextResponse> {
-  const requestId = deps.newRequestId ? deps.newRequestId() : crypto.randomUUID();
+  // Strict passthrough: a caller-supplied id is honored only in canonical
+  // UUID shape (trimmed + lowercased); anything else mints fresh. The regex
+  // alphabet admits no control characters, so honoring it cannot inject
+  // into log lines. One computation serves rejection and success alike.
+  const incomingId = req.headers.get('x-request-id')?.trim().toLowerCase();
+  const requestId = deps.newRequestId
+    ? deps.newRequestId()
+    : incomingId && REQUEST_ID_RE.test(incomingId)
+      ? incomingId
+      : crypto.randomUUID();
   const withRequestId = <T extends NextResponse>(res: T): T => {
     res.headers.set('x-request-id', requestId);
     return res;

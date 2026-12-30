@@ -120,7 +120,12 @@ describe('status-report corrections of 2026-12-07 stay corrected', () => {
     const guardWired = (() => {
       try {
         const g = read(join('src', 'lib', 'apiGuard.ts'));
-        return g.includes('requireUser') && g.includes('enforceRateLimit');
+        return (
+          g.includes('requireUser') &&
+          g.includes('enforceRateLimit') &&
+          g.includes('checkCookieSameOrigin') &&
+          g.includes('x-request-id')
+        );
       } catch {
         return false;
       }

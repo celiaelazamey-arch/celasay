@@ -100,12 +100,17 @@ export function computeReadiness(options = {}) {
   const gatedRoutes = routeFiles.filter((f) => !f.startsWith(AUTH_SURFACE_PREFIX));
   // غلاف withApiGuard التجريبي (src/lib/apiGuard.ts) يستدعي requireUser
   // وenforceRateLimit داخلياً قبل المعالج؛ يُحتسب المسار محمياً به فقط ما
-  // دام ملف الغلاف محتوياً عليهما فعلياً (نفس قاعدة verify_real.py).
+  // دام ملف الغلاف محتوياً على العلامات الأربع فعلياً (نفس قاعدة verify_real.py).
   const guardFile = 'src/lib/apiGuard.ts';
   const guardWired = (() => {
     try {
       const g = read(guardFile);
-      return g.includes('requireUser') && g.includes('enforceRateLimit');
+      return (
+        g.includes('requireUser') &&
+        g.includes('enforceRateLimit') &&
+        g.includes('checkCookieSameOrigin') &&
+        g.includes('x-request-id')
+      );
     } catch {
       return false;
     }

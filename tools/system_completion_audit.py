@@ -66,13 +66,18 @@ PROTECTED_MARKERS = ("requireUser", "requireAuth", "requireSession")
 
 def _api_guard_wired() -> bool:
     """غلاف withApiGuard التجريبي (src/lib/apiGuard.ts) يُحتسب حمايةً فقط
-    ما دام ملفّه محتوياً فعلياً على requireUser وenforceRateLimit — فلا
+    ما دام ملفّه محتوياً فعلياً على العلامات الأربع (requireUser وenforceRateLimit وcheckCookieSameOrigin وx-request-id) — فلا
     يُفعَّل الاعتراف بتعليق عابر في مسار ما."""
     path = ROOT / "src" / "lib" / "apiGuard.ts"
     if not path.exists():
         return False
     text = path.read_text(encoding="utf-8", errors="replace")
-    return "requireUser" in text and "enforceRateLimit" in text
+    return (
+        "requireUser" in text
+        and "enforceRateLimit" in text
+        and "checkCookieSameOrigin" in text
+        and "x-request-id" in text
+    )
 # علامة TODO حقيقية تعيش في تعليق (// أو # أو /* أو *) — لا في نص نطاق
 # برمجي مثل مرحلة كانبان 'todo' أو حالة خطّاب 'Todo'.
 REAL_TODO = re.compile(r"(?:^|//|#|/\*|\*)\s*(?:TODO|FIXME|XXX|HACK)\b")

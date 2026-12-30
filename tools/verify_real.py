@@ -228,10 +228,15 @@ def scan_api_routes(root: Path = ROOT) -> dict:
     # غلاف الإصدار التجريبي withApiGuard (src/lib/apiGuard.ts) ينفّذ
     # requireUser + فحص الأصل + enforceRateLimit داخلياً قبل المعالج، لذا
     # يُحتسب تواجده في المسار بديلاً عن الاستدعاءين المباشرين — بشرط أن يظل
-    # الملف نفسه محتوياً عليهما فعلياً (لا يمكن تفعيله بتعليق عابر).
+    # الملف نفسه محتوياً على العلامات الأربع فعلياً (لا يمكن تفعيله بتعليق عابر).
     guard_src_path = root / "src" / "lib" / "apiGuard.ts"
     guard_src = guard_src_path.read_text(encoding="utf-8") if guard_src_path.exists() else ""
-    guard_wired = "requireUser" in guard_src and "enforceRateLimit" in guard_src
+    guard_wired = (
+        "requireUser" in guard_src
+        and "enforceRateLimit" in guard_src
+        and "checkCookieSameOrigin" in guard_src
+        and "x-request-id" in guard_src
+    )
 
     for r in routes:
         rel = r.relative_to(root).as_posix()

@@ -97,4 +97,33 @@ describe('withApiGuard', () => {
       /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
     );
   });
+
+  it('honors a valid incoming x-request-id, normalized to canonical lowercase', async () => {
+    const deps = fakeDeps();
+    delete deps.newRequestId;
+    const req = new NextRequest('http://localhost/api/connectors/github/disconnect', {
+      method: 'POST',
+      headers: { 'x-request-id': 'AAAAAAAA-BBBB-4CCC-8DDD-EEEEEEEEEEEE' },
+    });
+    const handler = vi.fn(async () => NextResponse.json({ ok: true }));
+    const res = await withApiGuard(req, OPTIONS, handler, deps);
+    expect(res.headers.get('x-request-id')).toBe('aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee');
+    expect(handler).toHaveBeenCalledWith(
+      expect.objectContaining({ requestId: 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee' })
+    );
+  });
+
+  it('mints a fresh UUID when the incoming x-request-id is malformed', async () => {
+    const deps = fakeDeps();
+    delete deps.newRequestId;
+    const req = new NextRequest('http://localhost/api/connectors/github/disconnect', {
+      method: 'POST',
+      headers: { 'x-request-id': 'not a uuid; DROP TABLE logs; --' },
+    });
+    const handler = vi.fn(async () => NextResponse.json({ ok: true }));
+    const res = await withApiGuard(req, OPTIONS, handler, deps);
+    expect(res.headers.get('x-request-id')).toMatch(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
+    );
+  });
 });
