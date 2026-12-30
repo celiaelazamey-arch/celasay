@@ -56,6 +56,7 @@ import {
   type EvidenceInput,
 } from '@/lib/evidenceDecision';
 import {
+  buildLinkedTaskLifecycle,
   buildShadowTaskLifecycle,
   hashTaskLifecycleBinding,
   type TaskLifecycleReport,
@@ -80,6 +81,32 @@ import {
   type AdaptiveRoutingPolicy,
   type EmpiricalRoutingLedgerSnapshot,
 } from '@/lib/adaptiveRouter';
+import {
+  addLoopCallCostMicroUsd,
+  buildLoopCostReport,
+  estimateLoopCallCostMicroUsd,
+  normalizeLoopCostCapMicroUsd,
+  resolveLoopCostCapMicroUsd,
+  type LoopCostReport,
+} from '@/lib/loopCostBudget';
+import {
+  isUnifiedRetrievalEnabled,
+  retrieveUnifiedFromCapabilities,
+  UNIFIED_EVIDENCE_MIN_SCORE,
+} from '@/lib/unifiedRetrieval';
+import {
+  gateWorkspaceWrites,
+  isExecToolsEnabled,
+  type WriteGateProof,
+} from '@/lib/writeToolGate';
+import {
+  delegateCouncilTasks,
+  decideOrchestrationAction,
+  evaluateLoopProgress,
+  isOrchestratorEnabled,
+  type DelegatedTask,
+  type ProgressStatus,
+} from '@/lib/orchestrator';
 import {
   classifyLocalTask,
   extractArithmeticExpression,
@@ -175,6 +202,22 @@ export interface AgentTurnResult {
   planShadowChecks?: number;
   /** واحد لكل دورة حلقة — يربط خطوات الأدوات في السجلات (تتبع). */
   traceId?: string;
+  /**
+   * تكلفة التشغيل المقدرة ببطاقة الأسعار المرجعية من توكنز المزوّد الفعلية
+   * (الموجة 1) — `estimatedCostMicroUsd: null` صراحةً عند غياب القياس أو سعر
+   * النموذج. استشاري: لا يغيّر الرد؛ السقف (عند ضبطه) يوقف خطوات الأدوات فقط.
+   */
+  cost?: LoopCostReport;
+  /**
+   * إثبات بوابة الكتابة المرخّصة (الموجة 3) — موجود فقط عند تفعيل
+   * `FF_EXEC_TOOLS`. عند الحظر تكون `updatedFiles` مفرّغة كليًا.
+   */
+  writeGate?: WriteGateProof;
+  /**
+   * عقود تفويض المنسّق (الموجة 4) — موجودة فقط عند تفعيل `FF_ORCHESTRATOR`.
+   * بيانات عقد لا تنفيذ: الأدوار والمُنجَز المعلن لكل مقعد مجلس.
+   */
+  delegation?: DelegatedTask[];
   /**
    * حزمة إثبات «ظل» — استشارية دائمًا في المرحلة الأولى: لا تمنع، لا تغيّر
    * الحالة، لا تُطلق كقاعدة قبول. تُبنى من أثر التشغيل ولا تحمل النص الخام
@@ -921,6 +964,11 @@ export interface LoopToolRunContext {
   inspected: Set<string>;
   /** بحث فهرس Drive المحقون من الخادم — اختياري؛ غيابه = فشل مغلق. */
   driveSearch?: DriveSearchCapability;
+  /**
+   * الاسترجاع الموحّد (الموجة 2) — عند ضبطه تبحث أداة Drive أيضًا في ملفات
+   * مساحة العمل بمقاطع واستناد ووسم دليل. غيابه = سلوك الأداة السابق حرفيًا.
+   */
+  unifiedRetrieval?: boolean;
   /** الأدوات المعروضة للنموذج في هذه الدورة — بلا قدرة لا تظهر أداة Drive أصلًا. */
   tools: readonly LoopToolSpec[];
 }
@@ -1117,12 +1165,40 @@ export const LOOP_TOOLS: LoopToolSpec[] = [
       required: ['query'],
       additionalProperties: false,
     },
-    async run(args, _files, ctx) {
+    async run(args, files, ctx) {
       const query =
         typeof args.query === 'string'
           ? args.query.trim().slice(0, MAX_TOOL_ARG_TEXT_CHARS)
           : '';
       if (!query) return { ok: false, output: 'missing-arg: query' };
+      // الاسترجاع الموحّد (الموجة 2): مساحة عمل + Drive في استرجاع هجين واحد
+      // بمقاطع واستناد ووسم دليل صريح — خلف علم مطفأ افتراضيًا، وإطفاؤه يعيد
+      // المسار الحرفي أدناه. غياب دليل فوق العتبة يُعلَن لا يُخفى.
+      if (ctx.unifiedRetrieval) {
+        try {
+          const report = await retrieveUnifiedFromCapabilities(query, {
+            workspaceFiles: files.map((f) => ({ path: f.path, content: f.content })),
+            ...(ctx.driveSearch ? { driveSearch: ctx.driveSearch } : {}),
+          });
+          if (!report.available || report.citations.length === 0) {
+            return {
+              ok: true,
+              output: `insufficient-evidence: no workspace or Drive chunk matched the query above the evidence threshold (${UNIFIED_EVIDENCE_MIN_SCORE}); searched ${report.searchedChunks} chunk(s) from ${report.searchedSources} source(s)`,
+            };
+          }
+          const header = `evidence: ${report.verdict} · uncertainty: ${report.uncertaintyTag} · ${report.citations.length} citation(s) from ${report.searchedChunks} chunk(s)`;
+          const lines = report.citations.map((c) => {
+            const link = c.link ? ` link=${c.link}` : '';
+            return `- [${c.kind}] ${c.title} (chunk ${c.chunkIndex}, score ${c.score.toFixed(2)}, lexical ${c.lexicalScore.toFixed(2)}, semantic ${c.semanticScore.toFixed(2)})${link}\n  excerpt: ${c.excerpt}`;
+          });
+          return { ok: true, output: [header, ...lines].join('\n') };
+        } catch {
+          return {
+            ok: false,
+            output: 'drive-index-unavailable: the Drive index could not be searched right now',
+          };
+        }
+      }
       // قدرة محقونة من الخادم فقط (هوية موثّقة) — غيابها فشل مغلق صريح.
       if (!ctx.driveSearch) {
         return {
@@ -1276,10 +1352,36 @@ export interface AgentLoopOptions extends ExternalLLMOptions {
   /** سياسة التوجيه التكيفي (الافتراضي: `mode: 'shadow'`). */
   adaptivePolicy?: Partial<AdaptiveRoutingPolicy>;
   /**
+   * سقف تكلفة الحلقة بوحدة micro-USD (الموجة 1) — اختياري تمامًا: غيابه يقرأ
+   * البيئة (`LOOP_COST_CAP_MICROUSD`)، و`null` الصريح يُطفئ السقف. عند التجاوز
+   * تتوقف خطوات الأدوات برمز `loop-cost-cap` ثم تُجبر إجابة نهائية كالمعتاد.
+   * لا يمرّره الـAPI؛ للاختبارات والمستدعين الموثوقين.
+   */
+  costCapMicroUsd?: number | null;
+  /**
    * بحث فهرس Drive المحقون من مسار الخادم (هوية موثّقة + بيئة خدمة).
    * غيابه يجعل أداة `search_drive_index` تفشل مغلقة بلا شبكة وبلا رمي.
    */
   driveSearch?: DriveSearchCapability;
+  /**
+   * الاسترجاع الموحّد (الموجة 2): عند التفعيل تدمج أداة بحث Drive ملفات
+   * مساحة العمل في استرجاع هجين واحد بمقاطع واستناد ووسم
+   * `insufficient-evidence`. الافتراضي من البيئة (`FF_UNIFIED_RETRIEVAL`);
+   * الإطفاء الصريح `false` يعيد المسارين المنفصلين السابقين حرفيًا.
+   */
+  unifiedRetrieval?: boolean;
+  /**
+   * بوابة الكتابة المرخّصة (الموجة 3): عند التفعيل تمر كتابات المغلّف النهائي
+   * بـdry-run + Maker–Checker قبل اعتمادها. الافتراضي من البيئة
+   * (`FF_EXEC_TOOLS`)؛ الإطفاء الصريح `false` = المسار السابق حرفيًا.
+   */
+  execToolsEnabled?: boolean;
+  /**
+   * المنسّق التشغيلي (الموجة 4): تفويض أدوار + تقييم تقدّم (إعادة تخطيط
+   * واحدة ثم `loop-stalled`) + دورة حياة مربوطة بملف المهمة. الافتراضي من
+   * البيئة (`FF_ORCHESTRATOR`)؛ الإطفاء الصريح `false` = السلوك السابق حرفيًا.
+   */
+  orchestratorEnabled?: boolean;
   /** لقطة قياس فعلية اختيارية لحقن سجل المعايرة دون تلويث الحالة العالمية. */
   empiricalLedger?: EmpiricalRoutingLedgerSnapshot;
   /** تسجيل الملاحظات الفعلية في السجل المرحلي بالذاكرة (الافتراضي: `true`). */
@@ -1507,10 +1609,22 @@ export async function runAgentLoop(
   const skippedCandidates: SkippedCandidateEvidence[] = [];
 
   const budgetMs = options.budgetMs ?? LOOP_BUDGET_MS;
+  // سقف التكلفة الفعّال: حقن المتصل يعلو، وغيابه يقرأ البيئة، وقيمته
+  // الفاسدة/الغائبة = بلا سقف (السلوك السابق حرفيًا).
+  const loopCostCapMicroUsd =
+    options.costCapMicroUsd !== undefined
+      ? normalizeLoopCostCapMicroUsd(options.costCapMicroUsd)
+      : resolveLoopCostCapMicroUsd();
+  /** مجموع التكلفة المعروف حتى الآن؛ `null` = وُجد نداء مجهول التكلفة. */
+  let loopSpentMicroUsd: number | null = 0;
   const started = Date.now();
   const deadline = started + budgetMs;
   const traceId = crypto.randomUUID();
   const steps: ToolCallStep[] = [];
+  /** نتائج محاولات المنسّق (الموجة 4) — تُدفع من `recordAttempt` لكل محاولة. */
+  const orchAttempts: boolean[] = [];
+  let orchReplansUsed = 0;
+  let orchLastStatus: ProgressStatus = 'progressing';
   // فحص الغموض البشري (Gate 4)
   const ambiguityCheck = detectGoalAmbiguity(prompt);
   // عقد واحد يُجمَّد قبل أول استدعاء للمخطط. المقيّم يقرأه ولا يعدّله.
@@ -1531,6 +1645,8 @@ export async function runAgentLoop(
     | 'loop-oscillation'
     | 'loop-step-cap'
     | 'loop-budget-exceeded'
+    | 'loop-cost-cap'
+    | 'loop-stalled'
     | null = null;
 
   /** أداة فشلت في مرحلة التنفيذ (exec) لمراقبة التصحيح الذاتي التلقائي. */
@@ -1548,14 +1664,22 @@ export async function runAgentLoop(
   // الأدوات المعروضة للنموذج في هذه الدورة: بلا قدرة بحث محقونة من الخادم
   // (العلم مطفأ أو البيئة غائبة) لا تظهر أداة Drive أصلًا — لا ضجيج ولا
   // استدعاءات وهمية؛ التنفيذ نفسه يفحص القدرة أيضًا دفاعًا في العمق.
-  const activeTools = options.driveSearch
-    ? LOOP_TOOLS
-    : LOOP_TOOLS.filter((t) => t.name !== 'search_drive_index');
+  const unifiedRetrievalEnabled =
+    options.unifiedRetrieval ?? isUnifiedRetrievalEnabled();
+  const execToolsEnabled =
+    options.execToolsEnabled ?? isExecToolsEnabled();
+  const orchestratorEnabled =
+    options.orchestratorEnabled ?? isOrchestratorEnabled();
+  const activeTools =
+    options.driveSearch || unifiedRetrievalEnabled
+      ? LOOP_TOOLS
+      : LOOP_TOOLS.filter((t) => t.name !== 'search_drive_index');
   // كاش التحميل الكسول — محصور في هذه الدورة، فلا يتسرّب بين الطلبات.
   const toolCtx: LoopToolRunContext = {
     inspected: new Set<string>(),
     tools: activeTools,
     ...(options.driveSearch ? { driveSearch: options.driveSearch } : {}),
+    ...(unifiedRetrievalEnabled ? { unifiedRetrieval: true } : {}),
   };
   /** يعيد بناء الرسالة النظامية بمخططات الأدوات المفحوصة حتى الآن. */
   const refreshSystemInstruction = (): void => {
@@ -1584,6 +1708,7 @@ export async function runAgentLoop(
     durationMs: number
   ): void => {
     stateCounts[state] += 1;
+    orchAttempts.push(state !== 'failed');
     shadowSteps.push({ tool: toolName, state, durationMs });
     const criterionRefs = intentPlanSteps.at(-1)?.intent?.criterionRefs ?? [];
     runtimeEvidence.push({
@@ -1778,11 +1903,50 @@ export async function runAgentLoop(
       // فشل طبقة الدليل الظلية لا يغيّر الرد ولا حالة أدوات المخطط.
       evidenceDecision = undefined;
     }
+    // المنسّق (الموجة 4): ملف المهمة يُبنى عند التفعيل ولو لم يُطلب الظل،
+    // ليُربط بدورة الحياة ببصمة مُثبتة من كائنات هذا التشغيل نفسه.
+    const linkedDossier = orchestratorEnabled
+      ? buildTaskDossier({
+          taskId: traceId,
+          contractHash: intentContract.contractHash,
+          constraintCount: intentContract.constraints.length,
+          forbiddenCount: intentContract.forbidden.length,
+          toolStepsUsed: executed,
+          toolStepsLimit: LOOP_MAX_STEPS,
+          elapsedMs: Math.max(0, Date.now() - started),
+          timeLimitMs: budgetMs,
+          tokenUsage:
+            llmCallCount > 0 && missingUsageCalls === 0
+              ? { input: totalInputTokens, output: totalOutputTokens }
+              : null,
+          output: result.verification
+            ? result.verification.passed
+              ? 'passed'
+              : 'failed'
+            : 'unknown',
+          evidence: evidenceDecision?.verdict ?? 'unknown',
+          toolAttempts: stateCounts,
+        })
+      : undefined;
+    let lifecycleLinked = false;
     if (evidenceDecision) {
       try {
         // دورة الحياة لا تعيد تقييم العقد أو الخطة أو الدليل؛ تحفظ بصمات نواتج
         // الطبقات المرجعية الموجودة فقط، وبذلك تبقى طبقةً صرفة غير منفِّذة.
-        taskLifecycle = await buildShadowTaskLifecycle({
+        // عند تفعيل المنسّق تُبنى مربوطةً بملف المهمة أعلاه (بصمة مُثبتة).
+        taskLifecycle = linkedDossier
+          ? await buildLinkedTaskLifecycle({
+              taskId: traceId,
+              contractHash: intentContract.contractHash,
+              planHash: await hashTaskLifecycleBinding(intentPlanSteps),
+              intentAlignmentHash: await hashTaskLifecycleBinding(intentAlignment),
+              evidenceDecisionHash: await hashTaskLifecycleBinding(evidenceDecision),
+              evidenceVerdict: evidenceDecision.verdict,
+              dossier: linkedDossier,
+              dossierHash: await hashTaskLifecycleBinding(linkedDossier),
+              occurredAtMs: lifecycleAt,
+            })
+          : await buildShadowTaskLifecycle({
           taskId: traceId,
           contractHash: intentContract.contractHash,
           planHash: await hashTaskLifecycleBinding(intentPlanSteps),
@@ -1791,11 +1955,26 @@ export async function runAgentLoop(
           evidenceVerdict: evidenceDecision.verdict,
           occurredAtMs: lifecycleAt,
         });
+        lifecycleLinked = linkedDossier !== undefined;
         result.taskLifecycle = taskLifecycle;
       } catch {
         // فشل إسقاط دورة الحياة الظلي لا يغيّر الرد أو تقرير الدليل.
         taskLifecycle = undefined;
       }
+    }
+    // تكلفة التشغيل (الموجة 1): من توكنز المزوّد الفعلية المجمعة أعلاه —
+    // تُرفق بالنتيجة وتُعلَن في السجل؛ لا تغيّر الرد ولا خطوات جرت.
+    const loopCostReport = buildLoopCostReport({
+      modelId: invokedTarget ? catalogIdFromTarget(invokedTarget) : null,
+      inputTokens: totalInputTokens,
+      outputTokens: totalOutputTokens,
+      measuredTokens: llmCallCount > 0 && missingUsageCalls === 0,
+      capMicroUsd: loopCostCapMicroUsd,
+      evaluatedAtMs: started,
+    });
+    result.cost = loopCostReport;
+    if (linkedDossier && options.taskDossierShadow !== true) {
+      result.taskDossier = linkedDossier;
     }
     if (options.taskDossierShadow === true) {
       result.taskDossier = buildTaskDossier({
@@ -1839,7 +2018,7 @@ export async function runAgentLoop(
         ? `· evidence decision (shadow): ${evidenceDecision.verdict} · ${evidenceDecision.summary.proven}/${evidenceDecision.summary.claims} claim(s) proven · ${evidenceDecision.issues.length} finding(s) · advisory — no enforcement${evidenceTagNote}`
         : '· evidence decision (shadow): unavailable — evaluator error · advisory — no enforcement',
       taskLifecycle
-        ? `· task lifecycle (shadow): ${taskLifecycle.snapshot.state} · ${taskLifecycle.snapshot.events.length} event(s) · internal integrity ${taskLifecycle.audit.valid ? 'VALID' : 'INVALID'} · external anchor ${taskLifecycle.audit.externalAnchorVerified ? 'VERIFIED' : 'UNVERIFIED'} · non-executing — no RUNNING authority`
+        ? `· task lifecycle (${lifecycleLinked ? 'linked' : 'shadow'}): ${taskLifecycle.snapshot.state} · ${taskLifecycle.snapshot.events.length} event(s) · internal integrity ${taskLifecycle.audit.valid ? 'VALID' : 'INVALID'} · external anchor ${taskLifecycle.audit.externalAnchorVerified ? 'VERIFIED' : 'UNVERIFIED'} · ${lifecycleLinked ? 'linked — dossier binding verified · advisory — no RUNNING authority' : 'non-executing — no RUNNING authority'}`
         : '· task lifecycle (shadow): unavailable — projection error · non-executing',
       ...(stopReason
         ? [`⚠ ${stopReason}: answered with data gathered in ${steps.length} step(s)`]
@@ -1967,6 +2146,7 @@ export async function runAgentLoop(
               `· routing: ${complexityClass.complexity} -> ${routingMetrics.routedModelId} [profile:${routingMetrics.profileId}]${routingMetrics.fallbackApplied ? ` (fallback from ${routingMetrics.intendedModelId})` : ''} · cost-delta: ${costSummary} · ratecard: ${routingMetrics.rateCardStatus} · duration: ${routingMetrics.observedDurationMs ?? 0}ms · quality: ${routingMetrics.qualityPreserved ? 'PRESERVED' : 'DEGRADED'}`,
             ]
           : []),
+        `· cost: ${loopCostReport.estimatedCostMicroUsd === null ? (loopCostReport.measuredTokens ? 'unrated-model' : 'unmeasured') : `${loopCostReport.estimatedCostMicroUsd} microUSD`} · ratecard: ${loopCostReport.rateCardStatus} (${loopCostReport.rateCardVersion})${loopCostReport.capMicroUsd !== null ? ` · cap: ${loopCostReport.capMicroUsd} microUSD -> exceeded: ${loopCostReport.capExceeded ? 'YES' : 'no'}` : ''}`,
         ...(adaptiveRoutingEvidence
           ? [
               `· adaptive-router (${adaptiveRoutingEvidence.mode}): ${adaptiveRoutingEvidence.decisionStatus} · pick:${adaptiveRoutingEvidence.shadowSelectedModelId ?? 'none'} · invoked:${adaptiveRoutingEvidence.invokedModelId}@${adaptiveRoutingEvidence.invokedProvider}${adaptiveRoutingEvidence.fallbackReason ? ` · fallback:${adaptiveRoutingEvidence.fallbackReason}` : ''}`,
@@ -1992,6 +2172,33 @@ export async function runAgentLoop(
       result.terminalOutput = [
         ...(result.terminalOutput ?? []),
         '· proof (shadow): unavailable — builder error (advisory only)',
+      ];
+    }
+    // المنسّق (الموجة 4): عقود التفويض التشغيلية تُرفق بالنتيجة عند التفعيل.
+    if (orchestratorEnabled) {
+      result.delegation = delegateCouncilTasks(prompt);
+      result.terminalOutput = [
+        ...(result.terminalOutput ?? []),
+        `· orchestrator: delegation ${result.delegation.length} tasked role(s) · replans ${orchReplansUsed} · progress ${orchLastStatus} · lifecycle ${lifecycleLinked ? 'linked' : 'shadow'}`,
+      ];
+    }
+    // بوابة الكتابة المرخّصة (الموجة 3): نقطة الاختناق الوحيدة لكتابات المغلّف
+    // النهائي. خلف علم مطفأ افتراضيًا؛ عند التفعيل: رفض الـChecker يُفرغ
+    // `updatedFiles` كليًا (فشل مغلق) — لا تطبيق جزئي، ويُعلَن في السجل.
+    if (execToolsEnabled && result.updatedFiles && result.updatedFiles.length > 0) {
+      const gate = await gateWorkspaceWrites({
+        writes: result.updatedFiles,
+        checker: makerCheckerClient,
+        traceId,
+        signal: options.signal,
+      });
+      result.writeGate = gate.proof;
+      result.updatedFiles = gate.allowed ? gate.applied : [];
+      result.terminalOutput = [
+        ...(result.terminalOutput ?? []),
+        gate.allowed
+          ? `· exec-tools: ${gate.applied.length} workspace write(s) approved · snapshot ${gate.proof.snapshotHash.slice(0, 16)}`
+          : `· exec-tools: BLOCKED (${gate.proof.blockReason ?? 'dry-run-invalid'}) — 0 files applied`,
       ];
     }
     return result;
@@ -2038,6 +2245,16 @@ export async function runAgentLoop(
             if (usage) {
               totalInputTokens += usage.inputTokens;
               totalOutputTokens += usage.outputTokens;
+              // تجميع التكلفة الجاري للسقف — نداء بلا سعر معروف يجعل المجموع
+              // مجهولًا (`null`) لا صفرًا: السقف لا يُثبت تجاوزًا بلا دليل.
+              loopSpentMicroUsd = addLoopCallCostMicroUsd(
+                loopSpentMicroUsd,
+                estimateLoopCallCostMicroUsd(
+                  catalogIdFromTarget(candidate),
+                  usage.inputTokens,
+                  usage.outputTokens
+                )
+              );
             } else {
               missingUsageCalls += 1;
             }
@@ -2243,6 +2460,17 @@ export async function runAgentLoop(
   }
 
   while (executed < LOOP_MAX_STEPS && Date.now() < deadline) {
+    // سقف التكلفة (الموجة 1): يُفحص المجموع المعروف قبل كل خطوة أداة جديدة.
+    // مجهول التكلفة (`null`) لا يوقف — لا دليل تجاوز — ويُعلَن في تقرير
+    // التكلفة النهائي بصدق (`costKnown: false`).
+    if (
+      loopCostCapMicroUsd !== null &&
+      loopSpentMicroUsd !== null &&
+      loopSpentMicroUsd >= loopCostCapMicroUsd
+    ) {
+      stopReason = 'loop-cost-cap';
+      break;
+    }
     const raw = await callOnce(messages);
     const env = parseLoopEnvelope(raw);
     observePlannerContractHash(env);
@@ -2440,6 +2668,35 @@ export async function runAgentLoop(
     executed += 1;
     pushToolFeedback(toolName, failed.phase, failed.problem, spec?.parameters ?? null, failed.output, false);
     refreshSystemInstruction();
+
+    // المنسّق (الموجة 4): تقييم تقدّم حتمي بعد خطوة فاشلة نهائيًا. إعادة
+    // تخطيط واحدة بتعليمات صريحة، ثم تصعيد `loop-stalled` بدل دوامة لا نهائية.
+    if (orchestratorEnabled) {
+      const progress = evaluateLoopProgress({
+        attempts: orchAttempts.map((ok) => ({ ok })),
+        executedSteps: executed,
+        maxSteps: LOOP_MAX_STEPS,
+      });
+      orchLastStatus = progress.status;
+      const action = decideOrchestrationAction(progress, orchReplansUsed);
+      if (action === 'replan-once') {
+        orchReplansUsed += 1;
+        messages.push({
+          role: 'user',
+          content: JSON.stringify({
+            orchestrator_replan: {
+              reason: 'stalled',
+              consecutiveFailures: progress.consecutiveFailures,
+              instruction:
+                'Your approach stalled: the last attempts failed consecutively. Replan once with a different tool or a narrower scope; do not repeat the failed calls.',
+            },
+          }),
+        });
+      } else if (action === 'escalate-human') {
+        stopReason = 'loop-stalled';
+        break;
+      }
+    }
   }
 
   if (!stopReason) {

@@ -392,7 +392,9 @@ def live_numbers() -> dict[str, int]:
       في ملفات *.test.ts(x) — العدد المنفَّذ يطبعه Vitest عند التشغيل ولا
       يُثبَّت هنا، وإلا تقادم كما تقادم «1727 في 137» قبله.
     - المسارات: gated = route.ts خارج src/app/api/auth/، وprotected منها
-      ما يحمل requireUser نصيًا.
+      ما يحمل requireUser نصيًا أو يمر عبر غلاف withApiGuard السلكي — نفس
+      منهجية readinessScore.mjs وحارس liveDocNumbers حرفيًا، وإلا اختلف
+      العدد المعلن عن المقاس (33 مقابل 37 تاريخيًا).
     """
     test_files = _walk("tests", lambda n: n.endswith(".test.ts") or n.endswith(".test.tsx"))
     declared_re = re.compile(r"^\s*(?:it|test)(?:\.(?:only|skip|todo))?\s*\(", re.M)
@@ -404,8 +406,17 @@ def live_numbers() -> dict[str, int]:
     auth_prefix = "src/app/api/auth/"
     auth_surfaces = [p for p in route_files if str(p.relative_to(ROOT)).startswith(auth_prefix)]
     gated = [p for p in route_files if p not in auth_surfaces]
+    guard_src = (ROOT / "src/lib/apiGuard.ts").read_text(encoding="utf-8", errors="replace")
+    guard_wired = all(
+        token in guard_src
+        for token in ("requireUser", "enforceRateLimit", "checkCookieSameOrigin", "x-request-id")
+    )
     protected = sum(
-        1 for p in gated if "requireUser" in p.read_text(encoding="utf-8", errors="replace")
+        1
+        for p in gated
+        if (lambda text: "requireUser" in text or (guard_wired and "withApiGuard" in text))(
+            p.read_text(encoding="utf-8", errors="replace")
+        )
     )
     return {
         "test_files": len(test_files),

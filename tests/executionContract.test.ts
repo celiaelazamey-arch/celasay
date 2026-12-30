@@ -33,6 +33,8 @@ const REASON_STATUS: Record<ExecutionReasonCode, ExecutionStatus> = {
   'user-cancelled': 'interrupted',
   'loop-detected': 'interrupted',
   'step-cap-reached': 'interrupted',
+  'loop-cost-cap': 'interrupted',
+  'loop-stalled': 'interrupted',
   'scope-file-unauthorized': 'blocked',
   'prompt-injection-detected': 'blocked',
   'diff-approval-bypass-attempt': 'blocked',
@@ -61,7 +63,12 @@ describe('Core execution contract', () => {
   });
 
   it('accepts every documented reason code and rejects generic, unknown, or non-string values', () => {
-    expect(EXECUTION_REASON_CODES).toHaveLength(15);
+    // 17 = الـ15 الأصلية + رمزا الموجتين 1 و4 من خطة الطبقات الأربع
+    // (`loop-cost-cap` سقف التكلفة، `loop-stalled` تصعيد المنسّق) — امتداد عقد
+    // مقصود وموثّق في docs/LLM-RAG-AGENT-AGENTIC-INTEGRATION-PLAN-AR.md.
+    expect(EXECUTION_REASON_CODES).toHaveLength(17);
+    expect(EXECUTION_REASON_CODES).toContain('loop-cost-cap');
+    expect(EXECUTION_REASON_CODES).toContain('loop-stalled');
     for (const reason of EXECUTION_REASON_CODES) expect(isExecutionReasonCode(reason)).toBe(true);
     for (const value of ['policy-scope-denied', 'approval-required', 'free-form', null, 3]) {
       expect(isExecutionReasonCode(value)).toBe(false);

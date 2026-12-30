@@ -9,8 +9,8 @@
   },
   "corpus": {
     "source": "Git-tracked UTF-8 text files read from the local working tree",
-    "files": 921,
-    "sha256": "328faf4a7d2041a2d141be45e565ee8d307e5c7c751544498c616f7f4ffcf454",
+    "files": 931,
+    "sha256": "4ed7518be06435752cc59bb874e2c868d1ad0284d79ccb5bcc726c6a105e33db",
     "ranker": "src/lib/repoRetrieval.ts::rankFiles",
     "scannedCharactersPerFile": 8000,
     "beyondPrefixSymbolLookup": "exact whole code identifiers from query/alias variants across the remaining file content",
@@ -170,7 +170,7 @@
       "query": "كيف يرتب rankFiles ملفات مساحة العمل ويراعي سقف الأحرف عند بناء السياق؟",
       "expectedPath": "src/lib/repoRetrieval.ts",
       "expectedScore": 2,
-      "expectedRank": 7,
+      "expectedRank": 8,
       "foundInTop12": true,
       "top12": [
         {
@@ -183,6 +183,10 @@
         },
         {
           "path": "docs/EXTERNAL-REVIEW-PLAN-AR.md",
+          "score": 2
+        },
+        {
+          "path": "docs/LLM-RAG-AGENT-AGENTIC-INTEGRATION-PLAN-AR.md",
           "score": 2
         },
         {
@@ -210,15 +214,11 @@
           "score": 2
         },
         {
+          "path": "src/lib/unifiedRetrieval.ts",
+          "score": 2
+        },
+        {
           "path": "tests/layersL2.test.ts",
-          "score": 2
-        },
-        {
-          "path": "tests/repoRetrieval.test.ts",
-          "score": 2
-        },
-        {
-          "path": "tests/rulerFramesSuite.test.ts",
           "score": 2
         }
       ]
@@ -350,7 +350,7 @@
       "query": "ما الفرق بين المطابقة النصية الدقيقة ومطابقة الجذور الجزئية في البحث؟",
       "expectedPath": "src/lib/cells/search.ts",
       "expectedScore": 2,
-      "expectedRank": 31,
+      "expectedRank": 33,
       "foundInTop12": false,
       "top12": [
         {
@@ -367,6 +367,10 @@
         },
         {
           "path": "docs/EXTERNAL-REVIEW-PLAN-AR.md",
+          "score": 2
+        },
+        {
+          "path": "docs/LLM-RAG-AGENT-AGENTIC-INTEGRATION-PLAN-AR.md",
           "score": 2
         },
         {
@@ -395,10 +399,6 @@
         },
         {
           "path": "src/app/learn/legend-laws/page.tsx",
-          "score": 2
-        },
-        {
-          "path": "src/app/learn/neural-network/page.tsx",
           "score": 2
         }
       ]
@@ -438,6 +438,10 @@
           "score": 6
         },
         {
+          "path": "docs/LLM-RAG-AGENT-AGENTIC-INTEGRATION-PLAN-AR.md",
+          "score": 6
+        },
+        {
           "path": "e2e/auth-gate-flicker.spec.ts",
           "score": 6
         },
@@ -455,10 +459,6 @@
         },
         {
           "path": "src/app/api/auth/oauth/route.ts",
-          "score": 6
-        },
-        {
-          "path": "src/app/api/auth/session/route.ts",
           "score": 6
         }
       ]
@@ -614,6 +614,10 @@
           "score": 3
         },
         {
+          "path": "src/lib/agentEngine.ts",
+          "score": 3
+        },
+        {
           "path": "tests/localLearningLoop.test.ts",
           "score": 3
         },
@@ -635,10 +639,6 @@
         },
         {
           "path": "docs/CELIA-GOLDEN-RUNNER-DESIGN-AR.md",
-          "score": 2
-        },
-        {
-          "path": "docs/LAZY-MILLIONAIRE-EXECUTION-PLAN-AR.md",
           "score": 2
         }
       ]
@@ -678,6 +678,10 @@
           "score": 3
         },
         {
+          "path": "docs/LLM-RAG-AGENT-AGENTIC-INTEGRATION-PLAN-AR.md",
+          "score": 3
+        },
+        {
           "path": "docs/PRODUCTION-CLOSURE-PLAN-2026-12-26-AR.md",
           "score": 3
         },
@@ -695,10 +699,6 @@
         },
         {
           "path": "src/data/nexusMap.json",
-          "score": 3
-        },
-        {
-          "path": "src/lib/agentEngine.ts",
           "score": 3
         }
       ]
@@ -786,6 +786,10 @@
           "score": 4.5455
         },
         {
+          "path": "docs/LLM-RAG-AGENT-AGENTIC-INTEGRATION-PLAN-AR.md",
+          "score": 3
+        },
+        {
           "path": "docs/PRODUCTION-CLOSURE-PLAN-2026-12-26-AR.md",
           "score": 3
         },
@@ -816,10 +820,6 @@
         {
           "path": "tests/taskLifecycle.test.ts",
           "score": 3
-        },
-        {
-          "path": "docs/CELIA-OS-2027-GAP-AUDIT-AR.md",
-          "score": 2
         }
       ]
     },
@@ -890,7 +890,7 @@
       "query": "لو سألت عن ملف معين، إزاي rankFiles بيختار أعلى 12 ملف للسياق؟",
       "expectedPath": "src/lib/repoRetrieval.ts",
       "expectedScore": 2,
-      "expectedRank": 7,
+      "expectedRank": 8,
       "foundInTop12": true,
       "top12": [
         {
@@ -903,6 +903,10 @@
         },
         {
           "path": "docs/EXTERNAL-REVIEW-PLAN-AR.md",
+          "score": 2
+        },
+        {
+          "path": "docs/LLM-RAG-AGENT-AGENTIC-INTEGRATION-PLAN-AR.md",
           "score": 2
         },
         {
@@ -930,15 +934,11 @@
           "score": 2
         },
         {
+          "path": "src/lib/unifiedRetrieval.ts",
+          "score": 2
+        },
+        {
           "path": "tests/layersL2.test.ts",
-          "score": 2
-        },
-        {
-          "path": "tests/repoRetrieval.test.ts",
-          "score": 2
-        },
-        {
-          "path": "tests/rulerFramesSuite.test.ts",
           "score": 2
         }
       ]
@@ -1094,6 +1094,10 @@
           "score": 3
         },
         {
+          "path": "src/lib/agentEngine.ts",
+          "score": 3
+        },
+        {
           "path": "tests/localLearningLoop.test.ts",
           "score": 3
         },
@@ -1115,10 +1119,6 @@
         },
         {
           "path": "docs/CELIA-GOLDEN-RUNNER-DESIGN-AR.md",
-          "score": 2
-        },
-        {
-          "path": "docs/LAZY-MILLIONAIRE-EXECUTION-PLAN-AR.md",
           "score": 2
         }
       ]
@@ -1158,6 +1158,10 @@
           "score": 6
         },
         {
+          "path": "docs/LLM-RAG-AGENT-AGENTIC-INTEGRATION-PLAN-AR.md",
+          "score": 6
+        },
+        {
           "path": "e2e/auth-gate-flicker.spec.ts",
           "score": 6
         },
@@ -1175,10 +1179,6 @@
         },
         {
           "path": "src/app/api/auth/oauth/route.ts",
-          "score": 6
-        },
-        {
-          "path": "src/app/api/auth/session/route.ts",
           "score": 6
         }
       ]
@@ -1250,7 +1250,7 @@
       "query": "How does rankFiles combine path and body scores before selecting workspace context?",
       "expectedPath": "src/lib/repoRetrieval.ts",
       "expectedScore": 2,
-      "expectedRank": 7,
+      "expectedRank": 8,
       "foundInTop12": true,
       "top12": [
         {
@@ -1263,6 +1263,10 @@
         },
         {
           "path": "docs/EXTERNAL-REVIEW-PLAN-AR.md",
+          "score": 2
+        },
+        {
+          "path": "docs/LLM-RAG-AGENT-AGENTIC-INTEGRATION-PLAN-AR.md",
           "score": 2
         },
         {
@@ -1290,15 +1294,11 @@
           "score": 2
         },
         {
+          "path": "src/lib/unifiedRetrieval.ts",
+          "score": 2
+        },
+        {
           "path": "tests/layersL2.test.ts",
-          "score": 2
-        },
-        {
-          "path": "tests/repoRetrieval.test.ts",
-          "score": 2
-        },
-        {
-          "path": "tests/rulerFramesSuite.test.ts",
           "score": 2
         }
       ]
@@ -1638,6 +1638,10 @@
           "score": 3
         },
         {
+          "path": "docs/LLM-RAG-AGENT-AGENTIC-INTEGRATION-PLAN-AR.md",
+          "score": 3
+        },
+        {
           "path": "docs/VERIFICATION-REPORT-2026-12-12-AR.md",
           "score": 3
         },
@@ -1655,10 +1659,6 @@
         },
         {
           "path": "src/lib/semanticMemory.ts",
-          "score": 3
-        },
-        {
-          "path": "tests/rulerFramesSuite.test.ts",
           "score": 3
         }
       ]
@@ -1746,6 +1746,10 @@
           "score": 3
         },
         {
+          "path": "docs/LLM-RAG-AGENT-AGENTIC-INTEGRATION-PLAN-AR.md",
+          "score": 2
+        },
+        {
           "path": "docs/VERIFICATION-REPORT-2026-12-10-AR.md",
           "score": 2
         },
@@ -1775,10 +1779,6 @@
         },
         {
           "path": "src/lib/driveProjectSync.ts",
-          "score": 0.8
-        },
-        {
-          "path": "src/lib/intentPlanAlignment.ts",
           "score": 0.8
         }
       ]
@@ -1938,6 +1938,10 @@
           "score": 3
         },
         {
+          "path": "docs/LLM-RAG-AGENT-AGENTIC-INTEGRATION-PLAN-AR.md",
+          "score": 3
+        },
+        {
           "path": "docs/PRODUCTION-CLOSURE-PLAN-2026-12-26-AR.md",
           "score": 3
         },
@@ -1955,10 +1959,6 @@
         },
         {
           "path": "src/data/nexusMap.json",
-          "score": 3
-        },
-        {
-          "path": "src/lib/agentEngine.ts",
           "score": 3
         }
       ]

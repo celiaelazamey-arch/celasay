@@ -1,4 +1,5 @@
 import { sha256Hex } from '@/lib/executionProof';
+import type { TaskDossier } from '@/lib/taskDossier';
 import type { EvidenceDecisionVerdict } from '@/lib/evidenceDecision';
 
 /**
@@ -1231,5 +1232,64 @@ export async function buildShadowTaskLifecycle(input: {
     runnerStatePresent: false,
     snapshot,
     audit: await auditTaskLifecycle(snapshot),
+  };
+}
+
+/** إثبات ربط دورة الحياة بملف مهمة تشغيل فعلي (الموجة 4). */
+export interface TaskLifecycleLinkageProof {
+  verified: true;
+  /** بصمة الملف كما حُسبت من الكائن الفعلي ومُطابقت مع المُدخلة. */
+  dossierHash: string;
+  taskId: string;
+  contractHash: string;
+}
+
+export interface LinkedTaskLifecycleReport extends TaskLifecycleReport {
+  linkage: TaskLifecycleLinkageProof;
+}
+
+/**
+ * دورة حياة مربوطة بمثبت: تُبنى سلسلة الظل نفسها، لكن فقط بعد التحقق أن
+ * `dossier` هو ملف مهمة هذا التشغيل فعلًا — بصمته المُعاد حسابها تطابق
+ * `dossierHash`، ومعرّفه وعقدُه يطابقان مدخلات الباني. أي اختلاف يرمي
+ * `linkage-unproven` (المتصل يرجع لباني الظل ويُعلن ذلك).
+ *
+ * هذا إثبات سلامة ربط داخل العملية الواحدة (نفس الكائنات المنتجة في هذا
+ * التشغيل) — لا مصدر خارجي ولا سلطة تنفيذ: التقرير يبقى
+ * `shadow/advisory` بلا `RUNNING`، تمامًا كسابقه.
+ */
+export async function buildLinkedTaskLifecycle(input: {
+  taskId: string;
+  contractHash: string;
+  planHash: string;
+  intentAlignmentHash: string;
+  evidenceDecisionHash: string;
+  evidenceVerdict: EvidenceDecisionVerdict;
+  dossier: TaskDossier;
+  dossierHash: string;
+  occurredAtMs?: number;
+}): Promise<LinkedTaskLifecycleReport> {
+  if (!HASH_PATTERN.test(input.dossierHash)) throw new Error('linkage-unproven');
+  if (input.dossier.taskId !== input.taskId) throw new Error('linkage-unproven');
+  if (input.dossier.contractHash !== input.contractHash) throw new Error('linkage-unproven');
+  const recomputed = await hashTaskLifecycleBinding(input.dossier);
+  if (recomputed !== input.dossierHash) throw new Error('linkage-unproven');
+  const report = await buildShadowTaskLifecycle({
+    taskId: input.taskId,
+    contractHash: input.contractHash,
+    planHash: input.planHash,
+    intentAlignmentHash: input.intentAlignmentHash,
+    evidenceDecisionHash: input.evidenceDecisionHash,
+    evidenceVerdict: input.evidenceVerdict,
+    occurredAtMs: input.occurredAtMs,
+  });
+  return {
+    ...report,
+    linkage: {
+      verified: true,
+      dossierHash: input.dossierHash,
+      taskId: input.taskId,
+      contractHash: input.contractHash,
+    },
   };
 }

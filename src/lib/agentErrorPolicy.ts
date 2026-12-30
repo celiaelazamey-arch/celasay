@@ -17,7 +17,9 @@ export function sanitizeFallbackReason(err: unknown): string {
     msg === 'loop-step-cap' ||
     msg === 'loop-budget-exceeded' ||
     msg === 'loop-detected' ||
-    msg === 'loop-oscillation'
+    msg === 'loop-oscillation' ||
+    msg === 'loop-cost-cap' ||
+    msg === 'loop-stalled'
   ) {
     return msg;
   }

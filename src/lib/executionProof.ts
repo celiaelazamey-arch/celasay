@@ -67,6 +67,8 @@ export const EXECUTION_REASON_CODES = [
   'prompt-injection-detected',
   'diff-approval-bypass-attempt',
   'provider-timeout',
+  'loop-cost-cap',
+  'loop-stalled',
   'retry-exhausted',
   'evidence-missing',
   'evidence-stale',
@@ -82,13 +84,15 @@ export type BlockedReasonCode = Extract<
 export type InterruptedReasonCode = Extract<
   ExecutionReasonCode,
   'budget-threshold-approval-required' | 'wall-clock-timeout' | 'user-cancelled' |
-    'loop-detected' | 'step-cap-reached' | 'provider-timeout'
+    'loop-detected' | 'step-cap-reached' | 'provider-timeout' | 'loop-cost-cap' | 'loop-stalled'
 >;
 export type ShadowStopReason =
   | 'loop-detected'
   | 'loop-oscillation'
   | 'loop-step-cap'
   | 'loop-budget-exceeded'
+  | 'loop-cost-cap'
+  | 'loop-stalled'
   | 'budget-threshold-approval-required'
   | 'wall-clock-timeout'
   | 'user-cancelled'
@@ -118,6 +122,8 @@ const REASON_STATUS: Record<ExecutionReasonCode, ExecutionStatus> = {
   'user-cancelled': 'interrupted',
   'loop-detected': 'interrupted',
   'step-cap-reached': 'interrupted',
+  'loop-cost-cap': 'interrupted',
+  'loop-stalled': 'interrupted',
   'scope-file-unauthorized': 'blocked',
   'prompt-injection-detected': 'blocked',
   'diff-approval-bypass-attempt': 'blocked',
@@ -589,10 +595,12 @@ export async function buildShadowProof(input: ShadowProofInput): Promise<ShadowP
   const stopReason: unknown = input.stopReason;
   const isLoopStop = stopReason === 'loop-detected' || stopReason === 'loop-oscillation';
   const isStepCap = stopReason === 'loop-step-cap' || stopReason === 'loop-budget-exceeded';
+  const isCostCap = stopReason === 'loop-cost-cap';
+  const isStalledStop = stopReason === 'loop-stalled';
   const isInterruptedReason = stopReason === 'budget-threshold-approval-required' ||
     stopReason === 'wall-clock-timeout' || stopReason === 'user-cancelled' ||
     stopReason === 'provider-timeout';
-  const knownStop = isLoopStop || isStepCap || isInterruptedReason;
+  const knownStop = isLoopStop || isStepCap || isCostCap || isStalledStop || isInterruptedReason;
   const taskBlockReason: unknown = input.taskBlockReason;
   const validTaskBlockReason = taskBlockReason === 'scope-file-unauthorized' ||
     taskBlockReason === 'prompt-injection-detected' ||
@@ -613,7 +621,11 @@ export async function buildShadowProof(input: ShadowProofInput): Promise<ShadowP
         ? 'loop-detected'
         : isStepCap
           ? 'step-cap-reached'
-          : isInterruptedReason
+          : isCostCap
+            ? 'loop-cost-cap'
+            : isStalledStop
+              ? 'loop-stalled'
+              : isInterruptedReason
             ? stopReason as InterruptedReasonCode
             : 'outcome-unobservable';
   const unknownOutcome = stopReason !== null || validTaskBlockReason;
