@@ -132,8 +132,8 @@
       "percent": 30.0
     }
   ],
-  "modules": 263,
-  "reachable": 244,
+  "modules": 264,
+  "reachable": 245,
   "unlinked": [
     "src/lib/architectureEvidence.ts",
     "src/lib/cells/arabicCell.ts",
@@ -186,7 +186,7 @@
     "communities": [
       {
         "id": "C0",
-        "size": 50,
+        "size": 47,
         "members": [
           "src/app/api/admin/entitlements/route.ts",
           "src/app/api/agent/queue/drain/route.ts",
@@ -206,14 +206,12 @@
           "src/app/api/connectors/google-drive/callback/route.ts",
           "src/app/api/connectors/google-drive/connect/route.ts",
           "src/app/api/connectors/google-drive/status/route.ts",
-          "src/app/api/connectors/google-workspace/route.ts",
           "src/app/api/connectors/linear/callback/route.ts",
           "src/app/api/connectors/linear/connect/route.ts",
           "src/app/api/connectors/linear/status/route.ts",
           "src/app/api/connectors/notion/callback/route.ts",
           "src/app/api/connectors/notion/connect/route.ts",
           "src/app/api/connectors/notion/status/route.ts",
-          "src/app/api/diagnostics/route.ts",
           "src/app/api/github/route.ts",
           "src/app/api/health/subsystems/route.ts",
           "src/app/api/pcp/grants/route.ts",
@@ -227,7 +225,6 @@
           "src/lib/csrfGuard.ts",
           "src/lib/mfaFlag.ts",
           "src/lib/mfaPolicy.ts",
-          "src/lib/operationalAudit.ts",
           "src/lib/purgeToken.ts",
           "src/lib/rateLimit.ts",
           "src/lib/requireAuth.ts",
@@ -254,9 +251,10 @@
       },
       {
         "id": "C2",
-        "size": 14,
+        "size": 15,
         "members": [
           "src/app/api/connectors/dropbox/account/route.ts",
+          "src/app/api/connectors/google-workspace/route.ts",
           "src/app/api/connectors/linear/issues/route.ts",
           "src/app/api/health/route.ts",
           "src/lib/connectorMetrics.ts",
@@ -274,13 +272,15 @@
       },
       {
         "id": "C3",
-        "size": 5,
+        "size": 7,
         "members": [
           "src/app/api/connectors/dropbox/disconnect/route.ts",
           "src/app/api/connectors/github/disconnect/route.ts",
+          "src/app/api/connectors/google-drive/disconnect/route.ts",
           "src/app/api/connectors/linear/disconnect/route.ts",
           "src/app/api/connectors/notion/disconnect/route.ts",
-          "src/lib/apiGuard.ts"
+          "src/lib/apiGuard.ts",
+          "src/lib/operationalAudit.ts"
         ]
       },
       {
@@ -294,6 +294,17 @@
       },
       {
         "id": "C5",
+        "size": 5,
+        "members": [
+          "src/app/api/diagnostics/route.ts",
+          "src/lib/boundedResponse.ts",
+          "src/lib/llmTransport.ts",
+          "src/lib/pcp/client.ts",
+          "src/lib/ssrfGuard.ts"
+        ]
+      },
+      {
+        "id": "C6",
         "size": 3,
         "members": [
           "src/app/api/leaderboard/route.ts",
@@ -302,7 +313,7 @@
         ]
       },
       {
-        "id": "C6",
+        "id": "C7",
         "size": 4,
         "members": [
           "src/app/api/nexus/route.ts",
@@ -312,7 +323,7 @@
         ]
       },
       {
-        "id": "C7",
+        "id": "C8",
         "size": 5,
         "members": [
           "src/app/api/pcp/0.5/[cap]/[...path]/route.ts",
@@ -323,7 +334,7 @@
         ]
       },
       {
-        "id": "C8",
+        "id": "C9",
         "size": 3,
         "members": [
           "src/app/api/supabase/route.ts",
@@ -332,28 +343,28 @@
         ]
       },
       {
-        "id": "C9",
+        "id": "C10",
         "size": 1,
         "members": [
           "src/app/error.tsx"
         ]
       },
       {
-        "id": "C10",
+        "id": "C11",
         "size": 1,
         "members": [
           "src/app/global-error.tsx"
         ]
       },
       {
-        "id": "C11",
+        "id": "C12",
         "size": 1,
         "members": [
           "src/app/layout.tsx"
         ]
       },
       {
-        "id": "C12",
+        "id": "C13",
         "size": 2,
         "members": [
           "src/app/learn/ai-history/page.tsx",
@@ -361,7 +372,7 @@
         ]
       },
       {
-        "id": "C13",
+        "id": "C14",
         "size": 2,
         "members": [
           "src/app/learn/ai-roadmap/page.tsx",
@@ -369,7 +380,7 @@
         ]
       },
       {
-        "id": "C14",
+        "id": "C15",
         "size": 2,
         "members": [
           "src/app/learn/elzero-journey/page.tsx",
@@ -377,7 +388,7 @@
         ]
       },
       {
-        "id": "C15",
+        "id": "C16",
         "size": 2,
         "members": [
           "src/app/learn/legend-laws/page.tsx",
@@ -385,7 +396,7 @@
         ]
       },
       {
-        "id": "C16",
+        "id": "C17",
         "size": 2,
         "members": [
           "src/app/learn/neural-network/page.tsx",
@@ -393,7 +404,7 @@
         ]
       },
       {
-        "id": "C17",
+        "id": "C18",
         "size": 5,
         "members": [
           "src/app/learn/page.tsx",
@@ -404,7 +415,7 @@
         ]
       },
       {
-        "id": "C18",
+        "id": "C19",
         "size": 2,
         "members": [
           "src/app/legends/page.tsx",
@@ -412,14 +423,14 @@
         ]
       },
       {
-        "id": "C19",
+        "id": "C20",
         "size": 1,
         "members": [
           "src/app/loading.tsx"
         ]
       },
       {
-        "id": "C20",
+        "id": "C21",
         "size": 6,
         "members": [
           "src/app/manus-tour/page.tsx",
@@ -431,14 +442,14 @@
         ]
       },
       {
-        "id": "C21",
+        "id": "C22",
         "size": 1,
         "members": [
           "src/app/not-found.tsx"
         ]
       },
       {
-        "id": "C22",
+        "id": "C23",
         "size": 8,
         "members": [
           "src/app/page.tsx",
@@ -452,7 +463,7 @@
         ]
       },
       {
-        "id": "C23",
+        "id": "C24",
         "size": 2,
         "members": [
           "src/app/preview-tab/page.tsx",
@@ -460,7 +471,7 @@
         ]
       },
       {
-        "id": "C24",
+        "id": "C25",
         "size": 2,
         "members": [
           "src/app/quran/page.tsx",
@@ -468,21 +479,21 @@
         ]
       },
       {
-        "id": "C25",
+        "id": "C26",
         "size": 1,
         "members": [
           "src/app/robots.ts"
         ]
       },
       {
-        "id": "C26",
+        "id": "C27",
         "size": 1,
         "members": [
           "src/app/sitemap.ts"
         ]
       },
       {
-        "id": "C27",
+        "id": "C28",
         "size": 3,
         "members": [
           "src/app/system/page.tsx",
@@ -491,7 +502,7 @@
         ]
       },
       {
-        "id": "C28",
+        "id": "C29",
         "size": 2,
         "members": [
           "src/app/tools/diff/page.tsx",
@@ -499,7 +510,7 @@
         ]
       },
       {
-        "id": "C29",
+        "id": "C30",
         "size": 5,
         "members": [
           "src/components/AgentChatPanel.tsx",
@@ -510,7 +521,7 @@
         ]
       },
       {
-        "id": "C30",
+        "id": "C31",
         "size": 3,
         "members": [
           "src/components/AuthModal.tsx",
@@ -519,7 +530,7 @@
         ]
       },
       {
-        "id": "C31",
+        "id": "C32",
         "size": 2,
         "members": [
           "src/components/AutomationsView.tsx",
@@ -527,7 +538,7 @@
         ]
       },
       {
-        "id": "C32",
+        "id": "C33",
         "size": 4,
         "members": [
           "src/components/ConnectorsModal.tsx",
@@ -537,7 +548,7 @@
         ]
       },
       {
-        "id": "C33",
+        "id": "C34",
         "size": 4,
         "members": [
           "src/components/MfaSecuritySection.tsx",
@@ -547,7 +558,7 @@
         ]
       },
       {
-        "id": "C34",
+        "id": "C35",
         "size": 4,
         "members": [
           "src/components/Sidebar.tsx",
@@ -557,7 +568,7 @@
         ]
       },
       {
-        "id": "C35",
+        "id": "C36",
         "size": 2,
         "members": [
           "src/components/WideResearchView.tsx",
@@ -565,7 +576,7 @@
         ]
       },
       {
-        "id": "C36",
+        "id": "C37",
         "size": 3,
         "members": [
           "src/components/WorkspaceStudio.tsx",
@@ -574,7 +585,7 @@
         ]
       },
       {
-        "id": "C37",
+        "id": "C38",
         "size": 7,
         "members": [
           "src/lib/accountEntitlements.ts",
@@ -587,7 +598,7 @@
         ]
       },
       {
-        "id": "C38",
+        "id": "C39",
         "size": 8,
         "members": [
           "src/lib/adaptiveRouter.ts",
@@ -601,7 +612,7 @@
         ]
       },
       {
-        "id": "C39",
+        "id": "C40",
         "size": 5,
         "members": [
           "src/lib/agentAllowance.ts",
@@ -612,7 +623,7 @@
         ]
       },
       {
-        "id": "C40",
+        "id": "C41",
         "size": 3,
         "members": [
           "src/lib/agentQuota.ts",
@@ -621,20 +632,10 @@
         ]
       },
       {
-        "id": "C41",
+        "id": "C42",
         "size": 1,
         "members": [
           "src/lib/architectureEvidence.ts"
-        ]
-      },
-      {
-        "id": "C42",
-        "size": 4,
-        "members": [
-          "src/lib/boundedResponse.ts",
-          "src/lib/llmTransport.ts",
-          "src/lib/pcp/client.ts",
-          "src/lib/ssrfGuard.ts"
         ]
       },
       {
@@ -788,9 +789,9 @@
       {
         "path": "src/app/api",
         "region": "ميناء البوابات",
-        "members": 44,
+        "members": 45,
         "majorityCommunity": "C0",
-        "share": 0.7045
+        "share": 0.6444
       },
       {
         "path": "src/lib/cells",
@@ -810,7 +811,7 @@
         "path": "src/components",
         "region": "أحياء الواجهة",
         "members": 27,
-        "majorityCommunity": "C29",
+        "majorityCommunity": "C30",
         "share": 0.1852
       },
       {
@@ -1013,6 +1014,14 @@
       },
       {
         "file": "src/app/api/connectors/google-drive/connect/route.ts",
+        "region": "ميناء البوابات",
+        "importsRegions": [
+          "وزارات العاصمة"
+        ],
+        "articulation": false
+      },
+      {
+        "file": "src/app/api/connectors/google-drive/disconnect/route.ts",
         "region": "ميناء البوابات",
         "importsRegions": [
           "وزارات العاصمة"

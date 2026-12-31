@@ -377,6 +377,7 @@ export const SYSTEM_ARCHITECTURE = {
         apiRoute('/api/connectors/google-drive/connect', ['GET'], 'signed-in', 'بدء OAuth لـGoogle Drive.'),
         apiRoute('/api/connectors/google-drive', ['GET', 'POST'], 'signed-in', 'حالة Drive ومزامنة ملف المشروع بطلب مستخدم.'),
         apiRoute('/api/connectors/google-drive/status', ['GET'], 'signed-in', 'حالة ربط Google Drive للمستخدم الحالي.'),
+        apiRoute('/api/connectors/google-drive/disconnect', ['POST'], 'signed-in', 'فصل Google Drive وإلغاء التخزين المحلي.'),
         apiRoute('/api/connectors/google-workspace', ['GET', 'POST'], 'signed-in', 'قراءة خدمات Google Workspace وإنشاء مسودة Gmail فقط.'),
         apiRoute('/api/connectors/linear/callback', ['GET'], 'signed-in', 'إكمال OAuth لـLinear.'),
         apiRoute('/api/connectors/linear/connect', ['GET'], 'signed-in', 'بدء OAuth لـLinear.'),
