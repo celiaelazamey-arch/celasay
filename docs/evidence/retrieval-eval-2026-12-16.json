@@ -9,8 +9,8 @@
   },
   "corpus": {
     "source": "Git-tracked UTF-8 text files read from the local working tree",
-    "files": 936,
-    "sha256": "0b0526a1b350fd4160222fd0466ac781092eda56b60fcaa92af6ea23da377ac0",
+    "files": 937,
+    "sha256": "62647863019984930b8a7d10700144d2c3927c9bff26e2be9ee00a4d5f7c67d9",
     "ranker": "src/lib/repoRetrieval.ts::rankFiles",
     "scannedCharactersPerFile": 8000,
     "beyondPrefixSymbolLookup": "exact whole code identifiers from query/alias variants across the remaining file content",
@@ -710,11 +710,15 @@
       "query": "كيف يضمّن مُجمّع المعاينة ملفات التطبيق المحلية ويعزلها داخل إطار آمن؟",
       "expectedPath": "src/lib/previewBundle.ts",
       "expectedScore": 6,
-      "expectedRank": 2,
+      "expectedRank": 3,
       "foundInTop12": true,
       "top12": [
         {
           "path": "docs/EXTERNAL-SOURCE-REGISTER-AR.md",
+          "score": 6
+        },
+        {
+          "path": "docs/SANDBOX-PROVIDER-DECISION-MEMO-AR.md",
           "score": 6
         },
         {
@@ -755,10 +759,6 @@
         },
         {
           "path": "docs/RABBANI-LAWS-CRITIQUE-AR.md",
-          "score": 3
-        },
-        {
-          "path": "README.md",
           "score": 3
         }
       ]
@@ -1850,11 +1850,15 @@
       "query": "هل previewBundle بيمنع external scripts وnetwork requests جوه iframe؟",
       "expectedPath": "src/lib/previewBundle.ts",
       "expectedScore": 6,
-      "expectedRank": 2,
+      "expectedRank": 3,
       "foundInTop12": true,
       "top12": [
         {
           "path": "docs/EXTERNAL-SOURCE-REGISTER-AR.md",
+          "score": 6
+        },
+        {
+          "path": "docs/SANDBOX-PROVIDER-DECISION-MEMO-AR.md",
           "score": 6
         },
         {
@@ -1895,10 +1899,6 @@
         },
         {
           "path": "docs/RABBANI-LAWS-CRITIQUE-AR.md",
-          "score": 3
-        },
-        {
-          "path": "README.md",
           "score": 3
         }
       ]
