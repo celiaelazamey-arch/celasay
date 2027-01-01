@@ -9,8 +9,8 @@
   },
   "corpus": {
     "source": "Git-tracked UTF-8 text files read from the local working tree",
-    "files": 938,
-    "sha256": "984405ebd2645e9ccfdb71fb0905d5fd188267ad5a256fc784a00c1845a3468d",
+    "files": 939,
+    "sha256": "5254e101d11ee41cedd844d8d6e156c90a106a9b9760e1c6d0a58683644e42f2",
     "ranker": "src/lib/repoRetrieval.ts::rankFiles",
     "scannedCharactersPerFile": 8000,
     "beyondPrefixSymbolLookup": "exact whole code identifiers from query/alias variants across the remaining file content",
@@ -710,11 +710,15 @@
       "query": "كيف يضمّن مُجمّع المعاينة ملفات التطبيق المحلية ويعزلها داخل إطار آمن؟",
       "expectedPath": "src/lib/previewBundle.ts",
       "expectedScore": 6,
-      "expectedRank": 4,
+      "expectedRank": 5,
       "foundInTop12": true,
       "top12": [
         {
           "path": "docs/EXTERNAL-SOURCE-REGISTER-AR.md",
+          "score": 6
+        },
+        {
+          "path": "docs/SANDBOX-POC-EXECUTION-PLAN-AR.md",
           "score": 6
         },
         {
@@ -755,10 +759,6 @@
         },
         {
           "path": "docs/GITHUB-FREE-PLAN-ASSESSMENT.md",
-          "score": 3
-        },
-        {
-          "path": "docs/PRODUCTION-CLOSURE-PLAN-2026-12-26-AR.md",
           "score": 3
         }
       ]
@@ -1850,11 +1850,15 @@
       "query": "هل previewBundle بيمنع external scripts وnetwork requests جوه iframe؟",
       "expectedPath": "src/lib/previewBundle.ts",
       "expectedScore": 6,
-      "expectedRank": 4,
+      "expectedRank": 5,
       "foundInTop12": true,
       "top12": [
         {
           "path": "docs/EXTERNAL-SOURCE-REGISTER-AR.md",
+          "score": 6
+        },
+        {
+          "path": "docs/SANDBOX-POC-EXECUTION-PLAN-AR.md",
           "score": 6
         },
         {
@@ -1895,10 +1899,6 @@
         },
         {
           "path": "docs/GITHUB-FREE-PLAN-ASSESSMENT.md",
-          "score": 3
-        },
-        {
-          "path": "docs/PRODUCTION-CLOSURE-PLAN-2026-12-26-AR.md",
           "score": 3
         }
       ]
