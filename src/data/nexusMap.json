@@ -6,10 +6,10 @@
     "repo": "celiaelazamey-arch/celasay",
     "productionUrl": "https://celasay.pro",
     "healthPath": "/api/health",
-    "repoFiles": 1012,
-    "driveFiles": 128,
+    "repoFiles": 1013,
+    "driveFiles": 129,
     "drivePresent": 79,
-    "drivePending": 49,
+    "drivePending": 50,
     "driveManifestAt": "2026-12-12"
   },
   "rule": {
@@ -18,8 +18,8 @@
     "vercelScope": "إحالة README.md إلى / فقط؛ ليست جرد نشر أو مسارات منشورة"
   },
   "counts": {
-    "github": 1012,
-    "drive": 128,
+    "github": 1013,
+    "drive": 129,
     "vercel": 1
   },
   "entries": [
@@ -1176,6 +1176,16 @@
       "driveState": "pending"
     },
     {
+      "path": "docs/SANDBOX-THREAT-MODEL-AR.md",
+      "surfaces": [
+        "github",
+        "drive"
+      ],
+      "driveName": "120 · SANDBOX-THREAT-MODEL-AR.md",
+      "driveFolder": "celasay",
+      "driveState": "pending"
+    },
+    {
       "path": "docs/SECURITY-FLASHCARDS-AR.md",
       "surfaces": [
         "github",
@@ -1231,7 +1241,7 @@
         "github",
         "drive"
       ],
-      "driveName": "120 · STATUS-INDEX.md",
+      "driveName": "121 · STATUS-INDEX.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -1251,7 +1261,7 @@
         "github",
         "drive"
       ],
-      "driveName": "121 · SUPABASE-UNIFY-KIT-AR.md",
+      "driveName": "122 · SUPABASE-UNIFY-KIT-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -1261,7 +1271,7 @@
         "github",
         "drive"
       ],
-      "driveName": "122 · SWE-BENCHMARK-2027-PLAN-AR.md",
+      "driveName": "123 · SWE-BENCHMARK-2027-PLAN-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -1271,7 +1281,7 @@
         "github",
         "drive"
       ],
-      "driveName": "123 · TASK-DOSSIER-TRUSTED-RUNNER-DESIGN-AR.md",
+      "driveName": "124 · TASK-DOSSIER-TRUSTED-RUNNER-DESIGN-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -1281,7 +1291,7 @@
         "github",
         "drive"
       ],
-      "driveName": "124 · TENANT-ROLLOUT-AR.md",
+      "driveName": "125 · TENANT-ROLLOUT-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -1321,7 +1331,7 @@
         "github",
         "drive"
       ],
-      "driveName": "125 · VERIFICATION-REPORT-2026-12-12-AR.md",
+      "driveName": "126 · VERIFICATION-REPORT-2026-12-12-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -1331,7 +1341,7 @@
         "github",
         "drive"
       ],
-      "driveName": "126 · VERIFICATION-REPORT-2026-12-12-B-AR.md",
+      "driveName": "127 · VERIFICATION-REPORT-2026-12-12-B-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -1341,7 +1351,7 @@
         "github",
         "drive"
       ],
-      "driveName": "127 · VERIFICATION-REPORT-2026-12-17-AR.md",
+      "driveName": "128 · VERIFICATION-REPORT-2026-12-17-AR.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
@@ -1415,7 +1425,7 @@
         "github",
         "drive"
       ],
-      "driveName": "128 · drive-index-rollout.md",
+      "driveName": "129 · drive-index-rollout.md",
       "driveFolder": "celasay",
       "driveState": "pending"
     },
