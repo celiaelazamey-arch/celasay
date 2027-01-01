@@ -768,17 +768,23 @@ describe('POST /api/auth/signin & /api/auth/signup full branch coverage', () => 
     });
 
     vi.restoreAllMocks();
-    mockRouteClient({
-      signUp: vi.fn(async () => ({
-        data: { user: { id: 'u-pending', email: 'a@b.com' }, session: null },
-        error: null,
-      })),
-    });
+    const signUpSpy = vi.fn(async () => ({
+      data: { user: { id: 'u-pending', email: 'a@b.com' }, session: null },
+      error: null,
+    }));
+    mockRouteClient({ signUp: signUpSpy });
     const rConfirm = await signupPost(
-      new NextRequest('https://celasay.vercel.app/api/auth/signup', {
+      new NextRequest('http://lohttps//celasay.vercel.appcalhost:3000/api/auth/signup', {
         method: 'POST',
         headers: { 'x-forwarded-for': nextIp() },
         body: JSON.stringify({ email: 'a@b.com', password: 'password123' }),
+      })
+    );
+    // The confirmation link must use the canonical origin, never a raw
+    // proxy-mangled Host header.
+    expect(signUpSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        options: { emailRedirectTo: 'https://celasay.vercel.app/api/auth/callback' },
       })
     );
     expect(rConfirm.status).toBe(200);

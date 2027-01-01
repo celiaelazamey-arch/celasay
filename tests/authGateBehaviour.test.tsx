@@ -112,4 +112,43 @@ describe('sign-in gate: behaviour, not source text', () => {
     );
     expect(container.innerHTML).toBe('');
   });
+
+  it('shows the MFA challenge, not the email form, for an AAL1 session with an enrolled factor', () => {
+    render(
+      <AuthModal
+        open
+        lang="ar"
+        user={null}
+        variant="page"
+        mfaRequiredFactorId="factor-123"
+        mfaPendingUser={{ id: 'user-1', email: 'person@example.com' }}
+        onClose={noop}
+        onAuthChange={noop}
+      />
+    );
+    expect(document.getElementById('mfa-challenge-code')).toBeTruthy();
+    expect(document.querySelector('input[type="email"]')).toBeNull();
+  });
+
+  it('switches to the MFA challenge when the requirement arrives after mount', async () => {
+    const { rerender } = renderGate(null);
+    expect(document.querySelector('input[type="email"]')).toBeTruthy();
+
+    rerender(
+      <AuthModal
+        open
+        lang="ar"
+        user={null}
+        variant="page"
+        mfaRequiredFactorId="factor-123"
+        mfaPendingUser={{ id: 'user-1', email: 'person@example.com' }}
+        onClose={noop}
+        onAuthChange={noop}
+      />
+    );
+    await waitFor(() => {
+      expect(document.getElementById('mfa-challenge-code')).toBeTruthy();
+    });
+    expect(document.querySelector('input[type="email"]')).toBeNull();
+  });
 });
