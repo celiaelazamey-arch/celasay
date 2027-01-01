@@ -186,10 +186,9 @@
     "communities": [
       {
         "id": "C0",
-        "size": 50,
+        "size": 22,
         "members": [
           "src/app/api/admin/entitlements/route.ts",
-          "src/app/api/agent/queue/drain/route.ts",
           "src/app/api/auth/callback/route.ts",
           "src/app/api/auth/mfa/route.ts",
           "src/app/api/auth/oauth/route.ts",
@@ -197,42 +196,15 @@
           "src/app/api/auth/signin/route.ts",
           "src/app/api/auth/signout/route.ts",
           "src/app/api/auth/signup/route.ts",
-          "src/app/api/connectors/dropbox/callback/route.ts",
-          "src/app/api/connectors/dropbox/connect/route.ts",
-          "src/app/api/connectors/dropbox/status/route.ts",
-          "src/app/api/connectors/github/callback/route.ts",
-          "src/app/api/connectors/github/connect/route.ts",
-          "src/app/api/connectors/github/status/route.ts",
-          "src/app/api/connectors/google-drive/callback/route.ts",
-          "src/app/api/connectors/google-drive/connect/route.ts",
-          "src/app/api/connectors/google-drive/status/route.ts",
-          "src/app/api/connectors/google-workspace/route.ts",
-          "src/app/api/connectors/linear/callback/route.ts",
-          "src/app/api/connectors/linear/connect/route.ts",
-          "src/app/api/connectors/linear/status/route.ts",
-          "src/app/api/connectors/notion/callback/route.ts",
-          "src/app/api/connectors/notion/connect/route.ts",
-          "src/app/api/connectors/notion/status/route.ts",
-          "src/app/api/diagnostics/route.ts",
-          "src/app/api/github/route.ts",
-          "src/app/api/health/subsystems/route.ts",
           "src/app/api/pcp/grants/route.ts",
-          "src/app/api/supabase/purge/route.ts",
           "src/app/api/vercel/route.ts",
           "src/lib/authErrorCodes.ts",
+          "src/lib/authMessages.ts",
           "src/lib/authRedirectOrigin.ts",
           "src/lib/bodyGuard.ts",
-          "src/lib/connectorAuth.ts",
-          "src/lib/connectorMessages.ts",
           "src/lib/csrfGuard.ts",
-          "src/lib/mfaFlag.ts",
           "src/lib/mfaPolicy.ts",
-          "src/lib/operationalAudit.ts",
-          "src/lib/purgeToken.ts",
-          "src/lib/rateLimit.ts",
-          "src/lib/requireAuth.ts",
           "src/lib/structuredLog.ts",
-          "src/lib/supabaseAuth.ts",
           "src/lib/supabaseBrowserAuth.ts",
           "src/lib/supabaseServerAuth.ts",
           "src/lib/supabaseWriteGuard.ts",
@@ -242,6 +214,38 @@
       },
       {
         "id": "C1",
+        "size": 26,
+        "members": [
+          "src/app/api/agent/queue/drain/route.ts",
+          "src/app/api/connectors/dropbox/callback/route.ts",
+          "src/app/api/connectors/dropbox/connect/route.ts",
+          "src/app/api/connectors/dropbox/status/route.ts",
+          "src/app/api/connectors/github/callback/route.ts",
+          "src/app/api/connectors/github/connect/route.ts",
+          "src/app/api/connectors/github/status/route.ts",
+          "src/app/api/connectors/google-drive/callback/route.ts",
+          "src/app/api/connectors/google-drive/connect/route.ts",
+          "src/app/api/connectors/google-drive/status/route.ts",
+          "src/app/api/connectors/linear/callback/route.ts",
+          "src/app/api/connectors/linear/connect/route.ts",
+          "src/app/api/connectors/linear/status/route.ts",
+          "src/app/api/connectors/notion/callback/route.ts",
+          "src/app/api/connectors/notion/connect/route.ts",
+          "src/app/api/connectors/notion/status/route.ts",
+          "src/app/api/diagnostics/route.ts",
+          "src/app/api/github/route.ts",
+          "src/app/api/health/subsystems/route.ts",
+          "src/app/api/leaderboard/route.ts",
+          "src/lib/connectorAuth.ts",
+          "src/lib/connectorMessages.ts",
+          "src/lib/operationalAudit.ts",
+          "src/lib/rateLimit.ts",
+          "src/lib/requireAuth.ts",
+          "src/lib/supabaseAuth.ts"
+        ]
+      },
+      {
+        "id": "C2",
         "size": 6,
         "members": [
           "src/app/api/agent/route.ts",
@@ -253,10 +257,11 @@
         ]
       },
       {
-        "id": "C2",
-        "size": 14,
+        "id": "C3",
+        "size": 15,
         "members": [
           "src/app/api/connectors/dropbox/account/route.ts",
+          "src/app/api/connectors/google-workspace/route.ts",
           "src/app/api/connectors/linear/issues/route.ts",
           "src/app/api/health/route.ts",
           "src/lib/connectorMetrics.ts",
@@ -273,7 +278,7 @@
         ]
       },
       {
-        "id": "C3",
+        "id": "C4",
         "size": 5,
         "members": [
           "src/app/api/connectors/dropbox/disconnect/route.ts",
@@ -284,21 +289,12 @@
         ]
       },
       {
-        "id": "C4",
+        "id": "C5",
         "size": 3,
         "members": [
           "src/app/api/connectors/google-drive/route.ts",
           "src/lib/driveProjectSync.ts",
           "src/lib/driveScopePolicy.ts"
-        ]
-      },
-      {
-        "id": "C5",
-        "size": 3,
-        "members": [
-          "src/app/api/leaderboard/route.ts",
-          "src/lib/battleReceipt.ts",
-          "src/lib/liveLeaderboard.ts"
         ]
       },
       {
@@ -326,34 +322,43 @@
         "id": "C8",
         "size": 3,
         "members": [
+          "src/app/api/supabase/purge/route.ts",
+          "src/lib/purgeControl.ts",
+          "src/lib/purgeToken.ts"
+        ]
+      },
+      {
+        "id": "C9",
+        "size": 3,
+        "members": [
           "src/app/api/supabase/route.ts",
           "src/lib/semanticProbe.ts",
           "src/lib/semanticProbeHook.ts"
         ]
       },
       {
-        "id": "C9",
+        "id": "C10",
         "size": 1,
         "members": [
           "src/app/error.tsx"
         ]
       },
       {
-        "id": "C10",
+        "id": "C11",
         "size": 1,
         "members": [
           "src/app/global-error.tsx"
         ]
       },
       {
-        "id": "C11",
+        "id": "C12",
         "size": 1,
         "members": [
           "src/app/layout.tsx"
         ]
       },
       {
-        "id": "C12",
+        "id": "C13",
         "size": 2,
         "members": [
           "src/app/learn/ai-history/page.tsx",
@@ -361,7 +366,7 @@
         ]
       },
       {
-        "id": "C13",
+        "id": "C14",
         "size": 2,
         "members": [
           "src/app/learn/ai-roadmap/page.tsx",
@@ -369,7 +374,7 @@
         ]
       },
       {
-        "id": "C14",
+        "id": "C15",
         "size": 2,
         "members": [
           "src/app/learn/elzero-journey/page.tsx",
@@ -377,7 +382,7 @@
         ]
       },
       {
-        "id": "C15",
+        "id": "C16",
         "size": 2,
         "members": [
           "src/app/learn/legend-laws/page.tsx",
@@ -385,7 +390,7 @@
         ]
       },
       {
-        "id": "C16",
+        "id": "C17",
         "size": 2,
         "members": [
           "src/app/learn/neural-network/page.tsx",
@@ -393,7 +398,7 @@
         ]
       },
       {
-        "id": "C17",
+        "id": "C18",
         "size": 5,
         "members": [
           "src/app/learn/page.tsx",
@@ -404,7 +409,7 @@
         ]
       },
       {
-        "id": "C18",
+        "id": "C19",
         "size": 2,
         "members": [
           "src/app/legends/page.tsx",
@@ -412,14 +417,14 @@
         ]
       },
       {
-        "id": "C19",
+        "id": "C20",
         "size": 1,
         "members": [
           "src/app/loading.tsx"
         ]
       },
       {
-        "id": "C20",
+        "id": "C21",
         "size": 6,
         "members": [
           "src/app/manus-tour/page.tsx",
@@ -431,14 +436,14 @@
         ]
       },
       {
-        "id": "C21",
+        "id": "C22",
         "size": 1,
         "members": [
           "src/app/not-found.tsx"
         ]
       },
       {
-        "id": "C22",
+        "id": "C23",
         "size": 8,
         "members": [
           "src/app/page.tsx",
@@ -452,7 +457,7 @@
         ]
       },
       {
-        "id": "C23",
+        "id": "C24",
         "size": 2,
         "members": [
           "src/app/preview-tab/page.tsx",
@@ -460,7 +465,7 @@
         ]
       },
       {
-        "id": "C24",
+        "id": "C25",
         "size": 2,
         "members": [
           "src/app/quran/page.tsx",
@@ -468,21 +473,21 @@
         ]
       },
       {
-        "id": "C25",
+        "id": "C26",
         "size": 1,
         "members": [
           "src/app/robots.ts"
         ]
       },
       {
-        "id": "C26",
+        "id": "C27",
         "size": 1,
         "members": [
           "src/app/sitemap.ts"
         ]
       },
       {
-        "id": "C27",
+        "id": "C28",
         "size": 3,
         "members": [
           "src/app/system/page.tsx",
@@ -491,7 +496,7 @@
         ]
       },
       {
-        "id": "C28",
+        "id": "C29",
         "size": 2,
         "members": [
           "src/app/tools/diff/page.tsx",
@@ -499,7 +504,7 @@
         ]
       },
       {
-        "id": "C29",
+        "id": "C30",
         "size": 5,
         "members": [
           "src/components/AgentChatPanel.tsx",
@@ -510,16 +515,16 @@
         ]
       },
       {
-        "id": "C30",
+        "id": "C31",
         "size": 3,
         "members": [
           "src/components/AuthModal.tsx",
           "src/components/MfaChallengeForm.tsx",
-          "src/lib/authMessages.ts"
+          "src/lib/focusTrap.ts"
         ]
       },
       {
-        "id": "C31",
+        "id": "C32",
         "size": 2,
         "members": [
           "src/components/AutomationsView.tsx",
@@ -527,7 +532,7 @@
         ]
       },
       {
-        "id": "C32",
+        "id": "C33",
         "size": 4,
         "members": [
           "src/components/ConnectorsModal.tsx",
@@ -537,17 +542,16 @@
         ]
       },
       {
-        "id": "C33",
-        "size": 4,
+        "id": "C34",
+        "size": 3,
         "members": [
           "src/components/MfaSecuritySection.tsx",
           "src/components/PurgeDataSection.tsx",
-          "src/components/SettingsModal.tsx",
-          "src/lib/focusTrap.ts"
+          "src/components/SettingsModal.tsx"
         ]
       },
       {
-        "id": "C34",
+        "id": "C35",
         "size": 4,
         "members": [
           "src/components/Sidebar.tsx",
@@ -557,7 +561,7 @@
         ]
       },
       {
-        "id": "C35",
+        "id": "C36",
         "size": 2,
         "members": [
           "src/components/WideResearchView.tsx",
@@ -565,7 +569,7 @@
         ]
       },
       {
-        "id": "C36",
+        "id": "C37",
         "size": 3,
         "members": [
           "src/components/WorkspaceStudio.tsx",
@@ -574,7 +578,7 @@
         ]
       },
       {
-        "id": "C37",
+        "id": "C38",
         "size": 7,
         "members": [
           "src/lib/accountEntitlements.ts",
@@ -587,7 +591,7 @@
         ]
       },
       {
-        "id": "C38",
+        "id": "C39",
         "size": 8,
         "members": [
           "src/lib/adaptiveRouter.ts",
@@ -601,18 +605,18 @@
         ]
       },
       {
-        "id": "C39",
+        "id": "C40",
         "size": 5,
         "members": [
           "src/lib/agentAllowance.ts",
           "src/lib/agentMetrics.ts",
           "src/lib/deployConsent.ts",
-          "src/lib/purgeControl.ts",
+          "src/lib/mfaFlag.ts",
           "src/lib/redis.ts"
         ]
       },
       {
-        "id": "C40",
+        "id": "C41",
         "size": 3,
         "members": [
           "src/lib/agentQuota.ts",
@@ -621,14 +625,22 @@
         ]
       },
       {
-        "id": "C41",
+        "id": "C42",
         "size": 1,
         "members": [
           "src/lib/architectureEvidence.ts"
         ]
       },
       {
-        "id": "C42",
+        "id": "C43",
+        "size": 2,
+        "members": [
+          "src/lib/battleReceipt.ts",
+          "src/lib/liveLeaderboard.ts"
+        ]
+      },
+      {
+        "id": "C44",
         "size": 4,
         "members": [
           "src/lib/boundedResponse.ts",
@@ -638,7 +650,7 @@
         ]
       },
       {
-        "id": "C43",
+        "id": "C45",
         "size": 4,
         "members": [
           "src/lib/canonicalJson.ts",
@@ -648,7 +660,7 @@
         ]
       },
       {
-        "id": "C44",
+        "id": "C46",
         "size": 12,
         "members": [
           "src/lib/cells/arabicCell.ts",
@@ -666,21 +678,21 @@
         ]
       },
       {
-        "id": "C45",
+        "id": "C47",
         "size": 1,
         "members": [
           "src/lib/cells/evals/baseline.ts"
         ]
       },
       {
-        "id": "C46",
+        "id": "C48",
         "size": 1,
         "members": [
           "src/lib/cells/evals/golden.ts"
         ]
       },
       {
-        "id": "C47",
+        "id": "C49",
         "size": 3,
         "members": [
           "src/lib/chunking.ts",
@@ -689,7 +701,7 @@
         ]
       },
       {
-        "id": "C48",
+        "id": "C50",
         "size": 2,
         "members": [
           "src/lib/cloudSync.ts",
@@ -697,7 +709,7 @@
         ]
       },
       {
-        "id": "C49",
+        "id": "C51",
         "size": 2,
         "members": [
           "src/lib/council.ts",
@@ -705,7 +717,7 @@
         ]
       },
       {
-        "id": "C50",
+        "id": "C52",
         "size": 8,
         "members": [
           "src/lib/evidenceDecision.ts",
@@ -719,7 +731,7 @@
         ]
       },
       {
-        "id": "C51",
+        "id": "C53",
         "size": 19,
         "members": [
           "src/lib/graphAnalytics.ts",
@@ -744,7 +756,7 @@
         ]
       },
       {
-        "id": "C52",
+        "id": "C54",
         "size": 2,
         "members": [
           "src/lib/motionPresets.ts",
@@ -752,7 +764,7 @@
         ]
       },
       {
-        "id": "C53",
+        "id": "C55",
         "size": 8,
         "members": [
           "src/lib/snapshotAggregate.ts",
@@ -766,14 +778,14 @@
         ]
       },
       {
-        "id": "C54",
+        "id": "C56",
         "size": 1,
         "members": [
           "src/lib/snapshotTypes.ts"
         ]
       },
       {
-        "id": "C55",
+        "id": "C57",
         "size": 5,
         "members": [
           "src/lib/templates/analyticsDashboard.ts",
@@ -789,28 +801,28 @@
         "path": "src/app/api",
         "region": "ميناء البوابات",
         "members": 44,
-        "majorityCommunity": "C0",
-        "share": 0.7045
+        "majorityCommunity": "C1",
+        "share": 0.4545
       },
       {
         "path": "src/lib/cells",
         "region": "محافظة المعجم",
         "members": 14,
-        "majorityCommunity": "C44",
+        "majorityCommunity": "C46",
         "share": 0.8571
       },
       {
         "path": "src/lib",
         "region": "وزارات العاصمة",
         "members": 150,
-        "majorityCommunity": "C51",
+        "majorityCommunity": "C53",
         "share": 0.1267
       },
       {
         "path": "src/components",
         "region": "أحياء الواجهة",
         "members": 27,
-        "majorityCommunity": "C29",
+        "majorityCommunity": "C30",
         "share": 0.1852
       },
       {

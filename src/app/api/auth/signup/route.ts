@@ -5,6 +5,7 @@ import { getPublicSupabaseConfig } from '@/lib/supabaseBrowserAuth';
 import { createSupabaseRouteClient } from '@/lib/supabaseServerAuth';
 import { clientKey, enforceRateLimit } from '@/lib/rateLimit';
 import { safeAuthCode } from '@/lib/authErrorCodes';
+import { getAuthRedirectOrigin } from '@/lib/authRedirectOrigin';
 import { AUTH_MAX_BODY_BYTES, payloadTooLargeResponse, readJsonBodyWithLimit, requestBodyTimeoutResponse } from '@/lib/bodyGuard';
 
 export async function POST(req: NextRequest) {
@@ -62,7 +63,10 @@ export async function POST(req: NextRequest) {
       email,
       password,
       options: {
-        emailRedirectTo: `${req.nextUrl.origin}/api/auth/callback`,
+        // Same canonical-origin rule as the OAuth initiation route: a raw
+        // request origin can carry a malformed proxy Host into the
+        // confirmation email's redirect target.
+        emailRedirectTo: `${getAuthRedirectOrigin(req)}/api/auth/callback`,
       },
     });
     if (error) {

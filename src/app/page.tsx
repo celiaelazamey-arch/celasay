@@ -1542,6 +1542,41 @@ function AccountWorkspace({ status, applyAuthUser }: {
     );
   }
 
+  // An AAL1 cookie session with an enrolled factor is NOT a signed-in
+  // workspace: the server answers mfa-required on every protected API, so
+  // mounting the workspace here would strand the user in front of 403s with
+  // no way to enter the code. This is the state after an OAuth return or a
+  // reload with a live AAL1 cookie — hold the mandatory page on the MFA
+  // challenge (the same AuthModal the email sign-in flow uses inline) until
+  // verify promotes the session to AAL2.
+  if (status.mfaRequired && status.mfaFactorId) {
+    return (
+      <div
+        dir={lang === 'ar' ? 'rtl' : 'ltr'}
+        className="h-dvh w-screen bg-zinc-50 dark:bg-[#0c0e13]"
+      >
+        <AuthModal
+          open
+          variant="page"
+          lang={lang}
+          user={null}
+          externalError={authError}
+          unavailable={authUnavailable}
+          notConfigured={authNotConfigured}
+          mfaRequiredFactorId={status.mfaFactorId}
+          mfaPendingUser={status.user}
+          onToggleLang={() => setLang((l) => (l === 'ar' ? 'en' : 'ar'))}
+          onClose={() => setAuthError(null)}
+          onAuthChange={(next) => {
+            setAuthError(null);
+            setAuthModalOpen(false);
+            applyAuthUser(next);
+          }}
+        />
+      </div>
+    );
+  }
+
   if (!authUser) {
     return (
       <div

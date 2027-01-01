@@ -72,6 +72,9 @@ export default function AuthModal({
   const [signupDisabled, setSignupDisabled] = useState<boolean>(false);
   const [mfaFactorId, setMfaFactorId] = useState<string | null>(mfaRequiredFactorId);
   const [mfaUser, setMfaUser] = useState<BrowserAuthUser | null>(mfaPendingUser);
+  // Tracks an external MFA requirement that the user has already resolved or
+  // cancelled, so clearing it does not immediately re-trigger on the next render.
+  const [dismissedExternalMfa, setDismissedExternalMfa] = useState<string | null>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
   const emailId = useId();
   const passwordId = useId();
@@ -107,6 +110,18 @@ export default function AuthModal({
       cancelled = true;
     };
   }, [open, signedIn]);
+
+  // The pending-MFA props can arrive after mount (a focus/pageshow
+  // revalidation that discovers an AAL1 session with an enrolled factor).
+  // Derive the active challenge during render instead of syncing state in an
+  // effect: inline email sign-in sets internal state with null props and is
+  // unaffected. Dismissing a challenge suppresses only that external factor.
+  const externalMfaFactorId =
+    mfaRequiredFactorId && mfaRequiredFactorId !== dismissedExternalMfa
+      ? mfaRequiredFactorId
+      : null;
+  const activeMfaFactorId = mfaFactorId ?? externalMfaFactorId;
+  const activeMfaUser = mfaUser ?? (externalMfaFactorId ? mfaPendingUser : null);
 
   if (!open) return null;
 
@@ -167,8 +182,9 @@ export default function AuthModal({
   };
 
   const handleMfaVerified = () => {
-    if (!mfaUser) return;
-    const verifiedUser = mfaUser;
+    if (!activeMfaUser) return;
+    const verifiedUser = activeMfaUser;
+    setDismissedExternalMfa(externalMfaFactorId);
     setMfaFactorId(null);
     setMfaUser(null);
     onAuthChange(verifiedUser);
@@ -178,6 +194,7 @@ export default function AuthModal({
   const cancelMfa = async () => {
     setLoading(true);
     await signOutCookieSession();
+    setDismissedExternalMfa(externalMfaFactorId);
     setMfaFactorId(null);
     setMfaUser(null);
     setPassword('');
@@ -353,10 +370,10 @@ export default function AuthModal({
                   <span className={isPage ? 'h-px flex-1 bg-brand-silver-800' : 'h-px flex-1 bg-zinc-200 dark:bg-white/10'} />
                 </div>
               )}
-              {mfaFactorId ? (
+              {activeMfaFactorId ? (
                 <MfaChallengeForm
                   lang={lang}
-                  factorId={mfaFactorId}
+                  factorId={activeMfaFactorId}
                   onVerified={handleMfaVerified}
                   onCancel={() => { void cancelMfa(); }}
                 />
@@ -455,7 +472,7 @@ export default function AuthModal({
                 </div>
               )}
 
-              {!mfaFactorId && <div className="text-center pt-1">
+              {!activeMfaFactorId && <div className="text-center pt-1">
                 {!shouldShowSignupTab({ signupDisabled, mode }) ? (
                   // Declared, not guessed: the server says signups are closed, so
                   // offer the fact instead of a tab that would fail with
