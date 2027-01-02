@@ -104,9 +104,8 @@ extern "C" {
 typedef unsigned char NCURSES_BOOL;
 typedef struct term { int dummy; } TERMINAL;
 extern TERMINAL *cur_term;
-extern char *boolcodes[], *boolnames[], *boolfnames[];
-extern char *numcodes[], *numnames[], *numfnames[];
-extern char *strcodes[], *strnames[], *strfnames[];
+/* boolcodes/numcodes/strcodes removed: zsh/Src/Modules/termcap.c defines them static;
+   declaring them extern here breaks gcc 13+ on ubuntu-24.04 (static vs extern). */
 int setupterm(const char *term, int filedes, int *errret);
 int del_curterm(TERMINAL *oterm);
 int tigetflag(const char *capname);
