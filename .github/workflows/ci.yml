@@ -236,8 +236,61 @@ jobs:
 
       - name: Python static security audit & harness tests (stdlib only)
         run: |
-          python3 -m unittest discover -s tests -p 'test_*.py'
-          python3 tools/verify_real.py --static-only --no-write
+          set -euo pipefail
+          set -x
+          python3 -m unittest discover -s tests -p 'test_*.py' 2>&1 | tee /tmp/python-tests.log
+          status=${PIPESTATUS[0]}
+          if [ "$status" -ne 0 ]; then
+            echo "python unittest failed with $status"
+            cat /tmp/python-tests.log
+            exit "$status"
+          fi
+          python3 tools/verify_real.py --static-only --no-write 2>&1 | tee /tmp/verify-real.log
+          status2=${PIPESTATUS[0]}
+          if [ "$status2" -ne 0 ]; then
+            echo "verify_real failed with $status2"
+            cat /tmp/verify-real.log
+            exit "$status2"
+          fi
+
+      - name: Upload python logs on failure
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: python-logs-node-${{ matrix.node }}
+          path: |
+            /tmp/python-tests.log
+            /tmp/verify-real.log
+            build/tmp/zsh-apple-build/build/*.log
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Surface python failure to PR comment
+        if: failure() && github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          body="$(mktemp)"
+          {
+            echo "#### Python gate failure (node ${{ matrix.node }}) @ ${{ github.sha }}"
+            echo ""
+            echo '```'
+            tail -300 /tmp/python-tests.log 2>&1 || echo "(no python-tests.log)"
+            echo '```'
+            echo ""
+            echo '```'
+            tail -300 /tmp/verify-real.log 2>&1 || echo "(no verify-real.log)"
+            echo '```'
+            echo ""
+            echo "Recent python unittest discover tail (full):"
+            echo '```'
+            cat /tmp/python-tests.log 2>&1 | tail -100 || true
+            echo '```'
+          } > "$body"
+          if [ "$(wc -c < "$body")" -gt 60000 ]; then head -c 60000 "$body" > "$body.trunc"; mv "$body.trunc" "$body"; echo "... (truncated)" >> "$body"; fi
+          gh pr comment ${{ github.event.pull_request.number }} --body-file "$body" || true
+          cat "$body" || true
 
       # مصفوفة البيئة مرجع بشري، والبشري يتقادم: أي `process.env.X` جديد في
       # `src/` بلا صف في docs/ENV-MATRIX.md يُسقط هذه الخطوة، وأي قيمة تشبه
