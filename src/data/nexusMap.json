@@ -6,7 +6,7 @@
     "repo": "celiaelazamey-arch/celasay",
     "productionUrl": "https://celasay.pro",
     "healthPath": "/api/health",
-    "repoFiles": 1019,
+    "repoFiles": 1021,
     "driveFiles": 129,
     "drivePresent": 79,
     "drivePending": 50,
@@ -18,7 +18,7 @@
     "vercelScope": "إحالة README.md إلى / فقط؛ ليست جرد نشر أو مسارات منشورة"
   },
   "counts": {
-    "github": 1019,
+    "github": 1021,
     "drive": 129,
     "vercel": 1
   },
@@ -1651,6 +1651,12 @@
     },
     {
       "path": "docs/evidence/thirdPartyLicenseAudit.json",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "docs/evidence/zsh-apple-build.json",
       "surfaces": [
         "github"
       ]
@@ -5961,6 +5967,12 @@
     },
     {
       "path": "tools/branchTriage.mjs",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/build-zsh.sh",
       "surfaces": [
         "github"
       ]

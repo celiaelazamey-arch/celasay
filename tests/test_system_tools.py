@@ -27,11 +27,53 @@ class SystemToolsTests(unittest.TestCase):
         self.assertEqual(set(report), set(st.TOOLS))
         for name, info in report.items():
             self.assertIn(info["status"], {"available", "broken", "missing"})
+            # pwsh دون provenance Microsoft يُسجّل missing بصدق — ليس انتحالاً
+            if name == "pwsh" and info["status"] == "missing":
+                continue
+            if name == "zsh":
+                # Apple build في build/tools/zsh-apple-118 يغلب PATH — صادق
+                if info["status"] == "available":
+                    self.assertTrue(info["path"])
+                    self.assertTrue(info["version"])
+                continue
             if shutil.which(name) is None:
                 self.assertEqual(info["status"], "missing", f"{name} must never be faked")
             elif info["status"] == "available":
                 self.assertTrue(info["path"])
                 self.assertTrue(info["version"])
+
+    def test_zsh_apple_build_evidence_when_present(self) -> None:
+        ev = st.ROOT / "docs" / "evidence" / "zsh-apple-build.json"
+        if not ev.is_file():
+            self.skipTest("Apple zsh build evidence not present in this checkout")
+        data = json.loads(ev.read_text(encoding="utf-8"))
+        self.assertEqual(data["commit"], "666e91a595af505ef61d5f9b87df7a014a4937c6")
+        self.assertEqual(data["archiveSha256"], "4d409f39637c91bbecc0fdb43acea73c41e4b20b89517b6c19f99234c036d077")
+        self.assertEqual(data["executionTest"]["observed"], "shell-ok:42")
+        self.assertTrue(data["executionTest"]["passed"])
+        self.assertIn("apple", data["source"].lower())
+        # binary path must be under ignored /build (no committed binaries)
+        self.assertIn("build/tools/zsh-apple", data["binaryPath"])
+        self.assertTrue(Path(data["binaryPath"]).is_file())
+
+    def test_pwsh_never_uses_npm_shim(self) -> None:
+        source = (st.ROOT / "tools" / "system_tools.py").read_text(encoding="utf-8")
+        self.assertIn("_is_official_pwsh", source)
+        self.assertNotIn("shell=True", source)
+        report = st.probe(["pwsh"])
+        # إن كان موجودًا على PATH لكن دون provenance، يجب أن يبقى missing بصدق
+        if shutil.which("pwsh") is not None and report["pwsh"]["status"] == "missing":
+            self.assertEqual(report["pwsh"]["path"], "")
+            self.assertEqual(report["pwsh"]["version"], "")
+
+    def test_build_script_pins_apple_source_and_sha(self) -> None:
+        script = (st.ROOT / "tools" / "build-zsh.sh").read_text(encoding="utf-8")
+        self.assertIn("666e91a595af505ef61d5f9b87df7a014a4937c6", script)
+        self.assertIn("4d409f39637c91bbecc0fdb43acea73c41e4b20b89517b6c19f99234c036d077", script)
+        self.assertIn("apple-oss-distributions/zsh", script)
+        self.assertIn("./Util/preconfig", script)
+        self.assertIn("configure", script)
+        self.assertIn("SHA-256", script)
 
     def test_check_can_fail_on_missing_required_tool(self) -> None:
         report = st.probe()
@@ -106,10 +148,16 @@ class SystemToolsTests(unittest.TestCase):
             ]
             for name, args, expected in cases:
                 with self.subTest(tool=name):
-                    if shutil.which(name) is None:
-                        # Keep the other real-tool cases running; absence is
-                        # reported by probe/selftest rather than hidden here.
-                        continue
+                    # zsh يحسم عبر build/tools/zsh-apple-118 إن وُجد، pwsh عبر provenance فقط
+                    if name == "zsh":
+                        if st._resolve_zsh_binary() is None:
+                            continue
+                    elif name == "pwsh":
+                        if st.probe(["pwsh"])["pwsh"]["status"] != "available":
+                            continue
+                    else:
+                        if shutil.which(name) is None:
+                            continue
                     result = subprocess.run(
                         [sys.executable, str(ROOT / "tools" / "system_tools.py"), *args],
                         capture_output=True, text=True, timeout=60,
@@ -125,6 +173,16 @@ class SystemToolsTests(unittest.TestCase):
         for name, row in rows.items():
             with self.subTest(tool=name):
                 self.assertIn(row["status"], {"passed", "missing", "broken"})
+                if name == "pwsh" and st.probe(["pwsh"])["pwsh"]["status"] == "missing":
+                    # honest missing when Microsoft provenance absent — never faked
+                    self.assertEqual(row["status"], "missing")
+                    continue
+                if name == "zsh":
+                    # Apple build path is provenance-audited
+                    if st.probe(["zsh"])["zsh"]["status"] == "available":
+                        self.assertEqual(row["status"], "passed", row["observed"])
+                        self.assertIn("build/tools/zsh-apple", row["proof"])
+                    continue
                 if shutil.which(name) is None:
                     self.assertEqual(row["status"], "missing")
                 elif st.probe([name])[name]["status"] == "available":

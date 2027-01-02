@@ -17,7 +17,7 @@ concurrency:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -38,6 +38,17 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
           cache: npm
+
+      - name: Build zsh from Apple source (SHA-256 verified, isolated prefix, make check)
+        run: |
+          set -euo pipefail
+          bash tools/build-zsh.sh
+          ls -lh build/tools/zsh-apple-118/bin/zsh
+          build/tools/zsh-apple-118/bin/zsh --version
+          build/tools/zsh-apple-118/bin/zsh -fc 'print -r -- "shell-ok:$((6 * 7))"'
+          python3 tools/system_tools.py probe | python3 -m json.tool
+          python3 tools/system_tools.py selftest --write
+          cat docs/evidence/zsh-apple-build.json | python3 -m json.tool | head -30
 
       - name: Install dependencies
         run: npm ci

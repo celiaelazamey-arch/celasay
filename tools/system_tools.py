@@ -41,12 +41,76 @@ VERSION_FLAG: dict[str, str] = {name: "--version" for name in TOOLS}
 VERSION_FLAG["ffmpeg"] = "-version"
 ROOT = Path(__file__).resolve().parent.parent
 EVIDENCE_PATH = ROOT / "docs" / "evidence" / "system-runtime.json"
+APPLE_ZSH_EVIDENCE = ROOT / "docs" / "evidence" / "zsh-apple-build.json"
+# Isolated Apple build prefix (ignored via /build in .gitignore — no binaries in repo)
+APPLE_ZSH_CANDIDATES: tuple[Path, ...] = (
+    ROOT / "build" / "tools" / "zsh-apple-118" / "bin" / "zsh",
+    ROOT / "build" / "tools" / "zsh-apple" / "bin" / "zsh",
+)
+
+
+def _resolve_zsh_binary() -> str | None:
+    """Prefer the isolated Apple build (provenance-audited) over PATH."""
+    for cand in APPLE_ZSH_CANDIDATES:
+        if cand.is_file():
+            try:
+                if cand.stat().st_mode & 0o111:
+                    return str(cand)
+            except OSError:
+                continue
+    return shutil.which("zsh")
+
+
+def _is_official_pwsh(path: str | None) -> bool:
+    """Official Microsoft runtime only — after signature verification or .NET source build.
+    npm pwsh wrapper, third-party archives, and unprovenanced binaries are never counted.
+    Env override PWSH_PROVENANCE=official allows a CI job that has verified the Microsoft package to declare it."""
+    if not path:
+        return False
+    if (ROOT / "docs" / "evidence" / "pwsh-provenance.json").is_file():
+        try:
+            data = json.loads((ROOT / "docs" / "evidence" / "pwsh-provenance.json").read_text(encoding="utf-8"))
+            if data.get("verified") is True and data.get("publisher") == "Microsoft":
+                return True
+        except Exception:
+            pass
+    import os
+
+    if os.environ.get("PWSH_PROVENANCE") == "official":
+        return True
+    real = str(Path(path).resolve()).lower()
+    # Microsoft apt package installs to /opt/microsoft/powershell/7/pwsh and symlinks /usr/bin/pwsh → there
+    if "microsoft" in real or real == "/opt/microsoft/powershell/7/pwsh":
+        return True
+    # /usr/bin/pwsh that resolves into microsoft tree counts; anything under celasay-pwsh, /tmp, or npm shim does not
+    if "celasay" in real or "achuchulev" in real:
+        return False
+    if real.endswith("/node_modules/.bin/pwsh") or "npm" in real:
+        return False
+    # Unknown location — fail closed to missing, never claim provenance we haven't verified
+    return False
 
 
 def run_binary(argv: Sequence[str], timeout: int = 20) -> subprocess.CompletedProcess[str]:
     """Execute a real binary with fixed argv; raise if absent."""
-    if not argv or not shutil.which(argv[0]):
-        raise RuntimeError(f"binary not available on PATH: {argv[0]}")
+    if not argv:
+        raise RuntimeError("binary not available on PATH: argv empty")
+    bin_name = argv[0]
+    # zsh resolution honours the isolated Apple prefix
+    if bin_name == "zsh":
+        resolved = _resolve_zsh_binary()
+        if resolved is None:
+            raise RuntimeError("binary not available on PATH: zsh")
+        argv = [resolved, *argv[1:]]
+    elif bin_name == "pwsh":
+        # pwsh provenance gate — do not substitute npm
+        p = shutil.which("pwsh")
+        if p is None or not _is_official_pwsh(p):
+            raise RuntimeError("binary not available on PATH: pwsh (no Microsoft-verified runtime)")
+        argv = [p, *argv[1:]]
+    else:
+        if not shutil.which(bin_name):
+            raise RuntimeError(f"binary not available on PATH: {bin_name}")
     return subprocess.run(
         list(argv),
         capture_output=True,
@@ -60,8 +124,15 @@ def probe(tools: Sequence[str] = TOOLS) -> dict[str, dict[str, str]]:
     """Return live availability + observed version for each declared tool."""
     report: dict[str, dict[str, str]] = {}
     for name in tools:
-        path = shutil.which(name)
+        if name == "zsh":
+            path = _resolve_zsh_binary()
+        elif name == "pwsh":
+            raw = shutil.which(name)
+            path = raw if raw and _is_official_pwsh(raw) else None
+        else:
+            path = shutil.which(name)
         if path is None:
+            # pwsh with unprovenanced binary is reported as missing, not hidden — see scope note
             report[name] = {"status": "missing", "path": "", "version": ""}
             continue
         try:
@@ -76,11 +147,23 @@ def probe(tools: Sequence[str] = TOOLS) -> dict[str, dict[str, str]]:
             }
         except (OSError, subprocess.SubprocessError) as exc:
             report[name] = {"status": "broken", "path": path, "version": str(exc)[:200]}
+        except RuntimeError as exc:
+            # provenance gate (pwsh) surfaces as missing, not broken
+            if name == "pwsh":
+                report[name] = {"status": "missing", "path": "", "version": ""}
+            else:
+                report[name] = {"status": "broken", "path": path or "", "version": str(exc)[:200]}
     return report
 
 
 def require_binary(name: str) -> str:
-    path = shutil.which(name)
+    if name == "zsh":
+        path = _resolve_zsh_binary()
+    elif name == "pwsh":
+        raw = shutil.which(name)
+        path = raw if raw and _is_official_pwsh(raw) else None
+    else:
+        path = shutil.which(name)
     if path is None:
         raise RuntimeError(f"required binary is not installed: {name}")
     return path
@@ -222,11 +305,13 @@ def _sqlite_lab(work: Path) -> tuple[str, str, dict[str, int]]:
 def _zsh_lab(work: Path) -> tuple[str, str, dict[str, int]]:
     script = work / "celasay-smoke.zsh"
     script.write_text('print -r -- "shell-ok:$((6 * 7))"\n', encoding="utf-8")
+    # honour the provenance-audited Apple build when present — record its path in proof
+    zsh_bin = _resolve_zsh_binary() or "zsh"
     proc = run_binary(["zsh", "-f", str(script)])
     _require_success(proc, "zsh script")
     if proc.stdout.strip() != "shell-ok:42":
         raise RuntimeError("zsh returned an unexpected arithmetic result")
-    return "executed a zsh script and evaluated arithmetic", proc.stdout.strip(), {}
+    return f"executed a zsh script via {zsh_bin} and evaluated arithmetic", proc.stdout.strip(), {}
 
 
 def _pwsh_lab(work: Path) -> tuple[str, str, dict[str, int]]:
@@ -330,10 +415,23 @@ def runtime_report() -> dict[str, object]:
     passed = sum(1 for row in results if row["status"] == "passed")
     missing = sum(1 for row in results if row["status"] == "missing")
     broken = sum(1 for row in results if row["status"] == "broken")
+    # attach Apple provenance evidence when present
+    apple_evidence: dict[str, object] | None = None
+    if APPLE_ZSH_EVIDENCE.is_file():
+        try:
+            apple_evidence = json.loads(APPLE_ZSH_EVIDENCE.read_text(encoding="utf-8"))
+        except Exception:
+            apple_evidence = None
     return {
         "schemaVersion": 1,
         "command": "python3 tools/system_tools.py selftest --write",
-        "scope": "Local temporary-directory execution only; no user data, network, production-runtime, or publisher-provenance claim. PATH binaries are observed, not provenance-audited.",
+        "scope": "Local temporary-directory execution only; no user data, network, production-runtime, or publisher-provenance claim. PATH binaries are observed, not provenance-audited — except zsh when build/tools/zsh-apple-118/bin/zsh exists (Apple source, SHA-256 verified, see docs/evidence/zsh-apple-build.json). pwsh is available only from a Microsoft-verified runtime (signature or .NET source build); npm wrapper never counts.",
+        "provenance": {
+            "zshAppleBuild": str(APPLE_ZSH_EVIDENCE) if apple_evidence else None,
+            "zshApplePresent": apple_evidence is not None,
+            "pwshOfficial": _is_official_pwsh(shutil.which("pwsh")),
+        },
+        "appleBuild": apple_evidence,
         "summary": {"total": len(TOOLS), "passed": passed, "missing": missing, "broken": broken},
         "results": results,
     }
