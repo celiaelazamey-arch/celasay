@@ -382,7 +382,7 @@ $ gh api repos/…/branches/main/protection
 
 | المقياس | القيمة المقيسة | المصدر القابل لإعادة الإنتاج |
 |---|---:|---|
-| تصريحات `it()/test()` (عدّاد readiness) | **2886** | `node -e "import('./tools/readinessScore.mjs').then(m=>console.log(m.computeReadiness().items.find(i=>i.id==='tests').value))"` |
+| تصريحات `it()/test()` (عدّاد readiness) | **2887** | `node -e "import('./tools/readinessScore.mjs').then(m=>console.log(m.computeReadiness().items.find(i=>i.id==='tests').value))"` |
 | وحدات `tools/*.py` | **42** وحدة | `python3 -c "from pathlib import Path; print(len(list(Path('tools').glob('*.py'))))"` |
 
 هذه أرقام عدٍّ بنائي فقط، وليست ادعاءً بعدد الاختبارات المنفَّذة أو بنجاح CI. حين يتغير الشجرة تُعاد القياسان معاً.
