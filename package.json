@@ -61,7 +61,11 @@
     "python:check": "python3 -m unittest discover -s tests -p 'test_*.py' && python3 tools/verify_real.py --static-only --no-write",
     "manus:check": "python3 tools/manus_pdf_inventory.py --pdf public/docs/manus-interface-tour-2026-12-07.pdf --out src/data/manusPdfReport.json && git diff --exit-code src/data/manusPdfReport.json",
     "hooks:install": "node tools/installHooks.mjs",
-    "probe:stage1": "node tools/stage1Probe.mjs"
+    "probe:stage1": "node tools/stage1Probe.mjs",
+    "tools:probe": "python3 tools/system_tools.py probe",
+    "tools:check": "python3 tools/system_tools.py check",
+    "tools:sqlite": "python3 tools/system_tools.py sqlite-query",
+    "tools:media": "python3 tools/system_tools.py media-info"
   },
   "dependencies": {
     "@fontsource-variable/ibm-plex-sans": "^5.3.1",

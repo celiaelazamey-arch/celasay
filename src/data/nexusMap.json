@@ -6,7 +6,7 @@
     "repo": "celiaelazamey-arch/celasay",
     "productionUrl": "https://celasay.pro",
     "healthPath": "/api/health",
-    "repoFiles": 1015,
+    "repoFiles": 1017,
     "driveFiles": 129,
     "drivePresent": 79,
     "drivePending": 50,
@@ -18,7 +18,7 @@
     "vercelScope": "إحالة README.md إلى / فقط؛ ليست جرد نشر أو مسارات منشورة"
   },
   "counts": {
-    "github": 1015,
+    "github": 1017,
     "drive": 129,
     "vercel": 1
   },
@@ -5612,6 +5612,12 @@
       ]
     },
     {
+      "path": "tests/test_system_tools.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
       "path": "tests/test_text_diff.py",
       "surfaces": [
         "github"
@@ -6555,6 +6561,12 @@
     },
     {
       "path": "tools/system_completion_audit.py",
+      "surfaces": [
+        "github"
+      ]
+    },
+    {
+      "path": "tools/system_tools.py",
       "surfaces": [
         "github"
       ]

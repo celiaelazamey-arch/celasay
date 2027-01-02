@@ -178,14 +178,15 @@ export const CAPABILITIES = [
     limit: 'Local deterministic miniatures (6 RULER + 4 FRAMES) using character budgets and local sources only; no official scores, million-token windows, external sources, model quality, or production retrieval quality.',
   },
   {
-    capability: 'Dev-container system tooling (PowerShell 7 · zsh · sqlite3 · ffmpeg)',
+    capability: 'Executable system-capability layer (ffmpeg · sqlite3 · jq · rg; zsh & PowerShell devcontainer-declared)',
     evidence: [
-      '.devcontainer/devcontainer.json',
+      'tools/system_tools.py',
+      'tests/test_system_tools.py',
       '.devcontainer/install-tools.sh',
       '.devcontainer/README.md',
     ],
-    command: 'bash .devcontainer/install-tools.sh',
-    limit: 'Declared and provisioned for devcontainers/Codespaces via an idempotent Debian 12 installer, guarded by tests/repoConsistency.test.ts; needs internet access to deb.debian.org and packages.microsoft.com, so the binaries are not installed in the network-restricted preview sandbox and no live execution is proven here (not EXISTS_VERIFIED).',
+    command: 'npm run tools:probe',
+    limit: 'Executes real binaries found on PATH and reports missing ones as missing — no stubs or mocks. In this workspace ffmpeg 9.0.2 and sqlite3 3.38.2 are real and tested end-to-end (read-only SQL query, media probe and thumbnail extraction); jq and rg are available. zsh and PowerShell stay devcontainer-declared (blocked here by restricted network and missing .NET SDK) and are never reported available until their own --version passes.',
   },
 ];
 
