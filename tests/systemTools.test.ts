@@ -1,0 +1,44 @@
+import { describe, expect, it } from 'vitest';
+import { execFileSync } from 'node:child_process';
+
+/** Real execution of tools/system_tools.py — no stubs, no simulated binaries. */
+const TOOL = 'tools/system_tools.py';
+const run = (args: string[]) =>
+  execFileSync('python3', [TOOL, ...args], { encoding: 'utf8', cwd: process.cwd() });
+
+type Probe = Record<string, { status: 'available' | 'broken' | 'missing'; path: string; version: string }>;
+
+describe('executable system-capability layer', () => {
+  it('reports real PATH binaries and never claims a missing tool is available', () => {
+    const report = JSON.parse(run(['probe'])) as Probe;
+    expect(Object.keys(report).length).toBeGreaterThanOrEqual(4);
+    for (const [name, info] of Object.entries(report)) {
+      expect(['available', 'broken', 'missing']).toContain(info.status);
+      if (info.status === 'missing') {
+        expect(info.version).toBe('');
+        expect(info.path).toBe('');
+      } else if (info.status === 'available') {
+        expect(info.path).toBeTruthy();
+        expect(info.version).toBeTruthy();
+      }
+    }
+    expect(report).toHaveProperty('ffmpeg');
+    expect(report).toHaveProperty('sqlite3');
+    expect(report).toHaveProperty('zsh');
+    expect(report).toHaveProperty('pwsh');
+  });
+
+  it('executes real sqlite3 read-only queries when the binary is present', () => {
+    const report = JSON.parse(run(['probe'])) as Probe;
+    if (report.sqlite3.status !== 'available') return;
+    const out = run(['sqlite-query', ':memory:', 'SELECT 6 * 7 AS answer;']).trim();
+    expect(JSON.parse(out)).toEqual([{ answer: 42 }]);
+  });
+
+  it('fails the check when a required binary is missing', () => {
+    const report = JSON.parse(run(['probe'])) as Probe;
+    const missing = Object.entries(report).find(([, info]) => info.status === 'missing');
+    if (!missing) return;
+    expect(() => run(['check', '--require', missing[0]])).toThrow();
+  });
+});

@@ -181,6 +181,7 @@ export const CAPABILITIES = [
     capability: 'Executable system-capability layer (ffmpeg · sqlite3 · jq · rg; zsh & PowerShell devcontainer-declared)',
     evidence: [
       'tools/system_tools.py',
+      'tests/systemTools.test.ts',
       'tests/test_system_tools.py',
       '.devcontainer/install-tools.sh',
       '.devcontainer/README.md',
