@@ -385,6 +385,16 @@ describe('.devcontainer', () => {
     expect(src).toContain('npm ci');
     expect(src).not.toMatch(/sb_secret_|service_role|sk-[A-Za-z0-9]/);
   });
+
+  it('provisions PowerShell, zsh, sqlite3 and ffmpeg via the tools installer', () => {
+    const src = read('.devcontainer/devcontainer.json');
+    const installer = read('.devcontainer/install-tools.sh');
+    expect(src).toContain('install-tools.sh');
+    for (const tool of ['pwsh', 'zsh', 'sqlite3', 'ffmpeg']) {
+      expect(installer).toContain(tool);
+    }
+    expect(installer).toContain('set -euo pipefail');
+  });
 });
 
 describe('.env.example completeness', () => {

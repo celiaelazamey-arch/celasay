@@ -5,11 +5,14 @@
   // 120 ساعة/نواة شهرياً على الخطة المجانية — بيئة كاملة من أي متصفح،
   // بنفس نسخة Node المطلوبة في engines.node (^24 || >=26).
   "features": {
+    "ghcr.io/devcontainers/features/common-utils:2": { "configureZshAsDefaultShell": false },
     "ghcr.io/devcontainers/features/github-cli:1": {},
     "ghcr.io/devcontainers/features/node:1": { "version": "24" }
   },
 
-  "postCreateCommand": "npm ci",
+  // أدوات النظام المطلوبة (PowerShell 7، zsh، sqlite3، ffmpeg + أدوات مساندة)
+  // تُثبَّت عبر السكربت القابل لإعادة التشغيل: .devcontainer/install-tools.sh
+  "postCreateCommand": "npm ci && bash .devcontainer/install-tools.sh",
   "postStartCommand": "npm run typecheck",
 
   // 3000 = dev server · 3100 = منفذ Playwright E2E المحلي
