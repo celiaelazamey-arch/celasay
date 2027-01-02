@@ -20,21 +20,21 @@
     {
       "id": "gates",
       "label": "بوابات بلا يد",
-      "value": 34,
+      "value": 40,
       "unit": "خطوة",
       "detail": "كل خطوة تفشل من تلقائها؛ لا يعتمد كشفها على انتباه أحد",
       "evidence": [
         ".github/workflows/ci.yml",
         "tools/gate.mjs"
       ],
-      "verdict": "34 خطوة في وظيفة verify"
+      "verdict": "40 خطوة في وظيفة verify"
     },
     {
       "id": "density",
       "label": "كثافة الحراسة",
       "value": 0.92,
       "unit": "سطر اختبار/سطر src",
-      "detail": "61425 سطر اختبار مقابل 66804 سطر src (عدّ الأسطر بطريقة هذا الملف)",
+      "detail": "61548 سطر اختبار مقابل 66905 سطر src (عدّ الأسطر بطريقة هذا الملف)",
       "evidence": [
         "tests/",
         "src/"

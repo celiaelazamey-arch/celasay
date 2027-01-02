@@ -38,6 +38,11 @@ const LOCAL_IMPOSSIBLE: Record<string, string> = {
   'CELIA local benchmark (overall and code-edit regression gate)':
     'needs PR_BASE_SHA from the pull_request event to diff against the base commit',
   'Upload local benchmark results (including failures)': 'artifact upload, CI-only',
+  'Upload zsh build logs on failure': 'artifact upload of build logs, CI-only (no local build dir)',
+  'Surface zsh build logs to summary on failure': 'CI step summary, no local equivalent',
+  'Comment zsh logs on PR on failure': 'PR comment via GITHUB_TOKEN, CI-only',
+  'Upload python logs on failure': 'artifact upload of python logs, CI-only',
+  'Surface python failure to PR comment': 'PR comment via GITHUB_TOKEN, CI-only',
 };
 
 describe('npm run gate -- --fast is the cheap subset the hook runs', () => {

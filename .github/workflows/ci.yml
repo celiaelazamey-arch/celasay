@@ -8,6 +8,8 @@ on:
 
 permissions:
   contents: read
+  pull-requests: write
+  issues: write
 
 # التزامن لكل حدثٍ على حدة: دفعٌ متتالي يلغي القديم من نوعه فقط؛ تشغيلا push وpull_request لنفس الالتزام لا يُلغي أحدهما الآخر — إلغاؤه يترك سياقات Cancelled ملتصقة بالالتزام فتظهر فحوصًا Required فاشلة رغم نجاح التوأم.
 concurrency:
@@ -17,7 +19,7 @@ concurrency:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -38,6 +40,103 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
           cache: npm
+
+      - name: Build zsh from Apple source (SHA-256 verified, isolated prefix, make check)
+        run: |
+          set -euo pipefail
+          set -x
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends build-essential ca-certificates curl libtinfo6 ncurses-bin
+          bash tools/build-zsh.sh
+          ls -lh build/tools/zsh-apple-118/bin/zsh
+          build/tools/zsh-apple-118/bin/zsh --version
+          build/tools/zsh-apple-118/bin/zsh -fc 'print -r -- "shell-ok:$((6 * 7))"'
+          python3 tools/system_tools.py probe | python3 -m json.tool
+          python3 tools/system_tools.py selftest --write
+          cat docs/evidence/zsh-apple-build.json | python3 -m json.tool | head -30
+          # Restore checked-in evidence so subsequent `npm test` (which runs
+          # `node tools/precommit.mjs --check` internally) sees a clean tree.
+          # The build proof is in the step's log (build succeeded, shell-ok:42)
+          # not in the runner-specific absolute paths that would otherwise dirty
+          # the tree and fail the artefact/dossier gates.
+          git checkout -- docs/evidence/system-runtime.json docs/evidence/zsh-apple-build.json || true
+          git status --porcelain || true
+
+      - name: Upload zsh build logs on failure
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: zsh-apple-build-logs-node-${{ matrix.node }}
+          path: |
+            build/tmp/zsh-apple-build/build/*.log
+            build/cache/*.log
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Surface zsh build logs to summary on failure
+        if: failure()
+        run: |
+          echo '### zsh-apple build failure (node ${{ matrix.node }})' >> "$GITHUB_STEP_SUMMARY"
+          for f in build/tmp/zsh-apple-build/build/*.log build/cache/*.log; do
+            if [ -f "$f" ]; then
+              echo "" >> "$GITHUB_STEP_SUMMARY"
+              echo "#### \`$f\` (last 120 lines)" >> "$GITHUB_STEP_SUMMARY"
+              echo '```' >> "$GITHUB_STEP_SUMMARY"
+              tail -120 "$f" >> "$GITHUB_STEP_SUMMARY" || true
+              echo '```' >> "$GITHUB_STEP_SUMMARY"
+            fi
+          done
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          if [ -f docs/evidence/zsh-apple-build.json ]; then
+            echo '#### zsh-apple-build.json' >> "$GITHUB_STEP_SUMMARY"
+            echo '```json' >> "$GITHUB_STEP_SUMMARY"
+            cat docs/evidence/zsh-apple-build.json >> "$GITHUB_STEP_SUMMARY" || true
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Comment zsh logs on PR on failure
+        if: failure() && github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          body_file="$(mktemp)"
+          {
+            echo "#### zsh-apple build failure (node \${{ matrix.node }}) @ \${{ github.sha }}"
+            echo ""
+            echo "\`build/tmp/zsh-apple-build/build/check.log\` tail:"
+            echo '```'
+            tail -200 build/tmp/zsh-apple-build/build/check.log 2>&1 | tail -200 || echo "(no check.log)"
+            echo '```'
+            echo ""
+            echo "\`configure.log\` tail:"
+            echo '```'
+            tail -200 build/tmp/zsh-apple-build/build/configure.log 2>&1 | tail -200 || echo "(no configure.log)"
+            echo '```'
+            echo ""
+            echo "\`make.log\` tail:"
+            echo '```'
+            tail -200 build/tmp/zsh-apple-build/build/make.log 2>&1 | tail -200 || echo "(no make.log)"
+            echo '```'
+            echo ""
+            if [ -f docs/evidence/zsh-apple-build.json ]; then
+              echo "zsh-apple-build.json:"
+              echo '```json'
+              cat docs/evidence/zsh-apple-build.json || true
+              echo '```'
+            fi
+            echo ""
+            echo "make check summary line:"
+            grep -E 'successful test scripts|failure|skipped|make check' build/tmp/zsh-apple-build/build/check.log 2>&1 | tail -20 || true
+          } > "$body_file"
+          # GitHub comment limit 65536
+          if [ "$(wc -c < "$body_file")" -gt 60000 ]; then
+            head -c 60000 "$body_file" > "$body_file.trunc"
+            mv "$body_file.trunc" "$body_file"
+            echo "... (truncated)" >> "$body_file"
+          fi
+          gh pr comment ${{ github.event.pull_request.number }} --body-file "$body_file" || echo "gh comment failed"
+          cat "$body_file" || true
 
       - name: Install dependencies
         run: npm ci
@@ -137,8 +236,61 @@ jobs:
 
       - name: Python static security audit & harness tests (stdlib only)
         run: |
-          python3 -m unittest discover -s tests -p 'test_*.py'
-          python3 tools/verify_real.py --static-only --no-write
+          set -euo pipefail
+          set -x
+          python3 -m unittest discover -s tests -p 'test_*.py' 2>&1 | tee /tmp/python-tests.log
+          status=${PIPESTATUS[0]}
+          if [ "$status" -ne 0 ]; then
+            echo "python unittest failed with $status"
+            cat /tmp/python-tests.log
+            exit "$status"
+          fi
+          python3 tools/verify_real.py --static-only --no-write 2>&1 | tee /tmp/verify-real.log
+          status2=${PIPESTATUS[0]}
+          if [ "$status2" -ne 0 ]; then
+            echo "verify_real failed with $status2"
+            cat /tmp/verify-real.log
+            exit "$status2"
+          fi
+
+      - name: Upload python logs on failure
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: python-logs-node-${{ matrix.node }}
+          path: |
+            /tmp/python-tests.log
+            /tmp/verify-real.log
+            build/tmp/zsh-apple-build/build/*.log
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Surface python failure to PR comment
+        if: failure() && github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          body="$(mktemp)"
+          {
+            echo "#### Python gate failure (node ${{ matrix.node }}) @ ${{ github.sha }}"
+            echo ""
+            echo '```'
+            tail -300 /tmp/python-tests.log 2>&1 || echo "(no python-tests.log)"
+            echo '```'
+            echo ""
+            echo '```'
+            tail -300 /tmp/verify-real.log 2>&1 || echo "(no verify-real.log)"
+            echo '```'
+            echo ""
+            echo "Recent python unittest discover tail (full):"
+            echo '```'
+            cat /tmp/python-tests.log 2>&1 | tail -100 || true
+            echo '```'
+          } > "$body"
+          if [ "$(wc -c < "$body")" -gt 60000 ]; then head -c 60000 "$body" > "$body.trunc"; mv "$body.trunc" "$body"; echo "... (truncated)" >> "$body"; fi
+          gh pr comment ${{ github.event.pull_request.number }} --body-file "$body" || true
+          cat "$body" || true
 
       # مصفوفة البيئة مرجع بشري، والبشري يتقادم: أي `process.env.X` جديد في
       # `src/` بلا صف في docs/ENV-MATRIX.md يُسقط هذه الخطوة، وأي قيمة تشبه

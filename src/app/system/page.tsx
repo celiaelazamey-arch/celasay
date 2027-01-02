@@ -83,6 +83,34 @@ function readEvalReport(): EvidenceRead<EvalReport> {
   }
 }
 
+interface SystemRuntimeReport {
+  schemaVersion?: number;
+  command?: string;
+  scope?: string;
+  summary?: { total?: number; passed?: number; missing?: number; broken?: number };
+  results?: Array<{
+    tool: string;
+    status: 'passed' | 'missing' | 'broken';
+    version?: string;
+    proof?: string;
+    observed?: string;
+    artifacts?: Record<string, number>;
+  }>;
+}
+
+function readSystemRuntime(): EvidenceRead<SystemRuntimeReport> {
+  const label = 'docs/evidence/system-runtime.json';
+  try {
+    const raw = readFileSync(
+      path.join(process.cwd(), 'docs/evidence/system-runtime.json'),
+      'utf8'
+    );
+    return { data: JSON.parse(raw) as SystemRuntimeReport, error: null };
+  } catch {
+    return { data: null, error: label };
+  }
+}
+
 interface CvabReport {
   benchmark?: string;
   scope?: string;
@@ -901,6 +929,77 @@ function ConstructiveReviewPanel() {
   );
 }
 
+function SystemRuntimePanel() {
+  const report = readSystemRuntime();
+  const data = report.data;
+  const rows = data?.results ?? [];
+  const statusLabel = (status: 'passed' | 'missing' | 'broken') =>
+    status === 'passed' ? 'تم التنفيذ' : status === 'missing' ? 'غير مثبّت' : 'فشل التنفيذ';
+
+  return (
+    <section id="system-runtime" className={CARD}>
+      <div className="flex items-center gap-2 flex-wrap">
+        <ShieldCheck className="w-4 h-4 text-emerald-500" />
+        <h2 className="text-sm font-bold">تنفيذ أدوات النظام — دليل تشغيل فعلي</h2>
+        {report.error || !data ? (
+          <span className={PILL_BAD}>ملف الدليل غائب</span>
+        ) : (
+          <span className={(data.summary?.broken ?? 0) > 0 || (data.summary?.missing ?? 0) > 0 ? PILL_BAD : PILL_OK}>
+            {(data.summary?.passed ?? 0)} / {(data.summary?.total ?? 0)} تم التنفيذ
+            {((data.summary?.missing ?? 0) > 0) ? ` · ${data.summary?.missing} غير مثبّت` : ''}
+            {((data.summary?.broken ?? 0) > 0) ? ` · ${data.summary?.broken} فشل` : ''}
+          </span>
+        )}
+      </div>
+      <p className={MUTED}>
+        المصدر: <code className="text-[10px]">docs/evidence/system-runtime.json</code> —
+        نتاج أمر محلي ثابت، لا صفّ اسم فقط.
+      </p>
+      {report.error || !data ? (
+        <p className="text-[12px] leading-6 text-amber-700 dark:text-amber-400">
+          تعذّر قراءة دليل التشغيل؛ لا نُعلن نجاحًا بديلاً.
+        </p>
+      ) : (
+        <>
+          <p className="text-[12px] leading-6 text-zinc-600 dark:text-zinc-400">
+            {data.scope}
+          </p>
+          <div className="grid gap-2 md:grid-cols-2">
+            {rows.map((row) => (
+              <div key={row.tool} className="rounded-xl border border-zinc-200 dark:border-zinc-800 p-3">
+                <div className="flex items-center justify-between gap-2">
+                  <code className="text-xs font-bold" dir="ltr">{row.tool}</code>
+                  <span className={row.status === 'passed' ? PILL_OK : PILL_BAD}>
+                    {statusLabel(row.status)}
+                  </span>
+                </div>
+                {row.version && (
+                  <p className="mt-2 text-[10px] text-zinc-500 break-all" dir="ltr">{row.version}</p>
+                )}
+                <p className="mt-2 text-[11px] leading-5">{row.proof}</p>
+                {row.observed && (
+                  <pre className="mt-2 overflow-x-auto rounded bg-zinc-100 dark:bg-zinc-800 p-2 text-[10px] text-left" dir="ltr">
+                    <code>{row.observed}</code>
+                  </pre>
+                )}
+              </div>
+            ))}
+          </div>
+          {data.command && (
+            <p className={MUTED}>
+              أمر إعادة الإنتاج: <code className="text-[10px] break-all" dir="ltr">{data.command}</code>
+            </p>
+          )}
+          <p className={`${MUTED} leading-relaxed border-t border-zinc-200 dark:border-zinc-800 pt-3`}>
+            هذا سجل تنفيذ محلي مؤرشف في المستودع؛ لا يعني أن خادم الإنتاج يحمل نفس البرامج.
+            الأداة الغائبة تبقى «غير مثبّت» ولا تُستبدل بمحاكاة.
+          </p>
+        </>
+      )}
+    </section>
+  );
+}
+
 export default function SystemPage() {
   const cvab = readCvabReport();
   const verify = readVerificationReport();
@@ -936,6 +1035,8 @@ export default function SystemPage() {
         </header>
 
         <AutonomyPanel panel={autonomy.data} missing={autonomy.error} />
+
+        <SystemRuntimePanel />
 
         <ConstructiveReviewPanel />
 

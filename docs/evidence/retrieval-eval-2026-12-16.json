@@ -9,8 +9,8 @@
   },
   "corpus": {
     "source": "Git-tracked UTF-8 text files read from the local working tree",
-    "files": 938,
-    "sha256": "ec724dd63e385c3bfdd4f01b0ba88118b66cb9e20597e35691e9ad5951d20c0a",
+    "files": 944,
+    "sha256": "32b713f0b3ee4d457e5f10257e9312129661704af8a3af3c1d6ad81a6dbc7412",
     "ranker": "src/lib/repoRetrieval.ts::rankFiles",
     "scannedCharactersPerFile": 8000,
     "beyondPrefixSymbolLookup": "exact whole code identifiers from query/alias variants across the remaining file content",
@@ -278,7 +278,7 @@
           "score": 3
         },
         {
-          "path": "CONTRIBUTING.md",
+          "path": ".devcontainer/README.md",
           "score": 2
         }
       ]
@@ -998,7 +998,7 @@
           "score": 3
         },
         {
-          "path": "CONTRIBUTING.md",
+          "path": ".devcontainer/README.md",
           "score": 2
         }
       ]

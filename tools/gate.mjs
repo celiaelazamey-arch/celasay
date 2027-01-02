@@ -28,6 +28,7 @@
 import { spawnSync } from 'node:child_process';
 
 const STEPS = [
+  { name: 'Build zsh from Apple source (SHA-256 verified, isolated prefix, make check)', cmd: 'bash tools/build-zsh.sh' },
   { name: 'Dependency audit (High/Critical gate)', cmd: 'npm audit --audit-level=high' },
   { name: 'Lint (ESLint 10 flat config)', cmd: 'npm run lint' },
   { name: 'Typecheck', cmd: 'npx tsc --noEmit' },

@@ -124,6 +124,22 @@ describe('/system — أرقام من الملفات لا من النص', () => 
   });
 });
 
+it('يعرض نتائج تنفيذ الأدوات من دليل التشغيل لا من أسماء وصفوف فقط', () => {
+  const raw = JSON.parse(readFileSync('docs/evidence/system-runtime.json', 'utf8')) as {
+    summary: { total: number; passed: number; broken: number };
+    results: Array<{ tool: string; status: string; proof: string }>;
+  };
+  const html = renderToStaticMarkup(createElement(SystemPage));
+  expect(html).toContain('id="system-runtime"');
+  expect(html).toContain(`${raw.summary.passed} / ${raw.summary.total}`);
+  expect(raw.results).toHaveLength(6);
+  for (const row of raw.results) {
+    expect(html).toContain(row.tool);
+    expect(row.proof.length).toBeGreaterThan(0);
+  }
+  expect(html).toContain('سجل تنفيذ محلي مؤرشف');
+});
+
 it('يعرض لقطة الحكمة وأدلة البنود دون ادعاء جاهزية الإنتاج', () => {
   const html = renderToStaticMarkup(createElement(SystemPage));
   expect(html).toContain('id="hikmah"');

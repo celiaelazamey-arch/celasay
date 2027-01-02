@@ -177,6 +177,19 @@ export const CAPABILITIES = [
     command: 'npm run eval:ruler-frames',
     limit: 'Local deterministic miniatures (6 RULER + 4 FRAMES) using character budgets and local sources only; no official scores, million-token windows, external sources, model quality, or production retrieval quality.',
   },
+  {
+    capability: 'Executable system-capability layer (ffmpeg · sqlite3 · zsh · PowerShell · jq · rg)',
+    evidence: [
+      'tools/system_tools.py',
+      'tests/systemTools.test.ts',
+      'tests/test_system_tools.py',
+      '.devcontainer/install-tools.sh',
+      '.devcontainer/README.md',
+      'docs/evidence/system-runtime.json',
+    ],
+    command: 'npm run tools:selftest',
+    limit: 'Runs real binaries found on PATH in a temporary directory and checks their actual outputs; missing ones stay missing and broken executions stay broken. The committed JSON is an archived local run, not proof of the production server runtime or publisher provenance. No stubs or mocks.',
+  },
 ];
 
 const exists = (rel) => existsSync(join(ROOT, rel));
