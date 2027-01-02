@@ -44,7 +44,7 @@ jobs:
           set -euo pipefail
           set -x
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends build-essential ca-certificates curl
+          sudo apt-get install -y --no-install-recommends build-essential ca-certificates curl libtinfo6 ncurses-bin
           bash tools/build-zsh.sh
           ls -lh build/tools/zsh-apple-118/bin/zsh
           build/tools/zsh-apple-118/bin/zsh --version
@@ -63,6 +63,27 @@ jobs:
             build/cache/*.log
           if-no-files-found: warn
           retention-days: 7
+
+      - name: Surface zsh build logs to summary on failure
+        if: failure()
+        run: |
+          echo '### zsh-apple build failure (node ${{ matrix.node }})' >> "$GITHUB_STEP_SUMMARY"
+          for f in build/tmp/zsh-apple-build/build/*.log build/cache/*.log; do
+            if [ -f "$f" ]; then
+              echo "" >> "$GITHUB_STEP_SUMMARY"
+              echo "#### \`$f\` (last 120 lines)" >> "$GITHUB_STEP_SUMMARY"
+              echo '```' >> "$GITHUB_STEP_SUMMARY"
+              tail -120 "$f" >> "$GITHUB_STEP_SUMMARY" || true
+              echo '```' >> "$GITHUB_STEP_SUMMARY"
+            fi
+          done
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          if [ -f docs/evidence/zsh-apple-build.json ]; then
+            echo '#### zsh-apple-build.json' >> "$GITHUB_STEP_SUMMARY"
+            echo '```json' >> "$GITHUB_STEP_SUMMARY"
+            cat docs/evidence/zsh-apple-build.json >> "$GITHUB_STEP_SUMMARY" || true
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+          fi
 
       - name: Install dependencies
         run: npm ci

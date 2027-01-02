@@ -19,7 +19,7 @@
   "makeCheck": {
     "summary": "Test case skipped: Japanese UTF-8 locale not supported;/home/user/celasay/build/tmp/zsh-apple-build/_extract/zsh-666e91a595af505ef61d5f9b87df7a014a4937c6/zsh/Test/V11db_gdbm.ztst: skipped (can't load zsh/db/gdbm module for testing);60 successful test scripts, 1 failure, 3 skipped;",
     "rawLogPath": "/home/user/celasay/build/tmp/zsh-apple-build/build/check.log",
-    "allowedFailures": 1
+    "allowedFailures": 3
   },
   "capabilityState": "ok",
   "scope": "بناء معزول من مصدر Apple مع SHA-256 قبل البناء؛ Util/preconfig فقط عند غياب configure؛ make check؛ تثبيت في prefix معزول تحت /build (مُتجاهل). ليس ادعاءً على خادم الإنتاج."

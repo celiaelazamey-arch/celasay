@@ -20,14 +20,14 @@
     {
       "id": "gates",
       "label": "بوابات بلا يد",
-      "value": 35,
+      "value": 37,
       "unit": "خطوة",
       "detail": "كل خطوة تفشل من تلقائها؛ لا يعتمد كشفها على انتباه أحد",
       "evidence": [
         ".github/workflows/ci.yml",
         "tools/gate.mjs"
       ],
-      "verdict": "35 خطوة في وظيفة verify"
+      "verdict": "37 خطوة في وظيفة verify"
     },
     {
       "id": "density",
