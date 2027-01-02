@@ -177,6 +177,16 @@ export const CAPABILITIES = [
     command: 'npm run eval:ruler-frames',
     limit: 'Local deterministic miniatures (6 RULER + 4 FRAMES) using character budgets and local sources only; no official scores, million-token windows, external sources, model quality, or production retrieval quality.',
   },
+  {
+    capability: 'Dev-container system tooling (PowerShell 7 · zsh · sqlite3 · ffmpeg)',
+    evidence: [
+      '.devcontainer/devcontainer.json',
+      '.devcontainer/install-tools.sh',
+      '.devcontainer/README.md',
+    ],
+    command: 'bash .devcontainer/install-tools.sh',
+    limit: 'Declared and provisioned for devcontainers/Codespaces via an idempotent Debian 12 installer, guarded by tests/repoConsistency.test.ts; needs internet access to deb.debian.org and packages.microsoft.com, so the binaries are not installed in the network-restricted preview sandbox and no live execution is proven here (not EXISTS_VERIFIED).',
+  },
 ];
 
 const exists = (rel) => existsSync(join(ROOT, rel));
