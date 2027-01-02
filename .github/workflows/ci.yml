@@ -54,6 +54,13 @@ jobs:
           python3 tools/system_tools.py probe | python3 -m json.tool
           python3 tools/system_tools.py selftest --write
           cat docs/evidence/zsh-apple-build.json | python3 -m json.tool | head -30
+          # Restore checked-in evidence so subsequent `npm test` (which runs
+          # `node tools/precommit.mjs --check` internally) sees a clean tree.
+          # The build proof is in the step's log (build succeeded, shell-ok:42)
+          # not in the runner-specific absolute paths that would otherwise dirty
+          # the tree and fail the artefact/dossier gates.
+          git checkout -- docs/evidence/system-runtime.json docs/evidence/zsh-apple-build.json || true
+          git status --porcelain || true
 
       - name: Upload zsh build logs on failure
         if: failure()
@@ -90,7 +97,7 @@ jobs:
       - name: Comment zsh logs on PR on failure
         if: failure() && github.event_name == 'pull_request'
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           body_file="$(mktemp)"
