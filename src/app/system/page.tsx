@@ -944,8 +944,10 @@ function SystemRuntimePanel() {
         {report.error || !data ? (
           <span className={PILL_BAD}>ملف الدليل غائب</span>
         ) : (
-          <span className={data.summary?.broken ? PILL_BAD : PILL_OK}>
+          <span className={(data.summary?.broken ?? 0) > 0 || (data.summary?.missing ?? 0) > 0 ? PILL_BAD : PILL_OK}>
             {(data.summary?.passed ?? 0)} / {(data.summary?.total ?? 0)} تم التنفيذ
+            {((data.summary?.missing ?? 0) > 0) ? ` · ${data.summary?.missing} غير مثبّت` : ''}
+            {((data.summary?.broken ?? 0) > 0) ? ` · ${data.summary?.broken} فشل` : ''}
           </span>
         )}
       </div>
