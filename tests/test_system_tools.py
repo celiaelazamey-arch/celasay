@@ -54,7 +54,12 @@ class SystemToolsTests(unittest.TestCase):
         self.assertIn("apple", data["source"].lower())
         # binary path must be under ignored /build (no committed binaries)
         self.assertIn("build/tools/zsh-apple", data["binaryPath"])
-        self.assertTrue(Path(data["binaryPath"]).is_file())
+        # Runner path is /home/runner/... while committed file is /home/user/...
+        # both under ignored /build; check the actual build output rather than
+        # the absolute string in the evidence so the test is stable across envs.
+        build_zsh = st.ROOT / "build/tools/zsh-apple-118/bin/zsh"
+        self.assertTrue(build_zsh.is_file() or Path(data["binaryPath"]).is_file(),
+                        f"zsh binary not found at {build_zsh} nor at {data['binaryPath']}")
 
     def test_pwsh_never_uses_npm_shim(self) -> None:
         source = (st.ROOT / "tools" / "system_tools.py").read_text(encoding="utf-8")
