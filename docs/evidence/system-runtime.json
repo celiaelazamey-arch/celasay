@@ -1,0 +1,68 @@
+{
+  "schemaVersion": 1,
+  "command": "python3 tools/system_tools.py selftest --write",
+  "scope": "Local temporary-directory execution only; no user data, network, production-runtime, or publisher-provenance claim. PATH binaries are observed, not provenance-audited.",
+  "summary": {
+    "total": 6,
+    "passed": 6,
+    "missing": 0,
+    "broken": 0
+  },
+  "results": [
+    {
+      "tool": "ffmpeg",
+      "status": "passed",
+      "version": "ffmpeg version n9.0.2-17-g2a571b6068-20260930 Copyright (c) 2000-2026 the FFmpeg developers",
+      "proof": "generated MP4 and extracted a real PNG frame",
+      "observed": "video=2209 bytes; png=120 bytes",
+      "artifacts": {
+        "videoBytes": 2209,
+        "thumbnailBytes": 120
+      }
+    },
+    {
+      "tool": "sqlite3",
+      "status": "passed",
+      "version": "3.38.2 2022-03-26 13:51:10 d33c709cc0af66bc5b6dc6216eba9f1f0b40960b9ae83694c986fbf4c1d6f08f",
+      "proof": "created a database and ran a read-only SELECT",
+      "observed": "[{\"id\":7,\"name\":\"celasay\"}]",
+      "artifacts": {
+        "queryRows": 1
+      }
+    },
+    {
+      "tool": "zsh",
+      "status": "passed",
+      "version": "zsh 5.9 (x86_64-pc-linux-gnu)",
+      "proof": "executed a zsh script and evaluated arithmetic",
+      "observed": "shell-ok:42",
+      "artifacts": {}
+    },
+    {
+      "tool": "pwsh",
+      "status": "passed",
+      "version": "PowerShell 7.1.3",
+      "proof": "executed a PowerShell script and serialized a real object",
+      "observed": "{\"Tool\":\"pwsh\",\"Answer\":42}",
+      "artifacts": {}
+    },
+    {
+      "tool": "jq",
+      "status": "passed",
+      "version": "jq-1.6",
+      "proof": "transformed JSON with a real jq filter",
+      "observed": "{\"answer\":42,\"tool\":\"jq\"}",
+      "artifacts": {}
+    },
+    {
+      "tool": "rg",
+      "status": "passed",
+      "version": "ripgrep 13.0.0",
+      "proof": "found the marker in a real file",
+      "observed": "matches=1",
+      "artifacts": {
+        "matches": 1
+      }
+    }
+  ]
+}

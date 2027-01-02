@@ -12,7 +12,7 @@ describe('executable system-capability layer', () => {
   it('reports real PATH binaries and never claims a missing tool is available', () => {
     const report = JSON.parse(run(['probe'])) as Probe;
     expect(Object.keys(report).length).toBeGreaterThanOrEqual(4);
-    for (const [name, info] of Object.entries(report)) {
+    for (const info of Object.values(report)) {
       expect(['available', 'broken', 'missing']).toContain(info.status);
       if (info.status === 'missing') {
         expect(info.version).toBe('');
@@ -40,5 +40,20 @@ describe('executable system-capability layer', () => {
     const missing = Object.entries(report).find(([, info]) => info.status === 'missing');
     if (!missing) return;
     expect(() => run(['check', '--require', missing[0]])).toThrow();
+  });
+
+  it('records real execution results for all six tools without hiding missing binaries', () => {
+    const report = JSON.parse(run(['selftest'])) as {
+      summary: { total: number; passed: number; missing: number; broken: number };
+      results: Array<{ tool: string; status: 'passed' | 'missing' | 'broken'; proof: string }>;
+    };
+    expect(report.summary.total).toBe(6);
+    expect(report.results).toHaveLength(6);
+    expect(report.summary.broken).toBe(0);
+    for (const row of report.results) {
+      expect(['passed', 'missing', 'broken']).toContain(row.status);
+      if (row.status === 'passed') expect(row.proof.length).toBeGreaterThan(0);
+      if (row.status === 'missing') expect(row.proof).toContain('not executed');
+    }
   });
 });

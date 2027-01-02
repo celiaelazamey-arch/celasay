@@ -58,7 +58,7 @@ Stack: **Next.js 16.5 (Turbopack) · React 19.3 · TypeScript 6.0 (strict) · Ta
 
 | | Signal | Measured | Evidence |
 |---|---|---|---|
-| ✅ | اختبارات معلنة (ثابتة بلا حلقات) | 2884 / 250 | `262 ملفات في tests/` |
+| ✅ | اختبارات معلنة (ثابتة بلا حلقات) | 2886 / 250 | `262 ملفات في tests/` |
 | ✅ | مسارات API محمية بـ requireUser | 100% | `37/37 مسار (+7 سطح مصادقة مستثنى صراحةً)` |
 | ✅ | بوابات CI مفعّلة | 12 / 12 | `.github/workflows/ci.yml` |
 | ✅ | actions مثبّتة بـ SHA | 100% | `27/27 مرجع في 9 ملف` |
@@ -67,7 +67,7 @@ Stack: **Next.js 16.5 (Turbopack) · React 19.3 · TypeScript 6.0 (strict) · Ta
 | ✅ | مستندات + SECURITY + CONTRIBUTING | 144 / 10 | `docs/*.md + SECURITY.md + CONTRIBUTING.md` |
 | ✅ | مكوّنات تحمل وسوم صدق صريحة | 3 / 1 | `src/components/*.tsx` |
 
-> 2884 اختباراً في 262 ملفاً — **معلنة** لا منفَّذة؛ العدد المنفَّذ يطبعه Vitest.
+> 2886 اختباراً في 262 ملفاً — **معلنة** لا منفَّذة؛ العدد المنفَّذ يطبعه Vitest.
 
 <!-- readiness:end -->
 
@@ -96,7 +96,7 @@ Stack: **Next.js 16.5 (Turbopack) · React 19.3 · TypeScript 6.0 (strict) · Ta
 | ✅ verified | Legends mirror (article claims + anchored engineering lessons) | `tools/legends_mirror.py`<br>`src/data/legendsMirror.json`<br>`docs/evidence/codingmirror-legends-capture-2026-12-13.md`<br>`tests/legendsMirror.test.ts` | `python3 tools/legends_mirror.py --check` | Claims stay as published (2021 article) — no verified bios; lessons are ijtihad anchored to files in this tree; the live --update path needs network access to codingmirror.com and is unexercised in the build env. |
 | 🟡 reported | Public evaluation package for buyers | `docs/compliance/README.md` | `npm test` | Not an audit, a pentest, or legal advice. |
 | ✅ verified | RULER & FRAMES local retrieval mini-suite (10 tasks, offline) | `evals/rulerFramesTasks.json`<br>`tests/rulerFramesSuite.test.ts`<br>`docs/evidence/ruler-frames-report.json` | `npm run eval:ruler-frames` | Local deterministic miniatures (6 RULER + 4 FRAMES) using character budgets and local sources only; no official scores, million-token windows, external sources, model quality, or production retrieval quality. |
-| ✅ verified | Executable system-capability layer (ffmpeg · sqlite3 · jq · rg; zsh & PowerShell devcontainer-declared) | `tools/system_tools.py`<br>`tests/systemTools.test.ts`<br>`tests/test_system_tools.py`<br>`.devcontainer/install-tools.sh`<br>`.devcontainer/README.md` | `npm run tools:probe` | Executes real binaries found on PATH and reports missing ones as missing — no stubs or mocks. In this workspace ffmpeg 9.0.2 and sqlite3 3.38.2 are real and tested end-to-end (read-only SQL query, media probe and thumbnail extraction); jq and rg are available. zsh and PowerShell stay devcontainer-declared (blocked here by restricted network and missing .NET SDK) and are never reported available until their own --version passes. |
+| ✅ verified | Executable system-capability layer (ffmpeg · sqlite3 · zsh · PowerShell · jq · rg) | `tools/system_tools.py`<br>`tests/systemTools.test.ts`<br>`tests/test_system_tools.py`<br>`.devcontainer/install-tools.sh`<br>`.devcontainer/README.md`<br>`docs/evidence/system-runtime.json` | `npm run tools:selftest` | Runs real binaries found on PATH in a temporary directory and checks their actual outputs; missing ones stay missing and broken executions stay broken. The committed JSON is an archived local run, not proof of the production server runtime or publisher provenance. No stubs or mocks. |
 
 > `verified` = the file, a test and the command all exist in this tree. `reported` = declared but
 > not fully evidenced here. `absent` = no evidence file exists. A doc edit cannot promote a row;

@@ -82,6 +82,55 @@ class SystemToolsTests(unittest.TestCase):
             self.assertEqual(thumb.returncode, 0)
             self.assertGreater(Path(frame).stat().st_size, 0)
 
+    def test_real_shell_json_and_search_commands(self) -> None:
+        """The newly exposed commands execute real programs, not look-alike files."""
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp)
+            zsh_script = work / "proof.zsh"
+            zsh_script.write_text('print -r -- "shell-ok:$((6 * 7))"\n', encoding="utf-8")
+            pwsh_script = work / "proof.ps1"
+            pwsh_script.write_text(
+                "$answer = 6 * 7\n"
+                "[PSCustomObject]@{ Tool = 'pwsh'; Answer = $answer } | ConvertTo-Json -Compress\n",
+                encoding="utf-8",
+            )
+            json_file = work / "proof.json"
+            json_file.write_text('{"values":[6,7]}\n', encoding="utf-8")
+            text_file = work / "proof.txt"
+            text_file.write_text("CELASAY_RUNTIME_PROOF\n", encoding="utf-8")
+            cases = [
+                ("zsh", ["shell-script", "zsh", str(zsh_script)], "shell-ok:42"),
+                ("pwsh", ["shell-script", "pwsh", str(pwsh_script)], '"Answer":42'),
+                ("jq", ["jq-filter", str(json_file), '{answer: (.values[0] * .values[1])}'], '"answer":42'),
+                ("rg", ["rg-search", "CELASAY_RUNTIME_PROOF", str(text_file)], "CELASAY_RUNTIME_PROOF"),
+            ]
+            for name, args, expected in cases:
+                with self.subTest(tool=name):
+                    if shutil.which(name) is None:
+                        # Keep the other real-tool cases running; absence is
+                        # reported by probe/selftest rather than hidden here.
+                        continue
+                    result = subprocess.run(
+                        [sys.executable, str(ROOT / "tools" / "system_tools.py"), *args],
+                        capture_output=True, text=True, timeout=60,
+                    )
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertIn(expected, result.stdout)
+
+    def test_selftest_marks_only_observed_execution_as_passed(self) -> None:
+        report = st.runtime_report()
+        self.assertEqual(report["summary"]["total"], 6)
+        rows = {row["tool"]: row for row in report["results"]}
+        self.assertEqual(set(rows), set(st.TOOLS))
+        for name, row in rows.items():
+            with self.subTest(tool=name):
+                self.assertIn(row["status"], {"passed", "missing", "broken"})
+                if shutil.which(name) is None:
+                    self.assertEqual(row["status"], "missing")
+                elif st.probe([name])[name]["status"] == "available":
+                    self.assertEqual(row["status"], "passed", row["observed"])
+                    self.assertTrue(row["proof"])
+
 
 if __name__ == "__main__":
     unittest.main()
