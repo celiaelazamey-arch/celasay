@@ -42,6 +42,9 @@ jobs:
       - name: Build zsh from Apple source (SHA-256 verified, isolated prefix, make check)
         run: |
           set -euo pipefail
+          set -x
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends build-essential ca-certificates curl
           bash tools/build-zsh.sh
           ls -lh build/tools/zsh-apple-118/bin/zsh
           build/tools/zsh-apple-118/bin/zsh --version
@@ -49,6 +52,17 @@ jobs:
           python3 tools/system_tools.py probe | python3 -m json.tool
           python3 tools/system_tools.py selftest --write
           cat docs/evidence/zsh-apple-build.json | python3 -m json.tool | head -30
+
+      - name: Upload zsh build logs on failure
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: zsh-apple-build-logs-node-${{ matrix.node }}
+          path: |
+            build/tmp/zsh-apple-build/build/*.log
+            build/cache/*.log
+          if-no-files-found: warn
+          retention-days: 7
 
       - name: Install dependencies
         run: npm ci
